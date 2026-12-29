@@ -824,11 +824,36 @@ public class ScribeStatusController : ControllerBase
             // Plugin not fully started — the line reads all pending 0.
         }
 
+        // F-M1216-Nachtrag: the on-arrival debounce of the dispatcher is itself a pending fire.
+        DateTime? arrivalDown = null;
+        DateTime? arrivalUp = null;
+        try
+        {
+            var arrival = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeEventDispatcher.Instance?.GetArrivalFire() ?? (false, false, (DateTime?)null);
+            if (arrival.Download && arrival.Due.HasValue)
+            {
+                arrivalDown = arrival.Due.Value;
+            }
+
+            if (arrival.Upload && arrival.Due.HasValue)
+            {
+                arrivalUp = arrival.Due.Value;
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — no arrival fire then.
+        }
+
+        var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+        var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+
         // F-M1216: one debug line with everything the worker line calculated. No warning/info.
         _logger.LogDebug(
             "[Sub Scribe] recovery fires: counts download {DD}/{DH} upload {UD}/{UH}, "
             + "caps download {DDC}/{DHC} upload {UDC}/{UHC}, "
-            + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH} "
+            + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH}, "
+            + "arrival download {ADT} upload {AUT} "
             + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (F-M1216).",
             fireDayDownload, fireHourDownload, fireDayUpload, fireHourUpload,
             fireDayDownloadMax, fireHourDownloadMax, fireDayUploadMax, fireHourUploadMax,
@@ -836,6 +861,8 @@ public class ScribeStatusController : ControllerBase
             pendingDownloadHourUtc == default ? "-" : pendingDownloadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             pendingUploadDayUtc == default ? "-" : pendingUploadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             pendingUploadHourUtc == default ? "-" : pendingUploadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            arrivalDownText,
+            arrivalUpText,
             pendingDownloadDay, pendingDownloadHour, pendingUploadDay, pendingUploadHour);
 
         return Ok(new
@@ -862,6 +889,12 @@ public class ScribeStatusController : ControllerBase
                 DownloadHour = pendingDownloadHour,
                 UploadDay = pendingUploadDay,
                 UploadHour = pendingUploadHour
+            },
+            // F-M1216-Nachtrag: the on-arrival debounce fire, per direction, shown in the worker line.
+            FireArrival = new
+            {
+                Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
             // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),

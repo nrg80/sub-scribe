@@ -1647,8 +1647,18 @@
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
                                 var fp = d && d.FirePending;
-                                if (fp) {
-                                    fireLine.textContent = 'Recovery fires pending: download ' + fp.DownloadDay + ' daily, ' + fp.DownloadHour + ' hourly · upload ' + fp.UploadDay + ' daily, ' + fp.UploadHour + ' hourly.';
+                                var fa = d && d.FireArrival;
+                                if (fp || fa) {
+                                    var fireParts = [];
+                                    if (fp) {
+                                        fireParts.push('Recovery fires pending: download ' + fp.DownloadDay + ' daily, ' + fp.DownloadHour + ' hourly · upload ' + fp.UploadDay + ' daily, ' + fp.UploadHour + ' hourly');
+                                    }
+                                    if (fa) {
+                                        var dlWhen = fa.Download ? subdlFmtDayTime(fa.Download) : '';
+                                        var upWhen = fa.Upload ? subdlFmtDayTime(fa.Upload) : '';
+                                        fireParts.push('Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none'));
+                                    }
+                                    fireLine.textContent = fireParts.join('. ') + '.';
                                     fireLine.style.display = '';
                                 } else {
                                     fireLine.style.display = 'none';

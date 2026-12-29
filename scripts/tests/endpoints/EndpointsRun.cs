@@ -8257,6 +8257,22 @@ internal static class Program
             status1213.Contains("FireCounts = new", StringComparison.Ordinal)
             && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
             "FireCounts ist aus der Antwort verschwunden");
+        Check("F-M1216-Nachtrag/T774 (a): der Dispatcher merkt die Ankunfts-Faelligigkeit und loescht sie wieder",
+            disp1213.Contains("_arrivalDueUtc = DateTime.UtcNow + DebounceWindow", StringComparison.Ordinal)
+            && disp1213.Contains("_arrivalDueUtc = null", StringComparison.Ordinal),
+            "die Ankunfts-Faelligigkeit wird nicht gesetzt oder nicht geloescht");
+        Check("F-M1216-Nachtrag/T774 (b): GetArrivalFire prueft Armierung und Zukunft",
+            disp1213.Contains("public (bool Download, bool Upload, DateTime? Due) GetArrivalFire()", StringComparison.Ordinal)
+            && disp1213.Contains("if (!_timerArmed || _arrivalDueUtc == null || _arrivalDueUtc.Value <= DateTime.UtcNow)", StringComparison.Ordinal),
+            "GetArrivalFire prueft nicht beide Bedingungen");
+        Check("F-M1216-Nachtrag/T774 (c): die Worker-Antwort traegt das Ankunftsfeuer je Richtung",
+            status1213.Contains("FireArrival = new", StringComparison.Ordinal)
+            && status1213.Contains("GetArrivalFire()", StringComparison.Ordinal),
+            "FireArrival oder sein Auslesen fehlt");
+        Check("F-M1216-Nachtrag/T774 (d): die Seite zeigt das Ankunftsfeuer je Richtung",
+            seite1213n5.Contains("Arrival fire pending: ", StringComparison.Ordinal)
+            && seite1213n5.Contains("d.FireArrival", StringComparison.Ordinal),
+            "die Seite zeigt das Ankunftsfeuer nicht");
 
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").

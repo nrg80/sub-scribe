@@ -68,6 +68,11 @@ public sealed class ScribeEventDispatcher : IDisposable
     private Timer? _debounceTimer;
     private bool _timerArmed;
 
+    // F-M1216-Nachtrag: the moment the on-arrival debounce will fire. Set when the timer is armed,
+    // cleared when it fires, is discarded or the dispatcher is disposed. A stale value must never
+    // be reported as pending.
+    private DateTime? _arrivalDueUtc;
+
     // F-M448 (operator order 05.11.2026): a seed that meets a running library scan waits instead of
     // scanning. One-shot timer — a second trigger simply moves the retry further out.
     private readonly object _lock = new();
@@ -362,6 +367,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             _eventDirection = upArr && downArr ? CycleDirection.Both : upArr ? CycleDirection.UploadOnly : CycleDirection.DownloadOnly;
             _timerArmed = true;
+            _arrivalDueUtc = DateTime.UtcNow + DebounceWindow;
         }
 
         // F-M111: remember the CHANGED ITEMS (not libraries — Fix 13.09.2026:
@@ -386,6 +392,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         lock (_lock)
         {
             _timerArmed = false;
+            _arrivalDueUtc = null;
             if (_cycleActive)
             {
                 // F-M233: a cycle is running, so this window cannot start its own.
@@ -482,6 +489,23 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             Fm152cFollowUpIfPending();
         }
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag: exposes the pending on-arrival fire, if any. Only armed timers with a future
+    /// due time count; the direction is taken from the direction latched when the debounce was armed.
+    /// </summary>
+    /// <returns>Download flag, upload flag and the due time (UTC).</returns>
+    public (bool Download, bool Upload, DateTime? Due) GetArrivalFire()
+    {
+        if (!_timerArmed || _arrivalDueUtc == null || _arrivalDueUtc.Value <= DateTime.UtcNow)
+        {
+            return (false, false, null);
+        }
+
+        bool download = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.DownloadOnly;
+        bool upload = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.UploadOnly;
+        return (download, upload, _arrivalDueUtc);
     }
 
     /// <summary>(19.09.2026): if during-cycle arrivals were collected but
@@ -2959,6 +2983,8 @@ public sealed class ScribeEventDispatcher : IDisposable
         // would drop out of the queue without a word.
         ScribeScanStop.Signal();
         _debounceTimer?.Dispose();
+        _timerArmed = false;
+        _arrivalDueUtc = null;
         _cts.Cancel();
         _cts.Dispose();
         if (Instance == this)
