@@ -8382,11 +8382,13 @@ internal static class Program
             && status1213.Contains("\"postprocess\"", StringComparison.Ordinal)
             && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
             "die drei neuen Eintraege oder ihre Bedingungen fehlen");
-        Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die drei Kinds auf ihre Texte",
+        Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die Kinds auf ihre Texte",
             seite1213n5.Contains("'database' ? 'database refresh'", StringComparison.Ordinal)
             && seite1213n5.Contains("'oshash' ? 'oshash refresh'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal),
-            "kindText kennt die neuen Labels nicht");
+            && seite1213n5.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'day' ? 'daily recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hour' ? 'hourly recovery'", StringComparison.Ordinal),
+            "kindText kennt ein Label nicht");
 
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").

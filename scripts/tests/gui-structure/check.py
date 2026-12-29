@@ -3368,6 +3368,9 @@ def main():
     check('F-M1216-Tabelle: das neue Kind "lock spacing" laeuft unveraendert durch kindText',
           'var kindText = function' in html
           and ': k;' in html)
+    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recovery" bzw. "hourly recovery"',
+          "k === 'day' ? 'daily recovery'" in html
+          and "k === 'hour' ? 'hourly recovery'" in html)
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
