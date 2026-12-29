@@ -95,15 +95,16 @@ internal static class AiFilterRun
         // --- 3b. the list (F-M1076) -------------------------------------------
         // Zwei automatische Konten sind der Grund fuer die Liste; geprueft wird die Mechanik mit
         // zwei eingesetzten Schluesseln, damit sie nicht von einem zweiten echten Namen abhaengt.
-        var zweiKonten = new[] { "subdlai", "subdl-roboter" };
+        var zweiKonten = new[] { "subdlai", "crunchyroll" };
         Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", zweiKonten), "the first account of the list matches");
-        Check(AiTranslatedSubs.IsAiUploader("SUBDL.Roboter", zweiKonten), "the second account of the list matches");
-        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", zweiKonten), "a neighbour still does not match the list");
+        Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", zweiKonten), "the second account of the list matches");
+        Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", zweiKonten), "a neighbouring account still does not match the list");
+        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", zweiKonten), "a different neighbour still does not match the list");
         var liste = new List<SubtitleCandidate>
         {
             new() { Author = "SUBDL AI", Language = "DE" },
             new() { Author = "saxec", Language = "EN" },
-            new() { Author = "subdl_roboter", Language = "FR" },
+            new() { Author = "Crunchyroll", Language = "FR" },
         };
         int ausListe = AiTranslatedSubs.Remove(liste, zweiKonten);
         Check(ausListe == 2 && liste.Count == 1 && liste[0].Author == "saxec",

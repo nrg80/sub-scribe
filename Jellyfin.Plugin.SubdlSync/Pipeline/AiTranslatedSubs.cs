@@ -30,20 +30,22 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// so a different account whose name merely starts the same way keeps its candidates.
 /// </para>
 /// <para>
-/// F-M1076: SubDL does not stay at one such account — measured on 2026-12-16, the site marks a
-/// second automated uploader with the same "AI translated" badge, and the badge itself never
-/// reaches the API. The filter therefore holds a LIST of normalised account keys instead of one
-/// name. Adding an account is one line in <see cref="Accounts"/>; nothing else moves.
+/// F-M1076: SubDL does not stay at one such account — measured on 2026-12-29, the site marks a
+/// second automated uploader with the same "Automated" badge: the official-source importer
+/// Crunchyroll. The badge itself never reaches the API; the author name is the carrier. The filter
+/// therefore holds a LIST of normalised account keys instead of one name. Adding an account is one
+/// line in <see cref="Accounts"/>; nothing else moves.
 /// </para>
 /// </summary>
 public static class AiTranslatedSubs
 {
     /// <summary>
-    /// Normalised uploader keys of the machine-translation accounts. A new automated uploader is
-    /// added here — the name as SubDL shows it, with nothing but letters and digits left over
-    /// (`SUBDL AI` becomes `subdlai`); <see cref="Normalise"/> does that at run time as well.
+    /// Normalised uploader keys of the automated accounts — AI translation and official-source
+    /// importers. A new automated uploader is added here — the name as SubDL shows it, with nothing
+    /// but letters and digits left over (`SUBDL AI` becomes `subdlai`, `Crunchyroll` becomes
+    /// `crunchyroll`); <see cref="Normalise"/> does that at run time as well.
     /// </summary>
-    private static readonly string[] Accounts = { "subdlai" };
+    private static readonly string[] Accounts = { "subdlai", "crunchyroll" };
 
     /// <summary>
     /// Gets the accounts the filter currently knows, for diagnostics and tests.
