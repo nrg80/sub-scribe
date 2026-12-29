@@ -407,6 +407,21 @@ internal static class Program
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, null) == TvstShowStatus.Unclear,
             "created+id, unclear+id, created without id, refused without id are four different answers");
 
+        // F-M1214: the year match is on the FIRST year, not the range.
+        var jahrTreffer = new List<Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ShowEntry>
+        {
+            new(4242, "Weissensee", 2010, 2013),
+        };
+        var passt = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2010);
+        Check("ResolveShowForYear matches when the entry starts in our year (F-M1214)",
+            passt.Id == 4242 && passt.Reason is null,
+            "id=" + (passt.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+
+        var spanne = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2012);
+        Check("ResolveShowForYear rejects a range hit that does not start in our year (F-M1214)",
+            spanne.Id is null && spanne.Reason is null,
+            "id=" + (spanne.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+
         // ---- 6. the parsers against the pages the site served -----------------------------------
         var addHtml = Fixture("add-tvshow-select.html");
         var shows = TvSubtitlesClient.ParseShows(addHtml);

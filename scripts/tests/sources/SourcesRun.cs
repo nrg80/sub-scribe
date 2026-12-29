@@ -3813,31 +3813,35 @@ internal static class Program
             treffer892.Count > 1 ? treffer892[0].Name + " / " + treffer892[1].Name : "?");
 
         var namensvetter = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity", 2026);
-        Check(namensvetter.Id is null && namensvetter.Reason is not null
-              && namensvetter.Reason.Contains("2009", StringComparison.Ordinal),
-            "F-M892: ein Namensvetter, der unser Jahr NICHT fuehrt, wird abgelehnt — mit Grund",
-            namensvetter.Reason ?? "kein Grund");
+        Check(namensvetter.Id is null && namensvetter.Reason is null,
+            "F-M892/F-M1214: ein Namensvetter, der nicht in unserem Anfangsjahr startet, fuehrt zur Neuanlage",
+            "id=" + (namensvetter.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
+            + " reason=" + (namensvetter.Reason ?? "kein Grund"));
 
-        var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
+        var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2005);
         Check(eigenesJahr.Id == 4272 && eigenesJahr.Reason is null,
-            "F-M892: fuehrt der Treffer unser Jahr (2005-2026), bleibt er die Antwort",
+            "F-M892/F-M1214: startet der Treffer in unserem Jahr (2005), bleibt er die Antwort",
             (eigenesJahr.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " / " + (eigenesJahr.Reason ?? "kein Grund"));
 
+        var spanneOhneTreffer = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
+        Check(spanneOhneTreffer.Id is null && spanneOhneTreffer.Reason is null,
+            "F-M892/F-M1214: eine Spanne, die unser Jahr enthaelt, aber nicht damit startet, ist kein Treffer");
+
         var schweigen = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Etwas anderes", 2026);
         Check(schweigen.Id is null && schweigen.Reason is null,
-            "F-M892: nennt die Suche den Namen gar nicht, wird nichts behauptet — die Serienliste entscheidet");
+            "F-M892/F-M1214: nennt die Suche den Namen gar nicht, wird nichts behauptet");
 
         string engine892 = File.ReadAllText(Path.Combine(plugin, "Sources", "Tvst", "TvstEngine.cs"));
         string lookup892 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "TvstShowLookup.cs"));
         Check(engine892.Contains("ResolveShowForYear", StringComparison.Ordinal)
-              && engine892.Contains("refusing the show for", StringComparison.Ordinal)
+              && engine892.Contains("no hit starts in our year", StringComparison.Ordinal)
               && engine892.Contains("ResolveShowAsync(request.Target.Title, request.Target.Year, ct)", StringComparison.Ordinal),
-            "F-M892: der Versand fragt das Jahr mit und lehnt einen fremden Namensvetter ab");
+            "F-M892/F-M1214: der Versand fragt das Jahr mit und laesst einen fremden Namensvetter zur Anlage laufen");
 
         Check(lookup892.Contains("ResolveShowForYear", StringComparison.Ordinal)
-              && lookup892.Contains("which runs", StringComparison.Ordinal),
-            "F-M892: auch ein angelegter Titel wird nachgesehen — landet er auf einem fremden Objekt, kein Versand");
+              && lookup892.Contains("starts in", StringComparison.Ordinal),
+            "F-M892/F-M1214: auch ein angelegter Titel wird nachgesehen — startet er nicht in unserem Jahr, kein Versand");
 
         // -----------------------------------------------------------------------------------------
         // ── F-M894 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag

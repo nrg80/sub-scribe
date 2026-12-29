@@ -638,8 +638,9 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M892 (operator decision 03.12.2026, "check on creation whether the found series carries the year
-    /// at all"): the number for a name — but only when the hit carries our year.
+    /// F-M892/F-M1214 (operator decision 03.12.2026 and 29.12.2026): the number for a name — but only when
+    /// the hit starts in our year. A namesake that spans our year but starts in a different one is a different
+    /// series and must lead to a fresh creation instead of being rejected here.
     /// <para>
     /// Measured on 03.12.2026: the series list carries "Trinity" (no. 531, period 2009-2009) and
     /// "Trinity Blood" (no. 4272, 2005-2026) without a year in the selection field. Our medium "Trinity" from 2026
@@ -650,9 +651,8 @@ public sealed class TvSubtitlesClient
     /// <param name="name">The name searched for.</param>
     /// <param name="jahr">Our year, or null when none is known.</param>
     /// <returns>
-    /// The number and no reason, or null with a reason when a namesake does not carry the year,
-    /// or null without a reason when the search does not name the name at all (then the
-    /// series list decides as before).
+    /// The number and no reason when a hit starts in our year; otherwise (null, null) — no reason, because the
+    /// caller is expected to create a new series. A hit without a year in the entry does not count as a match.
     /// </returns>
     public static (int? Id, string? Reason) ResolveShowForYear(
         IReadOnlyList<ShowEntry> treffer, string name, int? jahr)
@@ -674,19 +674,17 @@ public sealed class TvSubtitlesClient
 
         if (jahr is not int unser)
         {
-            return (gleich[0].Id, null);
+            // Without our year the entry cannot be confirmed; the caller must create.
+            return (null, null);
         }
 
-        var passt = gleich.FirstOrDefault(e =>
-            e.FromYear is int von && e.ToYear is int bis && unser >= von && unser <= bis);
+        var passt = gleich.FirstOrDefault(e => e.FromYear is int von && von == unser);
         if (passt.Id > 0)
         {
             return (passt.Id, null);
         }
 
-        var erster = gleich[0];
-        var zeitraum = erster.FromYear is int a && erster.ToYear is int b ? $"{a}-{b}" : "no year";
-        return (null, $"the page names \"{erster.Name}\" for {zeitraum}, not for {unser}");
+        return (null, null);
     }
 
     public static IReadOnlyDictionary<int, string> ParseShowSearch(string html)

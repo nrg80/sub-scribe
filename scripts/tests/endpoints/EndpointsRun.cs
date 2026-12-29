@@ -3992,6 +3992,19 @@ internal static class Program
                     && handlerVorhanden.Posts == 0 && handlerVorhanden.Gets == 2,
                     "state=" + vorhanden.State + " posts=" + handlerVorhanden.Posts + " gets=" + handlerVorhanden.Gets);
 
+                // (b2) F-M1214: der Name passt, aber das Anfangsjahr nicht — dann wird angelegt. Hängt die Seite
+                // die Anlage an einen Namensvetter mit anderem Anfangsjahr, bleibt die Ablehnung erhalten.
+                var handlerFremd = new TvstSiteHandler(512, "The Sample");
+                var seiteFremd = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerFremd)));
+                var fremd = await seiteFremd
+                    .FindOrCreateAsync("The Sample", 2026, 9, "aaaa000000000002b", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ein Namensvetter mit fremdem Anfangsjahr wird angelegt, aber nicht als Treffer uebernommen (F-M1214)",
+                    fremd.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && fremd.TitleId is null
+                    && handlerFremd.Posts == 1,
+                    "state=" + fremd.State + " posts=" + handlerFremd.Posts + " gets=" + handlerFremd.Gets);
+
                 // (c) Kein Treffer: genau EINE Anlage, danach wird erneut gesucht.
                 var neu = new TmdbSeriesInfo("Beispielserie Test", "Beispielserie Test", 2026, 3);
                 var handlerNeu = new TvstSiteHandler(512, "The Sample") { AddAfterPost = (9001, "Beispielserie Test") };

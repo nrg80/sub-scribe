@@ -247,11 +247,11 @@
   },
   "T203": {
    "suite": "tvsubtitles",
-   "checks": 40
+   "checks": 42
   },
   "T205": {
    "suite": "endpoints",
-   "checks": 37
+   "checks": 38
   },
   "T206": {
    "suite": "endpoints",
@@ -1756,7 +1756,7 @@
   },
   "T526": {
    "suite": "sources",
-   "checks": 7
+   "checks": 8
   },
   "T527": {
    "suite": "endpoints",

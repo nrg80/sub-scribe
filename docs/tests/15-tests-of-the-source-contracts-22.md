@@ -88,4 +88,4 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T772:** Serien tragen ihr Jahr in den SubDL-Suchweg (F-M1214), in `endpoints`. **1 Pruefung**. `RunV2SearchAsync` verwendet fuer Serien das Dateiname-Jahr, sonst das Produktionsjahr der Serie; der Wert fliesst in `SearchRequestFor`.
 
-**T773:** Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht (F-M1214), in `endpoints`. **2 Pruefungen**. `VerifiedTvstShowIdAsync` fragt die Jahresliste; bei Nicht-Passung wird `ClearTvstShowId` aufgerufen und die Nummer nicht mehr im Auftrag uebergeben; bei Passung bleibt sie erhalten.
+**T773:** Gespeicherte tvst-Seriennummer wird gegen das Anfangsjahr geprueft und bei Nicht-Passung geloescht (F-M1214), in `endpoints`. **2 Pruefungen**. `VerifiedTvstShowIdAsync` fragt die Jahresliste und behaelt die Nummer nur, wenn `First` dem gesuchten Jahr entspricht; bei Abweichung wird `ClearTvstShowId` aufgerufen und die Nummer nicht mehr im Auftrag uebergeben.

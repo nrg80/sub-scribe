@@ -8630,8 +8630,8 @@ public sealed class UploadPipeline : IPackFiller
     }
 
     /// <summary>
-    /// F-M892: a stored tvst show number is checked against the site's year list before it is used.
-    /// If the stored number does not carry our year, it is deleted from the store and the caller
+    /// F-M892/F-M1214: a stored tvst show number is checked against the site's year list before it is used.
+    /// If the stored number does not start in our year, it is deleted from the store and the caller
     /// must resolve the show as if no number were stored.
     /// </summary>
     private async Task<string?> VerifiedTvstShowIdAsync(
@@ -8658,14 +8658,14 @@ public sealed class UploadPipeline : IPackFiller
             var jahre = await _tvstClient.ShowYearsAsync(ct).ConfigureAwait(false);
             if (jahre.TryGetValue(id, out ShowYears? eintrag))
             {
-                if (unser >= eintrag.First && unser <= eintrag.Last)
+                if (unser == eintrag.First)
                 {
                     return stored;
                 }
 
                 _logger.LogWarning(
-                    "[tvsubtitles] stored show {Id} for \"{Name}\" runs {First}-{Last}, not {Year} — deleting from store (F-M892)",
-                    id, title, eintrag.First, eintrag.Last, unser);
+                    "[tvsubtitles] stored show {Id} for \"{Name}\" starts in {First}, not {Year} — deleting from store (F-M892, F-M1214)",
+                    id, title, eintrag.First, unser);
                 if (!_config.DryRun)
                 {
                     Registry.MarkAndFlush(() => Registry.ClearTvstShowId(mediaHash, mediaPath));
