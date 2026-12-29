@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.22",
-        "changelog": "v12.4.4.22: Next activities is a real h3 now with the same look as the other headings, its kind column reads daily recovery / hourly recovery, and a local deferral line is dropped when its date is already a table row (F-M1216).",
+        "version": "12.4.4.23",
+        "changelog": "v12.4.4.23: the pending activities table follows the direction switches — postprocessing reports upload, refetch reports download, upload or both and is dropped when neither direction is on, and the first column is Dir with short values; the AI account filter also drops the official-source importer Crunchyroll (F-M1216, F-M1076).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.22-dev/Jellyfin.Plugin.SubdlSync_12.4.4.22.zip",
-        "checksum": "c8c8d3f51bd1f8125bffe6f6dac8de42",
-        "timestamp": "2026-12-29T06:13:07Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.23-dev/Jellyfin.Plugin.SubdlSync_12.4.4.23.zip",
+        "checksum": "89ae1563720aab54d51a51cf54458536",
+        "timestamp": "2026-12-29T08:19:36Z"
       }
     ]
   }
