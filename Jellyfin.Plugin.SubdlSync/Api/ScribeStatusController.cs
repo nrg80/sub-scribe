@@ -675,6 +675,8 @@ public class ScribeStatusController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
+        var cfg = plugin.Configuration;
+
         var rows = plugin.WorkerRuns.List();
 
         // F-M292/F-M294 (user decision 03.10.2026): a worker whose deferred fire is still pending is
@@ -893,11 +895,19 @@ public class ScribeStatusController : ControllerBase
                     }
                 }
 
+                // F-M1216-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
+                // switches. Both on → both; only download → download; only upload → upload; neither →
+                // the refetch row is omitted entirely.
+                string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
+                    : cfg.AnyDownloadEnabled ? "download"
+                    : cfg.AnyUploadEnabled ? "upload"
+                    : null;
+
                 // F-M1216-Nachtrag 2: the regular refetch anchor (from the configured interval).
                 var refetchFire = coordNext.GetNextRefetchFire();
-                if (refetchFire.HasValue)
+                if (refetchDirection != null && refetchFire.HasValue)
                 {
-                    fireNextItems.Add(("both", "refetch", false, refetchFire.Value));
+                    fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value));
                 }
 
                 // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
@@ -920,22 +930,20 @@ public class ScribeStatusController : ControllerBase
                 }
 
                 var ppFire = coordNext.GetUploadPostprocessDue();
-                var cfg = plugin.Configuration;
                 if (ppFire.HasValue
-                    && cfg != null
                     && Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.MainSearchUploadOn(cfg))
                 {
                     var ppWhy = coordNext.GetMaintenanceFireWhy("postprocess");
                     var ppRespaced = string.Equals(ppWhy, "lockbusy", StringComparison.Ordinal);
-                    fireNextItems.Add(("both", "postprocess", ppRespaced, ppFire.Value));
+                    fireNextItems.Add(("upload", "postprocess", ppRespaced, ppFire.Value));
                 }
 
                 // F-M623/F-M1216-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
                 // back by the lock — report it as refetch with Respaced=true.
                 var cycleDeferral = coordNext.GetCycleDeferral();
-                if (cycleDeferral.DueUtc.HasValue)
+                if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)
                 {
-                    fireNextItems.Add(("both", "refetch", true, cycleDeferral.DueUtc.Value));
+                    fireNextItems.Add((refetchDirection, "refetch", true, cycleDeferral.DueUtc.Value));
                 }
             }
         }
