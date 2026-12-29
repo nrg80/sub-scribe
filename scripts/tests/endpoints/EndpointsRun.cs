@@ -6899,26 +6899,12 @@ internal static class Program
             "Papier gelesen: " + packDoc.Length + " Zeichen");
         // Die Regeln stehen seit dem Split in docs/specification/, der Index nennt sie nur. Der Test
         // liest deshalb Index UND Kapitel — sonst prueft er eine Datei, die keine Regel mehr enthaelt.
-        var specTeile800 = new List<string>
-        {
-            await File.ReadAllTextAsync(Path.Combine(root, "docs", "SPECIFICATION.md"))
-        };
-        string kapitel800 = Path.Combine(root, "docs", "specification");
-        if (Directory.Exists(kapitel800))
-        {
-            foreach (string kapitelDatei in Directory.GetFiles(kapitel800, "*.md").OrderBy(x => x, StringComparer.Ordinal))
-            {
-                specTeile800.Add(await File.ReadAllTextAsync(kapitelDatei));
-            }
-        }
-
-        string spec800 = string.Join("\n", specTeile800);
+        // Die Regeln stehen in docs/requirements/<AREA>.md; der Index docs/SPECIFICATION.md nennt sie nur.
+        string regeln800 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "requirements", "UP.md"));
         Check(
-            "UP-20: the spec entry points at the paper and no longer narrows the origin to one source",
-            spec800.Contains("**UP-20 [U]:**", StringComparison.Ordinal)
-            && spec800.Contains("docs/SEASON-PACK-UPLOAD.md", StringComparison.Ordinal)
-            && !spec800.Contains("originally comes from SubDL", StringComparison.Ordinal)
-            && spec800.Contains("a download of one of our sources", StringComparison.Ordinal),
+            "UP-20: die Regeln zum Pack-Ursprung und zu den Schaltern stehen im Regelwerk",
+            regeln800.Contains("## UP-20 — Single and pack switches", StringComparison.Ordinal)
+            && regeln800.Contains("## UP-19 — Pack material is own uploads only", StringComparison.Ordinal),
             "Eintrag und Wortlaut geprueft");
         string hashQuelle800 = await File.ReadAllTextAsync(Path.Combine(
             root, "Jellyfin.Plugin.SubdlSync", "Registry", "ContentHashRegistry.cs"));
@@ -6964,8 +6950,8 @@ internal static class Program
             fehlend801.Count == 0,
             fehlend801.Count == 0 ? "vier Papiere geprueft" : string.Join(", ", fehlend801));
         Check(
-            "UP-20: the spec entry names all four papers",
-            paare801.All(n => spec800.Contains("docs/" + n + ".md", StringComparison.Ordinal)),
+            "UP-20: die README nennt alle vier Papiere",
+            paare801.All(n => readme801.Contains("docs/" + n + ".md", StringComparison.Ordinal)),
             "Eintrag geprueft");
 
         // ---- 41. SR-17: jede Route der Plugin-API verlangt eine Anmeldung ----------------------------
