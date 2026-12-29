@@ -1159,9 +1159,9 @@
                 var month = d.toLocaleDateString('en-US', { month: 'numeric' });
                 var day = d.toLocaleDateString('en-US', { day: 'numeric' });
                 var time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-                // F-M1216-Nachtrag 5: Monat rechtsbuendig in 2ch, Schraegstrich, Tag,
-                // geschuetztes Leerzeichen, Uhrzeit — damit Schraegstriche und AM/PM fluchten.
-                return '<span style="display:inline-block;width:2ch;text-align:right;">' + month + '</span>/<span>' + day + '</span>&nbsp;<span>' + time + '</span>';
+                // F-M1216-Nachtrag 5: Monat rechtsbuendig in 2ch, Schraegstrich, Tag linksbuendig in 2ch,
+                // geschuetztes Leerzeichen, Uhrzeit rechtsbuendig in 8ch — damit Schraegstriche und AM/PM fluchten.
+                return '<span style="display:inline-block;width:2ch;text-align:right;">' + month + '</span>/<span style="display:inline-block;width:2ch;text-align:left;">' + day + '</span>&nbsp;<span style="display:inline-block;width:8ch;text-align:right;">' + time + '</span>';
             };
             var subdlFmtTime = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));

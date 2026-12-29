@@ -3447,6 +3447,9 @@ def main():
           and "toLocaleDateString('en-US', { day: 'numeric' })" in html)
     check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
           "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
+    check('F-M1216-Nachtrag 5/T774 (e): der Tag steht in einem 2ch-Feld linksbuendig und die Uhrzeit in einem 8ch-Feld rechtsbuendig',
+          'display:inline-block;width:2ch;text-align:left;' in html
+          and 'display:inline-block;width:8ch;text-align:right;' in html)
 
     # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
     # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.
