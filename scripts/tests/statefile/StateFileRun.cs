@@ -193,7 +193,7 @@ internal static class Program
                 "F-M445: the moment rides on its own field — the worker row is not painted yellow forever");
             string page = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
             Check(page.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal)
-                  && page.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal)
+                  && page.Contains("'postprocess' ? 'postproc.'", StringComparison.Ordinal)
                   && page.Contains("Postprocessing due", StringComparison.Ordinal) == false,
                 "F-M445/F-M1216: das bewaffnete Postprocessing steht als both/postprocess in der Next-activities-Tabelle, nicht mehr als eigene Zeile");
             Check(sched.Contains("_postprocessArmUtc.ToString(\"O\", CultureInfo.InvariantCulture)", StringComparison.Ordinal)

@@ -1967,13 +1967,28 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (upload) { _upQuotaStopped = quotaStopped; } else { _downQuotaStopped = quotaStopped; }
 
         // Record the fate so the waiting task reports it instead of a blanket "ok". Quota/rate limit
-        // = deferred: the cycle finished, the work did not happen and is scheduled again.
+        // = deferred only when a recovery fire is actually pending; otherwise the cycle ends ok
+        // because nothing is scheduled again (F-M1217).
         if (quotaStopped && !stopByMarker)
         {
-            SetDirectionOutcome(
-                upload,
-                Registry.WorkerRunRegistry.Outcome.Deferred,
-                upload ? "upload quota/rate limit — rescheduled" : "download quota/rate limit — rescheduled");
+            var coord = ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            bool firePending = coord != null
+                && (coord.GetPendingFireUtc(upload).HasValue || coord.GetPendingHourFireUtc(upload).HasValue);
+            if (firePending)
+            {
+                SetDirectionOutcome(
+                    upload,
+                    Registry.WorkerRunRegistry.Outcome.Deferred,
+                    upload ? "upload quota/rate limit — rescheduled" : "download quota/rate limit — rescheduled");
+            }
+            else
+            {
+                SetDirectionOutcome(
+                    upload,
+                    Registry.WorkerRunRegistry.Outcome.Ok,
+                    upload ? "upload quota/rate limit — no recovery fire pending, not rescheduled"
+                           : "download quota/rate limit — no recovery fire pending, not rescheduled");
+            }
         }
         else if (quotaStopped && stopByMarker)
         {

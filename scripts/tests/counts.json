@@ -3214,6 +3214,12 @@
    "requirement": "F-M1216",
    "title": "Worker-Zeile zaehlt nur anstehende Recovery-Fires und Ankunftsfeuer; alles auf Debug geloggt"
   },
+  "T775": {
+   "suite": "offstate",
+   "checks": 3,
+   "requirement": "F-M1217",
+   "title": "Defer only when a recovery fire is pending; otherwise the quota stop ends ok"
+  },
   "T734": {
    "suite": "endpoints",
    "checks": 8,

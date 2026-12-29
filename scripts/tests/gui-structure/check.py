@@ -3365,11 +3365,16 @@ def main():
           'id="CycleDueLine"' not in html
           and 'Next cycle ' not in html
           and 'cyWhenIso' not in html)
-    check('F-M1216-Tabelle: das Kind bleibt die echte Art; "(respaced)" kommt aus dem Respaced-Flag',
+    check('F-M1216-Tabelle: das Kind bleibt die echte Art; " respaced" kommt aus dem Respaced-Flag',
           'var kindText = function' in html
           and 'x.Respaced' in html
-          and "(x.Respaced ? ' (respaced)' : '')" in html
-          and ': k;' in html)
+          and "(x.Respaced ? ' respaced' : '')" in html
+          and ': k;' in html
+          and "k === 'day' ? 'daily recov'" in html
+          and "k === 'hour' ? 'hourly recov'" in html
+          and "k === 'database' ? 'db refresh'" in html
+          and "k === 'oshash' ? 'oshash refr.'" in html
+          and "k === 'postprocess' ? 'postproc.'" in html)
     check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
           'table-layout: auto' in html
           and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
@@ -3381,9 +3386,16 @@ def main():
           "d === 'upload' ? 'up'" in html
           and "d === 'download' ? 'down'" in html
           and 'dirText(x.Direction)' in html)
-    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recovery" bzw. "hourly recovery"',
-          "k === 'day' ? 'daily recovery'" in html
-          and "k === 'hour' ? 'hourly recovery'" in html)
+    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recov" bzw. "hourly recov"',
+          "k === 'day' ? 'daily recov'" in html
+          and "k === 'hour' ? 'hourly recov'" in html)
+    check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
+          'subdlFmtDateTimeShort(x.At)' in html)
+    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet month/day, ohne year',
+          'var subdlFmtDateTimeShort = function' in html
+          and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html)
+    check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
+          "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
 
     # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
     # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.

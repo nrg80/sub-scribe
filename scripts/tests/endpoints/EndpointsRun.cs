@@ -913,7 +913,8 @@ internal static class Program
             $"Ankunftspfad {arrivalPath.Length} Zeichen");
         Check("F-M897: der Feuer-Umfang erreicht den Ankunftspfad nie — er wird nur in den Aufgaben abgeholt",
             dispatcherSrc.Length > 0
-            && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !arrivalPath.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !arrivalPath.Contains("TakeFiredScope", StringComparison.Ordinal)
             && !dispatcherSrc.Contains("TakeFiredScope", StringComparison.Ordinal));
 
         // F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
@@ -5764,7 +5765,7 @@ internal static class Program
             && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
 
         // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/...);
-        // Respaced=true markiert vom Lock verschobene Termine; die Seite haengt "(respaced)" an.
+        // Respaced=true markiert vom Lock verschobene Termine; die Seite haengt " respaced" an.
         Check(
             "F-M1216-Nachtrag 5: the coordinator exposes a per-pot reason (direction × day/hour)",
             coordDatei.Contains("public string? GetPendingFireWhy(bool upload, bool isHour)", StringComparison.Ordinal)
@@ -8459,11 +8460,11 @@ internal static class Program
             && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
             "die drei neuen Eintraege oder ihre Bedingungen fehlen");
         Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die Kinds auf ihre Texte",
-            seite1213n5.Contains("'database' ? 'database refresh'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'oshash' ? 'oshash refresh'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'day' ? 'daily recovery'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'hour' ? 'hourly recovery'", StringComparison.Ordinal),
+            seite1213n5.Contains("'database' ? 'db refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash' ? 'oshash refr.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postprocess' ? 'postproc.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'day' ? 'daily recov'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hour' ? 'hourly recov'", StringComparison.Ordinal),
             "kindText kennt ein Label nicht");
 
         // F-M1216-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,
