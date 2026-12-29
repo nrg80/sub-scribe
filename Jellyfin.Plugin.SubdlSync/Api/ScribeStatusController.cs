@@ -665,6 +665,52 @@ public class ScribeStatusController : ControllerBase
         return row.DryRun;
     }
 
+    /// <summary>
+    /// F-M1216-Nachtrag 7 (operator instruction 29.12.2026): compute the retry counters for a single
+    /// FireNext row. Respaced rows read the slot's reschedule count from the coordinator; day/hour
+    /// rows read the recovery-fire counter; everything else reports 0/0 (empty Retry cell).
+    /// </summary>
+    /// <param name="coord">The scheduler coordinator.</param>
+    /// <param name="direction">The row direction.</param>
+    /// <param name="kind">The row kind.</param>
+    /// <param name="respaced">Whether the row was moved by lock spacing.</param>
+    /// <returns>(_retryCount, _retryLimit).</returns>
+    private static (int RetryCount, int RetryLimit) ComputeRetryCounts(
+        Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator coord,
+        string direction,
+        string kind,
+        bool respaced)
+    {
+        if (respaced)
+        {
+            string slot = kind switch
+            {
+                "database" => "refresh",
+                "oshash" => "oshash",
+                "postprocess" => "postprocess",
+                "refetch" => "refetch",
+                _ => direction == "upload" ? "upload" : "download"
+            };
+            return (coord.GetRescheduleCount(slot), Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.RescheduleAttemptLimit);
+        }
+
+        if (string.Equals(kind, "day", StringComparison.Ordinal))
+        {
+            bool upload = string.Equals(direction, "upload", StringComparison.Ordinal);
+            var (day, _) = coord.FireCounts(upload);
+            return (day, Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DayFireCap(upload));
+        }
+
+        if (string.Equals(kind, "hour", StringComparison.Ordinal))
+        {
+            bool upload = string.Equals(direction, "upload", StringComparison.Ordinal);
+            var (_, hour) = coord.FireCounts(upload);
+            return (hour, Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourFireCap(upload));
+        }
+
+        return (0, 0);
+    }
+
     [Authorize]
     [HttpGet("WorkerRuns")]
     public IActionResult GetWorkerRuns()
@@ -855,7 +901,7 @@ public class ScribeStatusController : ControllerBase
         // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
         // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
         // deferred cycle anchor.
-        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At)>();
+        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At, int RetryCount, int RetryLimit)>();
         try
         {
             var coordNext = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
@@ -867,14 +913,16 @@ public class ScribeStatusController : ControllerBase
                     {
                         var dlDayWhy = coordNext.GetPendingFireWhy(upload: false, isHour: false);
                         var dlDayRespaced = string.Equals(dlDayWhy, "respaced", StringComparison.Ordinal);
-                        fireNextItems.Add(("download", "day", dlDayRespaced, dlDay));
+                        var dlDayRetry = ComputeRetryCounts(coordNext, "download", "day", dlDayRespaced);
+                        fireNextItems.Add(("download", "day", dlDayRespaced, dlDay, dlDayRetry.RetryCount, dlDayRetry.RetryLimit));
                     }
 
                     if (dlHour != default)
                     {
                         var dlHourWhy = coordNext.GetPendingFireWhy(upload: false, isHour: true);
                         var dlHourRespaced = string.Equals(dlHourWhy, "respaced", StringComparison.Ordinal);
-                        fireNextItems.Add(("download", "hour", dlHourRespaced, dlHour));
+                        var dlHourRetry = ComputeRetryCounts(coordNext, "download", "hour", dlHourRespaced);
+                        fireNextItems.Add(("download", "hour", dlHourRespaced, dlHour, dlHourRetry.RetryCount, dlHourRetry.RetryLimit));
                     }
                 }
 
@@ -884,14 +932,16 @@ public class ScribeStatusController : ControllerBase
                     {
                         var ulDayWhy = coordNext.GetPendingFireWhy(upload: true, isHour: false);
                         var ulDayRespaced = string.Equals(ulDayWhy, "respaced", StringComparison.Ordinal);
-                        fireNextItems.Add(("upload", "day", ulDayRespaced, ulDay));
+                        var ulDayRetry = ComputeRetryCounts(coordNext, "upload", "day", ulDayRespaced);
+                        fireNextItems.Add(("upload", "day", ulDayRespaced, ulDay, ulDayRetry.RetryCount, ulDayRetry.RetryLimit));
                     }
 
                     if (ulHour != default)
                     {
                         var ulHourWhy = coordNext.GetPendingFireWhy(upload: true, isHour: true);
                         var ulHourRespaced = string.Equals(ulHourWhy, "respaced", StringComparison.Ordinal);
-                        fireNextItems.Add(("upload", "hour", ulHourRespaced, ulHour));
+                        var ulHourRetry = ComputeRetryCounts(coordNext, "upload", "hour", ulHourRespaced);
+                        fireNextItems.Add(("upload", "hour", ulHourRespaced, ulHour, ulHourRetry.RetryCount, ulHourRetry.RetryLimit));
                     }
                 }
 
@@ -907,7 +957,8 @@ public class ScribeStatusController : ControllerBase
                 var refetchFire = coordNext.GetNextRefetchFire();
                 if (refetchDirection != null && refetchFire.HasValue)
                 {
-                    fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value));
+                    var refetchRetry = ComputeRetryCounts(coordNext, refetchDirection, "refetch", false);
+                    fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit));
                 }
 
                 // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
@@ -918,7 +969,8 @@ public class ScribeStatusController : ControllerBase
                 {
                     var dbWhy = coordNext.GetMaintenanceFireWhy("refresh");
                     var dbRespaced = string.Equals(dbWhy, "lockbusy", StringComparison.Ordinal);
-                    fireNextItems.Add(("both", "database", dbRespaced, dbFire.Value));
+                    var dbRetry = ComputeRetryCounts(coordNext, "both", "database", dbRespaced);
+                    fireNextItems.Add(("both", "database", dbRespaced, dbFire.Value, dbRetry.RetryCount, dbRetry.RetryLimit));
                 }
 
                 var oshashFire = coordNext.GetNextOshashRefreshFire();
@@ -926,7 +978,8 @@ public class ScribeStatusController : ControllerBase
                 {
                     var oshashWhy = coordNext.GetMaintenanceFireWhy("oshash");
                     var oshashRespaced = string.Equals(oshashWhy, "lockbusy", StringComparison.Ordinal);
-                    fireNextItems.Add(("both", "oshash", oshashRespaced, oshashFire.Value));
+                    var oshashRetry = ComputeRetryCounts(coordNext, "both", "oshash", oshashRespaced);
+                    fireNextItems.Add(("both", "oshash", oshashRespaced, oshashFire.Value, oshashRetry.RetryCount, oshashRetry.RetryLimit));
                 }
 
                 var ppFire = coordNext.GetUploadPostprocessDue();
@@ -935,7 +988,8 @@ public class ScribeStatusController : ControllerBase
                 {
                     var ppWhy = coordNext.GetMaintenanceFireWhy("postprocess");
                     var ppRespaced = string.Equals(ppWhy, "lockbusy", StringComparison.Ordinal);
-                    fireNextItems.Add(("upload", "postprocess", ppRespaced, ppFire.Value));
+                    var ppRetry = ComputeRetryCounts(coordNext, "upload", "postprocess", ppRespaced);
+                    fireNextItems.Add(("upload", "postprocess", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit));
                 }
 
                 // F-M623/F-M1216-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
@@ -943,7 +997,8 @@ public class ScribeStatusController : ControllerBase
                 var cycleDeferral = coordNext.GetCycleDeferral();
                 if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)
                 {
-                    fireNextItems.Add((refetchDirection, "refetch", true, cycleDeferral.DueUtc.Value));
+                    var cycleRetry = ComputeRetryCounts(coordNext, refetchDirection, "refetch", true);
+                    fireNextItems.Add((refetchDirection, "refetch", true, cycleDeferral.DueUtc.Value, cycleRetry.RetryCount, cycleRetry.RetryLimit));
                 }
             }
         }
@@ -954,12 +1009,12 @@ public class ScribeStatusController : ControllerBase
 
         if (arrivalDown.HasValue)
         {
-            fireNextItems.Add(("download", "arrival", false, arrivalDown.Value));
+            fireNextItems.Add(("download", "arrival", false, arrivalDown.Value, 0, 0));
         }
 
         if (arrivalUp.HasValue)
         {
-            fireNextItems.Add(("upload", "arrival", false, arrivalUp.Value));
+            fireNextItems.Add(("upload", "arrival", false, arrivalUp.Value, 0, 0));
         }
 
         fireNextItems.Sort((a, b) => a.At.CompareTo(b.At));
@@ -1019,12 +1074,17 @@ public class ScribeStatusController : ControllerBase
             },
             // F-M1216-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
             // Empty directions are omitted by the page, not by the endpoint.
+            // F-M1216-Nachtrag 7 (operator instruction 29.12.2026): RetryCount is the already-consumed
+            // counter (0 = none); RetryLimit is 16 for respaced rows or the configured fire cap for
+            // day/hour rows (0 = no counter). The page computes the displayed x as min(count + 1, limit).
             FireNext = fireNextItems.Select(x => new
             {
                 x.Direction,
                 x.Kind,
                 x.Respaced,
-                At = x.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+                At = x.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                x.RetryCount,
+                x.RetryLimit
             }).ToList(),
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,

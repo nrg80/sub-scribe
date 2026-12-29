@@ -3337,10 +3337,11 @@ def main():
     # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
     check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
           '<table>' in html and '<thead>' in html)
-    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Dir/Kind/Next',
+    check('F-M1216-Tabelle: die Tabelle hat die vier sichtbaren Spalten Dir/Kind/Next/Retry',
           '<th>Dir</th>' in html
           and '<th>Kind</th>' in html
-          and '<th>Next</th>' in html)
+          and '<th>Next</th>' in html
+          and '<th>Retry</th>' in html)
     check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
           'Recovery fires pending' not in html)
     check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
@@ -3386,12 +3387,28 @@ def main():
           and "'postproc.'" in html
           and "'postprocessing'" in html
           and "return [k, k]" in html)
-    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
+    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (Xx/yy) und tabular-nums',
+          'width: 5ch' in html
+          and 'font-variant-numeric: tabular-nums' in html
+          and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt nullgefuelltes Xx/yy an',
+          'var retryText = function' in html
+          and "pad(next) + '/' + pad(x.RetryLimit)" in html
+          and 'x.RetryLimit' in html
+          and 'x.RetryCount' in html)
+    check('F-M1216-Nachtrag 7: Zeilen ohne Zaehler bekommen eine leere Retry-Zelle',
+          "if (!x || !x.RetryLimit) { return ''; }" in html)
+    check('F-M1216-Nachtrag 7: der Header heisst Retry',
+          '<th>Retry</th>' in html)
+    check('F-M1216-Nachtrag 7: die Tabelle hat genau vier Kopfzellen',
+          html.count('<th>Dir</th><th>Kind</th><th>Next</th><th>Retry</th>') == 1)
+    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Retry/Dir nicht',
           'table-layout: auto' in html
           and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
           and 'overflow-wrap: break-word' in html
           and 'white-space: normal' in html
           and '#RecoveryFiresLine td:first-child' in html
+          and '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3)' in html
           and '#RecoveryFiresLine td:last-child' in html)
     check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
           "d === 'upload' ? 'up'" in html

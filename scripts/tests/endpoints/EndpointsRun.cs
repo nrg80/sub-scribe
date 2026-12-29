@@ -5755,13 +5755,13 @@ internal static class Program
             statusDatei.Contains("CycleDue = cycleDue?.ToString(\"O\"", StringComparison.Ordinal)
             && statusDatei.Contains("CycleWhy = cycleWhy", StringComparison.Ordinal)
             && statusDatei.Contains("CycleAttemptLimit = cycleAttemptLimit", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value, cycleRetry.RetryCount, cycleRetry.RetryLimit))", StringComparison.Ordinal)
             && statusDatei.Contains("refetchDirection != null", StringComparison.Ordinal)
             && !guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
             && !guiDatei.Contains("'Next cycle '", StringComparison.Ordinal));
         Check(
             "F-M1216-Nachtrag 5/6: the cycle deferral sorts into FireNext like any other entry",
-            statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
+            statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value, cycleRetry.RetryCount, cycleRetry.RetryLimit))", StringComparison.Ordinal)
             && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
 
         // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/...);
@@ -5788,37 +5788,54 @@ internal static class Program
             && statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: true)", StringComparison.Ordinal)
             && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: false)", StringComparison.Ordinal)
             && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: true)", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"download\", \"day\", dlDayRespaced, dlDay))", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"download\", \"hour\", dlHourRespaced, dlHour))", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"day\", ulDayRespaced, ulDay))", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"hour\", ulHourRespaced, ulHour))", StringComparison.Ordinal),
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"day\", dlDayRespaced, dlDay, dlDayRetry.RetryCount, dlDayRetry.RetryLimit))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"hour\", dlHourRespaced, dlHour, dlHourRetry.RetryCount, dlHourRetry.RetryLimit))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"day\", ulDayRespaced, ulDay, ulDayRetry.RetryCount, ulDayRetry.RetryLimit))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"hour\", ulHourRespaced, ulHour, ulHourRetry.RetryCount, ulHourRetry.RetryLimit))", StringComparison.Ordinal),
             "the controller does not keep day/hour kind and add Respaced");
         Check(
             "F-M1216-Nachtrag 5/6: maintenance slots keep their kind and add Respaced via GetMaintenanceFireWhy",
             statusDatei.Contains("GetMaintenanceFireWhy(\"refresh\")", StringComparison.Ordinal)
             && statusDatei.Contains("GetMaintenanceFireWhy(\"oshash\")", StringComparison.Ordinal)
             && statusDatei.Contains("GetMaintenanceFireWhy(\"postprocess\")", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"both\", \"database\", dbRespaced, dbFire.Value))", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"both\", \"oshash\", oshashRespaced, oshashFire.Value))", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value))", StringComparison.Ordinal),
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"database\", dbRespaced, dbFire.Value, dbRetry.RetryCount, dbRetry.RetryLimit))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"oshash\", oshashRespaced, oshashFire.Value, oshashRetry.RetryCount, oshashRetry.RetryLimit))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit))", StringComparison.Ordinal),
             "maintenance slots do not carry Respaced or postprocessing is not upload");
         Check(
-            "F-M1216-Nachtrag 5: the FireNext DTO carries Respaced",
-            statusDatei.Contains("x.Respaced", StringComparison.Ordinal),
-            "Respaced is missing from the FireNext payload");
+            "F-M1216-Nachtrag 7: the FireNext DTO carries RetryCount and RetryLimit",
+            statusDatei.Contains("x.RetryCount", StringComparison.Ordinal)
+            && statusDatei.Contains("x.RetryLimit", StringComparison.Ordinal),
+            "RetryCount/RetryLimit is missing from the FireNext payload");
+        Check(
+            "F-M1216-Nachtrag 7: respaced rows read the reschedule count from the coordinator",
+            statusDatei.Contains("coord.GetRescheduleCount(slot)", StringComparison.Ordinal)
+            && statusDatei.Contains("RescheduleAttemptLimit", StringComparison.Ordinal),
+            "respaced rows do not use the reschedule counter");
+        Check(
+            "F-M1216-Nachtrag 7: day/hour rows read the recovery-fire counter and cap",
+            statusDatei.Contains("coord.FireCounts(upload)", StringComparison.Ordinal)
+            && statusDatei.Contains("DayFireCap(upload)", StringComparison.Ordinal)
+            && statusDatei.Contains("HourFireCap(upload)", StringComparison.Ordinal),
+            "day/hour rows do not use the fire counter");
+        Check(
+            "F-M1216-Nachtrag 7: rows without a counter report RetryCount=0 and RetryLimit=0",
+            statusDatei.Contains("fireNextItems.Add((\"download\", \"arrival\", false, arrivalDown.Value, 0, 0))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"arrival\", false, arrivalUp.Value, 0, 0))", StringComparison.Ordinal),
+            "arrival rows carry a non-zero retry counter");
 
         // F-M1216-Nachtrag 6 (operator instruction 29.12.2026): direction in the FireNext table must
         // follow the direction switches, not be hard-wired to "both".
         Check(
             "F-M1216-Nachtrag 6: postprocessing is reported as upload direction",
-            statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value))", StringComparison.Ordinal),
+            statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit))", StringComparison.Ordinal),
             "postprocessing still carries 'both'");
         Check(
             "F-M1216-Nachtrag 6: the regular refetch anchor takes its direction from the switches",
             statusDatei.Contains("refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? \"both\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyDownloadEnabled ? \"download\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyUploadEnabled ? \"upload\"", StringComparison.Ordinal)
-            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", false, refetchFire.Value))", StringComparison.Ordinal),
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit))", StringComparison.Ordinal),
             "refetch direction is not derived from the switches");
         Check(
             "F-M1216-Nachtrag 6: refetch is omitted when neither direction is enabled",
