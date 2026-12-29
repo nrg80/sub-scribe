@@ -30,7 +30,7 @@
 
 **T175:** The account filter of the download search — account identifier, no mis-grab on foreign uploaders, exclusion before the ranking and the switch including its label (F-M449).
 
-**T658:** Die Liste der automatischen Konten (F-M1076), in `aifilter`. **7 Prüfungen**. Beide Schlüssel der Liste greifen — mit eingesetzten Namen, damit der Test nicht an einem echten zweiten Konto hängt. Zwei Nachbarnamen greifen nicht. Die Ausschluss-Schleife leert nur die gelisteten Konten. Die ausgelieferte Liste ist nicht leer und normalisiert, und eine leere Liste schließt nichts aus.
+**T658:** Die Liste der automatischen Konten (F-M1076), in `aifilter`. **7 Prüfungen**. Beide Schlüssel der Liste greifen — mit den beiden echten automatischen Konten SubDL AI und Crunchyroll. Zwei Nachbarnamen greifen nicht. Die Ausschluss-Schleife leert nur die gelisteten Konten. Die ausgelieferte Liste führt genau diese beiden Schlüssel und ist normalisiert, und eine leere Liste schließt nichts aus.
 
 **T409:** The runtime window (F-M43), in `reporting`. **12 checks**. The tolerance is a share of the runtime with a fixed floor under it: 7 min for a film, 4 min for an episode, and neither floor is a configuration value. The share is the only setting: 0 leaves the floor alone, 20 % widens the window to a fifth of the runtime. The two reported cases of the run (88 % and 91 % of their film) sit inside the window, a genuinely cut subtitle is still rejected, and a missing runtime passes everything. The page carries the share and no field to type a floor in, and the verdict names the window applied.
 

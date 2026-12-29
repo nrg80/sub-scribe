@@ -2538,7 +2538,7 @@
   },
   "T658": {
    "suite": "aifilter",
-   "checks": 6,
+   "checks": 7,
    "requirement": "F-M1076",
    "title": "Die Liste der automatischen Konten"
   },

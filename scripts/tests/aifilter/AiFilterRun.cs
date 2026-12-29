@@ -93,8 +93,8 @@ internal static class AiFilterRun
         Check(AiTranslatedSubs.Remove(null) == 0, "an absent pool drops nothing");
 
         // --- 3b. the list (F-M1076) -------------------------------------------
-        // Zwei automatische Konten sind der Grund fuer die Liste; geprueft wird die Mechanik mit
-        // zwei eingesetzten Schluesseln, damit sie nicht von einem zweiten echten Namen abhaengt.
+        // Die Liste enthaelt die beiden gemessenen automatischen Konten; beide Schluessel sind echte
+        // Namen, keine erfundenen Testschluessel.
         var zweiKonten = new[] { "subdlai", "crunchyroll" };
         Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", zweiKonten), "the first account of the list matches");
         Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", zweiKonten), "the second account of the list matches");
@@ -109,9 +109,11 @@ internal static class AiFilterRun
         int ausListe = AiTranslatedSubs.Remove(liste, zweiKonten);
         Check(ausListe == 2 && liste.Count == 1 && liste[0].Author == "saxec",
             $"the list drops every listed account and keeps the rest (dropped {ausListe})");
-        Check(AiTranslatedSubs.KnownAccounts.Count >= 1
+        var expectedAccounts = new HashSet<string>(StringComparer.Ordinal) { "subdlai", "crunchyroll" };
+        Check(AiTranslatedSubs.KnownAccounts.Count == 2
+              && expectedAccounts.SetEquals(AiTranslatedSubs.KnownAccounts)
               && AiTranslatedSubs.KnownAccounts.All(a => a == a.ToLowerInvariant()),
-            "the shipped list is non-empty and normalised");
+            "the shipped list contains exactly subdlai and crunchyroll, normalised");
         Check(AiTranslatedSubs.Remove(liste, Array.Empty<string>()) == 0,
             "an empty list drops nothing");
 
