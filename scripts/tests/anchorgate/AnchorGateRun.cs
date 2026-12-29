@@ -213,7 +213,7 @@ internal static class Program
         // The wiring: the coordinator must not grow a second mechanism. It asks this gate, inside the
         // refetch block, and does exactly what the lock test does — deadline, reason, budget, return.
         Console.WriteLine("6. Refetch wiring (F-M666)");
-        var refetchStart = src.IndexOf("var effective = config.RefetchInterval;", StringComparison.Ordinal);
+        var refetchStart = src.IndexOf("// Only here does RefetchInterval decide anything:", StringComparison.Ordinal);
         Check(refetchStart > 0, "the refetch block is present");
         var refetchBlock = refetchStart > 0 ? src.Substring(refetchStart, Math.Min(12000, src.Length - refetchStart)) : string.Empty;
 
