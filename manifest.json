@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.20",
-        "changelog": "v12.4.4.20: the pending fires are listed as a small table (direction, kind, next) and only what is really pending appears — no zero counts, no empty rows (F-M1216); a stop survives a restart: the fire file is written under one lock, and a stop marker drops a stored fire at load time and only blocks when a fire is due (F-M351).",
+        "version": "12.4.4.21",
+        "changelog": "v12.4.4.21: the pending fires carry the heading Next activities; the worker lines that only repeated a table row are gone, and a deferred cycle now sits in the table as both / lock spacing (F-M1216).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.20-dev/Jellyfin.Plugin.SubdlSync_12.4.4.20.zip",
-        "checksum": "b7eaaff0ae6acb280f30afcec7f5cda5",
-        "timestamp": "2026-12-29T05:30:50Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.21-dev/Jellyfin.Plugin.SubdlSync_12.4.4.21.zip",
+        "checksum": "7562259a9d03a45ffbeb068b199dce70",
+        "timestamp": "2026-12-29T05:56:02Z"
       }
     ]
   }
