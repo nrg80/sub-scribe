@@ -3140,12 +3140,29 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
             if (any)
             {
+                // The four fields are UTC in the file, the rest of this class logs local time
+                // ("anchor … local", "-> fire … local"). Printing the raw UTC digits here read
+                // like a missed fire: 16:29 in the log was 17:29 local on 29.12.2026.
                 LogUtil.Normal(_logger,
-                    "[Sub Scribe] Recovery fires restored from disk: download {D}, upload {U}, download hour {Dh}, upload hour {Uh} (F-M116, F-M902).",
-                    _recoveryFireDownloadUtc?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "none",
-                    _recoveryFireUploadUtc?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "none",
-                    _hourFireDownloadUtc?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "none",
-                    _hourFireUploadUtc?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "none");
+                    "[Sub Scribe] Recovery fires restored from disk: download {D} local, upload {U} local, download hour {Dh} local, upload hour {Uh} local (F-M116, F-M902).",
+                    RestoreZeit(_recoveryFireDownloadUtc),
+                    RestoreZeit(_recoveryFireUploadUtc),
+                    RestoreZeit(_hourFireDownloadUtc),
+                    RestoreZeit(_hourFireUploadUtc));
+            }
+
+            static string RestoreZeit(DateTime? utc)
+            {
+                if (!utc.HasValue)
+                {
+                    return "none";
+                }
+
+                var wert = utc.Value.Kind == DateTimeKind.Utc
+                    ? utc.Value
+                    : DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc);
+                return TimeZoneInfo.ConvertTimeFromUtc(wert, TimeZoneInfo.Local)
+                    .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             }
         }
         catch (Exception ex)
