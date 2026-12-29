@@ -887,6 +887,30 @@ public class ScribeStatusController : ControllerBase
                 {
                     fireNextItems.Add(("both", "refetch", refetchFire.Value));
                 }
+
+                // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
+                // are part of the unified next-fire list. The postprocessing only appears when upload
+                // is enabled and an armed moment exists.
+                var dbFire = coordNext.GetNextDatabaseRefreshFire();
+                if (dbFire.HasValue)
+                {
+                    fireNextItems.Add(("both", "database", dbFire.Value));
+                }
+
+                var oshashFire = coordNext.GetNextOshashRefreshFire();
+                if (oshashFire.HasValue)
+                {
+                    fireNextItems.Add(("both", "oshash", oshashFire.Value));
+                }
+
+                var ppFire = coordNext.GetUploadPostprocessDue();
+                var cfg = plugin.Configuration;
+                if (ppFire.HasValue
+                    && cfg != null
+                    && Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.MainSearchUploadOn(cfg))
+                {
+                    fireNextItems.Add(("both", "postprocess", ppFire.Value));
+                }
             }
         }
         catch

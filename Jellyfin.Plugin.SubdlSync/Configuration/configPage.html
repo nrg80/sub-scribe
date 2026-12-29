@@ -1659,7 +1659,9 @@
                                     }
                                     if (hasFireNext) {
                                         var kindText = function (k) {
-                                            return k === 'day' ? 'daily' : k === 'hour' ? 'hourly' : k;
+                                            return k === 'day' ? 'daily' : k === 'hour' ? 'hourly'
+                                                : k === 'database' ? 'database refresh' : k === 'oshash' ? 'oshash refresh'
+                                                : k === 'postprocess' ? 'postprocessing' : k;
                                         };
                                         var fmtFire = function (x) {
                                             return kindText(x.Kind) + ' ' + subdlFmtDateTime(x.At);

@@ -1151,6 +1151,143 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M1216-Nachtrag 3: the next scheduled database refresh from the coordinator's rhythm.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. Manual/Never means no scheduled refresh.
+    /// A pending deferral wins over the anchor. For Weekly/Monthly/Yearly the first future weekly
+    /// slot that also satisfies the cadence (every 1st/4th/52nd ISO week) is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next database refresh fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextDatabaseRefreshFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        int mod = config.PruneMode switch
+        {
+            Configuration.PruneMode.Weekly => 1,
+            Configuration.PruneMode.Monthly => 4,
+            Configuration.PruneMode.Yearly => 52,
+            _ => 0
+        };
+        if (mod == 0)
+        {
+            return null;
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (_pruneDeferredUntil != DateTime.MinValue && _pruneDeferredUntil > nowUtc)
+        {
+            return _pruneDeferredUntil;
+        }
+
+        var nowLocal = DateTime.Now;
+        var spec = config.RandomPruneTime;
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var anchorDay = AlignToWeeklySpecDay(spec, nowLocal);
+        if (!anchorDay.HasValue)
+        {
+            return null;
+        }
+
+        for (int w = 0; w <= 60; w++)
+        {
+            var slot = ParseWeeklySpec(spec, anchorDay.Value.AddDays(7 * w));
+            if (slot.HasValue && IsoWeek(slot.Value) % mod == 0 && slot.Value > nowLocal)
+            {
+                return slot.Value.ToUniversalTime();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 3: the next scheduled OSHash refresh from the coordinator's weekly anchor.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. A pending deferral wins over the anchor.
+    /// The first future weekly slot is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next OSHash refresh fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextOshashRefreshFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (_oshashDeferredUntil != DateTime.MinValue && _oshashDeferredUntil > nowUtc)
+        {
+            return _oshashDeferredUntil;
+        }
+
+        var nowLocal = DateTime.Now;
+        var spec = config.RandomOshashTime;
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var anchorDay = AlignToWeeklySpecDay(spec, nowLocal);
+        if (!anchorDay.HasValue)
+        {
+            return null;
+        }
+
+        for (int w = 0; w <= 8; w++)
+        {
+            var slot = ParseWeeklySpec(spec, anchorDay.Value.AddDays(7 * w));
+            if (slot.HasValue && slot.Value > nowLocal)
+            {
+                return slot.Value.ToUniversalTime();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 3: starting from <paramref name="now"/>, move to the next date whose
+    /// weekday matches the day number in a "D HH:mm" weekly spec (1=Monday..7=Sunday).
+    /// </summary>
+    /// <param name="spec">The weekly spec.</param>
+    /// <param name="now">The starting local time.</param>
+    /// <returns>The nearest matching date, or null when the spec is malformed.</returns>
+    private static DateTime? AlignToWeeklySpecDay(string? spec, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var parts = spec.Split(' ');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out int targetD) || targetD < 1 || targetD > 7)
+        {
+            return null;
+        }
+
+        if (IsWeeklyDaySpec(spec, now))
+        {
+            return now;
+        }
+
+        int todayD = now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)now.DayOfWeek;
+        int diff = (targetD - todayD + 7) % 7;
+        return now.AddDays(diff == 0 ? 7 : diff);
+    }
+
+    /// <summary>
     /// F-M918 (operator finding 06.12.2026, verbatim: "actually hourly and daily recovery
     /// fire should be pending now, but only hourly is reported"): the two pools of a direction separately, so that the
     /// status line can name both. <see cref="GetPendingFires"/> stays at ONE due time per direction

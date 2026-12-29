@@ -8296,6 +8296,34 @@ internal static class Program
             && seite1213n5.Contains("if (upGroup.length) { nextGroups.push", StringComparison.Ordinal),
             "die Richtungsfilter fehlen");
 
+        // F-M1216-Nachtrag 3 (Betreiber 29.12.2026: "die restlichen Jobs ... in die Tabelle einpflegen").
+        var koord1216n3 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1216-Nachtrag 3/T774 (a): GetNextDatabaseRefreshFire existiert und prueft PruneMode plus Deferral",
+            koord1216n3.Contains("public DateTime? GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Weekly", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Monthly", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Yearly", StringComparison.Ordinal)
+            && koord1216n3.Contains("_pruneDeferredUntil", StringComparison.Ordinal),
+            "GetNextDatabaseRefreshFire ist nicht vorhanden oder prueft Modus/Deferral nicht");
+        Check("F-M1216-Nachtrag 3/T774 (b): GetNextOshashRefreshFire existiert und nutzt RandomOshashTime",
+            koord1216n3.Contains("public DateTime? GetNextOshashRefreshFire()", StringComparison.Ordinal)
+            && koord1216n3.Contains("RandomOshashTime", StringComparison.Ordinal)
+            && koord1216n3.Contains("_oshashDeferredUntil", StringComparison.Ordinal),
+            "GetNextOshashRefreshFire ist nicht vorhanden oder nutzt nicht den OSHash-Anker");
+        Check("F-M1216-Nachtrag 3/T774 (c): der Controller traegt database/oshash/postprocess und ruft beide Methoden",
+            status1213.Contains("GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
+            && status1213.Contains("GetNextOshashRefreshFire()", StringComparison.Ordinal)
+            && status1213.Contains("\"database\"", StringComparison.Ordinal)
+            && status1213.Contains("\"oshash\"", StringComparison.Ordinal)
+            && status1213.Contains("\"postprocess\"", StringComparison.Ordinal)
+            && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
+            "die drei neuen Eintraege oder ihre Bedingungen fehlen");
+        Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die drei Kinds auf ihre Texte",
+            seite1213n5.Contains("'database' ? 'database refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash' ? 'oshash refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal),
+            "kindText kennt die neuen Labels nicht");
+
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").
         var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
