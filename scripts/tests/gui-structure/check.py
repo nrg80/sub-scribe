@@ -3337,10 +3337,11 @@ def main():
     # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
     check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
           '<table>' in html and '<thead>' in html)
-    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Dir/Kind/Next',
+    check('F-M1216-Tabelle: die Tabelle hat die vier sichtbaren Spalten Dir/Kind/Next/Retry',
           '<th>Dir</th>' in html
           and '<th>Kind</th>' in html
-          and '<th>Next</th>' in html)
+          and '<th>Next</th>' in html
+          and '<th>Retry</th>' in html)
     check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
           'Recovery fires pending' not in html)
     check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
@@ -3365,37 +3366,92 @@ def main():
           'id="CycleDueLine"' not in html
           and 'Next cycle ' not in html
           and 'cyWhenIso' not in html)
-    check('F-M1216-Tabelle: das Kind bleibt die echte Art; " respaced" kommt aus dem Respaced-Flag',
-          'var kindText = function' in html
+    check('F-M1216-Tabelle: das Kind führt Lang- und Kurzform; die Entscheidung fällt an der gemessenen Breite',
+          'var subdlKindPair = function' in html
+          and 'subdlFitKindCell' in html
+          and 'data-kind-short' in html
+          and 'data-kind-long' in html
+          and 'getClientRects' in html
+          and 'addEventListener' in html
+          and "'resize'" in html
           and 'x.Respaced' in html
-          and "(x.Respaced ? ' respaced' : '')" in html
-          and ': k;' in html
-          and "k === 'day' ? 'daily recov'" in html
-          and "k === 'hour' ? 'hourly recov'" in html
-          and "k === 'database' ? 'db refresh'" in html
-          and "k === 'oshash' ? 'oshash refr.'" in html
-          and "k === 'postprocess' ? 'postproc.'" in html)
-    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
+          and "(x.Respaced ? ' spaced' : '')" in html
+          and "'1d-rec'" in html
+          and "'1d-recovery'" in html
+          and "'1h-rec'" in html
+          and "'1h-recovery'" in html
+          and "'db refr.'" in html
+          and "'db refresh'" in html
+          and "'osh. r.'" in html
+          and "'oshash refresh'" in html
+          and "'postpr.'" in html
+          and "'postprocess'" in html
+          and "'refetch'" in html
+          and "return [k, k]" in html)
+    check('F-M1216-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
+          "' spaced'" in html
+          and "' respaced'" not in html,
+          'altes Suffix "respaced" steht noch im Anzeigetext')
+    check('F-M1216-Tabelle: es gibt keinen Fragment "ospaced"',
+          'ospaced' not in html)
+    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (xx/yy) und tabular-nums',
+          'width: 5ch' in html
+          and 'font-variant-numeric: tabular-nums' in html
+          and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld rechtsbuendig',
+          'var retryText = function' in html
+          and 'display:inline-block;width:2ch;text-align:right' in html
+          and 'subdl-retry-n' in html
+          and 'subdl-retry-l' in html
+          and 'x.RetryLimit' in html
+          and 'x.RetryCount' in html)
+    check('F-M1216-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
+          "pad(next) + '/' + pad(x.RetryLimit)" not in html
+          and "return n < 10 ? '0' + n" not in html
+          and 'padStart' not in html,
+          'fuehrende Null-Polsterung ist noch vorhanden')
+    check('F-M1216-Nachtrag 7: Zeilen ohne Zaehler bekommen eine leere Retry-Zelle',
+          "if (!x || !x.RetryLimit) { return ''; }" in html)
+    check('F-M1216-Nachtrag 7: der Header heisst Retry',
+          '<th>Retry</th>' in html)
+    check('F-M1216-Nachtrag 7: die Tabelle hat genau vier Kopfzellen',
+          html.count('<th>Dir</th><th>Kind</th><th>Next</th><th>Retry</th>') == 1)
+    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Retry/Dir nicht',
           'table-layout: auto' in html
           and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
           and 'overflow-wrap: break-word' in html
           and 'white-space: normal' in html
           and '#RecoveryFiresLine td:first-child' in html
+          and '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3)' in html
           and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Tabelle: die Next-Spalte ist rechtsbuendig, tabular-nums und zeigt Datum direkt an der Uhrzeit',
+          '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums;' in html
+          and 'subdlFmtDateTimeShort' in html
+          and "d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html
+          and '&nbsp;' in html)
     check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
           "d === 'upload' ? 'up'" in html
           and "d === 'download' ? 'down'" in html
           and 'dirText(x.Direction)' in html)
-    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recov" bzw. "hourly recov"',
-          "k === 'day' ? 'daily recov'" in html
-          and "k === 'hour' ? 'hourly recov'" in html)
+    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
+          "case 'day':" in html
+          and "'1d-rec'" in html
+          and "'1d-recovery'" in html
+          and "case 'hour':" in html
+          and "'1h-rec'" in html
+          and "'1h-recovery'" in html)
     check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
-    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet month/day, ohne year',
+    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet Monat/Tag ohne Jahr und ohne Felder',
           'var subdlFmtDateTimeShort = function' in html
-          and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html)
+          and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html
+          and "'&nbsp;' + time" in html)
     check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
           "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
+    check('F-M1216-Nachtrag 5/T774 (e): die Next-Zelle hat keine 2ch/8ch-Felder mehr',
+          'display:inline-block;width:2ch;text-align:left;' not in html
+          and 'display:inline-block;width:8ch;text-align:right;' not in html,
+          'Füllfelder in der Next-Zelle sind noch vorhanden')
 
     # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
     # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.

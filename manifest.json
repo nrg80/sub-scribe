@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.24",
-        "changelog": "v12.4.4.24: a quota-stopped run reports deferred only when a recovery fire is actually pending for the direction, otherwise it ends ok with its detail; the Next activities table fits one line — db refresh, oshash refr., postproc., daily recov, hourly recov, respaced without brackets and no year in the Next column (F-M1217, F-M1216).",
+        "version": "12.4.4.26",
+        "changelog": "v12.4.4.26: in Next activities the date sits right up against the time and the afternoon marker stays in one column; the date slashes no longer line up (F-M1216).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.24/Jellyfin.Plugin.SubdlSync_12.4.4.24.zip",
-        "checksum": "1f80e0c55db6ec656d4f56faa5c637c6",
-        "timestamp": "2026-12-29T11:08:31Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.26-dev/Jellyfin.Plugin.SubdlSync_12.4.4.26.zip",
+        "checksum": "5211fc6856379e3923acf4d8de144bab",
+        "timestamp": "2026-12-29T14:26:20Z"
       }
     ]
   }

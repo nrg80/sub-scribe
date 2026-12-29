@@ -933,13 +933,18 @@
            sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
            F-M1216-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
            Dir und Next bleiben nowrap, Kind darf umbrechen und nimmt die Restbreite, damit
-           "db refresh respaced" bei 360--390 px nicht aus dem Rahmen laeuft. */
+           "db refresh spaced" bei 360--390 px nicht aus dem Rahmen laeuft.
+           F-M1216-Nachtrag 7: Retry-Spalte ist immer genau 5 Zeichen breit (xx/yy), tabular-nums,
+           kein Umbruch; Zaehler und Grenze stehen in je einem 2ch-Feld rechtsbuendig.
+           F-M1216-Nachtrag 5: die Next-Spalte ist rechtsbuendig, tabular-nums; das Datum steht
+           direkt an der Uhrzeit, ohne Felder, damit AM/PM untereinanderstehen. */
         #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; table-layout: auto; }
         #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
         #RecoveryFiresLine thead th { border-bottom-width: 2px; }
         #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; white-space: nowrap; }
         #RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%; white-space: normal; overflow-wrap: break-word; }
-        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; white-space: nowrap; }
+        #RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; width: 5ch; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 
         #WorkerRunList {
             display: grid;
@@ -1148,12 +1153,15 @@
             // F-M1216-Nachtrag 5 (Betreiber 29.12.2026, wörtlich: "Dann ohne jahr"): die Next-Spalte
             // der Next-activities-Tabelle trägt das volle Datum nicht; bei 360..390 px Viewport bricht
             // die Zeile sonst um. Tag und Uhrzeit reichen, das Jahr steht in der Reset-Zeile.
+            // F-M1216-Nachtrag 5a (Betreiber 29.12.2026): das Datum schmiegt sich rechtsbündig an die
+            // Uhrzeit, ohne Felder; die Schrägstriche müssen nicht mehr fluchten.
             var subdlFmtDateTimeShort = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
                 if (isNaN(d.getTime())) { return ''; }
-                var date = d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
                 var time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-                return date + ' ' + time;
+                // F-M1216-Nachtrag 5a: Datum direkt (month/day) + geschütztes Leerzeichen + Uhrzeit,
+                // rechtsbündig an der Uhrzeit; keine 2ch/8ch-Felder, damit AM/PM untereinanderstehen.
+                return d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) + '&nbsp;' + time;
             };
             var subdlFmtTime = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
@@ -1197,6 +1205,61 @@
                 if (isNaN(d.getTime())) { return null; }
                 return Math.floor(d.getTime() / 60000);
             };
+
+            // F-M1216-Nachtrag 4 (Betreiber 29.12.2026): die Kind-Spalte der Next-activities-Tabelle
+            // führt je Art eine Lang- und eine Kurzform. Beim Einsetzen der Zelle wird die Langform
+            // gemessen; passt sie einzeilig, bleibt sie, sonst wird auf die Kurzform zurückgefallen.
+            var subdlKindPair = function (k) {
+                switch (k) {
+                    case 'day': return ['1d-rec', '1d-recovery'];
+                    case 'hour': return ['1h-rec', '1h-recovery'];
+                    case 'database': return ['db refr.', 'db refresh'];
+                    case 'oshash': return ['osh. r.', 'oshash refresh'];
+                    case 'postprocess': return ['postpr.', 'postprocess'];
+                    case 'refetch': return ['refetch', 'refetch'];
+                    default: return [k, k];
+                }
+            };
+            var subdlKindFitsSingleLine = function (el, text) {
+                var saved = el.textContent;
+                el.textContent = text;
+                var range = document.createRange();
+                range.selectNodeContents(el);
+                var rects = range.getClientRects();
+                var fits = rects.length <= 1 && el.scrollWidth <= el.clientWidth + 0.5;
+                el.textContent = saved;
+                return fits;
+            };
+            var subdlFitKindCell = function (cell, shortText, longText) {
+                if (shortText === longText) {
+                    cell.textContent = shortText;
+                    return;
+                }
+                cell.textContent = longText;
+                if (!subdlKindFitsSingleLine(cell, longText)) {
+                    cell.textContent = shortText;
+                }
+            };
+            var subdlFitKindCells = function (container) {
+                var cells = container.querySelectorAll('td:nth-child(2)');
+                cells.forEach(function (cell) {
+                    var shortText = cell.getAttribute('data-kind-short');
+                    var longText = cell.getAttribute('data-kind-long');
+                    if (shortText != null && longText != null) {
+                        subdlFitKindCell(cell, shortText, longText);
+                    }
+                });
+            };
+            (function () {
+                var resizeTimer = null;
+                window.addEventListener('resize', function () {
+                    if (resizeTimer) { clearTimeout(resizeTimer); }
+                    resizeTimer = setTimeout(function () {
+                        var fireLine = document.querySelector('#RecoveryFiresLine');
+                        if (fireLine) { subdlFitKindCells(fireLine); }
+                    }, 100);
+                });
+            })();
 
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
             function subdlShowTab(tab) {
@@ -1671,24 +1734,32 @@
                             if (fireLine) {
                                 var tableHtml = '';
                                 if (hasFireNext) {
-                                    var kindText = function (k) {
-                                        return k === 'day' ? 'daily recov' : k === 'hour' ? 'hourly recov'
-                                            : k === 'database' ? 'db refresh' : k === 'oshash' ? 'oshash refr.'
-                                            : k === 'postprocess' ? 'postproc.' : k;
-                                    };
                                     var dirText = function (d) {
                                         return d === 'upload' ? 'up' : d === 'download' ? 'down' : d || '';
                                     };
+                                    // F-M1216-Nachtrag 7: Retry-Anzeige. x = bereits verbrauchter Zaehler + 1,
+                                    // y = Limit. Ohne fuehrende Null, Spalte bleibt 5 Zeichen breit. Kein Wert wenn Limit 0.
+                                    var retryText = function (x) {
+                                        if (!x || !x.RetryLimit) { return ''; }
+                                        var next = Math.min((x.RetryCount || 0) + 1, x.RetryLimit);
+                                        // F-M1216-Nachtrag 7: Zaehler und Grenze in je einem 2ch-Feld rechtsbuendig.
+                                        return '<span class="subdl-retry-n" style="display:inline-block;width:2ch;text-align:right;">' + next + '</span>/<span class="subdl-retry-l" style="display:inline-block;width:2ch;text-align:right;">' + x.RetryLimit + '</span>';
+                                    };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
-                                        return '<tr><td>' + dirText(x.Direction) + '</td><td>' + kindText(x.Kind) + (x.Respaced ? ' respaced' : '') + '</td><td>' + subdlFmtDateTimeShort(x.At) + '</td></tr>';
+                                        var pair = subdlKindPair(x.Kind);
+                                        var suffix = (x.Respaced ? ' spaced' : '');
+                                        var shortFull = pair[0] + suffix;
+                                        var longFull = pair[1] + suffix;
+                                        return '<tr><td>' + dirText(x.Direction) + '</td><td data-kind-short="' + shortFull + '" data-kind-long="' + longFull + '" class="subdl-kind-cell">' + shortFull + '</td><td>' + subdlFmtDateTimeShort(x.At) + '</td><td>' + retryText(x) + '</td></tr>';
                                     }).join('');
-                                    tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Dir</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
+                                    tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Dir</th><th>Kind</th><th>Next</th><th>Retry</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
 
                                 if (tableHtml) {
                                     fireLine.innerHTML = tableHtml;
                                     fireLine.style.display = '';
+                                    subdlFitKindCells(fireLine);
                                 } else {
                                     fireLine.innerHTML = '';
                                     fireLine.style.display = 'none';

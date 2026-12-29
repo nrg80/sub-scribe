@@ -318,6 +318,19 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M1216-Nachtrag 7 (operator instruction 29.12.2026): the current reschedule count for a slot,
+    /// read-only. Returns 0 when the slot has never been rescheduled today. The count is the number of
+    /// reschedules already consumed; the next attempt is <c>count + 1</c> (capped at
+    /// <see cref="MaxRescheduleAttempts"/>).
+    /// </summary>
+    /// <param name="slot">Slot label, see <see cref="TryCountReschedule"/>.</param>
+    /// <returns>The consumed reschedule count (0..<see cref="MaxRescheduleAttempts"/>).</returns>
+    public int GetRescheduleCount(string slot)
+    {
+        return _rescheduleCounts.TryGetValue(slot, out int count) ? count : 0;
+    }
+
+    /// <summary>
     /// Clears the reschedule budget for every slot once the UTC day rolls over — the same boundary
     /// the SubDL quota reset uses. Called from the scheduler tick (so it also happens while nothing
     /// else is running) and from <see cref="TryCountReschedule"/> (so a trigger arriving right after
