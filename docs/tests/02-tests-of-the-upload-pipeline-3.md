@@ -169,3 +169,5 @@
 **T777:** Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle, andere Quellen bleiben offen (F-M1215). **2 Pruefungen** in `endpoints`: `OpenPositionsFor` ist fuer moviesubtitles leer, fuer tvsubtitles steht die Position noch offen; der Check nutzt den Titel-Lock (F-M608/F-M771) und fasst den Absage-Key (subPos=-1) nicht an.
 
 **T778:** Die Quittung ist gefuellt, sobald irgendein Nicht-Ablehnungs-Wert eingetragen ist (F-M1220). **10 Pruefungen** in `endpoints`: Zeitstempel, SourceId, UploadId, Fingerprint und MtimeUnix schliessen die Quittung jeweils; eine leere existierende Zeile und eine Ablehnung schliessen nicht. Zusaetzlich: eine gefuellte Episode-Quittung wird von der ersten und von einer zweiten Spur derselben Sprache in derselben Folge gesehen; eine leere Quittung laesst die Spur offen.
+
+**T779:** Die Quittung wird geschrieben wie bei den anderen Quellen — Zeitpunkt und/oder Kennung (F-M1221). **3 Pruefungen** in `endpoints`: Erfolgszweig schreibt Zeitpunkt oder Kennung; ohne Quellenkennung wird `own:` mit Zeitpunkt gepraegt; leerer Aufruf bleibt aus.

@@ -7,6 +7,10 @@ gilt diese Seite; die Nummern bleiben als Geschichte stehen.
 ## 1. Die Upload-Quittung
 
 **Eine Quittung je Folge, Sprache und Quelle.** Leer = nicht hochgeladen, gefüllt = hochgeladen.
+**Geschrieben wird wie bei den anderen Quellen** — Zeitpunkt und/oder Kennung; liefert die Quelle
+keine Kennung, wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben (F-M488/F-M490).
+**Gelesen wird relaxed** — jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert; eine leere Zeile
+oder eine Ablehnung ist keine Quittung (F-M1220/F-M1221).
 Gelesen wird mit demselben Schlüssel, mit dem geschrieben wird: `e:<IMDb>|<Staffel>x<Nummer>|<Variante>|<Sprache>`.
 Ausführlich: [QUITTUNG.md](QUITTUNG.md).
 

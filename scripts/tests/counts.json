@@ -3243,6 +3243,12 @@
    "checks": 10,
    "requirement": "F-M1220",
    "title": "Quittung mit irgendeinem Nicht-Ablehnungs-Wert ist gefuellt; zweite Spur derselben Sprache findet dieselbe Quittung"
+  },
+  "T779": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M1221",
+   "title": "Quittung wird wie bei den anderen Quellen geschrieben — Zeitpunkt und/oder Kennung"
   }
  }
 }

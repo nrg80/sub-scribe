@@ -12,7 +12,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 ## Contents
 
 - [1. Tests of the seeder (§2)](tests/01-tests-of-the-seeder-2.md) — 6 tests
-- [2. Tests of the upload pipeline (§3)](tests/02-tests-of-the-upload-pipeline-3.md) — 53 tests
+- [2. Tests of the upload pipeline (§3)](tests/02-tests-of-the-upload-pipeline-3.md) — 54 tests
 - [3. Tests of the download pipeline (§4)](tests/03-tests-of-the-download-pipeline-4.md) — 67 tests
 - [4. Tests of upload postprocessing (§5)](tests/04-tests-of-upload-postprocessing-5.md) — 9 tests
 - [5. Tests of the database refresh (§6)](tests/05-tests-of-the-database-refresh-6.md) — 5 tests

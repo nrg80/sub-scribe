@@ -9036,6 +9036,28 @@ internal static class Program
             epDir.Dispose();
         }
 
+        // T779 / F-M1221: Die Quittung wird geschrieben wie bei den anderen Quellen —
+        // Zeitpunkt und/oder Kennung, auch wenn die Quelle selbst keine Kennung nennt.
+        Check(
+            "F-M1221: der Sofort-Markierer praegt bei fehlender Quellen-Kennung eine eigene mit Zeitpunkt",
+            abgabeQuelle1007.Contains("string marke = string.IsNullOrWhiteSpace(id) ? \"own:\" + Guid.NewGuid().ToString(\"N\") : id;", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("subdlUploadedAt: subdlId != null ? jetzt : null", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("tvSubtitlesUploadedAt: tvstId != null ? jetzt : null", StringComparison.Ordinal),
+            "");
+
+        Check(
+            "F-M1221: die Annahme ohne Kennung schreibt ebenfalls Zeitpunkt und eigene Kennung",
+            abgabeQuelle1007.Contains("string angenommeneId = Api.Endpoints.Provenance.OwnUploadId(", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("MarkAcceptedSource(", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("DateTime? subdlAt = spalten.Subdl ? at : null;", StringComparison.Ordinal),
+            "");
+
+        var sourceStoreQuelle = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1221: WriteTrackMark schreibt nur, wenn Zeitpunkt oder Kennung vorhanden ist",
+            sourceStoreQuelle.Contains("|| (closedAt == null && string.IsNullOrEmpty(downloadId) && string.IsNullOrEmpty(uploadId))", StringComparison.Ordinal),
+            "");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

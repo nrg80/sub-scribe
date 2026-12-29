@@ -12,6 +12,11 @@ stehen.
 - **Leer** — nicht hochgeladen.
 - **Gefüllt** (Zeitpunkt oder Id) — hochgeladen.
 
+Geschrieben wird wie bei den anderen Quellen: **Zeitpunkt und/oder Kennung** — keine Sonderform,
+kein eigener Marker, kein Ersatzwert nur damit etwas drinsteht. Liefert die Quelle keine Kennung,
+wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben, wie bisher (F-M488/F-M490).
+**Gelesen wird relaxed:** jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert (F-M1220/F-M1221).
+
 Gelesen wird mit demselben Schlüssel, mit dem geschrieben wurde: Folge (Serie, Staffel, Nummer) +
 Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zweiten Beleg.
 
@@ -27,6 +32,9 @@ Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zwei
 5. **Die Position ist kein Teil des Schlüssels.** Sie hat den Schlüssel am 21.11.2026 (Schema 20)
    gesprengt: eine Quittung je Spur statt je Folge und Sprache, dazu Zeilen ohne Kennung, die nie
    gefunden wurden. Das wird zurückgenommen.
+6. **Schreiben bleibt normal, Lesen bleibt relaxed.** Die Quittung wird wie bei den anderen
+   Quellen geschrieben — Zeitpunkt und/oder Kennung. Nur das Lesen ist relaxed: ein eingetragener
+   Wert gilt, eine leere Zeile oder eine Ablehnung ist keine Quittung (F-M1220/F-M1221).
 
 ## Was NICHT dazugehört
 
