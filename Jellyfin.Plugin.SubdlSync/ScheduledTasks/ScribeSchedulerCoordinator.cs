@@ -907,6 +907,38 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M1216-Nachtrag 5 (operator finding 29.12.2026): the reason token for ONE pot of a direction,
+    /// so the status table can label a respaced day/hour fire as <c>lock spacing</c>.
+    /// </summary>
+    /// <param name="upload">Direction: upload vs download.</param>
+    /// <param name="isHour">True for the hour pool, false for the day pool.</param>
+    /// <returns>The stored token, or null.</returns>
+    public string? GetPendingFireWhy(bool upload, bool isHour)
+    {
+        lock (_fireLock)
+        {
+            if (isHour)
+            {
+                var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+                if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+                {
+                    return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
+                }
+            }
+            else
+            {
+                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                if (tag.HasValue && DateTime.UtcNow < tag.Value)
+                {
+                    return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
     /// F-M475: the sentence the status line prints next to a pending attempt. The reason belongs to
     /// the MOMENT, not to the last run — pairing a fresh deferral with the previous run's cause was
     /// the defect this requirement fixes.
@@ -2618,11 +2650,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 if (_recoveryFireUploadUtc is { } tagUp && jetzt >= tagUp)
                 {
                     _recoveryFireUploadUtc = spaced;
+                    _recoveryFireUploadWhy = "respaced";
                 }
 
                 if (_hourFireUploadUtc is { } stundeUp && jetzt >= stundeUp)
                 {
                     _hourFireUploadUtc = spaced;
+                    _hourFireUploadWhy = "respaced";
                 }
             }
             else
@@ -2630,11 +2664,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 if (_recoveryFireDownloadUtc is { } tagDown && jetzt >= tagDown)
                 {
                     _recoveryFireDownloadUtc = spaced;
+                    _recoveryFireDownloadWhy = "respaced";
                 }
 
                 if (_hourFireDownloadUtc is { } stundeDown && jetzt >= stundeDown)
                 {
                     _hourFireDownloadUtc = spaced;
+                    _hourFireDownloadWhy = "respaced";
                 }
             }
 

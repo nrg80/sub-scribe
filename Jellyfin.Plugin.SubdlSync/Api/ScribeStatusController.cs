@@ -860,12 +860,16 @@ public class ScribeStatusController : ControllerBase
                 {
                     if (dlDay != default)
                     {
-                        fireNextItems.Add(("download", "day", dlDay));
+                        var dlDayWhy = coordNext.GetPendingFireWhy(upload: false, isHour: false);
+                        var dlDayKind = string.Equals(dlDayWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "day";
+                        fireNextItems.Add(("download", dlDayKind, dlDay));
                     }
 
                     if (dlHour != default)
                     {
-                        fireNextItems.Add(("download", "hour", dlHour));
+                        var dlHourWhy = coordNext.GetPendingFireWhy(upload: false, isHour: true);
+                        var dlHourKind = string.Equals(dlHourWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "hour";
+                        fireNextItems.Add(("download", dlHourKind, dlHour));
                     }
                 }
 
@@ -873,12 +877,16 @@ public class ScribeStatusController : ControllerBase
                 {
                     if (ulDay != default)
                     {
-                        fireNextItems.Add(("upload", "day", ulDay));
+                        var ulDayWhy = coordNext.GetPendingFireWhy(upload: true, isHour: false);
+                        var ulDayKind = string.Equals(ulDayWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "day";
+                        fireNextItems.Add(("upload", ulDayKind, ulDay));
                     }
 
                     if (ulHour != default)
                     {
-                        fireNextItems.Add(("upload", "hour", ulHour));
+                        var ulHourWhy = coordNext.GetPendingFireWhy(upload: true, isHour: true);
+                        var ulHourKind = string.Equals(ulHourWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "hour";
+                        fireNextItems.Add(("upload", ulHourKind, ulHour));
                     }
                 }
 

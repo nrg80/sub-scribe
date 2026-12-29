@@ -5762,6 +5762,35 @@ internal static class Program
             statusDatei.Contains("fireNextItems.Add((\"both\", \"lock spacing\", cycleDue.Value))", StringComparison.Ordinal)
             && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
 
+        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): a lock-busy deferral of the day/hour fire is reported
+        // in the Next activities table as "lock spacing" for that direction and pot.
+        Check(
+            "F-M1216-Nachtrag 5: the coordinator exposes a per-pot reason (direction × day/hour)",
+            coordDatei.Contains("public string? GetPendingFireWhy(bool upload, bool isHour)", StringComparison.Ordinal)
+            && coordDatei.Contains("public string? GetPendingFireWhy(bool upload)", StringComparison.Ordinal),
+            "the per-pot reason probe is missing or the old overload was removed");
+        Check(
+            "F-M1216-Nachtrag 5: a lock-busy deferral stamps the moved pot as respaced",
+            coordDatei.Contains("_recoveryFireDownloadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_recoveryFireUploadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_hourFireDownloadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_hourFireUploadWhy = \"respaced\";", StringComparison.Ordinal),
+            "DeferFire does not tag the deferred pot as respaced");
+        Check(
+            "F-M1216-Nachtrag 5: the controller maps a respaced pot to Kind 'lock spacing'",
+            statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: false)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: true)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: false)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: true)", StringComparison.Ordinal)
+            && statusDatei.Contains("? \"lock spacing\" : \"day\"", StringComparison.Ordinal)
+            && statusDatei.Contains("? \"lock spacing\" : \"hour\"", StringComparison.Ordinal),
+            "the controller does not relabel respaced day/hour rows to lock spacing");
+        Check(
+            "F-M1216-Nachtrag 5: non-respaced pots keep their day/hour kind",
+            statusDatei.Contains("var dlDayKind = string.Equals(dlDayWhy, \"respaced\", StringComparison.Ordinal) ? \"lock spacing\" : \"day\"", StringComparison.Ordinal)
+            && statusDatei.Contains("var dlHourKind = string.Equals(dlHourWhy, \"respaced\", StringComparison.Ordinal) ? \"lock spacing\" : \"hour\"", StringComparison.Ordinal),
+            "the day/hour fallback is missing");
+
         // -----------------------------------------------------------------------------------------
         // F-M738 (Befund 24.11.2026): "TMDb-Kennung weicht ab" wurde als "es wurde korrigiert"
         // gemeldet, und bei fehlender IMDb im Treffer blieb die ALTE IMDb neben der NEUEN

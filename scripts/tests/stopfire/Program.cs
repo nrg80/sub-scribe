@@ -139,6 +139,20 @@ c3.ScheduleRecoveryFireAt(upload: true, DateTime.UtcNow.AddMinutes(30));
 Check("a respaced fire names itself and does not borrow the quota wording",
     c3.PendingFireReason(upload: true) == "rate limit or lock busy",
     c3.PendingFireReason(upload: true) ?? "null");
+Check("a respaced day fire reports its pot-specific reason as respaced",
+    c3.GetPendingFireWhy(upload: true, isHour: false) == "respaced",
+    c3.GetPendingFireWhy(upload: true, isHour: false) ?? "null");
+Check("a respaced day fire does not invent an hour reason",
+    c3.GetPendingFireWhy(upload: true, isHour: true) == null,
+    c3.GetPendingFireWhy(upload: true, isHour: true) ?? "not-null");
+
+// F-M1216-Nachtrag 5: a regular quota day fire is NOT labelled respaced, so the table stays 'day'.
+var c1216 = new ScribeSchedulerCoordinator(null, new TestPaths(dir2), NullLogger<ScribeSchedulerCoordinator>.Instance);
+var quotaAnchor = DateTime.UtcNow.AddMinutes(120);
+c1216.ScheduleRecoveryFire(upload: true, quotaAnchor);
+Check("a regular quota day fire keeps its own reason token",
+    c1216.GetPendingFireWhy(upload: true, isHour: false) == "quota",
+    c1216.GetPendingFireWhy(upload: true, isHour: false) ?? "null");
 
 string disp = File.ReadAllText(Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
 Check("the scan defer no longer runs an in-process timer", !disp.Contains("_scanDeferTimer", StringComparison.Ordinal), "timer still present");
