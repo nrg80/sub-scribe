@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.31",
-        "changelog": "v12.4.4.31: the upload receipt is written at the moment the source accepts, not at the end of the run (F-M1223), so the second track of a language in the same episode finds it and stays down.",
+        "version": "12.4.4.32",
+        "changelog": "v12.4.4.32: within one item a text that was already accepted is not sent a second time — the receipt is copied to the second track and it is skipped (F-M1224); two different translations of the same language stay two entries.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.31-dev/Jellyfin.Plugin.SubdlSync_12.4.4.31.zip",
-        "checksum": "8b7df43d02d0011d5cc5b5eb693c5d4f",
-        "timestamp": "2026-12-29T19:09:39Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.32-dev/Jellyfin.Plugin.SubdlSync_12.4.4.32.zip",
+        "checksum": "31906d45e552ac73c5ab970d8c30d6bf",
+        "timestamp": "2026-12-29T19:31:19Z"
       }
     ]
   }
