@@ -3255,6 +3255,12 @@
    "checks": 9,
    "requirement": "F-M1222",
    "title": "Quittungsbildung je Upload-Quelle nachweisbar; Quellen ohne Kennung bekommen own: + Zeitstempel; Lesefall relaxed je Quelle"
+  },
+  "T781": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1223",
+   "title": "Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar"
   }
  }
 }

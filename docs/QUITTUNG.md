@@ -33,8 +33,9 @@ Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zwei
    gesprengt: eine Quittung je Spur statt je Folge und Sprache, dazu Zeilen ohne Kennung, die nie
    gefunden wurden. Das wird zurückgenommen.
 6. **Schreiben bleibt normal, Lesen bleibt relaxed.** Die Quittung wird wie bei den anderen
-   Quellen geschrieben — Zeitpunkt und/oder Kennung. Nur das Lesen ist relaxed: ein eingetragener
-   Wert gilt, eine leere Zeile oder eine Ablehnung ist keine Quittung (F-M1220/F-M1221).
+   Quellen geschrieben — Zeitpunkt und/oder Kennung, der Zeitpunkt mit der Annahme, die Kennung
+   nachgetragen (F-M1223). Nur das Lesen ist relaxed: ein eingetragener Wert gilt, eine leere Zeile
+   oder eine Ablehnung ist keine Quittung (F-M1220/F-M1221).
 
 ## Je Quelle (F-M1222)
 

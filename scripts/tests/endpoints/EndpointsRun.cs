@@ -9208,6 +9208,15 @@ internal static class Program
             perSourceDir.Dispose();
         }
 
+        // T781 / F-M1223: die Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar.
+        var uploadSource1223 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var okBlock1223 = Substring(uploadSource1223, "case { Ok: true }:", "case { SkippedItem: true }:");
+        Check(
+            "F-M1223: nach dem erfolgreichen Upload wird die Quittung sofort geflusht",
+            okBlock1223.Contains("Registry.Flush();", StringComparison.Ordinal)
+            && okBlock1223.Contains("F-M1223", StringComparison.Ordinal),
+            "der Flush steht nicht im Erfolgszweig");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

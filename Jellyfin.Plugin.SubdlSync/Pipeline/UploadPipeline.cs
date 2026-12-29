@@ -3043,6 +3043,10 @@ public sealed class UploadPipeline : IPackFiller
                                 osUploadedAt: vonOs ? angenommen : null));
                         }
 
+                        // F-M1223: the receipt (timestamp + optional id) must be visible immediately,
+                        // before the next candidate of the same episode/language is checked in this run.
+                        Registry.Flush();
+
                         // F-M550 (operator question 16.11.2026: „Why does the log say that after subdl
                         // the upload happened, it is not currently uploading to tvst?"): the line did not name the
                         // source — only the old prefix [SubDL] stood in front of it, and that reads like

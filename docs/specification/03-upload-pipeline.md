@@ -544,6 +544,8 @@ The site turns every line break into a space (seen in production), therefore a *
 
 **F-M1222 [U]:** **Die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar.** SubDL liefert bei Einzelupload `subtitle_id`/`sd_id` aus der Antwort, falls vorhanden, bei Staffelpack den Wert aus `PackIdOf`; tvsubtitles.net, moviesubtitles.org und opensubtitles.com liefern im akzeptierten Fall keine Upload-Kennung. In allen Faellen wird fuer eine annehmende Quelle eine Quittung geschrieben: entweder mit der echten Kennung oder, bei fehlender Kennung, mit einer eigenen `own:`-Kennung und demselben Zeitstempel (F-M488/F-M490). Die unterschiedlichen Rueckgabewege sind in `docs/QUITTUNG.md` dokumentiert; der Codepfad zeigt sich in den jeweiligen `*Engine.Translate`-Methoden und in `UploadPipeline.MarkSourceUploadNow` bzw. `MarkOf`. Geprueft in T780.
 
+**F-M1223 [U]:** **Die Quittung wird sofort nach der Annahme geschrieben, die Kennung nachgetragen.** Bis 12.4.4.30 stand die Quittung nur im Laufende-Batch der Pipeline; die zweite Spur derselben Sprache in derselben Folge fand sie nicht und ging ebenfalls hoch. Jetzt wird die Quittung (Zeitpunkt und ggf. eigene `own:`-Kennung) direkt nach dem erfolgreichen Upload-Markieren geflusht, bevor der naechste Kandidat geprueft wird; die echte SubDL-Id wird weiterhin einmal am Laufende nachgetragen (F-M588). Geprueft in T781.
+
 ### 3.5 The ffmpeg handle — one pass, one count, one exit code
 
 These three rules together are the reason why an extraction either is right or fails loudly. They stand here as *one* reading view, because they are only usable together; the requirements themselves are F-M405, F-M441, F-M658 and F-M659.
