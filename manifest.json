@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.32",
-        "changelog": "v12.4.4.32: within one item a text that was already accepted is not sent a second time — the receipt is copied to the second track and it is skipped (F-M1224); two different translations of the same language stay two entries.",
+        "version": "12.4.4.33",
+        "changelog": "v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded (F-M1225); the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.32-dev/Jellyfin.Plugin.SubdlSync_12.4.4.32.zip",
-        "checksum": "31906d45e552ac73c5ab970d8c30d6bf",
-        "timestamp": "2026-12-29T19:31:19Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.33-dev/Jellyfin.Plugin.SubdlSync_12.4.4.33.zip",
+        "checksum": "eb715e535a49200a7a609c808b4f0aa9",
+        "timestamp": "2026-12-29T21:45:30Z"
       }
     ]
   }
