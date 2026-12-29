@@ -12,9 +12,9 @@
         "version": "12.4.4.26",
         "changelog": "v12.4.4.26: in Next activities the date sits right up against the time and the afternoon marker stays in one column; the date slashes no longer line up (F-M1216).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.26-dev/Jellyfin.Plugin.SubdlSync_12.4.4.26.zip",
-        "checksum": "5211fc6856379e3923acf4d8de144bab",
-        "timestamp": "2026-12-29T14:26:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.26/Jellyfin.Plugin.SubdlSync_12.4.4.26.zip",
+        "checksum": "58bfcc245a074bf299d249c4871b49cc",
+        "timestamp": "2026-12-29T14:28:52Z"
       }
     ]
   }
