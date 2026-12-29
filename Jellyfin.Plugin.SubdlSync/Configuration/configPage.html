@@ -1668,8 +1668,8 @@
                                         var upGroup = fireNext.filter(function (x) { return x.Direction === 'upload'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
                                         var refGroup = fireNext.filter(function (x) { return x.Direction === 'both'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
                                         var nextGroups = [];
-                                        if (dlGroup.length) { nextGroups.push(dlGroup.map(fmtFire).join(', ')); }
-                                        if (upGroup.length) { nextGroups.push(upGroup.map(fmtFire).join(', ')); }
+                                        if (dlGroup.length) { nextGroups.push('download: ' + dlGroup.map(fmtFire).join(', ')); }
+                                        if (upGroup.length) { nextGroups.push('upload: ' + upGroup.map(fmtFire).join(', ')); }
                                         if (refGroup.length) { nextGroups.push(refGroup.map(fmtFire).join(', ')); }
                                         fireParts.push('Next attempt: ' + nextGroups.join(' · '));
                                     } else if (fa) {
