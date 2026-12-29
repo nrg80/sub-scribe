@@ -388,7 +388,7 @@ really delivered, and `--live` only reads. It counts **123** checks:
 
 | Rule | Bound as | Checks |
 |---|---|---|
-| F-M506 — the client against the recorded pages, and F-M508 — the upload endpoint against a counting handler | T228 | 84 |
+| F-M506 — the client against the recorded pages, and F-M508 — the upload endpoint against a counting handler | T228 | 85 |
 | F-M510 — the bracketed year separated off before the TMDb title comparison | T232 | 9 |
 | F-M511 — the raw quality mapped onto the site's rip value in the endpoint | T233 | 5 |
 | F-M513 — creating a film, the duplicate guard, the identifier looked up | T235 | 15 |

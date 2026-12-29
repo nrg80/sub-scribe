@@ -343,7 +343,7 @@
   },
   "T228": {
    "suite": "moviesubtitles",
-   "checks": 84
+   "checks": 85
   },
   "T229": {
    "suite": "endpoints",
@@ -383,7 +383,7 @@
   },
   "T238": {
    "suite": "tvsubtitles",
-   "checks": 15
+   "checks": 16
   },
   "T239": {
    "suite": "moviesubtitles",
@@ -1756,7 +1756,7 @@
   },
   "T526": {
    "suite": "sources",
-   "checks": 8
+   "checks": 10
   },
   "T527": {
    "suite": "endpoints",
@@ -3204,7 +3204,7 @@
   },
   "T773": {
    "suite": "endpoints",
-   "checks": 2,
+   "checks": 5,
    "requirement": "F-M1214",
    "title": "Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht"
   },

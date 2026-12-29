@@ -114,10 +114,12 @@ public sealed class TvstShowLookup
                 SourceTitleState.Unclear, Reason: "creating this show was already tried in this run");
         }
 
+        // F-M1214-Nachtrag 2: without a known first-air year the year check has no basis and no
+        // creation is allowed. A pure name hit was already taken above.
         if (firstAirYear is not int jahr || jahr < 1900 || jahr > 2100)
         {
             return new SourceTitleAnswer(
-                SourceTitleState.NotAskable, Reason: "the page asks for a first-air year and there is none");
+                SourceTitleState.NotAskable, Reason: "no first-air year to prove the page entry");
         }
 
         var staffeln = Math.Clamp(seasons ?? 1, 1, TvSubtitlesClient.MaxSeason);

@@ -4016,6 +4016,35 @@ internal static class Program
                     && handlerFremd.Posts == 1,
                     "state=" + fremd.State + " posts=" + handlerFremd.Posts + " gets=" + handlerFremd.Gets);
 
+                // (b3) F-M1214-Nachtrag 2: ohne bekanntes Anfangsjahr wird NICHTS angelegt.
+                var handlerOhneJahr = new TvstSiteHandler(512, "The Sample");
+                var seiteOhneJahr = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerOhneJahr)));
+                var ohneJahr0 = await seiteOhneJahr
+                    .FindOrCreateAsync("The Sample Ohne Jahr", 0, 9, "aaaa000000000002c", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                var ohneJahrNull = await seiteOhneJahr
+                    .FindOrCreateAsync("The Sample Ohne Jahr", null, 9, "aaaa000000000002d", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ohne bekanntes Anfangsjahr wird keine Serie angelegt (F-M1214-Nachtrag 2)",
+                    ohneJahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && ohneJahr0.TitleId is null
+                    && ohneJahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && ohneJahrNull.TitleId is null
+                    && handlerOhneJahr.Posts == 0,
+                    "state0=" + ohneJahr0.State + " stateNull=" + ohneJahrNull.State + " posts=" + handlerOhneJahr.Posts);
+
+                // (b4) F-M1214-Nachtrag 2: ein exakter Namensfund ohne Jahr bleibt ein Treffer.
+                var handlerExactOhneJahr = new TvstSiteHandler(512, "The Sample");
+                var seiteExactOhneJahr = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerExactOhneJahr)));
+                var exactOhneJahr = await seiteExactOhneJahr
+                    .FindOrCreateAsync("The Sample", null, 9, "aaaa000000000002e", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ein exakter Namensfund in der Liste bleibt ohne Jahr ein Treffer (F-M1214-Nachtrag 2)",
+                    exactOhneJahr.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Ready
+                    && exactOhneJahr.TitleId == "512"
+                    && handlerExactOhneJahr.Posts == 0,
+                    "state=" + exactOhneJahr.State + " id=" + exactOhneJahr.TitleId);
+
                 // (c) Kein Treffer: genau EINE Anlage, danach wird erneut gesucht.
                 var neu = new TmdbSeriesInfo("Beispielserie Test", "Beispielserie Test", 2026, 3);
                 var handlerNeu = new TvstSiteHandler(512, "The Sample") { AddAfterPost = (9001, "Beispielserie Test") };

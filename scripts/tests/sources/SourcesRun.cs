@@ -3843,6 +3843,16 @@ internal static class Program
               && lookup892.Contains("starts in", StringComparison.Ordinal),
             "F-M892/F-M1214: auch ein angelegter Titel wird nachgesehen — startet er nicht in unserem Jahr, kein Versand");
 
+        Check(lookup892.Contains("no first-air year to prove the page entry", StringComparison.Ordinal)
+              && lookup892.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
+            "F-M1214-Nachtrag 2: TvstShowLookup refuses creation when the first-air year is unknown");
+
+        string msubLookup1214 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "MsubMovieLookup.cs"));
+        Check(msubLookup1214.Contains("year is not > 0", StringComparison.Ordinal)
+              && msubLookup1214.Contains("the record names no year", StringComparison.Ordinal)
+              && msubLookup1214.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
+            "F-M1214-Nachtrag 2: MsubMovieLookup refuses creation when the year is unknown");
+
         // -----------------------------------------------------------------------------------------
         // ── F-M894 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag
         // lesbar — „could not read myPublishedSubtitles: The UTC time represented when the offset is

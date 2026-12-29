@@ -8649,7 +8649,8 @@ public sealed class UploadPipeline : IPackFiller
 
         if (year is not int unser || string.IsNullOrWhiteSpace(title))
         {
-            // Without a year we cannot verify — keep the stored value (old behaviour).
+            // Without a known year we cannot verify — keep the stored value.
+            // Creation itself is blocked by TvstShowLookup for unknown years (F-M1214-Nachtrag 2).
             return stored;
         }
 
