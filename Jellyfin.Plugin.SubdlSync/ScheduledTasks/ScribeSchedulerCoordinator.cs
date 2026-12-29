@@ -993,6 +993,35 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M1216-Nachtrag 5: the raw reason token for a maintenance slot, or null when nothing is pending.
+    /// The token is what decides whether the row is a lock-busy respacing ("lockbusy") or a normal
+    /// scheduled moment (anything else / null).
+    /// </summary>
+    /// <param name="slot">"refresh" (database), "oshash", or "postprocess".</param>
+    /// <returns>The stored token, or null.</returns>
+    public string? GetMaintenanceFireWhy(string slot)
+    {
+        var nowUtc = DateTime.UtcNow;
+        switch (slot)
+        {
+            case "refresh":
+                return _pruneDeferredUntil != DateTime.MinValue && nowUtc < _pruneDeferredUntil
+                    ? _refreshFireWhy
+                    : null;
+            case "oshash":
+                return _oshashDeferredUntil != DateTime.MinValue && nowUtc < _oshashDeferredUntil
+                    ? _oshashFireWhy
+                    : null;
+            case "postprocess":
+                return _postprocessArmUtc != DateTime.MinValue && nowUtc < _postprocessArmUtc
+                    ? _postprocessFireWhy
+                    : null;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
     /// F-M475: renders a stored reason token. Pure and clock-free on purpose: the moment a fire is
     /// CONSUMED has already passed when the tick reads it, and <see cref="PendingFireReason"/> answers
     /// "nothing pending" for an elapsed deadline (F-M368). Measured on the bench 15.11.2026: the scan

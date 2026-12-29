@@ -930,12 +930,16 @@
         }
         #StatsTable .subdl-stat-total { font-weight: 600; }
         /* F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
-           sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile. */
-        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; }
+           sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
+           F-M1216-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
+           Direction und Next bleiben nowrap, Kind darf umbrechen, damit "database refresh (respaced)"
+           bei 360--390 px nicht aus dem Rahmen laeuft. */
+        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; table-layout: auto; }
         #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
         #RecoveryFiresLine thead th { border-bottom-width: 2px; }
-        #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; }
-        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; }
+        #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; white-space: nowrap; }
+        #RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { white-space: normal; overflow-wrap: break-word; }
+        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; white-space: nowrap; }
 
         #WorkerRunList {
             display: grid;
@@ -1664,7 +1668,7 @@
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
-                                        return '<tr><td>' + (x.Direction || '') + '</td><td>' + kindText(x.Kind) + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
+                                        return '<tr><td>' + (x.Direction || '') + '</td><td>' + kindText(x.Kind) + (x.Respaced ? ' (respaced)' : '') + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
                                     }).join('');
                                     tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }

@@ -3361,13 +3361,21 @@ def main():
           and 'Postprocessing due' not in html)
     check('F-M1216-Tabelle: die doppelte Ankunfts-Prosa entfaellt (steht als download|upload/arrival in der Tabelle)',
           'Arrival fire pending' not in html)
-    check('F-M1216-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/lock spacing in der Tabelle)',
+    check('F-M1216-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/refetch mit Respaced=true in der Tabelle)',
           'id="CycleDueLine"' not in html
           and 'Next cycle ' not in html
           and 'cyWhenIso' not in html)
-    check('F-M1216-Tabelle: das neue Kind "lock spacing" laeuft unveraendert durch kindText',
+    check('F-M1216-Tabelle: das Kind bleibt die echte Art; "(respaced)" kommt aus dem Respaced-Flag',
           'var kindText = function' in html
+          and 'x.Respaced' in html
+          and "(x.Respaced ? ' (respaced)' : '')" in html
           and ': k;' in html)
+    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen, Next/Direction nicht',
+          'table-layout: auto' in html
+          and 'overflow-wrap: break-word' in html
+          and 'white-space: normal' in html
+          and '#RecoveryFiresLine td:first-child' in html
+          and '#RecoveryFiresLine td:last-child' in html)
     check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recovery" bzw. "hourly recovery"',
           "k === 'day' ? 'daily recovery'" in html
           and "k === 'hour' ? 'hourly recovery'" in html)

@@ -5750,25 +5750,29 @@ internal static class Program
             && coordDatei.Contains("GetPendingFires deliberately", StringComparison.Ordinal)
             && !coordDatei.Contains("result[\"PipelineCycle\"]", StringComparison.Ordinal));
         Check(
-            "F-M623/F-M1216-Nachtrag 4: the answer still carries CycleDue/Why/Attempt/Limit, and the deferred cycle is reported as a FireNext row",
+            "F-M623/F-M1216-Nachtrag 5: the answer still carries CycleDue/Why/Attempt/Limit, and the deferred cycle is reported as a FireNext refetch row with Respaced=true",
             statusDatei.Contains("CycleDue = cycleDue?.ToString(\"O\"", StringComparison.Ordinal)
             && statusDatei.Contains("CycleWhy = cycleWhy", StringComparison.Ordinal)
             && statusDatei.Contains("CycleAttemptLimit = cycleAttemptLimit", StringComparison.Ordinal)
-            && statusDatei.Contains("\"both\", \"lock spacing\", cycleDue.Value", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
             && !guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
             && !guiDatei.Contains("'Next cycle '", StringComparison.Ordinal));
         Check(
-            "F-M1216-Nachtrag 4: the cycle deferral sorts into FireNext like any other entry",
-            statusDatei.Contains("fireNextItems.Add((\"both\", \"lock spacing\", cycleDue.Value))", StringComparison.Ordinal)
+            "F-M1216-Nachtrag 5: the cycle deferral sorts into FireNext like any other entry",
+            statusDatei.Contains("fireNextItems.Add((\"both\", \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
             && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
 
-        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): a lock-busy deferral of the day/hour fire is reported
-        // in the Next activities table as "lock spacing" for that direction and pot.
+        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/...);
+        // Respaced=true markiert vom Lock verschobene Termine; die Seite haengt "(respaced)" an.
         Check(
             "F-M1216-Nachtrag 5: the coordinator exposes a per-pot reason (direction × day/hour)",
             coordDatei.Contains("public string? GetPendingFireWhy(bool upload, bool isHour)", StringComparison.Ordinal)
             && coordDatei.Contains("public string? GetPendingFireWhy(bool upload)", StringComparison.Ordinal),
             "the per-pot reason probe is missing or the old overload was removed");
+        Check(
+            "F-M1216-Nachtrag 5: the coordinator exposes a raw reason token for maintenance slots",
+            coordDatei.Contains("public string? GetMaintenanceFireWhy(string slot)", StringComparison.Ordinal),
+            "GetMaintenanceFireWhy is missing");
         Check(
             "F-M1216-Nachtrag 5: a lock-busy deferral stamps the moved pot as respaced",
             coordDatei.Contains("_recoveryFireDownloadWhy = \"respaced\";", StringComparison.Ordinal)
@@ -5777,19 +5781,29 @@ internal static class Program
             && coordDatei.Contains("_hourFireUploadWhy = \"respaced\";", StringComparison.Ordinal),
             "DeferFire does not tag the deferred pot as respaced");
         Check(
-            "F-M1216-Nachtrag 5: the controller maps a respaced pot to Kind 'lock spacing'",
+            "F-M1216-Nachtrag 5: the controller keeps day/hour kind and adds a Respaced flag",
             statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: false)", StringComparison.Ordinal)
             && statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: true)", StringComparison.Ordinal)
             && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: false)", StringComparison.Ordinal)
             && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: true)", StringComparison.Ordinal)
-            && statusDatei.Contains("? \"lock spacing\" : \"day\"", StringComparison.Ordinal)
-            && statusDatei.Contains("? \"lock spacing\" : \"hour\"", StringComparison.Ordinal),
-            "the controller does not relabel respaced day/hour rows to lock spacing");
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"day\", dlDayRespaced, dlDay))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"hour\", dlHourRespaced, dlHour))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"day\", ulDayRespaced, ulDay))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"hour\", ulHourRespaced, ulHour))", StringComparison.Ordinal),
+            "the controller does not keep day/hour kind and add Respaced");
         Check(
-            "F-M1216-Nachtrag 5: non-respaced pots keep their day/hour kind",
-            statusDatei.Contains("var dlDayKind = string.Equals(dlDayWhy, \"respaced\", StringComparison.Ordinal) ? \"lock spacing\" : \"day\"", StringComparison.Ordinal)
-            && statusDatei.Contains("var dlHourKind = string.Equals(dlHourWhy, \"respaced\", StringComparison.Ordinal) ? \"lock spacing\" : \"hour\"", StringComparison.Ordinal),
-            "the day/hour fallback is missing");
+            "F-M1216-Nachtrag 5: maintenance slots keep their kind and add Respaced via GetMaintenanceFireWhy",
+            statusDatei.Contains("GetMaintenanceFireWhy(\"refresh\")", StringComparison.Ordinal)
+            && statusDatei.Contains("GetMaintenanceFireWhy(\"oshash\")", StringComparison.Ordinal)
+            && statusDatei.Contains("GetMaintenanceFireWhy(\"postprocess\")", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"database\", dbRespaced, dbFire.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"oshash\", oshashRespaced, oshashFire.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"postprocess\", ppRespaced, ppFire.Value))", StringComparison.Ordinal),
+            "maintenance slots do not carry Respaced");
+        Check(
+            "F-M1216-Nachtrag 5: the FireNext DTO carries Respaced",
+            statusDatei.Contains("x.Respaced", StringComparison.Ordinal),
+            "Respaced is missing from the FireNext payload");
 
         // -----------------------------------------------------------------------------------------
         // F-M738 (Befund 24.11.2026): "TMDb-Kennung weicht ab" wurde als "es wurde korrigiert"

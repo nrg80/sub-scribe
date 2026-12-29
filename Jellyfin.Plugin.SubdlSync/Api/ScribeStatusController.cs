@@ -848,9 +848,12 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-        // F-M1216-Nachtrag 2: collect all pending fires for the "Next attempt" list. Only future
-        // appointments are included; empty directions are dropped on the page, not here.
-        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, System.DateTime At)>();
+        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
+        // oshash/postprocess/refetch); ein bool Respaced sagt, dass der Termin wegen Lock-Spacing
+        // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
+        // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
+        // deferred cycle anchor.
+        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At)>();
         try
         {
             var coordNext = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
@@ -861,15 +864,15 @@ public class ScribeStatusController : ControllerBase
                     if (dlDay != default)
                     {
                         var dlDayWhy = coordNext.GetPendingFireWhy(upload: false, isHour: false);
-                        var dlDayKind = string.Equals(dlDayWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "day";
-                        fireNextItems.Add(("download", dlDayKind, dlDay));
+                        var dlDayRespaced = string.Equals(dlDayWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("download", "day", dlDayRespaced, dlDay));
                     }
 
                     if (dlHour != default)
                     {
                         var dlHourWhy = coordNext.GetPendingFireWhy(upload: false, isHour: true);
-                        var dlHourKind = string.Equals(dlHourWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "hour";
-                        fireNextItems.Add(("download", dlHourKind, dlHour));
+                        var dlHourRespaced = string.Equals(dlHourWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("download", "hour", dlHourRespaced, dlHour));
                     }
                 }
 
@@ -878,22 +881,23 @@ public class ScribeStatusController : ControllerBase
                     if (ulDay != default)
                     {
                         var ulDayWhy = coordNext.GetPendingFireWhy(upload: true, isHour: false);
-                        var ulDayKind = string.Equals(ulDayWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "day";
-                        fireNextItems.Add(("upload", ulDayKind, ulDay));
+                        var ulDayRespaced = string.Equals(ulDayWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("upload", "day", ulDayRespaced, ulDay));
                     }
 
                     if (ulHour != default)
                     {
                         var ulHourWhy = coordNext.GetPendingFireWhy(upload: true, isHour: true);
-                        var ulHourKind = string.Equals(ulHourWhy, "respaced", StringComparison.Ordinal) ? "lock spacing" : "hour";
-                        fireNextItems.Add(("upload", ulHourKind, ulHour));
+                        var ulHourRespaced = string.Equals(ulHourWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("upload", "hour", ulHourRespaced, ulHour));
                     }
                 }
 
+                // F-M1216-Nachtrag 2: the regular refetch anchor (from the configured interval).
                 var refetchFire = coordNext.GetNextRefetchFire();
                 if (refetchFire.HasValue)
                 {
-                    fireNextItems.Add(("both", "refetch", refetchFire.Value));
+                    fireNextItems.Add(("both", "refetch", false, refetchFire.Value));
                 }
 
                 // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
@@ -902,13 +906,17 @@ public class ScribeStatusController : ControllerBase
                 var dbFire = coordNext.GetNextDatabaseRefreshFire();
                 if (dbFire.HasValue)
                 {
-                    fireNextItems.Add(("both", "database", dbFire.Value));
+                    var dbWhy = coordNext.GetMaintenanceFireWhy("refresh");
+                    var dbRespaced = string.Equals(dbWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("both", "database", dbRespaced, dbFire.Value));
                 }
 
                 var oshashFire = coordNext.GetNextOshashRefreshFire();
                 if (oshashFire.HasValue)
                 {
-                    fireNextItems.Add(("both", "oshash", oshashFire.Value));
+                    var oshashWhy = coordNext.GetMaintenanceFireWhy("oshash");
+                    var oshashRespaced = string.Equals(oshashWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("both", "oshash", oshashRespaced, oshashFire.Value));
                 }
 
                 var ppFire = coordNext.GetUploadPostprocessDue();
@@ -917,7 +925,17 @@ public class ScribeStatusController : ControllerBase
                     && cfg != null
                     && Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.MainSearchUploadOn(cfg))
                 {
-                    fireNextItems.Add(("both", "postprocess", ppFire.Value));
+                    var ppWhy = coordNext.GetMaintenanceFireWhy("postprocess");
+                    var ppRespaced = string.Equals(ppWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("both", "postprocess", ppRespaced, ppFire.Value));
+                }
+
+                // F-M623/F-M1216-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
+                // back by the lock — report it as refetch with Respaced=true.
+                var cycleDeferral = coordNext.GetCycleDeferral();
+                if (cycleDeferral.DueUtc.HasValue)
+                {
+                    fireNextItems.Add(("both", "refetch", true, cycleDeferral.DueUtc.Value));
                 }
             }
         }
@@ -928,25 +946,18 @@ public class ScribeStatusController : ControllerBase
 
         if (arrivalDown.HasValue)
         {
-            fireNextItems.Add(("download", "arrival", arrivalDown.Value));
+            fireNextItems.Add(("download", "arrival", false, arrivalDown.Value));
         }
 
         if (arrivalUp.HasValue)
         {
-            fireNextItems.Add(("upload", "arrival", arrivalUp.Value));
-        }
-
-        // F-M1216-Nachtrag 4 (operator 29.12.2026, verbatim: "Trag rs doch in die Tabelle ein, kind: lock spacing"):
-        // the deferred cycle anchor becomes one more row in the unified next-fire list.
-        if (cycleDue.HasValue)
-        {
-            fireNextItems.Add(("both", "lock spacing", cycleDue.Value));
+            fireNextItems.Add(("upload", "arrival", false, arrivalUp.Value));
         }
 
         fireNextItems.Sort((a, b) => a.At.CompareTo(b.At));
         var fireNextDebug = fireNextItems.Count == 0
             ? "next []"
-            : "next [" + string.Join(", ", fireNextItems.Select(x => $"{x.Direction} {x.Kind} {x.At:yyyy-MM-dd HH:mm}Z")) + "]";
+            : "next [" + string.Join(", ", fireNextItems.Select(x => $"{x.Direction} {x.Kind}{(x.Respaced ? " (respaced)" : "")} {x.At:yyyy-MM-dd HH:mm}Z")) + "]";
 
         // F-M1216: one debug line with everything the worker line calculated. No warning/info.
         _logger.LogDebug(
@@ -998,12 +1009,13 @@ public class ScribeStatusController : ControllerBase
                 Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
-            // F-M1216-Nachtrag 2: the unified next-fire list with ISO-8601 UTC stamps. Empty
-            // directions are omitted by the page, not by the endpoint.
+            // F-M1216-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
+            // Empty directions are omitted by the page, not by the endpoint.
             FireNext = fireNextItems.Select(x => new
             {
                 x.Direction,
                 x.Kind,
+                x.Respaced,
                 At = x.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             }).ToList(),
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
