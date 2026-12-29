@@ -3389,6 +3389,13 @@ def main():
     check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recov" bzw. "hourly recov"',
           "k === 'day' ? 'daily recov'" in html
           and "k === 'hour' ? 'hourly recov'" in html)
+    check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
+          'subdlFmtDateTimeShort(x.At)' in html)
+    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet month/day, ohne year',
+          'var subdlFmtDateTimeShort = function' in html
+          and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html)
+    check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
+          "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
 
     # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
     # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.
