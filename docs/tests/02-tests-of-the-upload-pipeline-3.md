@@ -164,4 +164,6 @@
 
 **T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.
 
-**T776:** Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; die Pipeline wiederverwendet ihn im Loop (F-M1218). **2 Prüfungen** in `endpoints`: der Upload-Seeder liest `allSubs` aus `_mediaSourceManager.GetMediaStreams`, nicht aus dem scan-weiten `probe`, und `UploadPipeline` setzt im Loop `allSubs = kopfAlleSubs`.
+**T776:** Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; die Pipeline wiederverwendet ihn im Loop (F-M1218). **2 Pruefungen** in `endpoints`: der Upload-Seeder liest `allSubs` aus `_mediaSourceManager.GetMediaStreams`, nicht aus dem scan-weiten `probe`, und `UploadPipeline` setzt im Loop `allSubs = kopfAlleSubs`.
+
+**T777:** Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle, andere Quellen bleiben offen (F-M1215). **2 Pruefungen** in `endpoints`: `OpenPositionsFor` ist fuer moviesubtitles leer, fuer tvsubtitles steht die Position noch offen; der Check nutzt den Titel-Lock (F-M608/F-M771) und fasst den Absage-Key (subPos=-1) nicht an.

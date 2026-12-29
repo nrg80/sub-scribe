@@ -19,6 +19,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Data;
 using Microsoft.Extensions.Logging;
 using Jellyfin.Plugin.SubScribe.Pipeline;
+using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
@@ -1470,9 +1471,51 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
+        // F-M1215 (operator decision 29.12.2026: "A closed title lock must close every position for this source"):
+        // the title lock (F-M608/F-M771) and the spent no-id ladder (F-M1192) close the whole film or show
+        // for this source, no matter which track is asked. This catches the chain where a sidecar refusal
+        // was stored under the loose position (subPos=-1) while the head asks the embedded position:
+        // the title lock is the same for both, so the position is terminal without touching the key path.
+        if (IsTitleClosedForSource(mediaHash, provider))
+        {
+            return true;
+        }
+
         // F-M669: the track IS a position — what is asked is ITS marker, not that of any other
         // track of the same language.
         return IsUploadedToPosition(mediaHash, track.SubPos, track.Language, track.HearingImpaired ?? false, provider);
+    }
+
+    /// <summary>
+    /// F-M1215: a title failure closed the whole title for this source (F-M608/F-M771), or the
+    /// no-id ladder has run out (F-M1192). Then every position of this film/show is terminal for
+    /// this source — the lock hangs on the title id (IMDb, otherwise TMDb), not on the content.
+    /// </summary>
+    /// <param name="mediaHash">Parent media hash.</param>
+    /// <param name="provider">The source in question.</param>
+    /// <returns>True when the title is closed for this source.</returns>
+    private bool IsTitleClosedForSource(string? mediaHash, SubtitleProvider provider)
+    {
+        if (string.IsNullOrEmpty(mediaHash))
+        {
+            return false;
+        }
+
+        var media = GetMedia(mediaHash);
+        if (media == null)
+        {
+            return false;
+        }
+
+        string? titleId = !string.IsNullOrWhiteSpace(media.ImdbId) ? media.ImdbId : media.TmdbId;
+        if (string.IsNullOrWhiteSpace(titleId))
+        {
+            return false;
+        }
+
+        string source = Provenance.Name(provider);
+        return TitleFailureStore.IsClosed(source, titleId, out _)
+            || TitleFailureStore.GivenUpWithoutId(source, titleId);
     }
 
     /// <summary>

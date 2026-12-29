@@ -536,6 +536,8 @@ The site turns every line break into a space (seen in production), therefore a *
 
 **F-M572 [U]:** **The episode title goes along as a comment — the file name stays that of the site.** tvsubtitles.net builds the file name from **its** episode entry. Measured on "Mo" S01E05: the library carries "Tombstone" (Jellyfin `ProviderIds` = TMDb 3701256), the site shows "Episode 5", and a title is no field that the upload sends. So the comment carries the title (`TMDB 3701256 / IMDb tt16274608 / Tombstone`), and only when it is no placeholder (`Episode 5`, `episode 5`, empty). The author-stays-empty decision and "ids only" continue to apply to everything else.
 
+**F-M1215 [U]:** **A closed title lock makes every position terminal for this source.** The title lock from F-M608/F-M771 and the spent no-id ladder from F-M1192 hang on the title (IMDb id, otherwise TMDb id), not on the content. `IsEmbedTerminalFor` therefore asks `TitleFailureStore.IsClosed` and `GivenUpWithoutId` per source before it falls through to the track marker. The lock is per source: a title closed for moviesubtitles leaves tvsubtitles open, and subdl is unaffected because it has no title-creation step. This also closes the chain where a sidecar refusal was stored under the loose position (`subPos=-1`) while the head asks an embedded position: the title lock is the same for both, so the position becomes terminal without touching the refusal key path. Verified by T777.
+
 ### 3.5 The ffmpeg handle — one pass, one count, one exit code
 
 These three rules together are the reason why an extraction either is right or fails loudly. They stand here as *one* reading view, because they are only usable together; the requirements themselves are F-M405, F-M441, F-M658 and F-M659.

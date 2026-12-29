@@ -8924,6 +8924,41 @@ internal static class Program
             && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
             "F-M1213 reset flag and guard");
 
+        // T777 / F-M1215: eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle,
+        // aber sie laesst andere Quellen offen. Der Check nutzt dabei den Titel-Lock (F-M608/F-M771)
+        // und fasst den Absage-Key (subPos=-1) nicht an.
+        var titleLockDir = new TempDir("title-lock");
+        try
+        {
+            using (var titleDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(titleLockDir.Path, null))
+            {
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(titleDb.Context);
+                var titleReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(titleDb, null, null);
+                const string hashTitle = "deadbeefdeadbeef";
+                const string imdbTitle = "tt27165187";
+                titleReg.EnsureFile(hashTitle, null, "/media/title.mkv", f =>
+                {
+                    f.ImdbId = imdbTitle;
+                    f.TmdbId = "438631";
+                });
+                titleReg.MarkEmbed(hashTitle, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed);
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(
+                    Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.Name(SubtitleProvider.MovieSubtitles),
+                    imdbTitle,
+                    "film-source-title-closed");
+                var offenMsub = titleReg.OpenPositionsFor(hashTitle, SubtitleProvider.MovieSubtitles, new[] { 0 });
+                var offenTvst = titleReg.OpenPositionsFor(hashTitle, SubtitleProvider.TvSubtitles, new[] { 0 });
+                Check("F-M1215: eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle",
+                    offenMsub.Count == 0 && offenTvst.Count == 1,
+                    "msub=" + offenMsub.Count + " tvst=" + offenTvst.Count);
+            }
+        }
+        finally
+        {
+            titleLockDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

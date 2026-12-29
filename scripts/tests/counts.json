@@ -3231,6 +3231,12 @@
    "checks": 2,
    "requirement": "F-M1218",
    "title": "Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; Pipeline-Loop wiederverwendet kopfAlleSubs"
+  },
+  "T777": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "F-M1215",
+   "title": "Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle; andere Quelle bleibt offen"
   }
- }
+}
 }
