@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 
 /// <summary>
-/// F-M730: the self-report of this source. It is the only one of the four that keeps an ACCOUNT and
+/// SR-13: the self-report of this source. It is the only one of the four that keeps an ACCOUNT and
 /// names its quota itself — which is why it answers both questions of the contract: "am I there" and "how
 /// much is still possible today".
 /// <para>
@@ -32,13 +32,13 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// </summary>
 public sealed class OsStatus : ISourceStatus
 {
-    /// <summary>F-M816: the last queried upload permission and when it was queried (seconds).</summary>
+    /// <summary>SR-20: the last queried upload permission and when it was queried (seconds).</summary>
     private static OsUploadPermission _erlaubnisWert = OsUploadPermission.Unknown;
 
-    /// <summary>F-M816: moment of the last probe, in seconds since the epoch.</summary>
+    /// <summary>SR-20: moment of the last probe, in seconds since the epoch.</summary>
     private static long _erlaubnisZeit;
 
-    /// <summary>F-M816: the sentence that stands in the lamp when the permission is missing.</summary>
+    /// <summary>SR-20: the sentence that stands in the lamp when the permission is missing.</summary>
     private const string _erlaubnisSatz = "API key not allowed for upload";
 
     private readonly SourceEngineContext _context;
@@ -68,7 +68,7 @@ public sealed class OsStatus : ISourceStatus
         OpenSubtitlesClient client = Client();
         var lichter = new List<SourceStatusLight>(2);
 
-        // F-M820 (operator instruction 29.11.2026: "And the traffic light please like subdl into opensubtitles.com API
+        // SR-28 (operator instruction 29.11.2026: "And the traffic light please like subdl into opensubtitles.com API
         // and Login"): two rows as with subdl.com — address and login are two pieces of information. The
         // address answers to the key alone (`/infos/formats`), the login needs the
         // account fields (`/infos/user` and `/login`).
@@ -110,7 +110,7 @@ public sealed class OsStatus : ISourceStatus
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // F-M1159 (operator order 25.12.2026: "Der 5 free downloads für os bitte rausnehmen. Os requires
+        // SR-31 (operator order 25.12.2026: "Der 5 free downloads für os bitte rausnehmen. Os requires
         // configuration api plus login"): there is no anonymous use any more. Without an account the
         // row is a warning that says what is missing — it is not a green line quoting a price.
         if (!HatKonto)
@@ -122,7 +122,7 @@ public sealed class OsStatus : ISourceStatus
         {
             try
             {
-                // F-M828: no remembered session — every check is a login.
+                // SR-21: no remembered session — every check is a login.
                 OsAccount konto = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
                 if (konto.Ok)
                 {
@@ -152,7 +152,7 @@ public sealed class OsStatus : ISourceStatus
             }
         }
 
-        // F-M816: may this key upload? The sentence sits on the API row (that is the place for the
+        // SR-20: may this key upload? The sentence sits on the API row (that is the place for the
         // state of the key), and only when this source's upload direction is switched on.
         string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
         if (abgabe is not null)
@@ -192,9 +192,9 @@ public sealed class OsStatus : ISourceStatus
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key");
         }
 
-        // F-M818: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
+        // SR-20: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
         // there is thus nothing to count — and no row: "no number" is a statement, not a zero
-        // (F-M733). F-M1159: and no fetch either — the source is not used without an account.
+        // (SR-13). SR-31: and no fetch either — the source is not used without an account.
         if (!HatKonto)
         {
             await Task.CompletedTask.ConfigureAwait(false);
@@ -206,7 +206,7 @@ public sealed class OsStatus : ISourceStatus
             OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
             if (!konto.Ok)
             {
-                // F-M839: the account carries a quota, it just cannot be read right now — the
+                // SR-40: the account carries a quota, it just cannot be read right now — the
                 // row therefore stays and names the reason, instead of disappearing with the bar.
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
@@ -221,7 +221,7 @@ public sealed class OsStatus : ISourceStatus
                 konto.Allowed,
                 konto.Remaining,
                 konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
-                // F-M811: the tier comes from the same self-report as the numbers (`level`), with
+                // SR-22: the tier comes from the same self-report as the numbers (`level`), with
                 // VIP accounts with the suffix that explains the 1,000 fetches.
                 Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level))
             {
@@ -239,7 +239,7 @@ public sealed class OsStatus : ISourceStatus
     }
 
     /// <summary>
-    /// F-M816: the suffix for the lamp when the consumer key may not upload — <c>null</c> when
+    /// SR-20: the suffix for the lamp when the consumer key may not upload — <c>null</c> when
     /// the question does not arise (upload direction off) or the permission is there.
     /// <para>
     /// The finding belongs in the lamp and not only in the log: "upload on" stands in the card, and
@@ -285,11 +285,11 @@ public sealed class OsStatus : ISourceStatus
     /// </summary>
     /// <returns>The client.</returns>
     /// <summary>
-    /// Gets a value indicating whether the account fields are set. F-M818: only then there are numbers
+    /// Gets a value indicating whether the account fields are set. SR-20: only then there are numbers
     /// (`/infos/user` requires a token) — the key alone carries search and fetch, but no
     /// counter.
     /// </summary>
-    // F-M820: the two rows of the lamp, named as with subdl.com (address and login).
+    // SR-28: the two rows of the lamp, named as with subdl.com (address and login).
     private const string ApiLightKey = "os";
     private const string ApiLightLabel = "OpenSubtitles.com API";
     private const string LoginLightKey = "osLogin";
@@ -307,9 +307,9 @@ public sealed class OsStatus : ISourceStatus
             Password = _settings.Secret(OsEngine.FieldPassword),
         };
 
-        // F-M816: the channel hangs on here too. Measured on 29.11.2026: the self-report built its
+        // SR-20: the channel hangs on here too. Measured on 29.11.2026: the self-report built its
         // client without a subscription, so the probe wrote into the void (0 trace lines) — the same gap that
-        // F-M814 closed for the engine, only one level deeper. Without this row the question
+        // SR-22 closed for the engine, only one level deeper. Without this row the question
         // "did you ask?" cannot be answered for lamp and quota.
         if (_context.Trace is not null)
         {

@@ -28,11 +28,11 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 /// <summary>
 /// The database refresh: reconciles the stored state with reality.
 /// <para>
-/// F-M94 (user decision 11.09.2026) started this as a prune: drop tracker state whose Jellyfin item
+/// ST-01 (user decision 11.09.2026) started this as a prune: drop tracker state whose Jellyfin item
 /// no longer exists, because a deleted movie left its retry/quota memories behind forever.
 /// </para>
 /// <para>
-/// F-M234 (user decision 28.09.2026) widened it into a refresh. Deleting an item is only the
+/// ST-02 (user decision 28.09.2026) widened it into a refresh. Deleting an item is only the
 /// crudest way reality drifts from the database: a subtitle file can be deleted while its media
 /// item stays, a download mark can claim "complete" for a language whose file is gone, and a
 /// sidecar can vanish without anything else changing. Those cases were invisible — the stored
@@ -52,7 +52,7 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 /// - No TTL/age-based pruning here by design (decided 11.09.2026): age proves nothing about item
 ///   existence; the existence checks above are the truth source.
 /// </summary>
-// F-M274/F-M275: fixed step sequence in ONE run under the global lock, work happens on a snapshot of the cache, decided per entry on the file fingerprint.
+// ST-01/ST-05: fixed step sequence in ONE run under the global lock, work happens on a snapshot of the cache, decided per entry on the file fingerprint.
 public class ScribeDatabaseRefreshTask : IScheduledTask
 {
     private readonly ILibraryManager _libraryManager;
@@ -63,7 +63,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     /// Initializes a new instance of the <see cref="ScribeDatabaseRefreshTask"/> class.
     /// </summary>
     /// <param name="libraryManager">Library manager.</param>
-    /// <param name="mediaSourceManager">Media source manager (for the embedded-track check, F-M258).</param>
+    /// <param name="mediaSourceManager">Media source manager (for the embedded-track check, ST-02).</param>
     /// <param name="logger">Logger.</param>
     public ScribeDatabaseRefreshTask(ILibraryManager libraryManager, IMediaSourceManager mediaSourceManager, ILogger<ScribeDatabaseRefreshTask> logger)
     {
@@ -82,7 +82,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     public string Description => "Checks stored state against reality: removed media are cleaned up, a deleted subtitle loses its verdict, a vanished file drops its download mark. Compacts the database.";
 
     /// <inheritdoc />
-    // F-M227: every task this plugin schedules reports ONE category, so the dashboard shows one
+    // UP-30: every task this plugin schedules reports ONE category, so the dashboard shows one
     // group instead of splitting the plugin's work.
     public string Category => "Sub Scribe";
 
@@ -107,7 +107,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubdlSyncDatabaseRefreshTask", Name);
 
-        // F-M891 (operator instruction 03.12.2026: "Include the database in the database reset and refresh"):
+        // SR-28 (operator instruction 03.12.2026: "Include the database in the database reset and refresh"):
         // the report database is maintained here, because this task also runs when
         // no download takes place — retention time 65 days for every state, done or not.
         try
@@ -115,12 +115,12 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
             meldungen.Ensure();
             int weg = meldungen.PurgeExpired(DateTime.UtcNow);
-            // F-M921: the candidate locks ("content already known") live in the same file and
+            // UP-41: the candidate locks ("content already known") live in the same file and
             // share the retention time — they are cleared here as well.
             int sperren = meldungen.PurgeDuplicates(DateTime.UtcNow);
             (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
             LogUtil.Normal(_logger,
-                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Blocks} Kandidatensperre(n) abgeräumt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (F-M891, F-M921).",
+                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Blocks} Kandidatensperre(n) abgeräumt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (SR-28, UP-41).",
                 weg, sperren, offen, erledigt, aufgegeben);
         }
         catch (Exception ex)
@@ -139,7 +139,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             return;
         }
 
-        // F-M94h (user decision 11.09.2026): the refresh mutates the SAME registry files
+        // UP-28 (user decision 11.09.2026): the refresh mutates the SAME registry files
         // (search/retry/idnotfound/qa/oshash JSON) that pipeline runs mutate — last-flush-wins
         // across instances could resurrect dropped entries or drop live updates. Take the single
         // global pipeline run lock and hold it exclusively; on overlap reschedule by
@@ -157,12 +157,12 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         try
         {
-            // F-M915 (operator order 06.12.2026, verbatim: "Additionally clean up for all caches in
+            // DL-19 (operator order 06.12.2026, verbatim: "Additionally clean up for all caches in
             // the db refresh. Audio cache in the db refresh"): every store previously cleaned up only ON
             // WRITE. A store that sees nothing new for a long time therefore kept its old entries
             // indefinitely — the refresh also runs when nothing is fetched, and now cleans
             // every store by its own rules: envelopes (3 days / 128 MB), archive and
-            // extraction tracks (15 days / 256 MB), TMDB facts and raw answers (F-M772).
+            // extraction tracks (15 days / 256 MB), TMDB facts and raw answers (TM-20).
             try
             {
                 var cfg = plugin.Configuration;
@@ -172,11 +172,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
                 int archivWeg = archiv.Trim();
 
-                // F-M1131: there is no second bookkeeping any more. The trim above already walks
-                // the directory and reports what it found (F-M767) — that IS the inventory.
+                // UP-48: there is no second bookkeeping any more. The trim above already walks
+                // the directory and reports what it found (CF-22) — that IS the inventory.
                 int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
-                // F-M963: the old TMDb store is removed seven days after the move. It is the
+                // TM-20: the old TMDb store is removed seven days after the move. It is the
                 // fallback level; as long as it lies there it only costs space, and its age tells when the
                 // move happened (after the move nobody writes into it any more).
                 string legacy = System.IO.Path.Combine(dataDir, "tmdb-cache.sqlite");
@@ -187,7 +187,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     {
                         System.IO.File.Delete(legacy);
                         _logger.LogInformation(
-                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite entfernt (7 Tage nach dem Umzug, F-M963).");
+                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite entfernt (7 Tage nach dem Umzug, TM-20).");
                     }
                     catch (Exception ex)
                     {
@@ -196,7 +196,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 }
 
                 _logger.LogInformation(
-                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, Antworten {Answers} (F-M915).",
+                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, Antworten {Answers} (DL-19).",
                     audioWeg,
                     archivWeg,
                     tmdbWeg);
@@ -265,7 +265,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 // ---- Phase 1b (operator order 08.10.2026: "Alleinige Aufgabe database refresh") ----
                 // Media rows whose FILE is gone while the Jellyfin item is still there. This is the
-                // case the pipelines' file-missing give-up (F-M60) used to clean up after three failed
+                // case the pipelines' file-missing give-up (QA-03) used to clean up after three failed
                 // runs; that mechanism is gone, so the refresh owns it now — and owns it better: it is
                 // keyed on the PATH, not on an item id, so it also reaches rows whose item is fine.
                 //
@@ -275,7 +275,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 // row. `collectRoots` is the same helper phase 3 already uses for the OSHash cache.
                 if (registry != null)
                 {
-                    // F-M1059: read the paths only — before, the whole file table went into the context.
+                    // ST-48: read the paths only — before, the whole file table went into the context.
                     var mediaRoots = Registry.OshashCache.RootsFromPaths(db.Files
                         .Project(m => m.Path)
                         .Where(p => !string.IsNullOrEmpty(p))
@@ -304,24 +304,24 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 progress.Report(50);
 
                 // ---- Phase 3: oshash cache paths ----
-                // F-M1037 (operator 14.12.2026: "Debug level please"): the cleaner ran without a logger and
+                // LG-09 (operator 14.12.2026: "Debug level please"): the cleaner ran without a logger and
                 // therefore stayed silent about its inventory — 1,691 records were there, the log said nothing.
                 var oshash = new Registry.OshashCache(db, _logger);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
-                // F-M895 (operator decision 03.12.2026): the cleaner of the pack rows is gone.
+                // SR-28 (operator decision 03.12.2026): the cleaner of the pack rows is gone.
                 // It inferred non-existence from a missing container id and took
                 // verdict and proof of real packs with it; the gate now compares the version of the season
                 // and resets the source note instead of deleting it. Nothing remains here.
 
-                // F-M583: verdicts without proof (duplicate-self-echo / duplicate-content, without a mark and
+                // ST-02: verdicts without proof (duplicate-self-echo / duplicate-content, without a mark and
                 // without a known origin) are discarded — the pairs are open again and the
                 // next run judges anew. Idempotent: 0 as soon as nothing is left.
                 removedUnbackedVerdicts = registry.ClearVerdictsWithoutEvidence();
 
                 progress.Report(65);
 
-                // ---- Phase 4 (F-M234 A+C): vanished subtitle files ----
+                // ---- Phase 4 (ST-02 A+C): vanished subtitle files ----
                 // The item still exists, only the subtitle is gone. Until now nothing noticed: the
                 // verdict row stayed "uploaded"/"rejected" and the download mark kept claiming the
                 // language was settled, so the item was reported complete forever.
@@ -347,7 +347,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                         forgottenSidecars = registry.ForgetSidecars(vanished);
                     }
 
-                    // F-M283 (user decision 02.10.2026): there is no download mark to drop any more.
+                    // ST-06 (user decision 02.10.2026): there is no download mark to drop any more.
                     // What the refresh still does here is ASK the one question — which required files
                     // are open on this disk — through the same reader the pipeline and the seeder
                     // use, so all three components can never disagree. It reports and writes nothing,
@@ -357,16 +357,16 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 progress.Report(75);
 
-                // ---- Phase 4b (F-M258): embedded rows that no longer match their file ----
+                // ---- Phase 4b (ST-02): embedded rows that no longer match their file ----
                 // A sidecar has a FILE, so phase 4 can probe it with File.Exists. An embedded track
                 // has no file — its evidence is the stream list, and until now nothing checked it:
                 // a row for a position that no longer exists (file replaced in place, streams
-                // removed, language re-tagged) stayed forever, and the HI question (F-M254) read its
+                // removed, language re-tagged) stayed forever, and the HI question (ST-07) read its
                 // answer from a track that was gone. Nothing here deletes on suspicion: a file whose
                 // streams cannot be read, or an item Jellyfin no longer resolves, is skipped.
                 if (registry != null)
                 {
-                    // F-M284: rows written before the forced property existed read back as
+                    // ST-06: rows written before the forced property existed read back as
                     // `false`, which would let a forced track pass as the film's dialogue and
                     // mark its language settled. Bring them up to date from their own names.
                     backfilledForced = BackfillForcedFlags(db);
@@ -390,7 +390,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                             break;
 
                         case Data.CompactOutcome.Repaired:
-                            // F-M237: the release failed, so the file was rewritten from its own
+                            // ST-03: the release failed, so the file was rewritten from its own
                             // rows. Reporting this as "compacted" would hide that the release
                             // broke; staying silent would hide that housekeeping worked again.
                             // The accepted path, not a defect (user decision 30.09.2026: "Compaction we will not solve
@@ -401,7 +401,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                             break;
 
                         case Data.CompactOutcome.Recovered:
-                            // F-M236: the rebuild failed but the store was brought back. Reporting
+                            // ST-03: the rebuild failed but the store was brought back. Reporting
                             // "compacted: X -> X" here would be a lie about the file, and staying
                             // silent would hide a broken rebuild.
                             compactNote = $"compaction failed — file not shrunk ({before} bytes stay)";
@@ -424,7 +424,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     _logger.LogWarning("[Sub Scribe-Refresh] compaction skipped ({Msg}).", ex.Message);
                 }
 
-                // F-M782: the same treatment for the TMDb store. It is its own file, so
+                // TM-21: the same treatment for the TMDb store. It is its own file, so
                 // it needs its own folding — otherwise it holds back rows that were long deleted.
                 try
                 {
@@ -446,7 +446,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 _logger.LogError(ex, "[Sub Scribe-Refresh] Refresh aborted mid-run — already-flushed parts stay, remainder untouched.");
             }
 
-            // F-M622 (measured 19.11.2026): the discarded verdicts without proof belong in the same
+            //  (measured 19.11.2026): the discarded verdicts without proof belong in the same
             // sum. They were missing here, so the worker line reported "removed 532 dead state"
             // while the log line below it named 968 verdicts — two numbers for one run, and
             // the visible one was the wrong one.
@@ -460,7 +460,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe-Refresh] Removed dead state: {Search} search / {Qa} qa-fail / {Oshash} oshash / {PrunedSubs} subtitle / {PrunedMedia} media (dead items) / {GonePathSubs} subtitle + {GonePathMedia} media (file gone from disk); {Unbacked} verdict(s) without evidence (F-M583). Forgot {Sidecars} vanished subtitle verdict(s); {OpenFiles} item(s) with an open required file; forgot {Embeds} stale embedded row(s).",
+                    "[Sub Scribe-Refresh] Removed dead state: {Search} search / {Qa} qa-fail / {Oshash} oshash / {PrunedSubs} subtitle / {PrunedMedia} media (dead items) / {GonePathSubs} subtitle + {GonePathMedia} media (file gone from disk); {Unbacked} verdict(s) without evidence (ST-02). Forgot {Sidecars} vanished subtitle verdict(s); {OpenFiles} item(s) with an open required file; forgot {Embeds} stale embedded row(s).",
                     removedSearch, removedQa, removedOshash,
                     removedPrunedSubtitles, removedPrunedMedia,
                     removedGonePathSubtitles, removedGonePathMedia,
@@ -540,7 +540,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     }
 
     /// <summary>
-    /// F-M284 (user decision 02.10.2026): backfills the FORCED property on rows written before it
+    /// ST-06 (user decision 02.10.2026): backfills the FORCED property on rows written before it
     /// existed.
     /// <para>
     /// A document store has no schema, so a row written by an older build simply has no
@@ -569,7 +569,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
         int updated = 0;
         var changed = new List<Data.SidecarEntity>();
 
-        // F-M1059: first the ids of the rows that say nothing yet (filtered in the database),
+        // ST-48: first the ids of the rows that say nothing yet (filtered in the database),
         // then fetch each one individually. Before that all 1,833 attachments lay in the context.
         var ohneAussage = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
         foreach (string kennung in ohneAussage)
@@ -580,7 +580,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 continue;
             }
 
-            // F-M285: an explicit `true` OR `false` is a statement and is left alone. Only a
+            // ST-06: an explicit `true` OR `false` is a statement and is left alone. Only a
             // `null` — a row that does not say — is filled. The distinction is the point: without
             // it a legacy gap and a deliberate "not forced" look identical.
             if (row.Forced.HasValue)
@@ -600,7 +600,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
             var (_, forced) = Registry.SidecarNaming.ReadFlags(name);
 
-            // F-M285: the gap is filled with the value that was READ — including `false`. Returning
+            // ST-06: the gap is filled with the value that was READ — including `false`. Returning
             // early on a name without the marker left a plain `.de.srt` row at `null` for ever, so it
             // never reached the explicit statement the three-valued rule requires: the row would keep
             // saying "I do not know" about a fact its own name states, and the datum would read as
@@ -624,7 +624,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     }
 
     /// <summary>
-    /// F-M258: drops embedded rows that no longer match the file's own tracks.
+    /// ST-02: drops embedded rows that no longer match the file's own tracks.
     /// <para>
     /// The sidecar half of this lives in <see cref="Registry.ContentHashRegistry.GetSidecarsMissingFromDisk"/>
     /// and needs only <c>File.Exists</c>. An embedded track has no file, so its evidence is the
@@ -682,7 +682,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 continue; // unknown ≠ deleted: an empty list may mean "cannot probe right now"
             }
 
-            // F-M258 (user decision 01.10.2026): a stored row is only provably stale when the
+            // ST-02 (user decision 01.10.2026): a stored row is only provably stale when the
             // POSITION is gone. The previous call compared against EmbeddedTracks, which lists a
             // track only once its language resolves — and Jellyfin caches its stream list, so a
             // container the gate corrected earlier in the cycle still reports Language=null. Every
@@ -705,7 +705,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     }
 
     /// <summary>
-    /// F-M283 (user decision 02.10.2026): how many items have an OPEN required file.
+    /// ST-06 (user decision 02.10.2026): how many items have an OPEN required file.
     /// <para>
     /// This used to be <c>InvalidateStaleDownloadMarks</c>: it walked every stored download mark,
     /// re-derived its "open tokens" and DROPPED the mark when a subtitle had vanished — a repair of
@@ -747,7 +747,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             targets, Plugin.Instance?.Configuration.DownloadHearingImpaired == true);
 
         int open = 0;
-        // F-M1059: information instead of objects — the loop only reads and writes nothing.
+        // ST-48: information instead of objects — the loop only reads and writes nothing.
         foreach (var media in db.Files
                      .Project(m => new { m.Path, m.JellyfinItemId })
                      .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId)
@@ -767,8 +767,8 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             // The SAME reader the pipeline and the seeder use, so all three answer alike. The
             // embedded rows the registry holds are part of the evidence, which is what makes a
             // subtitle inside the container count — and a VARIANT inside the container count as the
-            // variant, which the old language-keyed check could not express (F-M234, F-M282).
-            // F-M333: same mode as the seeder and the pipeline, or the refresh would report a file as
+            // variant, which the old language-keyed check could not express (ST-02, ST-06).
+            // DL-27: same mode as the seeder and the pipeline, or the refresh would report a file as
             // open while the queue considers it done — the two must answer alike (the reason
             // SubtitleCoverage exists as the ONE reader).
             var openPairs = registry.OpenPairs(
@@ -780,7 +780,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 continue;
             }
 
-            // F-M320 (operator order 08.10.2026): the QA retry limit is the FIT's budget and no longer
+            // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget and no longer
             // makes a pair actionless. The filter that used to sit here called an item "not missing
             // work" once its candidates had been gate-rejected enough times — a give-up the operator
             // removed, and the reason a file with only badly ripped candidates was never searched
@@ -804,7 +804,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
     }
 
     /// <summary>
-    /// F-M234: the embedded languages that count as coverage for a stored download mark.
+    /// ST-02: the embedded languages that count as coverage for a stored download mark.
     /// <para>
     /// Same sources the download pipeline consults, in the same order of authority: the REGISTRY
     /// first, because Jellyfin caches its stream list and still reports the OLD tag of a container

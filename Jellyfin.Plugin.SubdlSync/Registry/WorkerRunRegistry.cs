@@ -103,7 +103,7 @@ public sealed class WorkerRunRegistry
     /// <param name="name">Worker display name.</param>
     /// <param name="detail">Optional start detail.</param>
     /// <summary>
-    /// F-M401 (operator order 02.11.2026): marks a worker as started — and says right away whether it
+    /// UP-25 (operator order 02.11.2026): marks a worker as started — and says right away whether it
     /// runs dry.
     /// <para>
     /// The flag used to be written only on <see cref="Finish(string, string, string, bool)"/>, so a dry
@@ -125,7 +125,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail ?? "running";
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
-            // F-M1008 (finding 13.12.2026, 15:36): without this flush the row stayed at
+            // CF-18 (finding 13.12.2026, 15:36): without this flush the row stayed at
             // "run" in the file although the run ended normally. On the next start the sweeper read
             // "open" and wrote "failed — process ended mid-run" over it. A label that lies only
             // because of an unwritten row is worse than none.
@@ -139,7 +139,7 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
-    /// F-M1013 (finding 13.12.2026: "the seeder runs that long for 13 subs"): writes the progress
+    /// CF-18 (finding 13.12.2026: "the seeder runs that long for 13 subs"): writes the progress
     /// INTO the running row without starting it anew.
     /// <para>
     /// The occasion was not an error but the display: a scan over 2 649 entries takes six
@@ -211,7 +211,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
-            _db.SaveNow(); // F-M1008: das Ende muss in der Datei stehen, nicht nur im Kontext
+            _db.SaveNow(); // CF-18: das Ende muss in der Datei stehen, nicht nur im Kontext
         }
         catch (Exception ex)
         {
@@ -220,7 +220,7 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
-    /// Marks a worker row as cancelled by the operator (F-M353).
+    /// Marks a worker row as cancelled by the operator (LG-16).
     /// <para>
     /// A cancellation is NOT a run: it has a moment, not a beginning and an end. So unlike
     /// <see cref="Finish"/>, which keeps an existing start because that is the real beginning of the run,
@@ -249,7 +249,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = false;
             _db.WorkerRuns.Upsert(row);
-            _db.SaveNow(); // F-M1008
+            _db.SaveNow(); // CF-18
         }
         catch (Exception ex)
         {
@@ -259,7 +259,7 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
-    /// F-M621 (operator order 19.11.2026): on start closes every row whose run is still
+    /// LG-15 (operator order 19.11.2026): on start closes every row whose run is still
     /// open.
     /// <para>
     /// WHY: only <see cref="Finish(string, string, string, bool)"/> and
@@ -272,7 +272,7 @@ public sealed class WorkerRunRegistry
     /// previous run can still be alive") — for the rows this counterpart was missing.
     /// </para>
     /// <para>
-    /// NOT as a user stop: F-M293 records that a restart is not a button press. The row therefore gets
+    /// NOT as a user stop: LG-15 records that a restart is not a button press. The row therefore gets
     /// <see cref="Outcome.Failed"/> and the reason in the detail; <see cref="Outcome.Cancelled"/> would
     /// put a stop under the operator that nobody pressed.
     /// </para>
@@ -298,14 +298,14 @@ public sealed class WorkerRunRegistry
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
-                // F-M1008: the sweeper does NOT know whether the run aborted or was merely not ticked off.
+                // CF-18: the sweeper does NOT know whether the run aborted or was merely not ticked off.
                 // It therefore says what it sees — the row was open — and claims no
                 // abort.
                 row.Detail = reason;
                 _db.WorkerRuns.Upsert(row);
             }
 
-            // F-M1042 (operator finding 15.12.2026: "The run end state still is not
+            // LG-15 (operator finding 15.12.2026: "The run end state still is not
             // persisted in a way that it survives the restart"): WITHOUT this call the cleanup stayed
             // in the context. `Upsert` only notes an intent to write (RequestSave); if the
             // process dies before another path saves, the file still says "run" with an empty
@@ -347,7 +347,7 @@ public sealed class WorkerRunRegistry
     public const string UploadWorkerKey = "SubdlSyncUploadTask";
 
     /// <summary>
-    /// F-M322 (operator order 08.10.2026): the auto-sync's own worker key. It gets its own row rather
+    /// DL-25 (operator order 08.10.2026): the auto-sync's own worker key. It gets its own row rather
     /// than being folded into the Download row, because the alignment is the part of a download run
     /// the operator watches: a run can fetch 40 files and align none, and the Download row's single
     /// word cannot tell those two appart.
@@ -355,7 +355,7 @@ public sealed class WorkerRunRegistry
     public const string AutoSyncWorkerKey = "ScribeAutoSyncTask";
 
     /// <summary>
-    /// F-M323 (operator order 08.10.2026): the auto-sync's display name, in one place. The worker
+    /// DL-22 (operator order 08.10.2026): the auto-sync's display name, in one place. The worker
     /// type carries it too (<see cref="Qa.AutoSyncWorker.Name"/>); this constant is the registry's
     /// copy so the row and the worker cannot be renamed apart.
     /// </summary>

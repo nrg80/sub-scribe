@@ -7,14 +7,14 @@
 // State of the list: 486 codes, 183 of them with a two-letter counterpart and
 // 20 with a divergent terminological form (B != T).
 //
-// F-M797: the translation between the standards is not typed out, it is generated from the
+// UP-09: the translation between the standards is not typed out, it is generated from the
 // official list. Every row carries both three-letter forms, the two-letter code (empty when the
 // language has none) and the English name.
 
 namespace Jellyfin.Plugin.SubScribe.Language;
 
 /// <summary>
-/// The official ISO 639-2 list as data (F-M797).
+/// The official ISO 639-2 list as data (UP-09).
 /// </summary>
 public static class LanguageTable
 {

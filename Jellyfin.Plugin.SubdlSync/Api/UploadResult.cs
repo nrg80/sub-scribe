@@ -33,21 +33,21 @@ public class UploadResult
     public System.Text.Json.JsonDocument? Response { get; init; }
 
     /// <summary>
-    /// F-M488: the id the SOURCE gave our upload, when it gave one. SubDL fills it from its response,
+    /// TM-12: the id the SOURCE gave our upload, when it gave one. SubDL fills it from its response,
     /// the second source from the read-back of its episode page. Null means "no id known" — it is never
     /// guessed, because the store would then vouch for a row that does not exist.
     /// </summary>
     public string? SourceId { get; init; }
 
     /// <summary>
-    /// Gets F-M734: what happened to the TITLE when the job was supposed to bring it along (EnsureTitle). The
+    /// Gets SR-14: what happened to the TITLE when the job was supposed to bring it along (EnsureTitle). The
     /// flow's title ladder decides from it whether it may retry (only when nothing was sent),
     /// whether the pair is decided (title proven, identifier missing) or whether the title stays closed.
     /// </summary>
     public Sources.SourceTitleAnswer Title { get; set; } = Sources.SourceTitleAnswer.NotAsked;
 
     /// <summary>
-    /// F-M603 (operator decision 18.11.2026, route "A"): the source ACCEPTED the attempt but
+    /// TM-18 (operator decision 18.11.2026, route "A"): the source ACCEPTED the attempt but
     /// returned no usable identifier. Measured on moviesubtitles.org: <c>add-movie.php</c>
     /// answers <c>200</c>, the film number it created cannot be read out afterwards — and without a marker
     /// the pair stayed open forever. The file returned in EVERY run, was unpacked again and
@@ -62,7 +62,7 @@ public class UploadResult
     public bool SourceAccepted { get; private init; }
 
     /// <summary>
-    /// F-M609 (operator instruction 18.11.2026: "Why don't we take everything that is not acceptance as
+    /// TM-18 (operator instruction 18.11.2026: "Why don't we take everything that is not acceptance as
     /// a rejection and close the pair?" — and "connection to / no answer is something else than no
     /// positive verdict"): the attempt's VERDICT, in three separable cases.
     /// <para>
@@ -77,7 +77,7 @@ public class UploadResult
     public UploadVerdict Verdict { get; private init; } = UploadVerdict.Refused;
 
     /// <summary>
-    /// F-M685: the source's plain text, when it names one — for example
+    /// ST-35: the source's plain text, when it names one — for example
     /// "Duplicate upload: identical file already published". <see cref="Reason"/> stays our
     /// short reason alongside; this one is the site's sentence, so that a verdict stands in the source's wording
     /// and not in our translation.
@@ -85,27 +85,27 @@ public class UploadResult
     public string? SourceText { get; init; }
 
     /// <summary>
-    /// F-M685: was the attempt only TEMPORARILY impossible (429, hourly cap)? Then the source is
+    /// ST-35: was the attempt only TEMPORARILY impossible (429, hourly cap)? Then the source is
     /// "busy" — a real outcome, not "don't know". A timeout, a connection error or
     /// a cancellation is NOT that; it stays without an answer and thus without a verdict.
     /// </summary>
     public bool TemporarilyBusy { get; private init; }
 
     /// <summary>
-    /// F-M685: did nobody decide (timeout, connection error, 5xx, cap, cancellation)? The question
+    /// ST-35: did nobody decide (timeout, connection error, 5xx, cap, cancellation)? The question
     /// stands here so that no caller has to rebuild the verdict's value list.
     /// </summary>
     public bool Unanswered => Verdict == UploadVerdict.NoVerdict;
 
     /// <summary>
-    /// F-M550: the source that actually answered. The log used to name no source at all, and the old
+    /// QA-10: the source that actually answered. The log used to name no source at all, and the old
     /// <c>[SubDL]</c> prefix in front of an upload line read like "uploaded to SubDL" even when the
     /// upload went to tvsubtitles. Set by the chain where the source is known, not by its caller.
     /// </summary>
     public Configuration.SubtitleProvider? Source { get; set; }
 
     /// <summary>
-    /// F-M763 (operator decision 26.11.2026: "2. For upload and download" — the statistics count per
+    /// CF-16 (operator decision 26.11.2026: "2. For upload and download" — the statistics count per
     /// source): how many sources accepted this text. The chain asks all responsible sources;
     /// until now the caller counted one delivery, regardless of how many sources received it. Default 1, because
     /// a send to exactly one source (batch stage, follow-up) is one delivery.
@@ -132,8 +132,8 @@ public class UploadResult
         => new() { Ok = true, Response = response, Verdict = UploadVerdict.Accepted };
 
     /// <summary>
-    /// F-M687: the same, with the identifier that the source named in its answer — for a
-    /// container that is the one number that binds its episodes to ONE remote object (F-M414).
+    /// ST-26: the same, with the identifier that the source named in its answer — for a
+    /// container that is the one number that binds its episodes to ONE remote object (UP-14).
     /// </summary>
     /// <param name="response">The raw response.</param>
     /// <param name="sourceId">The identifier from the response, or null.</param>
@@ -147,9 +147,9 @@ public class UploadResult
     public static UploadResult Failed(string reason) => new() { Ok = false, Reason = reason };
 
     /// <summary>
-    /// F-M687: a source's NO — with its plain text alongside. <see cref="Reason"/> stays the short
+    /// ST-26: a source's NO — with its plain text alongside. <see cref="Reason"/> stays the short
     /// reason the run computes with; <see cref="SourceText"/> is the site's sentence, so that a verdict
-    /// stands in the store in the source's wording and not in our translation (F-M685).
+    /// stands in the store in the source's wording and not in our translation (ST-35).
     /// </summary>
     /// <param name="reason">The short reason.</param>
     /// <param name="sourceText">The source's plain text.</param>
@@ -158,7 +158,7 @@ public class UploadResult
         => new() { Ok = false, Reason = reason, SourceText = sourceText };
 
     /// <summary>
-    /// F-M687: the boundary's ONE outcome (<see cref="Sources.SourceOutcome"/>) in the chain's
+    /// ST-26: the boundary's ONE outcome (<see cref="Sources.SourceOutcome"/>) in the chain's
     /// verdict — the only place where a source's answer becomes a verdict, and thereby the
     /// only place where the four cases diverge:
     /// <list type="bullet">
@@ -167,21 +167,21 @@ public class UploadResult
     /// <item><c>Rejected</c> → <see cref="UploadVerdict.Refused"/>: refused, with the source's
     /// plain text.</item>
     /// <item><c>Busy</c> → <see cref="UploadVerdict.NoVerdict"/> with <see cref="TemporarilyBusy"/>: NO
-    /// verdict. The row stays open, the next run asks again (F-M609/F-M649).</item>
+    /// verdict. The row stays open, the next run asks again (TM-18/SR-23).</item>
     /// <item><c>Failed</c> → <see cref="UploadVerdict.NoVerdict"/>: likewise no verdict — network,
     /// login or the unknown; logged, nothing closed.</item>
     /// </list>
     /// <para>
     /// "Already present" remains a SKIP with the short reason <c>duplicate-content</c> and the
     /// plain text alongside: from that the coordinator recognises a container's rejection together with
-    /// its fingerprint (F-M644), and the single track is decided by content (F-M298), not by
+    /// its fingerprint (SR-06), and the single track is decided by content (ST-11), not by
     /// the source's word.
     /// </para>
     /// </summary>
     /// <param name="answer">The job's answer.</param>
     /// <returns>The result that the chain reads.</returns>
     /// <summary>
-    /// F-M734: carries the job's title answer onto the result. It is the only thing the flow
+    /// SR-14: carries the job's title answer onto the result. It is the only thing the flow
     /// still needs from the answer beyond the outcome (ladder, identifier into the store).
     /// </summary>
     /// <param name="ergebnis">The result of the send.</param>
@@ -219,7 +219,7 @@ public class UploadResult
     }
 
     /// <summary>
-    /// F-M687: the words with which a source says "I already have this" — the same ones the
+    /// ST-26: the words with which a source says "I already have this" — the same ones the
     /// SubDL client keys its classification on (<c>already exist</c>/<c>identical file already
     /// published</c>/<c>duplicate</c>). The classification is a statement about the CONTENT and applies to
     /// every source alike.
@@ -232,10 +232,10 @@ public class UploadResult
             || text.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M609/F-M685: no answer — timeout, connection error, 5xx, cap, cancellation by us.
+    /// TM-18/ST-35: no answer — timeout, connection error, 5xx, cap, cancellation by us.
     /// NO verdict from the source, therefore the pair stays open and the next run asks again.
     /// <para>
-    /// F-M685: <paramref name="busy"/> separates "temporarily not possible" (429, hourly cap) from
+    /// ST-35: <paramref name="busy"/> separates "temporarily not possible" (429, hourly cap) from
     /// "nobody answered" (timeout, network). Only the first is an outcome of the source.
     /// </para>
     /// </summary>
@@ -249,13 +249,13 @@ public class UploadResult
     /// Creates a skip result.
     /// </summary>
     /// <param name="reason">Why the attempt was skipped.</param>
-    /// <param name="sourceText">F-M685: the source's plain text, when it named one.</param>
+    /// <param name="sourceText">ST-35: the source's plain text, when it named one.</param>
     /// <returns>The result.</returns>
     public static UploadResult Skipped(string reason, string? sourceText = null)
         => new() { Ok = false, SkippedItem = true, Reason = reason, SourceText = sourceText };
 
     /// <summary>
-    /// F-M603: the source took the attempt but returned no usable id — evidence enough to close the pair,
+    /// TM-18: the source took the attempt but returned no usable id — evidence enough to close the pair,
     /// but not a success to report.
     /// </summary>
     /// <param name="reason">Why the source named no id.</param>
@@ -265,14 +265,14 @@ public class UploadResult
 }
 
 /// <summary>
-/// F-M609: what a single upload attempt ended in. See <see cref="UploadResult.Verdict"/>.
+/// TM-18: what a single upload attempt ended in. See <see cref="UploadResult.Verdict"/>.
 /// </summary>
 public enum UploadVerdict
 {
     /// <summary>The source took the upload (2xx, or <c>status:true</c> at SubDL).</summary>
     Accepted,
 
-    /// <summary>The source took the upload but named no id — evidence enough to close the pair (F-M603).</summary>
+    /// <summary>The source took the upload but named no id — evidence enough to close the pair (TM-18).</summary>
     AcceptedWithoutId,
 
     /// <summary>There is a decision: the site said no, or one of our own pre-checks did. Closes the pair.</summary>

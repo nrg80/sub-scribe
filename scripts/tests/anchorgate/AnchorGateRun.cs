@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T160 / F-M368: a run that deferred itself must come back, and a deadline must
+// T160 / ST-01: a run that deferred itself must come back, and a deadline must
 // be read in the clock it was written in.
 //
 // THE MEASURED CASE, replayed as three assertions (28.10.2026, prod):
@@ -132,7 +132,7 @@ internal static class Program
         Check(src.Contains("AnchorJobGate.NormalizeDeadline(when)", StringComparison.Ordinal),
             "the state parser normalises deadlines on load");
 
-        // F-M368: one counter per job. "dbrefresh" was a SECOND budget for the refresh — counted by
+        // ST-01: one counter per job. "dbrefresh" was a SECOND budget for the refresh — counted by
         // ScheduleRefreshFire, never reset by the fire — so after 16 task-side deferrals the arming call
         // refused silently and left no deadline at all.
         Check(src.Contains("TryCountReschedule(\"refresh\",", StringComparison.Ordinal),
@@ -142,14 +142,14 @@ internal static class Program
         Check(src.Contains("ResetReschedule(\"refresh\")", StringComparison.Ordinal),
             "a real refresh fire clears that counter");
 
-        // F-M368, second half: the refetch slot PRINTED a retry time and stored nothing, so it re-probed
+        // ST-01, second half: the refetch slot PRINTED a retry time and stored nothing, so it re-probed
         // every 30-s tick, burnt its 16x budget in ~8 minutes and then went silent. The spacing is a
         // stored UTC deadline now — gated, cleared on fire, persisted.
         Check(src.Contains("_refetchDeferredUntil = nowUtc.AddMinutes", StringComparison.Ordinal),
             "the refetch deferral arms a real UTC deadline");
         Check(src.Contains("AnchorJobGate.DeferralElapsed(nowUtc, _refetchDeferredUntil)", StringComparison.Ordinal),
             "and the slot is gated by it instead of re-probing every tick");
-        Check(src.Contains("_refetchDeferredUntil = DateTime.MinValue; // F-M368: fired", StringComparison.Ordinal),
+        Check(src.Contains("_refetchDeferredUntil = DateTime.MinValue; // ST-01: fired", StringComparison.Ordinal),
             "a real refetch fire clears it");
         Check(src.Contains("refetchDefer", StringComparison.Ordinal)
               && src.Contains("ParseInstant(fields, \"refetchDefer\")", StringComparison.Ordinal),
@@ -157,7 +157,7 @@ internal static class Program
         Check(!src.Contains("var spacedRef = now.AddMinutes", StringComparison.Ordinal),
             "no retry time is merely printed any more");
 
-        // F-M368, third part: the display. A deadline that has already passed was still reported as a
+        // ST-01, third part: the display. A deadline that has already passed was still reported as a
         // pending fire, so the row read "defer - next attempt Wed 4:40 PM" hours after 16:40 while the run
         // had finished green. Every one of the five keys must be gated by a deadline still in the future.
         var pend = src.IndexOf("public System.Collections.Generic.Dictionary<string, DateTime> GetPendingFires()", StringComparison.Ordinal);
@@ -168,13 +168,13 @@ internal static class Program
         Check(body.Contains("if (prune != DateTime.MinValue && nowUtc < prune)", StringComparison.Ordinal),
             "the database deadline specifically is gated");
 
-        // ── 5. The upload postprocessing holds the refetch (F-M666) ──────────────
+        // ── 5. The upload postprocessing holds the refetch (SR-11) ──────────────
         // Operator order 21.11.2026, „Retetch zählt auch den Postprocessing mit": while an upload
         // postprocessing is armed or running, the refetch fire is deferred — like a held run lock, with a
         // reason a reader can act on. The decision is a pure function so it can be checked here without a
         // server: `ScribeSchedulerCoordinator.CheckAndFire` returns at once when `Plugin.Instance` is null,
         // and `Plugin.Instance` has a private setter, so the tick itself is not driveable from a test.
-        Console.WriteLine("5. Upload postprocessing holds the refetch (F-M666)");
+        Console.WriteLine("5. Upload postprocessing holds the refetch (SR-11)");
 
         var ppNow = new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc);
         var ppDue = ppNow.AddMinutes(20);
@@ -197,7 +197,7 @@ internal static class Program
             "an overdue armed moment ⇒ no hold either (the postprocessing block above had its turn)");
 
         Check(AnchorJobGate.UploadPostprocessHold(ppNow, ppDue, false, true, 0) is null,
-            "UploadPostprocessDelayMinutes = 0 ⇒ no anchor and no hold (F-M445, refetch runs as today)");
+            "UploadPostprocessDelayMinutes = 0 ⇒ no anchor and no hold (UP-27, refetch runs as today)");
 
         var heldRunning = AnchorJobGate.UploadPostprocessHold(ppNow, null, true, true, 30);
         Check(heldRunning == "upload postprocessing is running",
@@ -212,7 +212,7 @@ internal static class Program
 
         // The wiring: the coordinator must not grow a second mechanism. It asks this gate, inside the
         // refetch block, and does exactly what the lock test does — deadline, reason, budget, return.
-        Console.WriteLine("6. Refetch wiring (F-M666)");
+        Console.WriteLine("6. Refetch wiring (SR-11)");
         var refetchStart = src.IndexOf("// Only here does RefetchInterval decide anything:", StringComparison.Ordinal);
         Check(refetchStart > 0, "the refetch block is present");
         var refetchBlock = refetchStart > 0 ? src.Substring(refetchStart, Math.Min(12000, src.Length - refetchStart)) : string.Empty;
@@ -241,7 +241,7 @@ internal static class Program
         Check(refetchBlock.Contains("TryCountReschedule(\"refetch\", \"postprocessing pending\")", StringComparison.Ordinal),
             "it counts on the same 16× budget as the other refetch deferrals");
         Check(refetchBlock.Contains("refetch", StringComparison.Ordinal)
-              && src.Contains("Refetch fire ({Anchor}) deferred — {Why}; retrying at {Retry:yyyy-MM-dd HH:mm} local (F-M666).", StringComparison.Ordinal),
+              && src.Contains("Refetch fire ({Anchor}) deferred — {Why}; retrying at {Retry:yyyy-MM-dd HH:mm} local (SR-11).", StringComparison.Ordinal),
             "the log line names the cause in the operator's words and the retry moment in local time");
 
         Console.WriteLine();

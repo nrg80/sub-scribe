@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M1021: der Text einer Spur lag am 13.12.2026 umsonst im Speicher. Der Schluessel trug Groesse und
+// CF-20: der Text einer Spur lag am 13.12.2026 umsonst im Speicher. Der Schluessel trug Groesse und
 // Zeit der Datei; ein Schreibvorgang in den Container machte daraus einen Fehltreffer, und dieselbe
 // Staffel wurde ein zweites Mal entpackt. Der Test prueft die Eigenschaft, auf die es ankommt:
 // der genaue Schluessel MUSS sich bei einer Aenderung der Datei aendern, der inhaltliche DARF es nicht.

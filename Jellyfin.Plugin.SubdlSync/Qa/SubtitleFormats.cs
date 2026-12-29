@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M935: a downloaded file is brought into the ONE form the rest of the run speaks — SRT.
+// SR-26: a downloaded file is brought into the ONE form the rest of the run speaks — SRT.
 //
 // WHY THIS EXISTS AT ALL. Every gate behind the fetch works on SRT text: the structure check
 // (`hh:mm:ss,mmm --> hh:mm:ss,mmm`), the cue minimum, the runtime window, the language verdict,
@@ -53,7 +53,7 @@ using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
-/// <summary>The containers the sources actually deliver (F-M935).</summary>
+/// <summary>The containers the sources actually deliver (SR-26).</summary>
 public enum SubtitleFormat
 {
     /// <summary>SubRip — what the rest of the run speaks.</summary>
@@ -72,7 +72,7 @@ public enum SubtitleFormat
     Unknown,
 }
 
-/// <summary>Sniffs the container of a decoded subtitle and converts it to SRT (F-M935).</summary>
+/// <summary>Sniffs the container of a decoded subtitle and converts it to SRT (SR-26).</summary>
 public static class SubtitleFormats
 {
     private static readonly Regex MicroDvdLine = new(@"^\{(\d+)\}\{(\d+)\}(.*)$", RegexOptions.Compiled);

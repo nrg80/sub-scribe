@@ -273,3 +273,9 @@ A conditional follow-up reseed runs once per cycle only when new library arrival
 - SubDL is the source that currently declares it needs a follow-up pass.
 - The upload endpoint checks the container (a pack is one `.zip`) and nothing else; the source's pack switch decides whether packs are allowed.
 - A release group behind a dash counts only when the segment in front of it is a technical token; a segment ending in an episode tag can never be followed by a group.
+
+## CF-25 — No loose subtitle rename
+
+Loose subtitle files are never renamed. The detected language is stored in the registry, but the original file name on disk is left untouched. The statistics line for renamed loose subtitles is removed.
+
+**Why** — Renaming library files is no longer performed, so no counter can report it.

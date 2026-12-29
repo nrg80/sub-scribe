@@ -16,11 +16,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1077: memory and time per section of one upload item.
+/// UP-45: memory and time per section of one upload item.
 /// <para>
 /// WHY THIS EXISTS: on 16.12.2026 an upload with 19 entries ran to 1,004 MB of heap
 /// (container limit 2,048 MB) — and nobody could say which section holds the memory.
-/// The existing line (F-M598) named only the duration of the previous item. Four
+/// The existing line (LG-07) named only the duration of the previous item. Four
 /// marks per item — start, header, extraction, send — turn the guess into a
 /// number; the lines go to the detail log and change no behaviour.
 /// </para>

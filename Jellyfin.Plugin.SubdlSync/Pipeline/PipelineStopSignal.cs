@@ -76,7 +76,7 @@ public static class PipelineStopSignal
     /// <summary>
     /// Returns true when a stop marker exists for this direction WITHOUT consuming it.
     /// <para>
-    /// F-M293 (user decision 03.10.2026): a Jellyfin restart must not be reported as a user stop.
+    /// LG-15 (user decision 03.10.2026): a Jellyfin restart must not be reported as a user stop.
     /// The Stop endpoint writes this marker before it signals; a shutdown cancels the task without
     /// ever doing so. That difference is the only reliable way to tell the two apart from inside a
     /// cancelled task — the CancellationToken carries no reason.

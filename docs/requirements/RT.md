@@ -109,3 +109,9 @@ The scan reads the hash table once per run rather than per title and reports its
 **Details**
 - The scan keeps one ContentHashRegistry access per scan and passes it to each title.
 - At the end the scan writes a detail line with total MB, item count, and MB per item.
+
+## RT-11 — Queue item as complete work order
+
+The seeder builds each queue item as a complete work order that names the languages and hearing-impaired variant to process. The download and upload pipelines execute that order and do not reconsider those decisions. Missing media files are refused before the item enters the queue.
+
+**Why** — Separating decisions from execution keeps the pipelines deterministic and bounded.

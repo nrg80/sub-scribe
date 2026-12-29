@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M608 (operator instruction 18.11.2026: "Create, look up, fail 1: 2 seconds pause, fail 2: 4
+/// TM-18 (operator instruction 18.11.2026: "Create, look up, fail 1: 2 seconds pause, fail 2: 4
 /// seconds pause, fail 3: 8 seconds pause. Fail4: permanently close all pairs of the movie of the series"
 /// — and "at tvst and mst of course only"): the **creation and lookup** of a title is
 /// repeated in stages, and after the last failure the title is **closed**.
@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// <see cref="Clear"/>, that is, when an attempt succeeds.
 /// </para>
 /// <para>
-/// F-M771 (operator 27.11.2026: "Well, after 7 days one could look again."): the lock is a
+/// ST-46 (operator 27.11.2026: "Well, after 7 days one could look again."): the lock is a
 /// **pause, not an end**. After <see cref="ProbePause"/> the title opens for **one** attempt, with
 /// an offset of a few hours derived from the key, so that not all closed
 /// titles knock at the same moment. If the probe succeeds, the lock falls; if it fails, it is
@@ -37,19 +37,19 @@ public static class TitleFailureStore
     /// <summary>
     /// Number of failed attempts after which a title is closed. Two since the operator shortened the
     /// ladder on 29.11.2026 ("Yes, with the pause I would please shorten the ladder to 2 instead of 4 attempts
-    /// " — the five day pause from F-M771 does the waiting, so a second try inside the run is
+    /// " — the five day pause from ST-46 does the waiting, so a second try inside the run is
     /// enough; the third and fourth try only cost 12 seconds per title during an outage.
     /// </summary>
     public const int ClosingAttempt = 2;
 
     /// <summary>
-    /// F-M771: how long a closed title stays closed before it gets its one probe. Five days since the
+    /// ST-46: how long a closed title stays closed before it gets its one probe. Five days since the
     /// operator shortened the pause on 03.12.2026 ("Maybe adjust the title lock to 5 days here").
     /// </summary>
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
-    /// F-M974 (operator instruction 11.12.2026: "Cascade 5 days, 30 days, 90 days, never"):
+    /// ST-24 (operator instruction 11.12.2026: "Cascade 5 days, 30 days, 90 days, never"):
     /// The lock grows with every renewed closing. First lock five days, second thirty,
     /// third ninety, from the fourth on the title counts as permanently closed. The reason: the same
     /// wrong title match was searched again every five days without anything being able to change
@@ -63,17 +63,17 @@ public static class TitleFailureStore
     };
 
     /// <summary>
-    /// F-M974: the stage at which it is no longer opened (the fourth lock).
+    /// ST-24: the stage at which it is no longer opened (the fourth lock).
     /// </summary>
     public const int NeverRung = 4;
 
     /// <summary>
-    /// F-M1192 (operator instruction 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie
+    /// TM-19 (operator instruction 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie
     /// hochgeladen markiert wird"): a title the site ACCEPTED but named no id for is NOT closed for
     /// good at first sight. Its pause grows 1 → 7 → 30 days; after the third pause the title counts
     /// as never uploaded and the pairs get their mark then.
     /// <para>
-    /// Why its own ladder: F-M974's 5/30/90 answers "the site does not know the title". Here the site
+    /// Why its own ladder: ST-24's 5/30/90 answers "the site does not know the title". Here the site
     /// knows it and needs time to put it into its search index — measured 27.12.2026: the film was
     /// created at 17:10 and was findable as 26318 later the same evening. Same table, told apart by
     /// <see cref="NoIdReasonPrefix"/>.
@@ -86,20 +86,20 @@ public static class TitleFailureStore
         TimeSpan.FromDays(30),
     };
 
-    /// <summary>F-M1192: the marker that tells the two ladders apart inside one row.</summary>
+    /// <summary>TM-19: the marker that tells the two ladders apart inside one row.</summary>
     public const string NoIdReasonPrefix = "no id: ";
 
-    /// <summary>F-M1192: the stage at which a title without an identifier counts as never uploaded.</summary>
+    /// <summary>TM-19: the stage at which a title without an identifier counts as never uploaded.</summary>
     public const int NoIdNeverRung = 4;
 
-    /// <summary>F-M1192: was this row written by the no-id ladder?</summary>
+    /// <summary>TM-19: was this row written by the no-id ladder?</summary>
     /// <param name="reason">The stored reason.</param>
     /// <returns>True for a row of the no-id ladder.</returns>
     public static bool IsNoIdReason(string? reason)
         => reason != null && reason.StartsWith(NoIdReasonPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M771: the window the probe is spread over, so that closed titles do not all ask in the same
+    /// ST-46: the window the probe is spread over, so that closed titles do not all ask in the same
     /// minute. The offset is derived from the lock key, so it stays the same for a title instead of
     /// wandering on every read.
     /// </summary>
@@ -110,7 +110,7 @@ public static class TitleFailureStore
     private static ScribeSqliteContext? _db;
 
     /// <summary>
-    /// F-M615 (operator instruction 18.11.2026: "Do it"): a log, so that a silent failure
+    /// LG-08 (operator instruction 18.11.2026: "Do it"): a log, so that a silent failure
     /// no longer stays invisible. Until now <see cref="IsClosed"/>, <see cref="Close"/>,
     /// <see cref="Note"/> and <see cref="Clear"/> caught every exception without a word — the title lock
     /// therefore did not hold in four runs, and nobody could see why.
@@ -121,7 +121,7 @@ public static class TitleFailureStore
     private static bool _warnedNoStore;
 
     /// <summary>
-    /// F-M615: attaches the log. Without a log the behaviour stays as before, only silent.
+    /// LG-08: attaches the log. Without a log the behaviour stays as before, only silent.
     /// </summary>
     /// <param name="log">The log of the plugin.</param>
     public static void AttachLogger(ILogger? log)
@@ -155,9 +155,9 @@ public static class TitleFailureStore
         => (source ?? string.Empty).Trim().ToLowerInvariant() + "|" + (titleId ?? string.Empty).Trim().ToLowerInvariant();
 
     /// <summary>
-    /// F-M610 (operator question 18.11.2026: "Signs that we close/overblock too much?"): these
+    /// TM-18 (operator question 18.11.2026: "Signs that we close/overblock too much?"): these
     /// reasons are EVIDENCE ("the site carries the title, the identifier is just not readable") and NOT a
-    /// no — they must not close a title permanently. Before F-M610 the ladder did exactly that:
+    /// no — they must not close a title permanently. Before TM-18 the ladder did exactly that:
     /// 12 titles lay in the lock although the site carries them (measured 18.11.2026: 57 rows
     /// <c>exists-id-not-readable</c>, 29 rows <c>exists-other-year</c>). Such a row is discarded on
     /// reading instead of obeyed — no cleanup run needed.
@@ -193,17 +193,17 @@ public static class TitleFailureStore
                 var row = db.TitleFailureRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
                 if (row == null)
                 {
-                    _log?.LogInformation("[Sub Scribe] title store: {Key} NOT in the store — the ladder runs again (F-M618)", id);
+                    _log?.LogInformation("[Sub Scribe] title store: {Key} NOT in the store — the ladder runs again (LG-08)", id);
                     return false;
                 }
 
                 if (!row.Closed)
                 {
-                    _log?.LogInformation("[Sub Scribe] title store: {Key} open, attempts {Attempts} ({Reason}) (F-M618)", id, row.Attempts, row.Reason);
+                    _log?.LogInformation("[Sub Scribe] title store: {Key} open, attempts {Attempts} ({Reason}) (LG-08)", id, row.Attempts, row.Reason);
                     return false;
                 }
 
-                // F-M610: a lock resting on evidence is no lock. It falls away here
+                // TM-18: a lock resting on evidence is no lock. It falls away here
                 // (also from the store, so that the count does not keep running).
                 if (EvidenceReasons.Any(e => string.Equals(e, row.Reason, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -217,12 +217,12 @@ public static class TitleFailureStore
                     return false;
                 }
 
-                // F-M771: the lock is a pause. Once it has expired, the title counts as open and
+                // ST-46: the lock is a pause. Once it has expired, the title counts as open and
                 // gets exactly one attempt — the ladder asks IsProbe for that.
                 if (DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason)))
                 {
                     _log?.LogInformation(
-                        "[Sub Scribe] title store: {Key} reopened for a probe after {Days:0} day(s) — one attempt, not four (F-M771)",
+                        "[Sub Scribe] title store: {Key} reopened for a probe after {Days:0} day(s) — one attempt, not four (ST-46)",
                         id, (DateTime.UtcNow - row.Written).TotalDays);
                     reason = row.Reason ?? string.Empty;
                     return false;
@@ -230,7 +230,7 @@ public static class TitleFailureStore
 
                 DateTime faellig = ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason));
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}, closing {Closings}) {Until} — the ladder is skipped (F-M615, F-M771, F-M974)",
+                    "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}, closing {Closings}) {Until} — the ladder is skipped (LG-08, ST-46, ST-24)",
                     id, row.Reason, row.Attempts, row.Closings,
                     faellig == DateTime.MaxValue
                         ? "for good"
@@ -241,7 +241,7 @@ public static class TitleFailureStore
         }
         catch (Exception ex)
         {
-            _log?.LogWarning("[Sub Scribe] title store: reading {Key} failed: {Type}: {Msg} (F-M615)", id, ex.GetType().Name, ex.Message);
+            _log?.LogWarning("[Sub Scribe] title store: reading {Key} failed: {Type}: {Msg} (LG-08)", id, ex.GetType().Name, ex.Message);
             return false;
         }
     }
@@ -277,19 +277,19 @@ public static class TitleFailureStore
                 row.Reason = Trunc(reason, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
-                _log?.LogInformation("[Sub Scribe] title store: {Key} attempt {Attempts} written ({Reason}) (F-M615)", id, row.Attempts, row.Reason);
+                _log?.LogInformation("[Sub Scribe] title store: {Key} attempt {Attempts} written ({Reason}) (LG-08)", id, row.Attempts, row.Reason);
                 return row.Attempts;
             }
         }
         catch (Exception ex)
         {
-            _log?.LogWarning("[Sub Scribe] title store: writing {Key} failed: {Type}: {Msg} (F-M615)", id, ex.GetType().Name, ex.Message);
+            _log?.LogWarning("[Sub Scribe] title store: writing {Key} failed: {Type}: {Msg} (LG-08)", id, ex.GetType().Name, ex.Message);
             return 1;
         }
     }
 
     /// <summary>
-    /// Closes every pair of this title — five days plus an offset, then one probe (F-M771).
+    /// Closes every pair of this title — five days plus an offset, then one probe (ST-46).
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -316,13 +316,13 @@ public static class TitleFailureStore
 
                 row.Closed = true;
                 row.Attempts = ClosingAttempt;
-                row.Closings += 1; // F-M974: every further lock one stage higher
+                row.Closings += 1; // ST-24: every further lock one stage higher
                 row.Reason = Trunc(reason, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
                 DateTime faellig = ReopenAt(row.Written, id, row.Closings);
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} closed ({Closings}) {Until} ({Reason}) (F-M615, F-M771, F-M974)",
+                    "[Sub Scribe] title store: {Key} closed ({Closings}) {Until} ({Reason}) (LG-08, ST-46, ST-24)",
                     id, row.Closings,
                     faellig == DateTime.MaxValue
                         ? "for good — never asked again"
@@ -333,13 +333,13 @@ public static class TitleFailureStore
         catch (Exception ex)
         {
             // A lock that cannot be saved costs only one further attempt — but
-            // now the log says that it happened (F-M615).
-            _log?.LogWarning("[Sub Scribe] title store: closing {Key} failed: {Type}: {Msg} (F-M615)", id, ex.GetType().Name, ex.Message);
+            // now the log says that it happened (LG-08).
+            _log?.LogWarning("[Sub Scribe] title store: closing {Key} failed: {Type}: {Msg} (LG-08)", id, ex.GetType().Name, ex.Message);
         }
     }
 
     /// <summary>
-    /// F-M1192: the site accepted the title and named no id — pause it on the no-id ladder
+    /// TM-19: the site accepted the title and named no id — pause it on the no-id ladder
     /// (1, 7, 30 days) instead of closing it for good. No pair is marked here; the mark waits
     /// until the ladder has run out.
     /// </summary>
@@ -376,7 +376,7 @@ public static class TitleFailureStore
                 db.SaveChanges();
                 DateTime faellig = ReopenAt(row.Written, id, row.Closings, noId: true);
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 1, 7, 30 days (F-M1192)",
+                    "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 1, 7, 30 days (TM-19)",
                     id, row.Closings,
                     faellig == DateTime.MaxValue
                         ? "for good — never uploaded"
@@ -385,12 +385,12 @@ public static class TitleFailureStore
         }
         catch (Exception ex)
         {
-            _log?.LogWarning("[Sub Scribe] title store: closing {Key} without id failed: {Type}: {Msg} (F-M1192)", id, ex.GetType().Name, ex.Message);
+            _log?.LogWarning("[Sub Scribe] title store: closing {Key} without id failed: {Type}: {Msg} (TM-19)", id, ex.GetType().Name, ex.Message);
         }
     }
 
     /// <summary>
-    /// F-M1192: has the no-id ladder run out (1 + 7 + 30 days)? Then the pairs count as never uploaded.
+    /// TM-19: has the no-id ladder run out (1 + 7 + 30 days)? Then the pairs count as never uploaded.
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -420,7 +420,7 @@ public static class TitleFailureStore
                 }
 
                 // 1 + 7 + 30 days WAITED — then the pair counts as never uploaded. There is no fourth
-                // attempt: the last pause is the last chance the title gets (F-M1192).
+                // attempt: the last pause is the last chance the title gets (TM-19).
                 return row.Closings >= NoIdLadder.Length
                     && DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings, noId: true);
             }
@@ -467,7 +467,7 @@ public static class TitleFailureStore
         => string.IsNullOrEmpty(text) ? string.Empty : (text.Length <= max ? text : text[..max]);
 
     /// <summary>
-    /// F-M771: the moment at which a lock closed at <paramref name="closedAt"/> gets its probe
+    /// ST-46: the moment at which a lock closed at <paramref name="closedAt"/> gets its probe
     /// — the pause plus an offset from the key.
     /// <para>
     /// WHY THE OFFSET COMES FROM THE KEY: a random value per call would
@@ -482,7 +482,7 @@ public static class TitleFailureStore
         => ReopenAt(closedAt, lockKey, 1);
 
     /// <summary>
-    /// F-M974: the same calculation with the stage from the cascade. The fourth lock never opens again,
+    /// ST-24: the same calculation with the stage from the cascade. The fourth lock never opens again,
     /// hence <see cref="DateTime.MaxValue"/>.
     /// </summary>
     /// <param name="closedAt">When the title was closed.</param>
@@ -493,7 +493,7 @@ public static class TitleFailureStore
         => ReopenAt(closedAt, lockKey, closings, noId: false);
 
     /// <summary>
-    /// F-M1192: the same calculation on the no-id ladder (1, 7, 30 days). After the third pause the
+    /// TM-19: the same calculation on the no-id ladder (1, 7, 30 days). After the third pause the
     /// title is never asked again, and that is the moment the pairs count as never uploaded.
     /// </summary>
     /// <param name="closedAt">When the title was closed (UTC).</param>
@@ -516,7 +516,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// F-M771: true when this title is getting its probe right now — then the ladder runs <b>one</b>
+    /// ST-46: true when this title is getting its probe right now — then the ladder runs <b>one</b>
     /// pass instead of the full ladder. Without this answer an expired lock would again run all
     /// passes, and the probe would be no probe.
     /// </summary>
@@ -542,13 +542,13 @@ public static class TitleFailureStore
         }
         catch (Exception ex)
         {
-            _log?.LogWarning("[Sub Scribe] title store: probing {Key} failed: {Type}: {Msg} (F-M771)", id, ex.GetType().Name, ex.Message);
+            _log?.LogWarning("[Sub Scribe] title store: probing {Key} failed: {Type}: {Msg} (ST-46)", id, ex.GetType().Name, ex.Message);
             return false;
         }
     }
 
     /// <summary>
-    /// F-M771: a stable hash over the key. <c>string.GetHashCode</c> is not — it
+    /// ST-46: a stable hash over the key. <c>string.GetHashCode</c> is not — it
     /// changes between processes, and the offset should be the same at the next start.
     /// </summary>
     /// <param name="text">The lock key.</param>
@@ -569,7 +569,7 @@ public static class TitleFailureStore
     {
         lock (Gate)
         {
-            // F-M617: help itself first (like the TMDb store since F-M545), then warn.
+            // ST-17: help itself first (like the TMDb store since QA-09), then warn.
             if (_db == null)
             {
                 try
@@ -586,7 +586,7 @@ public static class TitleFailureStore
             {
                 _warnedNoStore = true;
                 _log?.LogWarning(
-                    "[Sub Scribe] title store: NOT attached — the ladder can only count within the run, nothing is written (F-M615)");
+                    "[Sub Scribe] title store: NOT attached — the ladder can only count within the run, nothing is written (LG-08)");
             }
 
             return _db;
@@ -595,7 +595,7 @@ public static class TitleFailureStore
 }
 
 /// <summary>
-/// F-M608: how often creating and finding a title failed, and whether the title is paused.
+/// TM-18: how often creating and finding a title failed, and whether the title is paused.
 /// </summary>
 public class TitleFailureEntity
 {
@@ -608,7 +608,7 @@ public class TitleFailureEntity
     /// <summary>True when every pair of this title is closed.</summary>
     public bool Closed { get; set; }
 
-    /// <summary>F-M974: how often this title has been closed (drives the 5/30/90/never ladder).</summary>
+    /// <summary>ST-24: how often this title has been closed (drives the 5/30/90/never ladder).</summary>
     public int Closings { get; set; }
 
     /// <summary>The last reason, short enough for one log line.</summary>

@@ -16,7 +16,7 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: the loaded settings of ONE source — the values of its own file, read through
+/// ST-27: the loaded settings of ONE source — the values of its own file, read through
 /// its own declaration, with the reading helpers an engine needs (text, secret, number,
 /// switch, address — each with a default).
 /// <para>
@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// empty values and <see cref="Problem"/> = null (the defaults apply); an unreadable or broken
 /// file yields <see cref="Problem"/> in plain text, <see cref="IsConfigured"/> = false and nothing
 /// else. The caller then decides about THIS one source; the others keep running, because every
-/// source reads its own file (F-M683).
+/// source reads its own file (ST-27).
 /// </para>
 /// </summary>
 public sealed class SourceSettings
@@ -79,14 +79,14 @@ public sealed class SourceSettings
     public IReadOnlyDictionary<string, string> Stored => _stored;
 
     /// <summary>
-    /// F-M683: does this file carry this field? (An empty value does not count — it is "not set".)
+    /// ST-27: does this file carry this field? (An empty value does not count — it is "not set".)
     /// </summary>
     /// <param name="key">The field key.</param>
     /// <returns>True when a non-empty value is stored.</returns>
     public bool Has(string key)
         => _stored.TryGetValue(key, out string? wert) && wert.Length > 0;
 
-    /// <summary>F-M683: a text field, with its default when nothing is stored.</summary>
+    /// <summary>ST-27: a text field, with its default when nothing is stored.</summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective value.</returns>
     public string Text(string key)
@@ -95,7 +95,7 @@ public sealed class SourceSettings
             : Field(key)?.Default ?? string.Empty;
 
     /// <summary>
-    /// F-M683: a secret. There is no default — a secret that nobody entered is
+    /// ST-27: a secret. There is no default — a secret that nobody entered is
     /// empty and not, say, "the value from the source text".
     /// </summary>
     /// <param name="key">The field key.</param>
@@ -103,14 +103,14 @@ public sealed class SourceSettings
     public string Secret(string key)
         => _stored.TryGetValue(key, out string? wert) ? wert : string.Empty;
 
-    /// <summary>F-M683: a number, with its default (0 when neither value nor default is a number).</summary>
+    /// <summary>ST-27: a number, with its default (0 when neither value nor default is a number).</summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective value.</returns>
     public double Number(string key)
         => double.TryParse(Text(key), NumberStyles.Float, CultureInfo.InvariantCulture, out double zahl) ? zahl : 0;
 
     /// <summary>
-    /// F-M683: a switch, with its default. What is stored is "true"/"false"; <c>1</c>/<c>0</c> and
+    /// ST-27: a switch, with its default. What is stored is "true"/"false"; <c>1</c>/<c>0</c> and
     /// <c>an</c>/<c>aus</c> are read as well, so that a hand-written file does not silently
     /// count as "off".
     /// </summary>
@@ -134,21 +134,21 @@ public sealed class SourceSettings
     }
 
     /// <summary>
-    /// F-M683: an address, with its default. A trailing slash is dropped, so that two
+    /// ST-27: an address, with its default. A trailing slash is dropped, so that two
     /// spellings of the same address do not count as two addresses.
     /// </summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective address, without a trailing slash.</returns>
     public string Url(string key) => Text(key).TrimEnd('/');
 
-    /// <summary>F-M683: a field's declaration, or null when this source does not declare it.</summary>
+    /// <summary>ST-27: a field's declaration, or null when this source does not declare it.</summary>
     /// <param name="key">The field key.</param>
     /// <returns>The declaration.</returns>
     public SourceField? Field(string key)
         => _fields.TryGetValue(key, out SourceField? feld) ? feld : null;
 
     /// <summary>
-    /// F-M683: settings without a file — the defaults apply, nothing is stored. That is the
+    /// ST-27: settings without a file — the defaults apply, nothing is stored. That is the
     /// state of a run that was handed no data folder (and the one of a fresh installation
     /// before the import has written).
     /// </summary>

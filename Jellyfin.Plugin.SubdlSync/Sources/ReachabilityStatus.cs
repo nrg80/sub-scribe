@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M730: a source's self-report WITHOUT an account — one question to its home page. That is exactly
+/// SR-13: a source's self-report WITHOUT an account — one question to its home page. That is exactly
 /// the question the status page asked for tvst and mst, only earlier with its own code in the
 /// page itself. The HttpClient is passed in (boundary rule b); there are no credentials.
 /// </summary>
@@ -41,10 +41,10 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// <param name="baseUrl">The address that is requested.</param>
     /// <param name="context">What the plugin passes in (HttpClient, Logger).</param>
     /// <param name="zeitlimit">
-    /// F-M1063: this indicator's own time limit; without a value the 20 s of the interface apply.
+    /// SR-47: this indicator's own time limit; without a value the 20 s of the interface apply.
     /// </param>
     /// <param name="zusatz">
-    /// F-M871: what the source last said about its own behaviour (for instance "films only" when a
+    /// SR-23: what the source last said about its own behaviour (for instance "films only" when a
     /// series was asked for). Reachability alone says nothing about whether the source could be
     /// asked at all — the line names both.
     /// </param>
@@ -79,12 +79,12 @@ public sealed class ReachabilityStatus : ISourceStatus
     public string Name => _label;
 
     /// <summary>
-    /// Gets the own time limit (F-M1063) — set by the registry, otherwise 20 s.
+    /// Gets the own time limit (SR-47) — set by the registry, otherwise 20 s.
     /// </summary>
     public TimeSpan StatusTimeout => _zeitlimit ?? TimeSpan.FromSeconds(20);
 
     /// <summary>
-    /// F-M871: the state of the address and the state of the last question stand in ONE line, separated
+    /// SR-23: the state of the address and the state of the last question stand in ONE line, separated
     /// by " · ". When the suffix is missing, the line stays as it was.
     /// </summary>
     /// <param name="meldung">What the probe returned.</param>
@@ -99,7 +99,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     public Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
         => Task.FromResult(new SourceQuotaAnswer(
             SourceQuotaState.Unreadable,
-            Reason: "this source keeps no quota"));   // F-M733: the CanQuota capability already says that up front
+            Reason: "this source keeps no quota"));   // SR-13: the CanQuota capability already says that up front
 
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
@@ -121,7 +121,7 @@ public sealed class ReachabilityStatus : ISourceStatus
                 _label,
                 gesundheit,
                 Configured: true,
-                // F-M742: "reachable" means reachable — the code belongs to it only when it has
+                // ST-34: "reachable" means reachable — the code belongs to it only when it has
                 // something to say.
                 Message: MitZusatz(resp.IsSuccessStatusCode ? "reachable" : $"HTTP {code}"));
         }

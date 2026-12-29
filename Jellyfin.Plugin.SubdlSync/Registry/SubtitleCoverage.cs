@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// <summary>
 /// Which subtitle DATA are covered for one media file — the ONE answer every reader asks.
 /// <para>
-/// F-M283 (user decision 02.10.2026): "is this item done?" is no longer a stored verdict. The
+/// ST-06 (user decision 02.10.2026): "is this item done?" is no longer a stored verdict. The
 /// download mark (<c>SubtitlesDownloadedAt</c> plus a comma-separated language list) was a SECOND
 /// truth beside the rows that actually describe the subtitles, and the two drifted:
 /// <list type="bullet">
@@ -43,7 +43,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// <item><b>the files next to the media file</b> — the exact pair each sidecar name states. This is
 /// what self-corrects, and it is why a deleted variant makes the item due;</item>
 /// <item><b>the embedded rows of the container</b> — a track inside the file, with its own language
-/// and its own hearing-impaired flag, written by whichever pass observed the streams (F-M257). This
+/// and its own hearing-impaired flag, written by whichever pass observed the streams (ST-08). This
 /// is the source that used to be missing on the withhold side;</item>
 /// <item><b>the language-level embedded evidence</b> a caller may hold (Jellyfin's stream list, when
 /// the configuration counts embedded tracks as coverage). It speaks about a language, never about a
@@ -52,7 +52,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// </para>
 /// <para>
 /// The language rule is kept from the previous reader: a subtitle of language L proves L, whether or
-/// not it is the hearing-impaired variant (SDH is the same dialogue with annotations, F-M243), and
+/// not it is the hearing-impaired variant (SDH is the same dialogue with annotations, ST-07), and
 /// it proves L (HI) only when it IS that variant. So a lone <c>Movie.de.sdh.srt</c> satisfies both
 /// pairs of German, and a lone <c>Movie.de.srt</c> satisfies German only.
 /// </para>
@@ -81,7 +81,7 @@ public sealed class SubtitleCoverage
     /// <param name="mediaPath">Path to the media file.</param>
     /// <param name="embeddedLanguages">Language-level embedded evidence the caller holds, or null.</param>
     /// <param name="onlyOwnDownloads">
-    /// F-M333 (operator order 08.10.2026): the "Only missing languages" switch OFF. When true, the
+    /// DL-27 (operator order 08.10.2026): the "Only missing languages" switch OFF. When true, the
     /// ONLY evidence that closes a pair is OUR OWN recorded download for it — a sidecar that came
     /// with the library, an embedded track, and Jellyfin's stream list all stop counting. The pair
     /// therefore stays open until this plugin has fetched the language once, even when the file
@@ -103,7 +103,7 @@ public sealed class SubtitleCoverage
         //    the file happens to have, and with the switch off that evidence is exactly what must not
         //    close a pair. "Once per language" is measured against OUR OWN record, so the rule has to
         //    read that record and nothing else. A `downloaded` row is the record of a fetch this
-        //    plugin performed; the refresh forgets it when the file it names is gone (F-M234), which
+        //    plugin performed; the refresh forgets it when the file it names is gone (ST-02), which
         //    is what keeps a deleted subtitle coming back on the next run instead of staying closed
         //    forever.
         if (onlyOwnDownloads)
@@ -124,21 +124,21 @@ public sealed class SubtitleCoverage
         }
 
         // 1. The files beside the media file. Each name states its own data — including forced,
-        //    which is why the listing carries all three parts (F-M284).
+        //    which is why the listing carries all three parts (ST-06).
         //
-        // F-M452 (operator order 09.11.2026: "ok is only once a version exists that passed the
+        // DL-21 (operator order 09.11.2026: "ok is only once a version exists that passed the
         // significance … of course only if auto sync is on. If off we can close
         // with the first 51 download"): while the audio fit is ON, a file from the
         //    reserved ORIGINAL block (51–99) is NOT evidence. An original is the untouched download kept beside a correction — it exists
         //    because the alignment was refused, so counting it would report a language as covered
         //    by the very file that proved it wrong. The pair stays open and a later candidate gets
         //    its chance; the original keeps sitting there as the fallback it is. Names without a
-        //    slot (written before F-M316) are not in either block and still count.
-        // F-M971: the caller can read the name list ONCE per item and pass it in here;
+        //    slot (written before DL-20) are not in either block and still count.
+        // ST-08: the caller can read the name list ONCE per item and pass it in here;
         // then the directory listing drops away. During a run it is even switched off entirely
         // (`listDirectory: false`) — the seeder wrote those rows seconds earlier.
         //
-        // F-M971 (b) — until 15.12.2026 only asserted, not implemented: if BOTH the list and the directory
+        // ST-08 (b) — until 15.12.2026 only asserted, not implemented: if BOTH the list and the directory
         // were missing, NO evidence at all was available here, the store rows were read nowhere
         // (only step 0, the `onlyOwnDownloads` mode, did that). On 14.12. that cost byte-identical
         // double downloads: *Punisher* S02E01 had `.eng.01` (08:54) and `.deu.01` on disk, the
@@ -146,7 +146,7 @@ public sealed class SubtitleCoverage
         // again as `.eng.02`/`.deu.02`. Now the rule is: if the list is missing, the store rows are the
         // evidence. `rejected` does not count (a verdict against the file), everything else — `downloaded`,
         // `uploaded`, `observed` — names a file that exists. The original block (51–99) stays
-        // out of it as long as auto-sync does not allow it (F-M452).
+        // out of it as long as auto-sync does not allow it (DL-21).
         else if (!string.IsNullOrEmpty(mediaPath) && listing == null && !listDirectory && registry != null)
         {
             string? storedHash = registry.GetMediaHash(mediaPath);
@@ -203,7 +203,7 @@ public sealed class SubtitleCoverage
         }
 
         // 3. Language-level evidence from the streams, when the caller may count it. It speaks about
-        //    a language and never about a variant, and a forced stream is not in it (F-M246).
+        //    a language and never about a variant, and a forced stream is not in it (ST-07).
         foreach (var language in embeddedLanguages ?? Enumerable.Empty<string>())
         {
             Add(covered, language, hearingImpaired: false, forced: false);
@@ -218,7 +218,7 @@ public sealed class SubtitleCoverage
     /// <para>
     /// The SAME expansion rule as the file reader applies here, and it has to: a subtitle of
     /// language L proves L whether or not it is the variant (SDH is the same dialogue with
-    /// annotations, F-M243), so a datum recorded as <c>DE (HI)</c> must also mark <c>DE</c> as
+    /// annotations, ST-07), so a datum recorded as <c>DE (HI)</c> must also mark <c>DE</c> as
     /// covered. Skipping the expansion made a variant-only file look like it was missing its plain
     /// language and be fetched again — the exact conflation this model exists to remove, arriving
     /// from the other side.
@@ -267,7 +267,7 @@ public sealed class SubtitleCoverage
     /// <summary>
     /// The languages that have an open VARIANT — the input for the <c>hi=1</c> search pool.
     /// <para>
-    /// The two searches are separate pools on SubDL's side (F-M241), so they must be fed separately
+    /// The two searches are separate pools on SubDL's side (DL-27), so they must be fed separately
     /// here too. Sending one language list to both is what fetched the regular subtitle over the file
     /// already on disk.
     /// </para>
@@ -290,7 +290,7 @@ public sealed class SubtitleCoverage
             return;
         }
 
-        // F-M285 (user decision 02.10.2026): a row that does not STATE its properties cannot claim
+        // ST-06 (user decision 02.10.2026): a row that does not STATE its properties cannot claim
         // coverage, and the two cases are not the same fact:
         //   false → a statement: this subtitle is not the variant (or is not forced)
         //   null  → a gap: the row was written before the field existed, or nothing could decide
@@ -307,8 +307,8 @@ public sealed class SubtitleCoverage
 
         if (forced.Value)
         {
-            // F-M284: a forced datum covers ONLY ITSELF. It carries the lines of foreign-language
-            // scenes, not the film's dialogue (F-M246), so it must never mark the regular datum — nor
+            // ST-06: a forced datum covers ONLY ITSELF. It carries the lines of foreign-language
+            // scenes, not the film's dialogue (ST-07), so it must never mark the regular datum — nor
             // the plain variant — as present. Recording it is still worthwhile: it is a fact about the
             // file, and it explains why an item can carry a track of a language and still be due.
             covered.Add(new SubtitleRef(language, hearingImpaired.Value, true));

@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T161 / F-M369, F-M386: an archive is fetched once — for the whole run AND for the next run.
+// T161 / ST-04, ST-04: an archive is fetched once — for the whole run AND for the next run.
 // There is ONE cache since the operator order of 02.11.2026 ("nur noch den Platten-Cache"): the
 // disk cache. The run-scoped layer that used to sit in front of it is gone, so these checks
 // prove the remaining single layer covers both cases:
@@ -50,7 +50,7 @@ internal static class Program
     /// <summary>A body that passes the ZIP signature check the cache applies.</summary>
     private static byte[] Zip(int n) => new byte[] { 0x50, 0x4B, 3, 4 }.Concat(Bytes(n)).ToArray();
 
-    /// <summary>F-M980: ein echter Behaelter mit zwei Untertitel-Eintraegen.</summary>
+    /// <summary>SR-34: ein echter Behaelter mit zwei Untertitel-Eintraegen.</summary>
     private static byte[] ZweierZip()
     {
         using var ms = new System.IO.MemoryStream();
@@ -225,9 +225,9 @@ internal static class Program
             "the ONE lookup goes to disk");
         Check(api.Contains("Trace(\"GET\", fullUrl, 200, \"archive cache hit (disk)\")", StringComparison.Ordinal),
             "a hit is visible without being counted as a download");
-        // F-M387 moved the fetch into GetArchiveBodyAsync, which every reader shares; the store
+        // DL-17 moved the fetch into GetArchiveBodyAsync, which every reader shares; the store
         // happens there, so both the entry download and the sibling retry fill the one cache.
-        // F-M1125: die Ablage kommt vom Aufrufer (der Engine) herein, nicht mehr aus dem Client.
+        // SR-29: die Ablage kommt vom Aufrufer (der Engine) herein, nicht mehr aus dem Client.
         Check(api.Contains("StoreArchive(ablage, key, fetched.Content)", StringComparison.Ordinal),
             "a fetch fills the cache (in the shared body reader)");
         Check(api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
@@ -253,9 +253,9 @@ internal static class Program
 
         var cfg = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
         Check(cfg.Contains("public int DownloadArchiveCacheDays { get; set; } = 15;", StringComparison.Ordinal),
-            "the default retention is 15 days (F-M428)");
+            "the default retention is 15 days (UP-26)");
         Check(cfg.Contains("public int DownloadArchiveCacheMaxMb { get; set; } = 256;", StringComparison.Ordinal),
-            "the default ceiling is 256 MB (F-M428)");
+            "the default ceiling is 256 MB (UP-26)");
 
         var page = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
         Check(page.Contains("id=\"DownloadArchiveCacheDays\"", StringComparison.Ordinal)
@@ -266,32 +266,32 @@ internal static class Program
             "the config page writes them back, clamped at the bounds");
         Check(page.Contains("config.DownloadArchiveCacheDays ?? 15", StringComparison.Ordinal)
               && page.Contains("config.DownloadArchiveCacheMaxMb ?? 256", StringComparison.Ordinal),
-            "the page falls back to the new defaults, 15 days and 256 MB (F-M428)");
+            "the page falls back to the new defaults, 15 days and 256 MB (UP-26)");
 
-        // ── F-M1113: untere und obere Grenze fuer den Datei-Cache ──────────────
+        // ── : untere und obere Grenze fuer den Datei-Cache ──────────────
         Console.WriteLine("Bounds for the file cache");
         var grenzen = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
         Check(grenzen.Contains("MinDays = 2", StringComparison.Ordinal)
               && grenzen.Contains("MaxDays = 90", StringComparison.Ordinal)
               && grenzen.Contains("MinMb = 16", StringComparison.Ordinal)
               && grenzen.Contains("MaxMb = 1024", StringComparison.Ordinal),
-            "F-M1113: die Grenzen stehen als Konstanten (2/90 Tage, 16/1024 MB)");
+            ": die Grenzen stehen als Konstanten (2/90 Tage, 16/1024 MB)");
         Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 2
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(91) == 90
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 16
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(2048) == 1024,
-            "F-M1113: Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
+            ": Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
         Check(pipe.Contains("ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays)", StringComparison.Ordinal)
               && pipe.Contains("ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb)", StringComparison.Ordinal),
-            "F-M1113: der Download-Lauf gibt die gedeckelten Werte an die Ablage");
+            ": der Download-Lauf gibt die gedeckelten Werte an die Ablage");
         Check(page.Contains("min=\"2\" max=\"90\"", StringComparison.Ordinal)
               && page.Contains("min=\"16\" max=\"1024\"", StringComparison.Ordinal),
-            "F-M1113: die beiden Felder tragen die Grenzen als min/max");
+            ": die beiden Felder tragen die Grenzen als min/max");
         Check(page.Contains("extracted subtitle tracks", StringComparison.Ordinal)
               && page.Contains("packs and extracts", StringComparison.Ordinal),
-            "F-M1113: der GUI-Text nennt die Extrakte als Mitverbraucher");
+            ": der GUI-Text nennt die Extrakte als Mitverbraucher");
 
-        // ── F-M427: der DB-Reset purgt die Ablage mit ──────────────────────────
+        // ── UP-26: der DB-Reset purgt die Ablage mit ──────────────────────────
         Console.WriteLine("Purge with the database reset");
         var purgeDir = Path.Combine(Path.GetTempPath(), "archivecache-purge-" + Guid.NewGuid().ToString("N")[..8]);
         var purgeCache = new ArchiveDiskCache();
@@ -305,7 +305,7 @@ internal static class Program
         Check(after == 0, "and the folder is empty afterwards");
         Check(ArchiveDiskCache.PurgeDirectory(purgeDir) == 0, "a second purge removes nothing and throws nothing");
 
-        // F-M463 (measured 11.11.2026): a cache hit was thrown away because the member could not be
+        // DL-11 (measured 11.11.2026): a cache hit was thrown away because the member could not be
         // re-derived from its name — and the code refetched the archive that was already on disk,
         // once per episode. The order is the rule: pick by name, then the episode match on the same
         // body, and only then a real refetch.
@@ -315,106 +315,106 @@ internal static class Program
         bool v1Ordered = v1 >= 0 && v1Refetch > v1
                          && apiSource[v1..v1Refetch].Contains("ResolveMemberAsync(", StringComparison.Ordinal);
         Check(v1Ordered,
-            "F-M463: the v1 route tries the name, then the episode match on the cached body, before it refetches");
+            "DL-11: the v1 route tries the name, then the episode match on the cached body, before it refetches");
 
         int v2 = apiSource.IndexOf("public async Task<DownloadOutcome> DownloadV2FileAsync", StringComparison.Ordinal);
         int v2Refetch = v2 < 0 ? -1 : apiSource.IndexOf("archive cache does not hold this entry", v2, StringComparison.Ordinal);
         bool v2Ordered = v2 >= 0 && v2Refetch > v2
                          && apiSource[v2..v2Refetch].Contains("ResolveMemberAsync(", StringComparison.Ordinal);
         Check(v2Ordered,
-            "F-M463: the v2 route uses the same order, so a cached archive is never paid for twice");
+            "DL-11: the v2 route uses the same order, so a cached archive is never paid for twice");
 
-        // F-M464: the order lives in ONE place, and the pick travels into the fetch.
+        // DL-15: the order lives in ONE place, and the pick travels into the fetch.
         int resolve = apiSource.IndexOf("private static async Task<(byte[]? Content, string? Name)> ResolveMemberAsync", StringComparison.Ordinal);
         bool resolveShared = resolve >= 0
                              && apiSource[(resolve)..].Contains("UnpackAsync(archive, season, episode, ct, memberName)", StringComparison.Ordinal)
                              && apiSource[(resolve)..].Contains("return await UnpackAsync(archive, season, episode, ct)", StringComparison.Ordinal);
         Check(resolveShared,
-            "F-M464: pick by name, then the episode match — one shared order instead of one per route");
+            "DL-15: pick by name, then the episode match — one shared order instead of one per route");
         string pipeSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
 
-        // F-M471 (operator order 12.11.2026: "Archiv immer als ganzes. In den cache, dann entpacken.
+        // DL-10 (operator order 12.11.2026: "Archiv immer als ganzes. In den cache, dann entpacken.
         // Wege auf v2 harmonisieren"): every fetch goes through ONE helper, the archive is fetched
         // whole, and no route fetches a single member url any more.
         Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(Sources.SourceCapabilities caps, SubtitleCandidate cand, CancellationToken ct", StringComparison.Ordinal),
-            "F-M471: one helper owns the way to the bytes");
-        // F-M808: der Weg bleibt EINE Helferstelle, und er fragt weiter die Eintrags-Kennung — jetzt
+            "DL-10: one helper owns the way to the bytes");
+        // SR-18: der Weg bleibt EINE Helferstelle, und er fragt weiter die Eintrags-Kennung — jetzt
         // zusammen mit dem Griff der Suche, der bei SubDL GENAU diese Kennung in der Form n:<id> ist.
         // Die Adresse ist damit kein Weg mehr, sondern nur noch der Rueckfall der Alt-Clients.
         Check(pipeSource.Contains("FetchArchiveAsync(caps, cand, ct, season, episode, want?.Name)", StringComparison.Ordinal),
-            "F-M471/F-M1125: die Hauptstrecke holt ueber die Engine der Quelle");
+            "DL-10/SR-29: die Hauptstrecke holt ueber die Engine der Quelle");
         Check(pipeSource.Contains("FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null)", StringComparison.Ordinal),
-            "F-M471/F-M1125: the hearing-impaired variant takes the same way (it used the member url before)");
+            "DL-10/SR-29: the hearing-impaired variant takes the same way (it used the member url before)");
         Check(pipeSource.Contains("return DownloadOutcome.None(\"no-entry-id\");", StringComparison.Ordinal),
-            "F-M471: an entry without an id is skipped and said so, not fetched over a second shape");
+            "DL-10: an entry without an id is skipped and said so, not fetched over a second shape");
         Check(!pipeSource.Contains("_api.DownloadSubtitleFileAsync", StringComparison.Ordinal),
-            "F-M471: one address — the pipeline no longer calls the v1 route at all");
+            "DL-10: one address — the pipeline no longer calls the v1 route at all");
         Check(!pipeSource.Contains("DownloadSubtitleFileAsync(want.Url", StringComparison.Ordinal),
-            "F-M471: no member url is fetched on its own");
-        // F-M473 (operator order 12.11.2026): "Nach Abschluss des download runs, wenn ein sub für die
+            "DL-10: no member url is fetched on its own");
+        // DL-28 (operator order 12.11.2026): "Nach Abschluss des download runs, wenn ein sub für die
         // betreffende lib herunterladen wurde, bitte die Funktion nach neuen und aktualisierten subs
         // für die lib antriggern (kein Vollständiger jf database scan)." The run reports the files it
         // wrote to the monitor, which makes the server look for new and updated files in exactly
         // those paths — and it never starts the full database scan.
         Check(pipeSource.Contains("TriggerLibraryRefreshForSavedSubtitles(summary);", StringComparison.Ordinal),
-            "F-M473: the run end triggers the library update");
-        // F-M910: ein Behälter zählt in `SeasonPacksDownloaded`, nicht in `Downloaded` — die Bedingung
+            "DL-28: the run end triggers the library update");
+        // SR-23: ein Behälter zählt in `SeasonPacksDownloaded`, nicht in `Downloaded` — die Bedingung
         // nennt beide Töpfe, sonst bekäme ein Lauf aus lauter Staffelpacks keinen Refresh.
         Check(pipeSource.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal)
               && !pipeSource.Contains("summary.IsDryRun || summary.Downloaded <= 0 ||", StringComparison.Ordinal),
-            "F-M473: only a run that really saved asks for the scan — a dry run writes nothing");
+            "DL-28: only a run that really saved asks for the scan — a dry run writes nothing");
         Check(pipeSource.Contains("_providerManager.QueueRefresh(libraryId, options, RefreshPriority.High);", StringComparison.Ordinal),
-            "F-M473: the library is queued for exactly the dashboard's refresh — and the run does not wait");
+            "DL-28: the library is queued for exactly the dashboard's refresh — and the run does not wait");
         Check(!pipeSource.Contains("_libraryManager.ValidateMediaLibrary", StringComparison.Ordinal)
               && !pipeSource.Contains("QueueLibraryScan(", StringComparison.Ordinal),
-            "F-M473: no full database scan is triggered");
+            "DL-28: no full database scan is triggered");
         Check(pipeSource.Contains("MetadataRefreshMode = MetadataRefreshMode.Default,", StringComparison.Ordinal)
               && pipeSource.Contains("ImageRefreshMode = MetadataRefreshMode.Default,", StringComparison.Ordinal),
-            "F-M473: the mode is the dashboard's 'look for new and updated files' — Default, not FullRefresh");
+            "DL-28: the mode is the dashboard's 'look for new and updated files' — Default, not FullRefresh");
         Check(!pipeSource.Contains("ReplaceAllMetadata = true", StringComparison.Ordinal)
               && !pipeSource.Contains("ForceSave = true", StringComparison.Ordinal),
-            "F-M473: nothing is replaced or force-saved — only new and updated files are looked at");
+            "DL-28: nothing is replaced or force-saved — only new and updated files are looked at");
         Check(pipeSource.Contains("scan for new and updated files queued", StringComparison.Ordinal),
-            "F-M473: the run says which library it queued");
+            "DL-28: the run says which library it queued");
         // Betreiberentscheidung 15.12.2026 („Jetzt als festes Feature, nicht mehr tooglebar"):
         // der Schalter ist weg — der Hand-over ist keine Einstellung mehr.
         Check(!pipeSource.Contains("RefreshLibraryAfterDownload", StringComparison.Ordinal),
-            "F-M473: the hand-over is fixed, no switch decides about it");
+            "DL-28: the hand-over is fixed, no switch decides about it");
         Check(!pipeSource.Contains("archiveRoute", StringComparison.Ordinal),
-            "F-M471: no threshold and no second route gate the archive any more");
+            "DL-10: no threshold and no second route gate the archive any more");
         Check(!apiSource.Contains("V2DownloadAttemptAsync(nId, \"file\"", StringComparison.Ordinal),
-            "F-M471: no single-file shape behind the archive — a refused archive is the finding");
+            "DL-10: no single-file shape behind the archive — a refused archive is the finding");
 
         Console.WriteLine();
-        // F-M767 (Bediener 26.11.2026: „Dann bitte ein umfangreiches debug logging fuer alle cache
+        // CF-22 (Bediener 26.11.2026: „Dann bitte ein umfangreiches debug logging fuer alle cache
         // Operationen einfuehren"): JEDE Operation der Ablage sagt eine Zeile — Treffer, Fehltreffer mit
         // Grund, Ablage mit Grund, Aufraeumen, Purge. Vorher sagte sie nichts: der SubDL-Client hatte
         // zwei Zeilen auf einem Kanal, den Jellyfin nicht schreibt, der tvst-Client gar keine.
-        Console.WriteLine("F-M767: every cache operation is logged");
+        Console.WriteLine("CF-22: every cache operation is logged");
         string logBasis = Path.Combine(Path.GetTempPath(), "cache-log-" + Guid.NewGuid().ToString("N")[..8]);
         var logRec = new Rec();
         var logCache = new ArchiveDiskCache(logRec);
         logCache.Configure(logBasis, 7, 8);
         Check(logRec.Lines.Any(x => x.Contains("configured", StringComparison.Ordinal)),
-            "F-M767: das Einschalten nennt Ordner, Frist und Groesse (" + logRec.Join() + ")");
+            "CF-22: das Einschalten nennt Ordner, Frist und Groesse (" + logRec.Join() + ")");
 
         byte[] einZip = Zip(64 * 1024);
         string einSchluessel = ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9001.zip")!;
         logCache.Put(einSchluessel, einZip);
         Check(logRec.Lines.Any(x => x.Contains("stored", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
-            "F-M767: eine Ablage nennt Schluessel, Bytes und den Stand der Ablage (" + logRec.Join() + ")");
+            "CF-22: eine Ablage nennt Schluessel, Bytes und den Stand der Ablage (" + logRec.Join() + ")");
 
         logCache.TryGet(einSchluessel, out _);
         Check(logRec.Lines.Any(x => x.Contains("hit", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
-            "F-M767: ein Treffer nennt Schluessel, Bytes und Alter (" + logRec.Join() + ")");
+            "CF-22: ein Treffer nennt Schluessel, Bytes und Alter (" + logRec.Join() + ")");
 
         logCache.TryGet(ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9002.zip"), out _);
         Check(logRec.Lines.Any(x => x.Contains("miss", StringComparison.Ordinal) && x.Contains("no archive on disk", StringComparison.Ordinal)),
-            "F-M767: ein Fehltreffer nennt den Grund (keine Datei) (" + logRec.Join() + ")");
+            "CF-22: ein Fehltreffer nennt den Grund (keine Datei) (" + logRec.Join() + ")");
 
         logCache.Put(ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9003.zip"), System.Text.Encoding.UTF8.GetBytes("kein zip"));
         Check(logRec.Lines.Any(x => x.Contains("not stored", StringComparison.Ordinal) && x.Contains("not a ZIP", StringComparison.Ordinal)),
-            "F-M767: eine abgelehnte Ablage nennt den Grund (kein ZIP) (" + logRec.Join() + ")");
+            "CF-22: eine abgelehnte Ablage nennt den Grund (kein ZIP) (" + logRec.Join() + ")");
 
         // Frist: eine alte ZIP faellt beim Lesen und nennt Grund und Alter.
         string altPfad = Path.Combine(logBasis, "archive-cache", "9001.zip");
@@ -422,7 +422,7 @@ internal static class Program
         logRec.Lines.Clear();
         logCache.TryGet(einSchluessel, out _);
         Check(logRec.Lines.Any(x => x.Contains("expired", StringComparison.Ordinal) && x.Contains("removed", StringComparison.Ordinal)),
-            "F-M767: eine abgelaufene ZIP wird als abgelaufen gemeldet und als entfernt (" + logRec.Join() + ")");
+            "CF-22: eine abgelaufene ZIP wird als abgelaufen gemeldet und als entfernt (" + logRec.Join() + ")");
 
         // Aufraeumen: Decke von 1 MB, zwei Archive a 700 KB — das aeltere geht, mit Zeile.
         logRec.Lines.Clear();
@@ -436,74 +436,74 @@ internal static class Program
         kleinRec.Lines.Clear();
         klein.Trim();
         Check(kleinRec.Lines.Any(x => x.Contains("trim", StringComparison.Ordinal) && x.Contains("evicted for the size ceiling", StringComparison.Ordinal)),
-            "F-M767: das Aufraeumen nennt Abgelaufenes, Verdrangtes und den Stand (" + kleinRec.Join() + ")");
+            "CF-22: das Aufraeumen nennt Abgelaufenes, Verdrangtes und den Stand (" + kleinRec.Join() + ")");
 
         // Purge (ohne Instanz) — auch die nennt ihre Zahl.
         logRec.Lines.Clear();
         ArchiveDiskCache.PurgeDirectory(logBasis, logRec);
         Check(logRec.Lines.Any(x => x.Contains("purge", StringComparison.Ordinal)),
-            "F-M767: auch das Purge ohne laufende Instanz sagt, was es entfernt hat (" + logRec.Join() + ")");
+            "CF-22: auch das Purge ohne laufende Instanz sagt, was es entfernt hat (" + logRec.Join() + ")");
 
-        // F-M767: der Logger haengt VOR dem ersten Zugriff. Auf jf-test gemessen (26.11.2026): stand das
+        // CF-22: der Logger haengt VOR dem ersten Zugriff. Auf jf-test gemessen (26.11.2026): stand das
         // Attach hinter Configure/Trim, fehlten im Lauf genau die zwei Zeilen, die den Anfang machen.
         string pipelineQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
         int iAttach = pipelineQuelle.IndexOf("ArchiveDiskCache.Attach", StringComparison.Ordinal);
         int iConfigure = pipelineQuelle.IndexOf("ArchiveDiskCache.Configure", StringComparison.Ordinal);
         int iTrim = pipelineQuelle.IndexOf("ArchiveDiskCache.Trim", StringComparison.Ordinal);
         Check(iAttach >= 0 && iConfigure > iAttach && iTrim > iAttach,
-            "F-M767: der Logger haengt vor dem ersten Zugriff (Attach " + iAttach + " vor Configure " + iConfigure + " und Trim " + iTrim + ")");
+            "CF-22: der Logger haengt vor dem ersten Zugriff (Attach " + iAttach + " vor Configure " + iConfigure + " und Trim " + iTrim + ")");
 
         // Ohne Logger schweigt die Ablage — nichts faellt um.
         var stumm = new ArchiveDiskCache();
         stumm.Configure(kleinBasis, 7, 1);
-        Check(stumm.Enabled, "F-M767: ohne Logger arbeitet die Ablage weiter, sie sagt nur nichts");
+        Check(stumm.Enabled, "CF-22: ohne Logger arbeitet die Ablage weiter, sie sagt nur nichts");
 
-        // ── 7. F-M980: ALLES wird abgelegt — auch eine einzelne SRT ────────────────
+        // ── 7. SR-34: ALLES wird abgelegt — auch eine einzelne SRT ────────────────
         // Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs, was
         // nicht gezippt ist wird gezippt. Alles was wir runterladen."
-        Console.WriteLine("7. F-M980: a plain body is wrapped and served again");
+        Console.WriteLine("7. SR-34: a plain body is wrapped and served again");
         var alles = new ArchiveDiskCache();
         alles.Configure(dir + "-alles", 14, 512);
         byte[] einzelneSrt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\nHallo\r\n");
-        Check(alles.PutBody("os-4711", einzelneSrt, "os-4711.srt"), "F-M980: eine einzelne SRT wird abgelegt");
+        Check(alles.PutBody("os-4711", einzelneSrt, "os-4711.srt"), "SR-34: eine einzelne SRT wird abgelegt");
         Check(alles.TryGetBody("os-4711", out byte[]? wieder, out int subs1) && wieder != null,
-            "F-M980: und beim naechsten Mal aus der Ablage gelesen");
+            "SR-34: und beim naechsten Mal aus der Ablage gelesen");
         Check(wieder != null && wieder.SequenceEqual(einzelneSrt),
-            "F-M980: der Leser bekommt die Bytes zurueck, die die Quelle geschickt hat (Ein-Eintrag-Behälter wird entpackt)");
-        Check(subs1 == 1, "F-M980: eine einzelne Datei zaehlt als EIN Untertitel");
+            "SR-34: der Leser bekommt die Bytes zurueck, die die Quelle geschickt hat (Ein-Eintrag-Behälter wird entpackt)");
+        Check(subs1 == 1, "SR-34: eine einzelne Datei zaehlt als EIN Untertitel");
         Check(ArchiveDiskCache.CountSubtitleEntries(einzelneSrt) == 1,
-            "F-M980: auch ohne Ablage zaehlt ein flacher Koerper als ein Untertitel");
+            "SR-34: auch ohne Ablage zaehlt ein flacher Koerper als ein Untertitel");
 
         // Ein Behaelter mit mehreren SRT: eine DATEI, mehrere SUBS.
         byte[] zwei = ZweierZip();
         Check(ArchiveDiskCache.CountSubtitleEntries(zwei) == 2,
-            "F-M980: ein Behaelter mit zwei SRT zaehlt als EINE Datei mit ZWEI Untertiteln (files/subs laufen auseinander)");
-        Check(alles.PutBody("msub-99", zwei, null), "F-M980: ein Behaelter wird unveraendert abgelegt");
+            "SR-34: ein Behaelter mit zwei SRT zaehlt als EINE Datei mit ZWEI Untertiteln (files/subs laufen auseinander)");
+        Check(alles.PutBody("msub-99", zwei, null), "SR-34: ein Behaelter wird unveraendert abgelegt");
         Check(alles.TryGetBody("msub-99", out byte[]? beide, out int subs2) && beide != null && beide.Length == zwei.Length,
-            "F-M980: ein Mehrfach-Behälter kommt als Behälter zurueck (nicht entpackt)");
-        Check(subs2 == 2, "F-M980: und meldet seine zwei Untertitel");
+            "SR-34: ein Mehrfach-Behälter kommt als Behälter zurueck (nicht entpackt)");
+        Check(subs2 == 2, "SR-34: und meldet seine zwei Untertitel");
 
-        // ── 8. F-M981: der Dateiname ist plattformunabhaengig ──────────────────────
-        Console.WriteLine("8. F-M981: portable file names");
+        // ── 8. SR-35: der Dateiname ist plattformunabhaengig ──────────────────────
+        Console.WriteLine("8. SR-35: portable file names");
         var namen = new ArchiveDiskCache();
         namen.Configure(dir + "-namen", 14, 512);
-        Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "F-M981: unbedenklicher Schluessel wird geschrieben");
+        Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "SR-35: unbedenklicher Schluessel wird geschrieben");
         string namenOrdner = namen.DirectoryPath ?? (dir + "-namen");
         string[] dateien = System.IO.Directory.GetFiles(namenOrdner);
         Check(dateien.Length == 1 && dateien[0].EndsWith("os-1.zip", StringComparison.Ordinal),
-            "F-M981: ein Schluessel aus Buchstaben und Ziffern behaelt seinen Namen");
+            "SR-35: ein Schluessel aus Buchstaben und Ziffern behaelt seinen Namen");
         Check(namen.PutBody("os:f:4711", einzelneSrt, "x.srt"),
-            "F-M981: ein Schluessel MIT Doppelpunkt wird ebenfalls abgelegt");
+            "SR-35: ein Schluessel MIT Doppelpunkt wird ebenfalls abgelegt");
         dateien = System.IO.Directory.GetFiles(namenOrdner);
         string mitDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
         Check(mitDoppelpunkt.Length > 0,
-            "F-M981: der Doppelpunkt wird im Dateinamen ersetzt");
+            "SR-35: der Doppelpunkt wird im Dateinamen ersetzt");
         Check(!mitDoppelpunkt.Contains(':', StringComparison.Ordinal),
-            "F-M981: kein Doppelpunkt im Dateinamen — Windows und manche SMB-Freigaben lehnen ihn ab");
+            "SR-35: kein Doppelpunkt im Dateinamen — Windows und manche SMB-Freigaben lehnen ihn ab");
         Check(mitDoppelpunkt.Contains('-', StringComparison.Ordinal) && mitDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
-            "F-M981: der bereinigte Name traegt einen Kurz-Hash, damit zwei Schluessel nicht auf eine Datei fallen");
+            "SR-35: der bereinigte Name traegt einen Kurz-Hash, damit zwei Schluessel nicht auf eine Datei fallen");
         Check(namen.TryGetBody("os:f:4711", out byte[]? ueberPunkt, out _) && ueberPunkt != null,
-            "F-M981: derselbe Schluessel findet seinen Eintrag wieder (Lesen und Schreiben rechnen gleich)");
+            "SR-35: derselbe Schluessel findet seinen Eintrag wieder (Lesen und Schreiben rechnen gleich)");
 
         Console.WriteLine(Failures.Count == 0
             ? $"archivecache: {_checks} checks, all green."
@@ -512,7 +512,7 @@ internal static class Program
     }
 }
 
-/// <summary>F-M767: ein Logger, der die Zeilen mitschreibt — damit die Suite die Meldungen pruefen kann.</summary>
+/// <summary>CF-22: ein Logger, der die Zeilen mitschreibt — damit die Suite die Meldungen pruefen kann.</summary>
 internal sealed class Rec : Microsoft.Extensions.Logging.ILogger
 {
     public System.Collections.Generic.List<string> Lines { get; } = new();

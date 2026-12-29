@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: the import on first start — today's values move ONCE into the respective
+/// ST-27: the import on first start — today's values move ONCE into the respective
 /// source's file, after which the engine reads from its file. Until now everything stood in the plugin configuration
 /// (API key, account) or in the clients (three addresses).
 /// <para>
@@ -44,11 +44,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// </summary>
 public static class SourceSettingsSeed
 {
-    /// <summary>F-M683: the marker that says "the import has run" (one per file format).</summary>
+    /// <summary>ST-27: the marker that says "the import has run" (one per file format).</summary>
     public const string MarkerName = ".seed-" + SourceSettingsFile.SchemaNumber;
 
     /// <summary>
-    /// F-M683: writes today's values ONCE into the file of each source, provided no import
+    /// ST-27: writes today's values ONCE into the file of each source, provided no import
     /// has run yet and the file is missing. Repeated calls do nothing after the first time.
     /// </summary>
     /// <param name="dataDir">The plugin's data folder (null/empty = do nothing).</param>
@@ -98,7 +98,7 @@ public static class SourceSettingsSeed
     }
 
     /// <summary>
-    /// F-M683: the fields for which a value ALREADY exists today — and where it comes from. Exactly three
+    /// ST-27: the fields for which a value ALREADY exists today — and where it comes from. Exactly three
     /// sources: the API key and the account name from the configuration, the address from the constant
     /// that the requests of this build carry.
     /// </summary>
@@ -129,14 +129,14 @@ public static class SourceSettingsSeed
         };
 
     /// <summary>
-    /// F-M691: the marker that says "the direction switches now live in the source files". A separate
-    /// marker, because the F-M683 import has long since run on prod — without it the addendum would never
+    /// ST-28: the marker that says "the direction switches now live in the source files". A separate
+    /// marker, because the ST-27 import has long since run on prod — without it the addendum would never
     /// arrive there.
     /// </summary>
     public const string DirectionMarkerName = ".seed-directions-1";
 
     /// <summary>
-    /// F-M691: writes the two direction switches ONCE into the existing file of each source that does
+    /// ST-28: writes the two direction switches ONCE into the existing file of each source that does
     /// not carry them yet. Operator announcement 22.11.2026: the switches belong "in the source field" — until then
     /// they stood in the plugin configuration. Without this addendum the card showed the
     /// engine's default, while the legacy value still applied: the UI would lie about a running direction.
@@ -177,7 +177,7 @@ public static class SourceSettingsSeed
             SourceSettings vorhanden = SourceSettingsFile.Load(dataDir, key, schema);
             if (vorhanden.Problem is not null)
             {
-                // A broken file is no blank — it is not overwritten (F-M683).
+                // A broken file is no blank — it is not overwritten (ST-27).
                 continue;
             }
 
@@ -217,7 +217,7 @@ public static class SourceSettingsSeed
         SourceSettingsFile.RestrictToOwner(marke);
         return ergaenzt;
     }
-    /// F-M711: the addendum for the former "SubDL only" settings. They now stand as fields
+    /// ST-28: the addendum for the former "SubDL only" settings. They now stand as fields
     /// in the SubDL source's file (<see cref="SubdlEngine.Declared"/>); the UI shows them in
     /// the card. The imported value is the one that applies TODAY; an already stored file is
     /// only extended by the three missing fields, otherwise it is left
@@ -286,17 +286,17 @@ public static class SourceSettingsSeed
         return ergaenzt;
     }
 
-    /// <summary>F-M711: this addendum's marker — its own, so that it still arrives on prod.</summary>
+    /// <summary>ST-28: this addendum's marker — its own, so that it still arrives on prod.</summary>
     public const string SubdlMarkerName = ".seed-subdl-switches-1";
 
 
-    /// <summary>F-M694: the own marker of the addendum for the account password.</summary>
+    /// <summary>ST-28: the own marker of the addendum for the account password.</summary>
     public const string CredentialMarkerName = ".seed-credentials-1";
 
     /// <summary>
-    /// F-M694: writes the account password ONCE into the file of the source that declares it and does not
+    /// ST-28: writes the account password ONCE into the file of the source that declares it and does not
     /// carry it yet — from the legacy value of the plugin configuration. Operator announcement 22.11.2026: "Subdl... Api key,
-    /// email, password." Since F-M688 the page no longer writes the old credential fields; without this
+    /// email, password." Since ST-27 the page no longer writes the old credential fields; without this
     /// addendum the card would read "not set", although the run very much works with a password —
     /// the UI would lie about the credential. If there is no legacy value, nothing is written.
     /// </summary>
@@ -367,11 +367,11 @@ public static class SourceSettingsSeed
         return ergaenzt;
     }
 
-    /// <summary>F-M693: the own marker of the addendum for packs and reporting.</summary>
+    /// <summary>ST-29: the own marker of the addendum for packs and reporting.</summary>
     public const string CapabilityMarkerName = ".seed-badges-1";
 
     /// <summary>
-    /// F-M693: writes the two capability switches — season pack and reporting — ONCE into the existing
+    /// ST-29: writes the two capability switches — season pack and reporting — ONCE into the existing
     /// file of each source that declares them and does not carry them yet. Operator announcement 22.11.2026: "Badges upload
     /// /download /packs / report. Each with it's own toogle."
     /// <para>
@@ -424,8 +424,8 @@ public static class SourceSettingsSeed
             if (!vorhanden.Has(SourceSwitches.PacksField)
                 && schema.Any(f => f.Key == SourceSwitches.PacksField))
             {
-                // Before F-M693 SubDL always sat in the pack slot, tvsubtitles only on its upload switch
-                // (F-M654/F-M495) — exactly that state is imported.
+                // Before ST-29 SubDL always sat in the pack slot, tvsubtitles only on its upload switch
+                // (SR-05/TM-14) — exactly that state is imported.
                 bool imSlot = provider == SubtitleProvider.Subdl
                     || config.IsUploadEnabled(SubtitleProvider.TvSubtitles);
                 werte[SourceSwitches.PacksField] = imSlot ? "true" : "false";
@@ -455,7 +455,7 @@ public static class SourceSettingsSeed
         return ergaenzt;
     }
 
-    /// F-M691: which source carries which key and which switch it declares — the basis of the
+    /// ST-28: which source carries which key and which switch it declares — the basis of the
     /// addendum. The mapping stands here because <see cref="SourceSwitches"/> already holds
     /// it.
     /// </summary>

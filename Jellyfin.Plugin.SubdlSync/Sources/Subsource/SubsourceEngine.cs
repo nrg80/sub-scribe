@@ -52,12 +52,12 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// WHAT THE FETCH DOES NOT PROVIDE. <see cref="SourceFetchRequest"/> arrives on the main route WITHOUT an
 /// episode (the flow only fills season and language). That is why the wanted episode sits in the handle
 /// and not in the request; if it is missing in both, NOTHING is chosen from a container instead of
-/// taking the first file (F-M215).
+/// taking the first file (DL-11).
 /// <para>
-/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (F-M1188/F-M1189). The site takes a comma list:
+/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (UP-50/UP-50). The site takes a comma list:
 /// <c>language=german</c> answered 7 rows, <c>english</c> 20, <c>german,english</c> 20 with both
 /// languages inside (measured 27.12.2026). Each row names its own language and the engine sorts the
-/// answer by that; the per-language check of the candidates stays unchanged (F-M908).
+/// answer by that; the per-language check of the candidates stays unchanged (SR-15).
 /// </para>
 /// </summary>
 public sealed class SubsourceEngine : ISourceEngine
@@ -71,16 +71,16 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <summary>The handle of a CONTAINER: <c>p:</c> + id + <c>:</c> + wanted episode.</summary>
     private const string PackPrefix = "p:";
 
-    /// <summary>F-M683: the key of the access in this source's own file.</summary>
+    /// <summary>ST-27: the key of the access in this source's own file.</summary>
     public const string FieldApiKey = "apiKey";
 
-    /// <summary>F-M691: the download switch in this source's own file.</summary>
+    /// <summary>ST-28: the download switch in this source's own file.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M831: the season pack switch — the same spelling as with the other sources.</summary>
+    /// <summary>SR-32: the season pack switch — the same spelling as with the other sources.</summary>
     public const string FieldPacksEnabled = SourceSwitches.PacksField;
 
-    /// <summary>F-M831: the preference for the container when both forms are present.</summary>
+    /// <summary>SR-32: the preference for the container when both forms are present.</summary>
     public const string FieldPreferSeasonZip = "preferSeasonZip";
 
     /// <summary>
@@ -126,25 +126,25 @@ public sealed class SubsourceEngine : ISourceEngine
     /// The fields THIS source declares. It declares ONLY the download: there is no upload route
     /// (the interface knows no upload route), and a switch for something that does not
     /// exist would be a question without an addressee (the same decision as with the film address per
-    /// F-M508).
+    /// TM-14).
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
             Group: SourceField.Badges, Help: null),
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
-            // F-M833 (operator announcement 30.11.2026: "enter the api key, and the wording as with the subdl free key
+            // SR-29 (operator announcement 30.11.2026: "enter the api key, and the wording as with the subdl free key
             // after registration at subsource.com, linked with subsource"): the same sentence and the same
             // link as on the SubDL card, only with this site's address.
             Help: "Free API key after registration at subsource.net.",
             HelpUrl: "https://subsource.net", HelpLink: "subsource.net"),
-        // F-M831: the site carries season containers (measured: The.Rookie.S01.1080p…-NTb, id 2575332,
+        // SR-32: the site carries season containers (measured: The.Rookie.S01.1080p…-NTb, id 2575332,
         // 20 episodes in one ZIP). The first switch says whether they are offered at all, the
         // second whether the container is preferred over single episodes — the same two switches, the same
         // keys and the same labelling as with SubDL and tvsubtitles.
         new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
-        // F-M901 (operator finding 04.12.2026: "Why does ss actually have no prefer season pack switch
+        // SR-15 (operator finding 04.12.2026: "Why does ss actually have no prefer season pack switch
         // with function text description like subdl?"): the switch WAS declared — but with a condition
         // in the language of the secret fields (`VisibleWhen(packsEnabled, "set")`). A switch answers
         // "true"/"false", never "set"; the condition was therefore never met and the line stayed
@@ -163,7 +163,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// Initializes a new instance of the <see cref="SubsourceEngine"/> class.
     /// </summary>
     /// <param name="context">What the plugin passes (HttpClient, logger, clock, data folder).</param>
-    /// <param name="settings">F-M683: the settings from this source's own file.</param>
+    /// <param name="settings">ST-27: the settings from this source's own file.</param>
     /// <param name="client">The client, if the run already has one — otherwise the engine builds it via
     /// the passed HttpClient.</param>
     public SubsourceEngine(SourceEngineContext context, SourceSettings? settings = null, SubsourceClient? client = null)
@@ -171,34 +171,34 @@ public sealed class SubsourceEngine : ISourceEngine
         _context = context ?? throw new ArgumentNullException(nameof(context));
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // F-M845 (operator announcement 30.11.2026: "And subsource too has packs that should be cached"):
+        // SR-34 (operator announcement 30.11.2026: "And subsource too has packs that should be cached"):
         // the shared archive store. A container's ZIP is fetched ONCE and stored; every
         // further episode of the same container comes from the store without costing a second fetch.
         _ablage = context.ArchiveCache;
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
 
-        // F-M831: the preference for the container. If "Season packs" is off, no archive is offered
-        // when fetching either (as F-M719 with SubDL); the preference is additionally its own switch.
+        // SR-32: the preference for the container. If "Season packs" is off, no archive is offered
+        // when fetching either (as ST-29 with SubDL); the preference is additionally its own switch.
         // The own file is read — the key comes from the registry, not from a list.
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled)
                 ?? Settings.Switch(FieldPacksEnabled))
             && Settings.Switch(FieldPreferSeasonZip);
 
-        // F-M814: the same debug channel as with the other sources — two lines per request, level
+        // SR-22: the same debug channel as with the other sources — two lines per request, level
         // Debug. If the channel is missing (status query, test harness), the subscription costs no line.
         if (context.Trace is not null)
         {
             _client.DebugTrace += context.Trace;
         }
 
-        // F-M866: the own self-report — the status of the last search response. Without it the
+        // SR-41: the own self-report — the status of the last search response. Without it the
         // run reported "no answer" for every empty response and presented "0 hits" as a fault.
         Capabilities = Seat with { Diagnostics = new SubsourceDiagnostics(_client) };
     }
 
     /// <summary>
-    /// F-M866: the self-report of this source. It reads the client it holds anyway; the run
+    /// SR-41: the self-report of this source. It reads the client it holds anyway; the run
     /// sees only the interface. What the source does not carry stays empty (0 or null).
     /// </summary>
     private sealed class SubsourceDiagnostics : ISourceDiagnostics
@@ -219,19 +219,19 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: what subsource.net IS — a separate seat (no family), for films AND series, without
+    /// SR-05: what subsource.net IS — a separate seat (no family), for films AND series, without
     /// account, without follow-up, without report route.
     /// <para>
     /// <see cref="SourceCapabilities.CanOfferSeasonPacks"/> is true: the site carries season containers,
     /// and the fetch pulls the wanted episode out of the ZIP. <see cref="SourceCapabilities.CanSeasonPacks"/>
     /// stays FALSE, and that is no contradiction but the meaning of the field: it is the
     /// UPLOAD slot of a run. Entering a source without an upload route there would mean that every
-    /// season pair waits for a pack of this source that it can never deliver — and F-M654 ("already
+    /// season pair waits for a pack of this source that it can never deliver — and SR-05 ("already
     /// packed" applies only when EVERY source of the slot has its own pack) would never be met again
     /// for all remaining sources.
     /// </para>
     /// The FETCH belongs to this engine (<see cref="FetchAsync"/>) like it does for every other
-    /// source: since F-M1125 there is no "the flow fetches it itself" capability any more — every
+    /// source: since SR-29 there is no "the flow fetches it itself" capability any more — every
     /// source fetches its own bytes and uses the run's shared archive cache.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
@@ -250,12 +250,12 @@ public sealed class SubsourceEngine : ISourceEngine
         // hearingImpaired is a field of EVERY entry (measured) — the source separates the versions.
         CanHearingImpaired = true,
 
-        // F-M996: the source carries both kinds in its response; until now the engine discarded the unwanted
+        // : the source carries both kinds in its response; until now the engine discarded the unwanted
         // one itself. If it asks without the flag (which the wrapper does on a sweep), it yields both —
         // then the store may carry one row for both and the flow sifts when reading.
         SearchSweepsBothHiSides = true,
 
-        // F-M997: the season page carries ONE number per season; the episode is only selected
+        // : the season page carries ONE number per season; the episode is only selected
         // when reading (the engine sifts itself on `Episode is > 0` — here it stays out).
         SearchTakesSeasonAlone = true,
 
@@ -270,7 +270,7 @@ public sealed class SubsourceEngine : ISourceEngine
         // Titles are searched, not created — the interface knows no create route.
         CanCreateTitle = false,
 
-        // F-M835 (operator announcement 30.11.2026): the headers of EVERY response name the pools
+        // SR-24 (operator announcement 30.11.2026): the headers of EVERY response name the pools
         // (x-ratelimit-remaining-hour/-day, measured 1798/1800 and 6730/7200) — so the source carries
         // a readable quota, and the run asks it about that. If hour or day stands at 0, the
         // source pauses for the rest of the run; only the minute window is waited out.
@@ -281,7 +281,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
         SendsMediaHash = false,
 
-        // F-M769: no legacy client of this build — the source hangs on the general engine endpoint.
+        // CF-23: no legacy client of this build — the source hangs on the general engine endpoint.
         UsesEngineEndpoint = true,
 
         // Measured: searchType=imdb (tt0903747 → six entries) and searchType=text (Dark → three
@@ -292,7 +292,7 @@ public sealed class SubsourceEngine : ISourceEngine
         SearchesByHash = false,
 
         // The source names no pacing limit for requests; its windows are in every response and
-        // are waited out by the special lock (F-M830). No number is invented here.
+        // are waited out by the special lock (SR-41). No number is invented here.
         Pace = new SourcePace(),
 
         Language = SourceLanguages.Voice(SourceKey),
@@ -304,11 +304,11 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: the settings this engine has read from its file.</summary>
+    /// <summary>Gets ST-27: the settings this engine has read from its file.</summary>
     public SourceSettings Settings { get; }
 
     /// <summary>
-    /// Gets a value indicating whether F-M831: season containers are offered AND preferred
+    /// Gets a value indicating whether SR-32: season containers are offered AND preferred
     /// over single episodes. If either switch is off, the search returns no containers — the
     /// question "container or episode" is thus answered by the source itself, not by the flow.
     /// </summary>
@@ -352,7 +352,7 @@ public sealed class SubsourceEngine : ISourceEngine
         var kandidaten = new List<SourceCandidate>();
         var gesehen = new HashSet<int>();
 
-        // F-M1189 (Betreiber 27.12.2026: "Und subsource unterstuetzt keine liste?"): die Quelle nimmt
+        // UP-50 (Betreiber 27.12.2026: "Und subsource unterstuetzt keine liste?"): die Quelle nimmt
         // eine kommagetrennte Sprachliste. Gemessen an der echten API (/subtitles?movieId=26604):
         // language=german -> 7 Zeilen, english -> 50, german,english -> 50 Zeilen mit BEIDEN Sprachen in
         // der Antwort. Vorher fragte der Motor je Sprache einmal, obwohl eine Anfrage beides liefert.
@@ -416,7 +416,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <returns>The numbers; empty when the site does not know the title.</returns>
     private async Task<IReadOnlyList<int>> ResolveAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        // F-M686: the number the medium already has at this source leads — then there is no
+        // ST-26: the number the medium already has at this source leads — then there is no
         // search. For this source the inventory carries none today (there is no column for it).
         if (int.TryParse(request.MediaNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out int bekannt)
             && bekannt > 0)
@@ -590,13 +590,13 @@ public sealed class SubsourceEngine : ISourceEngine
             }
 
             // Without an episode in the name the entry is useless for a specific episode —
-            // unless it is a container from which the episode is chosen when unpacking (F-M215).
+            // unless it is a container from which the episode is chosen when unpacking (DL-11).
             if (request.Episode is > 0 && folge != request.Episode && !behaelter)
             {
                 return null;
             }
 
-            // F-M831: a container only counts when the operator wants it. If "Season packs" or
+            // SR-32: a container only counts when the operator wants it. If "Season packs" or
             // "Prefer season pack" is off, it stays in the site's list — but it is not offered.
             if (behaelter && !PreferSeasonZip)
             {
@@ -716,7 +716,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 "subsource.net needs an API key — the source carries none"));
         }
 
-        // F-M845: the key names the SOURCE and the entry — the handle alone is not unique.
+        // SR-34: the key names the SOURCE and the entry — the handle alone is not unique.
         string ablageSchluessel = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
         bool ausDerAblage = false;
         byte[]? zip = null;
@@ -738,7 +738,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
                 zip = datei.Bytes;
 
-                // F-M980 (operator instruction 12.12.2026: "we cache everything"): a single
+                // SR-34 (operator instruction 12.12.2026: "we cache everything"): a single
                 // SRT is stored too — the key names the entry number, so exactly this file,
                 // and the store packs the body into a one-entry container.
                 _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
@@ -758,7 +758,7 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M845: Is this an archive (ZIP)? Only a container belongs in the store — a single SRT
+    /// SR-34: Is this an archive (ZIP)? Only a container belongs in the store — a single SRT
     /// would only cost space there. It is recognized by the signature <c>PK\u0003\u0004</c>.
     /// </summary>
     /// <param name="bytes">The fetched bytes.</param>
@@ -770,7 +770,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// Unpacks the ZIP and selects the wanted file. The order is the one of the boundary: a
     /// named member name beats everything, then the episode (from the handle or the request), then —
     /// if the archive carries exactly ONE file — that one. Several files without an episode yield NOTHING:
-    /// taking the first would mean putting the wrong episode next to the video file (F-M215).
+    /// taking the first would mean putting the wrong episode next to the video file (DL-11).
     /// </summary>
     /// <param name="bytes">The ZIP.</param>
     /// <param name="id">The id of the entry (for the response).</param>
@@ -832,11 +832,11 @@ public sealed class SubsourceEngine : ISourceEngine
                     "the chosen file is empty")) with { Status = 200 };
             }
 
-            // F-M998: the container carries more than the one selected episode — the number belongs in the
+            // : the container carries more than the one selected episode — the number belongs in the
             // response, otherwise the statistics count a season pack as one file.
             // A 1 is no statement: if the fetch delivers the unpacked single file (the normal case with
             // subsource), the body counts exactly one entry although the search knows ten members.
-            // Only from two entries on is the body really a container (F-M998).
+            // Only from two entries on is the body really a container ().
             int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
             if (imBehaelter <= 1)
             {
@@ -947,7 +947,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
     /// <summary>
     /// The normalized error for a status of the source. 429 is the brake: the deadline from
-    /// <c>x-ratelimit-reset</c> is the waiting time the run receives (F-M821 delegates it to the
+    /// <c>x-ratelimit-reset</c> is the waiting time the run receives (SR-22 delegates it to the
     /// recovery fire). 401/403 is the access, 404 the missing entry.
     /// </summary>
     /// <param name="status">The HTTP status.</param>

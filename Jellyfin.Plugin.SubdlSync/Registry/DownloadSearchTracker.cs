@@ -44,7 +44,7 @@ public sealed class DownloadSearchTracker
     /// <param name="db">Database context.</param>
     /// <param name="logger">Optional logger.</param>
     /// <summary>
-    /// F-M942 (operator instruction 09.12.2026: "The empty gap would then also have to be adjusted or
+    /// RS-18 (operator instruction 09.12.2026: "The empty gap would then also have to be adjusted or
     /// the functions merged"): ONE answer to "when is this entry asked again?" — the cadence that
     /// currently applies to it.
     /// <para>
@@ -54,10 +54,10 @@ public sealed class DownloadSearchTracker
     /// those entries.</para>
     /// </summary>
     /// <summary>
-    /// F-M959 (operator clarification 10.12.2026: "We have no long stamp at all any more"): there is
-    /// ONE cadence, and an empty answer no longer extends it. Since F-M950 the cadence per entry is
+    /// RS-17 (operator clarification 10.12.2026: "We have no long stamp at all any more"): there is
+    /// ONE cadence, and an empty answer no longer extends it. Since RS-17 the cadence per entry is
     /// decided by the source notes: what a source has seen waits for its window, what none has
-    /// seen is due. The long stamp from F-M661 would have taken that decision out of the notes'
+    /// seen is due. The long stamp from DL-28 would have taken that decision out of the notes'
     /// hands — it sleeps for the whole entry, not per source.
     /// </summary>
     /// <param name="gap">Configured refetch gap.</param>
@@ -71,7 +71,7 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>Number of files that carry a search timestamp.</summary>
-    public int Count => _db.Files.Count(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty);   // F-M951: the source notes count
+    public int Count => _db.Files.Count(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty);   // RS-19: the source notes count
 
     /// <summary>
     /// True when this Jellyfin item is due for a (re-)search: never searched, searched under a
@@ -85,7 +85,7 @@ public sealed class DownloadSearchTracker
         => IsDue(itemId, gap, currentLanguages, null);
 
     /// <summary>
-    /// F-M829: the same question with the source situation of NOW. Since F-M829 the stamp records
+    /// SR-28: the same question with the source situation of NOW. Since SR-28 the stamp records
     /// with which set of sources it was written; if that does not match the current one, the old
     /// verdict does not cover today's question — the item is due, even if the cadence is still
     /// running. Null on either side (old row, caller without a source situation) means "not comparable"
@@ -104,7 +104,7 @@ public sealed class DownloadSearchTracker
         => IsDue(itemId, gap, currentLanguages, currentSources, null);
 
     /// <summary>
-    /// F-M950 (operator instruction 09.12.2026, verbatim: "We do not actually need the total stamp
+    /// RS-17 (operator instruction 09.12.2026, verbatim: "We do not actually need the total stamp
     /// any more. One stamp per source and a skip per source when the item is not yet due"):
     /// the verdict comes from the SOURCE stamps. If every switched-on source has its own
     /// timestamp within the window, the entry is not due — the total stamp no longer decides.
@@ -126,7 +126,7 @@ public sealed class DownloadSearchTracker
         => AnySourceDue(itemId, gap, currentLanguages, sourceKeys);
 
     /// <summary>
-    /// F-M951 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
+    /// RS-19 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
     /// is to go): the verdict comes from the SOURCE notes alone. An entry is due as soon as ONE
     /// switched-on source has no note of its own, reads for a different language list, or is older
     /// than the window (cadence minus tolerance). The collective note decides nothing and is no
@@ -176,7 +176,7 @@ public sealed class DownloadSearchTracker
         return false;
     }
 
-    /// <summary>F-M951: is a single source note due?</summary>
+    /// <summary>RS-19: is a single source note due?</summary>
     /// <param name="zettel">Timestamp and language list of the note.</param>
     /// <param name="frist">The window (cadence minus tolerance).</param>
     /// <param name="sprachen">The language list set today.</param>
@@ -186,7 +186,7 @@ public sealed class DownloadSearchTracker
             || DateTime.UtcNow - zettel.Wann >= frist;
 
     /// <summary>
-    /// F-M949: the tolerance before the deadline expires — three hours (operator instruction
+    /// RS-17: the tolerance before the deadline expires — three hours (operator instruction
     /// 09.12.2026: "3 hours before expiry searching may start again"). With a deadline of three
     /// hours or less it stays null; a tolerance must not cancel a short deadline.
     /// </summary>
@@ -196,7 +196,7 @@ public sealed class DownloadSearchTracker
         => gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;
 
     /// <summary>
-    /// F-M949 (operator instruction 09.12.2026: "Maybe one can skip the sources that were
+    /// RS-17 (operator instruction 09.12.2026: "Maybe one can skip the sources that were
     /// successful within the refetch deadline"): remembers that ONE source has asked this entry
     /// — also when the total stamp fails because another source was missing.
     /// Without this marker nobody knows who has already seen the entry, and the next round
@@ -204,7 +204,7 @@ public sealed class DownloadSearchTracker
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="sourceKey">The source key, e.g. <c>tvst</c>.</param>
-    /// <param name="languages">The language list that was asked for (F-M951: it hangs on the note).</param>
+    /// <param name="languages">The language list that was asked for (RS-19: it hangs on the note).</param>
     public void MarkSourceAsked(string itemId, string sourceKey, IReadOnlyList<string>? languages = null)
     {
         var media = FindByItemId(itemId);
@@ -220,7 +220,7 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>
-    /// F-M950: is THIS source due for this entry? No timestamp of its own means yes; a
+    /// RS-17: is THIS source due for this entry? No timestamp of its own means yes; a
     /// timestamp within the window (cadence minus tolerance) means no.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
@@ -260,7 +260,7 @@ public sealed class DownloadSearchTracker
                 continue;
             }
 
-            // F-M951: the note reads "ticks|LANGS"; the old form without languages is still read
+            // RS-19: the note reads "ticks|LANGS"; the old form without languages is still read
             // and counts as "other languages" — such entries are asked afresh once.
             string wert = teil[(gleich + 1)..];
             int trenner = wert.IndexOf('|', StringComparison.Ordinal);
@@ -292,7 +292,7 @@ public sealed class DownloadSearchTracker
     public bool IsDue(string itemId, TimeSpan gap) => IsDue(itemId, gap, new List<string>());
 
     /// <summary>
-    /// F-M234 (B): clears the search stamp of one item, so it is due again immediately.
+    /// ST-02 (B): clears the search stamp of one item, so it is due again immediately.
     /// <para>
     /// Used when a stored "file complete" mark was proven wrong — the item must be reworked in
     /// THIS run. Leaving the stamp would make the refetch gate skip it and the correction would
@@ -309,7 +309,7 @@ public sealed class DownloadSearchTracker
             return false;
         }
 
-        // F-M951: the collective note is superseded — an entry becomes due by its source notes
+        // RS-19: the collective note is superseded — an entry becomes due by its source notes
         // disappearing. The old columns are only cleared so that no leftovers remain.
         media.LastSearchPerSource = null;
         media.LastSearchUtc = null;
@@ -328,7 +328,7 @@ public sealed class DownloadSearchTracker
         => MarkFound(itemId, currentLanguages, null);
 
     /// <summary>
-    /// F-M829: the same stamp, additionally with the source situation it was written with. The
+    /// SR-28: the same stamp, additionally with the source situation it was written with. The
     /// caller passes it only when in this run every planned source was really asked
     /// — a stamp over half a run is no verdict about the whole.
     /// </summary>
@@ -344,7 +344,7 @@ public sealed class DownloadSearchTracker
             return;
         }
 
-        // F-M951 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
+        // RS-19 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
         // is to go): NO collective note is written here any more. What was asked stands in the
         // source notes (LastSearchPerSource); this call only clears the empty marker —
         // a hit means the next question no longer needs the long cadence.
@@ -352,7 +352,7 @@ public sealed class DownloadSearchTracker
         _ = sources;
         media.LastSearchEmptyUtc = null;
         _db.Files.Update(media);
-        LogUtil.Debug(_logger, "[Sub Scribe-DB] found something for {Item} — the long clock is off (F-M651)", itemId);
+        LogUtil.Debug(_logger, "[Sub Scribe-DB] found something for {Item} — the long clock is off (SR-06)", itemId);
     }
 
     /// <summary>Records a search with no language list.</summary>
@@ -369,14 +369,14 @@ public sealed class DownloadSearchTracker
     /// <returns>Number of stamps cleared.</returns>
     public int ResetAll()
     {
-        // F-M951: stamped now means "at least one source has a note".
+        // RS-19: stamped now means "at least one source has a note".
         var stamped = _db.Files.Find(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty).ToList();
         foreach (var media in stamped)
         {
             media.LastSearchUtc = null;
             media.LastSearchLanguages = null;
-            media.LastSearchEmptyUtc = null; // F-M661
-            media.LastSearchSources = null;  // F-M829
+            media.LastSearchEmptyUtc = null; // DL-28
+            media.LastSearchSources = null;  // SR-28
             _db.Files.Update(media);
         }
 
@@ -397,8 +397,8 @@ public sealed class DownloadSearchTracker
         {
             media.LastSearchUtc = null;
             media.LastSearchLanguages = null;
-            media.LastSearchEmptyUtc = null; // F-M661
-            media.LastSearchSources = null;  // F-M829
+            media.LastSearchEmptyUtc = null; // DL-28
+            media.LastSearchSources = null;  // SR-28
             _db.Files.Update(media);
         }
 
@@ -418,13 +418,13 @@ public sealed class DownloadSearchTracker
     private FileEntity? FindByItemId(string itemId)
         => _db.Files.FindOne(x => x.JellyfinItemId == itemId);
 
-    // F-M790: the stamp is written in the canon AND compared in the canon — otherwise the wish
+    // UP-08: the stamp is written in the canon AND compared in the canon — otherwise the wish
     // list's spelling would stand here and, next to it, the store's spelling in the tracks.
     private static string Normalize(IReadOnlyList<string> languages)
         => Language.LanguageMapper.CanonicalList(string.Join(",", languages));
 
     /// <summary>
-    /// F-M829: the source situation as a comparable fingerprint — source keys, alphabetical,
+    /// SR-28: the source situation as a comparable fingerprint — source keys, alphabetical,
     /// comma-separated. Sorted, so that the order of asking does not distort the comparison: the
     /// same set of sources is the same situation, even if they are asked in a different order.
     /// </summary>

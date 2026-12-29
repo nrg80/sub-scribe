@@ -12,7 +12,7 @@
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M238: what the counters say about one direction. "Unreadable" is its own answer
+/// RS-04: what the counters say about one direction. "Unreadable" is its own answer
 /// because it calls for the same day-long pace as "Spent" — see <see cref="QuotaStopDecision"/>.
 /// </summary>
 public enum QuotaRead
@@ -27,14 +27,14 @@ public enum QuotaRead
     Unreadable,
 
     /// <summary>
-    /// F-M835: only the HOUR budget is exhausted. The source pauses for this run, without
+    /// SR-24: only the HOUR budget is exhausted. The source pauses for this run, without
     /// a recovery fire — a fire would come due on its own in an hour.
     /// </summary>
     Paused
 }
 
 /// <summary>
-/// F-M238: what a 429 leaves behind — the retry shape for the direction that stopped.
+/// RS-04: what a 429 leaves behind — the retry shape for the direction that stopped.
 /// </summary>
 public enum QuotaStop
 {
@@ -49,7 +49,7 @@ public enum QuotaStop
 }
 
 /// <summary>
-/// F-M238 (user decision 28.09.2026): the decision after a 429, as a rule apart from
+/// RS-04 (user decision 28.09.2026): the decision after a 429, as a rule apart from
 /// the code that acts on it.
 /// <para>
 /// It sits here — pure, with no config, no clock and no coordinator — because the

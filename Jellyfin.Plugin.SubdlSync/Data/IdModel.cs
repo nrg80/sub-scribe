@@ -22,16 +22,16 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M671/F-M672/F-M679: the one-time takeover of the legacy inventory into the identifier model and the
+/// ST-21/ST-19/ST-36: the one-time takeover of the legacy inventory into the identifier model and the
 /// source tables (schema 24) — in ONE transaction, after ONE backup.
 /// <para>
 /// WHAT HAPPENS HERE: <c>media</c> → <c>file</c>, <c>embeds</c> → <c>track</c>, <c>sidecars</c> →
 /// <c>sidecar</c>, <c>packs</c> → <c>pack</c>. Every row gets its random, immutable identifier
 /// (<see cref="ScribeIds"/>), every track and every sidecar its number from ONE number circle per
-/// file, every track the pack of its language and variant (F-M673) and all four levels their stable
-/// display string (F-M675). Then the source verdicts and identifiers move out of <c>source_matrix</c>,
+/// file, every track the pack of its language and variant (ST-20) and all four levels their stable
+/// display string (ST-21). Then the source verdicts and identifiers move out of <c>source_matrix</c>,
 /// <c>rejected_candidates</c> and the column <c>OriginId</c> into <c>upload</c>/<c>reference</c>/
-/// <c>badapple</c> (F-M672), and the legacy tables and legacy columns fall — in the SAME transaction.
+/// <c>badapple</c> (ST-19), and the legacy tables and legacy columns fall — in the SAME transaction.
 /// </para>
 /// <para>
 /// TWO WAYS, ONE GOAL: a file from schema 17 has the four legacy tables and the wide
@@ -44,7 +44,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// WHEN IT RUNS: when the file exists, is a store (<c>meta</c> present) and something from an older
 /// state still stands in it — one of the four legacy tables, <c>source_matrix</c>,
 /// <c>rejected_candidates</c>, the column <c>file.PackId</c>, <c>track.OriginId</c>/<c>sidecar.OriginId</c>,
-/// a missing <c>Display</c> or a <c>badapple</c> without <c>Member</c> (F-M679). An aborted run
+/// a missing <c>Display</c> or a <c>badapple</c> without <c>Member</c> (ST-36). An aborted run
 /// rolls back and is caught up on the next start; a taken-over file does nothing (idempotent).
 /// </para>
 /// <para>
@@ -98,7 +98,7 @@ public static class IdModel
                 db.Database.ExecuteSqlRaw(index);
             }
 
-            // F-M677: the membership — after the four tables whose identifiers it names.
+            // ST-19: the membership — after the four tables whose identifiers it names.
             db.Database.ExecuteSqlRaw(ScribeDbContext.PackTrackTableDdl);
             foreach (string index in ScribeDbContext.PackTrackIndexDdl)
             {
@@ -112,7 +112,7 @@ public static class IdModel
             logger?.LogWarning("[Sub Scribe] could not create the id-model tables (continuing): {Msg}", ex.Message);
         }
 
-        // F-M642 (still valid): a pack row from the time BEFORE the source column carries its
+        // SR-05 (still valid): a pack row from the time BEFORE the source column carries its
         // key without a fifth part. The step runs on every open — it is cheap, catches up a
         // row that was written between two runs, and can be repeated as often as needed.
         // It stands in its OWN attempt: a failure here must not take the tables with it.
@@ -126,7 +126,7 @@ public static class IdModel
             if (umgeschrieben > 0)
             {
                 logger?.LogInformation(
-                    "[Sub Scribe] data file: {Count} pack row(s) keyed to their source (F-M642).", umgeschrieben);
+                    "[Sub Scribe] data file: {Count} pack row(s) keyed to their source (SR-05).", umgeschrieben);
             }
         }
         catch (Exception ex)
@@ -144,7 +144,7 @@ public static class IdModel
     /// <param name="backup">
     /// True to copy the file aside first. False only when this same start already took a safety copy (the
     /// marks takeover runs first and its copy is the state before both steps) or when the file was just
-    /// built by the format switch (its predecessor is kept by F-M638).
+    /// built by the format switch (its predecessor is kept by SR-04).
     /// </param>
     /// <returns>What was done, with the real counts.</returns>
     public static Outcome Run(string dbPath, ILogger? logger, bool backup = true)
@@ -183,7 +183,7 @@ public static class IdModel
                                  || !TableExists(conn, "pack_track")
                                  || (TableExists(conn, "file") && ColumnExists(conn, "file", "Display"))
                                  || (TableExists(conn, "track") && ColumnExists(conn, "track", "Display"))
-                                 // F-M679: a file from schema 23 carries `badapple` with the old key
+                                 // ST-36: a file from schema 23 carries `badapple` with the old key
                                  // (without Member). That is the only reason a 23 store gets in here
                                  // — and the reason why it is NOT rebuilt marker-driven.
                                  || (TableExists(conn, "badapple") && !ColumnExists(conn, "badapple", "Member"));
@@ -195,7 +195,7 @@ public static class IdModel
 
             // BACKUP FIRST — before the first change to the file, with the COMPLETE legacy inventory
             // in it. A WAL remainder is folded in beforehand, otherwise the copy lacks everything since the last
-            // checkpoint (F-M326).
+            // checkpoint (ST-13).
             Checkpoint(conn);
             string? sicherung = null;
             if (backup)
@@ -240,7 +240,7 @@ public static class IdModel
                 Execute(conn, tx, index);
             }
 
-            // F-M679: a file from schema 23 still carries `badapple` with the key WITHOUT `Member` —
+            // ST-36: a file from schema 23 still carries `badapple` with the key WITHOUT `Member` —
             // and SQLite cannot change a primary key. The rebuild hangs on the INVENTORY (is
             // the column missing?), not on the marker: an aborted run is caught up on the next start,
             // a rebuilt one does nothing and takes no second backup either.
@@ -262,12 +262,12 @@ public static class IdModel
                 var packIds = new List<string>();
                 foreach (var p in packRows)
                 {
-                    // F-M676: the id is the readable text `[xxxx]`.
+                    // ST-20: the id is the readable text `[xxxx]`.
                     p.PackId = ScribeIds.PackIdOf(NeuesPackSegment(packIds));
                     packIds.Add(p.PackId);
                 }
 
-                // The member signature (F-M466/F-M650) stands in `source_matrix` up to schema 22
+                // The member signature (DL-12/SR-06) stands in `source_matrix` up to schema 22
                 // (kind = pack). It belongs to the container, not the verdict of the source.
                 var signatures = ReadPackSignatures(conn, tx);
 
@@ -288,7 +288,7 @@ public static class IdModel
                 var fileIds = new List<string>();
                 foreach (var f in fileRows)
                 {
-                    // F-M676: `#yyyyy`.
+                    // ST-20: `#yyyyy`.
                     f.FileId = ScribeIds.FileIdOf(NeuesDateiSegment(fileIds));
                     fileIds.Add(f.FileId);
                 }
@@ -379,7 +379,7 @@ public static class IdModel
 
                 nummern = trackRows.Count + sidecarRows.Count;
 
-                // F-M673: the pack hangs on the TRACK and is assigned via (series, season, language, variant).
+                // ST-20: the pack hangs on the TRACK and is assigned via (series, season, language, variant).
                 // A file can carry tracks in many languages; it carries no pack.
                 var mitglieder = new List<PackTrackRow>();
                 var dateiVon = fileRows.ToDictionary(f => f.FileId, f => f, StringComparer.Ordinal);
@@ -409,7 +409,7 @@ public static class IdModel
                             Season = datei.Season,
                             Episode = datei.Episode,
                         };
-                    // F-M677: the membership is held by the container — one row per (pack, track).
+                    // ST-19: the membership is held by the container — one row per (pack, track).
                     string? packId = SourceStore.PackForTrack(dateiZeile, t.Language, t.HearingImpaired == true, packEntities);
                     if (!string.IsNullOrEmpty(packId))
                     {
@@ -439,7 +439,7 @@ public static class IdModel
 
                 geschrieben["sidecar"] = sidecarRows.Count;
 
-                // F-M677: the array of the container, row by row. Only NOW, because both sides need their identifier
+                // ST-19: the array of the container, row by row. Only NOW, because both sides need their identifier
                 // — the foreign keys allow no row that points at nothing.
                 Execute(conn, tx, ScribeDbContext.PackTrackTableDdl);
                 foreach (string index in ScribeDbContext.PackTrackIndexDdl)
@@ -486,7 +486,7 @@ public static class IdModel
                 if (mitglieder22.Count > 0)
                 {
                     logger?.LogInformation(
-                        "[Sub Scribe] data file: {Count} track(s) assigned to the pack of their language (F-M677).",
+                        "[Sub Scribe] data file: {Count} track(s) assigned to the pack of their language (ST-19).",
                         mitglieder22.Count);
                 }
             }
@@ -581,7 +581,7 @@ public static class IdModel
             {
                 logger?.LogInformation(
                     "[Sub Scribe] data file: badapple rebuilt for schema 24 — {Count} row(s) taken over with "
-                    + "Member = '' (F-M679).",
+                    + "Member = '' (ST-36).",
                     badAppleUmgebaut);
             }
 
@@ -678,7 +678,7 @@ public static class IdModel
     {
         public string TrackId { get; set; } = string.Empty;
 
-        /// <summary>F-M676: derived from <see cref="TrackId"/> — the file stands in the id.</summary>
+        /// <summary>ST-20: derived from <see cref="TrackId"/> — the file stands in the id.</summary>
         public string FileId
         {
             get => ScribeIds.FileOf(TrackId);
@@ -703,7 +703,7 @@ public static class IdModel
         public DateTime StatusAt { get; set; } = DateTime.UtcNow;
         public string? Origin { get; set; }
 
-        // F-M672: the foreign id lives here until the end of this run and then moves to `reference`.
+        // ST-19: the foreign id lives here until the end of this run and then moves to `reference`.
         public string? OriginId { get; set; }
 
         public DateTime? DetectionAttemptedAt { get; set; }
@@ -716,7 +716,7 @@ public static class IdModel
     {
         public string TrackId { get; set; } = string.Empty;
 
-        /// <summary>F-M676: derived from <see cref="TrackId"/>.</summary>
+        /// <summary>ST-20: derived from <see cref="TrackId"/>.</summary>
         public string FileId
         {
             get => ScribeIds.FileOf(TrackId);
@@ -845,7 +845,7 @@ public static class IdModel
         }
 
         // Every column is ASKED FIRST, then read: an inventory from schema 17 knows neither `Source`
-        // (F-M642, came later) nor the wide mark columns. If one is missing, the query returns NULL
+        // (SR-05, came later) nor the wide mark columns. If one is missing, the query returns NULL
         // and the row gets its default value — instead of the whole run failing on it.
         string Spalte(string name) => ColumnExists(conn, "packs", name) ? name : "NULL";
 
@@ -862,7 +862,7 @@ public static class IdModel
             string schluessel = Text(r, 0) ?? string.Empty;
             string quelle = Text(r, 1) ?? "subdl";
 
-            // F-M642: an inventory from BEFORE the source column carries the key without the fifth part
+            // SR-05: an inventory from BEFORE the source column carries the key without the fifth part
             // ("…|S01|EN|plain"). Without catching that up, the row would be unreachable under its present key
             // and the run would read every packed season as "never packed".
             if (schluessel.Count(c => c == '|') == 3)
@@ -1153,7 +1153,7 @@ public static class IdModel
     }
 
     /// <summary>
-    /// F-M672: the foreign id that stood on the track or the sidecar up to schema 22, read
+    /// ST-19: the foreign id that stood on the track or the sidecar up to schema 22, read
     /// as evidence. It is NOT deleted before it has been read here — "check beforehand that no value
     /// is lost".
     /// </summary>
@@ -1381,7 +1381,7 @@ public static class IdModel
         using (var cmd = conn.CreateCommand())
         {
             cmd.Transaction = tx;
-            // F-M676: the file stands IN the track id; a column `FileId` no longer exists.
+            // ST-20: the file stands IN the track id; a column `FileId` no longer exists.
             cmd.CommandText = "SELECT TrackId, SubPos, Language, HearingImpaired FROM track;";
             using var r = cmd.ExecuteReader();
             while (r.Read())
@@ -1449,7 +1449,7 @@ public static class IdModel
                 }
                 else if (row.SubPos == SourceStore.SidecarPosition)
                 {
-                    // F-M671: a sidecar carries the fixed position −1. Several sidecars of the same
+                    // ST-21: a sidecar carries the fixed position −1. Several sidecars of the same
                     // language are ONE case for the source — the mark applies to all of them, and therefore
                     // each of them gets the evidence.
                     subjekte.AddRange(wagen
@@ -1527,7 +1527,7 @@ public static class IdModel
 
                     // Two marks with DIFFERENT identifiers for the same subject and the same source exist
                     // in the old matrix (a fetch id and a submit id of the same submission are
-                    // two number circles, F-M435) — they go into the two cells of the one piece of evidence. If
+                    // two number circles, UP-14) — they go into the two cells of the one piece of evidence. If
                     // a third identifier no longer fits in, it is COUNTED, not silently discarded.
                     if (!string.IsNullOrEmpty(row.SourceId))
                     {
@@ -1668,7 +1668,7 @@ public static class IdModel
     }
 
     /// <summary>
-    /// F-M677: read the MEMBERSHIP of the containers from the field <c>track.PackId</c> that the file carried up to
+    /// ST-19: read the MEMBERSHIP of the containers from the field <c>track.PackId</c> that the file carried up to
     /// schema 22. A track belongs to the container that tends its LANGUAGE and variant — not to
     /// the one of its file.
     /// </summary>
@@ -1691,7 +1691,7 @@ public static class IdModel
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                // F-M676: the old column carries the naked segment — the key is the FILE id.
+                // ST-20: the old column carries the naked segment — the key is the FILE id.
                 dateien[ScribeIds.FileIdOf(Text(r, 0))] = (Text(r, 1), Int(r, 2), Int(r, 3));
             }
         }
@@ -1754,7 +1754,7 @@ public static class IdModel
     }
 
     /// <summary>
-    /// F-M676/F-M677: bring the four entity tables of a file from schema 22 into the new shape.
+    /// ST-20/ST-19: bring the four entity tables of a file from schema 22 into the new shape.
     /// <para>
     /// WHY REBUILD AND NOT TRIM: <c>track</c> and <c>sidecar</c> carried their file in a
     /// column of their own, and that was part of the primary key — SQLite refuses to remove a
@@ -1764,7 +1764,7 @@ public static class IdModel
     /// is the same identifier.
     /// </para>
     /// </summary>
-    /// <returns>The pieces of evidence that arise from the column <c>OriginId</c> (F-M672).</returns>
+    /// <returns>The pieces of evidence that arise from the column <c>OriginId</c> (ST-19).</returns>
     private static List<ReferenceRow> RebuildEntityTables(
         SqliteConnection conn, SqliteTransaction tx, Dictionary<string, int> gelesen, ILogger? logger)
     {
@@ -1785,7 +1785,7 @@ public static class IdModel
                     segment = t.TrackId;
                 }
 
-                // F-M676: the old column carries the naked segment ("yyyyy"), the id needs the mark.
+                // ST-20: the old column carries the naked segment ("yyyyy"), the id needs the mark.
                 t.TrackId = ScribeIds.TrackIdOf(ScribeIds.FileIdOf(t.DateiSpalte), segment);
                 InsertTrack(conn, tx, t);
                 belege.AddRange(OriginBeleg(t.Origin, t.OriginId, t.TrackId, ref ohneQuelle));
@@ -1856,7 +1856,7 @@ public static class IdModel
         }
 
         logger?.LogInformation(
-            "[Sub Scribe] data file: {Tracks} track row(s) and {Sidecars} sidecar row(s) rebuilt in the readable id form (F-M676).",
+            "[Sub Scribe] data file: {Tracks} track row(s) and {Sidecars} sidecar row(s) rebuilt in the readable id form (ST-20).",
             gelesen.TryGetValue("track neu gebaut", out int tr) ? tr : 0,
             gelesen.TryGetValue("sidecar neu gebaut", out int sc) ? sc : 0);
 
@@ -1875,7 +1875,7 @@ public static class IdModel
         return belege;
     }
 
-    /// <summary>F-M672: an <c>OriginId</c> as evidence — or counted as "without source".</summary>
+    /// <summary>ST-19: an <c>OriginId</c> as evidence — or counted as "without source".</summary>
     private static IEnumerable<ReferenceRow> OriginBeleg(
         string? origin, string? originId, string subject, ref int ohneQuelle)
     {
@@ -1998,7 +1998,7 @@ public static class IdModel
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText =
-            // F-M671: no PackId — a sidecar is `0000-yyyyy-&zzz`.
+            // ST-21: no PackId — a sidecar is `0000-yyyyy-&zzz`.
             "INSERT INTO sidecar (TrackId, TrackNumber, MediaHash, ContentHash, FileName, Path, "
             + "Language, HearingImpaired, Forced, Status, Reason, StatusAt, Origin, ImdbId, TmdbId, IsSeries, Season, "
             + "Episode, Created, LastSeen) "
@@ -2076,7 +2076,7 @@ public static class IdModel
     }
 
     /// <summary>
-    /// F-M679: extend the key of <c>badapple</c> by <c>Member</c> — SQLite cannot
+    /// ST-36: extend the key of <c>badapple</c> by <c>Member</c> — SQLite cannot
     /// change a primary key, so the table is rebuilt.
     /// <para>
     /// The way: rename the old table, create it anew from the CURRENT DDL, copy the rows back

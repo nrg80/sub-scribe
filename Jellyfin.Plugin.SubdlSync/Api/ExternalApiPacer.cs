@@ -17,8 +17,8 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M1198: the API pause applies to each real call per host — not per item and not to cache hits.
-/// F-M1201: the 429 retry escalation is 5×, 25× and 125× of the API pace before the first strike (F-M1206).
+/// RS-03: the API pause applies to each real call per host — not per item and not to cache hits.
+/// RS-05: the 429 retry escalation is 5×, 25× and 125× of the API pace before the first strike (DL-07).
 /// <para>
 /// Operator instruction of 28.12.2026, verbatim: "Api rate limit pro engine (tatsaechlicher aufruf)
 /// statt pro item". The configured pause (<see cref="Configuration.PluginConfiguration.MinCallPauseSec"/>,
@@ -34,7 +34,7 @@ public static class ExternalApiPacer
     private static int _pauseMs = DefaultPauseMs;
 
     /// <summary>
-    /// F-M1198: the anchor is kept per host (key), not globally. A cache hit never touches this.
+    /// RS-03: the anchor is kept per host (key), not globally. A cache hit never touches this.
     /// </summary>
     private static readonly ConcurrentDictionary<string, DateTime> _lastCallEndUtc = new();
 
@@ -43,41 +43,41 @@ public static class ExternalApiPacer
 
     /// <summary>
     /// Factor for the first 429 retry wait, measured in API ticks.
-    /// F-M1201: 5× the API pause.
+    /// RS-05: 5× the API pause.
     /// </summary>
     public const int FirstRetryPauseFactor = 5;
 
     /// <summary>
     /// Factor for the second 429 retry wait, measured in API ticks.
-    /// F-M1201: 25× the API pause.
+    /// RS-05: 25× the API pause.
     /// </summary>
     public const int SecondRetryPauseFactor = 25;
 
     /// <summary>
     /// Factor for the third 429 retry wait, measured in API ticks.
-    /// F-M1201: 125× the API pause.
+    /// RS-05: 125× the API pause.
     /// </summary>
     public const int ThirdRetryPauseFactor = 125;
 
     /// <summary>
-    /// F-M1207: the effective API tick used by the 5/25/125 ladder, the answer timeout and the
+    /// RS-06: the effective API tick used by the 5/25/125 ladder, the answer timeout and the
     /// strike window. When the configured pause is 0 ms, the documented default (500 ms) is used
     /// so that the derived timeouts stay usable.
     /// </summary>
     private static int LadderPaceMs => PauseMs > 0 ? PauseMs : DefaultPauseMs;
 
     /// <summary>
-    /// F-M1207 (operator instruction 28.12.2026, verbatim): "Set answer timeout to 125 x rate limit".
-    /// F-M1211: the timeout is one strike at once; a 429 still walks its 5/25/125 ladder first.
+    /// RS-06 (operator instruction 28.12.2026, verbatim): "Set answer timeout to 125 x rate limit".
+    /// RS-06: the timeout is one strike at once; a 429 still walks its 5/25/125 ladder first.
     /// Per-attempt timeout for API calls: 125 × the effective API tick.
     /// With the default 0.5 s tick this is 62.5 s.
     /// </summary>
     public static TimeSpan AnswerTimeout => TimeSpan.FromMilliseconds(125L * LadderPaceMs);
 
     /// <summary>
-    /// F-M1208 (operator instruction 28.12.2026, verbatim): "Mach 1200x takt für 3 strikes".
+    /// RS-06 (operator instruction 28.12.2026, verbatim): "Mach 1200x takt für 3 strikes".
     /// Window in which three transient faults put a source aside for the rest of the run.
-    /// The 5/25/125 retry ladder from F-M1201 spreads the faults 135 s apart at the default
+    /// The 5/25/125 retry ladder from RS-05 spreads the faults 135 s apart at the default
     /// 0.5 s tick, so three strikes span 405 s. The window is therefore 1200 × API tick.
     /// With the default 0.5 s tick this is 600 s.
     /// </summary>
@@ -112,7 +112,7 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M1198: waits the configured pause BEFORE the next call to <paramref name="key"/>,
+    /// RS-03: waits the configured pause BEFORE the next call to <paramref name="key"/>,
     /// measured from the end of the last call to the same key.
     /// </summary>
     /// <param name="key">Host key (the caller passes the lower-cased host, "default" when empty).</param>
@@ -141,7 +141,7 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M1198: sets the anchor to NOW for <paramref name="key"/> — after a request that really
+    /// RS-03: sets the anchor to NOW for <paramref name="key"/> — after a request that really
     /// took place, including on an error status or exception.
     /// </summary>
     /// <param name="key">Host key (the caller passes the lower-cased host, "default" when empty).</param>

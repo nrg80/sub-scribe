@@ -10,7 +10,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M295: the drift detector. Pure arithmetic (no I/O, no logging) so a test can
+// DL-18: the drift detector. Pure arithmetic (no I/O, no logging) so a test can
 // drive it with synthetic cues and a synthetic envelope. The model is described
 // in DriftVerdict.cs; this file is the arithmetic.
 //
@@ -60,7 +60,7 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M295: cue-vs-speech drift detection over a cue list and a speech envelope.
+/// DL-18: cue-vs-speech drift detection over a cue list and a speech envelope.
 /// </summary>
 public static class DriftDetector
 {
@@ -265,7 +265,7 @@ public static class DriftDetector
 
         double span = segOffsets.Count > 1 ? segOffsets[^1] - segOffsets[0] : 0;
 
-        // F-M300: the segments are handed out with the verdict, because on a drifting file
+        // DL-18: the segments are handed out with the verdict, because on a drifting file
         // they ARE the repair. The step structure is real, not overfitting — measured on the
         // same files with a permutation test: the staircase fits 14x better on the real
         // ordering than on a shuffled one (0.30 s vs 4.13 s residual), 4-5 steps per episode,

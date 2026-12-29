@@ -53,8 +53,8 @@ public class ScribeDiagnosticsController : ControllerBase
 
             var db = plugin.SharedDbContext;
 
-            // F-M770: this endpoint only READS. That is why it takes the rows without tracking — otherwise
-            // it would hang around 13,000 rows permanently in the shared context (F-M769: 31,117 tracked
+            // CF-23: this endpoint only READS. That is why it takes the rows without tracking — otherwise
+            // it would hang around 13,000 rows permanently in the shared context (CF-23: 31,117 tracked
             // rows measured). The clock beside it is for the debug line at the end.
             var uhr = System.Diagnostics.Stopwatch.StartNew();
             var gelesen = 0;
@@ -117,7 +117,7 @@ public class ScribeDiagnosticsController : ControllerBase
                     .Concat(sidecars.Where(s => s.Reason != null).Select(s => s.Reason!))
                     .GroupBy(r => r)
                     .ToDictionary(g => g.Key, g => g.Count()),
-                // F-M670: the number comes from the marker matrix — there is no longer an id column on `embeds`/
+                // ST-19: the number comes from the marker matrix — there is no longer an id column on `embeds`/
                 // `sidecars` from which it could be counted. "With id" means: the marker carries an
                 // entry or submission id at SubDL.
                 WithSubdlId = SourceStore.CountWithId(db, SourceStore.Subdl)
@@ -150,28 +150,28 @@ public class ScribeDiagnosticsController : ControllerBase
                     r.ItemsTotal,
                     r.ItemsDone
                 }),
-                // F-M778: the state of the TMDb store — rows and bytes per kind and the size of the file.
+                // TM-21: the state of the TMDb store — rows and bytes per kind and the size of the file.
                 // Without these numbers a cover would be a claim.
                 TmdbCache = DescribeTmdbCache(),
-                CacheIndex = CacheIndexText(plugin.DataFolderPath), // F-M1093
+                CacheIndex = CacheIndexText(plugin.DataFolderPath), // UP-48
                 OshashCacheEntries = oshashes,
                 RejectedCandidateEntries = burnedCandidates,
-                // F-M769: our own memory, measured from inside the process. Without these four numbers
+                // CF-23: our own memory, measured from inside the process. Without these four numbers
                 // "the plugin pulls RAM" is a claim — the diagnostics endpoint was the only place
                 // where it can question itself, and until now it said nothing about it.
-                // F-M1044: the same switch applies to the diagnostics call — off means no memory block.
+                // LG-22: the same switch applies to the diagnostics call — off means no memory block.
                 Memory = plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null,
                 Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             };
 
-            // F-M770: one debug line per call — how many rows were read, how long it took and
+            // CF-23: one debug line per call — how many rows were read, how long it took and
             // how many rows the context tracks afterwards. Without it the log only says THAT someone reported,
             // not what the call cost.
             uhr.Stop();
             Pipeline.LogUtil.Detail(
                 plugin.Configuration.LogMode,
                 _logger,
-                "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (F-M770)",
+                "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (CF-23)",
                 gelesen,
                 uhr.ElapsedMilliseconds,
                 TrackedRowCount(db.Context));
@@ -186,7 +186,7 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1043: only the memory report — without materialising the tables.
+    /// QA-05: only the memory report — without materialising the tables.
     /// <para>
     /// The heavy diagnostics endpoint reads row for row (counters, subtitles, runs) and thereby
     /// places the tables in the heap; measured on 15.12.2026 that was 46,862 rows per call, and
@@ -207,10 +207,10 @@ public class ScribeDiagnosticsController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
-        // F-M1044: default off — the report is a switch, not a permanent offering.
+        // LG-22: default off — the report is a switch, not a permanent offering.
         if (!plugin.Configuration.MemoryReportEnabled)
         {
-            return NotFound(new { error = "memory report is disabled (F-M1044)" });
+            return NotFound(new { error = "memory report is disabled (LG-22)" });
         }
 
         return Ok(new
@@ -221,13 +221,13 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M769: our own memory, measured from inside the process. Without these four numbers
+    /// CF-23: our own memory, measured from inside the process. Without these four numbers
     /// "the plugin pulls RAM" is a claim.
     /// </summary>
     /// <param name="db">The shared database access (only for the row count).</param>
     /// <returns>The measured values of the process.</returns>
     /// <summary>
-    /// F-M1131 (operator instruction 20.12.2026: "Ich seh den sinn nicht"): the inventory is read from
+    /// UP-48 (operator instruction 20.12.2026: "Ich seh den sinn nicht"): the inventory is read from
     /// the directory again. The index that used to carry it is gone — a scan of 4.800 entries cost
     /// 21,5 ms on this host, and a second bookkeeping can drift against the disk it describes.
     /// </summary>
@@ -255,7 +255,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 }
 
                 // The extracted tracks share the store with the archives and carry the prefix of
-                // their key (F-M1091); the prefix survives into the file name (F-M981).
+                // their key (UP-48); the prefix survives into the file name (SR-35).
                 if (datei.Name.StartsWith("track-", StringComparison.Ordinal))
                 {
                     tracks++;
@@ -294,17 +294,17 @@ public class ScribeDiagnosticsController : ControllerBase
             Gen0 = GC.CollectionCount(0),
             Gen1 = GC.CollectionCount(1),
             Gen2 = GC.CollectionCount(2),
-            // Rows the shared context currently tracks — the largest item of our own (F-M769).
-            // F-M952: this number is read under the shared lock as well, so that it does not
+            // Rows the shared context currently tracks — the largest item of our own (CF-23).
+            // RS-19: this number is read under the shared lock as well, so that it does not
             // fall in the middle of a bulk write.
-            // F-M1050: plus the split by area — the sum alone names no culprit.
+            // LG-22: plus the split by area — the sum alone names no culprit.
             TrackedRows = TrackedRowCount(db),
             TrackedByArea = TrackedRowsByArea(db)
         };
     }
 
     /// <summary>
-    /// F-M952: the number of rows the shared context tracks — read under the shared
+    /// RS-19: the number of rows the shared context tracks — read under the shared
     /// lock, so that it does not fall in the middle of a bulk write.
     /// </summary>
     /// <param name="db">The shared database access.</param>
@@ -318,7 +318,7 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1050: which AREA holds the rows, not just how many there are.
+    /// LG-22: which AREA holds the rows, not just how many there are.
     /// <para>
     /// WHY THIS SPLIT EXISTS: on 15.12.2026 the upload run held 73,041 tracked rows and
     /// 1.17 GB of heap on prod, but nobody could say which table they came from. Without this
@@ -339,7 +339,7 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M778: rows, bytes and file size of the TMDb shelf, so its ceilings can be checked from outside.
+    /// TM-21: rows, bytes and file size of the TMDb shelf, so its ceilings can be checked from outside.
     /// </summary>
     /// <returns>The state as the endpoint reports it.</returns>
     private static object DescribeTmdbCache()

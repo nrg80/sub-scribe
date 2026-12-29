@@ -19,7 +19,7 @@ using MediaBrowser.Model.Entities;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M239: the ONE reader of a sidecar file name.
+/// DL-30: the ONE reader of a sidecar file name.
 /// <para>
 /// Three places used to parse the same names with their own copy of the rules — the uploader
 /// (which knows the <c>sdh</c>/<c>hi</c> marker), the download pipeline's missing-language check,
@@ -40,7 +40,7 @@ public static class SidecarNaming
     /// <summary>
     /// Highest slot a CORRECTED sidecar may take.
     /// <para>
-    /// F-M315 (operator order 12.1.12.267): the slots above <see cref="CorrectedSlotMax"/> are RESERVED for the unsynchronized
+    /// DL-20 (operator order 12.1.12.267): the slots above <see cref="CorrectedSlotMax"/> are RESERVED for the unsynchronized
     /// originals a correction keeps beside its result, so the writer of corrected files must stop
     /// below them. Without the cap the next corrected file of a language whose slots 1–49 are taken
     /// would be handed a name the original already uses, and the correction would overwrite the very
@@ -52,7 +52,7 @@ public static class SidecarNaming
     /// <summary>
     /// Lowest and highest slot of the reserved ORIGINAL block.
     /// <para>
-    /// F-M315: an original is assigned from <see cref="OriginalSlotMin"/> UPWARD, which is what the
+    /// DL-20: an original is assigned from <see cref="OriginalSlotMin"/> UPWARD, which is what the
     /// operator asked for ("start counting at 1 and 50"): corrected files count up from 1,
     /// originals count up above them. Both blocks grow in the direction a viewer reads the track list,
     /// and the reserved number on each original tells the two kinds apart without opening anything.
@@ -92,7 +92,7 @@ public static class SidecarNaming
     /// <para>
     /// The reader's counterpart to <see cref="Build"/>: same shape, same two-digit slot, and the
     /// same rule that a slot sits LAST and the markers come before the language token. A name
-    /// written before F-M316 (one digit, or no slot at all) returns 0 — it belongs to neither block
+    /// written before DL-20 (one digit, or no slot at all) returns 0 — it belongs to neither block
     /// and is therefore never mistaken for a reserved original.
     /// </para>
     /// </summary>
@@ -125,7 +125,7 @@ public static class SidecarNaming
     /// <summary>
     /// True when a slot belongs to the reserved ORIGINAL block (51–99).
     /// <para>
-    /// F-M315: the reservation is a property of the number, not of a file's content, so it is a pure
+    /// DL-20: the reservation is a property of the number, not of a file's content, so it is a pure
     /// function of the one datum the name carries. Nothing downstream has to hold state to tell an
     /// original from a corrected file.
     /// </para>
@@ -164,7 +164,7 @@ public static class SidecarNaming
     /// <summary>
     /// Builds the file name a sidecar gets next to the media file.
     /// <para>
-    /// F-M260: the writer's counterpart to <see cref="Parse"/>, in the SAME class on purpose. The
+    /// DL-27: the writer's counterpart to <see cref="Parse"/>, in the SAME class on purpose. The
     /// downloader used to compose these names inline (<c>ExternalName</c>, plus two hand-written
     /// <c>.sdh.srt</c> concatenations), while <see cref="Parse"/> and <see cref="List"/> read them
     /// back — four places with the same idea of a name and no shared definition. That is how the
@@ -175,8 +175,8 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="mediaPath">Media file path (supplies directory and base name).</param>
     /// <param name="lang">Language code.</param>
-    /// <param name="hearingImpaired">True for the <c>.sdh</c> variant (F-M260).</param>
-    /// <param name="slot">1-based slot, always written two digits (F-M316).</param>
+    /// <param name="hearingImpaired">True for the <c>.sdh</c> variant (DL-27).</param>
+    /// <param name="slot">1-based slot, always written two digits (DL-20).</param>
     /// <returns>Full path of the sidecar.</returns>
     public static string Build(string mediaPath, string lang, bool hearingImpaired = false, int slot = 1,
                                bool forced = false)
@@ -186,12 +186,12 @@ public static class SidecarNaming
         string suffix = hearingImpaired ? ".sdh" : string.Empty;
         if (forced)
         {
-            // F-M284: the marker is part of the datum, so it belongs in the name this class writes.
+            // ST-06: the marker is part of the datum, so it belongs in the name this class writes.
             // A rename that dropped it would leave a forced file looking like the film's dialogue.
             suffix += ".forced";
         }
 
-        // F-M316 (operator order 08.10.2026): the slot is ALWAYS written and always two digits.
+        // DL-20 (operator order 08.10.2026): the slot is ALWAYS written and always two digits.
         // The number is not decoration — it is the ONLY ordering signal Jellyfin has. It lists the
         // external tracks in the order the file names sort, so a one-digit slot puts "en.10.srt"
         // before "en.2.srt" while a bare "en.srt" sorts AFTER "en.99.srt" ('s' from ".srt" > '9').
@@ -199,10 +199,10 @@ public static class SidecarNaming
         // ABOVE "German", i.e. exactly inverted — the kept originals were listed before the
         // corrected files instead of after them. Two digits keep the alphabet and the numbers in
         // the same run: "<base>.<lang>.01.srt" … ".99.srt", corrected slots first (1…49), the
-        // reserved originals after them (51…99), exactly as F-M315 intends.
+        // reserved originals after them (51…99), exactly as DL-20 intends.
         string slotSuffix = "."
             + slot.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-        // F-M790: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
+        // UP-08: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
         // case ("Movie.deu.01.srt"). Jellyfin accepts two letters, and T and B alike (measured on
         // its file name reader, which checks against TwoLetter, both ThreeLetter and the name);
         // T is chosen so that disk, store and client all say the same.
@@ -213,7 +213,7 @@ public static class SidecarNaming
     /// <summary>
     /// The name a sidecar should carry once its language is known, lowest free slot first.
     /// <para>
-    /// F-M278 (user decision 01.10.2026): a subtitle file whose NAME says nothing is renamed to the
+    /// RT-08 (user decision 01.10.2026): a subtitle file whose NAME says nothing is renamed to the
     /// shape this plugin itself writes, because the name is the only thing Jellyfin, MediaElch and
     /// every reader in this codebase can see. An unlabelled <c>&lt;container&gt;.srt</c> is
     /// recognized by <see cref="Parse"/> as "no language", so it is skipped by
@@ -221,7 +221,7 @@ public static class SidecarNaming
     /// language its own disk already holds.
     /// </para>
     /// <para>
-    /// Slot 1 is the first name (F-M316: written as <c>.01</c>). A higher slot is chosen when that
+    /// Slot 1 is the first name (DL-20: written as <c>.01</c>). A higher slot is chosen when that
     /// combination is already on disk — two unlabelled files detected as the same language are two
     /// entries, and a rename that overwrote one with the other would destroy a subtitle to tidy a
     /// file name. The rule is pure: the caller hands in the names that exist, so it can be asserted
@@ -237,7 +237,7 @@ public static class SidecarNaming
                                     System.Collections.Generic.ISet<string> existingNames,
                                     bool forced = false)
     {
-        // F-M315: the loop stops at CorrectedSlotMax, not at 999. The slots above it are reserved for
+        // DL-20: the loop stops at CorrectedSlotMax, not at 999. The slots above it are reserved for
         // the unsynchronized originals, and a corrected file handed one of those names would land on
         // the file the correction exists to keep.
         for (int slot = 1; slot <= CorrectedSlotMax; slot++)
@@ -258,7 +258,7 @@ public static class SidecarNaming
     /// <summary>
     /// The name an unsynchronized ORIGINAL gets beside the corrected file it was kept from.
     /// <para>
-    /// F-M315 (operator order 07.10.2026): the original is a normal sidecar — same language, same
+    /// DL-20 (operator order 07.10.2026): the original is a normal sidecar — same language, same
     /// hearing-impaired flag, no marker of its own — that differs only in the SLOT it occupies. It is
     /// numbered from <see cref="OriginalSlotMin"/> UPWARD and takes the first free number, so up to
     /// fifty originals of one language can sit beside one media file. Jellyfin lists each as its own
@@ -315,7 +315,7 @@ public static class SidecarNaming
     /// <summary>
     /// True when a name token marks a FORCED track rather than a language.
     /// <para>
-    /// F-M284 (user decision 02.10.2026): <c>forced</c> is the marker every other tool writes
+    /// ST-06 (user decision 02.10.2026): <c>forced</c> is the marker every other tool writes
     /// (<c>Movie.de.forced.srt</c>), so it is read like <c>sdh</c> is. It is not a marker the plugin
     /// writes itself: SubDL has no forced counterpart (measured live 02.10.2026 — no filter, no
     /// field, 0 of 22 candidates named forced), so nothing is ever downloaded as a forced sidecar.
@@ -336,7 +336,7 @@ public static class SidecarNaming
     /// Reads the MARKERS (hearing-impaired, forced) out of a sidecar name, without resolving a
     /// language and without needing the media base name.
     /// <para>
-    /// F-M284: extracted so the two callers that need only the flags — the sidecar backfill, which
+    /// ST-06: extracted so the two callers that need only the flags — the sidecar backfill, which
     /// holds a stored file name rather than a directory to walk, and <see cref="Parse"/> — cannot
     /// disagree about what a marker is. The scan starts at the END and skips the numbered slot
     /// first, because that is where the writer puts it (<c>&lt;base&gt;.&lt;lang&gt;.sdh.02.srt</c>).
@@ -354,7 +354,7 @@ public static class SidecarNaming
         string[] parts = fileNameWithoutExtension.Split('.');
         int end = parts.Length - 1;
 
-        // The numbered slot sits LAST (F-M260), so it is stepped over before any marker is read.
+        // The numbered slot sits LAST (DL-27), so it is stepped over before any marker is read.
         if (end > 0 && parts[end].Length > 0 && parts[end].Length <= 2 && AllDigits(parts[end]))
         {
             end--;
@@ -388,9 +388,9 @@ public static class SidecarNaming
     /// <c>&lt;base&gt;.&lt;lang&gt;.sdh.srt</c> / <c>&lt;base&gt;.&lt;lang&gt;.hi.srt</c>,
     /// <c>&lt;base&gt;.&lt;lang&gt;.forced.srt</c>,
     /// the two markers combined (<c>&lt;base&gt;.&lt;lang&gt;.sdh.forced.srt</c>, either order),
-    /// and the numbered slots, which F-M316 makes two digits and always present
+    /// and the numbered slots, which DL-20 makes two digits and always present
     /// (<c>&lt;base&gt;.&lt;lang&gt;.01.srt</c> … <c>.99.srt</c>; a one-digit or absent slot written
-    /// before F-M316 still reads back).
+    /// before DL-20 still reads back).
     /// </para>
     /// <para>
     /// The language token itself keeps the permissive resolution it always had (two letters direct,
@@ -429,9 +429,9 @@ public static class SidecarNaming
 
         int end = parts.Length - 1;
 
-        // F-M260: the numbered slot sits LAST and the markers come BEFORE the language token. A
+        // DL-27: the numbered slot sits LAST and the markers come BEFORE the language token. A
         // slot is 1-2 digits ("<base>.<lang>.02.srt"), which is also how it is told apart from a
-        // 2-letter language or from a marker token. F-M316: the writer always writes TWO digits
+        // 2-letter language or from a marker token. DL-20: the writer always writes TWO digits
         // ("01", not "1"), and this reader accepts both widths, so names written before the switch
         // keep parsing and the migration does not need a compat shim.
         if (parts.Length >= 3 && end > 0 && parts[end].Length > 0 && parts[end].Length <= 2 && AllDigits(parts[end]))
@@ -439,7 +439,7 @@ public static class SidecarNaming
             end--;
         }
 
-        // F-M284: the markers are read as a SET, in either order, so "de.sdh.forced" and
+        // ST-06: the markers are read as a SET, in either order, so "de.sdh.forced" and
         // "de.forced.sdh" both resolve to DE with both properties. Reading them one-by-one was the
         // shape that could not express a track that is both.
         bool hi = false;
@@ -481,7 +481,7 @@ public static class SidecarNaming
     /// Callers need different projections of the same fact — the uploader wants paths, the
     /// existence checks want just the languages, the coverage reader wants the DATA (language plus
     /// both flags) — so the listing is done once here and projected by the callers, rather than each
-    /// caller walking the directory with its own idea of what a file name means. F-M284: the tuple
+    /// caller walking the directory with its own idea of what a file name means. ST-06: the tuple
     /// carries forced as well, because a `.forced.srt` is not the film's dialogue and must not be
     /// counted as coverage.
     /// </para>
@@ -537,7 +537,7 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M1040 (operator decision 15.12.2026: "But I do not want any filesystem access where it is
+    /// ST-08 (operator decision 15.12.2026: "But I do not want any filesystem access where it is
     /// not necessary"): the same list as <see cref="List(string)"/>, but from Jellyfin's
     /// streams instead of from the directory.
     /// <para>
@@ -624,7 +624,7 @@ public static class SidecarNaming
         var missing = new List<string>();
         foreach (var lang in languages)
         {
-            // F-M790: the question is asked in the caller's own spelling, compared in the canon —
+            // UP-08: the question is asked in the caller's own spelling, compared in the canon —
             // otherwise a two-letter wish list reports every existing three-letter file as missing.
             if (!present.ContainsKey(LanguageMapper.Canonical(lang) ?? lang))
             {
@@ -636,7 +636,7 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M282 (user decision 02.10.2026): the pairs that have file evidence next to the media file.
+    /// ST-06 (user decision 02.10.2026): the pairs that have file evidence next to the media file.
     /// <para>
     /// This replaces <c>PresentTokens</c> and with it the whole string-token vocabulary
     /// (<c>HiTokenSuffix</c>, <c>IsHiToken</c>, <c>TokenLanguage</c>). Those existed to carry a
@@ -678,10 +678,10 @@ public static class SidecarNaming
     /// True when this stream is a subtitle track that carries the film's DIALOGUE — readable text,
     /// not forced.
     /// <para>
-    /// F-M284 (user decision 02.10.2026): this is the ONE predicate behind every "is this track part
+    /// ST-06 (user decision 02.10.2026): this is the ONE predicate behind every "is this track part
     /// of the film?" decision in the plugin. A forced track carries the lines of foreign-language
-    /// scenes only (F-M246), so it is not dialogue and must not count as coverage, must not be
-    /// uploaded, and needs no language tag. A bitmap track carries pixels (F-M6/F-M257), so it cannot
+    /// scenes only (ST-07), so it is not dialogue and must not count as coverage, must not be
+    /// uploaded, and needs no language tag. A bitmap track carries pixels (UP-01/ST-08), so it cannot
     /// be read at all.
     /// </para>
     /// <para>
@@ -699,12 +699,12 @@ public static class SidecarNaming
         => stream != null && stream.IsTextSubtitleStream && !IsForcedStream(stream);
 
     /// <summary>
-    /// F-M71's HI detection on an embedded stream, in ONE place. Jellyfin's own flag first, then the
+    /// UP-16's HI detection on an embedded stream, in ONE place. Jellyfin's own flag first, then the
     /// title. The uploader and the downloader each carried a copy of this; the uploader's copy never
     /// asked the flag, so a file whose HI stream was flagged but not titled read as two different
     /// things depending on which side asked.
     /// <para>
-    /// F-M254: <c>cc</c> joins the markers. Closed captions and SDH describe the same audience — the
+    /// ST-07: <c>cc</c> joins the markers. Closed captions and SDH describe the same audience — the
     /// captions carry the non-dialogue cues (<c>[ BEEPING ]</c>, <c>[ GRUNTING ]</c>, musical notes)
     /// that separate them from a plain subtitle — but only "SDH" was recognized. Files titled
     /// <c>CC</c> therefore wrote <c>false</c> into the registry, so the HI variant read as absent and
@@ -716,7 +716,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="stream">Media stream.</param>
     /// <returns>True when the stream is a hearing-impaired subtitle track.</returns>
-    // F-M240: the SDH variant is a subtitle datum of its own — completeness is derived from the tracks, not kept as a mark.
+    // ST-06: the SDH variant is a subtitle datum of its own — completeness is derived from the tracks, not kept as a mark.
     public static bool IsHearingImpairedStream(MediaStream stream)
     {
         if (stream.IsHearingImpaired == true)
@@ -731,7 +731,7 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M246: True when the stream is a FORCED subtitle track.
+    /// ST-07: True when the stream is a FORCED subtitle track.
     /// <para>
     /// A forced track carries only the lines of foreign-language scenes, not the film's dialogue.
     /// It therefore never counts as a subtitle of the film — neither as coverage on the download
@@ -743,7 +743,7 @@ public static class SidecarNaming
     /// affected: SDH is the same dialogue with annotations.
     /// </para>
     /// <para>
-    /// F-M367 (26.10.2026): the FLAG alone is not enough — the TITLE is the second source, as
+    /// ST-07 (26.10.2026): the FLAG alone is not enough — the TITLE is the second source, as
     /// <see cref="IsHearingImpairedStream"/> already reads it, because a muxer may leave
     /// <c>DISPOSITION:forced</c> at 0 on a track titled <c>Forced</c>. Word boundary, so
     /// <c>enforced</c> is no marker.
@@ -780,7 +780,7 @@ public static class SidecarNaming
             return null;
         }
 
-        // F-M790: the reader returns the same form the writer writes — the canon.
+        // UP-08: the reader returns the same form the writer writes — the canon.
         // Before, the source code came out here (two-letter), and every comparison with the store
         // ran across two spellings. Two-letter, T and B are all accepted.
         if (token.Length is 2 or 3)
@@ -792,7 +792,7 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M246: the languages an embedded subtitle track makes "present", in ONE place.
+    /// ST-07: the languages an embedded subtitle track makes "present", in ONE place.
     /// <para>
     /// The download pipeline's missing-language check and the seeder's queueing gate each walked
     /// the subtitle streams with their own copy of this loop, and neither ever asked
@@ -814,7 +814,7 @@ public static class SidecarNaming
     /// <para>
     /// A hearing-impaired track DOES count: it is the same film's dialogue, just annotated.
     /// So the rule is "any non-forced TEXT subtitle stream", and the HI switch is answered separately
-    /// from the registry (F-M254) rather than from the stream list.
+    /// from the registry (ST-07) rather than from the stream list.
     /// </para>
     /// <para>
     /// One copy only, for the same reason the name parse has one: the two callers must give the
@@ -833,7 +833,7 @@ public static class SidecarNaming
 
         foreach (var s in streams)
         {
-            // F-M246/F-M257/F-M284: the ONE predicate — a forced track carries only foreign-language
+            // ST-07/ST-08/ST-06: the ONE predicate — a forced track carries only foreign-language
             // scenes, a bitmap track carries pixels (86 items were once marked "settled" for a
             // language whose only subtitle was unreadable). Neither is dialogue, so neither covers.
             if (s.Type != MediaStreamType.Subtitle || !IsDialogueStream(s))
@@ -852,13 +852,13 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M257: the embedded tracks of a file as (position, language, HI) triples — the ONE reader
+    /// ST-08: the embedded tracks of a file as (position, language, HI) triples — the ONE reader
     /// for callers that record or compare individual tracks rather than just their languages.
     /// <para>
     /// The position is the index into the UNFILTERED subtitle list, because ffmpeg's <c>0:s:N</c>
     /// counts bitmap and forced tracks as well; a position taken from a filtered list names a
     /// different stream. Forced tracks are left out for the same reason the presence check leaves
-    /// them out (F-M246) — a forced track carries the lines of foreign-language scenes, not the
+    /// them out (ST-07) — a forced track carries the lines of foreign-language scenes, not the
     /// film's dialogue.
     /// </para>
     /// <para>
@@ -869,7 +869,7 @@ public static class SidecarNaming
     /// </para>
     /// <para>
     /// Untagged streams are left out too: a language that cannot be mapped has no side in the
-    /// registry, and inventing one was the phantom-language defect F-M239 removed.
+    /// registry, and inventing one was the phantom-language defect DL-30 removed.
     /// </para>
     /// <para>
     /// One copy only, shared by the seeder's observation write and any pipeline-side comparison, so
@@ -879,7 +879,7 @@ public static class SidecarNaming
     /// <param name="streams">All subtitle streams of the item, UNFILTERED (as Jellyfin returns them).</param>
     /// <returns>One triple per mappable, non-forced, TEXT embedded subtitle track.</returns>
     /// <summary>
-    /// F-M284 (user decision 02.10.2026): the embedded subtitle tracks of a file, with BOTH
+    /// ST-06 (user decision 02.10.2026): the embedded subtitle tracks of a file, with BOTH
     /// properties, observed rather than filtered.
     /// <para>
     /// This used to skip forced and bitmap streams outright, which meant the registry never held a
@@ -890,13 +890,13 @@ public static class SidecarNaming
     /// </para>
     /// <para>
     /// Bitmap tracks are still EXCLUDED, and that is a different matter: they carry no text at all
-    /// (F-M6), so there is no subtitle datum to record — no language to resolve, nothing to upload,
+    /// (UP-01), so there is no subtitle datum to record — no language to resolve, nothing to upload,
     /// nothing to hash.
     /// </para>
     /// <para>
     /// A forced track is recorded with <c>Forced = true</c> and deliberately still carries its
     /// language: that is the whole point of recording it. It does not count as coverage anywhere
-    /// (a forced track is not the film's dialogue, F-M246), so the language stays open and is
+    /// (a forced track is not the film's dialogue, ST-07), so the language stays open and is
     /// searched for — and because the row exists, the reason is visible instead of having to be
     /// re-derived.
     /// </para>
@@ -919,7 +919,7 @@ public static class SidecarNaming
             var s = all[pos];
             if (!s.IsTextSubtitleStream)
             {
-                continue; // bitmap: no text, so no datum to record (F-M6)
+                continue; // bitmap: no text, so no datum to record (UP-01)
             }
 
             string? lang = LanguageMapper.MapToSubdl(s.Language);
@@ -933,7 +933,7 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M258: the stream positions the item HAS, whether or not their language is readable.
+    /// ST-02: the stream positions the item HAS, whether or not their language is readable.
     /// <para>
     /// <see cref="EmbeddedTracks"/> reports only tracks whose language resolves, so a track whose
     /// tag Jellyfin cannot read yet — notably right after the language gate wrote it, because

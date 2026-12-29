@@ -10,7 +10,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M296: which audio track an analysis should read — decided by LANGUAGE, not
+// DL-18: which audio track an analysis should read — decided by LANGUAGE, not
 // by stream order.
 //
 // WHY THIS EXISTS
@@ -55,7 +55,7 @@ using MediaBrowser.Model.Entities;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M296: chooses the audio stream an audio-reading gate should decode, by
+/// DL-18: chooses the audio stream an audio-reading gate should decode, by
 /// language and the priority rule above.
 /// </summary>
 public static class AudioTrackChoice
@@ -150,7 +150,7 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// F-M912 (operator order 05.12.2026: "fit on the embedded first track … and ignore sound
+    /// DL-19 (operator order 05.12.2026: "fit on the embedded first track … and ignore sound
     /// descriptions / non-spoken language"): the first audio track that is SPOKEN.
     /// </summary>
     /// <remarks>
@@ -199,7 +199,7 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// F-M912: Does a RELEASE NAME mark a version for sound description or a
+    /// DL-19: Does a RELEASE NAME mark a version for sound description or a
     /// track without dialogue ("Sound Description", "Audio Description", "Hörfilmfassung")?
     /// </summary>
     /// <remarks>

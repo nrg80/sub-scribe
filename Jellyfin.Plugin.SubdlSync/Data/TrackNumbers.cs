@@ -17,7 +17,7 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M671: the track-number space of ONE file and the derivation of the ffmpeg index from it.
+/// ST-21: the track-number space of ONE file and the derivation of the ffmpeg index from it.
 /// <para>
 /// WHAT THE NUMBER SPACE IS: every track of a file — embedded or sidecar — gets the next
 /// free number on first sight. A number is never issued again and never reused: a
@@ -29,7 +29,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// WHY THE NUMBER IS NOT THE INDEX: ffmpeg counts only what currently sits IN the container (0:s:0, 0:s:1 …).
 /// A sidecar is not a container track but occupies a number in the shared space. The index of an
 /// embedded track is therefore the number of embedded tracks with a SMALLER number — sidecars
-/// do not count there (F-M658: one ffmpeg run per file, tracks only via container tracks). The
+/// do not count there (SR-09: one ffmpeg run per file, tracks only via container tracks). The
 /// mapping is computed at runtime, never stored: it depends on the current container.
 /// </para>
 /// </summary>

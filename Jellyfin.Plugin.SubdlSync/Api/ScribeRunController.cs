@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// The manual run of one direction — "Run download now" and "Run upload now" in the UI.
 /// </summary>
 /// <remarks>
-/// WHY THIS PATH EXISTS (F-M886, operator correction 03.12.2026, verbatim: "Only stop the scheduled
+/// WHY THIS PATH EXISTS (RS-22, operator correction 03.12.2026, verbatim: "Only stop the scheduled
 /// upload/download when a recovery fire is pending in that direction. Not manual. That is
 /// a difference and was communicated clearly"):
 /// <para>
@@ -45,7 +45,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </remarks>
 [ApiController]
 [Authorize(Policy = "RequiresElevation")]
-// F-M886: NO placeholder for the action name in the class route. If one puts `Plugins/SubdlSync/`
+// RS-22: NO placeholder for the action name in the class route. If one puts `Plugins/SubdlSync/`
 // plus `[action]` there and additionally `Run` on the action route, ASP.NET APPENDS the action route — the
 // route was then called `Plugins/SubdlSync/Run/Run`, and the button in the GUI ran into a 405. Measured
 // on prod on 03.12.2026 (POST Run/Run -> 400 bad-direction, POST Run -> 405).
@@ -96,9 +96,9 @@ public class ScribeRun : ControllerBase
         }
 
         // manual-download / manual-upload: a reason of its own, so that the log shows who started it.
-        // Since F-M886 was dropped (30.11.2026) there is no schedule pre-check left that would have to
+        // Since RS-22 was dropped (30.11.2026) there is no schedule pre-check left that would have to
         // tell a scheduled run apart from a manual one — the reason remains for the log.
-        // F-M897: the manual run deliberately does NOT fetch a fire scope; it always asks all engines.
+        // SR-24: the manual run deliberately does NOT fetch a fire scope; it always asks all engines.
         string grund = "manual-" + dir;
         bool gestartet = dispatcher.TriggerCycle(grund);
         if (gestartet)

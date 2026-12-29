@@ -53,17 +53,17 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             _loggerFactory?.CreateLogger("SubDL-Lock")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
-        // F-M621 (operator instruction 19.11.2026): the same dead-run thought for the worker rows. The
+        // LG-15 (operator instruction 19.11.2026): the same dead-run thought for the worker rows. The
         // end of a row is written only by Finish and MarkCancelled, and both need the running
         // process: if Jellyfin died in the middle of a run (19.11.2026, 04:36:40, download at item 1015/1417),
         // "Ended" stayed empty and "Outcome" stayed at "run" — the display reported "running", and the stop button
         // answered "no cycle active", because there was no cycle left that it could have aborted.
-        // Explicitly NO user stop (F-M293): the outcome is "failed", the detail names the
+        // Explicitly NO user stop (LG-15): the outcome is "failed", the detail names the
         // reason, otherwise an operator would be credited with a button press that nobody made.
         try
         {
             int beendet = WorkerRuns.CloseOpenRunsOnStartup(
-                // F-M1008: honest wording. "process ended mid-run" claimed an abort that the
+                // CF-18: honest wording. "process ended mid-run" claimed an abort that the
                 // cleanup cannot see — on 13.12. it stood on a run that had finished at 15:02
                 // and simply had not been ticked off.
                 "the row was still open at the next start — no end was recorded");
@@ -72,7 +72,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 Pipeline.LogUtil.Normal(
                     _loggerFactory?.CreateLogger("SubDL-Start")
                         ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-                    "[Sub Scribe] closed {Count} worker row(s) a previous process left open — nothing was running any more (F-M621).",
+                    "[Sub Scribe] closed {Count} worker row(s) a previous process left open — nothing was running any more (LG-15).",
                     beendet);
             }
         }
@@ -83,8 +83,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 ex.Message);
         }
 
-        // F-M533: the tvst findings report through the same path as everything else — one reporting point.
-        // F-M1103 (operator 19.12.2026: "Debug for the whole write / fetch chain"): the
+        // QA-15: the tvst findings report through the same path as everything else — one reporting point.
+        // LG-09 (operator 19.12.2026: "Debug for the whole write / fetch chain"): the
         // marker store keeps no logger of its own. The hook hangs here so that every row lands in the
         // same log as the run that caused it — key and result per
         // write and read operation.
@@ -100,7 +100,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         var tvstLog = _loggerFactory?.CreateLogger("SubDL-Tvst");
         Api.TvstMetadataChecks.OnMessage = msg => tvstLog?.LogInformation("{Msg}", msg);
 
-        // F-M683: the transition of the source settings into their own files — ONCE on the first
+        // ST-27: the transition of the source settings into their own files — ONCE on the first
         // start, never again afterwards (the mark in `sources/` says so). It stands here and not only at the
         // registry build, so that a server that never starts a run still has its files.
         // Errors here must not prevent the start: they are reported, the sources then simply
@@ -111,49 +111,49 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             if (uebernommen.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
-                    "[Sub Scribe] the settings of {Count} source(s) were moved into their own file: {Keys} (F-M683).",
+                    "[Sub Scribe] the settings of {Count} source(s) were moved into their own file: {Keys} (ST-27).",
                     uebernommen.Count,
                     string.Join(", ", uebernommen));
             }
 
-            // F-M694: adding the account password afterwards — its own mark.
+            // ST-28: adding the account password afterwards — its own mark.
             var zugang = Sources.SourceSettingsSeed.EnsureCredentials(DataFolderPath, Configuration);
             if (zugang.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the account password of {Count} source(s) now lives in their own file: "
-                    + "{Keys} (F-M694).",
+                    + "{Keys} (ST-28).",
                     zugang.Count,
                     string.Join(", ", zugang));
             }
 
-            // F-M693: the same addition for packs and reporting — its own mark.
+            // ST-29: the same addition for packs and reporting — its own mark.
             var faehigkeiten = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
             if (faehigkeiten.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own "
-                    + "file: {Keys} (F-M693).",
+                    + "file: {Keys} (ST-29).",
                     faehigkeiten.Count,
                     string.Join(", ", faehigkeiten));
             }
 
-            // F-M691: adding the direction switches afterwards. Its own mark, its own call — the migration from
-            // F-M683 has long run on a live instance, but this addition has not.
+            // ST-28: adding the direction switches afterwards. Its own mark, its own call — the migration from
+            // ST-27 has long run on a live instance, but this addition has not.
             var richtungen = Sources.SourceSettingsSeed.EnsureDirectionSwitches(DataFolderPath, Configuration);
 
-            // F-M711: migrating the earlier "SubDL only" settings into the source file.
+            // ST-28: migrating the earlier "SubDL only" settings into the source file.
             _ = Sources.SourceSettingsSeed.EnsureSubdlSwitches(DataFolderPath, Configuration);
             if (richtungen.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the upload/download switch of {Count} source(s) now lives in their own file: "
-                    + "{Keys} (F-M691).",
+                    + "{Keys} (ST-28).",
                     richtungen.Count,
                     string.Join(", ", richtungen));
             }
 
-            // F-M1213 Nachtrag 5: the F-M1160 recovery-fire toggles are retired — a cap of 0 now
+            // RS-11 Nachtrag 5: the  recovery-fire toggles are retired — a cap of 0 now
             // means "no fires". Translate a stored-off switch into zero caps once, then drop it.
             Configuration.MigrateRecoveryFireSwitches();
         }
@@ -174,7 +174,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
-        // F-M986 (operator finding 12.12.2026: "Lots of zeros for yesterday 2 pm"): read fresh from the
+        // LG-03 (operator finding 12.12.2026: "Lots of zeros for yesterday 2 pm"): read fresh from the
         // file. The row store of the area keeps its instances for life, and the statistics
         // are written only once per run — the page therefore read the state that an
         // earlier context had loaded.
@@ -187,7 +187,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             db.FlushPending();
         }
 
-        // F-M1007a (finding 13.12.2026, 13:54): HERE the migration stood AFTER the row construction, and the
+        //  (finding 13.12.2026, 13:54): HERE the migration stood AFTER the row construction, and the
         // answer came from the journal alone. On prod the journal was empty, the old row was created on
         // the first read — and the display then stood at 0, although 167/167 were stored.
         // A zero that follows from an empty journal is no answer. Therefore: first the
@@ -223,11 +223,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// </summary>
     /// <param name="uploaded">Subtitles uploaded in this run.</param>
     /// <param name="downloaded">Subtitles downloaded in this run.</param>
-    /// <param name="rejectedDownload">F-M286: download candidates fetched and thrown away.</param>
-    /// <param name="rejectedUpload">F-M286: upload candidates discarded from the upload.</param>
-    /// <param name="fittedToAudio">F-M308: downloaded subtitles fitted to their audio track.</param>
-    /// <param name="languageCodesAllocated">F-M311: media files whose language codes were written into their container.</param>
-    /// <param name="brokenReported">F-M455: broken subtitles this run reported to SubDL, accepted by the portal.</param>
+    /// <param name="rejectedDownload">LG-04: download candidates fetched and thrown away.</param>
+    /// <param name="rejectedUpload">LG-04: upload candidates discarded from the upload.</param>
+    /// <param name="fittedToAudio">LG-03: downloaded subtitles fitted to their audio track.</param>
+    /// <param name="languageCodesAllocated">LG-05: media files whose language codes were written into their container.</param>
+    /// <param name="brokenReported">DL-16: broken subtitles this run reported to SubDL, accepted by the portal.</param>
     public void AddStatusCounters(
         long uploaded,
         long downloaded,
@@ -256,8 +256,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
 
-        // F-M1004 (finding 13.12.2026, 12:12:31): the path via Upsert + SaveChanges reported success
-        // ("-> now 24 up"), but the row in the file stayed at 0 — cross-checked with F-M1003,
+        // CF-16 (finding 13.12.2026, 12:12:31): the path via Upsert + SaveChanges reported success
+        // ("-> now 24 up"), but the row in the file stayed at 0 — cross-checked with CF-16,
         // without an error row before and without an exception after. That is why the row is now written
         // forward DIRECTLY via SQL: the increment is the statement that was executed, and the cross-read
         // afterwards is the probe on it.
@@ -275,11 +275,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         string? gruende = null;
         if (rejectedReasons is { Count: > 0 })
         {
-            // F-M939: the reasons count along — as JSON beside the sum.
+            // SR-26: the reasons count along — as JSON beside the sum.
             gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
         }
 
-        // F-M1006: every delta is booked as an event FIRST. If the same operation reports its numbers
+        // CF-16: every delta is booked as an event FIRST. If the same operation reports its numbers
         // a second time (retry, restart in the middle of writing), the primary key
         // creates no second row — and the sum row is then not touched at all.
         string vorgang = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
@@ -295,7 +295,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("UploadedSubs", uploadedSubs)
         };
 
-        // F-M1006 (simple version): there is no sum row left that would have to be written
+        // CF-16 (simple version): there is no sum row left that would have to be written
         // forward. Every delta is a row in the journal; the answer is the sum over it. That makes
         // the whole apparatus of cross-reading, repeating and healing unnecessary — there is nothing that
         // could drift between two steps.
@@ -330,7 +330,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     }
 
     /// <summary>
-    /// F-M939: merges a run's reject reasons into the stored breakdown — per key added, never
+    /// SR-26: merges a run's reject reasons into the stored breakdown — per key added, never
     /// replaced, so the sum in <see cref="Data.StatusStatsEntity.RejectedDownload"/> and the parts
     /// keep the same total.
     /// </summary>
@@ -375,7 +375,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     public Data.StatusStatsEntity ResetStatusStats()
     {
         var db = SharedDbContext;
-        // F-M1006: the journal IS the counter — a reset must empty it, otherwise the display would keep
+        // CF-16: the journal IS the counter — a reset must empty it, otherwise the display would keep
         // summing the old events.
         Pipeline.StatisticsLedger.Clear(db);
         var row = db.StatusStats.ReadFresh("status") ?? new Data.StatusStatsEntity { Id = "status" };
@@ -383,26 +383,26 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.Downloaded = 0;
         row.RejectedDownload = 0;
         row.RejectedUpload = 0;
-        row.RejectedReasons = "{}"; // F-M939
-        row.FittedToAudio = 0; // F-M308
-        row.FittedToSubtitle = 0; // F-M928
-        row.LanguageCodesAllocated = 0; // F-M311
-        row.BrokenReported = 0; // F-M455
-        row.SeasonPacksUploaded = 0; // F-M759
-        row.SeasonPacksDownloaded = 0; // F-M759
-        row.DownloadedSubs = 0; // F-M980
-        row.SeasonPackSubs = 0; // F-M980
-        row.SeasonPackSubsUploaded = 0; // F-M985
-        row.UploadedSubs = 0; // F-M999
+        row.RejectedReasons = "{}"; // SR-26
+        row.FittedToAudio = 0; // LG-03
+        row.FittedToSubtitle = 0; // UP-51
+        row.LanguageCodesAllocated = 0; // LG-05
+        row.BrokenReported = 0; // DL-16
+        row.SeasonPacksUploaded = 0; // CF-17
+        row.SeasonPacksDownloaded = 0; // CF-17
+        row.DownloadedSubs = 0; // SR-34
+        row.SeasonPackSubs = 0; // SR-34
+        row.SeasonPackSubsUploaded = 0; // LG-05
+        row.UploadedSubs = 0; //
         row.SinceUtc = DateTime.UtcNow;
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
-        db.FlushPending(); // F-M986: the reset must stand in the file before the page shows it
+        db.FlushPending(); // LG-03: the reset must stand in the file before the page shows it
         return row;
     }
 
     /// <summary>
-    /// F-M48 (user decision 08.09.2026): dice the per-installation random schedule
+    /// UP-01 (user decision 08.09.2026): dice the per-installation random schedule
     /// anchors ONCE — only when the stored value is empty. Persisted in the plugin
     /// config; survives restarts. New install = new dice; config edits never re-roll.
     /// </summary>
@@ -444,14 +444,14 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             changed = true;
         }
 
-        // F-M210a (operator order 10.10.2026): "Never / manual for all 3 jobs resolve to manual".
+        // UP-30 (operator order 10.10.2026): "Never / manual for all 3 jobs resolve to manual".
         // The three cadence menus had two spellings for ONE setting — the label read Manual while the
         // stored value was Never — because the value had been frozen to avoid resetting a choice
         // already made. Now the page offers Manual as the VALUE, so a file still carrying Never is
         // read as Manual here, on every load.
         //
         // Deliberately NOT written back, and deliberately NOT `changed = true`: these are USER fields
-        // and this plugin persists only its own (F-M201), so the file keeps Never until its owner
+        // and this plugin persists only its own (CF-05), so the file keeps Never until its owner
         // saves the page — and the two spellings mean the same thing, which is what makes leaving the
         // file alone safe. The legacy members stay in the enums so an old name still deserialises
         // instead of throwing and falling back to a cadence nobody chose.
@@ -475,7 +475,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// Fields this plugin maintains itself (scheduler anchors, statistics). Everything else in
     /// the configuration belongs to the user.
     /// </summary>
-    // F-M201: the plugin persists ONLY these fields, patched into the file on disk; the rest of the
+    // CF-05: the plugin persists ONLY these fields, patched into the file on disk; the rest of the
     // document is preserved byte for byte.
     private static readonly string[] PluginOwnedFields =
     [
@@ -521,7 +521,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             mine["StatusDownloaded"] = cfg.StatusDownloaded.ToString(CultureInfo.InvariantCulture);
             mine["StatusStatsSinceUtc"] = cfg.StatusStatsSinceUtc?.ToUniversalTime()
                 .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture);
-            // F-M437: the postprocessing watermark is plugin state like the anchors — written through the
+            // UP-26: the postprocessing watermark is plugin state like the anchors — written through the
             // same partial writer so an empty in-memory configuration can never erase user settings.
             mine["PostprocessWatermarkUtc"] = cfg.PostprocessWatermarkUtc is { } wasserstandWert
                 ? Sources.UtcGuard.ToUtc(wasserstandWert)
@@ -539,7 +539,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
     /// <summary>
     /// The order Jellyfin's XML serializer expects the configuration elements in — the declaration order
-    /// of the properties. Only used to place a field that is new to an existing file (F-M438).
+    /// of the properties. Only used to place a field that is new to an existing file (UP-18).
     /// </summary>
     private static readonly string[] ConfigurationElementOrder = typeof(Configuration.PluginConfiguration)
         .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
@@ -595,7 +595,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <param name="path">Path of the plugin configuration file.</param>
     /// <param name="fields">Field name to value. Null values are skipped, not written as empty.</param>
     /// <param name="order">
-    /// F-M438 (measured 04.11.2026): the declaration order of the configuration properties. Jellyfin's
+    /// UP-18 (measured 04.11.2026): the declaration order of the configuration properties. Jellyfin's
     /// XML serializer matches elements in the order the class declares them, so an element that does not
     /// exist yet has to be INSERTED at its declared position. Appending it to the end of the document —
     /// which is what this writer did — puts it after later members and the value is silently ignored on
@@ -629,7 +629,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             var el = root.Element(kv.Key);
             if (el != null)
             {
-                // F-M438 (measured 04.11.2026): a nullable value type is serialised as an element with
+                // UP-18 (measured 04.11.2026): a nullable value type is serialised as an element with
                 // xsi:nil="true", not left out. Setting the text alone leaves that attribute in place and
                 // the next load reads null again — the field looked saved and was gone after a restart.
                 el.Attribute(XName.Get("nil", "http://www.w3.org/2001/XMLSchema-instance"))?.Remove();
@@ -672,48 +672,48 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     }
 
     /// <summary>
-    /// F-M616: attaches ALL stores to a data context. There are two places where a context
+    /// ST-17: attaches ALL stores to a data context. There are two places where a context
     /// arises — this path and the normal start via the getter — and both must see the same list.
-    /// Exactly that was the bug: F-M605 and F-M608 were attached only here, they were missing in the
+    /// Exactly that was the bug: TM-19 and TM-18 were attached only here, they were missing in the
     /// normal start, and the title lock wrote into the void.
     /// </summary>
     /// <param name="db">The data context.</param>
-    /// <param name="logger">The log (F-M615).</param>
+    /// <param name="logger">The log (LG-08).</param>
     private static void AttachStores(Data.ScribeSqliteContext? db, Microsoft.Extensions.Logging.ILogger? logger, string? dataFolder, Configuration.LogLevelMode logMode)
     {
-        // F-M772: the one store for all answers from TMDb — its own file, two covers, deadlines per kind.
+        // TM-20: the one store for all answers from TMDb — its own file, two covers, deadlines per kind.
         Api.ApiSearchCache.Attach(dataFolder, logger, logMode);
-        // F-M990: the sound store gets the same log — read, write and delete accesses,
+        // LG-09: the sound store gets the same log — read, write and delete accesses,
         // but only at debug (a run reads the envelope per file).
         Qa.AudioFitCache.Attach(logger);
 
-        // F-M542: the questions of the resolver are facts and lie in the same store.
+        // QA-09: the questions of the resolver are facts and lie in the same store.
         Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(db);
 
-        // F-M601: the aired episode numbers of a season live in the store too.
+        // UP-23: the aired episode numbers of a season live in the store too.
         Jellyfin.Plugin.SubScribe.Registry.AiredSeasonStore.Attach(db);
 
-        // F-M604: so do the pack verdicts, with the signature of the members they were made for.
+        // UP-23: so do the pack verdicts, with the signature of the members they were made for.
         Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Attach(db);
         Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Logger = logger;
         Jellyfin.Plugin.SubScribe.Registry.SeasonPurge.Attach(db);
 
-        // F-M605: and the refusals the sources have already given for a track.
+        // TM-19: and the refusals the sources have already given for a track.
         Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Attach(db);
 
-        // F-M670 (21.11.2026): `SourceMarkStore` is gone. The legacy table `source_marks` had
-        // no reader and no writer left; its evidence stands in the marker matrix (F-M668), and
+        // ST-19 (21.11.2026): `SourceMarkStore` is gone. The legacy table `source_marks` had
+        // no reader and no writer left; its evidence stands in the marker matrix (ST-19), and
         // the migration brought it there on opening and removed the table.
 
-        // F-M608: and the ladder that closes a title after two failed creations (four until 29.11.2026).
+        // TM-18: and the ladder that closes a title after two failed creations (four until 29.11.2026).
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(db);
 
-        // F-M615: without a log a silent failure stays invisible.
+        // LG-08: without a log a silent failure stays invisible.
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.AttachLogger(logger);
     }
 
     /// <summary>
-    /// F-M1072: the registries release their data context. The context holds the row store
+    /// ST-47: the registries release their data context. The context holds the row store
     /// of its generation; if it stays reachable via the registries, no generation can leave
     /// memory — measured, nine lay side by side.
     /// </summary>
@@ -729,7 +729,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
     /// <inheritdoc />
     /// <summary>
-    /// F-M750: every written setting says so itself. The operator asked on 25.11.2026
+    /// CF-15: every written setting says so itself. The operator asked on 25.11.2026
     /// "Maybe that should go into debug. Which confi is changed when" — the point in time stands in the
     /// timestamp of the row, the rest in its text.
     /// </summary>
@@ -752,9 +752,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// This string is compiled into the DLL and is what the plugin card renders — NOT
     /// build.yaml, which only feeds the catalog manifest. Keep it to two sentences: the
     /// card is a one-glance summary, not a feature list or an explanation of the id
-    /// resolution design (that lives in F-M203/F-M219 and the README).
+    /// resolution design (that lives in TM-01/TM-05 and the README).
     /// </remarks>
-    /// F-M220/F-M221: this string and build.yaml must hold the same text, under 320 characters, and
+    /// CF-03/TM-01: this string and build.yaml must hold the same text, under 320 characters, and
     /// must name both required keys. The card reads the DLL, not build.yaml.
     /// Operator order 10.10.2026: the card carries the AI disclosure as its last sentence. The card
     /// and the catalogue therefore say the same thing; the catalogue reads it from build.yaml, and a
@@ -787,7 +787,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// race this design does not want — the second one sees a half-initialised schema, and the
     /// shared instance is what every registry was handed at construction.
     /// </para>
-    // F-M211: the shared database context is created under a lock; two contexts over one data file
+    // CF-06: the shared database context is created under a lock; two contexts over one data file
     // race the object mapper and one task is lost.
     private static readonly object SharedDbContextLock = new();
 
@@ -813,15 +813,15 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                         // itself every cycle is a write amplifier and tells nobody anything.
                         _sharedDbContext.RecordVersions(Version?.ToString(), JellyfinVersionProbe());
 
-                        // F-M542/F-M545 (measured 16.11.2026, 16:01): the store was attached only in
+                        // QA-09/QA-09 (measured 16.11.2026, 16:01): the store was attached only in
                         // RecreateDbContext, that is after a reset — the NORMAL start goes
                         // via this getter, and the call was missing there. Effect: 42 of 42 TMDb questions
                         // of the 15:48 cycle had already been asked once, the store was empty the whole
                         // time. The check in the test run covered only the store itself, not
                         // its wiring — therefore the call now stands in BOTH places, in
                         // those where a context arises.
-                        // F-M616 (18.11.2026): all stores hang here, not just three. F-M605
-                        // (refusals) and F-M608 (title lock) were attached only in RecreateDbContext
+                        // ST-17 (18.11.2026): all stores hang here, not just three. TM-19
+                        // (refusals) and TM-18 (title lock) were attached only in RecreateDbContext
                         // — that is after a reset. On the normal start the title lock therefore had
                         // NO database: Close and IsClosed ran into the void, and the same
                         // eight titles ran through the ladder again in 482–487 in every run.
@@ -883,7 +883,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     private static Registry.OshashCache? _sharedOshashCache;
 
     /// <summary>
-    /// F-M119 (user decision 14.09.2026): ONE shared OshashCache instance for
+    /// ST-05 (user decision 14.09.2026): ONE shared OshashCache instance for
     /// the upload pipeline AND the scheduler-driven refresh task — backed by
     /// SharedDbContext so no JSON flush collisions can happen.
     /// </summary>
@@ -892,8 +892,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     private static Registry.ContentHashRegistry? _sharedRegistry;
 
     /// <summary>
-    /// F-M17y: shared content-hash registry used by the upload pipeline and the
-    /// duplicate cleanup (postprocessing job, own schedule — F-M184).
+    /// UP-27: shared content-hash registry used by the upload pipeline and the
+    /// duplicate cleanup (postprocessing job, own schedule — UP-40).
     /// </summary>
     public Registry.ContentHashRegistry Registry => _sharedRegistry ??= new Registry.ContentHashRegistry(SharedDbContext, SharedOshashCache, _loggerFactory?.CreateLogger<Registry.ContentHashRegistry>());
 
@@ -909,7 +909,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// </summary>
     public Registry.WorkerRunRegistry WorkerRuns => _sharedWorkerRuns ??= new Registry.WorkerRunRegistry(SharedDbContext, _loggerFactory?.CreateLogger<Registry.WorkerRunRegistry>());
 
-    /// <summary>F-M17y: logger factory for cleanup tasks that run outside DI.</summary>
+    /// <summary>UP-27: logger factory for cleanup tasks that run outside DI.</summary>
     public ILoggerFactory? LoggerFactory => _loggerFactory;
 
     /// <inheritdoc />
@@ -920,7 +920,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             new PluginPageInfo
             {
                 Name = Name,
-                // F-M896 (operator request 03.12.2026: "In the menu. In the menu on the left side"):
+                // SR-28 (operator request 03.12.2026: "In the menu. In the menu on the left side"):
                 // the page now hangs as its own item in the administration menu, instead of having to
                 // be searched for via Plugins -> All -> Sub Scribe. The four fields are the whole
                 // Mechanismus (Jellyfin.Model 12.1.0: PluginPageInfo.EnableInMainMenu/MenuSection/

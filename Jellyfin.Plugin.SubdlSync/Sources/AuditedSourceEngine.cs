@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M684: the wrapper that speaks PER REQUEST. It sits between the run and the engine and does
+/// ST-34: the wrapper that speaks PER REQUEST. It sits between the run and the engine and does
 /// three things without changing the answer: it writes one debug line per request (source, handle,
 /// language, HI, duration, result), it writes a visible line per error case, and it counts the
 /// request in <see cref="SourceTraffic"/>.
@@ -49,7 +49,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     /// <param name="inner">The engine that does the work.</param>
     /// <param name="logger">The run's logger.</param>
     /// <param name="mode">
-    /// F-M684: the LogMode of this run. Without it the wrapper resolved the switch only while writing
+    /// ST-34: the LogMode of this run. Without it the wrapper resolved the switch only while writing
     /// — and a check without a running plugin instance would then never see a request line.
     /// </param>
     public AuditedSourceEngine(ISourceEngine inner, ILogger logger, Configuration.LogLevelMode mode = Configuration.LogLevelMode.Normal)
@@ -199,7 +199,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (OperationCanceledException ex)
             {
-                // F-M1170 (operator order 25.12.2026: „alle aktiven Quellen müssen rausfallen, damit der
+                // ST-35 (operator order 25.12.2026: „alle aktiven Quellen müssen rausfallen, damit der
                 // ganze Lauf beendet wird. Ansonsten laufen die Quellen weiter, die noch gehen"): a client
                 // timeout is no verdict about the text and no reason to end the run. The source goes out
                 // for the REST of this run, every other source keeps sending, and the caller gets a
@@ -212,7 +212,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 SourceTraffic.NoteAnswer(key, SourceFaultInfo.Transient(ex.Message));
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} did not answer within its client timeout — it stays out for the rest of "
-                    + "this run, the other sources keep going (F-M1170).",
+                    + "this run, the other sources keep going (ST-35).",
                     key);
                 return SourceSendAnswer.Failed("timeout");
             }
@@ -258,7 +258,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
 
         if (!Capabilities.CanReport)
         {
-            // F-M876: "the request is not sent" stood here as text, and it was sent
+            // : "the request is not sent" stood here as text, and it was sent
             // anyway — the warning fell through, the call ran on. Now it holds: no
             // answer, no request.
             _logger.LogWarning(
@@ -312,7 +312,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     private string Key => _inner.Capabilities.Key;
 
     /// <summary>
-    /// F-M685: the visible line of one outcome. "Accepted" needs none — the debug line already
+    /// ST-35: the visible line of one outcome. "Accepted" needs none — the debug line already
     /// says it; "refused", "busy" (WITH the wait time) and "failed" stand visibly on WRN,
     /// because they determine the next step.
     /// </summary>
@@ -358,7 +358,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M685: the outcome in one word for the request line — for "busy" together with the wait
+    /// ST-35: the outcome in one word for the request line — for "busy" together with the wait
     /// time, so that the line stays readable even without the WRN line.
     /// </summary>
     /// <param name="ausgang">The single outcome.</param>
@@ -375,7 +375,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
         };
 
     /// <summary>
-    /// F-M684: the visible line of an error case. Four cases are explicitly required — no
+    /// ST-34: the visible line of an error case. Four cases are explicitly required — no
     /// access/unreadable source file, rejected field, brake (with timestamp), no search basis —,
     /// and a network error belongs with them, because otherwise it reached the run only as a counter.
     /// </summary>

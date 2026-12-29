@@ -246,3 +246,9 @@ Parsing strips leading bracket labels from a title, refuses a parsed title that 
 - Leading labels such as `[NETFLIX]`, `[Crunchyroll]` or `[cFpR]` are removed before the title is parsed.
 - A parsed title that still contains brackets or percent signs is rejected and treated as unresolved.
 - NFKD normalization is applied only if the name contains a presentation-form character, so ordinary names remain byte-identical.
+
+## TM-26 — tvsubtitles.net client identification
+
+Every request to tvsubtitles.net carries the query parameter `client=sub-scribe-<Assembly-Version>` and the same client name and version appear in the user agent. The parameter is added in one place and applies to all site pages and forms, including search, show list, show/episode/subtitle/download page, the report form, title creation and upload.
+
+**Why** — Identifying the client on every tvst request keeps compatibility and logging consistent.

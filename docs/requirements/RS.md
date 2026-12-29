@@ -177,3 +177,21 @@ Notes are kept per source and name the language. The collective note is removed.
 - The collective note is removed.
 - Collective writes and diagnostics share one lock.
 - Diagnostic reads of the note count happen under that lock.
+
+## RS-20 — Transport timeout and retry policy
+
+A transport timeout counts as one strike and is not retried within the same request. A user stop is never retried. Other transport errors are retried up to three times with exponential backoff starting at 1 s and doubling. A malformed answer is an answer and is never retried.
+
+**Why** — Timeouts and user cancellations must not be confused or repeated.
+
+## RS-21 — No per-run start offset
+
+No per-run start offset is implemented. There is no code path that delays a run and no config property that backs it. Anti-herd spacing is provided by per-installation diced anchors, the spacing between job stops, and daily-limit recovery jitter of 30–300 minutes. Manual and scheduled runs start immediately.
+
+**Why** — Manual and scheduled runs start immediately; randomisation is anchored at installation level.
+
+## RS-22 — Scheduled run skips pending recovery fire
+
+A scheduled pipeline run is skipped while a recovery fire for the same direction is still pending; the next scheduled moment is only taken once the fire has passed. The block applies to scheduled runs only; manual runs are not held back by a pending recovery fire. A download recovery fire blocks only the scheduled download run; the upload direction still runs.
+
+**Why** — Waiting for the pending recovery prevents a scheduled run from colliding with the recovery that already governs the direction.

@@ -21,12 +21,12 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 /// <summary>
-/// F-M730: the self-report of this source — ONE light, because it keeps an account only via its key
+/// SR-13: the self-report of this source — ONE light, because it keeps an account only via its key
 /// and does NOT name its quota (the interface has no account endpoint; measured
 /// 30.11.2026: <c>/user</c>, <c>/account</c> and <c>/me</c> answer 404).
 /// <para>
 /// THE QUESTION IS A REQUEST: <c>GET /subtitles/recent?limit=1</c> with the key (measured: 200 with a
-/// valid one, 401 with a wrong one). It is asked on EVERY call and NOTHING is remembered (F-M828) —
+/// valid one, 401 with a wrong one). It is asked on EVERY call and NOTHING is remembered (SR-21) —
 /// a remembered "green" would be a statement about yesterday.
 /// </para>
 /// <para>
@@ -121,7 +121,7 @@ public sealed class SubsourceStatus : ISourceStatus
     {
         var antwort = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
 
-        // F-M902 (operator instruction 04.12.2026: "Yes, log it" — to the question whether the hour numbers should go
+        // SR-24 (operator instruction 04.12.2026: "Yes, log it" — to the question whether the hour numbers should go
         // into the log on every quota read): the display showed "4 of 1,800" in the hour,
         // while the run had run into the wall exactly there minutes before. Without a history it was not
         // possible to say which window had answered when with which numbers. Now every read stands
@@ -142,10 +142,10 @@ public sealed class SubsourceStatus : ISourceStatus
         return antwort;
     }
 
-    /// <summary>F-M902: the actual read — unchanged, only no longer the public entry.</summary>
+    /// <summary>SR-24: the actual read — unchanged, only no longer the public entry.</summary>
     private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)
     {
-        // F-M835 (operator announcement 30.11.2026): the source does name its pots — in every answer
+        // SR-24 (operator announcement 30.11.2026): the source does name its pots — in every answer
         // stand x-ratelimit-remaining-hour and -day (measured: 1798/1800 and 6730/7200). Hour or day
         // at 0 means: the source pauses for the rest of the run instead of waiting. The minute window
         // does NOT count as exhausted here — it is waited out (plus 2 to 5 seconds of jitter).
@@ -159,7 +159,7 @@ public sealed class SubsourceStatus : ISourceStatus
 
         SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
 
-        // F-M872 (operator announcement 01.12.2026: "Quota is exhausted why does it not say 1800/1800 there"):
+        // SR-23 (operator announcement 01.12.2026: "Quota is exhausted why does it not say 1800/1800 there"):
         // The three pots stand in EVERY answer of this client — the headers are read in AttemptAsync
         // independently of the status code (measured on a 429: remaining-hour 0, limit-hour 1800,
         // remaining-day 3592, limit-day 7200). That is why there is NO filtering by status code here:
@@ -169,7 +169,7 @@ public sealed class SubsourceStatus : ISourceStatus
         // answer", 0 saved).
         if (topf.HourRemaining is null && topf.DayRemaining is null)
         {
-            // Without a readable number, no zero but a statement (F-M733) — and the row stays
+            // Without a readable number, no zero but a statement (SR-13) — and the row stays
             // there (KeepsQuota) instead of disappearing with the answer.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
@@ -184,7 +184,7 @@ public sealed class SubsourceStatus : ISourceStatus
 
         DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
 
-        // F-M839: the bar needs counter AND limit from the SAME pot. The source keeps three
+        // SR-40: the bar needs counter AND limit from the SAME pot. The source keeps three
         // (minute 60, hour 1800, day 7200, measured 30.11.2026). The page asks two
         // directions per source, so each gets its pot: the fetch the DAY pot, the search the HOUR pot.
         // Before, the answer carried the remainder of the one and the limit of the other pot — the bar
@@ -196,27 +196,27 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
         {
-            // F-M835 applied until 04.12.2026: "Subsource hourly quota exceeded: does not participate in
+            // SR-24 applied until 04.12.2026: "Subsource hourly quota exceeded: does not participate in
             // run, no recovery fire." The PARTICIPATION ban remains (the source drops out of
-            // the chain for this run), the FIRE ban has fallen with F-M898. The source still names no
-            // appointment for the hour (F-M840) — the appointment "next full hour" is our assumption.
-            // F-M872: the NUMBERS nevertheless belong to the pot of the requested direction (F-M839) — the row
+            // the chain for this run), the FIRE ban has fallen with SR-24. The source still names no
+            // appointment for the hour (SR-40) — the appointment "next full hour" is our assumption.
+            // SR-23: the NUMBERS nevertheless belong to the pot of the requested direction (SR-40) — the row
             // of the day shows 3,608/7,200, that of the hour 1,800/1,800. The verdict "Spent" applies to the
             // source, not to the individual pot; it decides the run, not the number at the bar.
             //
-            // F-M898 (operator instruction 04.12.2026: "And that running into the hourly quota of subsource can
+            // SR-24 (operator instruction 04.12.2026: "And that running into the hourly quota of subsource can
             // now also be delegated to the recovery fire. Plus 5 plus 15 minutes jitter", and after
             // the integration: "And pause is wrong. I want a recovery fire, as for the daily limit
             // too"): no special state any more. The empty hour reports "Spent" and carries an appointment like
             // the daily limit — the next full hour; the extra of 5..15 minutes is added by the scheduler
             // from `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
             return new SourceQuotaAnswer(
-                // F-M898: the same answer as for the DAY budget — "Spent" and a fire. Operator:
+                // SR-24: the same answer as for the DAY budget — "Spent" and a fire. Operator:
                 // "And pause is wrong. I want a recovery fire, as for the daily limit too."
                 SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // F-M898 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -> recovery
+                // SR-24 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -> recovery
                 // at 16:05 to 16:35… flat according to this policy, without evaluating the reported time at the
                 // hour quota"): the anchor is the hour after next — flat, without a look at
                 // the reported time. The extra (5 fixed + up to 30 jitter) is added by the scheduler from
@@ -230,7 +230,7 @@ public sealed class SubsourceStatus : ISourceStatus
                 KeepsQuota = true,
                 Plan = "Free",
                 Window = forDownload ? "day" : "hour",
-                // F-M1164: the empty hour takes the SOURCE out of the run for this cycle — the day
+                // SR-40: the empty hour takes the SOURCE out of the run for this cycle — the day
                 // row has nothing to do with it. Measured 25.12.2026: the day row read
                 // "state Spent, 5186/7200 left, next 2026-12-25 06:00", i.e. it borrowed the hour's
                 // verdict and the hour's appointment while two thirds of the day were free.
@@ -254,9 +254,9 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (!forDownload && topf.HourRemaining is not 0)
         {
-            // F-M875: the HOUR row used to judge with the day. If only the day is empty, the
+            // SR-23: the HOUR row used to judge with the day. If only the day is empty, the
             // hour has done nothing wrong — it shows its own 1,800/1,800, its state is "Available"
-            // and it carries NO fire (F-M835: the hour window sets none). Before, there stood
+            // and it carries NO fire (SR-24: the hour window sets none). Before, there stood
             // "Spent" together with an appointment rolled from midnight — the counter at zero and a
             // fire at four o'clock, although the hour was full.
             return new SourceQuotaAnswer(
@@ -277,18 +277,18 @@ public sealed class SubsourceStatus : ISourceStatus
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
-                // F-M872: here too the number of the requested pot — if only the day is empty, the
-                // hour row shows its real remainder (F-M839: remainder and limit from the same pot).
+                // SR-23: here too the number of the requested pot — if only the day is empty, the
+                // hour row shows its real remainder (SR-40: remainder and limit from the same pot).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // F-M875 (operator correction 01.12.2026: "But ss resets later actually"): subsource
+                // SR-23 (operator correction 01.12.2026: "But ss resets later actually"): subsource
                 // DOES name its daily appointment — it stands in `x-ratelimit-reset`. Measured 01.12.2026
                 // 18:39 UTC at day 0/7200: "2026-12-02T06:23:48Z", unchanged for over 75 s, hence the
-                // DAY window and not the minute. The assumption from F-M840 ("the source names no
-                // daily appointment") was wrong. Order as with os (F-M817): self-report of the source,
+                // DAY window and not the minute. The assumption from SR-40 ("the source names no
+                // daily appointment") was wrong. Order as with os (SR-24): self-report of the source,
                 // then UTC midnight as emergency anchor; the extra of 30..300 min is added on top
-                // according to the operator rule (F-M874) and is rolled once per installation (F-M875).
-                // F-M879 (operator instruction 02.12.2026: "Bar chart net what was reported for the limit
+                // according to the operator rule (SR-24) and is rolled once per installation (SR-23).
+                // SR-42 (operator instruction 02.12.2026: "Bar chart net what was reported for the limit
                 // in each case"): the bar shows what the source reports ITSELF — its appointment from
                 // `x-ratelimit-reset`, and nothing else. The rolled extra (30..300 min) does not belong
                 // on the bar but on the single row "Recovery fire" (the latest of the three
@@ -311,7 +311,7 @@ public sealed class SubsourceStatus : ISourceStatus
             SourceQuotaState.Available,
             Limit: zahlGrenze,
             Remaining: zahlRest,
-            // F-M840: NO deadline. The only one the source names (x-ratelimit-reset) belongs to the
+            // SR-40: NO deadline. The only one the source names (x-ratelimit-reset) belongs to the
             // minute pot — as "resets" on a day or hour number it was simply wrong.
             ResetAtUtc: null,
             Reason: (forDownload ? "day " : "hour ") + zahlRest.ToString(CultureInfo.InvariantCulture)
@@ -328,7 +328,7 @@ public sealed class SubsourceStatus : ISourceStatus
 
     /// <summary>
     /// The client of this answer — with the passed HttpClient, the key from its own file
-    /// and the same debug channel as the engine (otherwise the probe writes into the void, F-M816).
+    /// and the same debug channel as the engine (otherwise the probe writes into the void, SR-20).
     /// </summary>
     /// <param name="apiKey">The key from its own file.</param>
     /// <returns>The client.</returns>

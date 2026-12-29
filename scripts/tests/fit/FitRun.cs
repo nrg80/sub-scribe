@@ -54,15 +54,15 @@ internal static class FitRun
         BracketGroupChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T561: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (F-M930) ===");
+        Console.WriteLine("=== T561: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (UP-51) ===");
         LocalResidualChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T562: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (F-M931) ===");
+        Console.WriteLine("=== T562: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (DL-09) ===");
         EncodingFallbackChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T563: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (F-M932) ===");
+        Console.WriteLine("=== T563: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (DL-27) ===");
         CasingRuleChecks();
 
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
@@ -99,7 +99,7 @@ internal static class FitRun
 
 
     /// <summary>
-    /// T124: the onset veto (F-M364). A block of dialogue cues sits where the audio really
+    /// T124: the onset veto (LG-11). A block of dialogue cues sits where the audio really
     /// speaks, but 25 s earlier there is a continuous loud stretch — a song — that scores
     /// higher in the voice band than any dialogue does. Mean level alone moves the cues
     /// there; the veto takes the block back because the move buys level without a single
@@ -155,7 +155,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T123: F-M361. The five shapes a cue takes in an embedded SDH track, and the verdict for
+    /// T123: LG-11. The five shapes a cue takes in an embedded SDH track, and the verdict for
     /// each. The interesting half is the recovery: a cue that starts with a bracket group but
     /// carries dialogue outside it IS dialogue — the old leading-bracket rule dropped it.
     /// </summary>
@@ -507,7 +507,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T561 (F-M930): der Betreiber hoerte bei Minute 53 „about a second or little more out of
+    /// T561 (UP-51): der Betreiber hoerte bei Minute 53 „about a second or little more out of
     /// sync". Der Hauptweg kann das nicht finden — sein kleinstes Segment ist ein Zwölftel der
     /// Zeilen, hier also mehrere Minuten — und er verwirft die ganze Datei, wenn der Beweis fehlt.
     /// Der Restabgleich sucht danach in Fenstern von drei Minuten, verlangt aber, dass ZWEI
@@ -588,7 +588,7 @@ internal static class FitRun
         Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"er bewegt {fit.MovedCues} Zeilen, nicht die halbe Folge");
         Check(fit.TMoved >= OffsetFit.DeployZ, $"sein t traegt das Urteil (t = {fit.TMoved:+0.00;-0.00})");
 
-        // F-M930: zwei bestaetigte Fenster duerfen sich um eine Stufe unterscheiden — die Zeilen
+        // UP-51: zwei bestaetigte Fenster duerfen sich um eine Stufe unterscheiden — die Zeilen
         // des Abschnitts tragen trotzdem EINEN Versatz.
         var werte = new List<double>();
         for (int c = 0; c < st.Length; c++)
@@ -630,7 +630,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T562 (F-M931): Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
+    /// T562 (DL-09): Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
     /// Leser muss sie zurueckgewinnen, sonst verliert die Geraeuschregel die Buchstaben und der
     /// Textweg findet keine Anker — gemessen an einer russischen Datei: 1.547 Zeilen, 31 Anker.
     /// </summary>
@@ -726,7 +726,7 @@ internal static class FitRun
             }
         }
 
-        // 7. Westliche Sprache in cp1252 (F-M936). Gemessen am 09.12.2026 an einer deutschen Datei
+        // 7. Westliche Sprache in cp1252 (DL-09). Gemessen am 09.12.2026 an einer deutschen Datei
         // von subf2m.co (43.312 B, 195 Umlaute): die verlustbehaftete UTF-8-Dekodierung machte aus
         // jedem Umlaut ein Ersatzzeichen. Der Weg ueber die Sprache muss die Umlaute erhalten.
         const string Deutsch = "Gr\u00fc\u00dfe, wie geht es dir? \u00c4pfel und \u00d6l f\u00fcr Herrn M\u00fcller.";
@@ -761,7 +761,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T563 (F-M932): Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
+    /// T563 (DL-27): Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
     /// Kleinschreibung. Die Regel „kein Kleinbuchstabe = Lautwort" verwirft dort jede Dialogzeile.
     /// Gemessen an einer arabischen Datei: 1.407 Zeilen, 1 Anker — nach der Aenderung 1.407 Anker.
     /// </summary>

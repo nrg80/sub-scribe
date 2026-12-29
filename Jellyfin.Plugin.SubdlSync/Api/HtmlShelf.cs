@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M1162 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
+/// SR-34 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
 /// ONE shelf for every HTML page the plugin reads. Until here each scraper carried its own scope and
 /// its own lifetime, and eleven fetch sites carried none at all — a page was fetched again although
 /// the same page already sat in the store, simply because that path did not know about the shelf.
@@ -32,7 +32,7 @@ public static class HtmlShelf
 
     /// <summary>
     /// How long a page stays valid. One hour for every site — the same value the older page shelves
-    /// carried (F-M995, F-M1157). The operator's rule stands: no longer lifetimes.
+    /// carried (, SR-34). The operator's rule stands: no longer lifetimes.
     /// </summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(60);
 
@@ -149,10 +149,10 @@ public static class HtmlShelf
 
         string kopf = "[Sub Scribe-Page] " + was + " " + Scope + " \"" + site + " " + KeyOf(url) + "\"";
         string rest = minutes > 0
-            ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B, " + minutes.ToString(CultureInfo.InvariantCulture) + " min (F-M1162)"
+            ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B, " + minutes.ToString(CultureInfo.InvariantCulture) + " min (SR-34)"
             : bytes > 0
-                ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B (F-M1162)"
-                : " — asking the site (F-M1162)";
+                ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B (SR-34)"
+                : " — asking the site (SR-34)";
 
         Pipeline.LogUtil.Detail(logger, kopf + rest);
     }

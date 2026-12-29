@@ -47,7 +47,7 @@ public class ScribePostprocessController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
-        // F-M291 (operator order 08.10.2026): a MANUAL trigger always runs, with upload switched on
+        // UP-27 (operator order 08.10.2026): a MANUAL trigger always runs, with upload switched on
         // or off. The upload binding belongs to the automatic run only, and it is enforced where that
         // run is armed (the scheduler's anchor).
         LogUtil.Normal(_logger, "[Sub Scribe] Manual upload postprocessing triggered via API.");
@@ -70,7 +70,7 @@ public class ScribePostprocessController : ControllerBase
 
         var cfg = plugin.Configuration;
 
-        // F-M729: the diagnosis also goes through the second contract — no client of its own, no access from
+        // SR-12: the diagnosis also goes through the second contract — no client of its own, no access from
         // the plugin configuration. It asks page by page (StartPage/MaxPages=1), because exactly that is
         // the question of this endpoint: does the page deliver a new page at all?
         using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(60));

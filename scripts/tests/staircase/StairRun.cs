@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M300 end-to-end check on REAL material: the staircase correction, driven through the
+// DL-18 end-to-end check on REAL material: the staircase correction, driven through the
 // shipped code and judged against ground truth that took no part in the measurement.
 //
 // WHY THIS EXISTS SEPARATELY FROM T115. T115 proves the arithmetic on a synthetic episode
@@ -83,7 +83,7 @@ public static class StairRun
         }
 
         string ffmpeg = FindFfmpeg();
-        Console.WriteLine("=== F-M300 staircase correction — end-to-end on real material ===");
+        Console.WriteLine("=== DL-18 staircase correction — end-to-end on real material ===");
         Console.WriteLine($"    {Path.GetFileName(media)}");
         Console.WriteLine($"    ffmpeg: {ffmpeg}");
         Console.WriteLine();
@@ -294,7 +294,7 @@ public static class StairRun
         string text = await File.ReadAllTextAsync(srtPath).ConfigureAwait(false);
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(20));
 
-        Console.WriteLine("=== F-M300 staircase — measured against the AUDIO (no text subtitle in container) ===");
+        Console.WriteLine("=== DL-18 staircase — measured against the AUDIO (no text subtitle in container) ===");
         Console.WriteLine($"    {Path.GetFileName(media)}");
         Console.WriteLine($"    {Path.GetFileName(srtPath)}");
         Console.WriteLine($"    audioMap {audioMap}   ffmpeg {ffmpeg}");

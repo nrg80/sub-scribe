@@ -35,13 +35,13 @@ public static class SubtitleStatus
     public const string Downloaded = "downloaded";
 
     /// <summary>
-    /// F-M257: the track was SEEN, no verdict exists. Written by whoever reads the streams or the
+    /// ST-08: the track was SEEN, no verdict exists. Written by whoever reads the streams or the
     /// directory without doing anything about it (seeder scan, download pipeline) — it records the
     /// file fact (language, HI) and deliberately claims nothing else.
     /// <para>
     /// Needed because the embedded area had exactly ONE writer (the upload pipeline), so with
     /// <c>UploadEnabled=false</c> — the shipped default — no embedded row existed at all. A reader
-    /// that depends on that area (the HI question, F-M254) then answered "HI absent" forever for a
+    /// that depends on that area (the HI question, ST-07) then answered "HI absent" forever for a
     /// container that already carried the track, and nothing could ever correct it.
     /// </para>
     /// <para>
@@ -99,7 +99,7 @@ public static class RejectReason
     public const string UndTooSmall = "und-too-small";
 
     /// <summary>
-    /// F-M577 (operator decision 17.11.2026: variant B): the extraction of this track
+    /// UP-40 (operator decision 17.11.2026: variant B): the extraction of this track
     /// failed — no verdict about the subtitle, but about access to it. The rejection
     /// stands in the existing store (no field of its own, no schema step) and counts as
     /// outdated after seven days: then the track gets its next attempt.
@@ -107,7 +107,7 @@ public static class RejectReason
     public const string ExtractionFailed = "extraction-failed";
 
     /// <summary>
-    /// F-M586 (operator instruction 17.11.2026: "The track should then be closed for tvsubtitles or mst,
+    /// UP-37 (operator instruction 17.11.2026: "The track should then be closed for tvsubtitles or mst,
     /// the pair. Unsupported language or so"): none of the enabled sources carries this
     /// language. tvsubtitles.net offers 24 languages (en, es, fr, de, br, ru, ua, it, gr, ar, hu, pl, tr,
     /// nl, pt, sv, da, fi, ko, cn, jp, bg, cz, ro) — Norwegian, Slovak or Estonian are not
@@ -141,7 +141,7 @@ public static class RejectReason
 /// fields this build does not know, and writing would silently drop them.
 /// </para>
 /// </summary>
-/// F-M195b: structural changes are NOT migrated. An unrecognised schema version is ignored
+/// ST-14: structural changes are NOT migrated. An unrecognised schema version is ignored
 /// rather than rewritten; the database reset is the intended path.
 public class MetaEntity
 {
@@ -152,7 +152,7 @@ public class MetaEntity
     /// Structure version of this data file. Bumped by hand whenever the shape of the stored
     /// documents changes in a way an older build could not handle.
     /// </summary>
-    // F-M195: raised by hand whenever the stored shape changes; a higher value disables writing.
+    // ST-14: raised by hand whenever the stored shape changes; a higher value disables writing.
     public int SchemaVersion { get; set; }
 
     /// <summary>Plugin version that wrote this file last.</summary>
@@ -173,27 +173,27 @@ public class MetaEntity
 /// beneath the file rather than beside it.
 /// </para>
 /// </summary>
-/// F-M196: one record per video file, keyed by a random, immutable FileId (F-M671). For a series episode
+/// ST-12: one record per video file, keyed by a random, immutable FileId (ST-21). For a series episode
 /// the stored ids are the SHOW ids, never episode or season ids.
-/// F-M38: state is split by the kind of thing described - tracks live under their video file,
+/// ST-12: state is split by the kind of thing described - tracks live under their video file,
 /// sidecars carry their own record, and the file record holds path, ids and the derived aggregates.
-/// F-M671: until schema 21 the OSHash was the key. A hash describes the CONTENT; a newly tagged
+/// ST-21: until schema 21 the OSHash was the key. A hash describes the CONTENT; a newly tagged
 /// container thereby got a new identity together with new track identifiers, although file and tracks were the same.
 /// Since schema 22 the identifier is random and immutable, the hash a property beside it.
 public class FileEntity
 {
     /// <summary>
-    /// F-M676: the primary key — <c>#yyyyy</c>, five characters from the alphabet with a leading
+    /// ST-20: the primary key — <c>#yyyyy</c>, five characters from the alphabet with a leading
     /// <c>#</c>. Random, unique, immutable.
     /// </summary>
     public string FileId { get; set; } = string.Empty;
 
-    // F-M673 (operator correction 22.11.2026): the FILE CARRIES NO PACK. A file contains tracks in
+    // ST-20 (operator correction 22.11.2026): the FILE CARRIES NO PACK. A file contains tracks in
     // many languages, and a source's pack maintains ONE language (and HI) — the affiliation is
-    // therefore that of the track. F-M676: it also carries no display string any more; its id IS the text.
+    // therefore that of the track. ST-20: it also carries no display string any more; its id IS the text.
 
     /// <summary>
-    /// F-M671: the OSHash (size plus the first and last 64 KB). It is the property by which the file
+    /// ST-21: the OSHash (size plus the first and last 64 KB). It is the property by which the file
     /// is RECOGNISED — not its identity: if the hash stays the same, it is the same file; if it
     /// changes, the row keeps its identifier and gets a new hash.
     /// </summary>
@@ -224,7 +224,7 @@ public class FileEntity
     public string? TmdbId { get; set; }
 
     /// <summary>
-    /// F-M501 (operator instruction 15.11.2026: "Tvst show number into the store, same level as tvshow
+    /// TM-15 (operator instruction 15.11.2026: "Tvst show number into the store, same level as tvshow
     /// id from tmdb and tmdb"): the number under which the show is listed at tvsubtitles.net —
     /// the same level as <see cref="TmdbId"/> and <see cref="ImdbId"/>, because it answers the same question:
     /// which show IS this file.
@@ -238,7 +238,7 @@ public class FileEntity
     public string? TvstShowId { get; set; }
 
     /// <summary>
-    /// F-M507 (schema 14, user order 15.11.2026 "What is what, resolution via tmdb"): the number under
+    /// TM-14 (schema 14, user order 15.11.2026 "What is what, resolution via tmdb"): the number under
     /// which the FILM is listed at moviesubtitles.org — the same level as <see cref="TmdbId"/>,
     /// <see cref="ImdbId"/> and <see cref="TvstShowId"/>, because it answers the same question: which
     /// film IS this file.
@@ -272,15 +272,15 @@ public class FileEntity
     /// Only subtitle data travels to SubDL.
     /// </para>
     /// </summary>
-    // F-M88c: the upload-side completion mark; a file whose embedded side is complete is skipped.
+    // UP-04: the upload-side completion mark; a file whose embedded side is complete is skipped.
     public DateTime? SubtitlesUploadedAt { get; set; }
 
-    // F-M668 (21.11.2026): the affiliation stamp per source (F-M557) and the track signature (F-M562) stood
+    // ST-19 (21.11.2026): the affiliation stamp per source (UP-36) and the track signature (UP-36) stood
     // here as `CompleteSubdl`/`CompleteTvSubtitles`/`CompleteMsub`/`CompleteSignature`. They have moved into the
     // marker matrix (`Kind = file`, signature in the field `Fingerprint`) and are NO longer
-    // kept here: a verdict has exactly one place (F-M668).
+    // kept here: a verdict has exactly one place (ST-19).
 
-    // F-M283 (user decision 02.10.2026): the download-side completion mark is GONE.
+    // ST-06 (user decision 02.10.2026): the download-side completion mark is GONE.
     //
     // `SubtitlesDownloadedAt` (a timestamp) and `SubtitlesDownloadedLanguages` (a comma-separated
     // language list, later carrying `:hi` tokens) used to sit here. They were a second truth beside
@@ -302,7 +302,7 @@ public class FileEntity
     public string? LastSearchLanguages { get; set; }
 
     /// <summary>
-    /// F-M661: last time a search for this file came back EMPTY — no candidate from any source.
+    /// DL-28: last time a search for this file came back EMPTY — no candidate from any source.
     /// An empty answer is re-asked on a longer clock than the configured refetch interval, so a
     /// library full of titles no source carries does not spend its whole search budget on the same
     /// empty questions at every run. Cleared by any search that does return something.
@@ -310,7 +310,7 @@ public class FileEntity
     public DateTime? LastSearchEmptyUtc { get; set; }
 
     /// <summary>
-    /// F-M829: the set of sources with which the last search stamp was written — the sum of the
+    /// SR-28: the set of sources with which the last search stamp was written — the sum of the
     /// enabled, wired sources of both media kinds, joined alphabetically
     /// (`"moviesubtitles,os,subdl,tvsubtitles"`). The stamp therefore no longer says only "asked",
     /// but "asked, with these sources": if a source is added, one drops out or one is
@@ -321,7 +321,7 @@ public class FileEntity
     public string? LastSearchSources { get; set; }
 
     /// <summary>
-    /// F-M949: per source, the time at which IT last queried this entry, as
+    /// RS-17: per source, the time at which IT last queried this entry, as
     /// <c>key=ticks</c> separated by semicolons. The overall stamp only says "when last" — if a
     /// source is missing in a run, it does not come about at all, and nobody knows who has already
     /// seen the entry.
@@ -343,7 +343,7 @@ public abstract class SubtitleState
     /// <summary>
     /// Hearing-impaired / SDH variant.
     /// <para>
-    /// F-M285 (user decision 02.10.2026): the stored value is THREE-valued, not two. A row must say
+    /// ST-06 (user decision 02.10.2026): the stored value is THREE-valued, not two. A row must say
     /// <c>true</c> or <c>false</c> EXPLICITLY; <c>null</c> means "this row does not say". The
     /// distinction is the whole point: a document store has no schema, so a row written before this
     /// field existed reads back as a default, and a default that looks like a decision is how a
@@ -354,13 +354,13 @@ public abstract class SubtitleState
     public bool? HearingImpaired { get; set; }
 
     /// <summary>
-    /// F-M284 (user decision 02.10.2026): the track is FORCED — it carries the lines of
+    /// ST-06 (user decision 02.10.2026): the track is FORCED — it carries the lines of
     /// foreign-language scenes, not the film's dialogue.
     /// <para>
     /// An Eigenschaft OF THIS DATUM, exactly like <see cref="HearingImpaired"/>, and stored the same
-    /// three-valued way (F-M285): <c>true</c> / <c>false</c> are statements, <c>null</c> is a row
+    /// three-valued way (ST-06): <c>true</c> / <c>false</c> are statements, <c>null</c> is a row
     /// that does not say. It never counts as coverage, so a language whose only track is forced stays
-    /// open and is searched for (F-M246).
+    /// open and is searched for (ST-07).
     /// </para>
     /// <para>
     /// Unlike the hearing-impaired flag it is not bilateral: Jellyfin reports it on its streams, but
@@ -385,37 +385,37 @@ public abstract class SubtitleState
     /// <summary>When <see cref="Status"/> was last set.</summary>
     public DateTime StatusAt { get; set; } = DateTime.UtcNow;
 
-    // F-M670 (21.11.2026): `SubdlId` stood here as "SubDL upload or download id this verdict refers
+    // ST-19 (21.11.2026): `SubdlId` stood here as "SubDL upload or download id this verdict refers
     // to". Exactly that is kept by the marker matrix as `SourceId` (entry/find) and `UploadId` (submission);
-    // the column was the second copy of the same statement and is removed (F-M668/F-M670).
+    // the column was the second copy of the same statement and is removed (ST-19/ST-19).
 
     /// <summary>
-    /// F-M486 (operator order 15.11.2026): where this subtitle CAME FROM — <c>subdl</c> or
+    /// TM-12 (operator order 15.11.2026): where this subtitle CAME FROM — <c>subdl</c> or
     /// <c>tvsubtitles</c>. Null means "this row does not say" (an older row, or a file nobody fetched),
     /// which is why it is never guessed. This value is what keeps the two sources apart: a subtitle
-    /// fetched from one source is never uploaded to the other (F-M487).
+    /// fetched from one source is never uploaded to the other (TM-12).
     /// </summary>
     public string? Origin { get; set; }
 
     /// <summary>
-    /// F-M486: the source's OWN id for this subtitle — the tvsubtitles.net subtitle id (for example
+    /// TM-12: the source's OWN id for this subtitle — the tvsubtitles.net subtitle id (for example
     /// <c>170678</c>) or the SubDL entry id. Together with <see cref="Origin"/> it names the original
     /// exactly, so a later check can quote it instead of describing it.
     /// <para>
-    /// F-M672 (step B, 22.11.2026): THE COLUMN IS GONE. A foreign id stands since schema 23 in
+    /// ST-19 (step B, 22.11.2026): THE COLUMN IS GONE. A foreign id stands since schema 23 in
     /// <c>reference</c> (<c>DownloadSourceId</c>), addressed via the subject's own identifier — it
     /// is thereby evidence PER SOURCE instead of a field on the row, and <c>Origin</c> remains what it
     /// always was: the source name, that is origin, not a verdict.
     /// </para>
     /// </summary>
-    // F-M672: `OriginId` stood here until schema 22.
+    // ST-19: `OriginId` stood here until schema 22.
 
-    // F-M668 (21.11.2026): the nine marker columns per source and direction (`SubdlDownloadId`,
+    // ST-19 (21.11.2026): the nine marker columns per source and direction (`SubdlDownloadId`,
     // `SubdlUploadId`, `SubdlUploadedAt`, the same for tvsubtitles and moviesubtitles) stood here and
     // on the sidecars. They have moved into the marker matrix (anchor = media hash, kind = `track` or
     // `track-hi`, `SourceId` = fetch id, `UploadId` = submission id, `ClosedAt` = submission time) and
-    // are NO longer kept here: a verdict has exactly one place (F-M668).
-    // F-M670 (21.11.2026): the same holds for `SubdlId`. The column stood here and on the sidecars and
+    // are NO longer kept here: a verdict has exactly one place (ST-19).
+    // ST-19 (21.11.2026): the same holds for `SubdlId`. The column stood here and on the sidecars and
     // repeated what the matrix keeps as `SourceId`/`UploadId` — it is removed together with the field. What
     // remains is the origin alone (`Origin`/`OriginId`); it says WHERE the text came from, not what
     // the source has judged about it.
@@ -430,20 +430,20 @@ public abstract class SubtitleState
 /// row; conflating them is what made one rejected stream block all its siblings.
 /// </para>
 /// </summary>
-/// F-M197: one record per embedded subtitle stream, keyed by a random TrackId that is unique within its
-/// file (F-M671). Two streams of one file can share a language (a normal and an SDH variant); the
+/// ST-12: one record per embedded subtitle stream, keyed by a random TrackId that is unique within its
+/// file (ST-21). Two streams of one file can share a language (a normal and an SDH variant); the
 /// position stays a column because it is how a caller addresses the stream today.
 public class TrackEntity : SubtitleState
 {
     /// <summary>
-    /// F-M676: the primary key — <c>#yyyyy#zzz</c>: the file id, a <c>#</c> and three characters. The
+    /// ST-20: the primary key — <c>#yyyyy#zzz</c>: the file id, a <c>#</c> and three characters. The
     /// three characters are unique within the file; the file id stands in the same column, so
     /// the id is globally unique and readable.
     /// </summary>
     public string TrackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M676: the file the track belongs to — DERIVED from <see cref="TrackId"/>, not
+    /// ST-20: the file the track belongs to — DERIVED from <see cref="TrackId"/>, not
     /// stored. A column of its own would be the same statement a second time, and two statements can
     /// differ.
     /// </summary>
@@ -452,13 +452,13 @@ public class TrackEntity : SubtitleState
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // F-M677 (operator correction 22.11.2026): THE PACK HOLDS THE MEMBERSHIP, not the track. A field
+    // ST-19 (operator correction 22.11.2026): THE PACK HOLDS THE MEMBERSHIP, not the track. A field
     // `PackId` here was the fault that pulled all 315 tracks into the EN-HI pack: it came from the
     // FILE, and a file carries tracks in many languages. The affiliation now stands in the
     // mapping table `pack_track` (PackId, TrackId) — the pack's array, row by row and queryable.
 
     /// <summary>
-    /// F-M671: the TRACK NUMBER per file — from ONE number space for embedded tracks and sidecars,
+    /// ST-21: the TRACK NUMBER per file — from ONE number space for embedded tracks and sidecars,
     /// assigned on first sight, never issued anew and never reused. It is NOT the
     /// ffmpeg index: ffmpeg counts only what currently lies in the container, and sidecars stand in between.
     /// The index is derived at runtime (<see cref="TrackNumbers.FfmpegIndex"/>).
@@ -467,17 +467,17 @@ public class TrackEntity : SubtitleState
 
     /// <summary>
     /// The OSHash of the file the track belongs to — the address under which the callers
-    /// keep it today (F-M256). It is a property of the file and is carried along on a re-hash.
+    /// keep it today (ST-08). It is a property of the file and is carried along on a re-hash.
     /// </summary>
     public string MediaHash { get; set; } = string.Empty;
 
     /// <summary>ffmpeg stream position (0:s:N) as last observed — a property, never the identity.</summary>
     public int SubPos { get; set; }
 
-    /// <summary>F-M671: when the row was first written (UTC).</summary>
+    /// <summary>ST-21: when the row was first written (UTC).</summary>
     public DateTime Created { get; set; }
 
-    /// <summary>F-M671: when the track was last seen in its file (UTC).</summary>
+    /// <summary>ST-21: when the track was last seen in its file (UTC).</summary>
     public DateTime LastSeen { get; set; }
 
     /// <summary>
@@ -531,30 +531,30 @@ public static class DetectionOutcome
 /// in the identity.
 /// </para>
 /// </summary>
-/// F-M199: one record per loose .srt file, addressed by the normalized content hash (F-M186), so a
+/// ST-12: one record per loose .srt file, addressed by the normalized content hash (ST-09), so a
 /// sidecar stays known after a rename or a move, and two sidecars differing in text stay two rows.
-/// F-M671: the IDENTITY is the track identifier, not the content: a sidecar is "this subtitle track
+/// ST-21: the IDENTITY is the track identifier, not the content: a sidecar is "this subtitle track
 /// of this file", its display is <c>0000-yyyyy-zzz</c> — it deliberately carries NO pack (no packs
 /// are built from sidecars), but shares its file's number space with the embedded tracks.
 public class SidecarEntity : SubtitleState
 {
     /// <summary>
-    /// F-M676: the primary key — <c>#yyyyy&amp;zzz</c>: the file id, a <c>&amp;</c> and three characters
+    /// ST-20: the primary key — <c>#yyyyy&amp;zzz</c>: the file id, a <c>&amp;</c> and three characters
     /// from the file's shared number space. The <c>&amp;</c> is not a character of the alphabet, so
     /// a sidecar can never collide with an embedded track of the same file.
     /// </summary>
     public string TrackId { get; set; } = string.Empty;
 
-    /// <summary>F-M676: the host file — DERIVED from <see cref="TrackId"/>, not stored.</summary>
+    /// <summary>ST-20: the host file — DERIVED from <see cref="TrackId"/>, not stored.</summary>
     public string FileId
     {
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // F-M671: a sidecar belongs to NO pack — no packs are built from sidecars, and
+    // ST-21: a sidecar belongs to NO pack — no packs are built from sidecars, and
     // a `pack_track` row for it would claim a membership that does not exist.
 
-    /// <summary>F-M671: the track number from the host file's shared number space.</summary>
+    /// <summary>ST-21: the track number from the host file's shared number space.</summary>
     public int TrackNumber { get; set; }
 
     /// <summary>When the row was first written (UTC).</summary>
@@ -589,13 +589,13 @@ public class SidecarEntity : SubtitleState
 }
 
 /// <summary>
-/// F-M200/F-M450/F-M672: the discarded download candidates stood until schema 22 in a separate
+/// ST-12/DL-16/ST-19: the discarded download candidates stood until schema 22 in a separate
 /// table (<c>rejected_candidates</c>, key <c>item|language|subdl-id</c>). They have merged into
-/// <see cref="BadAppleEntity"/> with F-M672 — the same statement ("this foreign entry was bad"),
+/// <see cref="BadAppleEntity"/> with ST-19 — the same statement ("this foreign entry was bad"),
 /// but addressed via the store's SUBJECT instead of a Jellyfin item id, and with the foreign
 /// identifier in the place where it is explicitly allowed.
 /// </summary>
-/// <summary>F-M450: what a report needs about the candidate that failed, as stored.</summary>
+/// <summary>DL-16: what a report needs about the candidate that failed, as stored.</summary>
 /// <param name="NId">Subtitle report id.</param>
 /// <param name="Finding">Bare finding.</param>
 /// <param name="ReleaseName">Release name as SubDL lists it.</param>
@@ -677,7 +677,7 @@ public class PipelineRunEntity
 /// <summary>
 /// Cumulative subtitle counters shown in the configuration GUI.
 /// <para>
-/// These used to live in the plugin configuration XML (F-M23), which meant they were stored next to
+/// These used to live in the plugin configuration XML (LG-03), which meant they were stored next to
 /// user settings while the data they describe lives in the database — so a database reset left them
 /// untouched and the display drifted away from the data it claimed to report (measured 25.09.2026:
 /// after a reset the database held 311 uploaded rows while the display still said 743). They now live
@@ -699,7 +699,7 @@ public class StatusStatsEntity
     public long Downloaded { get; set; }
 
     /// <summary>
-    /// F-M759 (operator order 26.11.2026: "Season packs uploaded should count under seasonpacks only,
+    /// CF-17 (operator order 26.11.2026: "Season packs uploaded should count under seasonpacks only,
     /// no longer under subtitles. A zip is a seasonpack"): season packs uploaded since
     /// <see cref="SinceUtc"/>. One accepted container is
     /// ONE pack, however many episodes it carries — and those episodes are no longer counted as
@@ -708,14 +708,14 @@ public class StatusStatsEntity
     public long SeasonPacksUploaded { get; set; }
 
     /// <summary>
-    /// F-M759: season packs downloaded since <see cref="SinceUtc"/> — counted per ARCHIVE, not per
+    /// CF-17: season packs downloaded since <see cref="SinceUtc"/> — counted per ARCHIVE, not per
     /// episode: the one fetched zip is one pack, and the further episodes served from that same zip
     /// count neither as a pack nor as a subtitle.
     /// </summary>
     public long SeasonPacksDownloaded { get; set; }
 
     /// <summary>
-    /// F-M980 (operator instruction 12.12.2026: two rows that explicitly show files/subs):
+    /// SR-34 (operator instruction 12.12.2026: two rows that explicitly show files/subs):
     /// the number of SUBTITLES that sat in the stored individual files. The neighbouring column counts
     /// the FILES — one fetch can be a container with several SRTs, which is why the two
     /// numbers diverge and are shown as "files/subs".
@@ -723,27 +723,27 @@ public class StatusStatsEntity
     public long DownloadedSubs { get; set; }
 
     /// <summary>
-    /// F-M999: the second number of the upload direction (operator, 12.12.2026: "And please
+    /// : the second number of the upload direction (operator, 12.12.2026: "And please
     /// balance it the same way for upload"). As in the download direction, files and subtitles are not the same:
     /// a season pack is one file with many subtitles.
     /// </summary>
     public long UploadedSubs { get; set; }
 
     /// <summary>
-    /// F-M980: the same for the season packs — subtitles in the stored archive, not served
+    /// SR-34: the same for the season packs — subtitles in the stored archive, not served
     /// episodes.
     /// </summary>
     public long SeasonPackSubs { get; set; }
 
     /// <summary>
-    /// F-M985: the subtitles IN the uploaded containers — the second number of the row
+    /// LG-05: the subtitles IN the uploaded containers — the second number of the row
     /// "Season packs uploaded (files/subs)".
     /// </summary>
     public long SeasonPackSubsUploaded { get; set; }
 
 
     /// <summary>
-    /// F-M286: candidates FETCHED and then thrown away, per direction — every reject path, not the QA
+    /// LG-04: candidates FETCHED and then thrown away, per direction — every reject path, not the QA
     /// gates alone. Renamed from <c>QaRejectedDownload</c> when the meaning widened: a fetched
     /// candidate discarded because its content was already known, or because no usable bytes came
     /// back, spends a request just like a gate rejection does. Reconciles with the day's quota:
@@ -752,14 +752,14 @@ public class StatusStatsEntity
     public long RejectedDownload { get; set; }
 
     /// <summary>
-    /// F-M286: upload candidates discarded before or instead of an upload — QA gates, und-off,
-    /// unmapped language, self-echo, duplicate-remote, forced (F-M284). Same rule as the download:
+    /// LG-04: upload candidates discarded before or instead of an upload — QA gates, und-off,
+    /// unmapped language, self-echo, duplicate-remote, forced (ST-06). Same rule as the download:
     /// one field, every reject path.
     /// </summary>
     public long RejectedUpload { get; set; }
 
     /// <summary>
-    /// F-M308: downloaded subtitles that were FITTED to their audio track — the correction applied,
+    /// LG-03: downloaded subtitles that were FITTED to their audio track — the correction applied,
     /// not merely offered. The volume counter counts subtitles that arrived; this one counts the ones
     /// the run had to move, which is why it is reported next to the corrections and not next to the
     /// volume. Download only: the upload direction has no audio fit.
@@ -767,16 +767,16 @@ public class StatusStatsEntity
     public long FittedToAudio { get; set; }
 
     /// <summary>
-    /// F-M928 (operator finding 07.12.2026: "0x autosync is in the statistics... does that count the
+    /// UP-51 (operator finding 07.12.2026: "0x autosync is in the statistics... does that count the
     /// textsyncs?"): downloaded subtitles that were FITTED against the file's own embedded
-    /// subtitle track. The second way of measuring the fit (F-M913) had no counter up to here: the
+    /// subtitle track. The second way of measuring the fit (DL-19) had no counter up to here: the
     /// statistics showed only `FittedToAudio`, and a run with 24 text fits and 0 audio fits therefore
     /// reported 0. Own bucket, own row — the reader should see WHICH measurement took effect.
     /// </summary>
     public long FittedToSubtitle { get; set; }
 
     /// <summary>
-    /// F-M939 (Betreiber-Anweisung 09.12.2026: „Bescheid"): the reasons behind
+    /// SR-26 (Betreiber-Anweisung 09.12.2026: „Bescheid"): the reasons behind
     /// <see cref="RejectedDownload"/>, as a JSON object (<c>{"qa":2,"content-known":1}</c>).
     /// <para>
     /// The sum alone could not answer "what were the two?", and three of the five counting sites in
@@ -787,7 +787,7 @@ public class StatusStatsEntity
     public string RejectedReasons { get; set; } = "{}";
 
     /// <summary>
-    /// F-M455 (operator order 10.11.2026: "New statistics field download: broken subtitle reported to
+    /// DL-16 (operator order 10.11.2026: "New statistics field download: broken subtitle reported to
     /// SubDL after Auto-Sync"): subtitles this run reported to SubDL as broken — a file that failed
     /// its content gates or answered empty TWICE, and whose report the portal confirmed. It sits
     /// directly behind the Auto-Sync row because it belongs to the same story: the fit measures the
@@ -797,7 +797,7 @@ public class StatusStatsEntity
     public long BrokenReported { get; set; }
 
     /// <summary>
-    /// F-M311: media FILES whose language codes were written by the seeder's allocation pass — not a
+    /// LG-05: media FILES whose language codes were written by the seeder's allocation pass — not a
     /// download and not an upload. One count is one file that got at least one real tag where it had
     /// none (or had <c>und</c>), counted only when the write actually happened: a dry run, a disabled
     /// switch or a detector that could not decide all leave it at 0. Collapsed to one per file on
@@ -870,7 +870,7 @@ public class WorkerRunEntity
 }
 
 /// <summary>
-/// F-M390 (operator order 02.11.2026): one row per season pack this plugin published, keyed by the
+/// ST-22 (operator order 02.11.2026): one row per season pack this plugin published, keyed by the
 /// season it covers — "&lt;imdb&gt;|S&lt;season&gt;|&lt;lang&gt;|&lt;hi|plain&gt;".
 /// <para>
 /// WHY IT EXISTS: a pack could only ever be built while every episode of the season was still in the
@@ -888,25 +888,25 @@ public class WorkerRunEntity
 /// </summary>
 public class PackEntity
 {
-    /// <summary>F-M642: the source that carries the pack — SubDL builds its containers itself.</summary>
+    /// <summary>SR-05: the source that carries the pack — SubDL builds its containers itself.</summary>
     public const string SubdlSource = "subdl";
 
-    /// <summary>F-M642: the second source that has known season packs since F-M641.</summary>
+    /// <summary>SR-05: the second source that has known season packs since SR-05.</summary>
     public const string TvSubtitlesSource = "tvsubtitles";
 
     /// <summary>
-    /// F-M676: the primary key — <c>[xxxx]</c>, four characters in square brackets. Random, unique,
+    /// ST-20: the primary key — <c>[xxxx]</c>, four characters in square brackets. Random, unique,
     /// immutable. The brackets are the mark of the level and are not in the alphabet.
     /// </summary>
     public string PackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M390/F-M642: the SEASON KEY — "&lt;imdb&gt;|S&lt;season&gt;|&lt;lang&gt;|&lt;hi|plain&gt;|&lt;source&gt;".
-    /// From F-M671 on it is NO longer the identity but the address under which the callers ask for the container
+    /// ST-22/SR-05: the SEASON KEY — "&lt;imdb&gt;|S&lt;season&gt;|&lt;lang&gt;|&lt;hi|plain&gt;|&lt;source&gt;".
+    /// From ST-21 on it is NO longer the identity but the address under which the callers ask for the container
     /// ("is there a row for this season, language, variant and source?"). It remains uniquely
     /// indexed, so that "one container per season/language/variant/source" still holds.
     /// <para>
-    /// F-M642: the source stands in the key. Before, there was exactly
+    /// SR-05: the source stands in the key. Before, there was exactly
     /// one pack per (season, language, variant), because only SubDL built containers; two sources therefore shared one row, and the second
     /// pack would have overwritten the first.
     /// </para>
@@ -914,7 +914,7 @@ public class PackEntity
     public string SeasonKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M642: the source the row belongs to (<see cref="SubdlSource"/> or
+    /// SR-05: the source the row belongs to (<see cref="SubdlSource"/> or
     /// <see cref="TvSubtitlesSource"/>). Rows from before the column count as
     /// <see cref="SubdlSource"/> — back then SubDL was the only source with packs.
     /// </summary>
@@ -938,20 +938,20 @@ public class PackEntity
     /// <summary>Release name the pack carries — one release for the whole season, never a mixture.</summary>
     public string? ReleaseName { get; set; }
 
-    /// <summary>F-M671: TMDb id of the series, the same level as the IMDb id.</summary>
+    /// <summary>ST-21: TMDb id of the series, the same level as the IMDb id.</summary>
     public string? TmdbId { get; set; }
 
     /// <summary>
-    /// F-M671: signature of the members (F-M466/F-M650) — "is this still the same season?". It stands on the
+    /// ST-21: signature of the members (DL-12/SR-06) — "is this still the same season?". It stands on the
     /// container, because it is a property of its members; the source's VERDICT stands in
-    /// <c>upload</c> (F-M672).
+    /// <c>upload</c> (ST-19).
     /// </summary>
     public string? Signature { get; set; }
 
-    /// <summary>F-M671: mtime of the newest member file in unix seconds, to which <see cref="Signature"/> belongs.</summary>
+    /// <summary>ST-21: mtime of the newest member file in unix seconds, to which <see cref="Signature"/> belongs.</summary>
     public long? MtimeUnix { get; set; }
 
-    /// <summary>F-M671: how many episodes the pack carries (the count behind <see cref="Episodes"/>).</summary>
+    /// <summary>ST-21: how many episodes the pack carries (the count behind <see cref="Episodes"/>).</summary>
     public int EpisodeCount { get; set; }
 
     /// <summary>Episode numbers the pack carries, comma separated and ascending ("1,2,3").</summary>
@@ -964,11 +964,11 @@ public class PackEntity
     public string? AbsorbedIds { get; set; }
 
     /// <summary>
-    /// F-M668 (21.11.2026): the container identifier of the source (`PackId`), the members' fingerprint
+    /// ST-19 (21.11.2026): the container identifier of the source (`PackId`), the members' fingerprint
     /// (`Fingerprint`), the rejection (`RefusalReason`/`RefusedAt`/`RefusedSignature`) and the verdict
     /// `UploadedAt` stood here. They moved into the marker matrix (`Kind = pack`, `SourceId` =
     /// container identifier, `ClosedAt` = verdict, `Fingerprint`, `RefusalReason`/`RefusedAt`/
-    /// `RefusalSignature`) and from schema 23 on (F-M672) into the table `upload` respectively
+    /// `RefusalSignature`) and from schema 23 on (ST-19) into the table `upload` respectively
     /// `reference`. This row carries only the MEMBERS — release, episodes, absorbed
     /// individual ids — which are no verdict of a source.
     /// </summary>
@@ -981,10 +981,10 @@ public class PackEntity
 }
 
 /// <summary>
-/// F-M668: ONE pack as the readers see it — the members from the <c>packs</c> row and the verdict
+/// ST-19: ONE pack as the readers see it — the members from the <c>packs</c> row and the verdict
 /// from the marker matrix.
 /// <para>
-/// WHY A TYPE OF ITS OWN: since F-M668 the verdict stands only in <c>source_matrix</c>, the members
+/// WHY A TYPE OF ITS OWN: since ST-19 the verdict stands only in <c>source_matrix</c>, the members
 /// (release, episodes, absorbed identifiers) continue in <c>packs</c>. Whoever asks "is this container up?" or
 /// "why was it rejected?" needs both — and as ONE answer, not as two queries
 /// against two places. The type also makes visible that its verdict fields are NOT writable:
@@ -1008,7 +1008,7 @@ public sealed class PackView
     /// <summary>Language of the container.</summary>
     public string Language { get; set; } = string.Empty;
 
-    /// <summary>HI variant of the container (three-valued, F-M285).</summary>
+    /// <summary>HI variant of the container (three-valued, ST-06).</summary>
     public bool? HearingImpaired { get; set; }
 
     /// <summary>Release that the container carries.</summary>
@@ -1020,22 +1020,22 @@ public sealed class PackView
     /// <summary>The individual identifiers that have been absorbed into this container.</summary>
     public string? AbsorbedIds { get; set; }
 
-    /// <summary>F-M390/F-M668: the identifier of the container AT THE SOURCE (matrix <c>SourceId</c>); null while none is known.</summary>
+    /// <summary>ST-22/ST-19: the identifier of the container AT THE SOURCE (matrix <c>SourceId</c>); null while none is known.</summary>
     public string? PackId { get; set; }
 
-    /// <summary>F-M466/F-M668: fingerprint of the members (matrix <c>Fingerprint</c>) — "is this the same container?".</summary>
+    /// <summary>DL-12/ST-19: fingerprint of the members (matrix <c>Fingerprint</c>) — "is this the same container?".</summary>
     public string? Fingerprint { get; set; }
 
-    /// <summary>F-M644/F-M668: the reason why the source rejected the container; null while nothing was rejected.</summary>
+    /// <summary>SR-06/ST-19: the reason why the source rejected the container; null while nothing was rejected.</summary>
     public string? RefusalReason { get; set; }
 
-    /// <summary>F-M644/F-M668: when it was rejected (UTC).</summary>
+    /// <summary>SR-06/ST-19: when it was rejected (UTC).</summary>
     public DateTime? RefusedAt { get; set; }
 
-    /// <summary>F-M650/F-M668: the season signature the rejection rests on.</summary>
+    /// <summary>SR-06/ST-19: the season signature the rejection rests on.</summary>
     public string? RefusedSignature { get; set; }
 
-    /// <summary>F-M644/F-M668: when the container really went through (matrix <c>ClosedAt</c>); null on rejection.</summary>
+    /// <summary>SR-06/ST-19: when the container really went through (matrix <c>ClosedAt</c>); null on rejection.</summary>
     public DateTime? UploadedAt { get; set; }
 
     /// <summary>True when a matrix row exists for this container at all (verdict or refusal).</summary>
@@ -1043,7 +1043,7 @@ public sealed class PackView
 }
 
 /// <summary>
-/// F-M672 (operator concept §5, 22.11.2026): THE VERDICT OF A SOURCE ABOUT A SUBJECT — table
+/// ST-19 (operator concept §5, 22.11.2026): THE VERDICT OF A SOURCE ABOUT A SUBJECT — table
 /// <c>upload</c>.
 /// <para>
 /// WHAT A ROW MEANS: "this source decided thus about this subject". The subject is
@@ -1081,15 +1081,15 @@ public class UploadEntity
     public string? RefusedReason { get; set; }
 
     /// <summary>
-    /// F-M650: the signature a REFUSAL rests on (for a pack the season signature). It is the
+    /// SR-06: the signature a REFUSAL rests on (for a pack the season signature). It is the
     /// reason why a rejected pair does not have to be collected anew on every run: if it is the same
     /// on the next run, the verdict is already settled.
     /// </summary>
     public string? RefusalSignature { get; set; }
 
     /// <summary>
-    /// Content signature this verdict belongs to — for a file the track signature (F-M562), for a pack
-    /// the members' hash (F-M466). It stands on the VERDICT, not on the subject: a file can be closed for one
+    /// Content signature this verdict belongs to — for a file the track signature (UP-36), for a pack
+    /// the members' hash (DL-12). It stands on the VERDICT, not on the subject: a file can be closed for one
     /// source and open for another, and every closure applies to a different
     /// content state.
     /// </summary>
@@ -1106,7 +1106,7 @@ public class UploadEntity
 }
 
 /// <summary>
-/// F-M672: THE EVIDENCE OF A SOURCE ABOUT A SUBJECT — table <c>reference</c>. The only place where
+/// ST-19: THE EVIDENCE OF A SOURCE ABOUT A SUBJECT — table <c>reference</c>. The only place where
 /// a FOREIGN identifier may stand (exception: <see cref="BadAppleEntity"/>, see there).
 /// <para>
 /// WHY SEPARATE FROM THE VERDICT: "the source accepted" and "the content came from entry 3758706"
@@ -1152,7 +1152,7 @@ public class ReferenceEntity
 }
 
 /// <summary>
-/// F-M672: ONE BAD DOWNLOAD — table <c>badapple</c>. The only place where a foreign
+/// ST-19: ONE BAD DOWNLOAD — table <c>badapple</c>. The only place where a foreign
 /// identifier may stand BESIDE the evidence.
 /// <para>
 /// WHY THE FOREIGN ID IS EXPLICITLY ALLOWED HERE: the report to the source names exactly this
@@ -1160,7 +1160,7 @@ public class ReferenceEntity
 /// That is why this row carries <see cref="SourceId"/> — and only this table, only for this purpose.
 /// </para>
 /// <para>
-/// F-M200/F-M450: the store is at the same time the download side's memory — a candidate that
+/// ST-12/DL-16: the store is at the same time the download side's memory — a candidate that
 /// was fetched once and discarded is not fetched twice. <see cref="Kind"/> keeps the old
 /// distinction: <c>qa</c> excludes the candidate, <c>empty</c> only notes that the package
 /// delivered nothing (a one-off failure must not burn a candidate forever).
@@ -1184,7 +1184,7 @@ public class BadAppleEntity
     public string SourceId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M679: the name of the subtitle WITHIN the foreign entry — empty for a single download.
+    /// ST-36: the name of the subtitle WITHIN the foreign entry — empty for a single download.
     /// <para>
     /// Operator decision 22.11.2026, word for word: "Keep it for subs, individually and in the pack". A bad
     /// download is an INDIVIDUAL subtitle, whether it came alone or in a season pack: this
@@ -1208,23 +1208,23 @@ public class BadAppleEntity
     /// <summary>The finding as it would go to the source ("downloads with 0 bytes", "no usable cues").</summary>
     public string Finding { get; set; } = string.Empty;
 
-    /// <summary>F-M450: the subtitle's report id at the source, when the search named one.</summary>
+    /// <summary>DL-16: the subtitle's report id at the source, when the search named one.</summary>
     public string NId { get; set; } = string.Empty;
 
-    /// <summary>F-M450: the release name as the source keeps it — the report names the package with both.</summary>
+    /// <summary>DL-16: the release name as the source keeps it — the report names the package with both.</summary>
     public string ReleaseName { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M929 (Betreiber-Befund 07.12.2026: „2 you can see the episode impacted. 1 not so much"):
+    /// UP-51 (Betreiber-Befund 07.12.2026: „2 you can see the episode impacted. 1 not so much"):
     /// the media file against which the finding was measured — full name, unabridged. Without it,
     /// a report about a season pack names only the pack name, and the recipient has to look for the episode.
     /// </summary>
     public string MediaFile { get; set; } = string.Empty;
 
-    /// <summary>F-M450: <c>qa</c> or <c>empty</c> — the two kinds of consumption (see class description).</summary>
+    /// <summary>DL-16: <c>qa</c> or <c>empty</c> — the two kinds of consumption (see class description).</summary>
     public string Kind { get; set; } = "qa";
 
-    /// <summary>F-M450: when the report was accepted by the source; null = (not yet) reported.</summary>
+    /// <summary>DL-16: when the report was accepted by the source; null = (not yet) reported.</summary>
     public DateTime? ReportedAt { get; set; }
 
     /// <summary>The report state as a word — <c>open</c> or <c>reported</c>.</summary>
@@ -1235,14 +1235,14 @@ public class BadAppleEntity
 
     /// <summary>
     /// The composite key of the row (subject, source, foreign identifier, member) — only for the
-    /// store. F-M679: the member belongs to it, otherwise a bad subtitle from one
+    /// store. ST-36: the member belongs to it, otherwise a bad subtitle from one
     /// pack would overwrite the next one of the same entry.
     /// </summary>
     public string Key => SubjectId + "|" + Source + "|" + SourceId + "|" + Member;
 }
 
 /// <summary>
-/// F-M677 (operator correction 22.11.2026): THE MEMBERSHIP OF A PACK — table <c>pack_track</c>.
+/// ST-19 (operator correction 22.11.2026): THE MEMBERSHIP OF A PACK — table <c>pack_track</c>.
 /// <para>
 /// The operator says: "The pack is its own id <c>[xxxx]</c> and owns an array of its tracks."
 /// An array in a row would be a text field nobody can query; as a mapping table it is
@@ -1258,11 +1258,11 @@ public class BadAppleEntity
 /// </summary>
 public class PackTrackEntity
 {
-    /// <summary>F-M676: the identifier of the container — <c>[xxxx]</c>.</summary>
+    /// <summary>ST-20: the identifier of the container — <c>[xxxx]</c>.</summary>
     public string PackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M676: the identifier of the embedded track — <c>#yyyyy#zzz</c>. A sidecar is never a member
+    /// ST-20: the identifier of the embedded track — <c>#yyyyy#zzz</c>. A sidecar is never a member
     /// (no packs are built from sidecars).
     /// </summary>
     public string TrackId { get; set; } = string.Empty;

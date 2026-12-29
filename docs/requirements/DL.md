@@ -301,3 +301,15 @@ Refetch runs on a manual, daily, weekly or monthly interval governed by the per-
 - A missed anchor is taken up by the next regular fire; the marker counts the claim, not the outcome, and missed slots do not stack.
 - A run that saved subtitles enqueues a Jellyfin library scan in "search for new and updated files" mode (`MetadataRefreshMode` and `ImageRefreshMode` = `Default`); the notification is enqueued, not awaited.
 - The hand-over to Jellyfin is not toggleable.
+
+## DL-29 — Missing external subtitle download pipeline
+
+The download pipeline searches each queued item for missing external subtitles against the configured target-language list. It downloads the best candidate through the shared API client, registers the result in the registry, and writes the subtitle as an external sidecar next to the media file. The pipeline has its own scheduled task, its own switch and its own status block.
+
+**Why** — The missing-subtitle search and download is a distinct pipeline with its own controls and reporting.
+
+## DL-30 — Shared loose subtitle file-name reader
+
+One shared reader resolves loose subtitle file names to a language and a hearing-impaired flag. The uploader, the pipeline's missing-language check and the database refresh all call it. The only hearing-impaired marker is `sdh`; `.part` is never a subtitle; a marker is consumed by itself and the language token is read from the position before it. Recognized shapes are `<base>.srt` (no language, detected before upload), `<base>.<lang>.srt`, `<base>.<lang>.sdh.srt`, and the numbered slots `<base>.<lang>.<n>.srt` the downloader writes.
+
+**Why** — A single name parser prevents duplicated rules and inconsistent interpretation.

@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M963: ONE store for all responses of the foreign interfaces — TMDb, SubDL, OpenSubtitles
+/// TM-20: ONE store for all responses of the foreign interfaces — TMDb, SubDL, OpenSubtitles
 /// and subsource.net. It replaces the former TMDb store and the run-bound memory of the
 /// source: one file, one table, one deadline PER ROW.
 /// <para>
@@ -131,7 +131,7 @@ public static class ApiSearchCache
 
             if (string.IsNullOrWhiteSpace(dataFolder))
             {
-                Log("off — no data folder, nothing is stored or read (F-M963)");
+                Log("off — no data folder, nothing is stored or read (TM-20)");
                 return;
             }
 
@@ -149,7 +149,7 @@ public static class ApiSearchCache
                     + "Written TEXT NOT NULL DEFAULT '', TtlSeconds INTEGER NOT NULL DEFAULT 0, "
                     + "PRIMARY KEY (Scope, Key));");
                 Exec("CREATE INDEX IF NOT EXISTS answer_written ON answer (Written);");
-                Log("configured — file {File}, ceiling {Mb} MB, TTL per row (F-M963)",
+                Log("configured — file {File}, ceiling {Mb} MB, TTL per row (TM-20)",
                     FileName, CeilingBytes / (1024L * 1024L));
                 TrimLocked("start");
                 _heldBytes = TotalBytesLocked();
@@ -158,7 +158,7 @@ public static class ApiSearchCache
             {
                 _db = null;
                 _path = null;
-                _log?.LogWarning("{Prefix}could not open the cache file: {Type}: {Msg} — the plugin asks directly (F-M963)",
+                _log?.LogWarning("{Prefix}could not open the cache file: {Type}: {Msg} — the plugin asks directly (TM-20)",
                     LogPrefix, ex.GetType().Name, ex.Message);
             }
         }
@@ -287,7 +287,7 @@ public static class ApiSearchCache
                 Count(scope, hit: null);
                 Trace("stored {Scope} {Key} — {Bytes} B, {Ttl:0} min", scope, Short(key), bytes, ttl.TotalMinutes);
 
-                // F-M963: the cap takes effect on write, not only on the next refresh. And
+                // TM-20: the cap takes effect on write, not only on the next refresh. And
                 // every 500 writes, expired entries are swept so that the deadline does not only
                 // act on read.
                 if (_heldBytes > CeilingBytes)
@@ -411,7 +411,7 @@ public static class ApiSearchCache
             long after = SafeLength(_path, includeJournal: true);
             if (before != after)
             {
-                Log("compacted — {Before} MB -> {After} MB (F-M963)", before / (1024L * 1024L), after / (1024L * 1024L));
+                Log("compacted — {Before} MB -> {After} MB (TM-20)", before / (1024L * 1024L), after / (1024L * 1024L));
             }
 
             return (before, after);
@@ -434,13 +434,13 @@ public static class ApiSearchCache
                 Exec("DELETE FROM answer;");
                 Exec("VACUUM;");
 
-                // F-M993: after the rework the new content sits in the WAL file, and that keeps its
+                // SR-34: after the rework the new content sits in the WAL file, and that keeps its
                 // size — measured on 12.12.2026: 1,392 rows deleted, the diagnostics still reported
                 // 5,058,304 B (`includeJournal: true`). The table was empty, the space on
                 // disk was not. checkpoint(TRUNCATE) cuts the WAL back to 0.
                 Exec("PRAGMA wal_checkpoint(TRUNCATE);");
                 _heldBytes = 0;
-                Log("cleared — every answer removed (F-M963)");
+                Log("cleared — every answer removed (TM-20)");
             }
             catch (Exception ex)
             {
@@ -504,7 +504,7 @@ public static class ApiSearchCache
 
 
     /// <summary>
-    /// F-M965: the summary row of a run — hits, misses and writes per area. It
+    /// TM-21: the summary row of a run — hits, misses and writes per area. It
     /// resets the counters so that the next run gets its own row.
     /// </summary>
     /// <param name="logger">Target logger.</param>
@@ -515,7 +515,7 @@ public static class ApiSearchCache
             return;
         }
 
-        // F-M1163: the standing of the store, by area — as a Debug line, so the question "how big
+        // SR-37: the standing of the store, by area — as a Debug line, so the question "how big
         // is the cache, and what sits in it" is answered by every run without a special run.
         LogHeldByScope(logger);
 
@@ -537,15 +537,15 @@ public static class ApiSearchCache
 
         var stand = Stats();
         logger.LogInformation(
-            LogPrefix + "run — hit/miss/write per scope: {Scopes}; held {Rows} row(s), {Mb} MB (F-M965)",
+            LogPrefix + "run — hit/miss/write per scope: {Scopes}; held {Rows} row(s), {Mb} MB (TM-21)",
             text,
             stand.FactRows + stand.BodyRows,
             stand.FileBytes / (1024L * 1024L));
     }
 
     /// <summary>
-    /// F-M1163: rows and bytes per area, largest first, at Debug. Answers "how big is the cache and
-    /// what does it hold" at every run — the page shelf (F-M1162) is the newest occupant, so its
+    /// SR-37: rows and bytes per area, largest first, at Debug. Answers "how big is the cache and
+    /// what does it hold" at every run — the page shelf (SR-34) is the newest occupant, so its
     /// share has to be visible without a hand-built query.
     /// </summary>
     /// <param name="logger">Target logger.</param>
@@ -559,7 +559,7 @@ public static class ApiSearchCache
         var stand = Stats();
         if (stand.ByScope.Count == 0)
         {
-            LogUtil.Detail(logger, LogPrefix + "held by scope: nothing stored (F-M1163)");
+            LogUtil.Detail(logger, LogPrefix + "held by scope: nothing stored (SR-37)");
             return;
         }
 
@@ -583,7 +583,7 @@ public static class ApiSearchCache
 
         LogUtil.Detail(
             logger,
-            LogPrefix + "held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)",
+            LogPrefix + "held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (SR-37)",
             text,
             stand.FactRows + stand.BodyRows,
             (stand.FactBytes + stand.BodyBytes) / 1024,
@@ -607,7 +607,7 @@ public static class ApiSearchCache
     private static string Short(string key)
         => key.Length <= 96 ? key : key[..93] + "...";
 
-    /// <summary>Writes a per-call line, but only when the plugin runs at Debug (F-M965).</summary>
+    /// <summary>Writes a per-call line, but only when the plugin runs at Debug (TM-21).</summary>
     private static void Trace(string template, params object[] args)
     {
         if (_log is null || _mode != LogLevelMode.Debug)
@@ -691,7 +691,7 @@ public static class ApiSearchCache
             _heldBytes = total;
             if (removed > 0)
             {
-                Log("trim ({Reason}) — {Count} row(s) removed, {Total} MB held (F-M963)",
+                Log("trim ({Reason}) — {Count} row(s) removed, {Total} MB held (TM-20)",
                     reason, removed, total / (1024L * 1024L));
             }
         }

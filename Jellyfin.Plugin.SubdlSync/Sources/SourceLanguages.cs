@@ -13,7 +13,7 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M735: the language report per source, assembled in ONE place — here every source yields its
+/// SR-15: the language report per source, assembled in ONE place — here every source yields its
 /// table and its two conversions. Whoever needs them (engine, flow, settings view) asks
 /// via the source's key and names no client and no engine namespace.
 /// </summary>
@@ -47,7 +47,7 @@ public static class SourceLanguages
             Yts.YtsLanguages.ToSite, Yts.YtsLanguages.FromSite,
             Yts.YtsLanguages.Supported),
 
-        // F-M1126: addic7ed.com carries its languages as NUMBERS; the table answers with the id and reads
+        // SR-29: addic7ed.com carries its languages as NUMBERS; the table answers with the id and reads
         // both the printed name and the id back.
         Addic7ed.Addic7edEngine.SourceKey => new SourceLanguageVoice(
             Addic7ed.Addic7edLanguages.ToSite, Addic7ed.Addic7edLanguages.FromSite,
@@ -56,7 +56,7 @@ public static class SourceLanguages
     };
 
     /// <summary>
-    /// F-M735: does this source carry this language? An unknown key counts as "carries it" — the
+    /// SR-15: does this source carry this language? An unknown key counts as "carries it" — the
     /// question must never close a broadcast that was open before.
     /// </summary>
     /// <param name="key">The source's key.</param>

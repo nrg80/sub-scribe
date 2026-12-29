@@ -13,7 +13,7 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M43 stage 2: how far a subtitle's cue span may sit from the item runtime.
+/// DL-03 stage 2: how far a subtitle's cue span may sit from the item runtime.
 /// <para>
 /// The window is a SHARE of the runtime with a FIXED floor under it: twelve percent of a long film is
 /// a wider window than twelve percent of a short episode, and the floor keeps a short item from being
@@ -28,13 +28,13 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// </summary>
 public static class RuntimeWindow
 {
-    /// <summary>Share of the item runtime that the window grows by (F-M43), in percent.</summary>
+    /// <summary>Share of the item runtime that the window grows by (DL-03), in percent.</summary>
     public const int DefaultSharePercent = 12;
 
-    /// <summary>Default floor for a feature film in seconds: 7 minutes (F-M43).</summary>
+    /// <summary>Default floor for a feature film in seconds: 7 minutes (DL-03).</summary>
     public const int FilmFloorSeconds = 420;
 
-    /// <summary>Default floor for an episode in seconds: 4 minutes (F-M43).</summary>
+    /// <summary>Default floor for an episode in seconds: 4 minutes (DL-03).</summary>
     public const int EpisodeFloorSeconds = 240;
 
     /// <summary>

@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M296 test driver: the two halves of the auto-sync that do NOT need a media
+// DL-18 test driver: the two halves of the auto-sync that do NOT need a media
 // file or an audio decode — the audio-track choice and the constant shift.
 //
 // WHY THESE TWO ARE TESTED WITHOUT AUDIO
@@ -35,7 +35,7 @@
 //                       match the sidecar glob (baseName + "*.srt"), while the
 //                       swapped order would. Asserted against the real pattern,
 //                       because the swapped form silently invents a language.
-//   6. The archive    — "<...>.srt.unsynced.zip" (F-M306) must be the ONLY
+//   6. The archive    — "<...>.srt.unsynced.zip" (DL-20) must be the ONLY
 //                       artefact written, hold exactly ONE entry named after the
 //                       file it preserves, and carry the unmodified bytes — read
 //                       back as a real archive, not as a blob, so a re-encode or a
@@ -66,7 +66,7 @@ public static class AutoSyncRun
             return RealAutoSync.RunAsync(args).GetAwaiter().GetResult();
         }
 
-        Console.WriteLine("=== F-M296 auto-sync — track choice and constant shift ===");
+        Console.WriteLine("=== DL-18 auto-sync — track choice and constant shift ===");
         Console.WriteLine();
         int failures = 0;
 
@@ -91,12 +91,12 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// Case 12 — F-M596: ein abgebrochener Lauf beendet ffmpeg WIRKLICH.
+    /// Case 12 — UP-03: ein abgebrochener Lauf beendet ffmpeg WIRKLICH.
     /// <para>
     /// Operator-Zusage 18.11.2026 („Lauf starten, STOPP, `ps` muss leer sein"). Vorher brach nur das
     /// Warten ab (`WaitForExitAsync(ct)`), der Prozess lief weiter und schrieb in ein Verzeichnis, das
     /// der finally-Block bereits geloescht hatte. Beim regulaeren Lauf unsichtbar; mit dem vorgezogenen
-    /// Lauf (F-M596) waere es ein Waisenprozess, der die naechste Extraktion ueberholt.
+    /// Lauf (UP-03) waere es ein Waisenprozess, der die naechste Extraktion ueberholt.
     /// </para>
     /// <para>
     /// Geprueft wird am ECHTEN Prozess, nicht am Quelltext: Extraktion starten, warten bis ein
@@ -109,7 +109,7 @@ public static class AutoSyncRun
     private static int CancelledExtractionStopsFfmpeg()
     {
         int f = 0;
-        Console.WriteLine("[12] a cancelled extraction stops ffmpeg (F-M596)");
+        Console.WriteLine("[12] a cancelled extraction stops ffmpeg (UP-03)");
 
         string? ffmpeg = new[] { "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg" }
             .FirstOrDefault(System.IO.File.Exists);
@@ -255,7 +255,7 @@ public static class AutoSyncRun
         return f;
     }
 
-    /// <summary>F-M596: laufende ffmpeg-Prozesse dieses Rechners.</summary>
+    /// <summary>UP-03: laufende ffmpeg-Prozesse dieses Rechners.</summary>
     /// <returns>Die Anzahl.</returns>
     private static int FfmpegProzesse()
         => System.Diagnostics.Process.GetProcessesByName("ffmpeg").Length;
@@ -340,7 +340,7 @@ public static class AutoSyncRun
     };
 
     /// <summary>
-    /// Case 8: F-M310 — the time an audio alignment spent comes off the next transfer pause,
+    /// Case 8: LG-11 — the time an audio alignment spent comes off the next transfer pause,
     /// with a floor at zero. Arithmetic, but the arithmetic is the whole feature: the claim is
     /// that a measured alignment is given back and that nothing is banked, and both halves are
     /// wrong in ways a log line would not show (a credit taken twice shrinks two pauses for one
@@ -351,7 +351,7 @@ public static class AutoSyncRun
     private static int FitTimeCredit()
     {
         int f = 0;
-        Console.WriteLine("[8] the alignment time comes off the transfer pause (F-M310)");
+        Console.WriteLine("[8] the alignment time comes off the transfer pause (LG-11)");
 
         // Rate 400 -> base pause 9 s, jittered +-30 % (6.3-11.7 s). A zero credit must return
         // the untouched jittered pause, so the assertion is a range, not a number.
@@ -432,7 +432,7 @@ public static class AutoSyncRun
         if (System.IO.File.Exists(pipe))
         {
             string src = System.IO.File.ReadAllText(pipe);
-            // F-M594 (18.11.2026): the crediting pause is GONE from the pipeline — the rhythm is a
+            // RS-02 (18.11.2026): the crediting pause is GONE from the pipeline — the rhythm is a
             // slot BEFORE the fetch, measured from the end of the last real transfer, so the
             // alignment time sits inside the pause by construction and needs no credit. The
             // assertion follows: no crediting pause in the pipeline, and the slot instead.
@@ -448,7 +448,7 @@ public static class AutoSyncRun
                 measured, $"{src.Split("SyncMeasuredAsync(").Length - 1} occurrence(s), expected 3");
             f += measured ? 0 : 1;
 
-            // F-M323 (operator order 08.10.2026): the RAW call lives in the WORKER now, not in the
+            // DL-22 (operator order 08.10.2026): the RAW call lives in the WORKER now, not in the
             // pipeline. The assertion follows it — and gets stronger on the way: the pipeline must
             // contain NO raw call at all (a second fit path there would bypass the worker), and the
             // worker must contain exactly one.
@@ -486,7 +486,7 @@ public static class AutoSyncRun
                 f += 1;
             }
 
-            // F-M323 (operator order 08.10.2026): the CONTRACT. The worker is handed the subtitle
+            // DL-22 (operator order 08.10.2026): the CONTRACT. The worker is handed the subtitle
             // and hands back a status and its output — the operator's own words. Asserted on the
             // worker's public surface, because the contract is what the download may rely on: a
             // worker that returns only a bool, or that writes files itself, breaks the cut between
@@ -537,7 +537,7 @@ public static class AutoSyncRun
             // The helper must BOOK the measured time, and book it with the limiter (not with a
             // local variable that nothing reads). A helper that receives the time but never credits
             // it leaves the feature with no effect at all — the shape this check exists for,
-            // because every other assertion here still passes in that state. F-M323: the value now
+            // because every other assertion here still passes in that state. DL-22: the value now
             // arrives on the outcome, so the booking reads `outcome.ElapsedMs`.
             bool books = src.Contains("_limiter.AddFitMs(outcome.ElapsedMs);");
             Check("the helper credits the measured time to the limiter",
@@ -559,7 +559,7 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// F-M307 (order 18.10.2026): the deploy rule's refusal must name WHICH condition refused it and
+    /// DL-18 (order 18.10.2026): the deploy rule's refusal must name WHICH condition refused it and
     /// carry the numbers behind the decision.
     /// <para>
     /// Why this matters: the old text was built from the values the revert had already zeroed, so
@@ -569,7 +569,7 @@ public static class AutoSyncRun
     /// </para>
     /// <para>
     /// Driven on the REAL builder with synthetic fits, one per cause, so each shape is pinned; the
-    /// prefix is pinned separately because <see cref="RefusalMeansAlreadyGood"/> and the F-M321 routing
+    /// prefix is pinned separately because <see cref="RefusalMeansAlreadyGood"/> and the DL-21 routing
     /// key on exactly that string.
     /// </para>
     /// </summary>
@@ -642,7 +642,7 @@ public static class AutoSyncRun
         Check("\"below floor\" names the floor it missed (0.7 s, not 1.0)", floorOk, floor);
         f += floorOk ? 0 : 1;
 
-        // The prefix is the contract: F-M321 routing and the hunt both key on it, whatever the detail says.
+        // The prefix is the contract: DL-21 routing and the hunt both key on it, whatever the detail says.
         // The decision table itself, as a pure function — the dry run over the real library found the
         // first version of it classifying a clearly-worse correction (t = -3.74, score dropping) as
         // "statistically not proven", which would have pulled a fresh download for a file that is fine.
@@ -917,7 +917,7 @@ public static class AutoSyncRun
             $"bom {rb3}, crlf {rc3} (preamble {u16[0]:X2} {u16[1]:X2})");
         f += rb3 && rc3 ? 0 : 1;
 
-        // ---- F-M296 (operator order, 07.10.2026): what this plugin WRITES is canonical.
+        // ---- DL-18 (operator order, 07.10.2026): what this plugin WRITES is canonical.
         // The corrected file used to be re-encoded to the fetched payload's byte style, and
         // the stored hash was taken over the normalized text — the two agreed only because
         // NormalizeSrt strips exactly what the style puts back. That is a coincidence, not an
@@ -961,12 +961,12 @@ public static class AutoSyncRun
 
     /// <summary>
     /// Case 5: the kept original IS a subtitle now — a loose sidecar in the reserved block, which
-    /// Jellyfin lists as its own selectable track. F-M315 replaced the archive with it.
+    /// Jellyfin lists as its own selectable track. DL-20 replaced the archive with it.
     /// </summary>
     private static int UnsyncSuffix()
     {
         int f = 0;
-        Console.WriteLine("[5] the kept original is a selectable sidecar (F-M315)");
+        Console.WriteLine("[5] the kept original is a selectable sidecar (DL-20)");
 
         const string baseName = "Person Of Interest S02e06 The High Road";
         string media = $"/media/{baseName}.mkv";
@@ -1036,9 +1036,9 @@ public static class AutoSyncRun
         Check("the reserved block is exactly 51–99", block, "51..99");
         f += block ? 0 : 1;
 
-        // ── [5b] the slot is two digits, and the slot IS the track order (F-M316) ────────────
+        // ── [5b] the slot is two digits, and the slot IS the track order (DL-20) ────────────
         Console.WriteLine();
-        Console.WriteLine("[5b] the slot is two digits and it orders the track list (F-M316)");
+        Console.WriteLine("[5b] the slot is two digits and it orders the track list (DL-20)");
 
         // The writer: every slot, always a number, always two digits — slot 1 included.
         bool w1 = System.IO.Path.GetFileName(SidecarNaming.Build(media, "ENG", false, 1))
@@ -1067,10 +1067,10 @@ public static class AutoSyncRun
         // The OLD form must still parse — the switch needs no migration shim.
         var oldBare = SidecarNaming.Parse($"{baseName}.en", baseName);
         var oldOneDigit = SidecarNaming.Parse($"{baseName}.eng.2", baseName);
-        Check("a pre-F-M316 name without a number still parses",
+        Check("a pre-DL-20 name without a number still parses",
             oldBare != null && oldBare.Value.Lang == "ENG" && !oldBare.Value.HearingImpaired,
             oldBare?.ToString() ?? "null");
-        Check("a pre-F-M316 one-digit slot still parses",
+        Check("a pre-DL-20 one-digit slot still parses",
             oldOneDigit != null && oldOneDigit.Value.Lang == "ENG",
             oldOneDigit?.ToString() ?? "null");
         f += (oldBare != null && oldBare.Value.Lang == "ENG") ? 0 : 1;
@@ -1078,7 +1078,7 @@ public static class AutoSyncRun
 
         // THE POINT of the number: the order Jellyfin lists is the ORDER OF THE NAMES. Asserted on
         // the names, not on the files, because that is what the player sorts. Corrected slots must
-        // come before reserved originals — the ordering F-M315 reserves the block for.
+        // come before reserved originals — the ordering DL-20 reserves the block for.
         var newForm = new List<string>();
         for (int s = 1; s <= SidecarNaming.CorrectedSlotMax; s++)
         {
@@ -1098,7 +1098,7 @@ public static class AutoSyncRun
             $"last corrected at {lastCorrected}, first original at {firstOriginal}");
         f += correctFirst ? 0 : 1;
 
-        // And the negative control: the PRE-F-M316 forms must FAIL that same sort, or the case above
+        // And the negative control: the PRE-DL-20 forms must FAIL that same sort, or the case above
         // proves nothing. A bare name sorts last ('s' of ".srt" > '9'), an unpadded slot sorts after
         // ".10" — both are the defect this rule removes.
         var oldForm = new List<string> { $"{baseName}.eng.srt", $"{baseName}.eng.99.srt", $"{baseName}.eng.10.srt", $"{baseName}.eng.2.srt" };
@@ -1118,7 +1118,7 @@ public static class AutoSyncRun
 
     /// <summary>
     /// Case 5f: the QA retry limit bounds the FIT — no other gate gives up and nothing closes a pair
-    /// (F-M320, operator order 08.10.2026).
+    /// (DL-21, operator order 08.10.2026).
     /// <para>
     /// Asserted as an ABSENCE, which is the only way a removed give-up can be asserted at all: a
     /// passing run looks identical whether the give-up is there or not. The three surviving
@@ -1129,7 +1129,7 @@ public static class AutoSyncRun
     private static int QaBudgetIsTheFits()
     {
         int f = 0;
-        Console.WriteLine("[5f] the QA retry limit bounds the fit, not the gates (F-M320)");
+        Console.WriteLine("[5f] the QA retry limit bounds the fit, not the gates (DL-21)");
 
         string pipeline = System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs");
         string tracker = System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Registry/QaFailTracker.cs");
@@ -1161,7 +1161,7 @@ public static class AutoSyncRun
         // pipeline side rather than only from the GUI side. Both halves matter: a re-added give-up with
         // no field to configure it would silently use the default.
         bool noFileRetryCall = !src.Contains("_fileRetries", StringComparison.Ordinal);
-        Check("the file-missing (F-M60) give-up is gone from the pipeline", noFileRetryCall,
+        Check("the file-missing (QA-03) give-up is gone from the pipeline", noFileRetryCall,
             noFileRetryCall ? "no _fileRetries call remains" : "a file-missing give-up is still applied");
         f += noFileRetryCall ? 0 : 1;
 
@@ -1203,7 +1203,7 @@ public static class AutoSyncRun
         f += summaryClean ? 0 : 1;
 
         // 5. THE SURVIVORS — what the removal must NOT have taken.
-        // F-M893: die Verbrannt-Liste wird je Quelle gelesen — der Anker folgt dem neuen Namen.
+        // SR-27: die Verbrannt-Liste wird je Quelle gelesen — der Anker folgt dem neuen Namen.
         bool memoryKept = src.Contains("_qaFails.GetSkippedBySource(", StringComparison.Ordinal);
         Check("the walk still consults the burned-release memory", memoryKept,
             memoryKept ? "GetSkippedCandidates still filters the walk" : "the memory filter was removed too");
@@ -1238,7 +1238,7 @@ public static class AutoSyncRun
 
     /// <summary>
     /// Case 5e: the correction hunt repeats until a fit proves itself, capped at the QA retry limit
-    /// (F-M318, operator order 08.10.2026).
+    /// (DL-21, operator order 08.10.2026).
     /// <para>
     /// The load-bearing distinction is that not every refusal deserves another download: a verdict on
     /// the FILE ("no proven gain") may come out differently for another candidate, while a verdict on
@@ -1250,7 +1250,7 @@ public static class AutoSyncRun
     private static int CorrectionHunt()
     {
         int f = 0;
-        Console.WriteLine("[5e] the correction hunt repeats, capped at the QA retry limit (F-M318)");
+        Console.WriteLine("[5e] the correction hunt repeats, capped at the QA retry limit (DL-21)");
 
         string syncSource = System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Qa/SubtitleSync.cs");
         string pipeline = System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs");
@@ -1312,7 +1312,7 @@ public static class AutoSyncRun
             budgetBeforeFetch ? "checked against refusalsThisRun" : "no budget stop found");
         f += budgetBeforeFetch ? 0 : 1;
 
-        // F-M319 (operator order 08.10.2026): "best subtitles to keep per language" is GONE, so the
+        // DL-21 (operator order 08.10.2026): "best subtitles to keep per language" is GONE, so the
         // walk's stop is no longer a configured count. What remains is the rule the setting's default
         // always expressed — one corrected file per language — and the counter that decides it is
         // still `correctedSaved`: an unprocessed file is a FALLBACK (kept so the repeat costs no
@@ -1385,12 +1385,12 @@ public static class AutoSyncRun
         // branch's own fit cannot satisfy it by accident.
         string[] gates =
         {
-            "F-M43 step 1 — FPS pre-check",
+            "DL-03 step 1 — FPS pre-check",
             "if (bytes == null || bytes.Length < 100)",
             "Gate 2: language verification",
-            "F-M43 Stufe 2 (structure, fixed part)",
+            "DL-03 Stufe 2 (structure, fixed part)",
             "Gate 1: minimum cue count",
-            "F-M43 Stufe 2 (runtime)",
+            "DL-03 Stufe 2 (runtime)",
             "Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(",
         };
 
@@ -1433,7 +1433,7 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// Case 5c: the slot says WHICH KIND the file is (F-M317, operator order 08.10.2026) — an
+    /// Case 5c: the slot says WHICH KIND the file is (DL-20, operator order 08.10.2026) — an
     /// aligned file numbers up from 01, an unprocessed one down from 99, and the two are counted
     /// SEPARATELY.
     /// <para>
@@ -1448,7 +1448,7 @@ public static class AutoSyncRun
     private static int SlotTellsKind()
     {
         int f = 0;
-        Console.WriteLine("[5c] the slot tells the two kinds of file apart (F-M317)");
+        Console.WriteLine("[5c] the slot tells the two kinds of file apart (DL-20)");
 
         const string baseName = "Person Of Interest S02e06 The High Road";
         string media = $"/media/{baseName}.mkv";
@@ -1537,11 +1537,11 @@ public static class AutoSyncRun
         f += controlRed ? 0 : 1;
 
         Console.WriteLine();
-        Console.WriteLine("[5d] a \"no proven gain\" file IS the best version (F-M321)");
+        Console.WriteLine("[5d] a \"no proven gain\" file IS the best version (DL-21)");
         f += AlreadyGoodAsCorrected(src);
 
         Console.WriteLine();
-        Console.WriteLine("[5f] the refusal NAMES its cause and carries the numbers (F-M307, order 18.10.2026)");
+        Console.WriteLine("[5f] the refusal NAMES its cause and carries the numbers (DL-18, order 18.10.2026)");
         f += NoGainReasonNames();
 
         Console.WriteLine();
@@ -1549,10 +1549,10 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// F-M321 (operator order 08.10.2026): "no proven gain" is the deploy rule DECLINING to move the
+    /// DL-21 (operator order 08.10.2026): "no proven gain" is the deploy rule DECLINING to move the
     /// file, so the file as downloaded is the best version of its language. It is treated like a
     /// correction — corrected range, own counter, walk ends — while every OTHER refusal keeps the
-    /// reserved range and the F-M318 hunt.
+    /// reserved range and the DL-21 hunt.
     /// <para>
     /// Asserted on the REAL predicate (not a copy of it) plus the pipeline's use of it: the split
     /// between "the file is fine" and "the file is wrong" is the whole rule, and a substring test on
@@ -1642,14 +1642,14 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// Case 6: the kept original is LOCKED against upload (F-M315) — a normal sidecar whose content
-    /// carries a terminal registry row. The archive (F-M306) is gone; the properties it guaranteed
+    /// Case 6: the kept original is LOCKED against upload (DL-20) — a normal sidecar whose content
+    /// carries a terminal registry row. The archive (DL-20) is gone; the properties it guaranteed
     /// (never uploaded, never counted as coverage, name the reader recognizes) are asserted instead.
     /// </summary>
     private static int UnsyncArchive()
     {
         int f = 0;
-        Console.WriteLine("[6] the kept original is locked against upload (F-M315)");
+        Console.WriteLine("[6] the kept original is locked against upload (DL-20)");
 
         const string baseName = "Person Of Interest S02e06 The High Road";
         string corrected = $"/media/{baseName}.en.srt";
@@ -1664,7 +1664,7 @@ public static class AutoSyncRun
             bool noArchiveWrite = !System.Text.RegularExpressions.Regex.IsMatch(
                 src, @"AtomicWriteAsync\s*\(\s*\n?\s*(hi)?[Uu]nsyncZip\b");
             Check("the pipeline writes NO archive any more", noArchiveWrite,
-                noArchiveWrite ? "no AtomicWriteAsync(unsyncZip/…)" : "FOUND a zip write — F-M306 is back");
+                noArchiveWrite ? "no AtomicWriteAsync(unsyncZip/…)" : "FOUND a zip write — DL-20 is back");
             f += noArchiveWrite ? 0 : 1;
 
             // The original IS written, through the reserved-slot planner. Both tracks, one helper.
@@ -1705,9 +1705,9 @@ public static class AutoSyncRun
                 $"EncodeCanonical(unsync…) {canonicalOriginal}/2");
             f += canonicalOriginal == 2 ? 0 : 1;
 
-            // The dry run must still guard the new write (F-M287). Asserted on the SHAPE, not on one
+            // The dry run must still guard the new write (UP-31). Asserted on the SHAPE, not on one
             // variable name: the guard moved from `unsyncPayload != null` to `reservedBytes != null`
-            // when F-M321 added the already-good case, and a test that pins the name would go red for
+            // when DL-21 added the already-good case, and a test that pins the name would go red for
             // a rewrite that keeps the protection intact. What must hold is that the reserved write is
             // guarded by the dry-run flag at all.
             int dryRunGuards = System.Text.RegularExpressions.Regex.Matches(
@@ -1730,13 +1730,13 @@ public static class AutoSyncRun
             f += knownCountsDownloaded ? 0 : 1;
         }
 
-        // F-M296's canonical rule is unchanged by this work.
+        // DL-18's canonical rule is unchanged by this work.
         if (System.IO.File.Exists(pipeline))
         {
             string src = System.IO.File.ReadAllText(pipeline);
             int canonical = System.Text.RegularExpressions.Regex.Matches(
                 src, @"[Ww]riteBytes\s*=\s*ContentHashRegistry\.EncodeCanonical\(").Count;
-            // F-M882: die Bannerbereinigung im Speicherweg ist entfallen — sie schrieb ihre Bytes
+            // SR-25: die Bannerbereinigung im Speicherweg ist entfallen — sie schrieb ihre Bytes
             // kanonisch, und diese dritte Stelle gibt es nicht mehr. Übrig sind die zwei Korrekturen
             // der Tracks, die weiterhin kanonisch schreiben müssen.
             Check("all corrected-file writes still go out canonical (two corrections)", canonical == 2,

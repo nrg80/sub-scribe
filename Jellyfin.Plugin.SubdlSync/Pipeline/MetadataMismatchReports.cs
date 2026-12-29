@@ -14,7 +14,7 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M531: the report about a metadata format mismatch — the attribute, the subtitle, nothing else.
+/// QA-15: the report about a metadata format mismatch — the attribute, the subtitle, nothing else.
 /// <para>
 /// Operator wording (17.11.2026): "Only what is wrong: Metadata format mismatch. The affected
 /// attribute and affected sub. Automated report by…. No telling stories." So the text is a
@@ -61,7 +61,7 @@ public static class MetadataMismatchReports
     }
 
     /// <summary>
-    /// F-M533: the same text for a finding that names a SITE rather than a subtitle — an episode page
+    /// QA-15: the same text for a finding that names a SITE rather than a subtitle — an episode page
     /// whose season/episode label the site's own form would refuse.
     /// </summary>
     /// <param name="finding">The wrong field.</param>

@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M1142 (operator order 23.12.2026: "Laesst sich das cachen?"): the NUMBER under which a series
+/// SR-37 (operator order 23.12.2026: "Laesst sich das cachen?"): the NUMBER under which a series
 /// is listed at a site that knows no identifiers — remembered once per series instead of asked once
 /// per episode.
 /// <para>
@@ -121,7 +121,7 @@ public static class SiteNumberCache
     }
 
     /// <summary>
-    /// F-M1146 (Betreiber 23.12.2026: "Ja"): tells a fresh "asked and found nothing" apart from "never
+    /// SR-38 (Betreiber 23.12.2026: "Ja"): tells a fresh "asked and found nothing" apart from "never
     /// asked". Without it, an empty value is thrown away by <see cref="TryGetValue"/> and the same
     /// series is asked again on the next episode — the short miss lifetime would never do its work.
     /// </summary>

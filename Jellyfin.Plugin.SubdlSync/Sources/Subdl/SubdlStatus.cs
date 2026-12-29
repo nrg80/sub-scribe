@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M730: SubDL's self-report — two lights (API and login) and the numbers of the
+/// SR-13: SubDL's self-report — two lights (API and login) and the numbers of the
 /// quota. Previously the status page built two clients of its own for this and read key, account and
 /// password from the plugin configuration; now it asks this engine.
 /// </summary>
@@ -81,17 +81,17 @@ public sealed class SubdlStatus : ISourceStatus
                 QuotaRead.Spent => SourceQuotaState.Spent,
                 _ => SourceQuotaState.Unreadable,
             },
-            // F-M811: the plan belongs to the report — the same /me answer that delivers the counters.
+            // SR-22: the plan belongs to the report — the same /me answer that delivers the counters.
             Plan: zahlen?.PlanName,
             Limit: (forDownload ? zahlen?.DownloadsLimit : zahlen?.SearchLimit) ?? 0,
             Remaining: (forDownload ? zahlen?.DownloadsRemaining : zahlen?.SearchRemaining) ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                // F-M894: the deadline comes from the source's answer — a conversion must not kill the run.
+                // SR-28: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null)
         {
             KeepsQuota = true,
-            // F-M1045: the /me answer names its window itself (`"period": "day"` for `search` and
+            // SR-40: the /me answer names its window itself (`"period": "day"` for `search` and
             // `downloads`). Previously the line read "SubDL.com downloads 16 / 50" without a unit, although the
             // unit stood in the same answer (operator finding 15.12.2026: "no hour or day").
             Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod),
@@ -139,7 +139,7 @@ public sealed class SubdlStatus : ISourceStatus
                 "SubDL.com API",
                 gelesen == QuotaRead.Unreadable ? SourceHealth.Bad : SourceHealth.Good,
                 Configured: true,
-                // F-M742: "reachable" — and NO numbers. What the quota consumed stands in
+                // ST-34: "reachable" — and NO numbers. What the quota consumed stands in
                 // the bars above; the light only says whether the address answers. Previously this read
                 // "search 201/2000, downloads 50/50", the same statement a second time.
                 Message: gelesen == QuotaRead.Unreadable
@@ -176,7 +176,7 @@ public sealed class SubdlStatus : ISourceStatus
             {
                 licht = SourceHealth.Bad;
 
-                // F-M742: the light's message is the old, English one and says what to do —
+                // ST-34: the light's message is the old, English one and says what to do —
                 // not the engine's exception message. Three cases the operator
                 // has to tell apart: wrong password, wrong key, too fast.
                 meldung = ex.Message.Contains("credentials wrong", StringComparison.OrdinalIgnoreCase)
@@ -201,7 +201,7 @@ public sealed class SubdlStatus : ISourceStatus
             DownloadLimit: zahlen?.DownloadsLimit ?? 0,
             DownloadRemaining: zahlen?.DownloadsRemaining ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                // F-M894: the deadline comes from the source's answer — a conversion must not kill the run.
+                // SR-28: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null,
             LatencyMs: uhr.ElapsedMilliseconds);

@@ -19,16 +19,16 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// QA gates for the upload pipeline (B2, F-M13–M16). Pure static logic — no I/O,
-/// easily unit-testable. NOTE: the release-aware duplicate match (F-M17a) is no
-/// longer called from the pipeline (F-M184 removed the pre-check); ReleaseMatches
+/// QA gates for the upload pipeline (B2, UP-12–M16). Pure static logic — no I/O,
+/// easily unit-testable. NOTE: the release-aware duplicate match (TM-08) is no
+/// longer called from the pipeline (UP-40 removed the pre-check); ReleaseMatches
 /// is retained for the QA unit tests.
 /// </summary>
 public static class QaGates
 {
     /// <summary>
-    /// Parsed SRT cue statistics — the shared basis for F-M13 (validity),
-    /// F-M14 (sync plausibility) and F-M16 (minimum size/cue count).
+    /// Parsed SRT cue statistics — the shared basis for UP-12 (validity),
+    /// UP-12 (sync plausibility) and UP-12 (minimum size/cue count).
     /// </summary>
     public sealed class SrtStats
     {
@@ -54,14 +54,14 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877 (operator instruction 01.12.2026: "only remove tvst and mst banners. Maybe not
+    /// SR-25 (operator instruction 01.12.2026: "only remove tvst and mst banners. Maybe not
     /// quite such strict criteria"): the banner line of the aggregator pages is recognised by its
     /// host name in the text alone. Number and time line are NOT checked — both
     /// sites write them irregularly anyway (`00:00:0,500 --> 00:00:2,00`, single-digit seconds), so they are
     /// useless as a condition. Measured 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
     /// `www.moviesubtitles.org` — exactly one such line per file, as the last block.
     /// <para>
-    /// F-M882 (operator instruction 02.12.2026: "Please also remove Addicte7ed.com together with the mst and
+    /// SR-25 (operator instruction 02.12.2026: "Please also remove Addicte7ed.com together with the mst and
     /// tvst banners"): addic7ed.com stands as the third host on the list. Measured
     /// 02.12.2026 on 31 stored subtitles from opensubtitles.com: exactly one carried such a
     /// line (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). It is recognised like the
@@ -69,7 +69,7 @@ public static class QaGates
     /// because opensubtitles.com never stood on the list.
     /// </para>
     /// <para>
-    /// F-M934 (operator instruction 08.12.2026: "Then add f2m to the banner list"): f2m.top stands as the
+    /// SR-25 (operator instruction 08.12.2026: "Then add f2m to the banner list"): f2m.top stands as the
     /// fourth host on the list. Measured 08.12.2026 on the test corpus of subf2m.co: 4 of 329 files
     /// carried the line `<font color=#ff0000>[ wWw.F2M.Top ]</font>`, plus individual credits with a
     /// donation link. The host stands as an expression with a dot (`f2m\.top`), because otherwise the dot would be
@@ -80,7 +80,7 @@ public static class QaGates
         { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" };
 
     /// <summary>
-    /// F-M883 (operator instruction 02.12.2026: "Please write the banners externally into a json with
+    /// SR-25 (operator instruction 02.12.2026: "Please write the banners externally into a json with
     /// regexes that are to be removed from subs" and "banner lines editable under expert gui download from the
     /// gui"): the list is a setting, no longer code. Only the
     /// DEFAULT stands here — it applies as long as the setting is empty, and it is what a freshly
@@ -88,11 +88,11 @@ public static class QaGates
     /// </summary>
     public static IReadOnlyList<string> DefaultBannerHosts => SiteBannerHosts;
 
-    /// <summary>F-M883: the default as compiled expressions (once per process).</summary>
+    /// <summary>SR-25: the default as compiled expressions (once per process).</summary>
     private static readonly Regex[] DefaultBannerRegex = CompileBannerPatterns(SiteBannerHosts)!;
 
     /// <summary>
-    /// F-M883: turns a list of patterns into compiled expressions. A pattern without
+    /// SR-25: turns a list of patterns into compiled expressions. A pattern without
     /// regex metacharacters is a substring comparison — that is the case of the three hosts.
     /// An unusable pattern is discarded ON ITS OWN, not the whole list: a typo in
     /// line 3 must not mean that lines 1 and 2 stop matching.
@@ -129,7 +129,7 @@ public static class QaGates
         return liste.ToArray();
     }
 
-    /// <summary>F-M883: the default as expressions.</summary>
+    /// <summary>SR-25: the default as expressions.</summary>
     public static IReadOnlyList<Regex> DefaultBannerPatterns => DefaultBannerRegex;
 
     private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
@@ -137,7 +137,7 @@ public static class QaGates
     private static readonly Regex CueRegex = new(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", RegexOptions.Compiled);
 
     /// <summary>
-    /// F-M13 basis: parses all cues and computes statistics. Returns null only when
+    /// UP-12 basis: parses all cues and computes statistics. Returns null only when
     /// the content contains no cue timing at all.
     /// </summary>
     /// <param name="content">SRT text.</param>
@@ -160,7 +160,7 @@ public static class QaGates
 
             if (lastStart >= 0 && start < lastStart)
             {
-                stats.Monotonic = false; // F-M13: timestamps must grow monotonically
+                stats.Monotonic = false; // UP-12: timestamps must grow monotonically
             }
 
             lastStart = start;
@@ -174,14 +174,14 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877: is this cue text an advertising/banner line? The check runs on the text without markup.
+    /// SR-25: is this cue text an advertising/banner line? The check runs on the text without markup.
     /// </summary>
     /// <param name="text">The text of the cue.</param>
     /// <returns>True when it carries a URL token.</returns>
     public static bool IsBannerCue(string? text) => IsBannerCue(text, DefaultBannerRegex);
 
     /// <summary>
-    /// F-M883: the same question with a pattern list supplied from outside (setting).
+    /// SR-25: the same question with a pattern list supplied from outside (setting).
     /// </summary>
     /// <param name="text">The text of the cue.</param>
     /// <param name="muster">The compiled patterns.</param>
@@ -193,7 +193,7 @@ public static class QaGates
             return false;
         }
 
-        // F-M934: both the cleaned AND the raw text are checked. The banner line of f2m.top stands
+        // SR-25: both the cleaned AND the raw text are checked. The banner line of f2m.top stands
         // entirely in markup (`<font …>[ wWw.F2M.Top ]</font>`); the cleanup takes the `[…]`
         // away with it, after which only whitespace is left — a pattern on the host would NEVER have matched
         // there and would be a dead entry in the list. Measured 08.12.2026 on the real line.
@@ -210,7 +210,7 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877: remove the advertising/banner lines from an SRT and renumber the counters. What
+    /// SR-25: remove the advertising/banner lines from an SRT and renumber the counters. What
     /// is left is the dialogue; the file otherwise stays unchanged.
     /// </summary>
     /// <param name="content">The SRT as text.</param>
@@ -219,7 +219,7 @@ public static class QaGates
         => StripBanners(content, DefaultBannerRegex);
 
     /// <summary>
-    /// F-M883: the same cleanup with a pattern list supplied from outside (setting).
+    /// SR-25: the same cleanup with a pattern list supplied from outside (setting).
     /// </summary>
     /// <param name="content">The SRT as text.</param>
     /// <param name="muster">The compiled patterns.</param>
@@ -297,14 +297,14 @@ public static class QaGates
     /// </summary>
     /// <param name="content">Subtitle text.</param>
     /// <returns>The house form of the detected language (ISO 639-2/T, e.g. "DEU", "ENG"), or null
-    /// when undetectable. F-M802: the library speaks ISO 639-1 and nothing else, so its answer is
+    /// when undetectable. UP-10: the library speaks ISO 639-1 and nothing else, so its answer is
     /// translated at this seam before any consumer compares it.</returns>
-    /// <summary>F-M1085: one detector for the whole process — the model costs around 45 MB.</summary>
+    /// <summary>UP-46: one detector for the whole process — the model costs around 45 MB.</summary>
     private static readonly object DetectorGate = new();
     private static global::LanguageDetection.LanguageDetector? _detector;
 
     /// <summary>
-    /// F-M1086: releases the model at the end of the run. One detector costs around 45 MB; keeping it until the
+    /// UP-46: releases the model at the end of the run. One detector costs around 45 MB; keeping it until the
     /// next restart would be cheaper than one build per check, but still 45 MB
     /// that no run needs. The next run builds it once anew.
     /// </summary>
@@ -341,7 +341,7 @@ public static class QaGates
 
         try
         {
-            // F-M1085: the detector is built ONCE. Before, a new LanguageDetector together with AddAllLanguages()
+            // UP-46: the detector is built ONCE. Before, a new LanguageDetector together with AddAllLanguages()
             // arose here on every call — that loaded the whole CLD2 model each time.
             // Measured on 17.12.2026: 44,6 MB per member, 13 members = 580 MB per season pack.
             string detected;
@@ -362,7 +362,7 @@ public static class QaGates
             if (upper.StartsWith("PT", StringComparison.Ordinal)) { upper = "PT"; }
             else if (upper.StartsWith("ZH", StringComparison.Ordinal)) { upper = "ZH"; }
 
-            // F-M802: the library answers in ISO 639-1 ("DE", "SV"); the house speaks ISO 639-2/T
+            // UP-10: the library answers in ISO 639-1 ("DE", "SV"); the house speaks ISO 639-2/T
             // ("DEU", "SWE"). Translating HERE is what keeps every comparison downstream true — the
             // pack join, the single upload's file name, the download gate, untagged tracks and loose
             // sidecars all read one form. An unknown code comes back upper-cased, never invented.
@@ -375,7 +375,7 @@ public static class QaGates
     }
 
     /// <summary>
-    /// (user decision 10.09.2026): family exceptions for the F-M15 language gate.
+    /// (user decision 10.09.2026): family exceptions for the UP-11 language gate.
     /// Some stream-tag languages are either (a) so close to a relative that the CLD2
     /// detector legitimately lands on the relative, or (b) not supported by CLD2 at
     /// all, so the content is FORCED to be attributed to some neighbouring language —
@@ -388,7 +388,7 @@ public static class QaGates
     /// </summary>
     private static readonly FrozenDictionary<string, string[]> LangFamilyMap = new Dictionary<string, string[]>
     {
-        // F-M802: keys and values speak ISO 639-2/T like every other table in the house. Before
+        // UP-10: keys and values speak ISO 639-2/T like every other table in the house. Before
         // 12.3.8.92 they were two-letter codes while the tag was three — the exception never fired,
         // and every tagged track looked like a mismatch.
         // The detector cannot emit these at all — accept the neighbouring attribution:
@@ -410,7 +410,7 @@ public static class QaGates
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M375: the language a subtitle must be uploaded under when the stream tag does not match the text.
+    /// UP-11: the language a subtitle must be uploaded under when the stream tag does not match the text.
     /// Returns the detected language when the content clearly speaks another language than
     /// the tag claims, and null when the tag holds (or when there is no confident verdict —
     /// the gate stays fail-open, as it always did).
@@ -433,7 +433,7 @@ public static class QaGates
     /// of the tagged <paramref name="lang"/> (or identical).</summary>
     public static bool IsFamilyMatch(string lang, string detected)
     {
-        // F-M802: both sides are translated before they are compared. A caller may still hand in a
+        // UP-10: both sides are translated before they are compared. A caller may still hand in a
         // two-letter tag or a library code; without this the comparison is false and silent.
         string? links = LanguageMapper.Canonical(lang);
         string? rechts = LanguageMapper.Canonical(detected);
@@ -452,8 +452,8 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M17a: does an existing SubDL candidate match our own release? Same group tag
-    /// plus sufficient token overlap (same fuzzy logic as the download score, F-M44).
+    /// TM-08: does an existing SubDL candidate match our own release? Same group tag
+    /// plus sufficient token overlap (same fuzzy logic as the download score, DL-03).
     /// A different release (different cut, group or tokens) is NOT a duplicate.
     /// </summary>
     /// <param name="candidateRelease">Release name of the existing SubDL sub.</param>
@@ -496,7 +496,7 @@ public static class QaGates
         return overlapPct >= 0.9;
     }
 
-    /// <summary>Splits a release name into comparison tokens (F-M44 logic).</summary>
+    /// <summary>Splits a release name into comparison tokens (DL-03 logic).</summary>
     public static HashSet<string> Tokenize(string s) =>
         new(s.Split(new[] { '.', '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
 }

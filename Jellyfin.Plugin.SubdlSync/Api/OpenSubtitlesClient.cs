@@ -74,7 +74,7 @@ public sealed class OpenSubtitlesClient
     /// <summary>
     /// The User-Agent this build sends when the source does not name its own.
     /// <para>
-    /// F-M921 (operator request 06.12.2026: "Yes please", after he had measured that a
+    /// UP-41 (operator request 06.12.2026: "Yes please", after he had measured that a
     /// stale identifier stood here): the API requires the form "App vX.Y" — until here the value was the
     /// fixed text "SubScribe v0.1", the spelling from before the rename, without the
     /// CURRENT version. Every release announced itself as 0.1, exactly as it did with SubDL until
@@ -86,10 +86,10 @@ public sealed class OpenSubtitlesClient
     public static string DefaultUserAgent { get; } =
         "Sub Scribe v" + (typeof(OpenSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0");
 
-    /// <summary>F-M625: the daily limit of a normal account, as the source states it (20).</summary>
+    /// <summary>SR-01: the daily limit of a normal account, as the source states it (20).</summary>
     public const int FreeDownloadsPerDay = 20;
 
-    /// <summary>F-M625: the daily limit of a VIP account, as the source states it (1000).</summary>
+    /// <summary>SR-01: the daily limit of a VIP account, as the source states it (1000).</summary>
     public const int VipDownloadsPerDay = 1000;
 
     /// <summary>How long a login token is valid — measured 24 hours; five minutes of safety margin here.</summary>
@@ -141,14 +141,14 @@ public sealed class OpenSubtitlesClient
     /// <summary>Gets the status of the last request; 0 when no response arrived.</summary>
     public int LastStatus { get; private set; }
 
-    /// <summary>Gets a value indicating whether a token is present (logged in — F-M1159: there is no anonymous use).</summary>
+    /// <summary>Gets a value indicating whether a token is present (logged in — SR-31: there is no anonymous use).</summary>
     public bool HasToken => !string.IsNullOrEmpty(_token) && _clock.GetUtcNow() < _tokenUntil;
 
     /// <summary>Gets a value indicating whether credentials are stored with which a login would be possible.</summary>
     public bool HasCredentials => Username.Length > 0 && Password.Length > 0;
 
     /// <summary>
-    /// Logs the account in and stores the token. Without credentials nothing is sent: since F-M1159 the
+    /// Logs the account in and stores the token. Without credentials nothing is sent: since SR-31 the
     /// source is not used without an account at all — there is no free anonymous fetch any more.
     /// <para>
     /// The response for wrong credentials is a 401; it is NOT thrown here but
@@ -159,7 +159,7 @@ public sealed class OpenSubtitlesClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>True when a token is valid afterwards.</returns>
     /// <summary>
-    /// F-M814 (operator question 29.11.2026: "Did we introduce debug for os?"): the same channel the
+    /// SR-22 (operator question 29.11.2026: "Did we introduce debug for os?"): the same channel the
     /// other three sources keep — one line per request on send and one with the status.
     /// <para>
     /// WHY IT EXISTS NOW. Until here OpenSubtitles wrote NOTHING: 0 log calls in the client
@@ -172,7 +172,7 @@ public sealed class OpenSubtitlesClient
     /// <para>
     /// The lines go through <see cref="SiteTrace"/>, hence without a query string: neither the
     /// API key nor the password nor a search term can end up in a log file. The level
-    /// is Debug (F-M24a) — in normal operation the channel costs no line.
+    /// is Debug (LG-01) — in normal operation the channel costs no line.
     /// </para>
     /// </summary>
     public event Action<string>? DebugTrace;
@@ -192,7 +192,7 @@ public sealed class OpenSubtitlesClient
     private static string TraceUrl(string pfad) => BaseUrl + pfad;
 
     /// <summary>
-    /// F-M816: may this consumer key upload at all?
+    /// SR-20: may this consumer key upload at all?
     /// <para>
     /// WHY THERE IS NO OTHER MEANS. <c>GET /infos/user</c> does NOT report the permission: measured on
     /// 29.11.2026 it names <c>allowed_downloads</c>, <c>allowed_translations</c>, <c>downloads_count</c>,
@@ -204,7 +204,7 @@ public sealed class OpenSubtitlesClient
     /// </para>
     /// <para>
     /// That is why the probe is the empty payload: it can store nothing, because neither <c>subcontent</c> nor
-    /// <c>moviehash</c> goes with it. It costs one API call (pacing, F-M812) and NO quota —
+    /// <c>moviehash</c> goes with it. It costs one API call (pacing, SR-22) and NO quota —
     /// fetches count, requests do not.
     /// </para>
     /// </summary>
@@ -221,11 +221,11 @@ public sealed class OpenSubtitlesClient
         // not on the account. All five keys answer `403 uploads_not_enabled` even without a token,
         // and they do so before a login would be checked. That saves a call and the login limit
         // (1/s, 10/min, 30/h) — and it means: a wrong account password cannot
-        // distort this information (two of the five accounts answer 401 on login, see F-M816).
+        // distort this information (two of the five accounts answer 401 on login, see SR-20).
         using HttpRequestMessage request = Message(HttpMethod.Post, "/subtitles/upload", "{}");
         // The suffix "probe" sits in the AFTERMATH OF THE RESPONSE LINE, not in the path: a path with brackets
         // is percent-encoded in the short form (measured: `…/upload%20(probe,%20empty%20payload)`) and
-        // then reads like a broken address. Two lines per request remain nevertheless (F-M24a).
+        // then reads like a broken address. Two lines per request remain nevertheless (LG-01).
         TraceCall("POST", TraceUrl("/subtitles/upload"));
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
@@ -340,7 +340,7 @@ public sealed class OpenSubtitlesClient
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        // F-M866: the search starts without a status — otherwise a search without a request would inherit the status of
+        // SR-41: the search starts without a status — otherwise a search without a request would inherit the status of
         // the login, and "0 hits" could not be told apart from "no response".
         LastStatus = 0;
 
@@ -419,7 +419,7 @@ public sealed class OpenSubtitlesClient
         => await DownloadAsync(fileId, 0, 0, ct).ConfigureAwait(false);
 
     /// <summary>
-    /// F-M809: the same fetch with rate conversion. <paramref name="inFps"/> is the rate the
+    /// SR-19: the same fetch with rate conversion. <paramref name="inFps"/> is the rate the
     /// subtitle is in, <paramref name="outFps"/> the one of the video file. Both 0 = no conversion,
     /// then the payload goes out unchanged.
     /// </summary>
@@ -435,7 +435,7 @@ public sealed class OpenSubtitlesClient
             return new OsTicket(0, string.Empty, string.Empty, -1, null, "no usable file id (digits only)");
         }
 
-        // F-M1159: the login is not an option, it is the access. The engine refuses a source without
+        // SR-31: the login is not an option, it is the access. The engine refuses a source without
         // an account before it gets here; this line keeps the call shape unchanged.
         await SignInAsync(force: false, ct).ConfigureAwait(false);
 
@@ -447,7 +447,7 @@ public sealed class OpenSubtitlesClient
             ["sub_format"] = "srt",
         };
 
-        // F-M809: the conversion is a field of the fetch. It only goes out when BOTH rates are known
+        // SR-19: the conversion is a field of the fetch. It only goes out when BOTH rates are known
         // and differ — a half specification would be guessing at the interface.
         if (inFps > 0 && outFps > 0 && Math.Abs(inFps - outFps) > 0.001)
         {
@@ -492,7 +492,7 @@ public sealed class OpenSubtitlesClient
             return Array.Empty<byte>();
         }
 
-        // F-M968: a foreign response is only read up to the limit, never entirely into memory.
+        // QA-06: a foreign response is only read up to the limit, never entirely into memory.
         byte[]? inhalt = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
         if (inhalt is null)
         {
@@ -579,7 +579,7 @@ public sealed class OpenSubtitlesClient
     }
 
     /// <summary>
-    /// F-M818: only asks whether the API responds at all — without account, without token, without quota.
+    /// SR-20: only asks whether the API responds at all — without account, without token, without quota.
     /// Operator instruction 29.11.2026: "For ost we actually had to check whether the api is reachable.
     /// If username and PW are not needed for ost, we only need to query the api key."
     /// <para>
@@ -610,7 +610,7 @@ public sealed class OpenSubtitlesClient
     /// <returns>The account's numbers, or the reason.</returns>
     public async Task<OsAccount> AccountAsync(CancellationToken ct, bool freshSignIn = false)
     {
-        // F-M828 (operator instruction 30.11.2026: "Do not cache the login traffic light. Not for subdl, not for
+        // SR-21 (operator instruction 30.11.2026: "Do not cache the login traffic light. Not for subdl, not for
         // os."): the traffic light really logs in. Until here it took the token from the
         // process store (valid for 24 hours) — a changed password thus stayed invisible, and the
         // traffic light said "OK" to a session nobody could substantiate.
@@ -879,14 +879,14 @@ public sealed class OpenSubtitlesClient
         {
             // No JSON — the source writes its deadline in plain text (measured 30.11.2026, 406 on the
             // anonymous fetch): "You have downloaded your allowed 5 subtitles for 24h.Your quota will be
-            // renewed in 20 hours and 27 minutes (2026-11-30 23:59:59 UTC) ts=1796009575". F-M821: without
+            // renewed in 20 hours and 27 minutes (2026-11-30 23:59:59 UTC) ts=1796009575". SR-22: without
             // this case the deadline stayed unknown, and the recovery fire landed on the backstop.
             return ResetFromText(body);
         }
 
         return ResetFromText(body);
 
-        // F-M821: TWO forms, both measured (406 on the anonymous fetch, 30.11.2026):
+        // SR-22: TWO forms, both measured (406 on the anonymous fetch, 30.11.2026):
         //   { "reset_time_utc": "2026-11-30T23:59:58.000Z", ... }   <- string at the root
         //   { "data": { "reset_time_utc": "..." } }                 <- the same string one level deeper
         // Until here the root case was expected as an OBJECT and was therefore discarded: the deadline was there
@@ -916,7 +916,7 @@ public sealed class OpenSubtitlesClient
     }
 
     /// <summary>
-    /// F-M821: the deadline from the PLAIN TEXT of a response. Two forms, both measured: the absolute
+    /// SR-22: the deadline from the PLAIN TEXT of a response. Two forms, both measured: the absolute
     /// one (<c>(2026-11-30 23:59:59 UTC)</c>) and the relative one (<c>renewed in 20 hours and 27 minutes</c>).
     /// The absolute one applies when both are present.
     /// </summary>
@@ -1236,7 +1236,7 @@ public sealed record OsUpload(
 /// <param name="Response">The source's plain text, truncated.</param>
 public sealed record OsUploadResult(bool Sent, int Status, string? Response);
 
-/// <summary>F-M816: what the upload route says about the permission of this consumer key.</summary>
+/// <summary>SR-20: what the upload route says about the permission of this consumer key.</summary>
 public enum OsUploadPermission
 {
     /// <summary>No information — no key, no login, or a response that decides nothing.</summary>

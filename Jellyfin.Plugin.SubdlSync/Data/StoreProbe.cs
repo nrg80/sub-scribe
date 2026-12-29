@@ -14,7 +14,7 @@ using System.Threading;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M1172 (operator order 25.12.2026: "measurement lines for seeder up and download, debug level in
+/// LG-07 (operator order 25.12.2026: "measurement lines for seeder up and download, debug level in
 /// the plugin"): what the store does during a scan, as numbers.
 /// <para>
 /// WHY THIS EXISTS: the scan phases were split ("sources 464 s") but nobody could say whether that
@@ -121,7 +121,7 @@ public static class StoreProbe
         Interlocked.Add(ref _markMs, ms);
     }
 
-    /// <summary>F-M1173: one mark answer taken from the item window, without a query.</summary>
+    /// <summary>ST-50: one mark answer taken from the item window, without a query.</summary>
     public static void MarkHit() => Interlocked.Increment(ref _markHits);
 
     /// <summary>One full table load.</summary>

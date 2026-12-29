@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M891 (operator instruction 03.12.2026, verbatim: "Yes but in its own database. Retention 65
+/// SR-28 (operator instruction 03.12.2026, verbatim: "Yes but in its own database. Retention 65
 /// days regardless of whether done or not. What was reported is marked as done."): a report job.
 /// <para>
 /// WHY ITS OWN FILE: until then open reports lay in <c>_pendingReports</c>, a field list of the
@@ -46,13 +46,13 @@ public sealed class ReportJob
     /// <summary>The key that prevents duplicates: source|id|member|language|finding type.</summary>
     public string DedupeKey { get; set; } = string.Empty;
 
-    /// <summary>The source key (<c>subdl</c>, <c>tvst</c>) — as DATA, not as code (F-M687).</summary>
+    /// <summary>The source key (<c>subdl</c>, <c>tvst</c>) — as DATA, not as code (ST-26).</summary>
     public string Source { get; set; } = string.Empty;
 
     /// <summary>The id of the entry at the source (SubDL id resp. tvst <c>sid</c>).</summary>
     public string RemoteId { get; set; } = string.Empty;
 
-    /// <summary>The file in the foreign container, empty for a single download (F-M679).</summary>
+    /// <summary>The file in the foreign container, empty for a single download (ST-36).</summary>
     public string Member { get; set; } = string.Empty;
 
     /// <summary>The language that was fetched for.</summary>
@@ -99,7 +99,7 @@ public sealed class ReportJob
 }
 
 /// <summary>
-/// F-M891: the own report database. A file next to the main database, own schema, own
+/// SR-28: the own report database. A file next to the main database, own schema, own
 /// cleanup rule — so that a "Reset database" of the plugin does not take the report store along.
 /// </summary>
 public sealed class ReportStore
@@ -179,7 +179,7 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
     }
 
     /// <summary>
-    /// F-M891: inserts a finding — BEFORE sending. Duplicate keys are silently discarded,
+    /// SR-28: inserts a finding — BEFORE sending. Duplicate keys are silently discarded,
     /// so that the same finding of a run does not stand in the queue twice.
     /// </summary>
     /// <param name="job">The job; <c>CreatedAt</c>/<c>ExpiresAt</c> are set when empty.</param>
@@ -230,7 +230,7 @@ VALUES ($key, $source, $remote, $member, $lang, $release, $item, $finding, $cate
     }
 
     /// <summary>
-    /// F-M891: the jobs that are due now — open, not expired, waiting time over and
+    /// SR-28: the jobs that are due now — open, not expired, waiting time over and
     /// not yet given up.
     /// </summary>
     /// <param name="nowUtc">The reference moment.</param>
@@ -261,7 +261,7 @@ ORDER BY id;";
         return liste;
     }
 
-    /// <summary>F-M891: the source has accepted — done, never again.</summary>
+    /// <summary>SR-28: the source has accepted — done, never again.</summary>
     /// <param name="id">The row.</param>
     /// <param name="atUtc">The moment.</param>
     public void MarkDone(long id, DateTime atUtc)
@@ -278,7 +278,7 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M891: an attempt without acceptance — counter up, reason and waiting time recorded; after
+    /// SR-28: an attempt without acceptance — counter up, reason and waiting time recorded; after
     /// <see cref="MaxAttempts"/> attempts finally given up (but it lies until expiry).
     /// </summary>
     /// <param name="id">The row.</param>
@@ -305,7 +305,7 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M891: delete everything expired — regardless of the state. Runs at run start, in the
+    /// SR-28: delete everything expired — regardless of the state. Runs at run start, in the
     /// refresh task and on reset.
     /// </summary>
     /// <param name="nowUtc">The reference moment.</param>
@@ -320,7 +320,7 @@ WHERE id = $id;";
         if (rows > 0)
         {
             _logger?.LogInformation(
-                "[Sub Scribe-Report] {N} abgelaufene Meldezeile(n) entfernt (Vorhaltezeit {Days} Tage, F-M891)",
+                "[Sub Scribe-Report] {N} abgelaufene Meldezeile(n) entfernt (Vorhaltezeit {Days} Tage, SR-28)",
                 rows, RetentionDays);
         }
 
@@ -328,10 +328,10 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M921 (operator instruction 06.12.2026: "As in the report database. Can also go into the
+    /// UP-41 (operator instruction 06.12.2026: "As in the report database. Can also go into the
     /// report database"): a candidate whose content was recognized as already known after the fetch
     /// is blocked for the retention period of the report database — <b>65 days</b>, explicitly
-    /// not forever (F-M891: "permanently no"). Until here the block applied only within the running
+    /// not forever (SR-28: "permanently no"). Until here the block applied only within the running
     /// run; every new run fetched the same bytes again and counted them again as "after fetch
     /// rejected" (measured 06.12.2026: 88 such rows per day against 35 stored files).
     /// <para>
@@ -383,7 +383,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery() > 0;
     }
 
-    /// <summary>F-M921: is a block still standing for this candidate?</summary>
+    /// <summary>UP-41: is a block still standing for this candidate?</summary>
     /// <param name="candidateKey">The candidate key.</param>
     /// <param name="nowUtc">Now (UTC); empty means system time.</param>
     /// <returns><c>true</c> when the candidate is blocked (no fetch).</returns>
@@ -403,7 +403,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteScalar() is not null;
     }
 
-    /// <summary>F-M921: all blocks still in force — read once per run, not per candidate.</summary>
+    /// <summary>UP-41: all blocks still in force — read once per run, not per candidate.</summary>
     /// <param name="nowUtc">Now (UTC).</param>
     /// <returns>The keys of the blocked candidates.</returns>
     public HashSet<string> LiveDuplicateKeys(DateTime nowUtc)
@@ -430,7 +430,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return keys;
     }
 
-    /// <summary>F-M921: clear expired blocks (the same retention as the reports).</summary>
+    /// <summary>UP-41: clear expired blocks (the same retention as the reports).</summary>
     /// <param name="nowUtc">Now (UTC).</param>
     /// <returns>The number of removed blocks.</returns>
     public int PurgeDuplicates(DateTime nowUtc)
@@ -447,7 +447,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M921: delete all blocks (reset scope <c>reports</c> takes them along).</summary>
+    /// <summary>UP-41: delete all blocks (reset scope <c>reports</c> takes them along).</summary>
     /// <returns>The number of deleted blocks.</returns>
     public int ClearDuplicates()
     {
@@ -462,7 +462,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M891: delete all rows (reset scope <c>reports</c>).</summary>
+    /// <summary>SR-28: delete all rows (reset scope <c>reports</c>).</summary>
     /// <returns>The number of deleted rows.</returns>
     public int Clear()
     {
@@ -477,7 +477,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M891: the store in three numbers — for diagnosis and acceptance.</summary>
+    /// <summary>SR-28: the store in three numbers — for diagnosis and acceptance.</summary>
     /// <returns>Open, done, given up.</returns>
     public (int Pending, int Done, int Failed) Counts()
     {

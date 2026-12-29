@@ -7,7 +7,7 @@ using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Microsoft.Extensions.Logging.Abstractions;
 
-// T564 / F-M933: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
+// T564 / SR-29: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
 // an abgelegten Seiten und an HTML, das die Form der Seite nachbildet. Kein Netz, keine Zugangsdaten.
 string ordner = AppContext.BaseDirectory;
 int fehler = 0;
@@ -31,7 +31,7 @@ string Lies(string name) => File.ReadAllText(Path.Combine(ordner, "fixtures", na
 // ---------------------------------------------------------------------------------------------
 // 1. Die Suche: eine IMDb-Kennung loest exakt auf, und die Staffeln stehen als eigene Seiten da.
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(1) Suche und Staffelwahl — die Seite benennt Staffeln aus (F-M933)");
+Console.WriteLine("(1) Suche und Staffelwahl — die Seite benennt Staffeln aus (SR-29)");
 
 string suche = Lies("suche_tt33043892.html");
 var treffer = Subf2mClient.ParseTreffer(suche);
@@ -46,7 +46,7 @@ Check(staffel2 is not null && staffel2.Contains("-season-2", StringComparison.Or
 
 // 1c. Ein Film steht zweimal auf der Seite: als volle Seite und als leere Huelle mit Jahreszahl.
 // Gemessen 09.12.2026: the-matrix-1999 hatte 0 Eintraege in jeder Sprache, the-matrix 47 arabische.
-// Die Suche listet die Huelle zuerst, also muss die volle Seite vorn stehen (F-M937).
+// Die Suche listet die Huelle zuerst, also muss die volle Seite vorn stehen (SR-26).
 var filmTreffer = Subf2mClient.ParseTreffer(Lies("suche_the_matrix_1999.html"));
 IReadOnlyList<string> filmSeiten = Subf2mClient.SeitenKandidaten(filmTreffer, null, "The Matrix");
 Check(filmSeiten.Contains("the-matrix") && filmSeiten.Contains("the-matrix-1999"),
@@ -56,7 +56,7 @@ Check(filmSeiten.Count > 0 && filmSeiten[0] == "the-matrix",
 Check(Subf2mClient.SeiteWaehlen(filmTreffer, null, "The Matrix") == "the-matrix",
     "die erste Frage geht an die volle Seite, nicht an die Huelle");
 
-// 1d. Gesucht wird ausschließlich mit der IMDb-Kennung (F-M938) — nie mit dem Titel.
+// 1d. Gesucht wird ausschließlich mit der IMDb-Kennung (SR-26) — nie mit dem Titel.
 Check(Subf2mEngine.Suchbegriffe("tt0133093").SequenceEqual(new[] { "tt0133093" }),
     "der Suchbegriff ist die IMDb-Kennung, nie der Titel");
 Check(Subf2mEngine.Suchbegriffe(null).Count == 0 && Subf2mEngine.Suchbegriffe("   ").Count == 0,
@@ -84,7 +84,7 @@ Check(Subf2mClient.SeiteWaehlen(got, 9, "Game of Thrones") is null,
 // ---------------------------------------------------------------------------------------------
 // 2. Die Eintraege einer Sprachseite: Bewertung, Folgenkennung, Behälter-Hinweis.
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(2) Eintraege einer Sprachseite — Bewertung und Behälter (F-M933)");
+Console.WriteLine("(2) Eintraege einer Sprachseite — Bewertung und Behälter (SR-29)");
 
 string seite = Lies("langseite_en.html");
 var eintraege = Subf2mClient.ParseEintraege(seite, "dexter-resurrection-season-1-2025", "english");
@@ -123,7 +123,7 @@ Check(Subf2mClient.FolgenAus("Serie.S02E07.1080p.WEB").SequenceEqual(new[] { "S0
 // 3. Die Falle: eine unbekannte Sprachkennung liefert die GANZE Filmliste (gemessen an
 //    /subtitles/avatar/farsi-persian -> 806 Eintraege, jeder nennt "Serbian").
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(3) Sprachpruefung — die unbekannte Kennung ist kein Treffer (F-M933)");
+Console.WriteLine("(3) Sprachpruefung — die unbekannte Kennung ist kein Treffer (SR-29)");
 
 var fremd = Subf2mClient.ParseEintraege("""
 <li class='item'>
@@ -146,7 +146,7 @@ Check(Subf2mClient.SprachePasst(Array.Empty<Subf2mEintrag>(), "korean"),
 // ---------------------------------------------------------------------------------------------
 // 4. Die Sprachtafel: 59 Kennungen, geerntet — mit den Fehlern der Seite.
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(4) Sprachtafel — 59 Kennungen aus der Ernte (F-M933)");
+Console.WriteLine("(4) Sprachtafel — 59 Kennungen aus der Ernte (SR-29)");
 
 Check(Subf2mLanguages.Supported.Count == 59,
     "die Tafel fuehrt 59 Kennungen (" + Subf2mLanguages.Supported.Count + ")");
@@ -170,7 +170,7 @@ Check(Subf2mLanguages.ToSite("klingonisch") is null,
 // ---------------------------------------------------------------------------------------------
 // 5. Der Griff: alles, was der Abruf braucht, steht darin (der Ablauf reicht KEINE Folge weiter).
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(5) Der Griff traegt Slug, Sprache, Kennung und Folge (F-M933)");
+Console.WriteLine("(5) Der Griff traegt Slug, Sprache, Kennung und Folge (SR-29)");
 
 string griff = Subf2mEngine.Griff("dexter-resurrection-season-1-2025", "english", "3629288", 3);
 bool lesbar = Subf2mEngine.TryParseGriff(griff, out string gslug, out string gsprache,
@@ -184,18 +184,18 @@ Check(Subf2mEngine.TryParseGriff("subdl:123", out _, out _, out _, out _) == fal
 // ---------------------------------------------------------------------------------------------
 // 6. Die Faehigkeiten: kein Upload, keine Meldung, Behälter ja — und der Sitz ueber tvst.
 // ---------------------------------------------------------------------------------------------
-Console.WriteLine("(6) Faehigkeiten und Sitz (F-M933)");
+Console.WriteLine("(6) Faehigkeiten und Sitz (SR-29)");
 
 Check(!Subf2mEngine.Seat.CanUpload && !Subf2mEngine.Seat.CanReport,
     "kein Abgabe- und kein Meldeweg (die Seite ist reine Ausgabeseite)");
 Check(Subf2mEngine.Seat.CanOfferSeasonPacks && !Subf2mEngine.Seat.CanSeasonPacks,
-    "Staffelarchive ja, aber nicht im Upload-Slot (F-M654)");
-// F-M1125: es gibt keine Faehigkeit mehr, die den Holweg verteilt — jede Quelle holt selbst.
+    "Staffelarchive ja, aber nicht im Upload-Slot (SR-05)");
+// SR-29: es gibt keine Faehigkeit mehr, die den Holweg verteilt — jede Quelle holt selbst.
 Check(typeof(Jellyfin.Plugin.SubScribe.Sources.SourceCapabilities).GetProperty("OwnsArchiveFetch") is null,
-    "F-M1125: die Holweg-Faehigkeit ist aus dem Quellen-Vertrag entfernt");
+    "SR-29: die Holweg-Faehigkeit ist aus dem Quellen-Vertrag entfernt");
 Check(typeof(Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine).GetProperty("Seat") is not null
       && Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.Seat.IsMainSearch,
-    "F-M1125: SubDL traegt nur noch seine ROLLE (Hauptsuche), keinen Sonderweg im Abruf");
+    "SR-29: SubDL traegt nur noch seine ROLLE (Hauptsuche), keinen Sonderweg im Abruf");
 Check(Subf2mEngine.Seat.Tab == "subf2m" && Subf2mEngine.Seat.DisplayName == "subf2m.co",
     "Reiter kurz, Karte mit vollem Namen", Subf2mEngine.Seat.Tab + " / " + Subf2mEngine.Seat.DisplayName);
 
@@ -208,27 +208,27 @@ Check(Subf2mEngine.Declared.Single(x => x.Key == "preferSeasonZip").Help
       == "Takes the season pack instead of single episodes.",
     "der Hilfetext ist derselbe wie auf der SubDL- und tvst-Karte");
 
-// F-M933 (i): der Rückfall der Behälter-Schalter ist die VORGABE der Quelle, nicht der Upload-Slot.
+// SR-29 (i): der Rückfall der Behälter-Schalter ist die VORGABE der Quelle, nicht der Upload-Slot.
 // Gemessen auf prod an 12.4.2.44: die Karte zeigte `packsEnabled` an, die Capabilities sagten aber
 // `CanOfferSeasonPacks: false`, weil `seasonPacks` (Upload-Slot, bei dieser Quelle immer aus) als
 // Rückfall stand — jeder Behälter fiel damit aus dem Angebot. Hier steht die Quelle ohne Schalterdatei.
-// F-M933 (k): ohne `UsesEngineEndpoint` faellt die Quelle aus der Frage-Reihenfolge des Laufs
+// SR-29 (k): ohne `UsesEngineEndpoint` faellt die Quelle aus der Frage-Reihenfolge des Laufs
 // (Filter `EndpointFor(...) is { Wired: true }`) — sie leuchtet gruen und wird trotzdem nie gefragt.
 Check(Subf2mEngine.Seat.UsesEngineEndpoint,
-    "F-M933 (k): die Quelle meldet ihren Engine-Endpunkt, sonst faellt sie still aus dem Lauf");
-// F-M1125: den Archiv-Cache fuellt diese Engine aus ihrem Kontext (geprueft in `sources`, F-M849).
+    "SR-29 (k): die Quelle meldet ihren Engine-Endpunkt, sonst faellt sie still aus dem Lauf");
+// SR-29: den Archiv-Cache fuellt diese Engine aus ihrem Kontext (geprueft in `sources`, SR-34).
 
 var ctx = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
 var ohneSlot = new Subf2mEngine(null, ctx, seasonPacks: false);
 Check(ohneSlot.Capabilities.CanOfferSeasonPacks,
-    "F-M933 (i): der Rückfall folgt der Vorgabe (an), nicht dem Upload-Slot",
+    "SR-29 (i): der Rückfall folgt der Vorgabe (an), nicht dem Upload-Slot",
     "CanOfferSeasonPacks=" + ohneSlot.Capabilities.CanOfferSeasonPacks);
 Check(ohneSlot.PreferSeasonZip,
-    "F-M933 (i): die Vorliebe für das Staffelarchiv steht mit Vorgabe ebenfalls an",
+    "SR-29 (i): die Vorliebe für das Staffelarchiv steht mit Vorgabe ebenfalls an",
     "PreferSeasonZip=" + ohneSlot.PreferSeasonZip);
 
 
-// F-M933 (l): der Behälter von subf2m.co wandert in die GEMEINSAME Ablage. Vorher stand im ganzen
+// SR-29 (l): der Behälter von subf2m.co wandert in die GEMEINSAME Ablage. Vorher stand im ganzen
 // Subf2m-Ordner kein einziges `Put` — der Leseteil war toter Code und jedes Staffel-ZIP wurde je Folge
 // neu geladen. Die Probe hier ist der Weg selbst: ein Netz-Attrappen liefert zwei Folgen in EINEM ZIP,
 // danach wird die zweite Folge geholt. Zählt der Attrappen-Handler öfter als einmal, wurde der Behälter
@@ -262,28 +262,28 @@ SourceFetchAnswer ersteFolge = await engineMitAblage
     .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 1)), CancellationToken.None)
     .ConfigureAwait(false);
 Check(ersteFolge.HasBytes && !ersteFolge.ServedFromCache && attrappe.Anfragen == 1,
-    "F-M933 (l): der erste Abruf holt den Behälter vom Netz",
+    "SR-29 (l): der erste Abruf holt den Behälter vom Netz",
     "Anfragen=" + attrappe.Anfragen);
-// F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"): die Engine
+// LG-06 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"): die Engine
 // liefert EINE Folge, ihre Antwort muss aber den Behälter nennen — sonst zählt der Lauf das
 // Staffel-ZIP als eine Datei mit einem Untertitel.
 Check(ersteFolge.ContainerSubtitles == 2,
-    "F-M1032: die Engine nennt die Einträge des Behälters, den sie geöffnet hat",
+    "LG-06: die Engine nennt die Einträge des Behälters, den sie geöffnet hat",
     "container=" + ersteFolge.ContainerSubtitles);
 Check(ablage.TryGet("subf2m-show-english-4242.zip", out byte[]? gelegt) && gelegt is { Length: > 0 },
-    "F-M933 (l): nach dem ersten Abruf liegt das ZIP in der gemeinsamen Ablage");
+    "SR-29 (l): nach dem ersten Abruf liegt das ZIP in der gemeinsamen Ablage");
 
 SourceFetchAnswer zweiteFolge = await engineMitAblage
     .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 2)), CancellationToken.None)
     .ConfigureAwait(false);
 Check(zweiteFolge.HasBytes && zweiteFolge.ServedFromCache && attrappe.Anfragen == 1,
-    "F-M933 (l): die zweite Folge kommt aus der Ablage, ohne neue Anfrage",
+    "SR-29 (l): die zweite Folge kommt aus der Ablage, ohne neue Anfrage",
     "Anfragen=" + attrappe.Anfragen + " ausAblage=" + zweiteFolge.ServedFromCache);
 Check(zweiteFolge.ContainerSubtitles == 2,
-    "F-M1032: auch der Weg aus der Ablage nennt die Einträge des Behälters",
+    "LG-06: auch der Weg aus der Ablage nennt die Einträge des Behälters",
     "container=" + zweiteFolge.ContainerSubtitles);
 
-// F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): ein geholter Behälter zählt
+// LG-06 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): ein geholter Behälter zählt
 // als EINE Datei mit seinen Einträgen, auch wenn die gewünschte Folge nicht darin war. Zwei Wege:
 // frisch vom Netz und aus der Ablage — beide melden den Behälter, keiner verschwindet.
 var frischeAblage = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache();
@@ -298,14 +298,14 @@ SourceFetchAnswer ohneFolge = await engineFrisch
     .ConfigureAwait(false);
 Check(ohneFolge.ContainerOnly && ohneFolge.ContainerSubtitles == 2 && !ohneFolge.ServedFromCache
       && ohneFolge.Fault is null && zweiteAttrappe.Anfragen == 1,
-    "F-M1033: ein frisch geholter Behälter ohne passende Folge meldet sich als Behälter",
+    "LG-06: ein frisch geholter Behälter ohne passende Folge meldet sich als Behälter",
     "container=" + ohneFolge.ContainerSubtitles + " Anfragen=" + zweiteAttrappe.Anfragen);
 SourceFetchAnswer ohneFolgeAusAblage = await engineFrisch
     .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 9)), CancellationToken.None)
     .ConfigureAwait(false);
 Check(ohneFolgeAusAblage.ContainerOnly && ohneFolgeAusAblage.ContainerSubtitles == 2
       && ohneFolgeAusAblage.ServedFromCache && zweiteAttrappe.Anfragen == 1,
-    "F-M1033: derselbe Behälter kommt aus der Ablage, ohne zweite Anfrage",
+    "LG-06: derselbe Behälter kommt aus der Ablage, ohne zweite Anfrage",
     "Anfragen=" + zweiteAttrappe.Anfragen);
 
 try
@@ -337,7 +337,7 @@ Console.WriteLine(">>> SUBF2M FEHLER: " + fehler + " von " + geprueft + " Prüfu
 return 1;
 
 /// <summary>
-/// F-M933 (l): ein Netz-Attrappen, das bei JEDER Anfrage denselben ZIP-Behälter liefert und mitzählt,
+/// SR-29 (l): ein Netz-Attrappen, das bei JEDER Anfrage denselben ZIP-Behälter liefert und mitzählt,
 /// wie oft es gefragt wurde. Nur so lässt sich zeigen, dass die zweite Folge aus der Ablage kommt.
 /// </summary>
 internal sealed class ZipAttrappe : HttpMessageHandler

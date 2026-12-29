@@ -24,7 +24,7 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M119 (user decision 14.09.2026): OSHash refresh is a SCHEDULER job, not a
+/// ST-05 (user decision 14.09.2026): OSHash refresh is a SCHEDULER job, not a
 /// lazy uploader concern. The coordinator fires this task on its own diced
 /// WEEKLY anchor (`RandomOshashTime`, "D HH:mm", drawn once at install, never
 /// re-rolled) — every week, with no nth-week gating: the prune's `IsoWeek` gate
@@ -37,7 +37,7 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 /// self-healing path for cache misses (a file it has never seen) but no longer
 /// revalidates aged entries itself.
 /// Holds the global pipeline run lock for the whole pass (registry mutation —
-/// same rationale as the prune, F-M94h).
+/// same rationale as the prune, UP-28).
 /// </summary>
 public class ScribeOshashRefreshTask : IScheduledTask
 {
@@ -60,17 +60,17 @@ public class ScribeOshashRefreshTask : IScheduledTask
     public string Key => "SubdlSyncOshashRefreshTask";
 
     /// <inheritdoc />
-    public string Description => "Recomputes expired or fingerprint-changed OSHash cache entries (scheduler-driven, F-M119).";
+    public string Description => "Recomputes expired or fingerprint-changed OSHash cache entries (scheduler-driven, ST-05).";
 
     /// <inheritdoc />
-    // F-M227: every task this plugin schedules reports ONE category, so the dashboard shows one
+    // UP-30: every task this plugin schedules reports ONE category, so the dashboard shows one
     // group instead of splitting the plugin's work.
     public string Category => "Sub Scribe";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => [];
     // The coordinator fires this task on its own diced WEEKLY anchor
-    // (RandomOshashTime, F-M119); a fixed JF timer here would double-fire (same
+    // (RandomOshashTime, ST-05); a fixed JF timer here would double-fire (same
     // rationale as the prune).
 
     /// <inheritdoc />
@@ -106,7 +106,7 @@ public class ScribeOshashRefreshTask : IScheduledTask
             _ => TimeSpan.FromDays(30)
         };
 
-        // F-M94h rationale: this job mutates oshash-cache state that pipeline runs
+        // UP-28 rationale: this job mutates oshash-cache state that pipeline runs
         // mutate — hold the single global run lock. On overlap it reschedules by
         // JobSpacingMinutes instead of waiting (rework 25.09.2026).
         if (!await Pipeline.PipelineRunLock.AcquireAsync(_logger, "oshash-refresh", cancellationToken).ConfigureAwait(false))
@@ -137,8 +137,8 @@ public class ScribeOshashRefreshTask : IScheduledTask
                     var fi = new FileInfo(path);
                     if (!fi.Exists)
                     {
-                        // F-M119: unknown ≠ deleted — keep the entry untouched; the
-                        // state prune (F-M94) owns deletions, not this refresh.
+                        // ST-05: unknown ≠ deleted — keep the entry untouched; the
+                        // state prune (ST-01) owns deletions, not this refresh.
                         missing++;
                         continue;
                     }
@@ -183,7 +183,7 @@ public class ScribeOshashRefreshTask : IScheduledTask
         }
         catch (OperationCanceledException)
         {
-            // F-M293 (user decision 03.10.2026): no stop button exists for this worker, so this is a
+            // LG-15 (user decision 03.10.2026): no stop button exists for this worker, so this is a
             // restart or a task cancel, not a user stop. See the postprocessing twin; the row reports
             // the work that landed rather than an action nobody took.
             LogUtil.Normal(_logger, "[Sub Scribe-OshashRefresh] Cancelled — restart, not a user stop.");

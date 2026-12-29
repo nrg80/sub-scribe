@@ -14,12 +14,12 @@ using Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 using Jellyfin.Plugin.SubScribe.Sources.Yts;
 using Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
-// T158 / F-M352 (operator order 19.10.2026): a worker that cannot start reads "off".
+// T158 / LG-17 (operator order 19.10.2026): a worker that cannot start reads "off".
 // The conditions are the code's own hard refusals, so they are driven through the REAL gate.
 string root = ScribeRepoPaths.Root;
 int f = 0;
 
-// Die vierte Quelle führt ihre beiden Richtungsschalter in ihrer EIGENEN Datei (F-M691), nicht in der
+// Die vierte Quelle führt ihre beiden Richtungsschalter in ihrer EIGENEN Datei (ST-28), nicht in der
 // Plugin-Konfiguration. Für die Prüfungen hier heißt „alles aus" deshalb auch: IHR Schalter ist aus —
 // dazu zeigt SourceSwitches auf ein temporäres Verzeichnis mit einer os.json, die beide Richtungen
 // abschaltet. Ohne diese Zeile bliebe die Download-Richtung an, weil die vierte Quelle mit Vorgabe AN
@@ -65,7 +65,7 @@ SourceSettingsFile.Save(schalterDir, YtsEngine.SourceKey, YtsEngine.Declared, ne
 });
 
 // Und für die neunte Quelle: addic7ed.com tritt mit Vorgabe AN an (nur Download) — ohne eigenen
-// Eintrag bliebe "alles aus" auch hier eine halbe Aussage (F-M1126).
+// Eintrag bliebe "alles aus" auch hier eine halbe Aussage (SR-29).
 SourceSettingsFile.Save(schalterDir, Addic7edEngine.SourceKey, Addic7edEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
@@ -95,7 +95,7 @@ Check("ready upload is NOT off", !WorkerOffState.Applies(UL, ok));
 Check("ready postprocessing is NOT off", !WorkerOffState.Applies(PP, ok));
 
 // --- download: four independent hard stops ----------------------------------
-// F-M507: „alles aus" verlangt auch den Schalter der dritten Quelle — sie ist im ungesetzten Fall an.
+// TM-14: „alles aus" verlangt auch den Schalter der dritten Quelle — sie ist im ungesetzten Fall an.
 Check("download off when the toggle is off", Off(DL, c =>
 {
     c.DownloadEnabled = false;
@@ -104,7 +104,7 @@ Check("download off when the toggle is off", Off(DL, c =>
 }));
 Check("download off when no library is selected", Off(DL, c => c.SelectedLibraries.Clear()));
 Check("download off when the language list is empty", Off(DL, c => c.DownloadLanguages = "  , ,"));
-Check("download off when the MANDATORY credential is missing — and NOT for a missing SubDL key, because tvsubtitles still runs (F-M497)",
+Check("download off when the MANDATORY credential is missing — and NOT for a missing SubDL key, because tvsubtitles still runs (TM-01)",
     Off(DL, c => c.TmdbApiKey = "") && !Off(DL, c => c.ApiKey = " "));
 
 // --- upload: three hard stops, and NO language condition --------------------
@@ -115,12 +115,12 @@ Check("upload IGNORES the download language list — it has none", !WorkerOffSta
 
 // --- postprocessing: bound to upload, not to libraries ----------------------
 Check("postprocessing off when upload is off", Off(PP, c => c.UploadEnabled = false));
-// F-M445: there is no cadence left — the worker is off exactly when the upload direction is off.
+// UP-27: there is no cadence left — the worker is off exactly when the upload direction is off.
 Check("postprocessing is never off while upload runs", !Off(PP, _ => { }));
 Check("postprocessing stays ON when no library is selected — it reads /user/mySubtitles",
     !WorkerOffState.Applies(PP, Mutate(c => c.SelectedLibraries.Clear())));
 
-// --- F-M477: die Schalter sind je Anbieter und Richtung getrennt -----------------
+// --- CF-13: die Schalter sind je Anbieter und Richtung getrennt -----------------
 // Der Alt-Wert antwortet nur, solange der Anbieterschalter ungesetzt (null) ist. Genau diese
 // Reihenfolge macht die Umstellung ohne Migration richtig: eine Datei von vor der Trennung
 // bedeutet weiter, was sie bedeutete.
@@ -135,9 +135,9 @@ Check("SubDL-Upload folgt dem Anbieterschalter, wenn er gesetzt ist",
     !Mutate(c => { c.UploadEnabled = true; c.SubdlUploadEnabled = false; }).IsUploadEnabled(SubtitleProvider.Subdl));
 Check("der Alt-Wert des Uploads antwortet, solange der Anbieterschalter ungesetzt ist",
     !Mutate(c => { c.UploadEnabled = false; c.SubdlUploadEnabled = null; }).IsUploadEnabled(SubtitleProvider.Subdl));
-// F-M478: tvsubtitles.net hat Schalter, aber keinen Anbieter — beide Richtungen sind aus,
+// CF-13: tvsubtitles.net hat Schalter, aber keinen Anbieter — beide Richtungen sind aus,
 // egal was in der Konfiguration steht, und der Grund ist benannt statt still.
-// F-M485: die zweite Quelle ist eingebunden — ihr Schalter wirkt jetzt, und zwar je Richtung.
+// TM-11: die zweite Quelle ist eingebunden — ihr Schalter wirkt jetzt, und zwar je Richtung.
 Check("der tvsubtitles-Schalter schaltet beide Richtungen einzeln",
     Mutate(c => { c.TvSubtitlesDownloadEnabled = true; c.TvSubtitlesUploadEnabled = false; }).IsDownloadEnabled(SubtitleProvider.TvSubtitles)
     && !Mutate(c => { c.TvSubtitlesDownloadEnabled = true; c.TvSubtitlesUploadEnabled = false; }).IsUploadEnabled(SubtitleProvider.TvSubtitles)
@@ -146,40 +146,40 @@ Check("der tvsubtitles-Schalter schaltet beide Richtungen einzeln",
 Check("tvsubtitles nennt seine Grenzen, SubDL hat keine zu nennen",
     PluginConfiguration.MissingProviderReason(SubtitleProvider.TvSubtitles) is { Length: > 20 }
     && PluginConfiguration.MissingProviderReason(SubtitleProvider.Subdl) is null);
-Check("beide Quellen sind Anbieter (F-M485: tvsubtitles ist eingebunden)",
+Check("beide Quellen sind Anbieter (TM-11: tvsubtitles ist eingebunden)",
     PluginConfiguration.HasProvider(SubtitleProvider.TvSubtitles)
     && PluginConfiguration.HasProvider(SubtitleProvider.Subdl));
-// F-M503 (Nutzerentscheid 15.11.2026: "tvst download als download default aktivieren sie, upload
+// CF-13 (Nutzerentscheid 15.11.2026: "tvst download als download default aktivieren sie, upload
 // default deaktiviert"): die beiden tvst-Richtungen fallen im null-Fall GEGENLAEUFIG aus. Der
 // Download ist default AN, der Upload bleibt default AUS, und ein explizit gesetztes false muss
 // weiterhin AUS heissen — der Default antwortet nur, solange nichts geschrieben wurde.
 Check("ohne gesetzten Schalter ist der tvst-DOWNLOAD an, auch wenn der Alt-Wert aus ist",
     Mutate(c => { c.DownloadEnabled = false; c.UploadEnabled = false; }).IsDownloadEnabled(SubtitleProvider.TvSubtitles),
-    "F-M503: null → Download AN");
+    "CF-13: null → Download AN");
 Check("ein explizit ausgeschalteter tvst-Download bleibt aus",
     !Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = true; c.TvSubtitlesDownloadEnabled = false; }).IsDownloadEnabled(SubtitleProvider.TvSubtitles),
-    "F-M503: false → Download AUS, der Default ueberschreibt keine Entscheidung");
+    "CF-13: false → Download AUS, der Default ueberschreibt keine Entscheidung");
 Check("ohne gesetzten Schalter bleibt der tvst-UPLOAD aus, auch wenn der Alt-Wert an ist",
     !Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.TvSubtitles),
-    "F-M503: null → Upload AUS (unveraendert)");
+    "CF-13: null → Upload AUS (unveraendert)");
 
-// F-M507 (Nutzerauftrag 15.11.2026: „Dritte quelle. Nur das series halt nach tv show und movies nach
+// TM-14 (Nutzerauftrag 15.11.2026: „Dritte quelle. Nur das series halt nach tv show und movies nach
 // moviesubtitels gehen."): die dritte Quelle hat eigene Schalter, und sie fallen wie tvst aus —
 // Download im ungesetzten Fall AN, Upload AUS. Ein gespeichertes false bleibt AUS; der Alt-Schalter
 // (DownloadEnabled/UploadEnabled) gehoert SubDL und antwortet hier NICHT.
 Check("ohne gesetzten Schalter ist der moviesubtitles-DOWNLOAD an, der Upload aus",
     Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = true; }).IsDownloadEnabled(SubtitleProvider.MovieSubtitles)
     && !Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles),
-    "F-M507: null → Download AN, Upload AUS");
+    "TM-14: null → Download AN, Upload AUS");
 Check("ein explizit ausgeschalteter moviesubtitles-Download bleibt aus",
     !Mutate(c => { c.DownloadEnabled = true; c.MovieSubtitlesDownloadEnabled = false; }).IsDownloadEnabled(SubtitleProvider.MovieSubtitles)
     && Mutate(c => { c.DownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = true; }).IsDownloadEnabled(SubtitleProvider.MovieSubtitles),
-    "F-M507: false → AUS, true schlaegt den Alt-Schalter");
+    "TM-14: false → AUS, true schlaegt den Alt-Schalter");
 Check("der Alt-Schalter allein schaltet moviesubtitles NICHT ab",
     Mutate(c => { c.DownloadEnabled = false; c.UploadEnabled = false; }).IsDownloadEnabled(SubtitleProvider.MovieSubtitles)
     && Mutate(c => { c.UploadEnabled = true; c.MovieSubtitlesUploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles),
-    "F-M507: der Alt-Wert gehoert SubDL");
-// F-M508 (Etappe 2b): der Upload-Weg der dritten Quelle EXISTIERT jetzt (Endpunkt verdrahtet), aber er
+    "TM-14: der Alt-Wert gehoert SubDL");
+// TM-14 (Etappe 2b): der Upload-Weg der dritten Quelle EXISTIERT jetzt (Endpunkt verdrahtet), aber er
 // ist gesperrt: der Schalter faellt im ungesetzten Fall aus, und ein gespeichertes true ist die einzige
 // Art, ihn scharf zu machen — bis die Sprachabbildung der Seite belegt ist, bleibt er aus.
 Check("die dritte Quelle hat einen Upload-Weg, aber ihr Schalter ist ohne Entscheidung aus",
@@ -187,9 +187,9 @@ Check("die dritte Quelle hat einen Upload-Weg, aber ihr Schalter ist ohne Entsch
     && SubtitleEndpointCatalog.HasUploadPath(SubtitleProvider.MovieSubtitles)
     && !Mutate(c => { c.UploadEnabled = true; c.DownloadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles)
     && Mutate(c => { c.MovieSubtitlesUploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles),
-    "F-M508: der Weg ist gebaut, der Schalter bleibt aus, bis die Sprachabbildung belegt ist");
+    "TM-14: der Weg ist gebaut, der Schalter bleibt aus, bis die Sprachabbildung belegt ist");
 
-// F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into tvst
+// TM-14 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into tvst
 // and moviesub itself"): die Reihenfolge ordnet ZWEI Quellen — SubDL und die tvst-Familie —, und die
 // Familie loest nach Medienart auf ihre Adresse auf. Deshalb hat die Einstellung zwei Werte, und in
 // JEDER Medienart stehen genau zwei Quellen in der Frage-Reihenfolge.
@@ -199,7 +199,7 @@ Check("die Reihenfolge hat zwei Werte und ordnet die Familie, nicht ihre Adresse
         .SequenceEqual(new[] { SubtitleProvider.TvSubtitles, SubtitleProvider.Subdl })
     && SourceOrder.ForMedia(PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst, isSeries: false)
         .SequenceEqual(new[] { SubtitleProvider.MovieSubtitles, SubtitleProvider.Subdl }),
-    "F-M509: tvst zuerst = die Adresse der Medienart zuerst, danach SubDL");
+    "TM-14: tvst zuerst = die Adresse der Medienart zuerst, danach SubDL");
 
 Check("die Familie ist EINE Quelle mit zwei Adressen, und die Medienart waehlt die Adresse",
     SourceOrder.FamilyPage(isSeries: true) == SubtitleProvider.TvSubtitles
@@ -209,7 +209,7 @@ Check("die Familie ist EINE Quelle mit zwei Adressen, und die Medienart waehlt d
     && !SourceOrder.InFamily(SubtitleProvider.Subdl)
     && SourceOrder.FamilyFirst(PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst)
     && !SourceOrder.FamilyFirst(PluginConfiguration.DownloadSourceOrder.SubdlFirst),
-    "F-M509: zwei Adressen, eine Quelle");
+    "TM-14: zwei Adressen, eine Quelle");
 
 // --- the lamps are NOT repainted (operator: note it, do not grey the row) ---
 var gate = Mutate(c => c.UploadEnabled = false);
@@ -234,9 +234,9 @@ Check("manual needs a runnable direction - upload off is off, not manual",
 Check("download manual and off are mutually exclusive by construction",
     WorkerOffState.Applies(DL, Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.RefetchInterval = UpdateInterval.Manual; }))
     && WorkerOffState.IsManualOnly(DL, Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.RefetchInterval = UpdateInterval.Manual; })));
-// F-M503: der Alt-Schalter allein schaltet die Richtung NICHT mehr ab — der tvst-Download ist im
+// CF-13: der Alt-Schalter allein schaltet die Richtung NICHT mehr ab — der tvst-Download ist im
 // null-Fall an. Genau diese Folge wird hier festgehalten, damit sie nicht als Regression auftaucht.
-Check("Download alt aus + tvst ungesetzt = Richtung bleibt an (F-M503)",
+Check("Download alt aus + tvst ungesetzt = Richtung bleibt an (CF-13)",
     !WorkerOffState.Applies(DL, Mutate(c => c.DownloadEnabled = false)),
     "der tvst-Download default traegt die Richtung");
 
@@ -280,13 +280,13 @@ Check("database refresh NOT manual on Weekly/Monthly/Yearly",
 Check("oshash refresh manual on OshashRefreshMode.Manual", WorkerOffState.IsManualOnly(OS, Mutate(c => c.OshashRefresh = OshashRefreshMode.Manual)));
 Check("oshash refresh manual on the legacy OshashRefreshMode.Never", WorkerOffState.IsManualOnly(OS, Mutate(c => c.OshashRefresh = OshashRefreshMode.Never)));
 Check("oshash refresh NOT manual on Monthly", !WorkerOffState.IsManualOnly(OS, Mutate(c => c.OshashRefresh = OshashRefreshMode.Monthly)));
-// F-M445: no cadence means nothing to call "manual" either — the order comes from the upload run.
+// UP-27: no cadence means nothing to call "manual" either — the order comes from the upload run.
 Check("postprocessing is never reported as manual", !WorkerOffState.IsManualOnly(PP, Mutate(_ => { })));
 Check("postprocessing is never reported off while upload is on", !WorkerOffState.Applies(PP, Mutate(_ => { })));
 Check("a manual worker is NEVER reported as off (manual runs still work)",
     !WorkerOffState.Applies(DB, Mutate(c => c.PruneMode = PruneMode.Manual))
     && !WorkerOffState.Applies(OS, Mutate(c => c.OshashRefresh = OshashRefreshMode.Manual)));
-Check("postprocessing is off in the gate when upload is off (F-M445: the switch is all that is left)",
+Check("postprocessing is off in the gate when upload is off (UP-27: the switch is all that is left)",
     WorkerOffState.Applies(PP, Mutate(c => c.UploadEnabled = false)));
 
 // --- the language parse matches the download pipeline's ---------------------
@@ -335,7 +335,7 @@ Check("off outranks manual per direction (else-if, not two words)",
 Check("the off notes are appended AFTER the deferral notes", page.IndexOf("localLines.push(t)") > page.IndexOf("var localLines = deferred.map"));
 Check("no off-case was added to the outcome words", !page.Contains("case 'off': return"));
 
-// --- F-M1217 / T775: defer only with a pending recovery fire ----------------
+// --- RS-08 / T775: defer only with a pending recovery fire ----------------
 string dispatcher = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
 var quotaBranchStart = dispatcher.IndexOf("if (quotaStopped \u0026\u0026 !stopByMarker)");
 var deferredPos = dispatcher.IndexOf("Outcome.Deferred", quotaBranchStart);
@@ -352,13 +352,13 @@ Check("T775: user-stop branch keeps Outcome.Cancelled with the original detail",
     dispatcher.Contains("Outcome.Cancelled")
     && dispatcher.Contains("user stop — quota/rate limit had stopped the run before"));
 
-// --- F-M436 (operator order 04.11.2026): "deferred überschreib fail nicht" --------------------
+// --- UP-24 (operator order 04.11.2026): "deferred überschreib fail nicht" --------------------
 // Ein offener Fire auf einem kaputten Worker darf nicht als bloße Vertagung gelesen werden.
 Check("the deferral note carries a BROKEN worker's outcome, not just 'deferred'",
     quota.Contains("Outcome.Failed") && quota.Contains("\"last run failed\""));
 Check("the broken worker's own cause travels with it",
     quota.Contains("string.IsNullOrWhiteSpace(row!.Detail) ? string.Empty : \": \" + row.Detail.Trim()"));
-// F-M475 (operator finding 15.11.2026): the reason belongs to the PENDING attempt, not to the row.
+// UP-29 (operator finding 15.11.2026): the reason belongs to the PENDING attempt, not to the row.
 // A fresh deferral must not wear the previous run's cause — live 15.11.2026: the scan deferral was
 // printed as "download quota/rate limit — rescheduled — next attempt 4:24 AM". The row's detail stays
 // the fallback for a fire that carries no token (an older state file, or a foreign failure).
@@ -387,22 +387,22 @@ Check("a pending fire turns the LAMP to defer for every outcome",
 Check("a failed row is no longer exempt from the deferral lamp",
     !page.Contains("wo !== 'failed' && wo !== 'run'"));
 
-// --- F-M447 (operator order 05.11.2026): "für das upload Postprocessing im worker status bitte
+// --- UP-32 (operator order 05.11.2026): "für das upload Postprocessing im worker status bitte
 // nicht defer sondern schedule verwenden. Der erste lauf ist planmäßig" -------------------------
 // Die Seite setzt fuer eine leere Begruendung das Wort "deferred" ein. Beim Postprocessing ist das
 // falsch: jeder beendete Upload-Lauf terminiert den Auftrag genau einmal, und dieser erste Lauf ist
 // planmaessig — nichts wurde vertagt. Geprueft wird das Paar: das Wort steht da, UND es haengt am
 // Postprocessing-Worker, nicht an allen.
-// F-M470 (operator 11.11.2026, "wieso wird postprocessing jetzt 2x gemeldet?"): F-M447 gave the
+// DL-23 (operator 11.11.2026, "wieso wird postprocessing jetzt 2x gemeldet?"): UP-32 gave the
 // postprocessing the word `schedule` on THIS line — but the armed order has its own line on the page
 // ("Postprocessing due <when>"), so the same moment stood twice. The word is gone; the worker is
 // skipped here entirely unless its run failed, which is the one thing only this line can say.
 Check("the postprocessing no longer rides on the deferral line",
     quota.Contains("&& !isFailed)") && quota.Contains("continue;"),
-    "the armed order is shown once — by its own line (F-M445)");
+    "the armed order is shown once — by its own line (UP-27)");
 Check("the skip is gated on the postprocessing worker and on a healthy run",
     quota.Contains("Jellyfin.Plugin.SubScribe.Registry.WorkerOffState.PostprocessWorkerKey, StringComparison.Ordinal)\n                    && !isFailed"),
-    "a FAILED postprocessing run still speaks here (F-M436)");
+    "a FAILED postprocessing run still speaks here (UP-24)");
 Check("the duplicate word is gone",
     !quota.Contains("reason = \"schedule\";"),
     "one fact, one line");

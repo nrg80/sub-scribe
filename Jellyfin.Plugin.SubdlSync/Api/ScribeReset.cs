@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M90: registry reset endpoint — clears the plugin's stored state.
+/// CF-04: registry reset endpoint — clears the plugin's stored state.
 /// After confirmation, the database file is renamed with a timestamped backup
 /// and the shared context is recreated. The next run starts fresh: hashes
 /// recompute, streams re-screen, uploads re-check against SubDL.
@@ -95,12 +95,12 @@ public class ScribeReset : ControllerBase
                 // next, so they go with it.
                 DeleteSideFiles(dbPath);
 
-                // F-M983: the dispatcher's queue is running state, not legacy data —
+                // LG-03: the dispatcher's queue is running state, not legacy data —
                 // it is deleted, not renamed. `ReloadQueues` at the end of the reset then empties
                 // memory, so that file and memory hold the same (empty) state.
                 ClearQueueFile(dataDir);
 
-                // F-M181: keep only the most recent backup; delete older .bak-* files.
+                // CF-04: keep only the most recent backup; delete older .bak-* files.
                 foreach (var old in System.IO.Directory.GetFiles(dataDir, Data.DbFiles.BackupPrefix + "*"))
                 {
                     if (!string.Equals(old, backupPath, StringComparison.OrdinalIgnoreCase))
@@ -120,21 +120,21 @@ public class ScribeReset : ControllerBase
                     }
                 }
 
-                // F-M427 (operator order 03.11.2026): the archive cache goes with the database. A reset
+                // UP-26 (operator order 03.11.2026): the archive cache goes with the database. A reset
                 // says "forget everything"; keeping hundreds of megabytes of fetched archives behind
                 // would mean the next run serves files from a state that no longer exists anywhere.
                 int purgedArchives = ArchiveDiskCache.PurgeDirectory(dataDir, _logger);
 
-                // F-M772: a reset means "forget everything" — the TMDb store is a file and is
+                // TM-20: a reset means "forget everything" — the TMDb store is a file and is
                 // deleted along with it.
                 ApiSearchCache.Clear();
 
-                // F-M983 (operator order 12.12.2026: "Close gaps"): the measurement store of the
+                // LG-03 (operator order 12.12.2026: "Close gaps"): the measurement store of the
                 // audio matching previously sat in NO reset — the refresh pruned only expired rows,
                 // a "Reset all" left up to 128 MB of measurements behind. It now goes along.
                 bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
 
-                // F-M983: the list of entries that disappeared from the library (purged-items.json)
+                // LG-03: the list of entries that disappeared from the library (purged-items.json)
                 // was likewise on no route — neither reset nor refresh. After "forget everything" it must
                 // not keep claiming that a title is gone for good.
                 int vergessen = ClearPurgedItems(dataDir);
@@ -147,12 +147,12 @@ public class ScribeReset : ControllerBase
                 // from before the reset while the database it describes is empty — the exact drift
                 // the move out of the configuration XML was meant to remove.
                 Plugin.Instance.ResetStatusStats();
-                // F-M891: the report inventory lives in its own file and belongs to the full reset
+                // SR-28: the report inventory lives in its own file and belongs to the full reset
                 // — otherwise reports would stay open whose finding nobody can retrace any more.
                 int gemeldet = ClearReportStore();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared, audio fit store {Audio}, {Purged} forgotten purged item(s) (F-M983).",
+                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared, audio fit store {Audio}, {Purged} forgotten purged item(s) (LG-03).",
                     purgedArchives, gemeldet, audioFitWeg ? "deleted" : "absent", vergessen);
             }
             else if (scope.Equals("upload", StringComparison.OrdinalIgnoreCase))
@@ -160,7 +160,7 @@ public class ScribeReset : ControllerBase
                 // Upload side = the embedded tracks of every file.
                 db.Tracks.DeleteAll();
 
-                // F-M192 (24.09.2026): the flags must be written back as the SAME
+                // CF-05 (24.09.2026): the flags must be written back as the SAME
                 // objects that were mutated. The old code called
                 // Update(db.Files.FindAll()) — a SECOND, freshly deserialized list
                 // whose UploadFileComplete is still true — so the reset reported
@@ -184,7 +184,7 @@ public class ScribeReset : ControllerBase
             }
             else if (scope.Equals("pack", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M739: forget the stored season verdicts (F-M604). They hang on the
+                // ST-38: forget the stored season verdicts (UP-23). They hang on the
                 // key `imdb|season|language tag`; if a series was previously judged under a wrong
                 // id, the old rows are unreachable, but they block every look
                 // into the table. Without `imdb` all verdicts fall, with `imdb` (and optionally
@@ -209,7 +209,7 @@ public class ScribeReset : ControllerBase
             }
             else if (scope.Equals("season", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M740: take a season completely out of the store — files, tracks, extras,
+                // ST-38: take a season completely out of the store — files, tracks, extras,
                 // marks, references, containers, verdicts, aired episodes, refusals and
                 // title exhaustion. Emptying individual tables leaves the rest behind, and the next
                 // run keeps behaving as if the season were done. `dry=true` only counts.
@@ -245,7 +245,7 @@ public class ScribeReset : ControllerBase
                 // though its tracker type is deleted: that is the ONLY place those orphaned rows can be
                 // cleared, and a later reader who finds the prefix "unused" must not delete the clause.
                 db.Counters.DeleteMany(x => x.Key.StartsWith("qa-fail:") || x.Key.StartsWith("id-not-found:") || x.Key.StartsWith("file-retry:"));
-                // F-M951: an entry becomes due via its source notes — the reset takes them along.
+                // RS-19: an entry becomes due via its source notes — the reset takes them along.
                 // The old columns are only emptied now, so that no leftovers from earlier versions
                 // remain.
                 foreach (var media in db.Files.Find(x =>
@@ -260,18 +260,18 @@ public class ScribeReset : ControllerBase
                     db.Files.Update(media);
                 }
 
-                // F-M283 (user decision 02.10.2026): there is no download completion mark to clear.
+                // ST-06 (user decision 02.10.2026): there is no download completion mark to clear.
                 // The reset keeps the part that is real state — the downloaded sidecar rows, the
                 // burned candidates, the QA counters and the search stamps — and drops the sweep
                 // over `SubtitlesDownloadedAt`, because the item is re-asked from its evidence on
                 // the very next run. Nothing needs clearing to make it due again.
-                LogUtil.Normal(_logger, "[Sub Scribe] Reset download: downloaded sidecars, burned candidates and search stamps cleared. No completion mark exists (F-M283).");
+                LogUtil.Normal(_logger, "[Sub Scribe] Reset download: downloaded sidecars, burned candidates and search stamps cleared. No completion mark exists (ST-06).");
             }
             else if (scope.Equals("reports", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M891: its own scope for the report database — reports gone, everything else stays.
+                // SR-28: its own scope for the report database — reports gone, everything else stays.
                 int gemeldet = ClearReportStore();
-                LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (F-M891).", gemeldet);
+                LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (SR-28).", gemeldet);
             }
             else
             {
@@ -290,7 +290,7 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M891: empties the plugin's own report database. No backup copy — the operator has not
+    /// SR-28: empties the plugin's own report database. No backup copy — the operator has not
     /// asked for a copy for ordered deletions, and the inventory can be derived from the log lines.
     /// </summary>
     /// <returns>The number of deleted rows.</returns>
@@ -298,12 +298,12 @@ public class ScribeReset : ControllerBase
     {
         var store = new Data.ReportStore(Plugin.Instance?.DataFolderPath ?? string.Empty, _logger);
         store.Ensure();
-        // F-M921: the candidate locks live in the same file — the reset takes them along, otherwise
+        // UP-41: the candidate locks live in the same file — the reset takes them along, otherwise
         // after a reset a lock still stands in the way whose cause has been deleted.
         int sperren = store.ClearDuplicates();
         if (sperren > 0)
         {
-            LogUtil.Normal(_logger, "[Sub Scribe] reset: {N} Kandidatensperre(n) aus der Meldedatenbank entfernt (F-M921).", sperren);
+            LogUtil.Normal(_logger, "[Sub Scribe] reset: {N} Kandidatensperre(n) aus der Meldedatenbank entfernt (UP-41).", sperren);
         }
 
         return store.Clear();
@@ -337,11 +337,11 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M992: empties the response store alone — without the database, without the file cache.
+    /// ST-18: empties the response store alone — without the database, without the file cache.
     /// <para>
     /// Operator instruction 12.12.2026: "For that purpose, best delete the Api cache database
-    /// completely once in the new build and have it regenerated." The rework to the parsed answer (F-M989,
-    /// F-M991) makes the old raw rows worthless: they carry the old key space (address instead of
+    /// completely once in the new build and have it regenerated." The rework to the parsed answer (SR-35,
+    /// SR-35) makes the old raw rows worthless: they carry the old key space (address instead of
     /// question), a different deadline and no parser version. They would only displace the new entries
     /// until the cap takes effect. Hence this single button: empty the table, fold the file, the file stays.
     /// </para>
@@ -361,7 +361,7 @@ public class ScribeReset : ControllerBase
         long rows = vorher.BodyRows + vorher.FactRows;
         ApiSearchCache.Clear();
         _logger.LogInformation(
-            "[Sub Scribe] answer shelf cleared on request — {Rows} row(s) removed, the file starts empty and grows again (F-M992)",
+            "[Sub Scribe] answer shelf cleared on request — {Rows} row(s) removed, the file starts empty and grows again (ST-18)",
             rows);
         return Ok(new { ok = true, removed = rows });
     }
@@ -439,10 +439,10 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M620 (operator instruction 19.11.2026): reopens exactly ONE file for the upload loop,
+    /// ST-18 (operator instruction 19.11.2026): reopens exactly ONE file for the upload loop,
     /// instead of discarding the whole store.
     /// <para>
-    /// The queue arises from open stamps (F-M557/F-M563): if a stamp stands, the file is never
+    /// The queue arises from open stamps (UP-36/UP-36): if a stamp stands, the file is never
     /// looked at again. This route takes back the stamp for the given path — and, if
     /// wanted, the rejected track verdicts as well —, so that the next scan queues the file
     /// again. Real uploads and the provenance of a find stay untouched, see
@@ -454,7 +454,7 @@ public class ScribeReset : ControllerBase
     /// <param name="path">Absolute path of the media file as Jellyfin tracks it.</param>
     /// <param name="what">
     /// both (default) | stamps | verdicts | pack — individually or joined with '+', e.g.
-    /// <c>verdicts+pack</c>. `pack` clears the verdicts of the pack phase for this season (F-M660).
+    /// <c>verdicts+pack</c>. `pack` clears the verdicts of the pack phase for this season (ST-18).
     /// </param>
     [Authorize(Policy = "RequiresElevation")]
     [HttpPost]
@@ -473,7 +473,7 @@ public class ScribeReset : ControllerBase
             return Ok(new { ok = false, error = "path-missing-or-relative" });
         }
 
-        // F-M660: `what` is a list now, no longer an either-or. Previously there was only the axis
+        // ST-18: `what` is a list now, no longer an either-or. Previously there was only the axis
         // stamps <-> track verdicts; the verdicts of the pack phase lived in a third store that
         // no value reached. Now selectable: stamps, verdicts, pack — individually or joined with '+',
         // `both` keeps the old meaning (stamps and track verdicts).
@@ -485,7 +485,7 @@ public class ScribeReset : ControllerBase
         bool urteile = teile.Count == 0 || teile.Contains("both") || teile.Contains("verdicts");
         bool staffel = teile.Contains("pack");
 
-        // F-M723 (operator instruction 24.11.2026): "all entries of the file" — the only route that
+        // ST-43 (operator instruction 24.11.2026): "all entries of the file" — the only route that
         // ALSO takes completed verdicts and the sidecars. `all` includes the other axes;
         // afterwards the next scan sees the file as new.
         bool alles = teile.Contains("all") || teile.Contains("everything") || teile.Contains("file");
@@ -522,7 +522,7 @@ public class ScribeReset : ControllerBase
             int spurZeilen = 0;
             int wagenZeilen = 0;
             int markenGesamt = 0;
-            // F-M727: the FIND numbers. "0 deleted" alone did not say whether there was nothing to delete or
+            // ST-43: the FIND numbers. "0 deleted" alone did not say whether there was nothing to delete or
             // whether the key did not match — the open S01 question hung exactly on that.
             int spurGefunden = 0;
             int wagenGefunden = 0;
@@ -551,7 +551,7 @@ public class ScribeReset : ControllerBase
                 var (s, v) = registry.ReopenForRetry(hash, stempel, urteile);
                 stempelGesamt += s;
                 urteileGesamt += v;
-                // F-M644: the reset applies to the FILE and the season it sits in — a remembered
+                // SR-06: the reset applies to the FILE and the season it sits in — a remembered
                 // refusal of the season pack falls with it. Otherwise the episode would go up again and the pack
                 // would stay stuck on a refusal the operator has just withdrawn.
                 packAbsagen += registry.ReopenPackRefusals(hash);
@@ -563,7 +563,7 @@ public class ScribeReset : ControllerBase
 
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] reset path {File} — {Stamps} stamp(s) and {Verdicts} rejected verdict(s) cleared; the next scan queues it again (F-M620).",
+                "[Sub Scribe] reset path {File} — {Stamps} stamp(s) and {Verdicts} rejected verdict(s) cleared; the next scan queues it again (ST-18).",
                 System.IO.Path.GetFileName(path),
                 stempelGesamt,
                 urteileGesamt);
@@ -572,7 +572,7 @@ public class ScribeReset : ControllerBase
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] reset path {File} — {Count} refused season pack(s) of this season are open again (F-M644).",
+                    "[Sub Scribe] reset path {File} — {Count} refused season pack(s) of this season are open again (SR-06).",
                     System.IO.Path.GetFileName(path),
                     packAbsagen);
             }
@@ -581,7 +581,7 @@ public class ScribeReset : ControllerBase
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] reset path {File} — {Count} season verdict(s) of the pack phase cleared; the plan examines this season again (F-M660).",
+                    "[Sub Scribe] reset path {File} — {Count} season verdict(s) of the pack phase cleared; the plan examines this season again (ST-18).",
                     System.IO.Path.GetFileName(path),
                     staffelUrteile);
             }
@@ -590,7 +590,7 @@ public class ScribeReset : ControllerBase
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] reset path {File} — forgot EVERYTHING about it: {Tracks} track row(s), {Sidecars} sidecar row(s), {Stamps} stamp(s), {Marks} mark(s) (F-M723).",
+                    "[Sub Scribe] reset path {File} — forgot EVERYTHING about it: {Tracks} track row(s), {Sidecars} sidecar row(s), {Stamps} stamp(s), {Marks} mark(s) (ST-43).",
                     System.IO.Path.GetFileName(path),
                     spurZeilen,
                     wagenZeilen,
@@ -648,7 +648,7 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M983: removes <c>purged-items.json</c> together with its temporary file and reports how many entries
+    /// LG-03: removes <c>purged-items.json</c> together with its temporary file and reports how many entries
     /// were forgotten. The file is not legacy data but running state — which is why it does not
     /// stand in <see cref="GetLegacyStateFiles"/> but is deleted here on purpose.
     /// </summary>
@@ -699,17 +699,17 @@ public class ScribeReset : ControllerBase
         "download-search-meta.json",
         "id-not-found-state.json",
         "qa-fail-state.json",
-        // F-M1137: the wyzie probe belongs to a reset window — a plugin reset takes it along.
+        // SR-38: the wyzie probe belongs to a reset window — a plugin reset takes it along.
         "wyzie-quota-state.json"
 
-        // F-M983: "cycle-queues.json" is NO longer listed here. The file is not legacy data but
+        // LG-03: "cycle-queues.json" is NO longer listed here. The file is not legacy data but
         // running state of the dispatcher: it used to be renamed while the dispatcher kept
         // writing to it — after which two states lay side by side. It is now deleted
         // (ClearQueueFile), and `ReloadQueues` then empties memory.
     };
 
     /// <summary>
-    /// F-M983: deletes the queue file of the dispatcher, so that after the reset both sides —
+    /// LG-03: deletes the queue file of the dispatcher, so that after the reset both sides —
     /// file and memory — are empty.
     /// </summary>
     /// <param name="dataDir">The data folder of the plugin.</param>

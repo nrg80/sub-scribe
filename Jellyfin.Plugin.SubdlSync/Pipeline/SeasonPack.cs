@@ -10,7 +10,7 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M372: the arithmetic and the bytes of a season pack — no I/O, no API, so the rules can be
+/// ST-22: the arithmetic and the bytes of a season pack — no I/O, no API, so the rules can be
 /// tested without a library and without SubDL.
 /// <para>
 /// A pack exists only where a season is complete (see <see cref="SeasonEpisodeIndex"/>) and every
@@ -21,7 +21,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 public static partial class SeasonPack
 {
     /// <summary>
-    /// F-M469: the group a file belongs to when its name states no release at all. It is a group of its
+    /// DL-12: the group a file belongs to when its name states no release at all. It is a group of its
     /// own — and it never wins against a named group.
     /// </summary>
     public const string UnknownGroup = "?";
@@ -37,7 +37,7 @@ public static partial class SeasonPack
     public readonly record struct RunItem(string Id, string? ImdbId, int Season, int Episode);
 
     /// <summary>
-    /// F-M435 (operator order 03.11.2026, "Log bitte korrigieren"): the language tag the season-pack
+    /// UP-14 (operator order 03.11.2026, "Log bitte korrigieren"): the language tag the season-pack
     /// log lines print. "EN" alone named two different things — the SDH text and the non-HI text of
     /// the same language are separate rows and separate packs, and the log made them look like one.
     /// Every pack line goes through here so none can print the bare language again.
@@ -49,7 +49,7 @@ public static partial class SeasonPack
         => language + (hearingImpaired ? " HI" : " non-HI");
 
     /// <summary>
-    /// F-M373: the order a run works in. A season that goes up as a pack is closed in one go — its
+    /// ST-22: the order a run works in. A season that goes up as a pack is closed in one go — its
     /// queued episodes run consecutively and in episode order — so the buffer never outlives a
     /// season and no season waits for the end of the run. Everything else keeps the order it had.
     /// </summary>
@@ -96,7 +96,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M469 (operator order 11.11.2026, "but we only group the same release"): the ONE
+    /// DL-12 (operator order 11.11.2026, "but we only group the same release"): the ONE
     /// release group that supplies every aired episode, or null when the season is split over several.
     /// <para>
     /// A pack carries one release. A season whose eight episodes come from three encodes is not a pack,
@@ -126,7 +126,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M389 (operator order 02.11.2026): the aired episodes a buffer does not cover — the ones a
+    /// UP-22 (operator order 02.11.2026): the aired episodes a buffer does not cover — the ones a
     /// pack still needs, in episode order.
     /// <para>
     /// This is the pack's question turned around. <see cref="IsComplete"/> answers "is the season
@@ -144,8 +144,8 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M1204: the pack ZIP name is short — IMDb id, season, house-spelled language and the SDH marker.
-    /// Operator 28.12.2026: "Dann C" — the pack members keep the release form from F-M1203, but the
+    /// UP-17: the pack ZIP name is short — IMDb id, season, house-spelled language and the SDH marker.
+    /// Operator 28.12.2026: "Dann C" — the pack members keep the release form from UP-17, but the
     /// container name stays short because SubDL titles the pack after <c>releases[0]</c>, not the
     /// <c>name</c> field, and a long zip name hits Windows path limits when users unpack it.
     /// <c>name</c> field SubDL uses as the zip name on download.
@@ -175,7 +175,7 @@ public static partial class SeasonPack
     public static string HiMarker(bool hi) => hi ? ".SDH" : string.Empty;
 
     /// <summary>
-    /// The string that has to stand FIRST in a pack's release list (F-M374). SubDL titles a
+    /// The string that has to stand FIRST in a pack's release list (ST-23). SubDL titles a
     /// full-season upload after the first element of `releases` and ignores the `name` field
     /// (measured 01.11.2026: name "MEIN-PACK-NAME" + releases ["RELEASE-MARKER-XYZ"] was listed
     /// as "RELEASE-MARKER-XYZ" in /user/mySubtitles). Without this the pack is titled after the
@@ -196,7 +196,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M374: the one entry a season pack carries in `releases` — SubDL titles the pack after it
+    /// ST-23: the one entry a season pack carries in `releases` — SubDL titles the pack after it
     /// and ignores `name`. Other uploaders put a season release there (measured 01.11.2026 on
     /// tt0000002/tt0000003: "Sample.Show.2021.S03.COMPLETE.GRP.WEB-DL…", "Sample Show, SEASON 8
     /// 4K x265 [23.976 FPS]"), never a list of episode releases — and this plugin mixes nothing:
@@ -211,7 +211,7 @@ public static partial class SeasonPack
     /// <param name="language">SubDL language code.</param>
     /// <param name="hearingImpaired">HI/SDH variant.</param>
     /// <param name="builtRelease">
-    /// F-M376: what the media files themselves say about the season — resolution, source, codec.
+    /// ST-23: what the media files themselves say about the season — resolution, source, codec.
     /// Used when no file name carries a release, because a pack that names nothing says nothing.
     /// </param>
     /// <returns>The pack's single release entry.</returns>
@@ -236,7 +236,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M1203: the name one episode carries INSIDE a pack — series title, episode token, release
+    /// UP-17: the name one episode carries INSIDE a pack — series title, episode token, release
     /// marks, IMDb id, language and SDH marker. It MUST state the season and the episode: SubDL reads
     /// both from the member's own file name.
     /// </summary>
@@ -268,7 +268,7 @@ public static partial class SeasonPack
                 return full;
             }
 
-            // F-M1203: too long — drop the group and try again. The group is the last hyphenated
+            // UP-17: too long — drop the group and try again. The group is the last hyphenated
             // segment only when the release really names one, so a hyphen inside the title survives.
             string group = Sources.SourceNeutral.ReleaseGroup(releaseName);
             if (group.Length > 0 && releaseBase.EndsWith("-" + group, StringComparison.Ordinal))
@@ -282,21 +282,21 @@ public static partial class SeasonPack
             }
         }
 
-        // F-M1203: no usable release base, or still too long — the neutral fallback.
+        // UP-17: no usable release base, or still too long — the neutral fallback.
         string fallback = $"{imdbId}.{episodeTag}.{contentHash}.{lang}{marker}.srt";
         if (fallback.Length <= 150)
         {
             return fallback;
         }
 
-        // F-M1203 / F-M378: last resort — the SxxExx token is always present.
+        // UP-17 / ST-23: last resort — the SxxExx token is always present.
         string title = SanitizeEpisodeTitle(episodeTitle);
         string stem = title.Length == 0 ? episodeTag : episodeTag + " - " + title;
         return stem + "." + lang + marker + ".srt";
     }
 
     /// <summary>
-    /// F-M1203: the release base of a series form — title, episode/season token, quality marks and
+    /// UP-17: the release base of a series form — title, episode/season token, quality marks and
     /// group. A mark that the release does not carry drops out, and the group only follows marks.
     /// Nothing is invented.
     /// </summary>
@@ -316,7 +316,7 @@ public static partial class SeasonPack
         string baseName = title + "." + episodeTag;
         if (marks.Count == 0)
         {
-            // F-M1203: a missing mark drops out; the title and the episode token stay.
+            // UP-17: a missing mark drops out; the title and the episode token stay.
             return baseName;
         }
 
@@ -331,7 +331,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M1203: language token in the house spelling — three letters, lower case.
+    /// UP-17: language token in the house spelling — three letters, lower case.
     /// </summary>
     /// <param name="language">Language code.</param>
     /// <returns>Canonical lower-case code.</returns>
@@ -339,7 +339,7 @@ public static partial class SeasonPack
         => (LanguageMapper.Canonical(language) ?? language ?? string.Empty).Trim().ToLowerInvariant();
 
     /// <summary>
-    /// F-M1203: an episode title stripped of characters a filesystem rejects, with spaces collapsed.
+    /// UP-17: an episode title stripped of characters a filesystem rejects, with spaces collapsed.
     /// </summary>
     /// <param name="episodeTitle">Raw episode title.</param>
     /// <returns>Sanitised title.</returns>
@@ -355,7 +355,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M376: a season release built from facts the file itself carries — resolution and codec from
+    /// ST-23: a season release built from facts the file itself carries — resolution and codec from
     /// the video stream, the documented source quality, and the series name. No group is invented: the
     /// name ends where the facts end. Returns null when the file says nothing usable.
     /// </summary>
@@ -395,7 +395,7 @@ public static partial class SeasonPack
             return null;
         }
 
-        // F-M381: a series name is not a release name yet — "Dexter: Resurrection" became
+        // UP-35: a series name is not a release name yet — "Dexter: Resurrection" became
         // "Dexter:.Resurrection", and that colon travelled into SubDL's zip name. The same character
         // set the member names already strip is stripped here, so the name survives a filesystem.
         string rawSeries = string.IsNullOrWhiteSpace(seriesName) ? imdbId.Trim() : seriesName!.Trim();
@@ -432,13 +432,13 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M376: the resolution token a release name would carry.
+    /// ST-23: the resolution token a release name would carry.
     /// </summary>
     /// <param name="width">Video width in pixels — decides when known.</param>
     /// <param name="height">Video height in pixels — only the fallback when the width is unknown.</param>
     /// <returns>Token such as <c>1080p</c>, or null.</returns>
     /// <remarks>
-    /// F-M380 (measured 01.11.2026, Dexter: Resurrection): the WIDTH decides, not the height. A
+    /// UP-35 (measured 01.11.2026, Dexter: Resurrection): the WIDTH decides, not the height. A
     /// cropped 1080p encode reads 1920x800, and 800 fell into the <c>&gt;= 700</c> bucket — the pack was
     /// named 720p while the file is 1080p class. The height is only consulted when no width was reported,
     /// which keeps the old behaviour for sources that expose height alone.
@@ -483,7 +483,7 @@ public static partial class SeasonPack
     /// <param name="releaseName">File name without extension, or a release name.</param>
     /// <returns>Group token such as <c>Rapta</c>, or null.</returns>
     /// <remarks>
-    /// F-M430 (operator order 03.11.2026: "60 percent is too little"): the old rule — the last
+    /// UP-07 (operator order 03.11.2026: "60 percent is too little"): the old rule — the last
     /// <c>-</c>-segment and nothing else — read one of the four spellings the library uses. The reason
     /// for the misses was shape, not absence:
     /// <list type="bullet">
@@ -505,7 +505,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M640: the video extensions a release name can carry. Only these are stripped, so a name like
+    /// LG-10: the video extensions a release name can carry. Only these are stripped, so a name like
     /// <c>…x265.YIFY</c> keeps its last token.
     /// </summary>
     private static bool IsVideoExtension(string tail)
@@ -541,7 +541,7 @@ public static partial class SeasonPack
 
         string name = releaseName.Trim();
 
-        // F-M640 (Operator-Befund 20.11.2026: Pierre S1 meldete release group "?"): here comes a PATH,
+        // LG-10 (Operator-Befund 20.11.2026: Pierre S1 meldete release group "?"): here comes a PATH,
         // extension included. "…5.1 GRP.mkv" ends on ".mkv", so the last dot token is the extension and
         // the group token in front of it ("GRP") is never examined. The extension is dropped first; for
         // dot-separated names ("…x264.YIFY.mkv") nothing changes — it was no candidate there anyway.
@@ -571,7 +571,7 @@ public static partial class SeasonPack
         int dash = name.LastIndexOf('-');
         if (dash > 0 && dash < name.Length - 1)
         {
-            // F-M761 (finding 26.11.2026, Blade Runner 2099 S1 was called "Blade Runner 2099 - S01E01 -
+            // CF-24 (finding 26.11.2026, Blade Runner 2099 S1 was called "Blade Runner 2099 - S01E01 -
             // Hades.mkv"): the section behind the hyphen is a group only if the
             // WHOLE section before it is a technical word — exactly as in the dot and space branch
             // (LastTokenAfter). Before that, this branch only checked the SHAPE of the ending, and a one-word
@@ -592,7 +592,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M761: does the section before the hyphen END on an episode marker (<c>S01E01</c>, <c>1x01</c>),
+    /// CF-24: does the section before the hyphen END on an episode marker (<c>S01E01</c>, <c>1x01</c>),
     /// then whatever follows is a title and not a group — <c>… - S04E01 - Episode Title.mkv</c>.
     /// Only the end counts: <c>The.Rainmaker S02E01-HDTV-X64-NGP</c> carries the marker in the middle of the section and
     /// the group behind it is genuine (measured 26.11.2026).
@@ -603,7 +603,7 @@ public static partial class SeasonPack
         => Regex.IsMatch(abschnitt, @"([sS]\d{1,2}[eE]\d{1,3}|\d{1,2}x\d{1,3})\s*$");
 
     /// <summary>
-    /// F-M761: is the section before the hyphen technical? Measured on the library (26.11.2026)
+    /// CF-24: is the section before the hyphen technical? Measured on the library (26.11.2026)
     /// it holds <c>H.264</c>, <c>HEVC</c>, <c>x265</c>, <c>X64</c> or <c>1080p</c> — and, for
     /// library names, the episode marker. The dots in the section are NO separator for the word
     /// (<c>H.264</c> stays one), they are only read at the end: the last word before the hyphen
@@ -630,7 +630,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M761: does the word end on a technical token? Catches <c>WEB-DL.AAC2.0.H.264</c> and
+    /// CF-24: does the word end on a technical token? Catches <c>WEB-DL.AAC2.0.H.264</c> and
     /// <c>DDP5.1</c> without the dot having to become a separator.
     /// </summary>
     /// <param name="wort">A word from the section before the hyphen.</param>
@@ -652,7 +652,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M430: the group inside the last <c>-</c>-segment. Two shapes beyond the plain token are read
+    /// UP-07: the group inside the last <c>-</c>-segment. Two shapes beyond the plain token are read
     /// because the library writes them: <c>…x264-ZoroSenpai_EniaHD</c> (an uploader pair, the group is
     /// the first half) and <c>…x264-rothebehap.mp4</c> (a second extension left in the name).
     /// A segment that contains whitespace is a TITLE, not a group — "… - S02E12 - Meet the Evilmans"
@@ -689,7 +689,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M430: the group named inside a bracket the name ends with.
+    /// UP-07: the group named inside a bracket the name ends with.
     /// </summary>
     private static string? GroupInside(string inner)
     {
@@ -723,7 +723,7 @@ public static partial class SeasonPack
         return null;
     }
 
-    /// <summary>F-M430: last token after a separator, when the token before it is technical.</summary>
+    /// <summary>UP-07: last token after a separator, when the token before it is technical.</summary>
     private static string? LastTokenAfter(string name, char separator)
     {
         var parts = name.Split(separator, StringSplitOptions.RemoveEmptyEntries);
@@ -737,7 +737,7 @@ public static partial class SeasonPack
         return IsPlainToken(last) && IsTechnicalToken(previous) ? last : null;
     }
 
-    /// <summary>F-M430: is this a token that could be a release group at all?</summary>
+    /// <summary>UP-07: is this a token that could be a release group at all?</summary>
     private static bool IsPlainToken(string token)
     {
         if (token.Length is < 2 or > 16)
@@ -760,7 +760,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M430: the tokens that stand IN FRONT of a group in a release name. Anything else means the
+    /// UP-07: the tokens that stand IN FRONT of a group in a release name. Anything else means the
     /// name ends in its own title, and no group is claimed.
     /// </summary>
     private static bool IsTechnicalToken(string token)
@@ -777,7 +777,7 @@ public static partial class SeasonPack
                 or "hdr" or "hdr10" or "dv" or "sdr" => true,
             "proper" or "repack" or "extended" or "uncut" or "remastered" => true,
 
-            // F-M761: measured on the library (26.11.2026) — "The Rainmaker S02E01-HDTV-X64-NGP" and
+            // CF-24: measured on the library (26.11.2026) — "The Rainmaker S02E01-HDTV-X64-NGP" and
             // "…hevc10.SubS-Me7alh" carry their group behind these two markers. Without them, real
             // groups would lose their names only because no codec stands there.
             "x64" or "264" or "265" or "subs" or "sub" or "esub" => true,
@@ -786,7 +786,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M376: the codec token a release name would carry.
+    /// ST-23: the codec token a release name would carry.
     /// </summary>
     /// <param name="codec">Codec name as the stream reports it.</param>
     /// <returns>Token such as <c>x265</c>, or null.</returns>
@@ -869,7 +869,7 @@ public static partial class SeasonPack
     private static partial Regex EpisodeMarker();
 
     /// <summary>
-    /// The name a single subtitle upload carries (F-M29/F-M30). Lives here because the pack's
+    /// The name a single subtitle upload carries (UP-15/UP-16). Lives here because the pack's
     /// inner entries must stay byte-identical in name to what a single upload would have sent.
     /// </summary>
     /// <param name="isSeries">Series or movie.</param>
@@ -883,7 +883,7 @@ public static partial class SeasonPack
     public static string NeutralFileName(
         bool isSeries, string imdbId, int season, int episode, string language, string contentHash,
         bool hi = false, string? releaseName = null, string? baseName = null)
-        // F-M1193: ONE name rule for every upload — the pack path asks the same builder as the single.
+        // UP-16: ONE name rule for every upload — the pack path asks the same builder as the single.
         => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, language, contentHash, hi, releaseName, baseName);
 
     /// <summary>

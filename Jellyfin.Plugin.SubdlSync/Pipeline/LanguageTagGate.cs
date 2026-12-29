@@ -50,7 +50,7 @@ public sealed record LanguageResolution(
 }
 
 /// <summary>
-/// F-M261: the download quality gate that resolves untagged and 'und' subtitle tracks and —
+/// QA-02: the download quality gate that resolves untagged and 'und' subtitle tracks and —
 /// when enabled — writes the found language back into the container.
 /// <para>
 /// Both halves answer the SAME gap, which is why they are one gate rather than two features.
@@ -96,18 +96,18 @@ public sealed class LanguageTagGate
 
     /// <summary>
     /// True when a dry run is armed for EITHER direction, and the write half must therefore stand
-    /// down (F-M22).
+    /// down (UP-25).
     /// </summary>
     /// <remarks>
-    /// F-M263 (user decision 30.09.2026): both dry-run switches suppress the container rewrite, not
+    /// RT-09 (user decision 30.09.2026): both dry-run switches suppress the container rewrite, not
     /// just the one for their own direction. The reason is that this pass is not part of either
     /// pipeline's search work — it edits media FILES, and it runs from the seeder, which belongs to
     /// no direction at all: the seeder scans before both pipelines and is reached by every trigger.
     /// Tying the write to one switch would leave the other dry run rewriting the user's library,
-    /// which is exactly what F-M22 forbids. Detection still runs in a dry run — the run's value is
+    /// which is exactly what UP-25 forbids. Detection still runs in a dry run — the run's value is
     /// reporting what it WOULD do — so this gates the WRITE only, never the resolution.
     /// </remarks>
-    // F-M276: the upload dry run walks the decision path up to just before the transfer and consumes no API call.
+    // UP-25: the upload dry run walks the decision path up to just before the transfer and consumes no API call.
     public bool DryRunActive => _config.DryRun || _config.DownloadDryRun;
 
     /// <summary>
@@ -115,7 +115,7 @@ public sealed class LanguageTagGate
     /// </summary>
     /// <remarks>
     /// The definition of "untagged" lives here and nowhere else. It matches what the upload
-    /// pipeline has treated as undecided since F-M74: a NULL/empty tag means <c>und</c>, and
+    /// pipeline has treated as undecided since UP-11: a NULL/empty tag means <c>und</c>, and
     /// so does the literal <c>und</c>/<c>undefined</c>. Keeping one copy is deliberate —
     /// the four name parsers and the three HI readers that existed in parallel all drifted.
     /// </remarks>
@@ -143,7 +143,7 @@ public sealed class LanguageTagGate
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The resolution outcome. Never throws for a per-file failure.</returns>
     /// <remarks>
-    /// F-M264 (user order 30.09.2026, "please only once"): a file whose tags this install already
+    /// UP-18 (user order 30.09.2026, "please only once"): a file whose tags this install already
     /// wrote is not written a second time. Measured on prod 30.09.2026 — Paris.Has.Fallen.S02E04
     /// was rewritten twice inside one cycle, 8 s apart: the DOWNLOAD-seed pass wrote the codes,
     /// and the UPLOAD-seed pass that follows in the same cycle found the SAME tracks untagged and
@@ -194,9 +194,9 @@ public sealed class LanguageTagGate
 
         // Positions are taken against the UNFILTERED subtitle list: ffmpeg's 0:s:N counts
         // bitmap and forced tracks as well, so a position from a filtered list names a
-        // different stream (the invariant F-M246/F-M257 already document).
+        // different stream (the invariant ST-07/ST-08 already document).
         var pending = new List<(int Pos, MediaStream Stream)>();
-        // F-M284: the FORCED positions of this file, collected in the same pass that computes every
+        // ST-06: the FORCED positions of this file, collected in the same pass that computes every
         // other position — so the rewrite below re-states a fact that was already measured here
         // rather than re-deriving it. The disposition is the container's own record of "forced", and
         // a track that carries one must still carry it after the tags are written.
@@ -214,7 +214,7 @@ public sealed class LanguageTagGate
                 forcedPositions.Add(pos);
             }
 
-            // F-M246/F-M284: a forced or bitmap track is not the film's dialogue, so it needs no
+            // ST-07/ST-06: a forced or bitmap track is not the film's dialogue, so it needs no
             // tag — the ONE predicate, shared with the uploader and the seeder.
             if (!SidecarNaming.IsDialogueStream(s))
             {
@@ -246,7 +246,7 @@ public sealed class LanguageTagGate
 
         // The per-track attempt record, consulted BEFORE the container is touched at all. A
         // position whose detection already ran is dropped here, and when every pending position
-        // was already tried the file is not opened even for the metadata probe below (F-M266).
+        // was already tried the file is not opened even for the metadata probe below (UP-18).
         // The expensive half is extraction plus classification, but skipping the probe too is what
         // makes "already tried" cost nothing on a file that keeps refusing to resolve.
         //
@@ -284,10 +284,10 @@ public sealed class LanguageTagGate
             if (skipped > 0)
             {
                 // Normal, not PerItem: "this file was NOT opened again" is the whole point of the
-                // record, and the sibling F-M264 line is at Normal for the same reason. At PerItem
+                // record, and the sibling UP-18 line is at Normal for the same reason. At PerItem
                 // the operator could never tell a skipped file from an untouched one.
                 LogUtil.Normal(_logger,
-                    "[Sub Scribe-D] {File} — {Count} track(s) already ran through language detection; container not re-opened (F-M266).",
+                    "[Sub Scribe-D] {File} — {Count} track(s) already ran through language detection; container not re-opened (UP-18).",
                     System.IO.Path.GetFileName(mediaPath), skipped);
             }
         }
@@ -297,7 +297,7 @@ public sealed class LanguageTagGate
             return new LanguageResolution(tracks, wanted, untagged, written);
         }
 
-        // F-M264 (30.09.2026): the stream list above is Jellyfin's CACHED snapshot, and it does not
+        // UP-18 (30.09.2026): the stream list above is Jellyfin's CACHED snapshot, and it does not
         // know about a tag this install wrote minutes ago. Ask the CONTAINER instead — one ffprobe
         // call, no remux — and drop every position that already carries a usable tag. This is what
         // makes the gate run once per file instead of once per seed: the download-seed pass writes
@@ -332,7 +332,7 @@ public sealed class LanguageTagGate
             if (alreadyTagged > 0)
             {
                 LogUtil.Normal(_logger,
-                    "[Sub Scribe-D] {File} — {Count} track(s) already carry a language tag in the container; nothing to write (F-M264).",
+                    "[Sub Scribe-D] {File} — {Count} track(s) already carry a language tag in the container; nothing to write (UP-18).",
                     System.IO.Path.GetFileName(mediaPath), alreadyTagged);
             }
         }
@@ -341,7 +341,7 @@ public sealed class LanguageTagGate
         {
             return new LanguageResolution(tracks, wanted, untagged, written);
         }
-        // One ffmpeg pass for every unresolved stream of this file (F-M5): ffmpeg re-reads the
+        // One ffmpeg pass for every unresolved stream of this file (QA-01): ffmpeg re-reads the
         // whole container per call, and this file has 44 of them.
         var positions = new List<int>();
         foreach (var (pos, _) in pending)
@@ -378,7 +378,7 @@ public sealed class LanguageTagGate
             }
 
             // The 2 KB floor runs BEFORE detection, in the same order the uploader has used
-            // since F-M74: a tiny track yields a garbage verdict, and a wrong language is
+            // since UP-11: a tiny track yields a garbage verdict, and a wrong language is
             // worse than none — it would claim coverage the file does not have.
             if (text.Length < 2048)
             {
@@ -408,7 +408,7 @@ public sealed class LanguageTagGate
                 System.IO.Path.GetFileName(mediaPath), pos, detected, text.Length);
         }
 
-        // F-M1015 (instruction 13.12.2026: "Leave the file untouched"): the caller can opt out of
+        // CF-21 (instruction 13.12.2026: "Leave the file untouched"): the caller can opt out of
         // writing. Then the file stays byte for byte as it was, its hash does
         // not change, and there is no identity to move — the detected language only goes into
         // the store. The return here is the same path a dry run already takes.
@@ -419,7 +419,7 @@ public sealed class LanguageTagGate
 
         // Write the tags back into the container. Callers run this BEFORE the media hash:
         // the hash covers the first and last 64 KB and a Matroska segment header carries its
-        // own size, so a tag write changes the identity of the file (F-M261).
+        // own size, so a tag write changes the identity of the file (QA-02).
         var iso639 = new Dictionary<int, string>();
         foreach (var kv in wanted)
         {
@@ -429,7 +429,7 @@ public sealed class LanguageTagGate
         // The hash pair. Read BEFORE the write, read again AFTER it, and hand both back: the
         // caller moves the file's registry rows from the old key to the new one. Without the pair
         // the rewrite would leave the file with two identities — the rows under the old hash stay,
-        // because nothing prunes a media row whose Jellyfin item is still there (F-M261).
+        // because nothing prunes a media row whose Jellyfin item is still there (QA-02).
         string? oldHash = _registry?.GetMediaHash(mediaPath);
 
         written = await FfmpegTools.WriteLanguageTagsAsync(ffmpegPath, mediaPath, iso639, _logger, _config, ct, forcedPositions)
@@ -445,7 +445,7 @@ public sealed class LanguageTagGate
             oldHash = null;
         }
 
-        // F-M262: one line per FILE at Normal, not only at Verbose. This pass edits the user's media
+        // LG-10: one line per FILE at Normal, not only at Verbose. This pass edits the user's media
         // files, and until now a successful write left NO trace at Normal — every line of this gate
         // is a PerItem line, and the write itself logged nothing on success, so the only way to learn
         // that a container had been rewritten was to raise the plugin to Verbose and read the

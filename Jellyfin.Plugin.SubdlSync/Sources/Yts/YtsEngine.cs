@@ -36,7 +36,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 /// base64 field), so a fetch needs no page in between. Every row is one file — the ZIP holds exactly
 /// one subtitle — so <c>CanOfferSeasonPacks</c> stays off.
 /// <para>
-/// ONE PAGE, THE LANGUAGES SIEVED FROM ITS ROWS (F-M1188). The film page lists every language it
+/// ONE PAGE, THE LANGUAGES SIEVED FROM ITS ROWS (UP-50). The film page lists every language it
 /// carries in one answer; the engine asks once and keeps the wanted ones
 /// (<see cref="Zielsprachen"/>), so a second target language costs no second request.
 /// </para>
@@ -76,7 +76,7 @@ public sealed class YtsEngine : ISourceEngine
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
 
-        // WITHOUT this line the run never asks the source (F-M933 k).
+        // WITHOUT this line the run never asks the source (SR-29 k).
         UsesEngineEndpoint = true,
 
         // The site is addressed by IMDb id. It has a name search of its own, but the run holds the
@@ -97,7 +97,7 @@ public sealed class YtsEngine : ISourceEngine
     /// <summary>The fields this source declares.</summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new[]
     {
-        // F-M691: the direction switch stands alone — this source has no access field, no key and
+        // ST-28: the direction switch stands alone — this source has no access field, no key and
         // no library to switch.
         new SourceField(
             FieldDownloadEnabled,
@@ -152,7 +152,7 @@ public sealed class YtsEngine : ISourceEngine
 
         if (request.IsSeries)
         {
-            // F-M871: the reason belongs in the answer — "films only" is the source's own statement
+            // SR-23: the reason belongs in the answer — "films only" is the source's own statement
             // and the status line shows it, instead of a silent zero.
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "yts-subs.com carries films only — a series id answers 404 there"));
@@ -209,7 +209,7 @@ public sealed class YtsEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M980 ("we cache everything") for this source too: a row IS one file, so the store takes
+        // SR-34 ("we cache everything") for this source too: a row IS one file, so the store takes
         // it as well — the same file asked twice must not cost a second request.
         string cacheSchluessel = "yts-" + slug + ".srt";
         if (_context.ArchiveCache is { } ablage
@@ -285,7 +285,7 @@ public sealed class YtsEngine : ISourceEngine
             StringComparer.Ordinal);
 
     /// <summary>
-    /// Picks the rows of one page that answer a request. F-M1120, measured live on 20.12.2026: the
+    /// Picks the rows of one page that answer a request. SR-29, measured live on 20.12.2026: the
     /// page carries all languages at once, and two filters decide — the language and the deliberate
     /// skip for a spelling the table does not carry. There is NO hearing-impaired filter: the site
     /// marks no variant, and a filter would have thrown away all 402 rows of one film.
@@ -306,7 +306,7 @@ public sealed class YtsEngine : ISourceEngine
             if (zeile.Language.Length == 0)
             {
                 // A language this table does not carry (the site's "English/ German" pair, "None",
-                // "Big 5 code") is a deliberate skip (F-M561) — it must not land in a foreign bin.
+                // "Big 5 code") is a deliberate skip (UP-37) — it must not land in a foreign bin.
                 continue;
             }
 

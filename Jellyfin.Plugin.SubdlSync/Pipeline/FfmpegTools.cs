@@ -20,12 +20,12 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// The one place that talks to ffmpeg (F-M261).
+/// The one place that talks to ffmpeg (QA-02).
 /// <para>
 /// The binary lookup, the one-pass extraction and the language-tag write lived apart
 /// before this class existed: extraction sat in <c>UploadPipeline</c> only, so the download
 /// side had no way to read a container — which is exactly why untagged tracks could never be
-/// resolved there (F-M261). Two copies of the lookup would drift the way the four name
+/// resolved there (QA-02). Two copies of the lookup would drift the way the four name
 /// parsers and the three HI readers did, so there is one copy here.
 /// </para>
 /// <para>
@@ -41,7 +41,7 @@ public static class FfmpegTools
     private static readonly object PathLock = new();
     private static string? _cachedPath;
 
-    /// <summary>Sentinel that no real configuration value can equal (F-M261).</summary>
+    /// <summary>Sentinel that no real configuration value can equal (QA-02).</summary>
     private static string _cachedConfig = "\x11NITIAL\x11";
 
     /// <summary>
@@ -169,7 +169,7 @@ public static class FfmpegTools
     }
 
     /// <summary>
-    /// F-M5: extract EVERY given subtitle stream of one file in a SINGLE ffmpeg call.
+    /// QA-01: extract EVERY given subtitle stream of one file in a SINGLE ffmpeg call.
     /// </summary>
     /// <remarks>
     /// Why one call and not one per stream: ffmpeg must open and (over CIFS/NAS)
@@ -199,7 +199,7 @@ public static class FfmpegTools
     /// whether a null is a verdict or a suspicion.
     /// </returns>
     /// <summary>
-    /// F-M596: ends a running ffmpeg process together with its children. Best effort — an already
+    /// UP-03: ends a running ffmpeg process together with its children. Best effort — an already
     /// ended process is not an error, and an error while ending must not
     /// mask the cancellation. The call sits on the cancellation path so that no child outlives the run.
     /// </summary>
@@ -217,7 +217,7 @@ public static class FfmpegTools
                 // cancelled" was a false statement in the log (measured 18.11.2026: four times, and the run
                 // continued for hundreds of positions afterwards).
                 logger.LogInformation(
-                    "[Sub Scribe] EXTRACT CANCELLED {File} — the pass ended before its result was used (F-M596)",
+                    "[Sub Scribe] EXTRACT CANCELLED {File} — the pass ended before its result was used (UP-03)",
                     Path.GetFileName(mediaPath));
             }
         }
@@ -270,7 +270,7 @@ public static class FfmpegTools
                 // `-map 0:s:9?` on a file with 3 streams writes the FIRST subtitle stream
                 // (the English one) into the output slot meant for index 9, exits 0 and
                 // says nothing. That is a subtitle of the wrong language, silently
-                // duplicated, exactly what F-M71/F-M85 exist to prevent. Without '?', an
+                // duplicated, exactly what UP-16/UP-02 exist to prevent. Without '?', an
                 // unknown index fails the whole call (exit 234, no output). That is the
                 // honest outcome: the caller sees a non-zero exit, retries the empty
                 // streams one by one and records a real failure instead of uploading a
@@ -292,7 +292,7 @@ public static class FfmpegTools
                 return (result, -1);
             }
 
-            // F-M596 (operator approval 18.11.2026, "yes"): a cancellation now REALLY ends ffmpeg.
+            // UP-03 (operator approval 18.11.2026, "yes"): a cancellation now REALLY ends ffmpeg.
             // Previously only the wait broke off (`WaitForExitAsync(ct)`), the process kept running and
             // wrote into a directory that the finally block had just deleted — invisible in the
             // regular run, with the lookahead run (ExtractionLookahead) it would be an
@@ -330,7 +330,7 @@ public static class FfmpegTools
                         result[idx] = string.IsNullOrWhiteSpace(text) ? null : text;
                     }
                 }
-                // F-M726 (finding 24.11.2026 on "Yaga.S01E01"): a cancellation is not an error. Previously
+                // ST-42 (finding 24.11.2026 on "Yaga.S01E01"): a cancellation is not an error. Previously
                 // the general catch below caught the TaskCanceledException of the read-back and wrote an
                 // ERR line per stream — 24 lines for ONE cancelled lookahead, and the loop
                 // then did the same with every further stream. The cancellation now passes through: the
@@ -376,7 +376,7 @@ public static class FfmpegTools
     }
 
     /// <summary>
-    /// F-M261: writes a corrected language tag into the container for each given stream.
+    /// QA-02: writes a corrected language tag into the container for each given stream.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -403,7 +403,7 @@ public static class FfmpegTools
     /// <param name="logger">Logger.</param>
     /// <param name="config">Configuration, for the log mode.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <param name="forcedByPosition">F-M284: subtitle positions whose FORCED disposition must survive
+    /// <param name="forcedByPosition">ST-06: subtitle positions whose FORCED disposition must survive
     /// the rewrite. Written with the ADDITIVE form <c>+forced</c>, never the bare one — measured on a
     /// real container: <c>-disposition:s:s:N forced</c> CLEARS every other disposition of that stream
     /// (a stream carrying <c>default=1</c> came back as <c>default=0</c>), while <c>+forced</c> leaves
@@ -457,7 +457,7 @@ public static class FfmpegTools
                 psi.ArgumentList.Add("language=" + kv.Value);
             }
 
-            // F-M284: the forced disposition rides along with an ADDITIVE tag. `+forced` is applied on
+            // ST-06: the forced disposition rides along with an ADDITIVE tag. `+forced` is applied on
             // top of what the stream already has; the bare `forced` would RESET the stream's whole
             // disposition set (measured: default=1 became default=0), so a rewrite meant to add a
             // language would quietly strip a default flag. Only positions already measured as forced
@@ -517,7 +517,7 @@ public static class FfmpegTools
                 }
             }
 
-            // F-M284: and the FORCED disposition must have survived. It is the container's only record
+            // ST-06: and the FORCED disposition must have survived. It is the container's only record
             // of "this track is not the film's dialogue", so a rewrite that dropped it would silently
             // turn a forced track into the dialogue — and nothing downstream would notice, because the
             // row is re-observed from the very flag that just disappeared.
@@ -613,7 +613,7 @@ public static class FfmpegTools
             psi.ArgumentList.Add("-select_streams");
             psi.ArgumentList.Add("s");
             psi.ArgumentList.Add("-show_entries");
-            // F-M284: the forced disposition is read in the SAME probe as the tag. A rewrite writes
+            // ST-06: the forced disposition is read in the SAME probe as the tag. A rewrite writes
             // both, so both are verified in one pass — and a verification that checked only the tag
             // could report success on a rewrite that had dropped the forced flag.
             psi.ArgumentList.Add("stream=index:stream_tags=language:stream_disposition=forced");
@@ -698,7 +698,7 @@ public static class FfmpegTools
     }
 
     /// <summary>
-    /// F-M1175: the container's subtitle inventory for the season census — position, language,
+    /// UP-49: the container's subtitle inventory for the season census — position, language,
     /// title, forced flag and codec, read in ONE ffprobe call and never decoding any text.
     /// </summary>
     /// <remarks>
@@ -893,7 +893,7 @@ public static class FfmpegTools
 
     private static void DeleteDirectoryBestEffort(string path)
     {
-        // F-M7: always clean temp files (success AND failure)
+        // UP-02: always clean temp files (success AND failure)
         try
         {
             if (Directory.Exists(path))

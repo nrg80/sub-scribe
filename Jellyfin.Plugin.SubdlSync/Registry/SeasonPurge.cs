@@ -8,12 +8,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M740 (operator order 24.11.2026: "Then please delete all plugin db entries of brothers S01"):
+/// ST-38 (operator order 24.11.2026: "Then please delete all plugin db entries of brothers S01"):
 /// **remove one season completely from the store.**
 /// <para>
 /// Why this needs a path of its own: the store holds nothing simple for a season, but
 /// a tangle. The file (<see cref="FileEntity"/>) is the anchor; its tracks and their accessories carry
-/// the file identifier **inside their own key** (<c>#yyyyy#zzz</c>, F-M676) — the column <c>FileId</c>
+/// the file identifier **inside their own key** (<c>#yyyyy#zzz</c>, ST-20) — the column <c>FileId</c>
 /// does not exist, it would state the same thing twice. The marker matrix
 /// (<see cref="UploadEntity"/>, <see cref="ReferenceEntity"/>) hangs on the file or track key, the
 /// container membership (<see cref="PackTrackEntity"/>) on the container, container and season verdict on
@@ -93,7 +93,7 @@ public static class SeasonPurge
             // ---- season level: containers, membership, verdict ----------------------------
             var packs = db.PackRows.Where(p => p.ImdbId == id && p.Season == season).ToList();
             var packIds = packs.Select(p => p.PackId).ToList();
-            // F-M1012: READING a set is also an operation on the context and belongs under the gate.
+            // CF-06: READING a set is also an operation on the context and belongs under the gate.
             List<PackTrackEntity> mitglieder;
             lock (db.Gate)
             {
@@ -102,7 +102,7 @@ public static class SeasonPurge
             string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
             var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
 
-            // F-M1175: the season census of the files goes with the season — it speaks about the
+            // UP-49: the season census of the files goes with the season — it speaks about the
             // files of exactly this season and nothing else.
             string steckbriefPraeferenz = Registry.SeasonCensusStore.KeyPrefix
                 + id.Trim().ToLowerInvariant()

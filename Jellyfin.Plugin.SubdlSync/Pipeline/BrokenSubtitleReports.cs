@@ -13,7 +13,7 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M450: what one report to SubDL says, and which of its four categories it lands in.
+/// DL-16: what one report to SubDL says, and which of its four categories it lands in.
 /// <para>
 /// The text is DELIBERATELY bare. SubDL's report form offers four categories for a subtitle —
 /// "not a subtitle" (spam, fake, incomplete), "wrong release info", "stolen", "other" — and the
@@ -29,13 +29,13 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// </summary>
 public static class BrokenSubtitleReports
 {
-    /// <summary>"Not a subtitle" — spam, fake or incomplete (F-M450).</summary>
+    /// <summary>"Not a subtitle" — spam, fake or incomplete (DL-16).</summary>
     public const string CategoryIncomplete = "not_a_subtitle";
 
-    /// <summary>"Wrong release info" — the listing says something the file does not hold (F-M450).</summary>
+    /// <summary>"Wrong release info" — the listing says something the file does not hold (DL-16).</summary>
     public const string CategoryMetadata = "wrong_release_info";
 
-    /// <summary>"Other" — nothing in the catalogue covers it (F-M450).</summary>
+    /// <summary>"Other" — nothing in the catalogue covers it (DL-16).</summary>
     public const string CategoryOther = "other";
 
     /// <summary>The naked finding for a package that delivered no usable payload.</summary>
@@ -119,7 +119,7 @@ public static class BrokenSubtitleReports
         {
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
-            // F-M929 (operator instruction 07.12.2026: "also the tolerance"): the gate's bracket is
+            // UP-51 (operator instruction 07.12.2026: "also the tolerance"): the gate's bracket is
             // part of the measurement. A recipient who only reads "2394s vs. 1290s" cannot judge
             // whether that is within range — the tolerance tells them, without them knowing the setting.
             int? toleranz = NumberAfter(text, "tolerance ±");
@@ -217,7 +217,7 @@ public static class BrokenSubtitleReports
             ? "Package " + id + " ('" + release + "')"
             : "Package " + id + " ('" + release + "', " + lang + ")";
 
-        // F-M929: the measured file comes BEFORE the finding — without it, a report about a
+        // UP-51: the measured file comes BEFORE the finding — without it, a report about a
         // season pack does not say which episode is affected. The name goes in completely, unabridged:
         // a truncated file cannot be found again by the recipient.
         if (datei.Length > 0)
@@ -258,7 +258,7 @@ public static class BrokenSubtitleReports
             return null;
         }
 
-        // F-M1116: no account clause. The site knows which account sends — it answers the login itself,
+        // SR-33: no account clause. The site knows which account sends — it answers the login itself,
         // and a name in the text adds nothing a reader there cannot already see.
         string attribution = "Automated report by Sub Scribe (Jellyfin plugin) v"
             + (string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim()) + ".";
@@ -267,13 +267,13 @@ public static class BrokenSubtitleReports
     }
 }
 
-/// <summary>F-M450: one prepared report — category for SubDL and the comment that goes with it.</summary>
+/// <summary>DL-16: one prepared report — category for SubDL and the comment that goes with it.</summary>
 /// <param name="Category">One of the four SubDL categories.</param>
 /// <param name="Comment">The comment text, finding plus attribution.</param>
 public sealed record ReportText(string Category, string Comment)
 {
     /// <summary>
-    /// F-M687: the category in the boundary's neutral language — the same statement, without the
+    /// ST-26: the category in the boundary's neutral language — the same statement, without the
     /// site's wording. The report job carries it; only the engine translates the category into its own
     /// vocabulary, so that the flow never has to learn one source's reporting vocabulary.
     /// </summary>
@@ -281,7 +281,7 @@ public sealed record ReportText(string Category, string Comment)
 }
 
 /// <summary>
-/// F-M687: a report's category as a neutral kind of defect. The mapping is lossless for
+/// ST-26: a report's category as a neutral kind of defect. The mapping is lossless for
 /// the three categories that this run assigns (<c>not_a_subtitle</c>, <c>wrong_release_info</c>,
 /// <c>other</c>) — and it is the inverse of the mapping in the engine, so that a job again
 /// carries exactly the category that the finding yields.

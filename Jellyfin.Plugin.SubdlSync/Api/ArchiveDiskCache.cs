@@ -7,15 +7,15 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M370: archives kept on disk between runs, keyed by <see cref="ArchiveKey"/>.
+/// ST-04: archives kept on disk between runs, keyed by <see cref="ArchiveKey"/>.
 /// <para>
-/// F-M665: this cache belongs to no source. Every engine stores its archives here; which source
+/// SR-10: this cache belongs to no source. Every engine stores its archives here; which source
 /// delivered a file is recorded in the key space (<see cref="ArchiveKey.ForTvstSeason"/> for the
 /// season ZIP), not in the directory. Deadline and size limit therefore apply to everything that
 /// lies in the store — they are properties of the cache, not of a source.
 /// </para>
 /// <para>
-/// The run cache (F-M369) only helps inside one run — but a season pack serves one episode per
+/// The run cache (ST-04) only helps inside one run — but a season pack serves one episode per
 /// run, and with the free daily limit at 50 downloads a season needs several days. Measured on
 /// 01.11.2026: 51 archive fetches for 45 files, 26 of them on three packs; the run stopped at
 /// 98 of 1300 queued items because the quota was gone, so the next run asks for the same packs
@@ -30,14 +30,14 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </summary>
 public sealed class ArchiveDiskCache
 {
-    /// <summary>Ceiling per archive: bodies above this are not written (F-M386: own constant,
+    /// <summary>Ceiling per archive: bodies above this are not written (ST-04: own constant,
     /// it used to be borrowed from the removed run cache).</summary>
     private const int MaxEntryBytes = 16 * 1024 * 1024;
 
     private readonly object _sync = new();
 
     /// <summary>
-    /// F-M1131: the inventory is memoised per store directory and shared by every instance — two
+    /// UP-48: the inventory is memoised per store directory and shared by every instance — two
     /// pipelines writing the same store must not each count their own truth.
     /// </summary>
     private static readonly object InventoryLock = new();
@@ -51,7 +51,7 @@ public sealed class ArchiveDiskCache
     private long _maxBytes;
 
     /// <summary>
-    /// F-M767 (operator 26.11.2026: "Then please introduce extensive debug logging for all
+    /// CF-22 (operator 26.11.2026: "Then please introduce extensive debug logging for all
     /// cache operations"): the store NOW reports every operation. Until 12.3.8.66 it said
     /// nothing — the SubDL client had two lines on a channel Jellyfin does not write, and
     /// the tvst client none at all. One line per hit, miss (with reason), store (with reason),
@@ -79,7 +79,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M427 (operator order 03.11.2026: "please purge the cache on db reset"): removes every archive
+    /// UP-26 (operator order 03.11.2026: "please purge the cache on db reset"): removes every archive
     /// this cache wrote, and nothing else.
     /// <para>
     /// Static and folder-based on purpose: a reset must be able to purge without a live instance, and the
@@ -99,7 +99,7 @@ public sealed class ArchiveDiskCache
         string dir = Path.Combine(dataFolder, "archive-cache");
         if (!System.IO.Directory.Exists(dir))
         {
-            Pipeline.LogUtil.Detail(mode, logger, "[Sub Scribe-Cache] purge — no folder \"{Dir}\", nothing to remove (F-M767)", dir);
+            Pipeline.LogUtil.Detail(mode, logger, "[Sub Scribe-Cache] purge — no folder \"{Dir}\", nothing to remove (CF-22)", dir);
             return 0;
         }
 
@@ -135,12 +135,12 @@ public sealed class ArchiveDiskCache
         }
 
         Pipeline.LogUtil.Detail(
-            mode, logger, "[Sub Scribe-Cache] purge — {Removed} archive(s) removed from \"{Dir}\" (F-M767)", removed, dir);
+            mode, logger, "[Sub Scribe-Cache] purge — {Removed} archive(s) removed from \"{Dir}\" (CF-22)", removed, dir);
         return removed;
     }
 
     /// <summary>
-    /// F-M767: gives the store the logger of the run. The run calls that as soon as it uses its cache
+    /// CF-22: gives the store the logger of the run. The run calls that as soon as it uses its cache
     /// — from then on every operation is in the log (detail level, i.e. at logging "Debug").
     /// </summary>
     /// <param name="logger">The run's logger.</param>
@@ -191,7 +191,7 @@ public sealed class ArchiveDiskCache
             if (string.IsNullOrWhiteSpace(dataFolder) || _ttlDays == 0 || _maxBytes == 0)
             {
                 _directory = null;
-                Log("off — {Days} day(s), {Mb} MB: nothing is read or written (F-M370)", _ttlDays, _maxBytes / (1024L * 1024L));
+                Log("off — {Days} day(s), {Mb} MB: nothing is read or written (ST-04)", _ttlDays, _maxBytes / (1024L * 1024L));
                 return;
             }
 
@@ -200,7 +200,7 @@ public sealed class ArchiveDiskCache
             {
                 System.IO.Directory.CreateDirectory(dir);
                 _directory = dir;
-                Log("configured — folder \"{Dir}\", {Days} day(s), {Mb} MB (F-M767)", dir, _ttlDays, _maxBytes / (1024L * 1024L));
+                Log("configured — folder \"{Dir}\", {Days} day(s), {Mb} MB (CF-22)", dir, _ttlDays, _maxBytes / (1024L * 1024L));
             }
             catch (Exception ex)
             {
@@ -220,7 +220,7 @@ public sealed class ArchiveDiskCache
             Misses = 0;
             Stores = 0;
             Removed = 0;
-            Log("counters reset — hits, misses, stores and removals start at zero for this run (F-M767)");
+            Log("counters reset — hits, misses, stores and removals start at zero for this run (CF-22)");
         }
     }
 
@@ -235,7 +235,7 @@ public sealed class ArchiveDiskCache
         bytes = null;
         if (!Enabled || string.IsNullOrEmpty(key))
         {
-            Log("lookup \"{Key}\" — the cache is off, nothing is read (F-M767)", key ?? "(no key)");
+            Log("lookup \"{Key}\" — the cache is off, nothing is read (CF-22)", key ?? "(no key)");
             return false;
         }
 
@@ -248,7 +248,7 @@ public sealed class ArchiveDiskCache
                 if (!info.Exists || info.Length == 0)
                 {
                     Misses++;
-                    Log("miss \"{Key}\" — no archive on disk (F-M767)", key);
+                    Log("miss \"{Key}\" — no archive on disk (CF-22)", key);
                     return false;
                 }
 
@@ -257,7 +257,7 @@ public sealed class ArchiveDiskCache
                     double tage = (DateTime.UtcNow - info.LastWriteTimeUtc).TotalDays;
                     Delete(path, "expired");
                     Misses++;
-                    Log("miss \"{Key}\" — expired ({Age:0.0} day(s) > {Ttl} day(s)), removed (F-M767)", key, tage, _ttlDays);
+                    Log("miss \"{Key}\" — expired ({Age:0.0} day(s) > {Ttl} day(s)), removed (CF-22)", key, tage, _ttlDays);
                     return false;
                 }
 
@@ -275,17 +275,17 @@ public sealed class ArchiveDiskCache
                 }
 
                 Hits++;
-                // F-M849 (operator question 01.12.2026: "Were the packs cached?"): a hit is an
+                // SR-34 (operator question 01.12.2026: "Were the packs cached?"): a hit is an
                 // event that has to be visible in a normal run — before that it sat only on `Detail`, and
                 // with that "was the container stored?" could not be answered on a prod run.
                 // Failures stay on `Detail`: they are the normal case, not the exception.
-                // F-M990 (operator instruction 12.12.2026: "Read and write accesses, delete accesses for
+                // LG-09 (operator instruction 12.12.2026: "Read and write accesses, delete accesses for
                 // all cache operations — but level debug only"): the hit belongs on `Detail`.
                 // One line per access, not per run — with 968 hits a day the log would otherwise be
-                // unreadable, and the number is in the run summary anyway (F-M965).
-                Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (F-M990)", key);
+                // unreadable, and the number is in the run summary anyway (TM-21).
+                Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (LG-09)", key);
                 Log(
-                    "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (F-M767)",
+                    "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (CF-22)",
                     key, bytes.Length, (DateTime.UtcNow - info.LastWriteTimeUtc).TotalHours, Count(), SizeBytes());
                 return bytes.Length > 0;
             }
@@ -293,7 +293,7 @@ public sealed class ArchiveDiskCache
             {
                 LastError = ex.Message;
                 Misses++;
-                Log("miss \"{Key}\" — unreadable: {Error} (F-M767)", key, ex.Message);
+                Log("miss \"{Key}\" — unreadable: {Error} (CF-22)", key, ex.Message);
                 return false;
             }
         }
@@ -307,12 +307,12 @@ public sealed class ArchiveDiskCache
     /// <param name="bytes">Archive body.</param>
     public void Put(string? key, byte[]? bytes, string? language = null)
     {
-        // F-M849: storing is an event, not noise — one line per stored container.
-        Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] write \"{Key}\" ({Bytes} B) (F-M990)",
+        // SR-34: storing is an event, not noise — one line per stored container.
+        Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] write \"{Key}\" ({Bytes} B) (LG-09)",
             key ?? "(no key)", bytes?.Length ?? 0);
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
         {
-            Log("not stored \"{Key}\" — {Why} (F-M767)", key ?? "(no key)",
+            Log("not stored \"{Key}\" — {Why} (CF-22)", key ?? "(no key)",
                 !Enabled ? "the cache is off"
                 : string.IsNullOrEmpty(key) ? "no key"
                 : bytes == null ? "no body"
@@ -322,17 +322,17 @@ public sealed class ArchiveDiskCache
 
         if (bytes.Length > MaxEntryBytes)
         {
-            Log("not stored \"{Key}\" — {Bytes} B is above the per-archive ceiling of {Max} B (F-M767)", key, bytes.Length, MaxEntryBytes);
+            Log("not stored \"{Key}\" — {Bytes} B is above the per-archive ceiling of {Max} B (CF-22)", key, bytes.Length, MaxEntryBytes);
             return;
         }
 
         // Packs only, for the same reason the client refuses plain bodies: a page segment is
         // shared by every file of that page, so a single file stored under it would be served to
-        // the wrong caller. A ZIP carries the whole page (see ArchiveKey and F-M370).
+        // the wrong caller. A ZIP carries the whole page (see ArchiveKey and ST-04).
         if (bytes.Length <= 4 || bytes[0] != 'P' || bytes[1] != 'K')
         {
             // Packs only: a single body under a page segment would be served to the wrong caller.
-            Log("not stored \"{Key}\" — {Bytes} B is not a ZIP, only containers are kept (F-M767)", key, bytes.Length);
+            Log("not stored \"{Key}\" — {Bytes} B is not a ZIP, only containers are kept (CF-22)", key, bytes.Length);
             return;
         }
 
@@ -344,22 +344,22 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
-                ForgetInventory(_directory); // F-M1131
+                ForgetInventory(_directory); // UP-48
                 Stores++;
                 Log(
-                    "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
+                    "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (CF-22)",
                     key, bytes.Length, Count(), SizeBytes());
             }
             catch (Exception ex)
             {
                 LastError = ex.Message;
-                Log("NOT stored \"{Key}\" — write failed: {Error} (F-M767)", key, ex.Message);
+                Log("NOT stored \"{Key}\" — write failed: {Error} (CF-22)", key, ex.Message);
             }
         }
     }
 
     /// <summary>
-    /// F-M980 (operator instruction 12.12.2026: "we cache everything. Zips, season packs, single subs,
+    /// SR-34 (operator instruction 12.12.2026: "we cache everything. Zips, season packs, single subs,
     /// whatever is not zipped gets zipped. Everything we download"): stores ANY downloaded body.
     /// <para>
     /// A body that is not a ZIP is wrapped into a one-entry ZIP before it is written. That keeps the
@@ -377,7 +377,7 @@ public sealed class ArchiveDiskCache
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
         {
             Log(
-                "not stored \"{Key}\" — {Why} (F-M980)",
+                "not stored \"{Key}\" — {Why} (SR-34)",
                 key ?? "(no key)",
                 !Enabled ? "the cache is off"
                 : string.IsNullOrEmpty(key) ? "no key"
@@ -389,7 +389,7 @@ public sealed class ArchiveDiskCache
         byte[] body = LooksLikeZip(bytes) ? bytes : WrapSingle(entryName, bytes);
         if (body.Length > MaxEntryBytes)
         {
-            Log("not stored \"{Key}\" — {Bytes} B is above the per-archive ceiling of {Max} B (F-M980)", key, body.Length, MaxEntryBytes);
+            Log("not stored \"{Key}\" — {Bytes} B is above the per-archive ceiling of {Max} B (SR-34)", key, body.Length, MaxEntryBytes);
             return false;
         }
 
@@ -398,7 +398,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M980: reads a body written by <see cref="PutBody"/>. A container that holds exactly ONE
+    /// SR-34: reads a body written by <see cref="PutBody"/>. A container that holds exactly ONE
     /// subtitle is unwrapped again, so the caller gets back what the source had sent; a container
     /// with several entries is handed over as a container, which is what the caller saw anyway.
     /// </summary>
@@ -421,7 +421,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M980: how many subtitles a downloaded body carries. A plain file carries exactly one; a ZIP
+    /// SR-34: how many subtitles a downloaded body carries. A plain file carries exactly one; a ZIP
     /// carries one per subtitle entry. Used for the statistics, which show FILES/SUBS — a single
     /// download can be one file with three subtitles in it, so the two numbers may differ.
     /// </summary>
@@ -461,13 +461,13 @@ public sealed class ArchiveDiskCache
         }
     }
 
-    /// <summary>F-M980: whether a body starts with the ZIP signature.</summary>
+    /// <summary>SR-34: whether a body starts with the ZIP signature.</summary>
     /// <param name="body">Candidate body.</param>
     /// <returns>True for a ZIP (including an empty one).</returns>
     public static bool LooksLikeZip(byte[]? body)
         => body is { Length: > 4 } && body[0] == 'P' && body[1] == 'K';
 
-    /// <summary>F-M980: wraps a plain body into a one-entry ZIP.</summary>
+    /// <summary>SR-34: wraps a plain body into a one-entry ZIP.</summary>
     /// <param name="entryName">Entry name; a default is used when empty.</param>
     /// <param name="bytes">The plain body.</param>
     /// <returns>The container bytes.</returns>
@@ -490,7 +490,7 @@ public sealed class ArchiveDiskCache
         return ms.ToArray();
     }
 
-    /// <summary>F-M980: returns the only subtitle entry of a container, or null when it holds none or several.</summary>
+    /// <summary>SR-34: returns the only subtitle entry of a container, or null when it holds none or several.</summary>
     /// <param name="body">A body that may be a ZIP.</param>
     /// <returns>The single entry's bytes, or null.</returns>
     private static byte[]? UnwrapSingle(byte[] body)
@@ -536,7 +536,7 @@ public sealed class ArchiveDiskCache
         }
     }
 
-    /// <summary>F-M980: subtitle file extensions the counter recognises.</summary>
+    /// <summary>SR-34: subtitle file extensions the counter recognises.</summary>
     /// <param name="name">Entry name.</param>
     /// <returns>True for a subtitle file.</returns>
     private static bool IsSubtitleName(string name)
@@ -555,7 +555,7 @@ public sealed class ArchiveDiskCache
     {
         if (!Enabled || _directory == null)
         {
-            Log("trim skipped — the cache is off (F-M767)");
+            Log("trim skipped — the cache is off (CF-22)");
             return 0;
         }
 
@@ -587,7 +587,7 @@ public sealed class ArchiveDiskCache
                 if (total <= _maxBytes)
                 {
                     Log(
-                        "trim — {Expired} expired, nothing evicted; {Count} archive(s) / {Total} B held, ceiling {Max} B (F-M767)",
+                        "trim — {Expired} expired, nothing evicted; {Count} archive(s) / {Total} B held, ceiling {Max} B (CF-22)",
                         abgelaufen, files.Count, total, _maxBytes);
                     return abgelaufen;
                 }
@@ -606,14 +606,14 @@ public sealed class ArchiveDiskCache
                 }
 
                 Log(
-                    "trim — {Expired} expired, {Evicted} evicted for the size ceiling; {Total} B held, ceiling {Max} B (F-M767)",
+                    "trim — {Expired} expired, {Evicted} evicted for the size ceiling; {Total} B held, ceiling {Max} B (CF-22)",
                     abgelaufen, verdrangt, total, _maxBytes);
                 return abgelaufen + verdrangt;
             }
             catch (Exception ex)
             {
                 LastError = ex.Message;
-                Log("trim failed — {Error} (F-M767)", ex.Message);
+                Log("trim failed — {Error} (CF-22)", ex.Message);
             }
 
             return 0;
@@ -635,7 +635,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M1131 (Betreiber-Hinweis 20.12.2026: "Das hatte irgendeinen ram grund"): der Bestand wird im
+    /// UP-48 (Betreiber-Hinweis 20.12.2026: "Das hatte irgendeinen ram grund"): der Bestand wird im
     /// Speicher gehalten, nicht in einer zweiten Tabelle und nicht bei jedem Zugriff gelaufen. Ein
     /// Durchlauf ueber 4.800 Eintraege kostet 21,5 ms und legt je Datei einen Eintrag an — die Logzeile
     /// nach JEDEM Treffer und JEDEM Ablegen loeste zwei solche Durchlaeufe aus.
@@ -677,7 +677,7 @@ public sealed class ArchiveDiskCache
                 return (0, 0);
             }
 
-            // F-M1131 (operator instruction 20.12.2026: "ich will das der ram nicht wieder steigt"):
+            // UP-48 (operator instruction 20.12.2026: "ich will das der ram nicht wieder steigt"):
             // the map holds one entry per store directory and never grows beyond that. The cap is a
             // belt on top — a data folder that moves would otherwise leave its old key behind.
             if (Inventory.Count >= 8)
@@ -691,7 +691,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M1131: a write or a delete makes the remembered inventory stale — it is dropped, not patched,
+    /// UP-48: a write or a delete makes the remembered inventory stale — it is dropped, not patched,
     /// so a concurrent writer cannot leave a half-counted state behind.
     /// </summary>
     /// <param name="directory">Store directory.</param>
@@ -704,7 +704,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M981 (operator question 12.12.2026: "Is the : in the cache file name platform independent?"): the key is
+    /// SR-35 (operator question 12.12.2026: "Is the : in the cache file name platform independent?"): the key is
     /// turned into a file name that survives every file system this plugin can live on.
     /// <para>
     /// NOT portable, and therefore replaced: a colon (Windows drive separator / alternate data
@@ -728,7 +728,7 @@ public sealed class ArchiveDiskCache
         return Path.Combine(_directory!, safe + ".zip");
     }
 
-    /// <summary>F-M981: replaces everything a file system may refuse with an underscore.</summary>
+    /// <summary>SR-35: replaces everything a file system may refuse with an underscore.</summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>The key reduced to portable characters.</returns>
     private static string SanitizeKey(string key)
@@ -743,7 +743,7 @@ public sealed class ArchiveDiskCache
         return sb.ToString();
     }
 
-    /// <summary>F-M981: eight hex characters of the key, used to keep a sanitised name unique.</summary>
+    /// <summary>SR-35: eight hex characters of the key, used to keep a sanitised name unique.</summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>The short hash.</returns>
     private static string ShortHash(string key)
@@ -753,7 +753,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: location of the marker "this season carries no ZIP for this language". Suffix
+    /// RS-18: location of the marker "this season carries no ZIP for this language". Suffix
     /// <c>.miss</c>, so that the clean-up and counting paths of the cache (<c>*.zip</c>) do not see it as a container
     /// — it is none, and it must not skew hit/miss/store.
     /// </summary>
@@ -761,7 +761,7 @@ public sealed class ArchiveDiskCache
     /// <returns>Full path of the marker file.</returns>
     private string MissPathFor(string key)
     {
-        // F-M981: the same sanitised file name as for the archive — a marker that the file system
+        // SR-35: the same sanitised file name as for the archive — a marker that the file system
         // rejects would be a marker that does not exist.
         string safe = SanitizeKey(key);
         if (!string.Equals(safe, key, StringComparison.Ordinal))
@@ -773,7 +773,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: reads the marker if it is still valid. An expired or unreadable marker is
+    /// RS-18: reads the marker if it is still valid. An expired or unreadable marker is
     /// removed and counts as absent — which follows from a new attempt, not a failure.
     /// </summary>
     /// <param name="key">Marker key.</param>
@@ -800,13 +800,13 @@ public sealed class ArchiveDiskCache
                 string text = File.ReadAllText(path).Trim();
                 if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime bis))
                 {
-                    Delete(path, "unreadable miss mark (F-M942)");
+                    Delete(path, "unreadable miss mark (RS-18)");
                     return false;
                 }
 
                 if (bis <= DateTime.UtcNow)
                 {
-                    Delete(path, "expired miss mark (F-M942)");
+                    Delete(path, "expired miss mark (RS-18)");
                     return false;
                 }
 
@@ -822,7 +822,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: remembers that a source has nothing for this item — until the point in time the
+    /// RS-18: remembers that a source has nothing for this item — until the point in time the
     /// caller names. What is written is a line of ISO time; deadline and size of the cache play
     /// no role, the marker is a note and not a container.
     /// </summary>
@@ -842,10 +842,10 @@ public sealed class ArchiveDiskCache
                 string path = MissPathFor(key);
                 bool neu = !File.Exists(path);
                 File.WriteAllText(path, untilUtc.ToString("O", CultureInfo.InvariantCulture));
-                // No hit/miss/store counter: the marker is not a container (F-M942).
+                // No hit/miss/store counter: the marker is not a container (RS-18).
                 Pipeline.LogUtil.Normal(_logger,
-                    neu ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (F-M942)"
-                        : "[Sub Scribe-Cache] miss extended to {Until} (F-M942)",
+                    neu ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (RS-18)"
+                        : "[Sub Scribe-Cache] miss extended to {Until} (RS-18)",
                     key, untilUtc);
             }
             catch (Exception ex)
@@ -856,7 +856,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: removes the marker — as soon as a ZIP arrives after all, the source counts as an
+    /// RS-18: removes the marker — as soon as a ZIP arrives after all, the source counts as an
     /// informant again and the next attempt is not throttled by an old note.
     /// </summary>
     /// <param name="key">Marker key.</param>
@@ -872,7 +872,7 @@ public sealed class ArchiveDiskCache
             string path = MissPathFor(key);
             if (File.Exists(path))
             {
-                Delete(path, "a ZIP arrived (F-M942)");
+                Delete(path, "a ZIP arrived (RS-18)");
             }
         }
     }
@@ -881,7 +881,7 @@ public sealed class ArchiveDiskCache
         _ttlDays > 0 && info.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-_ttlDays);
 
     /// <summary>
-    /// Removes one entry by key — for an entry that is there but unusable (F-M787: a damaged entry is
+    /// Removes one entry by key — for an entry that is there but unusable (CF-22: a damaged entry is
     /// removed, not repaired).
     /// </summary>
     /// <param name="key">The entry's key.</param>
@@ -904,14 +904,14 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
-            ForgetInventory(_directory); // F-M1131
+            ForgetInventory(_directory); // UP-48
             Removed++;
-            Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
+            Log("removed \"{File}\" — {Reason} (CF-22)", Path.GetFileName(path), reason);
         }
         catch (Exception ex)
         {
             LastError = ex.Message;
-            Log("could not remove \"{File}\" — {Reason}: {Error} (F-M767)", Path.GetFileName(path), reason, ex.Message);
+            Log("could not remove \"{File}\" — {Reason}: {Error} (CF-22)", Path.GetFileName(path), reason, ex.Message);
         }
     }
 }

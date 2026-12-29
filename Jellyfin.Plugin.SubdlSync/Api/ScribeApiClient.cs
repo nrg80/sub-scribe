@@ -28,21 +28,21 @@ using Jellyfin.Plugin.SubScribe.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// SubDL API v3 client (F-M8, F-M9, F-M19). Login → Bearer token; upload is a 3-step flow
+/// SubDL API v3 client (UP-14, UP-15, TM-03). Login → Bearer token; upload is a 3-step flow
 /// (getNId → uploadSingleSubtitle → uploadSubtitle).
-/// Credentials are never logged (F-M24b).
+/// Credentials are never logged (TM-02).
 /// </summary>
 public sealed class ScribeApiClient
 {
-    // F-M63 (user decision 09.09.2026 "official endpoint"): the official documented API
+    // TM-03 (user decision 09.09.2026 "official endpoint"): the official documented API
     // host is https://api.subdl.com (subdl.com/api-doc lists it for search, upload and /me;
     // api3.subdl.com appears NOWHERE in the docs — it is an undocumented mirror).
-    // F-M683: public, because the field description of the SubDL source takes its default from HERE — not
+    // ST-27: public, because the field description of the SubDL source takes its default from HERE — not
     // from a second, hand-typed address that would sit next to it at the next change.
     public const string ApiBase = "https://api.subdl.com";
     private readonly HttpClient _http;
 
-    // F-M369/F-M386 (operator order 02.11.2026: "only the disk cache from now on"): ONE archive cache,
+    // ST-04/ST-04 (operator order 02.11.2026: "only the disk cache from now on"): ONE archive cache,
     // and it is the disk cache. It answers inside a run as well — the pack is fetched once and
     // every further episode of it is a read from disk — so the run-scoped layer that used to sit
     // in front of it was removed rather than kept alongside. Two layers meant two code paths and
@@ -52,27 +52,27 @@ public sealed class ScribeApiClient
     private readonly ArchiveDiskCache _archiveDiskCache = new();
     private string? _token;
 
-    /// <summary>F-M450: account name from the login answer, used to sign automated reports.</summary>
+    /// <summary>DL-16: account name from the login answer, used to sign automated reports.</summary>
 
     /// <summary>
-    /// F-M529: the fields of the LAST search that arrived in a shape SubDL's documentation does not
+    /// QA-15: the fields of the LAST search that arrived in a shape SubDL's documentation does not
     /// allow, each naming the affected subtitle and attribute. The affected hits are dropped, not
     /// repaired — the operator's rule (17.11.2026): "Just reject such subs and bump the counter."
     /// </summary>
     public IReadOnlyList<JsonAnomalyRecord> LastJsonMismatches { get; private set; } = Array.Empty<JsonAnomalyRecord>();
 
-    /// <summary>F-M529: how many hits of the LAST search were rejected for that reason.</summary>
+    /// <summary>QA-15: how many hits of the LAST search were rejected for that reason.</summary>
     public int LastRejectedByFormat { get; private set; }
 
     /// <summary>
-    /// F-M866: the HTTP status of the LAST search answer of this client, 0 when none came. The run reads
+    /// SR-41: the HTTP status of the LAST search answer of this client, 0 when none came. The run reads
     /// it so that "0 hit(s)" and "no answer" stay two different statements and an empty
     /// answer does not look like a system fault.
     /// </summary>
     public int LastStatus { get; private set; }
 
     /// <summary>
-    /// F-M531: prepared reports about metadata format mismatches, waiting to be filed. The client
+    /// QA-15: prepared reports about metadata format mismatches, waiting to be filed. The client
     /// only prepares them; whether a report actually goes out is the pipeline's decision (it owns
     /// the switch and the run summary).
     /// </summary>
@@ -101,7 +101,7 @@ public sealed class ScribeApiClient
     {
         _http = http;
 
-        // F-M532: the parsers of the other answers (quota, own list, movie block, upload) have
+        // QA-15: the parsers of the other answers (quota, own list, movie block, upload) have
         // no logger of their own — their findings come through the same door as the search answer here.
         ScribeFieldSchema.OnMismatch = (f, context) => LogInfo(
             $"[Sub Scribe] Metadata format mismatch ({context}).\n"
@@ -109,7 +109,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// Gets the disk cache (F-M370). The download pipeline points it at the plugin's data folder
+    /// Gets the disk cache (ST-04). The download pipeline points it at the plugin's data folder
     /// and applies the two switches at run start; it stays off when either of them is 0.
     /// </summary>
     public ArchiveDiskCache ArchiveDiskCache => _archiveDiskCache;
@@ -118,10 +118,10 @@ public sealed class ScribeApiClient
     public event Action<string>? Log;
 
     /// <summary>
-    /// F-M24a (fixed 09.09.2026, user decision): debug trace per API round-trip —
+    /// LG-01 (fixed 09.09.2026, user decision): debug trace per API round-trip —
     /// EVERY search, download, upload, login call with method + status. The
     /// pipelines forward these to ILogger at LogLevel.Debug. Message only; URLs are
-    /// stripped of the api_key parameter before logging (F-M24b).
+    /// stripped of the api_key parameter before logging (TM-02).
     /// </summary>
     public event Action<string>? DebugTrace;
 
@@ -135,7 +135,7 @@ public sealed class ScribeApiClient
     public bool ServerRateLimited { get; private set; }
 
     /// <summary>
-    /// F-M72 (09.09.2026): set when the upload hit the 500-per-hour cap — SubDL
+    /// RS-08 (09.09.2026): set when the upload hit the 500-per-hour cap — SubDL
     /// reports it as HTTP 200 + status:false + "…500 subtitles per hour…" message.
     /// Not an error: the item stays due; the pipeline stops the run and a later
     /// run continues with the fresh hourly budget.
@@ -143,7 +143,7 @@ public sealed class ScribeApiClient
     public bool HourlyUploadCapHit { get; private set; }
 
     /// <summary>
-    /// F-M49 (user decision 08.09.2026 evening "which messages to react to"): set when
+    /// RS-07 (user decision 08.09.2026 evening "which messages to react to"): set when
     /// SubDL answers 403 "not_authorized" — the API key is invalid/revoked. Waiting or
     /// retrying is pointless: pipelines must stop IMMEDIATELY with a clear
     /// "check credentials" error, not treat it as a rate/limit problem.
@@ -153,14 +153,14 @@ public sealed class ScribeApiClient
 
 
     /// <summary>
-    /// F-M49: server-reported UTC time when the daily download quota resets
+    /// RS-07: server-reported UTC time when the daily download quota resets
     /// (x-ratelimit-reset header preferred, retry-after seconds as fallback).
     /// Null when the 429 response carried no usable reset information.
     /// </summary>
     public DateTime? RateLimitResetUtc { get; private set; }
 
     /// <summary>
-    /// F-M58 (09.09.2026): true when the last 429 was a TRANSIENT server
+    /// DL-07 (09.09.2026): true when the last 429 was a TRANSIENT server
     /// overload (body error "service_busy" with retryAfterSeconds), NOT the
     /// account daily limit. Callers should wait the short retryAfterSeconds
     /// window and continue the run instead of aborting it. Verified live
@@ -171,34 +171,34 @@ public sealed class ScribeApiClient
     public bool TransientOverload { get; private set; }
 
     /// <summary>
-    /// F-M58: seconds to wait before the next call after a transient-overload
+    /// DL-07: seconds to wait before the next call after a transient-overload
     /// 429 (server-reported retryAfterSeconds, default 5 when absent).
     /// </summary>
     public int TransientRetrySeconds { get; private set; }
 
-    // ==================== F-M152 (rev.10) — v2 rate state ====================
+    // ==================== LG-12 (rev.10) — v2 rate state ====================
     // EVERY v2 response carries x-ratelimit-limit/remaining/reset (verified
     // live 17.09.2026). These props hold the last state —
     // no extra call needed. /me is NO longer called.
 
-    /// <summary>F-M152: last v2 x-ratelimit-limit value (API daily limit, 2000).</summary>
+    /// <summary>LG-12: last v2 x-ratelimit-limit value (API daily limit, 2000).</summary>
     public int? V2RateLimit { get; private set; }
 
-    /// <summary>F-M152: last v2 x-ratelimit-remaining value (live counter).</summary>
+    /// <summary>LG-12: last v2 x-ratelimit-remaining value (live counter).</summary>
     public int? V2RateRemaining { get; private set; }
 
-    /// <summary>F-M152: last v2 x-ratelimit-reset timestamp (exact server reset).</summary>
+    /// <summary>LG-12: last v2 x-ratelimit-reset timestamp (exact server reset).</summary>
     public DateTime? V2RateResetUtc { get; private set; }
 
     /// <summary>
-    /// F-M152: true when the last 429 carried NO x-ratelimit-* headers
+    /// LG-12: true when the last 429 carried NO x-ratelimit-* headers
     /// (Cloudflare/Edge 429 — server-level overload, route-independent).
     /// Such a 429 is NOT the daily quota: fail-safe anchor = next 00:00 UTC.
     /// </summary>
     public bool Edge429NoHeaders { get; private set; }
 
     /// <summary>
-    /// F-M152: parses x-ratelimit-* headers from ANY response (v2 responses
+    /// LG-12: parses x-ratelimit-* headers from ANY response (v2 responses
     /// carry them on every call, including 429 and 200+status:false).
     /// Returns true when at least one rate header was present.
     /// </summary>
@@ -229,9 +229,9 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M49: clears the rate-limit flag after the caller successfully waited out
+    /// RS-07: clears the rate-limit flag after the caller successfully waited out
     /// the daily-limit window — the next download starts with a clean slate.
-    /// Also clears the F-M58 transient-overload markers.
+    /// Also clears the DL-07 transient-overload markers.
     /// </summary>
     public void ResetRateLimitFlag()
     {
@@ -243,7 +243,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M906 (operator finding 05.12.2026, "SubDL ran into the api limit yesterday too"): true when the last
+    /// SR-23 (operator finding 05.12.2026, "SubDL ran into the api limit yesterday too"): true when the last
     /// 429 named the allowance itself in its body — <c>{"error":"daily_limit","message":"Daily Limit"}</c>
     /// (measured live 04.12.2026 13:41, 13:56 and 22:04) — WITHOUT any <c>x-ratelimit-*</c> header and
     /// without <c>retry-after</c>.
@@ -257,7 +257,7 @@ public sealed class ScribeApiClient
     public bool BodyDailyLimit { get; private set; }
 
     /// <summary>
-    /// F-M72: clears the hourly-upload-cap flag so the next run/continuation
+    /// RS-08: clears the hourly-upload-cap flag so the next run/continuation
     /// starts with a clean slate.
     /// </summary>
     public void ResetHourlyCapFlag()
@@ -266,7 +266,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M58 (09.09.2026): classifies a 429 response. SubDL uses TWO different
+    /// DL-07 (09.09.2026): classifies a 429 response. SubDL uses TWO different
     /// 429 variants: (a) the real daily quota limit and (b) a transient server
     /// overload with body {"error":"service_busy","message":"Temporarily
     /// overloaded, retry shortly","retryAfterSeconds":5} — verified live
@@ -290,7 +290,7 @@ public sealed class ScribeApiClient
         string? rawRetry = resp.Headers.TryGetValues("retry-after", out var ry) ? ry.FirstOrDefault() : null;
         LogInfo($"[Sub Scribe] 429 raw response - body: {body} | x-ratelimit-reset: {rawReset ?? "absent"} | retry-after: {rawRetry ?? "absent"}");
 
-        // F-M152 (rev.10): ALWAYS observe rate headers first - the v2 middleware
+        // LG-12 (rev.10): ALWAYS observe rate headers first - the v2 middleware
         // populates them on 429 as well. Header present -> authoritative quota
         // diagnosis (exact reset). Headers absent -> Edge 429 (server-level
         // overload, route-independent): NOT the daily quota. No extra diagnostic
@@ -311,11 +311,11 @@ public sealed class ScribeApiClient
             {
                 string? errName = errEl.GetString();
 
-                // F-M238: SubDL answers a short-term trip as {"error":"rate_limit",
+                // RS-04: SubDL answers a short-term trip as {"error":"rate_limit",
                 // "message":"Rate Limit","retryAfterSeconds":22} — measured live with
                 // 613/2000 requests used and 0/50 downloads used, i.e. NOT the daily
                 // allowance. It must be respaced, never turned into a day-long stop.
-                // F-M62: a 429 naming neither variant is the conservative fallback, never the daily allowance.
+                // TM-04: a 429 naming neither variant is the conservative fallback, never the daily allowance.
                 if (string.Equals(errName, "rate_limit", StringComparison.OrdinalIgnoreCase))
                 {
                     bodyRateLimit = true;
@@ -327,7 +327,7 @@ public sealed class ScribeApiClient
                     retrySec = 5; // verified default
                 }
 
-                // F-M906: SubDL names the spent allowance plainly — {"error":"daily_limit",
+                // SR-23: SubDL names the spent allowance plainly — {"error":"daily_limit",
                 // "message":"Daily Limit"} — and attaches no header and no retry window
                 // (measured live 04.12.2026, three times). Without this branch the variant fell
                 // through to the Edge fallback: the source looked like an overload, the search
@@ -367,7 +367,7 @@ public sealed class ScribeApiClient
         if (bodyServiceBusy)
         {
             // Variant (b): transient overload (service_busy) - short retry window.
-            // (F-M58 semantics kept: in-run retry, no recovery fire.)
+            // (DL-07 semantics kept: in-run retry, no recovery fire.)
             TransientOverload = true;
             TransientRetrySeconds = retrySec > 0 ? retrySec : 5;
             return;
@@ -375,7 +375,7 @@ public sealed class ScribeApiClient
 
         if (bodyRateLimit)
         {
-            // Variant (c) F-M238: short-term rate limit, NOT the daily allowance.
+            // Variant (c) RS-04: short-term rate limit, NOT the daily allowance.
             // Treated exactly like the overload variant: wait the server-reported
             // window and continue. Which of the two it is cannot be read from the
             // status code alone - the caller confirms against the live counters
@@ -385,7 +385,7 @@ public sealed class ScribeApiClient
             return;
         }
 
-        // F-M906: the body named the allowance. The numbers (which budget, which reset) are NOT in
+        // SR-23: the body named the allowance. The numbers (which budget, which reset) are NOT in
         // this response — the engine reads them once from /api/v2/me and turns the answer into a
         // RateLimited fault, so the run gets a quota receipt and the recovery fire learns "subdl".
         // Until that read happens the source is treated as busy, never as an empty shelf.
@@ -395,7 +395,7 @@ public sealed class ScribeApiClient
             return;
         }
 
-        // F-M152 (rev.10): no rate headers, no service_busy -> Edge 429
+        // LG-12 (rev.10): no rate headers, no service_busy -> Edge 429
         // (Cloudflare/server-level). NOT the daily quota, NOT transient-continuable:
         // the run stops and the pipeline fail-safes the anchor to next 00:00 UTC
         // (+30..300 min jitter). No extra diagnostic call into the overloaded API.
@@ -404,7 +404,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// Gets the live account quota as last observed (F-M238), or null when it has
+    /// Gets the live account quota as last observed (RS-04), or null when it has
     /// never been read. Read on demand from the same endpoint the settings page
     /// uses (<c>GET /api/v2/me</c>, <c>usage.search</c> / <c>usage.downloads</c>), so the
     /// pipeline can decide from the NUMBERS instead of guessing from a status code.
@@ -412,7 +412,7 @@ public sealed class ScribeApiClient
     public ScribeQuotaSnapshot? Quota { get; private set; }
 
     /// <summary>
-    /// F-M238: reads the two counters the 429 decision needs and reports what they say
+    /// RS-04: reads the two counters the 429 decision needs and reports what they say
     /// about the direction that just hit a 429.
     /// <para>
     /// The status code alone cannot answer this: SubDL answers 429 both when the daily
@@ -468,7 +468,7 @@ public sealed class ScribeApiClient
 
             Quota = snap;
 
-            // F-M238: the server's own reset timestamp becomes the anchor for the
+            // RS-04: the server's own reset timestamp becomes the anchor for the
             // next-day fire. Jitter is added ON TOP of it, so the retry can never land
             // before the allowance is actually back. A response that carries no reset
             // leaves the previous anchor untouched rather than inventing one.
@@ -493,14 +493,14 @@ public sealed class ScribeApiClient
         }
     }
 
-    /// <summary>Gets or sets the SubDL username (F-M19).</summary>
+    /// <summary>Gets or sets the SubDL username (TM-03).</summary>
     public string? Username { get; set; }
 
-    /// <summary>Gets or sets the SubDL password (F-M19).</summary>
-    // F-M12: the SubDL account lives in the config; the password is never written to a log line.
+    /// <summary>Gets or sets the SubDL password (TM-03).</summary>
+    // TM-02: the SubDL account lives in the config; the password is never written to a log line.
     public string? Password { get; set; }
 
-    /// <summary>Gets or sets the SubDL API key — preferred if set (F-M19).</summary>
+    /// <summary>Gets or sets the SubDL API key — preferred if set (TM-03).</summary>
     public string? ApiKey { get; set; }
 
     /// <summary>
@@ -536,7 +536,7 @@ public sealed class ScribeApiClient
     /// <summary>
     /// Creates an HttpClient that identifies itself as this plugin on every call it makes.
     /// <para>
-    /// F-M343: the plugin builds HttpClient instances at more than one place — the main API client
+    /// TM-03: the plugin builds HttpClient instances at more than one place — the main API client
     /// through BuildApiClient, and ad-hoc ones in the status probe, the quota read, the upload
     /// postprocessing controller and the upload pipeline's own pass. Those ad-hoc clients carried
     /// no agent at all, so their calls (login in particular, which adds no per-request header) went
@@ -552,7 +552,7 @@ public sealed class ScribeApiClient
     /// <returns>The client, owned by the caller.</returns>
     public static HttpClient NewHttpClient(TimeSpan? timeout = null)
     {
-        // F-M812 (operator instruction 29.11.2026: "The api rate limit on the api calls, the other
+        // SR-22 (operator instruction 29.11.2026: "The api rate limit on the api calls, the other
         // limit on upload/download" and "like the others too"): the throttling belongs on the
         // API call, not on the fetch — and it belongs in THIS one place.
         //
@@ -570,13 +570,13 @@ public sealed class ScribeApiClient
         // The inner handler stays the one `new HttpClient()` would have taken: only the pause is
         // added, nothing else changes (cookies, redirects, compression, timeout). That is the
         // operator's condition of 29.11.2026: "Please break nothing". The three legacy clients read and
-        // set their cookies themselves via headers anyway (F-M678), they do not depend on the handler.
-        // F-M963: the one response store sits in THIS chain — every source that builds its client here
+        // set their cookies themselves via headers anyway (ST-25), they do not depend on the handler.
+        // TM-20: the one response store sits in THIS chain — every source that builds its client here
         // inherits it without knowing about it. Only addresses with an entry in the policy are answered.
         var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
-            // F-M1207: the per-attempt timeout is now 125× the API pace (62.5 s by default).
+            // RS-06: the per-attempt timeout is now 125× the API pace (62.5 s by default).
             // A single HttpClient timeout would cap every attempt, including the built-in retries
             // of the TransientRetryHandler. The attempt timeout lives in the handler instead, so
             // the client-level ceiling is removed when the caller passes the answer timeout.
@@ -611,7 +611,7 @@ public sealed class ScribeApiClient
     private void LogInfo(string msg) => Log?.Invoke(msg);
 
     /// <summary>
-    /// F-M235: pushes a message into this client's log channel from the outside. The transient-retry
+    /// RS-20: pushes a message into this client's log channel from the outside. The transient-retry
     /// handler is constructed before the client exists and cannot know the run's log sink, so the
     /// bundle wires the handler's callback to this method and hidden retries stay visible.
     /// </summary>
@@ -619,8 +619,8 @@ public sealed class ScribeApiClient
     public void RaiseLog(string msg) => LogInfo(msg);
 
     /// <summary>
-    /// F-M24a debug trace: one line per API round-trip. The URL is logged WITHOUT
-    /// the api_key (F-M24b — credentials never in logs).
+    /// LG-01 debug trace: one line per API round-trip. The URL is logged WITHOUT
+    /// the api_key (TM-02 — credentials never in logs).
     /// </summary>
     /// <param name="method">HTTP method.</param>
     /// <param name="url">Full request URL (api_key is stripped).</param>
@@ -639,7 +639,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>(user decision 15.09.2026): request and response are traced
-    /// as TWO lines at Debug level. Never Verbose (F-M24a keeps per-API traces
+    /// as TWO lines at Debug level. Never Verbose (LG-01 keeps per-API traces
     /// Debug-only; verbose has its own detail lines).</summary>
     private void TraceCall(string method, string url)
         => DebugTrace?.Invoke($"API call {method} {CleanUrl(url)}");
@@ -667,12 +667,12 @@ public sealed class ScribeApiClient
     /// <summary>
     /// Logs in with username/password (password grants upload rights). Returns the bearer token.
     /// The API key alone is NOT sufficient for uploads — login is mandatory (verified 07.09.2026).
-    /// F-M58 (09.09.2026): the login endpoint is also affected by transient server
+    /// DL-07 (09.09.2026): the login endpoint is also affected by transient server
     /// overloads — during the 09.09.2026 post-reset run it answered a 429 with a
     /// NON-JSON body ("Invalid..." plain text), which crashed the upload task with
     /// JsonReaderException. Now every call is retried up to 3 times: 429 → wait
     /// retryAfterSeconds (min 5s), non-JSON/5xx → 5s backoff. Wrong credentials
-    /// (NOT_FOUND/403) still abort immediately (F-M49, unchanged).
+    /// (NOT_FOUND/403) still abort immediately (RS-07, unchanged).
     /// </summary>
     public async Task<string> LoginAsync(CancellationToken ct)
     {
@@ -691,7 +691,7 @@ public sealed class ScribeApiClient
         Trace("POST", $"{ApiBase}/login", (int)resp.StatusCode);
         var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
-        // F-M49 (user decision 08.09.2026 "which messages to react to"): the login
+        // RS-07 (user decision 08.09.2026 "which messages to react to"): the login
         // endpoint answers wrong credentials with PLAIN TEXT "NOT_FOUND" (HTTP 404)
         // — not JSON. Parse it as such instead of crashing with JsonException, and
         // mark auth broken so the pipelines stop with a clear message instead of
@@ -723,7 +723,7 @@ public sealed class ScribeApiClient
             throw new InvalidOperationException("SubDL login failed: 429 persisted after retries.");
         }
 
-        // F-M58: the overload also produces non-JSON bodies (plain-text error pages)
+        // DL-07: the overload also produces non-JSON bodies (plain-text error pages)
         // → old code crashed with JsonReaderException. Retry those like a 5xx.
         bool jsonOk = false;
         try
@@ -736,13 +736,13 @@ public sealed class ScribeApiClient
             // non-JSON body
         }
 
-        // F-M232 (28.09.2026, live 02:05-02:06): the FINAL attempt must be classified
+        // TM-04 (28.09.2026, live 02:05-02:06): the FINAL attempt must be classified
         // too. The old guard `!jsonOk && attempt < maxAttempts` let a non-JSON body on
         // the last attempt fall through to the JsonDocument.Parse below, which threw a
         // RAW JsonException ("'I' is an invalid start of a value") straight out of
         // LoginAsync — SubDL answered three HTTP 500 text/plain overload pages and the
         // cycle died unclassified ("cycle failed") instead of deferring like every
-        // other transient overload (F-M67: 3 retries, then an overload fire).
+        // other transient overload (RS-14: 3 retries, then an overload fire).
         if (!jsonOk && attempt < maxAttempts)
         {
             LogInfo($"SubDL login: non-JSON response (HTTP {(int)resp.StatusCode}, attempt {attempt}/{maxAttempts}) — retrying in 5s.");
@@ -760,7 +760,7 @@ public sealed class ScribeApiClient
 
         // A JSON body behind a 5xx is still a server error, never a credentials or
         // content verdict: classify it transient so the caller defers instead of
-        // reporting a config problem to the user (F-M232).
+        // reporting a config problem to the user (TM-04).
         if ((int)resp.StatusCode >= 500)
         {
             TransientOverload = true;
@@ -779,7 +779,7 @@ public sealed class ScribeApiClient
         _token = root.GetProperty("token").GetString();
         _tokenObtained = DateTime.UtcNow;
 
-        // F-M1116: no account name is read and none is sent — the site answers the login itself,
+        // SR-33: no account name is read and none is sent — the site answers the login itself,
         // and a report does not spell out the owner's address either way.
         LogInfo("SubDL login OK");
         return _token!;
@@ -791,16 +791,16 @@ public sealed class ScribeApiClient
 
 
     /// <summary>
-    /// Performs the 3-step upload: getNId → uploadSingleSubtitle → uploadSubtitle (F-M8).
+    /// Performs the 3-step upload: getNId → uploadSingleSubtitle → uploadSubtitle (UP-14).
     /// <para>
-    /// <paramref name="quality"/> is the source quality the metadata step reports (F-M344). It is a
+    /// <paramref name="quality"/> is the source quality the metadata step reports (TM-09). It is a
     /// parameter and no longer a literal: the documented values are web, bluray, dvd, hdtv and cam,
     /// and only the caller knows where the subtitle it hands over came from. See
     /// <see cref="Pipeline.SourceQuality"/> for the value list and the recognition rule.
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M391 (operator order 02.11.2026): deletes ONE published subtitle of our own account by its
+    /// UP-19 (operator order 02.11.2026): deletes ONE published subtitle of our own account by its
     /// SubDL id — the step that makes room for the pack a single is about to be absorbed into.
     /// <para>
     /// The order is deliberate and comes from the operator: the duplicate goes FIRST, then the pack is
@@ -845,7 +845,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M450: files one report about a subtitle on SubDL. The endpoint is the site's own report
+    /// DL-16: files one report about a subtitle on SubDL. The endpoint is the site's own report
     /// form (POST /report, Bearer from the login the upload path already performs); it is not part
     /// of the documented API, so every answer is read defensively: only <c>success:true</c> counts,
     /// a 429 is reported back as "deferred" so the caller can keep the row for the next run, and
@@ -858,7 +858,7 @@ public sealed class ScribeApiClient
     /// <returns>Accepted, deferred (rate limited) or failed.</returns>
     public async Task<ScribeReportResult> ReportBrokenSubtitleAsync(string nId, string category, string comment, CancellationToken ct)
     {
-        // F-M878: report separately what is missing — and say that nothing went out.
+        // SR-33: report separately what is missing — and say that nothing went out.
         if (string.IsNullOrWhiteSpace(nId))
         {
             return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id — nothing was sent");
@@ -896,7 +896,7 @@ public sealed class ScribeApiClient
 
         string body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
-        // F-M878: the status belongs in the reason — not in a blanket sentence at the reporting site.
+        // SR-33: the status belongs in the reason — not in a blanket sentence at the reporting site.
         if (!resp.IsSuccessStatusCode)
         {
             return new ScribeReportResult(
@@ -916,7 +916,7 @@ public sealed class ScribeApiClient
         }
     }
 
-    /// <summary>F-M878: an answer in one line, so that the reason stays readable.</summary>
+    /// <summary>SR-33: an answer in one line, so that the reason stays readable.</summary>
     /// <param name="body">The body of the answer.</param>
     /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
     private static string Kurz(string? body)
@@ -948,7 +948,7 @@ public sealed class ScribeApiClient
         string token = _token ?? throw new InvalidOperationException("Not logged in (call LoginAsync first)");
         if (string.IsNullOrWhiteSpace(imdbId))
         {
-            // F-M28: IMDB is mandatory — caller must have skipped earlier
+            // TM-05: IMDB is mandatory — caller must have skipped earlier
             return UploadResult.Skipped("no-imdb");
         }
 
@@ -1040,18 +1040,18 @@ public sealed class ScribeApiClient
             ["type"] = isSeries ? "tv" : "movie",
             ["name"] = Path.GetFileNameWithoutExtension(subFileName),
             ["lang"] = subdlLanguage,
-            // F-M344: the caller's value, never a literal. SourceQuality returns one of the five
+            // TM-09: the caller's value, never a literal. SourceQuality returns one of the five
             // documented values, so the wire carries a value SubDL documents.
             ["quality"] = quality,
             ["production_type"] = "0",
             ["releases"] = JsonSerializer.Serialize(new[] { releaseName }),
-            // F-M350: the caller's code, never a literal. ScribeFramerate returns one of the codes SubDL
+            // TM-09: the caller's code, never a literal. ScribeFramerate returns one of the codes SubDL
             // documents (0 = default/unknown), so the wire carries a value the server knows.
             ["framerate"] = framerate,
             ["comment"] = "",
             ["season"] = season.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            // F-M71: hi is no longer hardcoded — SDH/HI variants are uploaded with
-            // hi=true, from the hearing-impaired detection (F-M71/F-M254).
+            // UP-16: hi is no longer hardcoded — SDH/HI variants are uploaded with
+            // hi=true, from the hearing-impaired detection (UP-16/ST-07).
             ["hi"] = hearingImpaired ? "true" : "false",
             ["is_full_season"] = "false"
         };
@@ -1080,7 +1080,7 @@ public sealed class ScribeApiClient
         Trace("POST", "user/uploadSubtitle", (int)metaResp.StatusCode);
         var metaBody = await metaResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
-        // F-M72 (user decision 09.09.2026 "500/h limit"): the upload hourly cap does NOT
+        // RS-08 (user decision 09.09.2026 "500/h limit"): the upload hourly cap does NOT
         // come as 429 — SubDL answers HTTP 200 with status:false and a message body
         // ("Upload limit reached (500 subtitles per hour). Please wait and continue
         // later — your account can keep uploading next hour."). The seeder treats
@@ -1094,7 +1094,7 @@ public sealed class ScribeApiClient
 
         bool isHourlyUploadCap = false;
         bool serverDuplicate = false; // Fix 13.09.2026: SubDL duplicate verdict
-        string? serverDuplicateText = null; // F-M685: the sentence of the source, for the outcome "rejected"
+        string? serverDuplicateText = null; // ST-35: the sentence of the source, for the outcome "rejected"
         bool ok;
         try
         {
@@ -1158,7 +1158,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M372: the three-step upload for a whole season — one object on SubDL's side instead of one
+    /// ST-22: the three-step upload for a whole season — one object on SubDL's side instead of one
     /// per episode.
     /// <para>
     /// The Upload API documents the shape: <c>uploadSingleSubtitle</c> takes ONE file per call,
@@ -1172,7 +1172,7 @@ public sealed class ScribeApiClient
     /// <param name="packName">Pack name (<see cref="Pipeline.SeasonPack.Name"/>) — SubDL appends .zip.</param>
     /// <param name="subdlLanguage">SubDL language code (one pack = one language).</param>
     /// <param name="releaseNames">Release names of the season's episodes — the array SubDL stores is exactly why a pack can carry them all.</param>
-    /// <param name="quality">Documented quality code (F-M344).</param>
+    /// <param name="quality">Documented quality code (TM-09).</param>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="tmdbId">TMDB id when known.</param>
     /// <param name="season">Season number.</param>
@@ -1180,7 +1180,7 @@ public sealed class ScribeApiClient
     /// <param name="episodeTo">Last episode in the pack.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <param name="hearingImpaired">HI/SDH variant — a pack never mixes both sides.</param>
-    /// <param name="framerate">Documented frame rate code (F-M350).</param>
+    /// <param name="framerate">Documented frame rate code (TM-09).</param>
     /// <returns>Success with the raw response attached; the caller reads the pack id from it.</returns>
     public async Task<UploadResult> UploadSeasonPackAsync(
         IReadOnlyList<(string FileName, string Srt)> files,
@@ -1267,7 +1267,7 @@ public sealed class ScribeApiClient
             ["hi"] = hearingImpaired ? "true" : "false",
             ["is_full_season"] = "true"
 
-            // F-M377 (measured 01.11.2026): NO `ef`/`ee` here. SubDL files a full-season upload by
+            // ST-23 (measured 01.11.2026): NO `ef`/`ee` here. SubDL files a full-season upload by
             // these two fields when they are present — our packs came back as `episode: 1,
             // episode_from: 1, episode_end: 10, full_season: false`, i.e. single episode 1 with a
             // range note, while a real full-season entry (ClassicLover's Foundation packs) carries
@@ -1312,7 +1312,7 @@ public sealed class ScribeApiClient
                 if (msg.Contains("500 subtitles per hour", StringComparison.OrdinalIgnoreCase)
                     || (msg.Contains("limit", StringComparison.OrdinalIgnoreCase) && msg.Contains("hour", StringComparison.OrdinalIgnoreCase)))
                 {
-                    // Not a failure — the season stays due and the run stops cleanly (F-M72).
+                    // Not a failure — the season stays due and the run stops cleanly (RS-08).
                     HourlyUploadCapHit = true;
                     return UploadResult.NoVerdict("upload-hourly-cap", busy: true);
                 }
@@ -1348,10 +1348,10 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M687: the id SubDL returns for a container submission, read from its own answer
+    /// ST-26: the id SubDL returns for a container submission, read from its own answer
     /// — the same paths the coordinator used to probe itself. It is the one
-    /// number that binds the episodes to one removed object (F-M414); if the answer names none, it stays
-    /// empty and the run assigns its own mark (F-M421).
+    /// number that binds the episodes to one removed object (UP-14); if the answer names none, it stays
+    /// empty and the run assigns its own mark (UP-14).
     /// </summary>
     /// <param name="response">The answer to <c>uploadSubtitle</c>, or null.</param>
     /// <returns>The id, or null.</returns>
@@ -1448,11 +1448,11 @@ public sealed class ScribeApiClient
     private static string Trim(string s) => s.Length <= 200 ? s : s[..200];
 
     /// <summary>
-    /// Searches SubDL for subtitle candidates (F-M41/F-M45, F-M17a).
+    /// Searches SubDL for subtitle candidates (DL-29/DL-02, TM-08).
     /// GET /api/v1/subtitles with api_key + imdb_id/tmdb_id
     /// AND the verified server-side filters season_number, episode_number, languages.
     /// All filters are STRICT (user decision 08.09.2026 — no fallbacks): what the API
-    /// returns is authoritative. Search errors still fail-open (F-M17d).
+    /// returns is authoritative. Search errors still fail-open (TM-08).
     /// </summary>
     /// <param name="imdbId">IMDb ID (series IMDB for TV) — preferred.</param>
     /// <param name="tmdbId">TMDB fallback id.</param>
@@ -1462,14 +1462,14 @@ public sealed class ScribeApiClient
     /// <param name="maxPages">Page cap (safety, default 20).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <param name="maxCandidatesPerLanguage">Early-stop threshold per language; 0 disables it.</param>
-    /// <param name="hearingImpaired">F-M241: when set, the server returns ONLY that side of the HI split (`&amp;hi=1` / `&amp;hi=0`); null leaves it unfiltered.</param>
+    /// <param name="hearingImpaired">DL-27: when set, the server returns ONLY that side of the HI split (`&amp;hi=1` / `&amp;hi=0`); null leaves it unfiltered.</param>
     /// <returns>List of candidates; empty when nothing found or the search failed (fail-open).</returns>
     public async Task<List<SubtitleCandidate>?> SearchSubtitlesAsync(string? imdbId, string? tmdbId, int season, int episode, string? languages, int maxPages, CancellationToken ct, int maxCandidatesPerLanguage = 0, bool? hearingImpaired = null)
     {
         var result = new List<SubtitleCandidate>();
         LastJsonMismatches = Array.Empty<JsonAnomalyRecord>();
         LastRejectedByFormat = 0;
-        // F-M866: every search begins without a status. Without this zero point a search that sends no
+        // SR-41: every search begins without a status. Without this zero point a search that sends no
         // request at all (no id) would report the status of the login from earlier.
         LastStatus = 0;
         string apiKey = ApiKey ?? throw new InvalidOperationException("Search requires the SubDL API key");
@@ -1488,7 +1488,7 @@ public sealed class ScribeApiClient
             }
             else
             {
-                return result; // nothing to search by — F-M45: an id search or nothing
+                return result; // nothing to search by — DL-02: an id search or nothing
             }
 
             // (19.09.2026): SubDL requires "type=tv|movie" for TMDB-id
@@ -1503,7 +1503,7 @@ public sealed class ScribeApiClient
 
             if (episode > 0)
             {
-                // F-M17a fix (08.09.2026): narrow to this episode — without it a season
+                // TM-08 fix (08.09.2026): narrow to this episode — without it a season
                 // packs ~40 languages x 10 episodes = ~400 candidates and the page cap
                 // hides matching releases on later pages (verified: dups on page 39/40).
                 url += $"&episode_number={episode}";
@@ -1516,7 +1516,7 @@ public sealed class ScribeApiClient
                 url += $"&languages={Uri.EscapeDataString(languages)}";
             }
 
-            // F-M241 (user decision 28.09.2026): the HI split is a SERVER-side filter, verified
+            // DL-27 (user decision 28.09.2026): the HI split is a SERVER-side filter, verified
             // live against /api/v1/subtitles. Without &hi the API answers a MIXTURE (measured on
             // tt0448694: 30 releases, 11 regular + 19 hearing-impaired), so the caller's ranking
             // had to sort the two apart from one list and could only ever use what the mix
@@ -1528,7 +1528,7 @@ public sealed class ScribeApiClient
                 url += hearingImpaired.Value ? "&hi=1" : "&hi=0";
             }
 
-            // F-M215: ask SubDL to unpack season/range packs. With unpack=1 every
+            // DL-11: ask SubDL to unpack season/range packs. With unpack=1 every
             // candidate also carries "unpack_files" — the list of the individual
             // episode files inside the archive, each with its own season/episode and
             // a ready single-file url. Without it a pack is opaque, and the ZIP path
@@ -1536,7 +1536,7 @@ public sealed class ScribeApiClient
             // ended up written next to six different episodes (26.09.2026).
             url += "&unpack=1";
 
-            // F-M343 (operator order 10.10.2026): name the integration. Verified live before the
+            // TM-03 (operator order 10.10.2026): name the integration. Verified live before the
             // change went in — the same search with and without this parameter returned an
             // IDENTICAL payload (HTTP 200, status true, 10 candidates, same content signature),
             // and an unknown value (client=bogus_wert) was accepted just as silently, so the
@@ -1554,17 +1554,17 @@ public sealed class ScribeApiClient
             LastStatus = (int)resp.StatusCode;
             Trace("GET", url, (int)resp.StatusCode, $"page {page}");
 
-            // F-M48 fix (08.09.2026): the search previously ignored the HTTP status —
+            // UP-01 fix (08.09.2026): the search previously ignored the HTTP status —
             // a 429 body {"status": false} fell into the fail-open path and silently
             // returned "no candidates". null = search did not complete (429/5xx/403);
             // empty list = search completed, genuinely no candidates.
             if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
             {
-                Classify429(resp, await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)); // F-M58
+                Classify429(resp, await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)); // DL-07
                 return null;
             }
 
-            // F-M49 (user decision 08.09.2026): 403 = key invalid/revoked — no retry,
+            // RS-07 (user decision 08.09.2026): 403 = key invalid/revoked — no retry,
             // no wait; the caller must abort the run and tell the user to check
             // credentials. Verified live: {"error":"not_authorized","message":"Not Authorized"}.
             if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
@@ -1601,11 +1601,11 @@ public sealed class ScribeApiClient
                     var befund = new List<JsonAnomalyRecord>();
                     foreach (var s in subsEl.EnumerateArray())
                     {
-                        // F-M528/F-M529: a hit whose field shape the documentation does not allow is
+                        // QA-15/QA-15: a hit whose field shape the documentation does not allow is
                         // DISCARDED and counted — not rescued. Previously the FormatException
                         // from the parser travelled up into the cycle and ended the whole run
                         // (16.11.2026, 06:45/07:44); now such a hit only costs itself.
-                        // F-M530: the shape of EVERY metadata field is checked against the documentation, not
+                        // QA-15: the shape of EVERY metadata field is checked against the documentation, not
                         // only the fields the parser happens to read. A wrong entry is
                         // named (sub + attribute), the hit falls, the run continues.
                         JsonAnomalies.Take();
@@ -1658,7 +1658,7 @@ public sealed class ScribeApiClient
                     // Film-level ids from results[0] onto every candidate
                     SubtitleCandidate.StampFilmIds(batch, root);
 
-                    // F-M529: one line per search — how many hits fell because of it and which
+                    // QA-15: one line per search — how many hits fell because of it and which
                     // field arrived in which shape. The sub is named alongside, so that the spot stays findable;
                     // nothing is reported individually, it is counted.
                     LastJsonMismatches = befund;
@@ -1698,7 +1698,7 @@ public sealed class ScribeApiClient
                 bool satisfied = wanted.All(w => perLang.GetValueOrDefault(w) >= maxCandidatesPerLanguage);
                 if (satisfied)
                 {
-                    Trace("STOP", $"early-stop after page {page}: all {wanted.Count} languages have >= {maxCandidatesPerLanguage} candidates", 0, "F-M95");
+                    Trace("STOP", $"early-stop after page {page}: all {wanted.Count} languages have >= {maxCandidatesPerLanguage} candidates", 0, "DL-01");
                     break;
                 }
             }
@@ -1720,27 +1720,27 @@ public sealed class ScribeApiClient
 
     /// <summary>
     /// V2 single-file download by nId — GET /api/v2/subtitles/{nId}/download?format=file
-    /// (Bearer auth). Same retry contract as v1 downloads (429/5xx backoff, F-M27/F-M58).
+    /// (Bearer auth). Same retry contract as v1 downloads (429/5xx backoff, TM-04/DL-07).
     /// </summary>
     /// <summary>
-    /// F-M235: per-attempt budget for a subtitle FILE. A whole-season archive is orders of
+    /// RS-20: per-attempt budget for a subtitle FILE. A whole-season archive is orders of
     /// magnitude larger than a metadata answer, and holding it to the metadata timeout is what
     /// turns a slow-but-working download into a timeout.
     /// </summary>
     private static readonly TimeSpan FileTransferTimeout = TimeSpan.FromMinutes(5);
 
-    // F-M464 (measured 11.11.2026): the download verdict is no longer carried on the client. Three
+    // DL-15 (measured 11.11.2026): the download verdict is no longer carried on the client. Three
     // mutable properties held the answer of "the last call", so four defects came out of one shape:
-    // a reject quoting the previous candidate's 200 (F-M456), a route that recorded nothing at all
-    // (F-M461), a finding that died when a later candidate succeeded (F-M462), and an empty answer
-    // believed twice (F-M455). Every fetch now returns its own DownloadOutcome, and no consumer asks
+    // a reject quoting the previous candidate's 200 (DL-15), a route that recorded nothing at all
+    // (DL-15), a finding that died when a later candidate succeeded (DL-15), and an empty answer
+    // believed twice (DL-16). Every fetch now returns its own DownloadOutcome, and no consumer asks
     // the client what happened — the answer travels with the call that produced it.
 
     /// <summary>
     /// V2 single-file download by nId — GET /api/v2/subtitles/{nId}/download?format=file
-    /// (Bearer auth). Same retry contract as v1 downloads (429/5xx backoff, F-M27/F-M58).
+    /// (Bearer auth). Same retry contract as v1 downloads (429/5xx backoff, TM-04/DL-07).
     /// <para>
-    /// F-M450 (09.11.2026): many subtitles have no single file at all — the endpoint then answers
+    /// DL-16 (09.11.2026): many subtitles have no single file at all — the endpoint then answers
     /// <c>409 not_a_single_file</c> and says what to do: ask for <c>?format=zip</c>. Measured on a
     /// night's rejects: every one of them was such a case, and the archive carried exactly the .srt
     /// that had just been thrown away. So the fallback is part of the download now — fetch the zip
@@ -1759,14 +1759,14 @@ public sealed class ScribeApiClient
             return DownloadOutcome.None("v2-zip");
         }
 
-        // F-M1125: the cache is HANDED IN by the engine that calls this, like every other source
+        // SR-29: the cache is HANDED IN by the engine that calls this, like every other source
         // does with `context.ArchiveCache`. The client keeps a fallback instance only for a caller
         // that has none (the standalone probes), so the store has one owner: the run's context.
         ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
 
         string apiKey = ApiKey ?? throw new InvalidOperationException("Download requires the SubDL API key");
 
-        // F-M451 (measured 09.11.2026): the ARCHIVE is the shape that always answers. Eight
+        // DL-10 (measured 09.11.2026): the ARCHIVE is the shape that always answers. Eight
         // subtitles — a 23-member season pack among them — all refused ?format=file with
         // 409 not_a_single_file and all delivered a valid zip. So the archive is asked for first,
         // once, and the member for the wanted episode is picked here; the file route stays as a
@@ -1816,7 +1816,7 @@ public sealed class ScribeApiClient
 
             if (member is { Length: > 0 })
             {
-                // F-M450: Member is the entry that was ACTUALLY resolved — not the name the caller
+                // DL-16: Member is the entry that was ACTUALLY resolved — not the name the caller
                 // guessed. A report naming the wrong file of a pack accuses the wrong uploader.
                 return attempt with { Status = 200, Error = null, Content = member, Member = memberEntry ?? memberName };
             }
@@ -1841,7 +1841,7 @@ public sealed class ScribeApiClient
             return attempt with { Content = null };
         }
 
-        // F-M471 (operator order 12.11.2026, "archive always as a whole"): no second shape. If the
+        // DL-10 (operator order 12.11.2026, "archive always as a whole"): no second shape. If the
         // archive itself was refused, that refusal IS the finding — asking for a single file would
         // spend another quota unit on a shape that cannot hold more than the archive does.
         return attempt with { Content = null };
@@ -1867,7 +1867,7 @@ public sealed class ScribeApiClient
             using var req = new HttpRequestMessage(HttpMethod.Get, fullUrl);
             req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
             req.Headers.Add("User-Agent", UserAgent);
-            // F-M235: a subtitle archive is far larger than a JSON answer, so it gets its own
+            // RS-20: a subtitle archive is far larger than a JSON answer, so it gets its own
             // per-attempt budget instead of sharing the metadata timeout.
             req.Options.Set(TransientRetryHandler.AttemptTimeoutKey, FileTransferTimeout);
             TraceCall("GET", fullUrl);
@@ -1876,7 +1876,7 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"v2 download {format} attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // F-M968: an archive is read only up to 200 MB.
+                // QA-06: an archive is read only up to 200 MB.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -1958,7 +1958,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M17y: lists the user's own uploads (rejected and accepted) from SubDL.
+    /// UP-27: lists the user's own uploads (rejected and accepted) from SubDL.
     /// Used to clean up the dashboard after a duplicate upload verdict.
     /// IMPORTANT: SubDL's /user/mySubtitles ignores page/per_page/offset/limit entirely and
     /// always returns the same complete list (verified 2026-09-24: page=1/2, per_page=10/100/500,
@@ -1969,7 +1969,7 @@ public sealed class ScribeApiClient
     /// no new id, so the returned list and the reported totals are truthful.
     /// </summary>
     /// <summary>
-    /// F-M432 (operator order 03.11.2026: "build the same id grep for movies as for packs or single episodes
+    /// UP-14 (operator order 03.11.2026: "build the same id grep for movies as for packs or single episodes
     /// as well"): reads the account's PUBLISHED list, newest first.
     /// <para>
     /// /user/mySubtitles was the only source of an upload id, and it lists only what is still awaiting
@@ -1983,7 +1983,7 @@ public sealed class ScribeApiClient
     /// <param name="maxPages">How many pages to read (25 entries each).</param>
     /// <returns>The entries, newest first; null when the call fails.</returns>
     /// <summary>
-    /// F-M437 (operator decision 04.11.2026): the walk is WATERMARKED, not fixed. The list comes newest
+    /// UP-26 (operator decision 04.11.2026): the walk is WATERMARKED, not fixed. The list comes newest
     /// first, so a caller that knows how far it read last time stops as soon as a page has reached
     /// older entries — a daily pass then costs a handful of pages instead of the whole account.
     /// </summary>
@@ -2059,7 +2059,7 @@ public sealed class ScribeApiClient
         return result;
     }
 
-    /// <summary>F-M193: /user/mySubtitles is NOT paginated, so the caller must count DISTINCT upload ids.</summary>
+    /// <summary>LG-05: /user/mySubtitles is NOT paginated, so the caller must count DISTINCT upload ids.</summary>
     public async Task<List<OwnSubtitleEntry>?> ListMySubtitlesAsync(CancellationToken ct, int maxPages = 10, Func<OwnSubtitleEntry, bool>? shouldStop = null)
     {
         string token = _token ?? throw new InvalidOperationException("Not logged in (call LoginAsync first)");
@@ -2154,7 +2154,7 @@ public sealed class ScribeApiClient
 
 
     /// <summary>
-    /// F-M17y-b: fetch exactly one page of /user/mySubtitles for diagnostics.
+    /// UP-27-b: fetch exactly one page of /user/mySubtitles for diagnostics.
     /// </summary>
     public async Task<List<OwnSubtitleEntry>?> ListMySubtitlesPageAsync(int page, int perPage, CancellationToken ct)
     {
@@ -2203,7 +2203,7 @@ public sealed class ScribeApiClient
         return result;
     }
     /// <summary>
-    /// F-M17y: deletes one of the user's own uploads by its SubDL internal upload id.
+    /// UP-27: deletes one of the user's own uploads by its SubDL internal upload id.
     /// Returns true when the server reports deletion.
     /// </summary>
     public async Task<bool> DeleteMySubtitleAsync(int uploadId, CancellationToken ct)
@@ -2234,7 +2234,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M49: parses the daily download-quota reset time from a 429 response.
+    /// RS-07: parses the daily download-quota reset time from a 429 response.
     /// x-ratelimit-reset (ISO 8601 UTC timestamp) preferred, retry-after seconds
     /// as fallback. Only sane values are accepted: in the future and at most 24 h
     /// away — anything else is treated as unknown (caller stops the run).
@@ -2268,7 +2268,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M369: raw GET of a download URL with the F-M27 retry ladder (2 s, 4 s, give up).
+    /// ST-04: raw GET of a download URL with the TM-04 retry ladder (2 s, 4 s, give up).
     /// Split out of <see cref="DownloadSubtitleFileAsync"/> so the cache lookup stays one
     /// branch and the retry semantics stay untouched.
     /// </summary>
@@ -2283,7 +2283,7 @@ public sealed class ScribeApiClient
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, fullUrl);
             req.Headers.Add("User-Agent", UserAgent);
-            // F-M235: same per-request budget as the v2 download — whole-season archives.
+            // RS-20: same per-request budget as the v2 download — whole-season archives.
             req.Options.Set(TransientRetryHandler.AttemptTimeoutKey, FileTransferTimeout);
             TraceCall("GET", fullUrl);
         using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
@@ -2291,7 +2291,7 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"download attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // F-M968: the older route also reads only up to the limit.
+                // QA-06: the older route also reads only up to the limit.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -2304,10 +2304,10 @@ public sealed class ScribeApiClient
                     };
                 }
 
-                // F-M461 (measured 10.11.2026): this route recorded NO verdict at all, so every
+                // DL-15 (measured 10.11.2026): this route recorded NO verdict at all, so every
                 // reject it caused quoted whatever the last v2 call had left behind — "HTTP 200" on
                 // a healthy upload, or "no request made" on a request that plainly happened.
-                // F-M464: the verdict is now returned by the request that made it.
+                // DL-15: the verdict is now returned by the request that made it.
                 return new DownloadOutcome
                 {
                     Status = (int)resp.StatusCode,
@@ -2320,15 +2320,15 @@ public sealed class ScribeApiClient
             int status = (int)resp.StatusCode;
             string errorBody = string.Empty;
 
-            // F-M27: 429/5xx → exponential backoff (2s, 4s, 8s), then give up.
+            // TM-04: 429/5xx → exponential backoff (2s, 4s, 8s), then give up.
             // A persistent 429 means SubDL rate-limited us server-side: mark it so
             // the caller stops the run instead of pointlessly walking every candidate.
-            // F-M58: a service_busy 429 sets TransientOverload — the caller waits the
+            // DL-07: a service_busy 429 sets TransientOverload — the caller waits the
             // short retryAfterSeconds window instead of the full daily-limit wait.
             if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
             {
                 errorBody = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                Classify429(resp, errorBody); // F-M58
+                Classify429(resp, errorBody); // DL-07
             }
 
             last = new DownloadOutcome
@@ -2360,7 +2360,7 @@ public sealed class ScribeApiClient
 
     /// <summary>
     /// Downloads a subtitle file from dl.subdl.com. Handles the URL prefix variants
-    /// and retries on HTTP 429/5xx with exponential backoff (F-M11/F-M27): x2, x4,
+    /// and retries on HTTP 429/5xx with exponential backoff (TM-04/TM-04): x2, x4,
     /// x8 — max 3 attempts, then gives up (caller moves to the next candidate).
     /// </summary>
     /// <param name="dlUrl">Download path or URL from the search result.</param>
@@ -2371,12 +2371,12 @@ public sealed class ScribeApiClient
         ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
         string fullUrl = NormalizeDlUrl(dlUrl);
 
-        // F-M369/F-M370: one quota unit per ARCHIVE, not per entry. SubDL hands out one URL per
+        // ST-04/ST-04: one quota unit per ARCHIVE, not per entry. SubDL hands out one URL per
         // archive entry, so a season pack that serves ten episodes arrives as ten URLs whose only
         // common part is the archive segment (measured 01.11.2026: Xhfe8mD1w5/… ten times,
         // 0p9xSnSU4g/… nine times, BlwZSYtLaU/… seven times — and no cache hit, because the key
         // was the full URL). The key comes from the URL alone, so the cache can answer without a
-        // request; the bytes live on disk (F-M386: one layer, not two).
+        // request; the bytes live on disk (ST-04: one layer, not two).
         var (attempt, fromCache) = await GetArchiveBodyAsync(fullUrl, ct, ablage).ConfigureAwait(false);
 
         if (!attempt.HasContent)
@@ -2438,8 +2438,8 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M386: reads the archive body through the ONE cache — cache hit first, fetch second, store
-    /// last. Both the entry download and the sibling retry of F-M387 go through this, so a second
+    /// ST-04: reads the archive body through the ONE cache — cache hit first, fetch second, store
+    /// last. Both the entry download and the sibling retry of DL-17 go through this, so a second
     /// file out of an archive that is already on disk costs no request and no quota unit.
     /// </summary>
     /// <param name="fullUrl">Absolute dl.subdl.com URL of the archive.</param>
@@ -2472,7 +2472,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M387 (operator order 02.11.2026): takes ANOTHER file out of an archive that has already
+    /// DL-17 (operator order 02.11.2026): takes ANOTHER file out of an archive that has already
     /// been fetched — the retry a QA gate needs before the whole candidate is thrown away. A pack
     /// can carry several files for the same episode, and a gate verdict on one says nothing about
     /// its sibling. Serving it from the cache is the point: the archive was paid for once.
@@ -2500,7 +2500,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M464: the ONE order in which an archive is asked for a member, shared by both routes.
+    /// DL-15: the ONE order in which an archive is asked for a member, shared by both routes.
     /// <list type="number">
     /// <item>the picked entry, by NAME — the pick is the archive's own listing;</item>
     /// <item>the episode match on the SAME bytes — no request, no quota unit;</item>
@@ -2531,7 +2531,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M370: puts a fetched archive into both layers. A body without a key (no usable archive
+    /// ST-04: puts a fetched archive into both layers. A body without a key (no usable archive
     /// segment) is used for this call only — caching it under a guessed key would mix archives.
     /// </summary>
     /// <param name="key">Archive key from <see cref="ArchiveKey.FromUrl"/>.</param>
@@ -2544,7 +2544,7 @@ public sealed class ScribeApiClient
         }
 
         // Only PACKS may be cached: a single-file URL shares its page segment with the other
-        // files of the same page (F-M215: /subtitle/<page>/<file_id>), so storing a plain SRT
+        // files of the same page (DL-11: /subtitle/<page>/<file_id>), so storing a plain SRT
         // under the page key would hand file A to a caller asking for file B. A ZIP holds the
         // whole page, which is what makes the shared key correct — and packs are the quota sink.
         if (bytes.Length <= 4 || bytes[0] != 'P' || bytes[1] != 'K')
@@ -2556,7 +2556,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M384: whether the archive behind this download URL already sits in the cache — asking
+    /// DL-04: whether the archive behind this download URL already sits in the cache — asking
     /// costs no request, and a hit costs no download unit. The download side uses
     /// it to prefer a season pack it has paid for already over a single file it would have to
     /// fetch (measured 01.11.2026: one archive fetch, then nine cache hits for the same season,
@@ -2565,7 +2565,7 @@ public sealed class ScribeApiClient
     /// <param name="dlUrl">Download path or URL from a search result.</param>
     /// <returns>True when the body is cached.</returns>
     /// <summary>
-    /// F-M384/F-M474: whether the archive of an ENTRY is already on disk. Downloads go by entry id
+    /// DL-04/DL-04: whether the archive of an ENTRY is already on disk. Downloads go by entry id
     /// over the v2 zip route, so the key is built from that address — a candidate's own v1 url keys
     /// under a different name and would answer "not cached" for an archive that is sitting right
     /// there.
@@ -2600,9 +2600,9 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M369: turns an archive body into the one subtitle this call wants. Returns the body
+    /// ST-04: turns an archive body into the one subtitle this call wants. Returns the body
     /// unchanged when it is a plain SRT, the matching entry when it is a pack, and null when the
-    /// pack cannot be resolved for this episode (F-M215: never hand back the wrong episode).
+    /// pack cannot be resolved for this episode (DL-11: never hand back the wrong episode).
     /// </summary>
     /// <param name="bytes">Archive body.</param>
     /// <param name="zipSeason">Season the caller wants (0 when unknown).</param>
@@ -2620,7 +2620,7 @@ public sealed class ScribeApiClient
         {
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
 
-            // F-M215 fallback: a pack without unpack_files (or with an unusable
+            // DL-11 fallback: a pack without unpack_files (or with an unusable
             // listing) still must not hand us the wrong episode. When the caller
             // knows which episode it wants, prefer the archive entry that names it,
             // and only fall back to "first .srt" when NOTHING in the archive does —
@@ -2628,14 +2628,14 @@ public sealed class ScribeApiClient
             string? wanted = null;
             if (!string.IsNullOrWhiteSpace(memberName))
             {
-                // F-M387: the caller named the file it wants (a sibling of the one a gate refused).
+                // DL-17: the caller named the file it wants (a sibling of the one a gate refused).
                 // Matching is by ENTRY name only; a name that is not in the archive is a null, never
                 // a guess at another file.
-                // F-M724 (24.11.2026): fold BOTH sides — the caller's name comes in raw from the
+                // ST-41 (24.11.2026): fold BOTH sides — the caller's name comes in raw from the
                 // candidate list, while the archive entry may carry the same letters styled. The fold
                 // runs on both, so a clean name stays an exact match and a dressed one is no longer
                 // reported as "no bytes".
-                // F-M736: the comparison runs via the one input normalisation, not via two
+                // SR-16: the comparison runs via the one input normalisation, not via two
                 // sides folded by hand.
                 foreach (var e in zip.Entries)
                 {
@@ -2703,7 +2703,7 @@ public sealed class ScribeApiClient
                 using var ms = new MemoryStream();
                 await es.CopyToAsync(ms, ct).ConfigureAwait(false);
                 // The entry that was actually handed back. A report has to name the file that was
-                // measured, and only this line knows which one that is (F-M450).
+                // measured, and only this line knows which one that is (DL-16).
                 return (ms.ToArray(), entry.Name);
             }
 
@@ -2720,7 +2720,7 @@ public sealed class ScribeApiClient
 public sealed class SubtitleCandidate
 {
     /// <summary>
-    /// Gets or sets the source this candidate came from (F-M485). Default SubDL, so every existing
+    /// Gets or sets the source this candidate came from (TM-11). Default SubDL, so every existing
     /// construction keeps its meaning; a candidate from tvsubtitles.net carries its own provider and is
     /// fetched by that source's endpoint instead of SubDL's routes.
     /// </summary>
@@ -2743,7 +2743,7 @@ public sealed class SubtitleCandidate
 
     /// <summary>
     /// Gets or sets the opaque handle the source's own search handed out for this candidate — the ONLY
-    /// value its fetch may be given (F-M808).
+    /// value its fetch may be given (SR-18).
     /// <para>
     /// It exists because <see cref="Url"/> is not it: <c>Url</c> is the legacy download address (SubDL's
     /// <c>dl.subdl.com</c> path, the entry id of an engine that had nothing better to put there), and a
@@ -2757,7 +2757,7 @@ public sealed class SubtitleCandidate
 
     /// <summary>
     /// Gets or sets the frame rate to convert to on fetch, and the rate in which the
-    /// subtitle is present (F-M809). Both 0 = no conversion; a source without that capability does not
+    /// subtitle is present (SR-19). Both 0 = no conversion; a source without that capability does not
     /// read the fields.
     /// </summary>
     public double ConvertFromFps { get; set; }
@@ -2793,7 +2793,7 @@ public sealed class SubtitleCandidate
     public double? FpsLiteral { get; set; }
 
     /// <summary>
-    /// Gets the real FPS (F-M43 Stufe 1): the literal the API sent when present, else the rate
+    /// Gets the real FPS (DL-03 Stufe 1): the literal the API sent when present, else the rate
     /// belonging to the framerate code. 0 when neither is known.
     /// </summary>
     public double Fps
@@ -2840,13 +2840,13 @@ public sealed class SubtitleCandidate
     /// <summary>Gets or sets the unpacked single-file entries of a season/range pack
     /// (API field "unpack_files", only present when the search ran with unpack=1).
     /// Each entry carries its own season/episode plus a ready single-file download url,
-    /// which is what makes per-episode selection inside a pack possible (F-M215).</summary>
+    /// which is what makes per-episode selection inside a pack possible (DL-11).</summary>
     public List<SubtitleUnpackFile> UnpackFiles { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets F-M760: how many subtitle files the container held this candidate
+    /// Gets or sets CF-17: how many subtitle files the container held this candidate
     /// comes from — 0 when the source does not say. The number is read from the container, never from a
-    /// file name, and used only by the statistics (F-M759).
+    /// file name, and used only by the statistics (CF-17).
     /// </summary>
     public int ContainerFileCount { get; set; }
 
@@ -2888,7 +2888,7 @@ public sealed class SubtitleCandidate
             c.ReleaseName = rn.GetString() ?? string.Empty;
         }
 
-        // F-M529: from here on every finding carries the sub it belongs to.
+        // QA-15: from here on every finding carries the sub it belongs to.
         JsonAnomalies.BeginSubtitle(c.SubdlId, c.ReleaseName, c.Language);
 
         if (el.TryGetProperty("language", out var lg) && lg.ValueKind == JsonValueKind.String)
@@ -2925,7 +2925,7 @@ public sealed class SubtitleCandidate
             c.Author = au.GetString() ?? string.Empty; // Uploader
         }
 
-        // F-M450: the search answers the subtitle's report id only as a page path
+        // DL-16: the search answers the subtitle's report id only as a page path
         // ("subtitlePage": "/s/info/Nj3hP7BQDw"). It is the ONLY handle the report endpoint
         // accepts for a subtitle, so it is kept — without it a broken package cannot be reported
         // at all, and the value is gone once the walk has discarded the candidate.
@@ -2939,7 +2939,7 @@ public sealed class SubtitleCandidate
             }
         }
 
-        // F-M215: unpack_files — the per-file list of a season or range pack.
+        // DL-11: unpack_files — the per-file list of a season or range pack.
         // Present only when the search ran with unpack=1. Each entry addresses one
         // single episode file and carries its own season/episode, so a pack can be
         // resolved to the CORRECT episode instead of blindly taking the first .srt.
@@ -2976,7 +2976,7 @@ public sealed class SubtitleCandidate
         {
             var film = results[0];
 
-            // F-M532: the movie block is checked for field shape as well. A wrong value is
+            // QA-15: the movie block is checked for field shape as well. A wrong value is
             // reported and then NOT used — the id stays empty instead of guessed.
             if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckFilm(film), "search answer, film block"))
             {
@@ -3019,7 +3019,7 @@ public sealed class SubtitleCandidate
         => FindUnpackFiles(season, episode).FirstOrDefault();
 
     /// <summary>
-    /// F-M387: EVERY unpack file that belongs to this season/episode, in listing order — the retry
+    /// DL-17: EVERY unpack file that belongs to this season/episode, in listing order — the retry
     /// list a QA gate walks before the candidate is thrown away. A pack can carry several files for
     /// the same episode (a plain and an SDH one, two release variants), and a verdict on the first
     /// says nothing about the second.
@@ -3095,7 +3095,7 @@ public sealed class SubtitleCandidate
             return 0;
         }
 
-        // F-M457 (measured 10.11.2026, "A Bona Fide Killer" S01E10): uploads are named with styled
+        // DL-11 (measured 10.11.2026, "A Bona Fide Killer" S01E10): uploads are named with styled
         // Unicode letters — "[𝐂𝐨𝐟𝐟𝐞𝐞𝐏𝐫𝐢𝐬𝐨𝐧] … 𝐒𝟎𝐄𝟏𝟎 𝐕𝐊 𝐖𝐄𝐁" — and no pattern matched, so the
         // candidate looked like a pack without our episode and was thrown away although its one
         // file WAS the episode. Fold the styling back to ASCII before reading.
@@ -3125,7 +3125,7 @@ public sealed class SubtitleCandidate
 
             string snText = m.Groups[1].Value;
             int sn = int.Parse(snText, System.Globalization.CultureInfo.InvariantCulture);
-            // F-M457: "S0E10" with a single-digit zero is a dropped digit, not season 0 — the same
+            // DL-11: "S0E10" with a single-digit zero is a dropped digit, not season 0 — the same
             // upload wrote it that way. "S00E05" is the specials convention and keeps its meaning,
             // so only the single-digit form counts as unknown.
             bool seasonUnknown = sn == 0 && snText.Length == 1;
@@ -3143,7 +3143,7 @@ public sealed class SubtitleCandidate
 
     private static int GetInt(JsonElement el, string name)
     {
-        // F-M528: previously `ValueKind == Number` + `v.GetInt32()`. GetInt32 throws a FormatException
+        // QA-15: previously `ValueKind == Number` + `v.GetInt32()`. GetInt32 throws a FormatException
         // for a numeric value with a fractional part (or outside the Int32 range) — and that tore down the
         // WHOLE cycle (16.11.2026, 06:45 and 07:44). Now: read what is there and record the finding
         // (`JsonAnomalies`) instead of throwing.
@@ -3152,7 +3152,7 @@ public sealed class SubtitleCandidate
 }
 
 /// <summary>
-/// F-M878 (operator order 01.12.2026: "I thought we had all that long ago"): the outcome of a
+/// SR-33 (operator order 01.12.2026: "I thought we had all that long ago"): the outcome of a
 /// report WITH its reason. Before there was only the outcome, and the reason became a blanket
 /// sentence at the reporting site ("the source did not confirm the report") — even when nothing was
 /// sent at all. Measured on 01.12.2026: the same call with the correct id answers
@@ -3163,14 +3163,14 @@ public sealed class SubtitleCandidate
 /// <param name="Detail">Why — only set when nothing was accepted.</param>
 public readonly record struct ScribeReportResult(ScribeReportOutcome Outcome, string? Detail = null);
 
-/// <summary>F-M450: what came of one report to SubDL.</summary>
+/// <summary>DL-16: what came of one report to SubDL.</summary>
 public enum ScribeReportOutcome
 {
     /// <summary>SubDL confirmed the report.</summary>
     Accepted,
 
     /// <summary>
-    /// F-M685: rate limited — the row stays unreported and is taken up by the next run. The same
+    /// ST-35: rate limited — the row stays unreported and is taken up by the next run. The same
     /// outcome as on sending is named the same here: "busy", not "deferred".
     /// </summary>
     Busy,
@@ -3180,7 +3180,7 @@ public enum ScribeReportOutcome
 }
 
 /// <summary>
-/// F-M17y: one entry from /user/mySubtitles — the user's own upload record,
+/// UP-27: one entry from /user/mySubtitles — the user's own upload record,
 /// including the internal upload id needed for /user/deleteSubtitle.
 /// </summary>
 public sealed class OwnSubtitleEntry
@@ -3189,7 +3189,7 @@ public sealed class OwnSubtitleEntry
     public int UploadId { get; set; }
 
     /// <summary>
-    /// F-M435 (operator order 03.11.2026): the id of the PUBLISHED entry, taken from
+    /// UP-14 (operator order 03.11.2026): the id of the PUBLISHED entry, taken from
     /// <c>subtitle.id</c> of <c>/user/myPublishedSubtitles</c>. That is the id
     /// <c>/user/deletePublishedSubtitle?id=…</c> expects — the two numbers live in different
     /// ranges (measured: entry 3758706 against upload 380828 for the same pack), so the upload id
@@ -3236,7 +3236,7 @@ public sealed class OwnSubtitleEntry
     /// <summary>Parses a /user/mySubtitles array element.</summary>
     public static OwnSubtitleEntry? FromJson(JsonElement el, bool published = false)
     {
-        // F-M532: wrong field shape -> report and drop the entry (do not guess).
+        // QA-15: wrong field shape -> report and drop the entry (do not guess).
         if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckOwnEntry(el), "own subtitle list"))
         {
             return null;
@@ -3249,7 +3249,7 @@ public sealed class OwnSubtitleEntry
 
         var e = new OwnSubtitleEntry();
 
-        // F-M435: the published list carries TWO ids per entry — `id` is the entry id that
+        // UP-14: the published list carries TWO ids per entry — `id` is the entry id that
         // /user/deletePublishedSubtitle expects, `subtitles_uploaded_id` is the internal upload id.
         // The submission list (`mySubtitles`) has no published entry and reports its upload id as
         // `id`, so `id` fills both and the upload id overwrites when it is reported separately.
@@ -3257,7 +3257,7 @@ public sealed class OwnSubtitleEntry
         {
             int listedId = JsonAnomalies.ToInt(idEl, "id");
 
-            // F-M1096: `id` means two different things. In the published list it is the entry id
+            // UP-42: `id` means two different things. In the published list it is the entry id
             // (what deletePublishedSubtitle takes); in the submission list it is the UPLOAD id
             // (deleteSubtitle). Writing both into EntryId made every submission look published —
             // StateOf answered "Accepted" for rows SubDL had rejected, so the postprocessing never
@@ -3328,7 +3328,7 @@ public sealed class OwnSubtitleEntry
             e.Language = langEl.GetString() ?? string.Empty;
         }
 
-        // F-M432: the published list spells it "createdAt", the submission list "created_at".
+        // UP-14: the published list spells it "createdAt", the submission list "created_at".
         if (!sub.TryGetProperty("created_at", out var createdEl)
             && !sub.TryGetProperty("createdAt", out createdEl))
         {
@@ -3359,7 +3359,7 @@ public sealed class OwnSubtitleEntry
         }
         else if (sub.TryGetProperty("s", out seasonEl) && seasonEl.ValueKind == JsonValueKind.Number)
         {
-            // F-M432: the published list reports the season as "s".
+            // UP-14: the published list reports the season as "s".
             e.Season = JsonAnomalies.ToInt(seasonEl, "season");
         }
 
@@ -3376,7 +3376,7 @@ public sealed class OwnSubtitleEntry
     }
 }
 
-/// <summary>F-M215: one entry of a pack's "unpack_files" array — a single subtitle
+/// <summary>DL-11: one entry of a pack's "unpack_files" array — a single subtitle
 /// file inside the archive, carrying its own season/episode and a ready download url.</summary>
 public sealed class SubtitleUnpackFile
 {
@@ -3403,7 +3403,7 @@ public sealed class SubtitleUnpackFile
     public string Url { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the MD5 SubDL stores for this single file — directly
-    /// comparable with our content hash (F-M186).</summary>
+    /// comparable with our content hash (ST-09).</summary>
     public string Md5 { get; set; } = string.Empty;
 
     /// <summary>Parses one entry of the unpack_files array.</summary>

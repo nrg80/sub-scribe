@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M1010: der LESEWEG. Ein Staffel-Urteil ("kein Pack", weil eine Folge nicht in der Bibliothek liegt)
+// CF-19: der LESEWEG. Ein Staffel-Urteil ("kein Pack", weil eine Folge nicht in der Bibliothek liegt)
 // muss den naechsten Lauf VOR jedem Sprachenscan beenden — und genau dann NICHT mehr gelten, wenn sich
 // die Dateien der Staffel geaendert haben. Am echten Store, nicht am Quelltext.
 using System;
@@ -47,25 +47,25 @@ public static class Program
             PackSeasonStore.Put(Imdb, Season, PackSeasonStore.SeasonTag, Sig, PackSeasonStore.NoPack,
                 "episode 1 cannot join (the episode is not in the library)");
 
-            Check("F-M1010: das Staffel-Urteil wird bei gleicher Signatur gelesen",
+            Check("CF-19: das Staffel-Urteil wird bei gleicher Signatur gelesen",
                 PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, Sig, out string grund),
                 "StillImpossible = false");
 
-            Check("F-M1010: der gelesene Grund nennt die fehlende Folge",
+            Check("CF-19: der gelesene Grund nennt die fehlende Folge",
                 PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, Sig, out string g2)
                 && g2.Contains("not in the library", StringComparison.Ordinal), "Grund: " + (g2 ?? "leer"));
 
-            Check("F-M1010: eine geaenderte Staffel hebt das Urteil auf",
+            Check("CF-19: eine geaenderte Staffel hebt das Urteil auf",
                 !PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, AndereSig, out _),
                 "alte Signatur galt weiter");
 
             // Ein Paar-Urteil darf das Staffel-Urteil NICHT ersetzen oder verdecken.
             PackSeasonStore.Put(Imdb, Season, "DEU", Sig, PackSeasonStore.NoPack, "the text speaks ENG");
-            Check("F-M1010: ein spaeteres Paar-Urteil laesst das Staffel-Urteil stehen",
+            Check("CF-19: ein spaeteres Paar-Urteil laesst das Staffel-Urteil stehen",
                 PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, Sig, out _),
                 "Staffel-Urteil verschwunden");
 
-            Check("F-M1010: eine fremde Staffel bleibt unberuehrt",
+            Check("CF-19: eine fremde Staffel bleibt unberuehrt",
                 !PackSeasonStore.StillImpossible(Imdb, 4, PackSeasonStore.SeasonTag, Sig, out _),
                 "Urteil leaks in Staffel 4");
         }

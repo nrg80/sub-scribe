@@ -15,10 +15,10 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1002 (operator order 13.12.2026: "one overall probe instead of a number hunt"): the upload side
+/// CF-16 (operator order 13.12.2026: "one overall probe instead of a number hunt"): the upload side
 /// counts by the same rule as the download side — files and subtitles are two numbers.
 /// <para>
-/// F-M1030 (operator, 14.12.2026: "take the zip file and count the contents"): what is counted is what
+/// LG-06 (operator, 14.12.2026: "take the zip file and count the contents"): what is counted is what
 /// was ACTUALLY handed over — an archive is opened and its subtitles are counted, no
 /// value is inferred from the member count of the plan.
 /// </para>
@@ -30,9 +30,9 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 public static class UploadCount
 {
     /// <summary>
-    /// F-M1030: the subtitles in ONE handed-over body — an SRT is one, an archive as
+    /// LG-06: the subtitles in ONE handed-over body — an SRT is one, an archive as
     /// many as its entries yield. The same count as on the download side
-    /// (F-M1029), so that both directions mean the same thing by a subtitle.
+    /// (LG-06), so that both directions mean the same thing by a subtitle.
     /// </summary>
     /// <param name="body">The body as it goes out.</param>
     /// <returns>The number of subtitles in it, at least 1.</returns>
@@ -57,7 +57,7 @@ public static class UploadCount
     }
 
     /// <summary>
-    /// F-M1030: an accepted season pack is ONE file — the container. How many subtitles
+    /// LG-06: an accepted season pack is ONE file — the container. How many subtitles
     /// lie in it, the container says itself: a finished archive is opened and counted.
     /// If the order carries no body (SubDL builds its container from the member files),
     /// the members that received content count — those are exactly its entries.

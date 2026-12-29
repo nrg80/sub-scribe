@@ -8,7 +8,7 @@
 // Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
-// Queue seeder (F-M111, user decision 12.09.2026): scans the library and fills
+// Queue seeder (RT-05, user decision 12.09.2026): scans the library and fills
 // the upload/download queues as plain candidates. Knows NOTHING about runs —
 // the dispatcher owns run sequencing; this file only scans and merges.
 
@@ -33,7 +33,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// What one sidecar observation pass produced. F-M1024: the pass no longer renames anything, so the
+/// What one sidecar observation pass produced. CF-21: the pass no longer renames anything, so the
 /// number of renamed files is gone with the act.
 /// </summary>
 /// <param name="Rows">Registry rows created or changed.</param>
@@ -46,7 +46,7 @@ public sealed class SeedSnapshot
     public List<QueueItem> Upload { get; } = new();
 
     /// <summary>
-    /// F-M546 (operator question 16.11.2026: "So why don't we make a queue per source?"): the
+    /// QA-04 (operator question 16.11.2026: "So why don't we make a queue per source?"): the
     /// upload queue PER SOURCE. <see cref="Upload"/> stays the union and therefore the list of
     /// items the run touches at all; here it says WHICH source queued which item.
     /// </summary>
@@ -56,7 +56,7 @@ public sealed class SeedSnapshot
     public List<QueueItem> Download { get; } = new();
 
     /// <summary>
-    /// F-M311: language codes this scan WROTE into media containers. Carried on the snapshot because
+    /// LG-05: language codes this scan WROTE into media containers. Carried on the snapshot because
     /// the count is produced by the scan and consumed by the statistics row, which is written from
     /// the dispatcher — the seeder has no other channel to the row.
     /// </summary>
@@ -95,7 +95,7 @@ public sealed class QueueItem
     public ItemState State { get; set; } = ItemState.Queued;
 
     /// <summary>
-    /// F-M549: which sources queued this item — on the item itself, so the statement survives a
+    /// QA-04: which sources queued this item — on the item itself, so the statement survives a
     /// restart together with the stored queue. Before, it hung next to the queue as a map and knew
     /// only the last scan; items from an earlier scan therefore fell back to "all sources",
     /// and a tvst file again reported SubDL as open (measured 16.11.2026: 116 files with
@@ -104,7 +104,7 @@ public sealed class QueueItem
     /// </summary>
     public List<string> Sources { get; set; } = new();
 
-    /// <summary>Item creation time (UTC) — LIFO sort key for seeding (F-M111).</summary>
+    /// <summary>Item creation time (UTC) — LIFO sort key for seeding (RT-05).</summary>
     public DateTime SortCreatedUtc { get; set; }
 
     /// <summary>Last state change (UTC, for tombstone pruning).</summary>
@@ -117,7 +117,7 @@ public sealed class QueueItem
 /// merges the snapshot into the persisted queues (retry counters and tombstones
 /// are preserved there).
 /// </summary>
-/// F-M38: persistent state is split by the kind of thing described (section 3.18).
+/// ST-12: persistent state is split by the kind of thing described (section 3.18).
 public sealed class ScribeSeeder
 {
     private readonly ILibraryManager _libraryManager;
@@ -158,11 +158,11 @@ public sealed class ScribeSeeder
         DateTime max = DateTime.MinValue;
         try
         {
-            // F-M188 (24.09.2026): same hard scope as Scan() — otherwise the
+            // RT-04 (24.09.2026): same hard scope as Scan() — otherwise the
             // pre-check sees changes in NON-selected libraries, reports
             // "changed" and forces a full scan that then filters everything
             // out. Correct result, wasted work.
-            // F-M189: the scope is PATH-based (see LibraryScope) so nested
+            // RT-03: the scope is PATH-based (see LibraryScope) so nested
             // library selections resolve correctly.
             var scope = LibraryScope.Create(_libraryManager, config.SelectedLibraries, _logger);
             if (scope.IsEmpty)
@@ -190,7 +190,7 @@ public sealed class ScribeSeeder
             {
                 if (item is not (Movie or Episode))
                 {
-                    // F-M1103: a discarded entry without a row cannot be told from "nothing found"
+                    // LG-09: a discarded entry without a row cannot be told from "nothing found"
                     // — the reason belongs in the log.
                     LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + item.Name + "\" — type " + item.GetType().Name + " is neither movie nor episode");
                     continue;
@@ -223,7 +223,7 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M233: the arrival-scope decision, extracted so it is testable without the
+    /// RT-02: the arrival-scope decision, extracted so it is testable without the
     /// Jellyfin host. Null set = no narrowing (schedule/manual: full coverage).
     /// </summary>
     /// <param name="itemId">Candidate item id.</param>
@@ -236,7 +236,7 @@ public sealed class ScribeSeeder
     /// Whether the download direction may be filled this scan. A plain flag handed in from
     /// outside, exactly like <c>config.DownloadEnabled</c> and for the same reason: the seeder does
     /// not decide policy, it fills queues. The dispatcher lowers it when SubDL has no download
-    /// allowance left (F-M331) — the seeder never asks the API itself.
+    /// allowance left (DL-07) — the seeder never asks the API itself.
     /// </param>
     public SeedSnapshot Scan(Configuration.PluginConfiguration config, System.Collections.Generic.ISet<string>? onlyLibraries = null, ScribeEventDispatcher.CycleDirection dir = ScribeEventDispatcher.CycleDirection.Both, System.Collections.Generic.ISet<string>? onlyItemIds = null, bool downloadAllowed = true)
     {
@@ -250,12 +250,12 @@ public sealed class ScribeSeeder
         LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan started ({Direction})", dirLabel);
 
 
-        // F-M4a: requirement marker added for traceability.
-        // F-M189: selected libraries resolve to their media PATHS, so a
+        // RT-03: requirement marker added for traceability.
+        // RT-03: selected libraries resolve to their media PATHS, so a
         // selection also covers a library nested inside another one.
         var scope = LibraryScope.Create(_libraryManager, config.SelectedLibraries, _logger);
 
-        // F-M188 (24.09.2026): the selected-library scope is a HARD gate for
+        // RT-04 (24.09.2026): the selected-library scope is a HARD gate for
         // every trigger. Before this, only the event path filtered by library
         // (via onlyLibraries); a scheduled/manual run passed null and scanned
         // the whole server. The pipeline's own CollectItems() masked the
@@ -291,37 +291,37 @@ public sealed class ScribeSeeder
                 IsVirtualItem = false
             };
 
-            // F-M1011 (request 13.12.2026: "to what extent can the seeding process be optimised"):
+            // CF-18 (request 13.12.2026: "to what extent can the seeding process be optimised"):
             // an idle pass cost 5:51 for "0 upload queued" — without a measurement every optimisation
             // would be guesswork. Seven numbers per scan, one line at the end, no behaviour changed.
-            _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
-            Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
+            _scanRegistry = null;   // CF-20: je Scan ein frischer Registry-Zugriff
+            Registry.ContentHashRegistry.ResetGateStats();   // CF-20
             var profil = new ScanProfile
             {
-                AllocatedAtStart = GC.GetTotalAllocatedBytes(false), // F-M1088
-                ProbeStart = Data.StoreProbe.Take(),             // F-M1172
+                AllocatedAtStart = GC.GetTotalAllocatedBytes(false), // RT-10
+                ProbeStart = Data.StoreProbe.Take(),             // LG-07
             };
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
 
-            // F-M1183: die Marken EINMAL für den ganzen Lauf laden. Das Fenster je Datei (F-M1173) war
+            // UP-49: die Marken EINMAL für den ganzen Lauf laden. Das Fenster je Datei (ST-50) war
             // richtig gedacht, aber nur eine Datei breit; im Lauf sind das ~11.000 Abfragen für nichts.
             long vorIndex = listeTakt.ElapsedMilliseconds;
             var markIndex = System.Diagnostics.Stopwatch.StartNew();
             int markZeilen = Data.SourceStore.BeginScanMarks(Plugin.Instance?.SharedDbContext);
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe-Seed] mark index: {Rows} mark(s) loaded once for the whole scan in {Ms} ms (F-M1183).",
+                "[Sub Scribe-Seed] mark index: {Rows} mark(s) loaded once for the whole scan in {Ms} ms (UP-49).",
                 markZeilen, markIndex.ElapsedMilliseconds);
 
-            // F-M1184: dasselbe für die Absagen — die Quellenprüfung fragte sie je Spur und Quelle
+            // UP-49: dasselbe für die Absagen — die Quellenprüfung fragte sie je Spur und Quelle
             // mit Sticht-prefix/endet-auf in die Tabelle (110 s je Lauf).
             var refusalIndex = System.Diagnostics.Stopwatch.StartNew();
             int absageZeilen = Registry.SourceRefusalStore.BeginScanRefusals(Plugin.Instance?.SharedDbContext?.Context);
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe-Seed] refusal index: {Rows} refusal(s) loaded once for the whole scan in {Ms} ms (F-M1184).",
+                "[Sub Scribe-Seed] refusal index: {Rows} refusal(s) loaded once for the whole scan in {Ms} ms (UP-49).",
                 absageZeilen, refusalIndex.ElapsedMilliseconds);
 
             int gesamt = itemListe.Count;
@@ -329,7 +329,7 @@ public sealed class ScribeSeeder
             {
                 profil.Items++;
 
-                // F-M1013: write progress into the running line every 250 entries. A scan
+                // CF-18: write progress into the running line every 250 entries. A scan
                 // over 2 649 entries takes six minutes; without this line, "running" cannot be
                 // told from the outside apart from a hung line.
                 if (profil.Items % 250 == 0)
@@ -341,14 +341,14 @@ public sealed class ScribeSeeder
 
                 var itemTakt = System.Diagnostics.Stopwatch.StartNew();
 
-                // F-M903 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
+                // SR-27 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
                 // plugin went on for the rest of the library, and from that moment on every item
                 // failed on the disposed service provider — 721 items in one minute, all of them
                 // silently missing from the queue. The brake lives in ScribeScanStop and is set by
                 // the dispatcher's Dispose; leaving here costs nothing, the next scan does the work.
                 if (ScribeScanStop.IsSignalled)
                 {
-                    LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan stopped — the plugin is going down (F-M903); the remaining items are work for the next scan.");
+                    LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan stopped — the plugin is going down (SR-27); the remaining items are work for the next scan.");
                     break;
                 }
 
@@ -357,7 +357,7 @@ public sealed class ScribeSeeder
                     continue;
                 }
 
-                // F-M233: an on-arrival run works ONLY the items that actually
+                // RT-02: an on-arrival run works ONLY the items that actually
                 // arrived. The set is passed by the dispatcher for the event and
                 // follow-up triggers — a scheduled or manual run passes null and
                 // keeps scanning the whole selection (the user's full-coverage path).
@@ -366,9 +366,9 @@ public sealed class ScribeSeeder
                     continue;
                 }
 
-                // F-M188: hard scope — an item outside the selected libraries
+                // RT-04: hard scope — an item outside the selected libraries
                 // never enters a queue, whatever triggered this scan.
-                // F-M189: matched by PATH, so a nested selection works.
+                // RT-03: matched by PATH, so a nested selection works.
                 if (!scope.Contains(item))
                 {
                     continue;
@@ -380,7 +380,7 @@ public sealed class ScribeSeeder
                     continue;
                 }
 
-                // F-M1040 (operator decision 15.12.2026: "The jf database is there for that"): no
+                // ST-08 (operator decision 15.12.2026: "The jf database is there for that"): no
                 // File.Exists on the media file. Whether the item exists is
                 // stated by Jellyfin — the second opinion from disk was a panic brake against
                 // a window in which the database lags behind anyway, and cost
@@ -393,39 +393,39 @@ public sealed class ScribeSeeder
                     Name = item.Name ?? System.IO.Path.GetFileName(mediaPath)
                 };
 
-                // F-M725 (measured 24.11.2026): ONE stream look and ONE directory look per item.
+                //  (measured 24.11.2026): ONE stream look and ONE directory look per item.
                 // Before, the scan asked Jellyfin's stream list up to six times per item (twice here,
                 // once per source in UploadTodoSources, once in the download gate) and read the loose
                 // .srt directories up to nine times. Upload scan: 209.8 s / 2,500 items (84 ms), pure
                 // download scan: 75.1 s (30 ms) — the difference was exactly that repeated work.
                 // The list is the same within one scan: Jellyfin caches it, which is why passing it
                 // on changes nothing in the result (see the note in AllocateMissingLanguageCodes).
-                // F-M971: ONE directory look per item. It feeds the observation (which read it
+                // ST-08: ONE directory look per item. It feeds the observation (which read it
                 // itself until now) and the gate (which read a second one); the run then reads the
                 // rows from the store. Measured: four directory queries per item, three of them
                 // duplicated within seconds.
                 long vorSidecar = itemTakt.ElapsedMilliseconds;
-                // F-M1040: the sidecars come from Jellyfin's tracks (external subtitles with a
+                // ST-08: the sidecars come from Jellyfin's tracks (external subtitles with a
                 // path), not from the directory. No file system access in the scan.
                 var sidecarListing = Registry.SidecarNaming.FromStreams(
                     _mediaSourceManager.GetMediaStreams(item.Id));
                 profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
-                // F-M257: record what the container CARRIES before deciding anything about it.
+                // ST-08: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
-                // default (UploadEnabled=false) no row existed and the HI reader (F-M254) answered
+                // default (UploadEnabled=false) no row existed and the HI reader (ST-07) answered
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
-                // F-M259: the same for the loose .srt files beside the media.
+                // RT-08: the same for the loose .srt files beside the media.
                 long vorObserve = itemTakt.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
-                // F-M313: the pass reports two numbers; the rename count is what the statistics line
+                // CF-25: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
-                _ = ObserveSidecarFacts(mediaPath); // F-M1024: nothing is renamed any more, so nothing to count
+                _ = ObserveSidecarFacts(mediaPath); // CF-21: nothing is renamed any more, so nothing to count
                 profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
 
-                // F-M261 (user decision 30.09.2026): allocate missing language codes BEFORE the
+                // QA-02 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
                 // reason: `IsDownloadTodo` below asks `MissingLanguagesOf`, which reads the language
                 // of a track through `LanguageMapper` — for an untagged or `und` track that answer
@@ -433,7 +433,7 @@ public sealed class ScribeSeeder
                 // demonstrably carries. Only a resolution that has already happened can change that
                 // answer. The pipeline's own gate stays for the upload direction and for a directed
                 // download fire, where the seeder did not run.
-                // F-M311: the return value is the number of codes WRITTEN (0 in a dry run or with
+                // LG-05: the return value is the number of codes WRITTEN (0 in a dry run or with
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
                 long vorAlloc = itemTakt.ElapsedMilliseconds;
@@ -442,14 +442,14 @@ public sealed class ScribeSeeder
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
                 // extended 12.09.2026: targeted growth — each changed library JOINS
-                // the set instead of widening to "all"). F-M189: subtree match,
+                // the set instead of widening to "all"). RT-03: subtree match,
                 // so a nested selection filters by its own path.
                 if (eventScope != null && !eventScope.Contains(item))
                 {
                     continue;
                 }
 
-                // F-M111: carry DateCreated for the LIFO ordering (separate field —
+                // RT-05: carry DateCreated for the LIFO ordering (separate field —
                 // ChangedUtc stays the tombstone clock).
                 qi.SortCreatedUtc = item.DateCreated.ToUniversalTime();
 
@@ -460,11 +460,11 @@ public sealed class ScribeSeeder
                 // 13.09.2026 (user decision): a directed cycle seeds ONLY its
                 // direction — an upload-button fire must not fill the download
                 // queue (and vice versa).
-                // F-M331 (operator order 08.10.2026): the download queue fills exactly like the
+                // DL-07 (operator order 08.10.2026): the download queue fills exactly like the
                 // download switch allows it. `downloadAllowed` is that same kind of flag — lowered
                 // by the dispatcher when SubDL has no download allowance left — so a spent limit
                 // keeps items out of the queue the way switching the direction off does.
-                // F-M492: queuing asks the DIRECTION, not SubDL — otherwise a run fills with
+                // TM-14: queuing asks the DIRECTION, not SubDL — otherwise a run fills with
                 // SubDL and leaves tvst on an empty queue (measured 15.11.2026: "0 download queued"
                 // although 27 episodes without ES subtitles were sitting there). `downloadAllowed` only says
                 // whether the SubDL account may still; if another source is there, it does not stop queuing.
@@ -495,7 +495,7 @@ public sealed class ScribeSeeder
                 profil.UploadTorStart = upGateGelaufen;
                 if (upGateGelaufen)
                 {
-                    // F-M725: the loose file list ONCE per item — and only here, because only the
+                    // : the loose file list ONCE per item — and only here, because only the
                     // upload branch needs it (a pure download scan must not touch the directories).
                     // The moment is part of the promise: AFTER the renaming above, otherwise
                     // old names would be queried. Before, every source (up to three) and every
@@ -505,16 +505,16 @@ public sealed class ScribeSeeder
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
                     profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;
                     long vorQuellen = itemTakt.ElapsedMilliseconds;
-                    // F-M546: the queue is filled per source. An item that only tvst still needs
+                    // QA-04: the queue is filled per source. An item that only tvst still needs
                     // then stands only in the tvst queue — SubDL and mst no longer hold it open.
-                    // F-M1017: ONE hash per episode, afterwards only passed through.
+                    // CF-20: ONE hash per episode, afterwards only passed through.
                     string? hashDerFolge = null;
                     long vorHash = itemTakt.ElapsedMilliseconds;
                     try
                     {
-                        // F-M1075 (operator 16.12.2026: "It is a waste for a small
+                        // RT-10 (operator 16.12.2026: "It is a waste for a small
                         // task"): the scan built a NEW ContentHashRegistry per item — and every
-                        // fresh access reads the file-hash table again. F-M1017 had already stopped
+                        // fresh access reads the file-hash table again. CF-20 had already stopped
                         // that for the source check but left the line before it in place;
                         // measured, the scan thus cost 604 s for 2,771 titles (218 ms per title, of which
                         // 489 s in the source check). Now ONE access applies per scan.
@@ -529,9 +529,9 @@ public sealed class ScribeSeeder
 
                     profil.HashMs += itemTakt.ElapsedMilliseconds - vorHash;
 
-                    // F-M1173: the marks of THIS item are loaded once, in one query per source table —
+                    // ST-50: the marks of THIS item are loaded once, in one query per source table —
                     // the source check then answers every mark question from that load. Measured
-                    // 25.12.2026: 26,028 single lookups at 12.3 ms each (F-M1172).
+                    // 25.12.2026: 26,028 single lookups at 12.3 ms each (LG-07).
                     Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);
                     List<Configuration.SubtitleProvider> todoQuellen;
                     try
@@ -574,10 +574,10 @@ public sealed class ScribeSeeder
                 profil.LoopMs += itemTakt.ElapsedMilliseconds;
             }
 
-            Data.SourceStore.EndScanMarks(); // F-M1183
-            Registry.SourceRefusalStore.EndScanRefusals(); // F-M1184
+            Data.SourceStore.EndScanMarks(); // UP-49
+            Registry.SourceRefusalStore.EndScanRefusals(); // UP-49
 
-            // F-M111: LIFO + id-less partition (user decision 12.09.2026).
+            // RT-05: LIFO + id-less partition (user decision 12.09.2026).
             foreach (var list in new[] { snapshot.Download, snapshot.Upload })
             {
                 var (withIds, withoutIds) = PartitionByIds(list, config);
@@ -614,15 +614,15 @@ public sealed class ScribeSeeder
             // as the ones before a clean end, and dropping them would make the next pass redo them.
             scanDb?.EndBatch();
 
-            // F-M1070: the scan is the last work of this run — so the context releases its
+            // ST-47: the scan is the last work of this run — so the context releases its
             // rows here and compacts. Without this call, memory stayed allocated after a seeder run
             // while download and upload had already returned theirs.
             scanDb?.ReleaseTracker();
 
-            // F-M1072: the scan's index hangs on no row any more. If it stayed,
+            // ST-47: the scan's index hangs on no row any more. If it stayed,
             // seeder and registry would hold the track table of their generation forever.
             _scanRegistry?.ForgetIndexes();
-            Qa.QaGates.ReleaseDetector(); // F-M1086
+            Qa.QaGates.ReleaseDetector(); // UP-46
             _scanRegistry = null;
         }
 
@@ -719,12 +719,12 @@ public sealed class ScribeSeeder
 
         try
         {
-            // F-M219 (27.09.2026): the FILE NAME decides type and title before TMDB is
-            // asked, exactly as F-M217 established for the pipeline. ResolveIdsOfCore reads
+            // TM-05 (27.09.2026): the FILE NAME decides type and title before TMDB is
+            // asked, exactly as TM-07 established for the pipeline. ResolveIdsOfCore reads
             // `movie.Name` for a Movie, and for an episode that Jellyfin imported as a Movie
             // that name IS the raw file name ("Reacher.S03E01") — the typed search below
             // then asks search/movie for a file name and finds nothing, while the type it
-            // assumed came from the library that F-M190/F-M217 stopped trusting.
+            // assumed came from the library that TM-05/TM-07 stopped trusting.
             bool nameSaysSeries = isSeries;
             if (mediaPath is { Length: > 0 })
             {
@@ -791,7 +791,7 @@ public sealed class ScribeSeeder
         }
     }
 
-    // F-M189 (24.09.2026): the old parent-walk / name-only resolvers
+    // RT-03 (24.09.2026): the old parent-walk / name-only resolvers
     // (IsInSelectedLibrary / IsInLibrary) are GONE — replaced by LibraryScope,
     // which matches the item PATH against the selected libraries' locations and
     // therefore also works when libraries are nested. Do not re-add a
@@ -817,7 +817,7 @@ public sealed class ScribeSeeder
             var targetRaw = TargetLanguagesOf(config);
             var gateListing = LogGateListing(item, mediaPath, config, sidecarListing, targetRaw);
 
-            // F-M217 (27.09.2026, user decision "take the id resolution out of the
+            // TM-07 (27.09.2026, user decision "take the id resolution out of the
             // prefilter"): the id gate is GONE. It asked ResolveIdsOf, which for an item
             // Jellyfin typed as a Movie looks up the raw item name ("Reacher.S03E01")
             // and finds nothing — with DownloadRequireImdb on, such an item never
@@ -827,9 +827,9 @@ public sealed class ScribeSeeder
             // queued. The pipeline keeps the fail-closed decision: an item that stays
             // id-less is skipped there (SkippedNoId, no-id requeue), not here.
 
-            // F-M47: refetch gate.
+            // DL-28: refetch gate.
             var searchTracker = new Registry.DownloadSearchTracker(db);
-            // F-M950: the gate asks the SOURCE stamps. Without this list the old
+            // RS-17: the gate asks the SOURCE stamps. Without this list the old
             // overall stamp would still decide, and an entry that no source ever saw would drop out here already.
             var eingeschaltet = Sources.SourceRegistry.Seats
                 .Where(seat => Sources.SourceSwitches.DownloadOn(seat.Key, config))
@@ -846,10 +846,10 @@ public sealed class ScribeSeeder
                 return false;
             }
 
-            // F-M320 (operator order 08.10.2026): the QA retry limit is the FIT's budget, so it no
+            // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget, so it no
             // longer drops a pair out of the open list. A pair whose candidates were all gate-rejected
-            // stays open and is searched again — the burned-release memory (F-M200) keeps the run from
-            // re-fetching the same discards, and the download budget (F-M50) bounds each run.
+            // stays open and is searched again — the burned-release memory (ST-12) keeps the run from
+            // re-fetching the same discards, and the download budget (DL-01) bounds each run.
             var open = OpenPairsOf(item, mediaPath, targetRaw, config.DownloadOnlyMissing, probe, gateListing);
             LogUtil.Detail(
                 _logger,
@@ -862,7 +862,7 @@ public sealed class ScribeSeeder
         }
         catch (Exception ex)
         {
-            // F-M1038: this branch used to return true without a trace — an item could be queued
+            // LG-09: this branch used to return true without a trace — an item could be queued
             // without a single line saying why. Fail-open stays, silence does not.
             LogUtil.Detail(
                 _logger,
@@ -873,7 +873,7 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M1038 (diagnostics, operator instruction 15.12.2026): one debug line per item that shows EXACTLY the
+    /// LG-09 (diagnostics, operator instruction 15.12.2026): one debug line per item that shows EXACTLY the
     /// evidence on which the download gate decided — where the file list came from
     /// (caller snapshot or directory), how many entries it had, what each name yielded,
     /// and in which state the directory itself was. That distinguishes a stale list from a
@@ -896,7 +896,7 @@ public sealed class ScribeSeeder
             return sidecarListing;
         }
 
-        // F-M1040: no more fallback directory read. The scan builds the list from Jellyfin's
+        // ST-08: no more fallback directory read. The scan builds the list from Jellyfin's
         // tracks; if it is missing, the line says so and does not guess.
         bool fromCaller = sidecarListing != null;
         var listing = sidecarListing ?? new List<(string Path, string? Lang, bool HearingImpaired, bool Forced)>();
@@ -944,13 +944,13 @@ public sealed class ScribeSeeder
         return listing;
     }
 
-    /// <summary>F-M1038: the target languages in house form, as the comparison sees them.</summary>
+    /// <summary>LG-09: the target languages in house form, as the comparison sees them.</summary>
     private static string CanonicalTargetList(Configuration.PluginConfiguration config)
         => string.Join(
             ",",
             TargetLanguagesOfStatic(config).Select(l => LanguageMapper.Canonical(l) ?? l));
 
-    /// <summary>F-M1038: the mandatory pairs the gate checks against (language plus HI variant).</summary>
+    /// <summary>LG-09: the mandatory pairs the gate checks against (language plus HI variant).</summary>
     private static List<Registry.SubtitleRef> RequiredPairs(Configuration.PluginConfiguration config)
         => Registry.SubtitleRef.Required(TargetLanguagesOfStatic(config), config.DownloadHearingImpaired);
 
@@ -964,12 +964,12 @@ public sealed class ScribeSeeder
     /// <summary>
     /// True when the upload pipeline would actually work on this media file FOR AT LEAST ONE SOURCE.
     /// <para>
-    /// F-M499 (measured 15.11.2026, 16:04): here "already uploaded" was asked SOURCE-BLIND —
+    /// TM-14 (measured 15.11.2026, 16:04): here "already uploaded" was asked SOURCE-BLIND —
     /// <c>ArePositionsTerminal</c> and <c>CountKnownPairs</c> read <c>Status=Uploaded</c>, and that means
     /// "uploaded somewhere". A run that had uploaded 27 embedded FR tracks via SubDL found
     /// every track done afterwards, queued 0 episodes ("scan finished (upload) — 0 upload queued"), and
     /// the second endpoint never got its own attempt. Now it is asked PER SOURCE: the item is
-    /// todo as soon as ONE source does not yet carry its own mark (F-M488/F-M490).
+    /// todo as soon as ONE source does not yet carry its own mark (TM-12/TM-13).
     /// </para>
     /// <para>
     /// The language stays the source's business: no language or codec mapping is decided
@@ -981,7 +981,7 @@ public sealed class ScribeSeeder
         UploadTodoSources(item, mediaPath, config).Count > 0;
 
     /// <summary>
-    /// F-M546: which sources would have queued this item for themselves. The same question as
+    /// QA-04: which sources would have queued this item for themselves. The same question as
     /// <see cref="IsUploadTodo"/>, only with the answer instead of a yes/no — the queue is kept
     /// per source so that one source does not hold the item open for another.
     /// </summary>
@@ -1000,9 +1000,9 @@ public sealed class ScribeSeeder
         var offen = new List<Configuration.SubtitleProvider>();
         try
         {
-            // F-M499: only sources that really take part — switch AND configuration (F-M497).
+            // TM-14: only sources that really take part — switch AND configuration (TM-01).
             // A source the chain skips anyway must not fill the queue.
-            // F-M509/F-M512: and only the address of the family that carries this media type — the type
+            // TM-14/TM-07: and only the address of the family that carries this media type — the type
             // comes from the STORE, no longer from the Jellyfin type alone (see MediaKindFor).
             bool? isSeries = MediaKindFor(item, mediaPath);
             var ausstiege = new List<string>();
@@ -1014,7 +1014,7 @@ public sealed class ScribeSeeder
                 }
             }
 
-            // F-M1191: reasons only for an item that HAS work — otherwise the scan says nothing about it.
+            // UP-49: reasons only for an item that HAS work — otherwise the scan says nothing about it.
             if (offen.Count > 0)
             {
                 foreach (string zeile in ausstiege)
@@ -1033,7 +1033,7 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M512 (user decision 15.11.2026: "Yes, determine the type from tmdb"): the media type for
+    /// TM-07 (user decision 15.11.2026: "Yes, determine the type from tmdb"): the media type for
     /// the question WHICH address of the tvst family is responsible — the STORE first, Jellyfin's type only
     /// as a fallback.
     /// <para>
@@ -1053,7 +1053,7 @@ public sealed class ScribeSeeder
     /// <para>
     /// AND THE PROMISE STAYS: if the type is neither proven in the store nor readable on the item, this
     /// method returns <c>null</c>, and <see cref="UploadSources"/> then leaves BOTH addresses standing —
-    /// "rather one item too many" (F-M499/F-M509).
+    /// "rather one item too many" (TM-14/TM-14).
     /// </para>
     /// </summary>
     /// <param name="item">Jellyfin item, the fallback source.</param>
@@ -1071,7 +1071,7 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M512: the media row as a statement about the type, without network and without file content.
+    /// TM-07: the media row as a statement about the type, without network and without file content.
     /// <para>
     /// An error here must not stop the scan or claim a type: then "the store says
     /// nothing" applies, and <see cref="MediaKindFor"/> falls back to Jellyfin's type.
@@ -1093,11 +1093,11 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M499: the sources that really take part in the upload — the same double question that the chain asks
+    /// TM-14: the sources that really take part in the upload — the same double question that the chain asks
     /// before the start of every source (<see cref="Configuration.PluginConfiguration.IsUploadEnabled"/>
     /// and <see cref="Configuration.PluginConfiguration.IsConfiguredForUpload"/>), here for the queue.
     /// <para>
-    /// F-M509/F-M512: the media type is asked along — a series goes to tvsubtitles.net, a movie to
+    /// TM-14/TM-07: the media type is asked along — a series goes to tvsubtitles.net, a movie to
     /// moviesubtitles.org. A queue that counts the foreign address queues the same file in every
     /// run again, although that address can never get it. The type comes from the store, otherwise
     /// from Jellyfin (<see cref="MediaKindFor"/>); if it is proven nowhere, both addresses
@@ -1110,7 +1110,7 @@ public sealed class ScribeSeeder
     private static List<Configuration.SubtitleProvider> UploadSources(
         Configuration.PluginConfiguration config, bool? isSeries = null)
     {
-        // F-M769: the sources come from the SEATS of the registry — capability (can upload?), media type
+        // CF-23: the sources come from the SEATS of the registry — capability (can upload?), media type
         // and switch are stated by the sources themselves. A new source appears here without change.
         var quellen = new List<Configuration.SubtitleProvider>();
         foreach (Sources.SourceCapabilities seat in Sources.SourceRegistry.Seats
@@ -1139,7 +1139,7 @@ public sealed class ScribeSeeder
     /// <param name="quelle">The source this answer is about.</param>
     /// <returns>True when this source still has something to do here.</returns>
     /// <summary>
-    /// F-M546: the queue per source in the scan line — "61 tvsubtitles, 92 subdl" instead of a bare
+    /// QA-04: the queue per source in the scan line — "61 tvsubtitles, 92 subdl" instead of a bare
     /// number. Without this breakdown the number does not say whom it means.
     /// </summary>
     /// <param name="snapshot">The scan result.</param>
@@ -1175,15 +1175,15 @@ public sealed class ScribeSeeder
         {
             var db = Plugin.Instance!.SharedDbContext;
 
-            // F-M1103: every silent exit names its reason. Without this line, "0 upload
+            // LG-09: every silent exit names its reason. Without this line, "0 upload
             // queued" cannot be told from "nothing to check".
-            // F-M1191 (Betreiber 27.12.2026: "Ein Titel, bei dem nichts offen ist, soll im Seeder gar nicht
+            // UP-49 (Betreiber 27.12.2026: "Ein Titel, bei dem nichts offen ist, soll im Seeder gar nicht
             // auftauchen — keine Zeile, kein Auftrag"): the reason line is buffered while the sources are
             // asked. Only when THIS item really has work (at least one source answers yes) the reasons of
             // the other sources are printed. An item with nothing to do leaves no line at all.
             bool Nein(string grund, string datei)
             {
-                string zeile = "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [F-M1103]";
+                string zeile = "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [LG-09]";
                 if (ausstiege is not null)
                 {
                     ausstiege.Add(zeile);
@@ -1196,13 +1196,13 @@ public sealed class ScribeSeeder
                 return false;
             }
 
-            // F-M1017: ONE registry (and thus ONE OshashCache) per scan. Before, every call built
+            // CF-20: ONE registry (and thus ONE OshashCache) per scan. Before, every call built
             // its own, and every fresh cache re-read the file-hash table —
             // at ~4,000 calls per scan that is the difference between 198 s and under one
             // second. The cache is DB-backed but must be the same instance to have any effect.
             var registry = _scanRegistry ??= new Registry.ContentHashRegistry(db);
 
-            // F-M1218: the upload todo must count against the same stream snapshot the pipeline
+            // UP-36: the upload todo must count against the same stream snapshot the pipeline
             // head later walks. The probe is a scan-wide cache, but between seed and run the
             // _mediaSourceManager view can refresh the container, so positions must not be taken
             // from a potentially stale enumeration. Using the same live source closes the gap that
@@ -1210,7 +1210,7 @@ public sealed class ScribeSeeder
             var allSubs = _mediaSourceManager.GetMediaStreams(item.Id)?
                 .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
                 .ToList() ?? new List<MediaStream>();
-            // F-M246/F-M284: a forced track is not upload work — asked through the ONE predicate
+            // ST-07/ST-06: a forced track is not upload work — asked through the ONE predicate
             // (IsDialogueStream), so the prefilter, the pipeline and the language gate cannot drift
             // apart on what counts as a track worth publishing.
             var textStreams = allSubs
@@ -1234,7 +1234,7 @@ public sealed class ScribeSeeder
                 return SidecarsNeedWork(looseOnly, looseHash, quelle);
             }
 
-            // F-M1017: the media hash is computed ONCE per episode (caller) and only
+            // CF-20: the media hash is computed ONCE per episode (caller) and only
             // passed in here. Before, EVERY source fetched its own ContentHashRegistry with its own
             // empty Oshash cache — and every one of those instances re-read the file. Measured:
             // 198 s for 1,626 episodes; with a warm cache the same scan took 0.8 s.
@@ -1244,14 +1244,14 @@ public sealed class ScribeSeeder
                 return true;
             }
 
-            // F-M557/F-M563 (operator decision 16.11.2026: "And the queue is only built from files
+            // UP-36/UP-36 (operator decision 16.11.2026: "And the queue is only built from files
             // whose source stamp is not closed?"): the queue arises from the open stamp.
             // If the file is closed for this source — stamp present and track signature unchanged — it is
             // not even queued here: no entry, no extraction, no API call. Exactly
             // that makes the full pass cheap without needing a second (incremental) mode.
-            // The signature counts PAIRS, not tracks (F-M562), and the question is the same
+            // The signature counts PAIRS, not tracks (UP-36), and the question is the same
             // one the head of the run asks (IsCompleteFor).
-            // F-M557/F-M562 (operator correction 17.11.2026): signature and stamp ask PER TRACK, not per
+            // UP-36/UP-36 (operator correction 17.11.2026): signature and stamp ask PER TRACK, not per
             // (language, HI) pair — the verdicts in the store hang on the position. The same signature as in the
             // head of the run, otherwise one writes what the other does not read (PositionSignatureOf).
             var seedPosen = textStreams
@@ -1268,10 +1268,10 @@ public sealed class ScribeSeeder
             }
 
             // ============================================================
-            // F-M540 (operator instruction 16.11.2026: "Check already in the seeder whether language / sub
+            // QA-13 (operator instruction 16.11.2026: "Check already in the seeder whether language / sub
             // is already marked as uploaded. If yes skip. Check for subdl and tvst,
             // each its own queue"): the SITE's language applies here already, not only in the
-            // chain (there since F-M538). If the site carries NONE of the tagged languages of this file,
+            // chain (there since QA-13). If the site carries NONE of the tagged languages of this file,
             // it can never get anything here — its mark stays empty forever, and the entry
             // stood in its queue in every run anyway (measured 16.11.: Cunk on Cinema
             // S01E01–E06, 6 entries, 22 languages each, 8 of them ID/HE/NO/TH/VI/HR/TL/ET, which tvst
@@ -1279,9 +1279,9 @@ public sealed class ScribeSeeder
             // Untagged tracks keep the entry open: their language is only known after
             // extraction, and nothing is guessed.
             // The rest of the check stays unchanged — the marks per source are still read by
-            // ArePositionsTerminalFor/CountKnownPairsFor (F-M499).
+            // ArePositionsTerminalFor/CountKnownPairsFor (TM-14).
             // ============================================================
-            // F-M769: the check applies to every source that carries a CLOSED language list — the
+            // CF-23: the check applies to every source that carries a CLOSED language list — the
             // source's language statement says so itself (SubDL carries none and stays open).
             if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))?.Language?.Supported is not null)
             {
@@ -1294,7 +1294,7 @@ public sealed class ScribeSeeder
                     }
 
                     string? mapped = LanguageMapper.MapToSubdl(s.Language) ?? s.Language;
-                    // F-M735: the SOURCE's language statement, not its HTTP client's table.
+                    // SR-15: the SOURCE's language statement, not its HTTP client's table.
                     return Sources.SourceLanguages.NimmtSprache(
                         Api.Endpoints.SourceOrder.KeyOf(quelle), mapped);
                 });
@@ -1310,9 +1310,9 @@ public sealed class ScribeSeeder
             // runs them here too (user request 13.09.2026: seeder decides the
             // sidecars directly). Only a sidecar that is neither uploaded (to THIS
             // source) nor rejected keeps the item as todo.
-            // F-M499: "settled" means "done for THIS source" — a terminal row reads
+            // TM-14: "settled" means "done for THIS source" — a terminal row reads
             // Status=Uploaded and thus "uploaded somewhere"; ArePositionsTerminalFor asks the
-            // source's own mark (F-M488/F-M490) and lets a discarded track count for all.
+            // source's own mark (TM-12/TM-13) and lets a discarded track count for all.
             if (registry.ArePositionsTerminalFor(mediaHash, textStreams.Select(s => allSubs.FindIndex(x => x == s)), quelle))
             {
                 var looseHere = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
@@ -1362,21 +1362,21 @@ public sealed class ScribeSeeder
     /// <summary>
     /// True when any loose sidecar still needs the upload pipeline FOR THIS SOURCE: neither
     /// uploaded to this source, nor rejected, nor content-hash already known. The hash check
-    /// mirrors the uploader's F-M17c final net (user request 13.09.2026:
+    /// mirrors the uploader's UP-13 final net (user request 13.09.2026:
     /// seeder decides sidecars via content hashes). File reads only happen
     /// for sidecars that pass the registry lookups — settled items cost two
     /// dictionary hits and no I/O.
     /// </summary>
     /// <param name="loose">Loose sidecars beside the media file.</param>
     /// <param name="mediaHash">Parent media hash.</param>
-    /// <param name="quelle">The source this answer is about (F-M499).</param>
+    /// <param name="quelle">The source this answer is about (TM-14).</param>
     /// <returns>True when this source still has work on a sidecar here.</returns>
     private bool SidecarsNeedWork(
         List<(string Path, string Lang, bool HearingImpaired, bool Forced)> loose,
         string mediaHash,
         Configuration.SubtitleProvider quelle)
     {
-        // F-M556 (finding 16.11.2026): the rule now stands ONCE in
+        // QA-08 (finding 16.11.2026): the rule now stands ONCE in
         // <see cref="Pipeline.UploadPipeline.SidecarsNeedWorkFor"/> — the seeder queued items whose
         // loose sidecars were open, and the head of the run threw them away because it only
         // looked at the embedded tracks (292 discards, 0 uploads in the 21:28 cycle). Two copies of the same
@@ -1393,11 +1393,11 @@ public sealed class ScribeSeeder
             .ToList();
 
     /// <summary>
-    /// F-M282 (user decision 02.10.2026): the subtitle DATA missing for this file, at the grain of
+    /// ST-06 (user decision 02.10.2026): the subtitle DATA missing for this file, at the grain of
     /// the datum.
     /// <para>
     /// This replaces the language-keyed <c>MissingLanguagesOf</c>, and with it the fourth copy of
-    /// the sidecar-name parse (F-M239: a copy without the <c>sdh</c> marker read
+    /// the sidecar-name parse (DL-30: a copy without the <c>sdh</c> marker read
     /// <c>Movie.de.sdh.srt</c> as the phantom language "SD", so a file carrying its only German
     /// variant looked like it was missing German and was queued on every scan) and the
     /// <c>MissingHearingImpaired</c> projection that followed it.
@@ -1430,11 +1430,11 @@ public sealed class ScribeSeeder
         StreamProbe? probe = null,
         IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
-        // F-M246: one rule with the pipeline — a forced track does not make its language present.
+        // ST-07: one rule with the pipeline — a forced track does not make its language present.
         // The language-level stream evidence only counts when the configuration says embedded
         // tracks are coverage (DownloadOnlyMissing); the embedded ROWS the registry holds are
         // always consulted by the reader itself, because a stored row is a fact.
-        // F-M333: with "Only missing languages" OFF, embedded/foreign evidence must not close a pair
+        // DL-27: with "Only missing languages" OFF, embedded/foreign evidence must not close a pair
         // and Jellyfin's stream list must not be fed in at all — the reader's own mode handles this,
         // so the list is left null rather than being collected and then discarded.
         IEnumerable<string>? streamLangs = onlyMissing
@@ -1468,7 +1468,7 @@ public sealed class ScribeSeeder
 
 
     /// <summary>
-    /// F-M261 (user decision 30.09.2026): gives an untagged or <c>und</c> subtitle track its real
+    /// QA-02 (user decision 30.09.2026): gives an untagged or <c>und</c> subtitle track its real
     /// language code, in the container and in the registry.
     /// <para>
     /// This runs in the SCAN, before <see cref="IsDownloadTodo"/> decides whether the item is
@@ -1480,8 +1480,8 @@ public sealed class ScribeSeeder
     /// <para>
     /// The sequence is forced rather than chosen:
     /// <list type="number">
-    /// <item>find the tracks that carry no usable tag (one ffmpeg pass, F-M5);</item>
-    /// <item>detect their language offline, with the 2 KB floor (F-M74);</item>
+    /// <item>find the tracks that carry no usable tag (one ffmpeg pass, QA-01);</item>
+    /// <item>detect their language offline, with the 2 KB floor (UP-11);</item>
     /// <item>write the found codes into the container (<c>-c copy</c>, verified before the original
     /// is replaced) — the file changes identity here;</item>
     /// <item>move every registry row of the file from the old hash to the new one, so the file keeps
@@ -1505,7 +1505,7 @@ public sealed class ScribeSeeder
     /// <param name="mediaPath">Media file to inspect and, when needed, to rewrite.</param>
     /// <param name="item">Jellyfin item the file belongs to.</param>
     /// <summary>
-    /// F-M261 with F-M311: resolves untagged tracks and writes the found languages back, returning
+    /// QA-02 with LG-05: resolves untagged tracks and writes the found languages back, returning
     /// how many codes were actually WRITTEN (0 when the switch is off, when the detector could not
     /// decide, or in a dry run — the write half stands down there). The return value is what the
     /// statistics row counts; the method's own reporting stays as it was.
@@ -1547,12 +1547,12 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-            // F-M1169 (operator order 25.12.2026): the switch does what its name says — with
+            // CF-21 (operator order 25.12.2026): the switch does what its name says — with
             // "language codes added" on, the scan WRITES the detected codes into the container.
-            // F-M1015 had switched that write off on 13.12. and kept the detected language in the
+            // CF-21 had switched that write off on 13.12. and kept the detected language in the
             // store only; the switch then no longer added anything, while the statistics still
             // counted the file. The known cost is back: a tag write rewrites the file, changes its
-            // hash and forces the registry rows to move with it (F-M261) — which is exactly what the
+            // hash and forces the registry rows to move with it (QA-02) — which is exactly what the
             // identity pair below handles.
             var resolved = gate.RunAsync(
                     mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
@@ -1564,12 +1564,12 @@ public sealed class ScribeSeeder
             }
 
             // The file was rewritten: it has a new identity. Move everything it owned across, or it
-            // keeps two rows and the marks stay on the dead one (F-M261).
+            // keeps two rows and the marks stay on the dead one (QA-02).
             if (resolved.OldHash != null && resolved.NewHash != null)
             {
                 int moved = registry.ReplaceMediaIdentity(resolved.OldHash, resolved.NewHash);
 
-                // F-M262: the write itself is reported by the gate at NORMAL — file, count, languages
+                // LG-10: the write itself is reported by the gate at NORMAL — file, count, languages
                 // and the identity pair. This line therefore carries only what the seeder adds and the
                 // gate cannot know: how many registry rows the rename actually carried across.
                 LogUtil.PerItem(config.LogMode, _logger,
@@ -1583,7 +1583,7 @@ public sealed class ScribeSeeder
             // rest of this scan. Writing the gate's own verdict is the only way the queue decision
             // below sees the corrected language (the same reason DownloadPipeline keeps
             // _resolvedByPosition alongside its own observation pass).
-            // F-M1015: first the normal observation, THEN the result of the detection. Before, it stood
+            // CF-21: first the normal observation, THEN the result of the detection. Before, it stood
             // the other way round, and because Jellyfin caches its stream list within a scan,
             // the second pass could overwrite the language just noted back to "unknown".
             // The detected language is the better statement and must come last.
@@ -1599,12 +1599,12 @@ public sealed class ScribeSeeder
                 }
             }
 
-            // F-M311 (user decision 07.10.2026): the statistics line counts FILES, not codes — so a
+            // LG-05 (user decision 07.10.2026): the statistics line counts FILES, not codes — so a
             // file that got three tags counts once, not three times. Which is the question the line
             // answers: "how many files did the run edit", not "how many tags exist now". The GATE
             // keeps reporting the per-track number (its own Normal line names the count and the
             // languages); only what reaches the statistics row is collapsed to one per file.
-            // F-M1169: "edit" now means the write really happened — a refused or impossible write
+            // CF-21: "edit" now means the write really happened — a refused or impossible write
             // (ffmpeg missing, read-only file) leaves the file untouched and must not be counted.
             return resolved.Written > 0 ? 1 : 0;
         }
@@ -1613,7 +1613,7 @@ public sealed class ScribeSeeder
             // Never a precondition: the item is queued by the rules that applied before this gate.
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] language allocation skipped for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
-            // F-M903: a disposed service provider means the host is taking the plugin down — the
+            // SR-27: a disposed service provider means the host is taking the plugin down — the
             // scan must not walk into the same wall for every remaining item.
             if (ScribeScanStop.HostIsGoingAway(ex))
             {
@@ -1625,7 +1625,7 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M725 (measured 24.11.2026): ONE access to Jellyfin's stream list per item and scan.
+    ///  (measured 24.11.2026): ONE access to Jellyfin's stream list per item and scan.
     /// <para>
     /// Before, a single scan queried the same list up to six times — twice in the body
     /// (<see cref="ObserveEmbeddedFacts"/>, <see cref="AllocateMissingLanguageCodes"/>), once per
@@ -1644,7 +1644,7 @@ public sealed class ScribeSeeder
     /// unchanged behaviour at every call site.
     /// </para>
     /// </summary>
-    /// <summary>F-M1017: the one registry access of a scan (see UploadTodoFor).</summary>
+    /// <summary>CF-20: the one registry access of a scan (see UploadTodoFor).</summary>
     private Registry.ContentHashRegistry? _scanRegistry;
 
     private sealed class StreamProbe
@@ -1688,19 +1688,19 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M257: writes the embedded tracks of this file into the registry as OBSERVATIONS.
+    /// ST-08: writes the embedded tracks of this file into the registry as OBSERVATIONS.
     /// <para>
     /// This is the write path the embedded area never had. It runs for every scanned item in both
     /// directions and regardless of <c>UploadEnabled</c>, because the facts are the file's, not a
     /// work decision: which language sits at which position, and whether that track is
-    /// hearing-impaired. Readers (the HI question, F-M254) can then answer from the registry on an
+    /// hearing-impaired. Readers (the HI question, ST-07) can then answer from the registry on an
     /// install where the uploader never runs.
     /// </para>
     /// <para>
     /// Positions are computed against the UNFILTERED subtitle list, exactly like the upload
     /// pipeline does: ffmpeg's <c>0:s:N</c> counts bitmap and forced tracks too, so an index taken
     /// from a filtered list would point at a different stream. Forced tracks are skipped for the
-    /// same reason the pipeline skips them (F-M246) — a forced track carries a handful of cues for
+    /// same reason the pipeline skips them (ST-07) — a forced track carries a handful of cues for
     /// foreign-language scenes and is not a subtitle of the film.
     /// </para>
     /// <para>
@@ -1729,7 +1729,7 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-            // F-M257: one shared enumeration (SidecarNaming.EmbeddedTracks) — position against the
+            // ST-08: one shared enumeration (SidecarNaming.EmbeddedTracks) — position against the
             // unfiltered list, forced tracks out, bitmap tracks out, unmappable tags out. A second
             // copy here would drift from the uploader's, which is how the four name parsers went wrong.
             // The parent row's "last seen" belongs to the ITEM, so it is refreshed here — once per
@@ -1757,7 +1757,7 @@ public sealed class ScribeSeeder
             // scanned and queued like any other.
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] embedded facts not recorded for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
-            // F-M903: same brake as in the language gate — a disposed service provider is the host
+            // SR-27: same brake as in the language gate — a disposed service provider is the host
             // leaving, not a property of this file.
             if (ScribeScanStop.HostIsGoingAway(ex))
             {
@@ -1769,21 +1769,21 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M312: true when EITHER direction has a dry run armed, so the write halves must stand down.
+    /// CF-21: true when EITHER direction has a dry run armed, so the write halves must stand down.
     /// One predicate for the whole seeder, mirroring <c>LanguageTagGate.DryRunActive</c> — the seeder
     /// belongs to no direction (it scans before both), so tying a write to one switch would let the
-    /// other dry run edit the library, which is exactly what F-M22 forbids.
+    /// other dry run edit the library, which is exactly what UP-25 forbids.
     /// </summary>
     private static bool DryRunActive()
         => Plugin.Instance?.Configuration is { } c && (c.DryRun || c.DownloadDryRun);
 
     /// <summary>
-    /// F-M259: writes the loose .srt files beside this media into the registry as OBSERVATIONS.
+    /// RT-08: writes the loose .srt files beside this media into the registry as OBSERVATIONS.
     /// <para>
     /// The sidecar area's only writers were the two pipelines, both behind their own switch — so a
     /// subtitle file that no plugin run ever touched (another tool wrote it, it predates the
     /// registry, or upload is off) had no row. The download side reads the DISK for "is the language
-    /// there?" but asks the REGISTRY for the HI question (F-M254): for such a file the language
+    /// there?" but asks the REGISTRY for the HI question (ST-07): for such a file the language
     /// looked present and its hearing-impaired variant looked absent, on every run.
     /// </para>
     /// <para>
@@ -1793,7 +1793,7 @@ public sealed class ScribeSeeder
     /// </para>
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
-    /// <returns>Number of rows created or changed (F-M1024: nothing is renamed any more).</returns>
+    /// <returns>Number of rows created or changed (CF-21: nothing is renamed any more).</returns>
     private SidecarObservation ObserveSidecarFacts(
         string mediaPath,
         IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
@@ -1814,17 +1814,17 @@ public sealed class ScribeSeeder
             }
 
             int written = 0;
-            // F-M725 (measured 24.11.2026): fetch the sidecar rows ONCE, so that the
+            //  (measured 24.11.2026): fetch the sidecar rows ONCE, so that the
             // stamp question below does not cost a query per file.
             var knownSidecars = registry.GetSidecars(mediaHash);
-            // F-M239/F-M259: the shared name reader (SidecarNaming.List), NOT the seeder's own
+            // DL-30/RT-08: the shared name reader (SidecarNaming.List), NOT the seeder's own
             // FindLooseSrts below — that copy returns bare paths and carries no language or HI
             // marker, so it cannot answer the question this method records. Reading a name here with
             // a fifth parser is exactly how the earlier four drifted apart.
             foreach (var (loosePath, looseLang, looseHi, looseForced) in
                      Pipeline.UploadPipeline.FindLooseSrts(mediaPath, sidecarListing))
             {
-                // F-M725: a named, already recorded sidecar that is unchanged since it was last seen
+                // : a named, already recorded sidecar that is unchanged since it was last seen
                 // is NOT read any more. Measured: 1,287 sidecar rows went through a full File.ReadAllText on every
                 // scan — on network storage the most expensive part of
                 // this pass, although the hash already sits in the store. Named means: there is nothing
@@ -1861,15 +1861,15 @@ public sealed class ScribeSeeder
 
                 if (wasUnlabeled)
                 {
-                    // F-M278 (user decision 01.10.2026): the NAME carries no language, so the text has
+                    // RT-08 (user decision 01.10.2026): the NAME carries no language, so the text has
                     // to. The 2 KB floor still refuses a verdict from too little text, and a detection
                     // that returns nothing leaves the file exactly as it is. Only a detection that
                     // names a language continues.
                     //
                     // Detection needs no ffmpeg here: an .srt is plain text and is already in hand.
                     //
-                    // F-M314 (user decision 07.10.2026): the gate is `Allocate missing language codes`,
-                    // the SAME switch that governs the container write (F-M261). A rename allocates a
+                    // LG-10 (user decision 07.10.2026): the gate is `Allocate missing language codes`,
+                    // the SAME switch that governs the container write (QA-02). A rename allocates a
                     // missing language code too — it writes it into the NAME instead of the container —
                     // so two different switches for one act would let the operator ask for allocation
                     // and still be left with a library that reads as unlabelled. It used to hang off
@@ -1905,20 +1905,20 @@ public sealed class ScribeSeeder
                 }
 
                 // A rename does not touch the content, so this hash is the same before and after it.
-                // F-M725: if it is already in the store and the file is unchanged, it is not recomputed.
+                // : if it is already in the store and the file is unchanged, it is not recomputed.
                 string contentHash = knownHash ?? Registry.ContentHashRegistry.ComputeHash(content);
                 string factPath = loosePath;
 
-                // F-M1024 (operator decision 13.12.2026, "leave renaming entirely"): the seeder
+                // CF-21 (operator decision 13.12.2026, "leave renaming entirely"): the seeder
                 // no longer touches any file. Up to here a loose <Film>.srt got a
                 // language code written into its name after language detection — the same treatment of
-                // a foreign file that F-M1015 ended for the container. The detected
+                // a foreign file that CF-21 ended for the container. The detected
                 // language sits in the store; the name stays as the operator created it.
                 if (wasUnlabeled)
                 {
                     LogUtil.Detail(
                         _logger,
-                        "[Sub Scribe-Seed] {File} names no language — detected {Lang}; the name is left as it is (F-M1024).",
+                        "[Sub Scribe-Seed] {File} names no language — detected {Lang}; the name is left as it is (CF-21).",
                         System.IO.Path.GetFileName(loosePath), resolvedLang);
                 }
 
@@ -1949,7 +1949,7 @@ public sealed class ScribeSeeder
     };
 
     /// <summary>
-    /// F-M1011: the stages of a scan, as numbers. Occasion: an idle scan on 13.12.2026 cost
+    /// CF-18: the stages of a scan, as numbers. Occasion: an idle scan on 13.12.2026 cost
     /// 5:51 for "0 upload queued" (1,159 movies, 87 series, 1,490 episodes) — without this line
     /// every optimisation would be guesswork.
     /// </summary>
@@ -1969,24 +1969,24 @@ public sealed class ScribeSeeder
 
         public long UploadGateMs { get; set; }
 
-        /// <summary>F-M1016: the directory look per item (FindLooseSrts).</summary>
+        /// <summary>CF-20: the directory look per item (FindLooseSrts).</summary>
         public long LooseMs { get; set; }
 
-        /// <summary>F-M1016: the source check per item (UploadTodoSources).</summary>
+        /// <summary>CF-20: the source check per item (UploadTodoSources).</summary>
         public long QuellenMs { get; set; }
 
-        /// <summary>F-M1172: the part of <see cref="QuellenMs"/> that went into the media hash.</summary>
+        /// <summary>LG-07: the part of <see cref="QuellenMs"/> that went into the media hash.</summary>
         public long HashMs { get; set; }
 
-        /// <summary>F-M1172: the store counters when the scan started, for the difference.</summary>
+        /// <summary>LG-07: the store counters when the scan started, for the difference.</summary>
         public Data.StoreProbe.Snapshot ProbeStart { get; set; }
 
-        /// <summary>F-M1016: how many items even entered the upload gate.</summary>
+        /// <summary>CF-20: how many items even entered the upload gate.</summary>
         public int GateItems { get; set; }
 
         public int Items { get; set; }
 
-        /// <summary>F-M1088: bytes allocated at the start of the scan.</summary>
+        /// <summary>RT-10: bytes allocated at the start of the scan.</summary>
         public long AllocatedAtStart { get; set; }
 
         public int Seen { get; set; }
@@ -1998,7 +1998,7 @@ public sealed class ScribeSeeder
             double jeItem = Items == 0 ? 0 : (double)LoopMs / Items;
             LogUtil.Normal(
                 logger,
-                "[Sub Scribe-Seed] scan profile ({Direction}, F-M1011): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Quellen} ms)",
+                "[Sub Scribe-Seed] scan profile ({Direction}, CF-18): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Quellen} ms)",
                 direction,
                 EnumerateMs,
                 Items,
@@ -2015,21 +2015,21 @@ public sealed class ScribeSeeder
             double allocMb = (GC.GetTotalAllocatedBytes(false) - AllocatedAtStart) / 1048576.0;
             LogUtil.Detail(
                 logger,
-                "[Sub Scribe-Seed] scan allocation (F-M1088): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
+                "[Sub Scribe-Seed] scan allocation (RT-10): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
                 allocMb, Items, Items == 0 ? 0 : allocMb / Items);
 
-            // F-M1172 (operator order 25.12.2026: "measurement lines for seeder up and download,
+            // LG-07 (operator order 25.12.2026: "measurement lines for seeder up and download,
             // debug level in the plugin"): the phases alone could not answer where the time sat —
             // "sources 464 s" names a block, not a cause. This line counts what the store did in it.
             // Written with the [D] marker at INFORMATION, not at real debug level: Jellyfin filters
             // a LogDebug record before the sink, so the first version of this line reached no log on
             // production (measured 25.12.2026, 0 of 160,080 debug records written). The plugin's own
-            // mode stays the switch — the line appears exactly when LogMode is Debug (F-M684).
+            // mode stays the switch — the line appears exactly when LogMode is Debug (ST-34).
             var jetzt = Data.StoreProbe.Take();
             var seitStart = jetzt.Minus(ProbeStart);
             LogUtil.Detail(
                 logger,
-                "[Sub Scribe-Seed] scan detail ({Direction}, F-M1172): media hash {Hash} ms, source check {Quellen} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
+                "[Sub Scribe-Seed] scan detail ({Direction}, LG-07): media hash {Hash} ms, source check {Quellen} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
                 direction,
                 HashMs,
                 QuellenMs,
@@ -2051,7 +2051,7 @@ public sealed class ScribeSeeder
             var fragen = Registry.ContentHashRegistry.GateStats();
             if (fragen != null)
             {
-                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (F-M1019): {Fragen}", fragen);
+                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (CF-20): {Fragen}", fragen);
             }
         }
     }

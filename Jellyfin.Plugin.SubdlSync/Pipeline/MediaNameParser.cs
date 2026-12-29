@@ -22,7 +22,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// Derives the media TYPE and the season/episode numbers from a FILE NAME.
 /// </summary>
 /// <remarks>
-/// F-M190 (24.09.2026, user decision): the file name states what a file IS —
+/// TM-05 (24.09.2026, user decision): the file name states what a file IS —
 /// "Serie.S01E05.1080p" is season 1, episode 5 — and that is more reliable than
 /// Jellyfin's folder classification. When an episode lives in a library typed
 /// "movies" (a perfectly normal setup, and exactly how the nested test library
@@ -55,7 +55,7 @@ internal static class MediaNameParser
         @"[\.\s_-][Ss](?<season>\d{1,2})[Ee](?<episode>\d{1,3})(?:[\.\s_-]|$)",
         RegexOptions.Compiled);
 
-    /// <summary>F-M250: the "1x01" spelling of season/episode (also "01x01", "2x8"). Common in
+    /// <summary>UP-06: the "1x01" spelling of season/episode (also "01x01", "2x8"). Common in
     /// Italian and older scene releases; read as a series marker like SxxExx.</summary>
     private static readonly Regex SeasonXEpisodePattern = new(
         @"(?<![\d])(?:^|[\.\s_\[\(])(?<season>[1-9]\d?)[xX](?<episode>\d{1,3})(?:[\.\s_\-\)\]]|$)",
@@ -71,7 +71,7 @@ internal static class MediaNameParser
     /// instead of a closing class, so it could never match at all; every name then went
     /// through the "year anywhere" branch, which cuts at the year and left the opening
     /// bracket in the title ("The Pitt (" → 87 measured files).</summary>
-    // F-M252: accepts (YYYY) and [YYYY] at the tail; the opening bracket is not part of the title.
+    // UP-06: accepts (YYYY) and [YYYY] at the tail; the opening bracket is not part of the title.
     private static readonly Regex TailYearPattern = new(
         @"[\.\s_\-\[\(]((?:19|20)\d{2})\)?\]?[\.\s_\-]?$",
         RegexOptions.Compiled);
@@ -86,25 +86,25 @@ internal static class MediaNameParser
         @"^20(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$",
         RegexOptions.Compiled);
 
-    /// <summary>F-M249: a broadcast date in the MIDDLE of the name. The programme
+    /// <summary>UP-06: a broadcast date in the MIDDLE of the name. The programme
     /// title FOLLOWS the date ("&lt;strand&gt;.&lt;YYYY&gt;.&lt;MM&gt;.&lt;DD&gt;.&lt;title&gt;.&lt;tags&gt;"), so the
     /// prefix is the strand and not the title. Only applied when text follows the date.</summary>
     private static readonly Regex MidDateStampPattern = new(
         @"(?:^|[\.\s_\[])20\d{2}[\.\s_-](?:0[1-9]|1[0-2])[\.\s_-](?:0[1-9]|[12]\d|3[01])(?:[\.\s_\]]|$)",
         RegexOptions.Compiled);
 
-    /// <summary>F-M249: a bare episode marker ("E05") with no season. Only consulted when
+    /// <summary>UP-06: a bare episode marker ("E05") with no season. Only consulted when
     /// no SxxExx and no long form is present.</summary>
     private static readonly Regex BareEpisodePattern = new(
         @"(?<sep>^|[\.\s_\[-])[Ee](?<episode>\d{1,3})(?:[\.\s_\]]|$)",
         RegexOptions.Compiled);
 
-    /// <summary>F-M249: release-codec tokens that may sit before a hyphen and a number —
+    /// <summary>UP-06: release-codec tokens that may sit before a hyphen and a number —
     /// "x265-E5" is a release group's suffix, never an episode marker.</summary>
     private static readonly string[] CodecTokens =
         { "x264", "x265", "h264", "h265", "hevc", "av1", "aac", "ac3", "eac3", "ddp", "dts", "10bit", "8bit" };
 
-    /// <summary>F-M249: tokens that end the title after a broadcast date — language
+    /// <summary>UP-06: tokens that end the title after a broadcast date — language
     /// markers and release tags. "Cunk.on.Shakespeare.EN.SUB.MPEG4.x264" → "Cunk on Shakespeare".</summary>
     private static readonly string[] TitleEndTokens =
         { "en", "de", "eng", "ger", "sub", "subs", "subbed", "multi", "mpeg4", "web", "webrip", "web-dl", "webdl",
@@ -113,12 +113,12 @@ internal static class MediaNameParser
 
     private static readonly Regex WhitespacePattern = new(@"\s+", RegexOptions.Compiled);
 
-    /// <summary>F-M348: a bracketed tag at the START of a name is the uploader's label, not the title
+    /// <summary>TM-25: a bracketed tag at the START of a name is the uploader's label, not the title
     /// ("[NETFLIX] Ranma ½", "[Crunchyroll] …", "[cFpR] …"). 73 of 1224 measured names carry one, and
     /// keeping it made the title search miss.</summary>
     private static readonly Regex LeadingBracketPrefixPattern = new(@"^\s*[\[\(\{][^\]\)\}]{0,24}[\]\)\}]\s*", RegexOptions.Compiled);
 
-    /// <summary>F-M346: an IMDb id as it appears in names — "tt" plus 7 to 9 digits.</summary>
+    /// <summary>TM-23: an IMDb id as it appears in names — "tt" plus 7 to 9 digits.</summary>
     private static readonly Regex ImdbIdPattern = new(@"\btt\d{7,9}\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
@@ -129,12 +129,12 @@ internal static class MediaNameParser
     internal static ParsedMediaName Parse(string fileName)
     {
 
-        // F-M349 (11.10.2026, operator decision): names that dress their letters in presentation forms
+        // TM-25 (11.10.2026, operator decision): names that dress their letters in presentation forms
         // ("[𝐜𝐅𝐩𝐑] 𝐃𝐀𝐅𝐓 𝐒𝐓𝐀𝐓𝐄 (𝟐𝟎𝟐𝟒)") hide EVERYTHING from the parser — the bold digits are not a year
         // to any of the patterns below, so such a name yielded the whole string as title and no year
         // (measured: 0 of 12 resolved). Folding is applied only when such a character is present, so
         // ordinary names pass through byte-identical and nothing else can shift.
-        // F-M724 (24.11.2026): the same fold the archive side reads with (Text.TextFold) replaces the
+        // ST-41 (24.11.2026): the same fold the archive side reads with (Text.TextFold) replaces the
         // old Unicode normalization — that one needs ICU, so on a host without it this branch did
         // nothing at all and the parser saw the dressed name anyway.
         fileName = TextFold.Normalize(fileName);
@@ -182,7 +182,7 @@ internal static class MediaNameParser
             }
             else
             {
-                // F-M250 (29.09.2026): "Reacher.2x01.Sportello.…" — the NxNN spelling. Without it
+                // UP-06 (29.09.2026): "Reacher.2x01.Sportello.…" — the NxNN spelling. Without it
                 // the item was typed as a FILM and searched as "Reacher 2x01 Sportello Automatico
                 // ITA ENG" (0 hits); TMDb knows the series. Measured: 43 files.
                 // Guarded: a four-digit leading number would make the year a season, so the
@@ -198,7 +198,7 @@ internal static class MediaNameParser
             }
         }
 
-        // ---------- F-M249 (29.09.2026): two name shapes the parser read wrongly ----------
+        // ---------- UP-06 (29.09.2026): two name shapes the parser read wrongly ----------
         // (1) BARE EPISODE MARKER, no season: "The Revolutionaries  E05.mkv". The series
         //     pattern needs "S<d>E<d>", so a bare "E05" was not seen at all: the item was
         //     treated as a MOVIE and searched as "The Revolutionaries E05" (0 hits), while
@@ -289,7 +289,7 @@ internal static class MediaNameParser
         return new ParsedMediaName(title, year, isSeries, season, episode);
     }
 
-    /// <summary>F-M249: a marker written directly after a release-codec token and a hyphen
+    /// <summary>UP-06: a marker written directly after a release-codec token and a hyphen
     /// ("x265-E5") is a release group's suffix, never an episode. Guards the bare-E rule
     /// against exactly the shape that made it dangerous to add.</summary>
     /// <param name="name">The full file name stem.</param>
@@ -321,7 +321,7 @@ internal static class MediaNameParser
         return false;
     }
 
-    /// <summary>F-M249: cuts a normalised title at the first release/language token, so a
+    /// <summary>UP-06: cuts a normalised title at the first release/language token, so a
     /// title taken from AFTER a broadcast date ends where the tags begin.</summary>
     private static string CutAtReleaseTokens(string normalized)
     {
@@ -369,7 +369,7 @@ internal static class MediaNameParser
             t = t[..^1].Trim(Separators);
         }
 
-        // F-M348: strip leading bracket labels; a title needs at least two characters left to be one.
+        // TM-25: strip leading bracket labels; a title needs at least two characters left to be one.
         var lead = LeadingBracketPrefixPattern.Match(t);
         while (lead.Success && t.Length - lead.Length >= 2)
         {
@@ -377,7 +377,7 @@ internal static class MediaNameParser
             lead = LeadingBracketPrefixPattern.Match(t);
         }
 
-        // F-M346: an id standing on its own is never part of a title ("Zombies tt6878820 sqi" must
+        // TM-23: an id standing on its own is never part of a title ("Zombies tt6878820 sqi" must
         // yield "Zombies"). Names that put the id after the year are cut at the year anyway, but one
         // without a year would otherwise keep the token.
         t = ImdbIdPattern.Replace(t, " ");
@@ -387,7 +387,7 @@ internal static class MediaNameParser
     }
 
     /// <summary>
-    /// F-M346 (11.10.2026, operator decision): the IMDb id a NAME states, or null. Uploaders put the
+    /// TM-23 (11.10.2026, operator decision): the IMDb id a NAME states, or null. Uploaders put the
     /// film's id into the subtitle's name ("The Counterfeiters 2007 tt0813547 sqi"), and that id is the
     /// one part of the name that survives every title variant: a translated title cannot be found by
     /// text search at all (measured: "Tan Thuy Hoang" is the Vietnamese title of "Qin Shi Huang"),

@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 
-// T203 / F-M480-F-M482 (operator order 15.11.2026): the tvsubtitles.net client is driven with the
+// T203 / TM-10-TM-10 (operator order 15.11.2026): the tvsubtitles.net client is driven with the
 // pages the site actually served (fixtures/, captured 15.11.2026), never with the live site — a suite
 // that touches the network cannot tell a broken parser from a broken day on their side.
 //
@@ -19,7 +19,7 @@
 //   2. the UPLOAD against the form's own limits: which inputs are refused, in which ORDER the fields
 //      go out, that the author field is absent, and that a dry run builds a body and sends nothing.
 //
-// F-M516 (16.11.2026) adds the third part: the CREATE-SHOW path. The form is compared field by field
+// TM-16 (16.11.2026) adds the third part: the CREATE-SHOW path. The form is compared field by field
 // against the page the site really serves, the answer is classified against the one answer that is
 // proven (302 to /add-tvshow.php?done=yes), and the show id is taken from the site's own search —
 // never from a guess and never from "highest id + 1".
@@ -67,11 +67,11 @@ internal static class Program
             TvSubtitlesClient.Rips.Count == 8 && TvSubtitlesClient.Rips.Contains("BluRay")
             && TvSubtitlesClient.Rips.Contains(string.Empty));
 
-        // ---- 1b. ISO -> the site's codes, and ONLY here (F-M502) --------------------------------
+        // ---- 1b. ISO -> the site's codes, and ONLY here (TM-15) --------------------------------
         // Die Seite kennt vier Kuerzel, die kein ISO sind (gr/cz/cn/jp). Jellyfin liefert
         // Drei-Buchstaben-Codes, die Konfiguration teils Zwei-Buchstaben-Codes; beide muessen auf
         // das Kuerzel der Seite fallen, sonst lehnt BuildUpload den Upload ab.
-        Check("the four deviations map in both spellings (F-M502)",
+        Check("the four deviations map in both spellings (TM-15)",
             TvSubtitlesClient.SiteLanguage("el") == "gr" && TvSubtitlesClient.SiteLanguage("ell") == "gr"
             && TvSubtitlesClient.SiteLanguage("gre") == "gr"
             && TvSubtitlesClient.SiteLanguage("cs") == "cz" && TvSubtitlesClient.SiteLanguage("ces") == "cz"
@@ -83,7 +83,7 @@ internal static class Program
             + ", cs/ces/cze→" + TvSubtitlesClient.SiteLanguage("cze")
             + ", zh/zho/chi→" + TvSubtitlesClient.SiteLanguage("chi")
             + ", ja/jpn→" + TvSubtitlesClient.SiteLanguage("jpn"));
-        Check("the other page languages map from their ISO-639-2 forms (F-M502)",
+        Check("the other page languages map from their ISO-639-2 forms (TM-15)",
             TvSubtitlesClient.SiteLanguage("eng") == "en"
             && TvSubtitlesClient.SiteLanguage("spa") == "es"
             && TvSubtitlesClient.SiteLanguage("fra") == "fr" && TvSubtitlesClient.SiteLanguage("fre") == "fr"
@@ -101,16 +101,16 @@ internal static class Program
             "found: ukr→" + TvSubtitlesClient.SiteLanguage("ukr")
             + ", dut→" + TvSubtitlesClient.SiteLanguage("dut")
             + ", rum→" + TvSubtitlesClient.SiteLanguage("rum"));
-        Check("the site's own codes stay what they are (F-M502)",
+        Check("the site's own codes stay what they are (TM-15)",
             TvSubtitlesClient.Languages.Keys.All(k => TvSubtitlesClient.SiteLanguage(k) == k),
             "a code the page carries must not be rewritten");
-        Check("case does not matter (F-M502)",
+        Check("case does not matter (TM-15)",
             TvSubtitlesClient.SiteLanguage("DE") == "de"
             && TvSubtitlesClient.SiteLanguage("DeU") == "de"
             && TvSubtitlesClient.SiteLanguage("GRE") == "gr"
             && TvSubtitlesClient.SiteLanguage("Pt-Br") == "br"
             && TvSubtitlesClient.SiteLanguage("  jpn  ") == "jp");
-        Check("a region or script suffix is reduced to the base code — except pt-BR (F-M502)",
+        Check("a region or script suffix is reduced to the base code — except pt-BR (TM-15)",
             TvSubtitlesClient.SiteLanguage("pt-BR") == "br"
             && TvSubtitlesClient.SiteLanguage("pt_BR") == "br"
             && TvSubtitlesClient.SiteLanguage("pt-PT") == "pt"
@@ -121,7 +121,7 @@ internal static class Program
             "found: pt-BR→" + TvSubtitlesClient.SiteLanguage("pt-BR")
             + ", pt-PT→" + TvSubtitlesClient.SiteLanguage("pt-PT")
             + ", zh-Hans→" + TvSubtitlesClient.SiteLanguage("zh-Hans"));
-        Check("an unknown code yields null instead of a guess (F-M502)",
+        Check("an unknown code yields null instead of a guess (TM-15)",
             TvSubtitlesClient.SiteLanguage("xx") is null
             && TvSubtitlesClient.SiteLanguage("klingon") is null
             && TvSubtitlesClient.SiteLanguage("zz-ZZ") is null
@@ -131,13 +131,13 @@ internal static class Program
         var langData = Encoding.UTF8.GetBytes("1\n00:00:01,000 --> 00:00:02,000\nhello\n");
         var greek = Build(lang: "gre", data: langData);
         var german = Build(lang: "deu", data: langData);
-        Check("BuildUpload checks the language through the mapping and sends the site's code (F-M502)",
+        Check("BuildUpload checks the language through the mapping and sends the site's code (TM-15)",
             greek!.Fields.Single(f => f.Key == "lang").Value == "gr"
             && greek.LanguageName == "greek" && greek.Iso3 == "gre"
             && german!.Fields.Single(f => f.Key == "lang").Value == "de"
             && german.LanguageName == "german" && german.Iso3 == "ger");
         var refusal = Refusal(() => Build(lang: "xx", data: langData));
-        Check("an unmapped language is refused with the site's list, in one line (F-M502)",
+        Check("an unmapped language is refused with the site's list, in one line (TM-15)",
             refusal is not null
             && refusal.Contains("language must be one of the site's codes", StringComparison.Ordinal)
             && refusal.Contains("gr", StringComparison.Ordinal)
@@ -145,23 +145,23 @@ internal static class Program
             "found: " + (refusal ?? "<no refusal>"));
         var isoName = Build(lang: "gre", fileName: "The Sample - 2x24.gre.srt", data: langData)!;
         var (isoBody, _) = TvSubtitlesClient.BuildUploadBody(isoName);
-        Check("the upload's file name keeps its ISO3 ending from the table (F-M502)",
+        Check("the upload's file name keeps its ISO3 ending from the table (TM-15)",
             isoName.FileName == "The Sample - 2x24.gre.srt"
             && isoName.Iso3 == TvSubtitlesClient.Languages["gr"].Iso3
             && Encoding.UTF8.GetString(isoBody)
                 .Contains("filename=\"The Sample - 2x24.gre.srt\"", StringComparison.Ordinal));
 
         // ---- 2. the comment: three lines, the author stays out -----------------------------------
-        // F-M574 (Operator-Vorgabe 17.11.2026): "Imdb: xxx / tmdb: xxx" / "SxxEyy: Tvshow title/
+        // UP-35 (Operator-Vorgabe 17.11.2026): "Imdb: xxx / tmdb: xxx" / "SxxEyy: Tvshow title/
         // Episode Title" / "Year" — offizielle Schreibweise IMDb/TMDb, kein Client-Tag.
-        // F-M1205 (Operator 28.12.2026): "Ist ok so. Einarbeiten bitte" — the full release name is appended
+        // UP-17 (Operator 28.12.2026): "Ist ok so. Einarbeiten bitte" — the full release name is appended
         // as the last part when it is present; without it the comment stays as before.
         var kommentar = Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
             "tt1442464", "1422", 2, 24, "The Sample", "The Man Hunt", 2009);
         Check("the comment carries ids, episode line and year in three lines",
             kommentar == "IMDb: tt1442464 / TMDb: 1422 — S02E24: The Sample / The Man Hunt — 2009",
             "found: " + kommentar.Replace("\n", " | ", StringComparison.Ordinal));
-        Check("the release is appended as the last part when given (F-M1205)",
+        Check("the release is appended as the last part when given (UP-17)",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
                 "tt35466672", "67890", 1, 1, "Malcolm in the Middle: Life's Still Unfair", "Episode One", 2026,
                 "Malcolm.in.the.Middle.Lifes.Still.Unfair.S01E01.1080p.H264-ETHEL")
@@ -177,12 +177,12 @@ internal static class Program
         Check("a placeholder-free episode line keeps the show title only, a film drops the line",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie("tt15398776", "872585", "Samplemovie", 2023)
                 == "IMDb: tt15398776 / TMDb: 872585 — Samplemovie — 2023");
-        Check("a film comment also carries the release last when given (F-M1205)",
+        Check("a film comment also carries the release last when given (UP-17)",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie(
                 "tt32558705", "12345", "The Hunger Games: Sunrise on the Reaping", 2026,
                 "The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir")
                 == "IMDb: tt32558705 / TMDb: 12345 — The Hunger Games: Sunrise on the Reaping — 2026 — Release: The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir");
-        Check("a trailing .srt is stripped from the release (F-M1205)",
+        Check("a trailing .srt is stripped from the release (UP-17)",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie(
                 "tt32558705", "12345", "The Hunger Games: Sunrise on the Reaping", 2026,
                 "The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir.srt")
@@ -194,9 +194,9 @@ internal static class Program
         Check("show id 0 is refused (no series at all)", Refused(() => Build(showId: 0, data: data)));
         Check("season 0 and 23 are refused", Refused(() => Build(season: 0, data: data)) && Refused(() => Build(season: 23, data: data)));
         Check("episode -1 and 101 are refused", Refused(() => Build(episode: -1, data: data)) && Refused(() => Build(episode: 101, data: data)));
-        // F-M502: ein ISO-Code wird nicht mehr abgelehnt, sondern abgebildet (gre → gr, pt-BR → br);
+        // TM-15: ein ISO-Code wird nicht mehr abgelehnt, sondern abgebildet (gre → gr, pt-BR → br);
         // abgelehnt wird nur, was die Bruecke nicht kennt.
-        Check("an unknown language is refused, an ISO code is not (F-M502)",
+        Check("an unknown language is refused, an ISO code is not (TM-15)",
             Refused(() => { _ = Build(lang: "xx", data: data); })
             && Refused(() => { _ = Build(lang: string.Empty, data: data); })
             && !Refused(() => { _ = Build(lang: "gre", data: data); }));
@@ -215,7 +215,7 @@ internal static class Program
         Check("the author field is NOT sent at all",
             !upload.Fields.Any(f => f.Key == "author"),
             "an absent part is the only way to keep whatever the page pre-fills");
-        Check("the ids land in the comment field, the release stays its own field and is also named in the comment (F-M1205)",
+        Check("the ids land in the comment field, the release stays its own field and is also named in the comment (UP-17)",
             upload.Fields.Single(f => f.Key == "comment").Value
                 == "IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP"
             && upload.Fields.Single(f => f.Key == "release").Value == "GRP");
@@ -253,7 +253,7 @@ internal static class Program
         Check("the response text is stripped of tags and collapsed",
             real.Response == "ok" && handler.RepliedWith == 200);
 
-        // ---- 4b. der Staffel-Pack (F-M641/F-M642) -----------------------------------------------
+        // ---- 4b. der Staffel-Pack (SR-05/SR-05) -----------------------------------------------
         // Die Seite hat einen Staffel-Slot: episode=0, Datei = EIN Zip, release = Pack-Name, Kommentar
         // = Staffelzeile. Ein Pack ist eine Sprache und eine Variante — HI und Nicht-HI werden nie
         // gemischt, deshalb beschreibt das `hi`-Feld den ganzen Container.
@@ -264,49 +264,49 @@ internal static class Program
         var pack = TvSubtitlesClient.BuildSeasonPack(
             512, 2, "de", "The.Sample.S02.GERMAN.1080p.WEB-GRP.zip", packZip, "WEB",
             "The.Sample.S02.GERMAN.1080p.WEB-GRP", 1422, "tt1442464", false, "The Sample", 2009);
-        Check("a pack goes into the season slot: episode=0, pack name in release (F-M641)",
+        Check("a pack goes into the season slot: episode=0, pack name in release (SR-05)",
             pack.Fields.Single(f => f.Key == "episode").Value == "0"
             && pack.Fields.Single(f => f.Key == "season").Value == "2"
             && pack.Fields.Single(f => f.Key == "release").Value == "The.Sample.S02.GERMAN.1080p.WEB-GRP"
             && pack.FileName.EndsWith(".zip", StringComparison.Ordinal),
             string.Join(",", pack.Fields.Select(f => f.Key + "=" + f.Value)));
-        Check("the pack sends the form's fields in the form's order, no `double` (F-M641)",
+        Check("the pack sends the form's fields in the form's order, no `double` (SR-05)",
             pack.Fields.Select(f => f.Key)
                 .SequenceEqual(new[] { "tvshow", "season", "episode", "lang", "rip", "release", "comment", "go" }),
             string.Join(",", pack.Fields.Select(f => f.Key)));
-        Check("the pack's comment names the season and the release, not an episode (F-M641, F-M1205)",
+        Check("the pack's comment names the season and the release, not an episode (SR-05, UP-17)",
             pack.Fields.Single(f => f.Key == "comment").Value
                 == "IMDb: tt1442464 / TMDb: 1422 — S02: The Sample — 2009 — Release: The.Sample.S02.GERMAN.1080p.WEB-GRP"
             && !pack.Fields.Single(f => f.Key == "comment").Value.Contains("S02E", StringComparison.Ordinal),
             pack.Fields.Single(f => f.Key == "comment").Value);
-        Check("the comment carries neither version nor client name (F-M641)",
+        Check("the comment carries neither version nor client name (SR-05)",
             !pack.Fields.Single(f => f.Key == "comment").Value.Contains("Sub Scribe", StringComparison.Ordinal)
             && !System.Text.RegularExpressions.Regex.IsMatch(
                 pack.Fields.Single(f => f.Key == "comment").Value, "[0-9]+\\.[0-9]+\\.[0-9]+"),
             pack.Fields.Single(f => f.Key == "comment").Value);
-        Check("hi is sent only for a pack that is HI throughout (F-M641)",
+        Check("hi is sent only for a pack that is HI throughout (SR-05)",
             !pack.Fields.Any(f => f.Key is "hi" or "double")
             && TvSubtitlesClient.BuildSeasonPack(
                     512, 2, "de", "p.zip", packZip, "WEB", "P.S02.GERMAN.HI", 1422, "tt1442464",
                     hearingImpaired: true, showTitle: "The Sample")
                 .Fields.Single(f => f.Key == "hi").Value == "1");
-        Check("a pack must be one .zip and must carry its name (F-M641)",
+        Check("a pack must be one .zip and must carry its name (SR-05)",
             Refused(() => TvSubtitlesClient.BuildSeasonPack(
                 512, 2, "de", "folge.srt", packZip, "WEB", "Name", 1422, "tt1442464"))
             && (Refusal(() => TvSubtitlesClient.BuildSeasonPack(
                     512, 2, "de", "p.zip", packZip, "WEB", null, 1422, "tt1442464")) ?? string.Empty)
                 .Contains("pack name", StringComparison.Ordinal));
-        Check("the pack's episodes come from its member names, ascending and without doubles (F-M641)",
+        Check("the pack's episodes come from its member names, ascending and without doubles (SR-05)",
             TvSubtitlesClient.EpisodesInZip(packZip).SequenceEqual(new[] { 1, 2 })
             && TvSubtitlesClient.EpisodesInZip(null).Count == 0
             && TvSubtitlesClient.EpisodesInZip(Encoding.UTF8.GetBytes("kein zip")).Count == 0);
         var (packBody, _) = TvSubtitlesClient.BuildUploadBody(pack);
-        Check("the pack leaves as the zip it is, bytes unchanged (F-M641)",
+        Check("the pack leaves as the zip it is, bytes unchanged (SR-05)",
             Encoding.UTF8.GetString(packBody).Contains(
                 "name=\"upfile\"; filename=\"The.Sample.S02.GERMAN.1080p.WEB-GRP.zip\"", StringComparison.Ordinal)
             && packBody.AsSpan().IndexOf(packZip) >= 0);
 
-        // ---- 5. creating a show: the form, the answer, the number (F-M516) -----------------------
+        // ---- 5. creating a show: the form, the answer, the number (TM-16) -----------------------
         var addShow = TvSubtitlesClient.BuildAddShow("Beispielserie Test", 2026, 3);
         Check("the create-show payload is name, year_s, seasons, go in that order",
             addShow.Fields.Select(f => f.Key).SequenceEqual(new[] { "name", "year_s", "seasons", "go" }));
@@ -322,21 +322,21 @@ internal static class Program
             && addFormHtml.Contains("method=\"post\"", StringComparison.Ordinal)
             && addFormHtml.Contains("enctype=\"multipart/form-data\"", StringComparison.Ordinal));
         var formFields = FormFieldNames(addFormHtml);
-        Check("the payload carries exactly the form's fields — none invented, none missing (F-M516)",
+        Check("the payload carries exactly the form's fields — none invented, none missing (TM-16)",
             formFields.SequenceEqual(addShow.Fields.Select(f => f.Key)),
             "form: " + string.Join(",", formFields)
             + " / payload: " + string.Join(",", addShow.Fields.Select(f => f.Key)));
-        Check("the form's go is a hidden 1 and the send button has no name of its own (F-M516)",
+        Check("the form's go is a hidden 1 and the send button has no name of its own (TM-16)",
             addFormHtml.Contains("<input name=\"go\" type=\"hidden\" value=\"1\">", StringComparison.Ordinal)
             && addShow.Fields.Single(f => f.Key == "go").Value == "1"
             && System.Text.RegularExpressions.Regex.IsMatch(addFormHtml, "<input type=\"submit\" value=\"Send\""));
 
         // Die Antwort der Seite — belegt ist genau der Erfolg, und der ist eine Weiterleitung.
         var doneHtml = Fixture("add-tvshow-done.html");
-        Check("the site's confirmation is recognised on its own page, and not on the plain form (F-M516)",
+        Check("the site's confirmation is recognised on its own page, and not on the plain form (TM-16)",
             TvSubtitlesClient.AddShowConfirmed(doneHtml)
             && !TvSubtitlesClient.AddShowConfirmed(addFormHtml));
-        Check("the measured success answer (302 to ?done=yes) is read as created (F-M516)",
+        Check("the measured success answer (302 to ?done=yes) is read as created (TM-16)",
             TvSubtitlesClient.ClassifyAddShow(
                 302, "https://www.tvsubtitles.net/add-tvshow.php?done=yes", null, string.Empty)
                 == TvstAddShowOutcome.Created
@@ -344,7 +344,7 @@ internal static class Program
                 200, null, "https://www.tvsubtitles.net/add-tvshow.php?done=yes", "TV-Show has been added. Thank you.")
                 == TvstAddShowOutcome.Created,
             "the redirect target and the text behind it are the same marker");
-        Check("an answer without the site's own marker is NEVER reported as created (F-M516)",
+        Check("an answer without the site's own marker is NEVER reported as created (TM-16)",
             TvSubtitlesClient.ClassifyAddShow(
                 200, null, "https://www.tvsubtitles.net/add-tvshow.php",
                 "Before adding new TV-Show please check if it already exist")
@@ -353,7 +353,7 @@ internal static class Program
             && TvSubtitlesClient.ClassifyAddShow(302, "https://www.tvsubtitles.net/add-tvshow.php", null, string.Empty)
                 == TvstAddShowOutcome.Unclear
             && TvSubtitlesClient.ClassifyAddShow(null, null, null, null) == TvstAddShowOutcome.Unclear);
-        Check("a server error is a refusal, not a creation (F-M516)",
+        Check("a server error is a refusal, not a creation (TM-16)",
             TvSubtitlesClient.ClassifyAddShow(500, null, null, string.Empty) == TvstAddShowOutcome.Refused
             && TvSubtitlesClient.ClassifyAddShow(403, "/x", null, "denied") == TvstAddShowOutcome.Refused);
 
@@ -368,7 +368,7 @@ internal static class Program
         addHandler.ReplyBody = string.Empty;
         addHandler.ReplyLocation = "https://www.tvsubtitles.net/add-tvshow.php?done=yes";
         var addReal = await addClient.AddShowAsync(addShow, dryRun: false).ConfigureAwait(false);
-        Check("the real call posts multipart to /add-tvshow1.php with the form as referer (F-M516)",
+        Check("the real call posts multipart to /add-tvshow1.php with the form as referer (TM-16)",
             addReal.Sent && addHandler.Requests == 1
             && addHandler.LastUrl == TvSubtitlesClient.WithClient("https://www.tvsubtitles.net/add-tvshow1.php")
             && addHandler.LastReferer == "https://www.tvsubtitles.net/add-tvshow.php"
@@ -381,24 +381,24 @@ internal static class Program
             && !addHandler.LastBodyText.Contains("filename=", StringComparison.Ordinal)
             && addReal.BodyBytes == addDry.BodyBytes,
             "parts=" + (addHandler.LastBodyText.Split("Content-Disposition: form-data").Length - 1));
-        Check("the creation reads its own answer as created and keeps the redirect target (F-M516)",
+        Check("the creation reads its own answer as created and keeps the redirect target (TM-16)",
             addReal.Outcome == TvstAddShowOutcome.Created && addReal.Status == 302
             && addReal.Location!.Contains("done=yes", StringComparison.Ordinal));
 
         // Die Nummer nach der Anlage: die Seitensuche (weich!) und die Entscheidung darüber.
         var searchHits = TvSubtitlesClient.ParseShowSearch(Fixture("search-show.html"));
-        Check("the site's search yields the id and the bare name, without the year range (F-M516)",
+        Check("the site's search yields the id and the bare name, without the year range (TM-16)",
             searchHits.Count == 1 && searchHits.ContainsKey(4242) && searchHits[4242] == "Weissensee"
             && TvSubtitlesClient.ResolveShow(searchHits, "weissensee") == 4242,
             "found: " + string.Join(" | ", searchHits.Select(h => h.Key + "=" + h.Value)));
-        Check("\"No results found\" yields no hit at all (F-M516)",
+        Check("\"No results found\" yields no hit at all (TM-16)",
             TvSubtitlesClient.ParseShowSearch(Fixture("search-no-results.html")).Count == 0);
         var softHits = TvSubtitlesClient.ParseShowSearch(Fixture("search-soft.html"));
-        Check("the site's search is soft — a lookalike hit is not a match (F-M516)",
+        Check("the site's search is soft — a lookalike hit is not a match (TM-16)",
             softHits.Count == 2
             && TvSubtitlesClient.ResolveShow(softHits, "Pagan Peak") is null,
             "found: " + string.Join(" | ", softHits.Select(h => h.Value)));
-        Check("the answer alone decides nothing: the show does (F-M516)",
+        Check("the answer alone decides nothing: the show does (TM-16)",
             TvstShowLookup.SettleStatus(TvstAddShowOutcome.Created, 4242) == TvstShowStatus.Created
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, 4242) == TvstShowStatus.Existed
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Refused, 4242) == TvstShowStatus.Existed
@@ -407,22 +407,22 @@ internal static class Program
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, null) == TvstShowStatus.Unclear,
             "created+id, unclear+id, created without id, refused without id are four different answers");
 
-        // F-M1214: the year match is on the FIRST year, not the range.
+        // SR-46: the year match is on the FIRST year, not the range.
         var jahrTreffer = new List<Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ShowEntry>
         {
             new(4242, "Weissensee", 2010, 2013),
         };
         var passt = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2010);
-        Check("ResolveShowForYear matches when the entry starts in our year (F-M1214)",
+        Check("ResolveShowForYear matches when the entry starts in our year (SR-46)",
             passt.Id == 4242 && passt.Reason is null,
             "id=" + (passt.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
 
         var spanne = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2012);
-        Check("ResolveShowForYear rejects a range hit that does not start in our year (F-M1214)",
+        Check("ResolveShowForYear rejects a range hit that does not start in our year (SR-46)",
             spanne.Id is null && spanne.Reason is null,
             "id=" + (spanne.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
 
-        // F-M1214-Nachtrag 2: TvstShowLookup refuses creation when no first-air year is known.
+        // SR-46-Nachtrag 2: TvstShowLookup refuses creation when no first-air year is known.
         var jahrHandler = new SimpleShowListHandler(Fixture("add-tvshow-select.html"));
         var jahrLookup = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(jahrHandler)));
         var jahr0 = await jahrLookup
@@ -431,7 +431,7 @@ internal static class Program
         var jahrNull = await jahrLookup
             .FindOrCreateAsync("Unknown Show", null, 1, "jahrNull", dryRun: false, CancellationToken.None)
             .ConfigureAwait(false);
-        Check("TvstShowLookup refuses creation without a known first-air year (F-M1214-Nachtrag 2)",
+        Check("TvstShowLookup refuses creation without a known first-air year (SR-46-Nachtrag 2)",
             jahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
             && jahr0.TitleId is null
             && jahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
@@ -445,14 +445,14 @@ internal static class Program
         Check("the show select parses into id -> name", shows.Count >= 8 && shows.ContainsKey(512),
             "parsed " + shows.Count + " entries");
         Check("the show resolves by name", TvSubtitlesClient.ResolveShow(shows, "the sample") == 512);
-        // F-M501: der Vergleich ist eng — Gross/Kleinschreibung und Leerraum zaehlen nicht, sonst gilt
+        // TM-15: der Vergleich ist eng — Gross/Kleinschreibung und Leerraum zaehlen nicht, sonst gilt
         // Gleichheit. Die fruehere "enthaelt"-Stufe ist weg: "The Sample" findet NICHT
         // "Malcolm in the Sample" und nicht "The Sample Man".
-        Check("the name comparison is narrow: case and whitespace only (F-M501)",
+        Check("the name comparison is narrow: case and whitespace only (TM-15)",
             TvSubtitlesClient.ResolveShow(shows, "  The   SAMPLE ") == 512
             && TvSubtitlesClient.ResolveShow(shows, "Malcolm in the Sample") == 422
             && TvSubtitlesClient.ResolveShow(shows, "The Sample") == 512);
-        Check("an unknown show resolves to null, and no substring matches (F-M501)",
+        Check("an unknown show resolves to null, and no substring matches (TM-15)",
             TvSubtitlesClient.ResolveShow(shows, "Nope-Nope-Nope") is null
             && TvSubtitlesClient.ResolveShow(shows, "Sample") is null
             && TvSubtitlesClient.ResolveShow(shows, "The Sample Ma") is null);
@@ -488,10 +488,10 @@ internal static class Program
             && !TvSubtitlesClient.IsZip(Encoding.UTF8.GetBytes("<html><script>var s1='files/x.zip';</script></html>"))
             && !TvSubtitlesClient.IsZip(Array.Empty<byte>()));
 
-        // ---- 6b. F-M517: die Seriennummer geht AUCH OHNE Medien-Hash in die Pfad-Zeile ----------
+        // ---- 6b. TM-16: die Seriennummer geht AUCH OHNE Medien-Hash in die Pfad-Zeile ----------
         // Der Serienfall hat DASSELBE Loch wie die Filmnummer: der Schreibweg kehrte bei fehlendem
-        // Medien-Hash stumm zurück, obwohl die Medienzeile existiert und ihren Pfad trägt. Seit F-M734
-        // schreibt der ABLAUF (F-M734: Registry.SetTvstShowId); geprüft wird deshalb der Schreibweg
+        // Medien-Hash stumm zurück, obwohl die Medienzeile existiert und ihren Pfad trägt. Seit SR-14
+        // schreibt der ABLAUF (SR-14: Registry.SetTvstShowId); geprüft wird deshalb der Schreibweg
         // selbst, nicht mehr der Nachschlageweg.
         // Der gemessene Anlass (16.11.2026, jf-test) war eine Datei, deren Pfad ein Symlink ohne Ziel
         // ist — `GetMediaHash` liefert dann null.
@@ -520,7 +520,7 @@ internal static class Program
                 var geschrieben = reg.SetTvstShowId(null, fm517Pfad, 512);
 
                 int nachher = db.Files.Count();
-                Check("ohne Medien-Hash, aber mit Pfad-Zeile: die Seriennummer steht danach in der Zeile (F-M517)",
+                Check("ohne Medien-Hash, aber mit Pfad-Zeile: die Seriennummer steht danach in der Zeile (TM-16)",
                     geschrieben != Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None
                     && db.Files.FindById(fm517Hash)?.TvstShowId == "512"
                     && reg.TvstShowIdAtPath(fm517Pfad) == "512"
@@ -528,7 +528,7 @@ internal static class Program
                     "id=" + (db.Files.FindById(fm517Hash)?.TvstShowId ?? "<null>")
                     + " zeilen=" + vorher + "->" + nachher);
 
-                Check("die über den Pfad gespeicherte Seriennummer wird beim naechsten Mal gelesen, ohne die Seite zu fragen (F-M517)",
+                Check("die über den Pfad gespeicherte Seriennummer wird beim naechsten Mal gelesen, ohne die Seite zu fragen (TM-16)",
                     reg.TvstShowIdAtPath(fm517Pfad) == "512" && listenSeite.Requests == 0,
                     "requests=" + listenSeite.Requests);
             }
@@ -540,7 +540,7 @@ internal static class Program
             {
                 var regLeer = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(dbLeer, null, null);
                 var ohneZeileWrite = regLeer.SetTvstShowId(null, "/opt/data/jf-test/media/middle381/Ohne Zeile/S01E01.mkv", 512);
-                Check("ohne Hash UND ohne Pfad-Zeile: nichts geschrieben, die Nummer gilt nur fuer diesen Lauf (F-M517)",
+                Check("ohne Hash UND ohne Pfad-Zeile: nichts geschrieben, die Nummer gilt nur fuer diesen Lauf (TM-16)",
                     ohneZeileWrite == Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None
                     && dbLeer.Files.Count() == 0
                     && MediaNumberNote.Of(Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None) == MediaNumberNote.NotStored,
@@ -627,7 +627,7 @@ internal static class Program
         // Operator 17.11.2026: "Staffel ins fixture und schauen das tvst das richtige macht". The
         // pages below are season 1 of The Sample (show 512), captured page by page on 17.11.2026 and
         // stored byte for byte. Nothing here builds its own HTML: the parser is asked the questions a
-        // real run asks, and the release column answers the one that was wrong until F-M505 — the site
+        // real run asks, and the release column answers the one that was wrong until TM-15 — the site
         // prints the uploader's GROUP there, not a file name. The single entry that does carry a file
         // name is our own upload from before that fix, and it is the reason the group is sent.
         var seasonDir = Path.Combine(_fixtures, "season-sample-s01");
@@ -656,7 +656,7 @@ internal static class Program
         var episode05 = TvSubtitlesClient.ParseEntries(
             await File.ReadAllTextAsync(Path.Combine(seasonDir, "episode-22461.html")).ConfigureAwait(false));
         Check("1x05 carries ten subtitle entries", episode05.Count == 10, $"{episode05.Count}");
-        Check("the release cells carry uploader groups — only our pre-F-M505 entry carries a file name",
+        Check("the release cells carry uploader groups — only our pre-TM-15 entry carries a file name",
             episode05.Count(e => e.Release == "GRP") == 3
             && episode05.Count(e => e.Release == "REWARD") == 1
             && episode05.Count(e => e.Release.Length == 0) == 5
@@ -673,7 +673,7 @@ internal static class Program
             && episode05.Any(e => e.Language == "ro"),
             string.Join(",", episode05.Select(e => e.Language)));
 
-        // ---- F-M522: die Serienliste wird einmal je Lauf geholt ----------------------------------
+        // ---- QA-12: die Serienliste wird einmal je Lauf geholt ----------------------------------
         // Gemessen auf prod am 16.11.2026: ein Download-Lauf fragte /add.html 53 mal nach einer Liste,
         // die sich waehrend des Laufs nicht aendern kann. Der Zwischenspeicher haengt am Client, und ein
         // Client lebt einen Lauf lang — mehr soll er nicht.
@@ -684,7 +684,7 @@ internal static class Program
         var liste1 = await cacheClient.ShowsAsync().ConfigureAwait(false);
         var liste2 = await cacheClient.ShowsAsync().ConfigureAwait(false);
         Check(
-            "F-M522: the show list is fetched once and answered from memory the second time",
+            "QA-12: the show list is fetched once and answered from memory the second time",
             liste1.Count > 0 && liste2.Count == liste1.Count && cacheHandler.Requests == 1,
             "Eintraege " + liste1.Count + ", Anfragen " + cacheHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
@@ -693,7 +693,7 @@ internal static class Program
         await leerClient.ShowsAsync().ConfigureAwait(false);
         await leerClient.ShowsAsync().ConfigureAwait(false);
         Check(
-            "F-M522: an empty answer is never remembered — one bad page must not decide the whole run",
+            "QA-12: an empty answer is never remembered — one bad page must not decide the whole run",
             leerHandler.Requests == 2,
             "Anfragen " + leerHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
@@ -709,13 +709,13 @@ internal static class Program
         await neuClient.AddShowAsync(anlegen, dryRun: false).ConfigureAwait(false);
         await neuClient.ShowsAsync().ConfigureAwait(false);
         Check(
-            "F-M522: adding a show drops the remembered list, so its new id is seen",
+            "QA-12: adding a show drops the remembered list, so its new id is seen",
             neuHandler.Requests == 3,
             "Anfragen " + neuHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
-        // ---- F-M523: die aufgeloeste Seriennummer erreicht den Aufrufer ---------------------------
+        // ---- QA-12: die aufgeloeste Seriennummer erreicht den Aufrufer ---------------------------
         // Vorher loeste der Download die Nummer bei jeder Suche neu auf und schrieb sie nie; nur der
-        // Upload-Weg schrieb sie. Deshalb holte jeder Lauf die Serienliste erneut (F-M501).
+        // Upload-Weg schrieb sie. Deshalb holte jeder Lauf die Serienliste erneut (TM-15).
         string staffelSeite = await File.ReadAllTextAsync(
             Path.Combine(_fixtures, "season-sample-s01", "tvshow-512-1.html")).ConfigureAwait(false);
         var fm523Handler = new CountingHandler
@@ -734,76 +734,76 @@ internal static class Program
         await fm523Endpoint.SearchAsync(new SubtitleQuery("The Sample", null, null, 1, 5, "EN"))
             .ConfigureAwait(false);
         Check(
-            "F-M523: the download search reports the show number it resolved",
+            "QA-12: the download search reports the show number it resolved",
             fm523Client.LastResolvedShowId == 512,
             fm523Client.LastResolvedShowId?.ToString(CultureInfo.InvariantCulture) ?? "null");
 
         await fm523Endpoint.SearchAsync(new SubtitleQuery("Gibt es nicht", null, null, 1, 5, "EN"))
             .ConfigureAwait(false);
         Check(
-            "F-M523: a search that resolves nothing clears the number — no stale id from the last title",
+            "QA-12: a search that resolves nothing clears the number — no stale id from the last title",
             fm523Client.LastResolvedShowId is null,
             fm523Client.LastResolvedShowId?.ToString(CultureInfo.InvariantCulture) ?? "null");
 
         string dlQuelle = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).ConfigureAwait(false);
         Check(
-            "F-M523: the download writes the number — same path as the film id, nothing on a dry run",
-            // F-M769: die Nummer und ihr Feld kommen aus der Selbstauskunft der Quelle; der Ablauf ruft
+            "QA-12: the download writes the number — same path as the film id, nothing on a dry run",
+            // CF-23: die Nummer und ihr Feld kommen aus der Selbstauskunft der Quelle; der Ablauf ruft
             // denselben Schreibweg wie bei der Filmnummer.
             dlQuelle.Contains("Registry.SetMediaNumber(mediaHash, mediaPath, nummerAuskunft.MediaNumberField, nummer)", StringComparison.Ordinal)
             && dlQuelle.Contains("Registry.MediaNumberAt(mediaHash, mediaPath, nummerAuskunft.MediaNumberField)", StringComparison.Ordinal)
             && dlQuelle.Contains("&& !_config.DryRun", StringComparison.Ordinal));
 
-        // ---- F-M543: die Folgenseite wird je Lauf einmal gesucht, nicht je Anfrage -----------------
+        // ---- QA-12: die Folgenseite wird je Lauf einmal gesucht, nicht je Anfrage -----------------
         var suchHandler = new SeasonFixtureHandler();
         var suchClient = new TvSubtitlesClient(new HttpClient(suchHandler));
         var seite3 = await suchClient.FindEpisodePageAsync(512, 9, 3).ConfigureAwait(false);
-        Check("F-M543: the episode page is found from the season list", seite3 == 9003,
+        Check("QA-12: the episode page is found from the season list", seite3 == 9003,
             seite3?.ToString(CultureInfo.InvariantCulture) ?? "null");
         int epAnfragenNachErster = suchHandler.Episodes;
         int staffelAnfragen = suchHandler.Season;
         var nochmal = await suchClient.FindEpisodePageAsync(512, 9, 3).ConfigureAwait(false);
-        Check("F-M543: the same question costs no second request",
+        Check("QA-12: the same question costs no second request",
             nochmal == seite3 && suchHandler.Episodes == epAnfragenNachErster && suchHandler.Season == staffelAnfragen,
             suchHandler.Episodes.ToString(CultureInfo.InvariantCulture) + " episode, " + suchHandler.Season.ToString(CultureInfo.InvariantCulture) + " season");
         var seite5 = await suchClient.FindEpisodePageAsync(512, 9, 5).ConfigureAwait(false);
-        Check("F-M543: a later episode of the same season does not walk the list again",
+        Check("QA-12: a later episode of the same season does not walk the list again",
             seite5 == 9005 && suchHandler.Season == 1 && suchHandler.Episodes - epAnfragenNachErster == 2,
             "season " + suchHandler.Season.ToString(CultureInfo.InvariantCulture) + ", +"
                 + (suchHandler.Episodes - epAnfragenNachErster).ToString(CultureInfo.InvariantCulture) + " episode");
         suchClient.InvalidateSeasonPages(512, 9);
         await suchClient.FindEpisodePageAsync(512, 9, 1).ConfigureAwait(false);
-        Check("F-M543: after our own create the season list is read again, the labels are not",
+        Check("QA-12: after our own create the season list is read again, the labels are not",
             suchHandler.Season == 2, suchHandler.Season.ToString(CultureInfo.InvariantCulture));
 
         Console.WriteLine();
-        // ---- F-M533: Robustheit und Meldeweg der Seite ------------------------------------------
+        // ---- QA-15: Robustheit und Meldeweg der Seite ------------------------------------------
         var gut = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "de", "WEB", "GRP", "3 days");
-        Check("F-M533: a documented entry is not a finding",
+        Check("QA-15: a documented entry is not a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(gut).Count == 0);
 
         var falscheSprache = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "xx", "WEB", "", "3 days");
-        Check("F-M533: an unknown language code is a finding",
+        Check("QA-15: an unknown language code is a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(falscheSprache)
                 .Any(f => f.Path == "language"));
 
         var falscherRip = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "de", "WEB-DL", "", "3 days");
-        Check("F-M533: a rip outside the site's seven values is a finding",
+        Check("QA-15: a rip outside the site's seven values is a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(falscherRip)
                 .Any(f => f.Path == "rip"));
 
-        Check("F-M533: an empty rip is allowed (the site's own normal case)",
+        Check("QA-15: an empty rip is allowed (the site's own normal case)",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks
                 .CheckEntry(new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "de", "", "", ""))
                 .Count == 0);
 
-        Check("F-M533: an episode label outside 1–22 / 0–100 is a finding",
+        Check("QA-15: an episode label outside 1–22 / 0–100 is a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEpisodeLabel(26, 5)
                 .Any(f => f.Path == "season")
             && Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEpisodeLabel(3, 140)
                 .Any(f => f.Path == "episode"));
-        Check("F-M533: a normal episode label is not a finding",
+        Check("QA-15: a normal episode label is not a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEpisodeLabel(3, 9).Count == 0);
 
         string tvstClient = await File.ReadAllTextAsync(
@@ -812,25 +812,25 @@ internal static class Program
         string trackerQuelle = await File.ReadAllTextAsync(
             System.IO.Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "DownloadSearchTracker.cs"))
             .ConfigureAwait(false);
-        Check("F-M533: the site's own report form is the channel (report_bad.php, sid + message)",
+        Check("QA-15: the site's own report form is the channel (report_bad.php, sid + message)",
             tvstClient.Contains("/report_bad.php", StringComparison.Ordinal)
             && tvstClient.Contains("\"sid\"", StringComparison.Ordinal)
             && tvstClient.Contains("ReportBadAsync", StringComparison.Ordinal));
 
-        // ── F-M537: the client rides along on every request to the site ─────────────────
+        // ── TM-26: the client rides along on every request to the site ─────────────────
         // Operator order 16.11.2026: „Dann schicken wir doch einfach den Client an tvst mit."
         var version = typeof(TvSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
-        Check("F-M537: the client tag names the product and the real assembly version",
+        Check("TM-26: the client tag names the product and the real assembly version",
             TvSubtitlesClient.SiteClientQuery == "sub-scribe-" + version, TvSubtitlesClient.SiteClientQuery);
-        Check("F-M537: a URL without a query gets ?client=",
+        Check("TM-26: a URL without a query gets ?client=",
             TvSubtitlesClient.WithClient("https://www.tvsubtitles.net/episode-1.html")
                 == "https://www.tvsubtitles.net/episode-1.html?client=" + TvSubtitlesClient.SiteClientQuery,
             TvSubtitlesClient.WithClient("https://www.tvsubtitles.net/episode-1.html"));
-        Check("F-M537: a URL that already has a query gets &client=",
+        Check("TM-26: a URL that already has a query gets &client=",
             TvSubtitlesClient.WithClient("https://www.tvsubtitles.net/search2.php?qs=Invasion")
                 == "https://www.tvsubtitles.net/search2.php?qs=Invasion&client=" + TvSubtitlesClient.SiteClientQuery,
             TvSubtitlesClient.WithClient("https://www.tvsubtitles.net/search2.php?qs=Invasion"));
-        Check("F-M537: every request builder goes through the tagging helper",
+        Check("TM-26: every request builder goes through the tagging helper",
             System.Text.RegularExpressions.Regex.Matches(tvstClient, "new HttpRequestMessage\\(HttpMethod\\.(Get|Post), (\\w+)\\)")
                 .All(m => m.Groups[2].Value == "ziel")
             && tvstClient.Contains("var ziel = WithClient(url);", StringComparison.Ordinal)
@@ -840,12 +840,12 @@ internal static class Program
         var tagHandler = new CountingHandler { ReplyStatus = System.Net.HttpStatusCode.OK, ReplyBody = "<html></html>" };
         var tagClient = new TvSubtitlesClient(new HttpClient(tagHandler));
         await tagClient.SearchShowsAsync("Weissensee", default).ConfigureAwait(false);
-        Check("F-M537: a real search reaches the site with client= in the URL",
+        Check("TM-26: a real search reaches the site with client= in the URL",
             tagHandler.LastUrl?.Contains("client=" + TvSubtitlesClient.SiteClientQuery, StringComparison.Ordinal) == true,
             tagHandler.LastUrl);
 
 
-        // --- F-M662: die HI-Seite steht im Ohr-Bild, und eine Staffel-ZIP traegt beide Seiten ----------
+        // --- SR-08: die HI-Seite steht im Ohr-Bild, und eine Staffel-ZIP traegt beide Seiten ----------
         string entryHtml =
             "<a href=\"/subtitle-1.html\"><div class=\"subtitlen\"><h5><img src=\"images/flags/en.gif\">Sampleland 2x10 (WEB.GRP)</h5>"
             + "<p title=\"downloaded\"><img src=\"images/downloads.png\">477</p></div></a>"
@@ -853,7 +853,7 @@ internal static class Program
             + "<p title=\"downloaded\"><img src=\"images/downloads.png\">49</p>"
             + "<p title=\"downloaded\"><img src=\"images/hi.png\" width=\"16\" alt=\"hearing impaired\" title=\"hearing impaired\"></p></div></a>";
         var parsed = TvSubtitlesClient.ParseEntries(entryHtml);
-        Check("F-M662: HI steht nur im Ohr-Bild — die Namen beider Eintraege sind gleich",
+        Check("SR-08: HI steht nur im Ohr-Bild — die Namen beider Eintraege sind gleich",
             parsed.Count == 2
             && !parsed[0].HearingImpaired
             && parsed[1].HearingImpaired
@@ -862,14 +862,14 @@ internal static class Program
             string.Join(" | ", parsed.Select(p => p.Release + "/hi=" + p.HearingImpaired)));
 
         var packFiles = TvSubtitlesClient.ReadSeasonArchive(BuildSeasonZip());
-        Check("F-M662: EINE Staffel-ZIP traegt Regular und HI, getrennt durch .HI. vor dem Sprachkuerzel",
+        Check("SR-08: EINE Staffel-ZIP traegt Regular und HI, getrennt durch .HI. vor dem Sprachkuerzel",
             packFiles.Count == 3
             && packFiles.Count(f => f.HearingImpaired) == 1
             && packFiles.Where(f => f.Episode == 5).All(f => f.Language == "en")
             && packFiles.Any(f => f.Episode == 10 && !f.HearingImpaired),
             string.Join(" | ", packFiles.Select(f => f.Episode + "/hi=" + f.HearingImpaired)));
 
-        // --- F-M663: die Staffel-ZIP als STUFE 1 vor dem Einzelweg der Folgenseite --------------------
+        // --- SR-08: die Staffel-ZIP als STUFE 1 vor dem Einzelweg der Folgenseite --------------------
         // Der Handler fuehrt eine Staffel wie die Seite: Serienliste, Staffelseite mit dem ZIP-Link,
         // die ZIP selbst (die Seite antwortet auf download-… direkt mit ihr) und Folgenseiten. Er
         // zaehlt JE ART, damit eine Pruefung die Kosten der Staffel nennen kann statt sie zu behaupten.
@@ -886,9 +886,9 @@ internal static class Program
                 .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, folge, "en")).ConfigureAwait(false)).Count;
         }
 
-        // F-M943 (e): die Uebersicht wird ZUERST gelesen — eine Anfrage je Staffel und Lauf, dafuer wird
+        // RS-17 (e): die Uebersicht wird ZUERST gelesen — eine Anfrage je Staffel und Lauf, dafuer wird
         // keine Taste gedrueckt, die die Seite nicht fuehrt. Die Folgenseite bleibt ungefragt.
-        Check("F-M663: fuenf Folgen einer Staffel kosten EINEN ZIP-Abruf — Serienliste plus Uebersicht plus Staffelseite plus ZIP, keine Folgenseite",
+        Check("SR-08: fuenf Folgen einer Staffel kosten EINEN ZIP-Abruf — Serienliste plus Uebersicht plus Staffelseite plus ZIP, keine Folgenseite",
             staffelHandler.ShowLists == 1
             && staffelHandler.SeasonPages == 1
             && staffelHandler.DownloadPages == 1
@@ -898,17 +898,17 @@ internal static class Program
             "Anfragen: Liste=" + staffelHandler.ShowLists + " Staffel=" + staffelHandler.SeasonPages
             + " ZIP=" + staffelHandler.DownloadPages + " Folgenliste=" + staffelHandler.EpisodeListPages
             + " Folgenseite=" + staffelHandler.EpisodePages + " gesamt=" + staffelHandler.Requests);
-        Check("F-M663: jede Folge der ZIP liefert Regular und HI als zwei Treffer",
+        Check("SR-08: jede Folge der ZIP liefert Regular und HI als zwei Treffer",
             trefferGesamt == 10 && ersteFolge.Count == 2,
             "Treffer gesamt=" + trefferGesamt + " erste Folge=" + ersteFolge.Count);
-        Check("F-M663: der ZIP-Treffer traegt einen Griff, den die Seite selbst nicht kennt",
+        Check("SR-08: der ZIP-Treffer traegt einen Griff, den die Seite selbst nicht kennt",
             ersteFolge.All(h => h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && ersteFolge.All(h => TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
                 h.Id, out int sid, out int sst, out string slg, out int six)
                 && sid == 3234 && sst == 2 && slg == "en" && six >= 0),
             string.Join(",", ersteFolge.Select(h => h.Id)));
 
-        // --- F-M693: der Staffel-ZIP-Schalter dieser Quelle -------------------------------------------
+        // --- ST-29: der Staffel-ZIP-Schalter dieser Quelle -------------------------------------------
         // Betreiberansage 22.11.2026: "Seadon zip toggle also for tvst". Aus heisst NICHT „keine
         // Behaelter", sondern „erst der Einzelweg": mit PreferSeasonZip=false darf die Staffel-ZIP
         // gar nicht erst geholt werden (kein Staffelabruf, kein ZIP-Abruf), die Folgenseite liefert.
@@ -918,14 +918,14 @@ internal static class Program
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en", PreferSeasonZip: false))
             .ConfigureAwait(false);
 
-        Check("F-M693: mit ausgeschaltetem Staffel-ZIP-Schalter wird die Staffel-ZIP nicht geholt",
+        Check("ST-29: mit ausgeschaltetem Staffel-ZIP-Schalter wird die Staffel-ZIP nicht geholt",
             ohneZipHandler.DownloadPages == 0
             && ohneZipHandler.SeasonPages == 0
             && ohneZipHandler.EpisodeListPages >= 1
             && ohneZipHandler.EpisodePages >= 1,
             "Staffelseiten=" + ohneZipHandler.SeasonPages + " ZIP=" + ohneZipHandler.DownloadPages
             + " Folgenliste=" + ohneZipHandler.EpisodeListPages + " Folgenseite=" + ohneZipHandler.EpisodePages);
-        Check("F-M693: und der Einzelweg liefert trotzdem Treffer — keiner davon aus einem Behaelter",
+        Check("ST-29: und der Einzelweg liefert trotzdem Treffer — keiner davon aus einem Behaelter",
             ohneZipTreffer.Count > 0
             && ohneZipTreffer.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal)),
             "Treffer=" + ohneZipTreffer.Count.ToString(CultureInfo.InvariantCulture)
@@ -936,7 +936,7 @@ internal static class Program
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 3, "en")).ConfigureAwait(false);
         var geteilt = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
             staffelSeite3, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 3);
-        Check("F-M663: der HI-Eintrag der ZIP landet auf der HI-Seite, der regulaere auf der regulaeren",
+        Check("SR-08: der HI-Eintrag der ZIP landet auf der HI-Seite, der regulaere auf der regulaeren",
             geteilt.Regular.Count == 1 && geteilt.HearingImpaired.Count == 1
             && !geteilt.Regular[0].HearingImpaired && geteilt.HearingImpaired[0].HearingImpaired
             && geteilt.Regular[0].Url != geteilt.HearingImpaired[0].Url,
@@ -947,11 +947,11 @@ internal static class Program
         var hiPayload = await staffelEndpoint.FetchAsync(staffelSeite3.First(h => h.HearingImpaired)).ConfigureAwait(false);
         string regularText = regularPayload is null ? string.Empty : Encoding.UTF8.GetString(regularPayload.Data);
         string hiText = hiPayload is null ? string.Empty : Encoding.UTF8.GetString(hiPayload.Data);
-        Check("F-M663: der Griff liefert die Bytes SEINES Eintrags — regular und HI sind nicht vertauscht",
+        Check("SR-08: der Griff liefert die Bytes SEINES Eintrags — regular und HI sind nicht vertauscht",
             regularText.Contains("REGULAR", StringComparison.Ordinal) && !regularText.Contains("HI-FASSUNG", StringComparison.Ordinal)
             && hiText.Contains("HI-FASSUNG", StringComparison.Ordinal) && !hiText.Contains("REGULAR", StringComparison.Ordinal),
             (regularPayload?.FileName ?? "—") + " gegen " + (hiPayload?.FileName ?? "—"));
-        Check("F-M663: der Abruf eines ZIP-Treffers kostet KEINE weitere Anfrage",
+        Check("SR-08: der Abruf eines ZIP-Treffers kostet KEINE weitere Anfrage",
             staffelHandler.Requests == 4,
             "Anfragen nach dem Abruf: " + staffelHandler.Requests);
 
@@ -961,7 +961,7 @@ internal static class Program
         var lueckeEndpoint = new TvSubtitlesDownloadEndpoint(new TvSubtitlesClient(new HttpClient(lueckeHandler)));
         var luecke = await lueckeEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 5, "en")).ConfigureAwait(false);
-        Check("F-M663: eine Folge, die in der ZIP fehlt, kommt ueber ihre Folgenseite (Stufe 2) — kein Verlust",
+        Check("SR-08: eine Folge, die in der ZIP fehlt, kommt ueber ihre Folgenseite (Stufe 2) — kein Verlust",
             luecke.Count > 0
             && luecke.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && lueckeHandler.EpisodePages > 0,
@@ -974,7 +974,7 @@ internal static class Program
         var kaputtEndpoint = new TvSubtitlesDownloadEndpoint(kaputtClient);
         var kaputtHits = await kaputtEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
-        Check("F-M663: eine kaputte ZIP bricht nichts ab — Stufe 1 faellt aus, die Folgenseite traegt die Folge",
+        Check("SR-08: eine kaputte ZIP bricht nichts ab — Stufe 1 faellt aus, die Folgenseite traegt die Folge",
             kaputtHits.Count > 0
             && kaputtHits.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && !string.IsNullOrEmpty(kaputtClient.LastSeasonPackError),
@@ -983,10 +983,10 @@ internal static class Program
         int kaputtVorher = kaputtHandler.Requests;
         var kaputtZweiteFolge = await kaputtEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "en")).ConfigureAwait(false);
-        // F-M768: ohne Merker entpackt jeder Aufruf neu — die kaputte ZIP kommt dabei aus der Ablage
+        // SR-05: ohne Merker entpackt jeder Aufruf neu — die kaputte ZIP kommt dabei aus der Ablage
         // (sie traegt die PK-Signatur, also liegt sie dort), kostet also keine neue Anfrage. Nur wenn
         // die Ablage aus ist, wird sie je Aufruf neu geholt. Nichts bricht ab, der Einzelweg traegt.
-        Check("F-M768: ohne Merker entpackt jeder Aufruf neu — die kaputte ZIP kommt aus der Ablage, ohne neue Anfrage",
+        Check("SR-05: ohne Merker entpackt jeder Aufruf neu — die kaputte ZIP kommt aus der Ablage, ohne neue Anfrage",
             kaputtHandler.SeasonPages == 1
             && kaputtHandler.DownloadPages == 1
             && kaputtHandler.Requests == kaputtVorher
@@ -995,7 +995,7 @@ internal static class Program
             + " Anfragen vorher/nachher=" + kaputtVorher + "/" + kaputtHandler.Requests
             + " Treffer Folge 2=" + kaputtZweiteFolge.Count);
 
-        // --- F-M664: die drei Stufen INNERHALB von tvst -------------------------------------------
+        // --- SR-08: die drei Stufen INNERHALB von tvst -------------------------------------------
         // Betreiber-Anweisung 21.11.2026: „Innerhalb von tvst erst staffelzip dann einzel, dann hi."
         // Die Stufen sind an den Anfragen UND an der Reihenfolge der Treffer nachweisbar; beides wird
         // hier an einem Handler gemessen, der jede Anfrage in ihrer Reihenfolge mitschreibt.
@@ -1008,7 +1008,7 @@ internal static class Program
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
         var stufe1Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
             stufe1, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 1);
-        Check("F-M664: deckt die Staffel-ZIP die regulaere Seite, wird der Einzeleintrag der Folgenseite nicht gefragt",
+        Check("SR-08: deckt die Staffel-ZIP die regulaere Seite, wird der Einzeleintrag der Folgenseite nicht gefragt",
             stufe1Handler.EpisodeListPages == 1
             && stufe1Handler.EpisodePages == 0
             && stufe1Seiten.Regular.Count == 1
@@ -1026,7 +1026,7 @@ internal static class Program
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
         var stufe2Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
             stufe2, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 1);
-        Check("F-M664: ein ZIP ohne HI-Fassung holt die HI-Seite von der Folgenseite — deren regulaerer Eintrag wird nicht uebernommen",
+        Check("SR-08: ein ZIP ohne HI-Fassung holt die HI-Seite von der Folgenseite — deren regulaerer Eintrag wird nicht uebernommen",
             stufe2Handler.EpisodePages > 0
             && stufe2Seiten.Regular.Count == 1
             && stufe2Seiten.Regular[0].Url!.StartsWith("seasonpack:", StringComparison.Ordinal)
@@ -1058,7 +1058,7 @@ internal static class Program
             }
         }
 
-        Check("F-M664: die HI-Treffer stehen hinter JEDER regulaeren Zeile — Stufe 3 kommt zuletzt",
+        Check("SR-08: die HI-Treffer stehen hinter JEDER regulaeren Zeile — Stufe 3 kommt zuletzt",
             stufe3.Count == 2 && ersterHi == 1 && letzterRegulaer == 0
             && !stufe3[0].HearingImpaired && stufe3[1].HearingImpaired
             && !stufe3[0].Id.StartsWith("seasonpack:", StringComparison.Ordinal),
@@ -1078,9 +1078,9 @@ internal static class Program
             .Select((name, i) => (name, i))
             .Where(x => x.name.StartsWith("episode-", StringComparison.Ordinal))
             .All(x => zipStelle >= 0 && x.i > zipStelle);
-        // F-M943 (e): die Uebersicht steht VOR dem Griff — und sie steht nur EINMAL in der Liste, weil
+        // RS-17 (e): die Uebersicht steht VOR dem Griff — und sie steht nur EINMAL in der Liste, weil
         // Sprachauskunft und Folgenliste sich denselben Abruf teilen.
-        Check("F-M664: die Anfragen laufen in Stufenfolge — Uebersicht, Staffel-ZIP, dann die Folgenseite",
+        Check("SR-08: die Anfragen laufen in Stufenfolge — Uebersicht, Staffel-ZIP, dann die Folgenseite",
             zipStelle == 3 && ersteFolgenSeiteNachZip
             && reihenfolge[0] == "add.html"
             && reihenfolge[1] == "tvshow-3234-2.html"
@@ -1090,7 +1090,7 @@ internal static class Program
 
         // (e) Regression: die Folge, die in der ZIP fehlt, geht weiter ueber ihre Folgenseite — und ihre
         //     regulaere Fassung ist der Einzeleintrag, nicht ein ZIP-Eintrag.
-        Check("F-M664: eine Folge ausserhalb der ZIP kommt weiter ueber den Einzeleintrag der Folgenseite",
+        Check("SR-08: eine Folge ausserhalb der ZIP kommt weiter ueber den Einzeleintrag der Folgenseite",
             stufe3Seiten.Regular.Count == 1
             && stufe3Seiten.Regular[0].Url == "500005"
             && stufe3Seiten.HearingImpaired.Count == 1
@@ -1098,22 +1098,22 @@ internal static class Program
             "regular=" + string.Join(",", stufe3Seiten.Regular.Select(c => c.Url))
             + " hi=" + string.Join(",", stufe3Seiten.HearingImpaired.Select(c => c.Url)));
 
-        // --- F-M665: die Staffel-ZIP liegt im gemeinsamen Archiv-Cache, der JEDER Engine dient ---------
+        // --- SR-10: die Staffel-ZIP liegt im gemeinsamen Archiv-Cache, der JEDER Engine dient ---------
         // Betreiber-Entscheidung 21.11.2026: „bevorzugt staffelpacks von tvst und die dann auch cachen",
         // heute bestaetigt: derselbe Cache fuer alle Quellen, eigener Schluesselraum je Quelle, dieselben
         // zwei GUI-Felder fuer Frist und Groesse als Eigenschaft der Ablage, jede Engine fuer sich.
         string fm665Basis = Path.Combine(Path.GetTempPath(), "tvst-pack-" + Guid.NewGuid().ToString("N")[..8]);
         static string ImArchiveCache(string d) => Path.Combine(d, "archive-cache");
 
-        Check("F-M665: der Schluessel nennt die Quelle, die Serie, die Staffel und die Sprache",
+        Check("SR-10: der Schluessel nennt die Quelle, die Serie, die Staffel und die Sprache",
             ArchiveKey.ForTvstSeason(3234, 2, "EN") == "tvst.3234.2.en",
             ArchiveKey.ForTvstSeason(3234, 2, "EN") ?? "null");
-        Check("F-M665: ohne Serie, Staffel oder Sprache gibt es keinen Schluessel — nichts wird geraten",
+        Check("SR-10: ohne Serie, Staffel oder Sprache gibt es keinen Schluessel — nichts wird geraten",
             ArchiveKey.ForTvstSeason(0, 2, "en") is null
             && ArchiveKey.ForTvstSeason(3234, 0, "en") is null
             && ArchiveKey.ForTvstSeason(3234, 2, string.Empty) is null
             && ArchiveKey.ForTvstSeason(3234, 2, "en/us") is null);
-        Check("F-M665: kein Schluessel der anderen Quelle kann je so aussehen wie ein tvst-Schluessel",
+        Check("SR-10: kein Schluessel der anderen Quelle kann je so aussehen wie ein tvst-Schluessel",
             ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/tvst.3234.2.en.zip") is null
             && ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/3234.zip") == "3234",
             "der Punkt steht nicht im SubDL-Alphabet (Buchstaben, Ziffern, _ und -)");
@@ -1121,21 +1121,21 @@ internal static class Program
         // Ein leerer Cache: genau EIN Abruf, danach liegt die ZIP auf der Platte.
         var fm665Cache = new ArchiveDiskCache();
         fm665Cache.Configure(fm665Basis, 7, 256);
-        Check("F-M665: die zwei BESTEHENDEN GUI-Felder — 7 Tage und 256 MB fuer die ganze Ablage schalten ein",
+        Check("SR-10: die zwei BESTEHENDEN GUI-Felder — 7 Tage und 256 MB fuer die ganze Ablage schalten ein",
             fm665Cache.Enabled, fm665Cache.DirectoryPath ?? "aus");
 
         var fm665Handler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2) };
         var fm665Client = new TvSubtitlesClient(new HttpClient(fm665Handler), fm665Cache);
         var fm665Erst = await fm665Client.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
         string fm665Datei = Path.Combine(ImArchiveCache(fm665Basis), "tvst.3234.2.en.zip");
-        Check("F-M665: ein leerer Cache holt die Staffel-ZIP genau EINMAL",
+        Check("SR-10: ein leerer Cache holt die Staffel-ZIP genau EINMAL",
             fm665Erst.Count == 4 && fm665Handler.SeasonPages == 1 && fm665Handler.DownloadPages == 1,
             "Eintraege " + fm665Erst.Count + ", Staffelseiten " + fm665Handler.SeasonPages
             + ", ZIP-Abrufe " + fm665Handler.DownloadPages);
-        Check("F-M665: der Abruf liegt danach als Datei im Platten-Cache", File.Exists(fm665Datei), fm665Datei);
+        Check("SR-10: der Abruf liegt danach als Datei im Platten-Cache", File.Exists(fm665Datei), fm665Datei);
 
         var fm665Zweit = await fm665Client.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
-        Check("F-M665/F-M768: derselbe Lauf fragt nicht zweimal — die Ablage auf der Platte traegt die zweite Folge",
+        Check("SR-10/SR-05: derselbe Lauf fragt nicht zweimal — die Ablage auf der Platte traegt die zweite Folge",
             fm665Zweit.Count == 4 && fm665Handler.Requests == 3,
             "Anfragen " + fm665Handler.Requests);
 
@@ -1146,24 +1146,24 @@ internal static class Program
         var fm665ZweitHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2) };
         var fm665ZweitClient = new TvSubtitlesClient(new HttpClient(fm665ZweitHandler), fm665NaechsterLauf);
         var fm665Platte = await fm665ZweitClient.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
-        Check("F-M665: der naechste Lauf liest die Staffel-ZIP von der Platte — 0 Anfragen",
+        Check("SR-10: der naechste Lauf liest die Staffel-ZIP von der Platte — 0 Anfragen",
             fm665ZweitHandler.Requests == 0 && fm665Platte.Count == 4,
             "Anfragen " + fm665ZweitHandler.Requests + ", Eintraege " + fm665Platte.Count);
 
-        // F-M766 (Betreiber 26.11.2026: „Das war nicht das design"): der Merker traegt Namen und
+        // CF-22 (Betreiber 26.11.2026: „Das war nicht das design"): der Merker traegt Namen und
         // Nummern, keine Bytes. Wer den Inhalt braucht, holt ihn ueber das Mitglied — aus der Platte.
         var fm766Mitglied = await fm665ZweitClient.DownloadPackMemberAsync(3234, 2, "en", 0).ConfigureAwait(false);
         var fm766ErstBytes = await fm665Client.DownloadPackMemberAsync(3234, 2, "en", 0).ConfigureAwait(false);
-        Check("F-M766: der Merker haelt keine Bytes — der Inhalt kommt bei Bedarf von der Platte",
+        Check("CF-22: der Merker haelt keine Bytes — der Inhalt kommt bei Bedarf von der Platte",
             fm665ZweitHandler.Requests == 0 && fm766Mitglied.Data.Length > 0
             && fm766Mitglied.Data.SequenceEqual(fm766ErstBytes.Data),
             "Anfragen " + fm665ZweitHandler.Requests + ", Mitglied " + fm766Mitglied.Name
             + " " + fm766Mitglied.Data.Length + " B");
-        Check("F-M766: der Eintrag im Merker kennt kein Feld Data",
+        Check("CF-22: der Eintrag im Merker kennt kein Feld Data",
             typeof(Jellyfin.Plugin.SubScribe.Api.TvSubtitlesPackEntry).GetProperty("Data") is null
             && typeof(Jellyfin.Plugin.SubScribe.Api.TvSubtitlesPackEntry).GetProperty("Name") is not null,
             "Felder: " + string.Join(", ", typeof(Jellyfin.Plugin.SubScribe.Api.TvSubtitlesPackEntry).GetProperties().Select(p => p.Name)));
-        Check("F-M665: der Treffer meldet keinen Grund — gelesen ist gelesen",
+        Check("SR-10: der Treffer meldet keinen Grund — gelesen ist gelesen",
             fm665ZweitClient.LastSeasonPackError is null,
             fm665ZweitClient.LastSeasonPackError ?? "null");
 
@@ -1171,7 +1171,7 @@ internal static class Program
         var fm665Subdl = ZipOf(("SubDL - 2x01.en.srt", "1\n00:00:01,000 --> 00:00:02,000\nSUBDL\n"));
         fm665Cache.Put(ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/3234.zip"), fm665Subdl);
         byte[] fm665TvstAufPlatte = await File.ReadAllBytesAsync(fm665Datei).ConfigureAwait(false);
-        Check("F-M665: zwei Quellen mit gleicher Nummer kollidieren nicht — der Raum steht im Schluessel",
+        Check("SR-10: zwei Quellen mit gleicher Nummer kollidieren nicht — der Raum steht im Schluessel",
             File.Exists(Path.Combine(ImArchiveCache(fm665Basis), "3234.zip"))
             && File.Exists(fm665Datei)
             && !fm665TvstAufPlatte.SequenceEqual(fm665Subdl),
@@ -1179,7 +1179,7 @@ internal static class Program
         bool fm665SubdlGelesen = fm665NaechsterLauf.TryGet("3234", out byte[]? fm665SubdlZurueck);
         bool fm665TvstGelesen = fm665NaechsterLauf.TryGet(
             ArchiveKey.ForTvstSeason(3234, 2, "en"), out byte[]? fm665TvstZurueck);
-        Check("F-M665: beide Schluesselraeume lesen ihre EIGENEN Bytes zurueck",
+        Check("SR-10: beide Schluesselraeume lesen ihre EIGENEN Bytes zurueck",
             fm665SubdlGelesen && fm665SubdlZurueck!.SequenceEqual(fm665Subdl)
             && fm665TvstGelesen && fm665TvstZurueck!.Length == fm665TvstAufPlatte.Length,
             "SubDL " + (fm665SubdlZurueck?.Length ?? 0) + " B, tvst " + (fm665TvstZurueck?.Length ?? 0) + " B");
@@ -1189,7 +1189,7 @@ internal static class Program
         var fm665AltHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
         var fm665AltClient = new TvSubtitlesClient(new HttpClient(fm665AltHandler), fm665NaechsterLauf);
         var fm665Frisch = await fm665AltClient.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
-        Check("F-M665: eine ZIP aelter als die Frist wird nicht mehr benutzt — sie wird neu geholt",
+        Check("SR-10: eine ZIP aelter als die Frist wird nicht mehr benutzt — sie wird neu geholt",
             fm665AltHandler.DownloadPages == 1 && fm665Frisch.Count == 6,
             "ZIP-Abrufe " + fm665AltHandler.DownloadPages + ", Eintraege " + fm665Frisch.Count);
 
@@ -1205,7 +1205,7 @@ internal static class Program
         File.SetLastWriteTimeUtc(fm665Neu, DateTime.UtcNow.AddMinutes(-5));
         bool fm665VorTrim = File.Exists(fm665Alt) && File.Exists(fm665Neu);
         fm665Klein.Trim();
-        Check("F-M665: ueber DownloadArchiveCacheMaxMb fliegt das Aelteste raus — auch ein tvst-Eintrag",
+        Check("SR-10: ueber DownloadArchiveCacheMaxMb fliegt das Aelteste raus — auch ein tvst-Eintrag",
             fm665VorTrim && !File.Exists(fm665Alt) && File.Exists(fm665Neu)
             && fm665Klein.SizeBytes() <= 1024L * 1024L,
             "vor dem Trim 1,4 MB in 1 MB, danach " + fm665Klein.SizeBytes() + " B");
@@ -1219,7 +1219,7 @@ internal static class Program
         var fm665KaputtEndpoint = new TvSubtitlesDownloadEndpoint(fm665KaputtClient);
         var fm665KaputtHits = await fm665KaputtEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
-        Check("F-M665: eine kaputte ZIP im Cache faellt als Stufe 1 aus — der Einzelweg traegt die Folge, nichts bricht ab",
+        Check("SR-10: eine kaputte ZIP im Cache faellt als Stufe 1 aus — der Einzelweg traegt die Folge, nichts bricht ab",
             fm665KaputtHits.Count > 0
             && fm665KaputtHits.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && !string.IsNullOrEmpty(fm665KaputtClient.LastSeasonPackError),
@@ -1227,16 +1227,16 @@ internal static class Program
             + " Grund=\"" + (fm665KaputtClient.LastSeasonPackError ?? "—") + "\"");
 
         // Naht im Quelltext: der Lauf gibt dem Client DENSELBEN Cache, und gelesen wird VOR dem Abruf.
-        Check("F-M665: der Lauf gibt jedem Client denselben Archiv-Cache — eine Ablage, kein Topf je Quelle",
+        Check("SR-10: der Lauf gibt jedem Client denselben Archiv-Cache — eine Ablage, kein Topf je Quelle",
             dlQuelle.Contains("ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout), _api.ArchiveDiskCache", StringComparison.Ordinal),
             "DownloadPipeline baut den Client mit _api.ArchiveDiskCache");
-        Check("F-M665: die Platte wird VOR dem Abruf gefragt, geschrieben wird nur ein Treffer",
+        Check("SR-10: die Platte wird VOR dem Abruf gefragt, geschrieben wird nur ein Treffer",
             tvstClient.IndexOf("_archives.TryGet(schluessel", StringComparison.Ordinal)
                 < tvstClient.IndexOf("DownloadSeasonArchiveAsync(showId, season, language, cancellationToken)", StringComparison.Ordinal)
             && tvstClient.Contains("_archives?.Put(schluessel, zip)", StringComparison.Ordinal),
             "TryGet steht vor DownloadSeasonArchiveAsync, Put hinter dem Abruf");
 
-        // T568 / F-M942 (Bediener-Anweisung 09.12.2026: „Merkdauer scheint mir etwas lang gewaehlt.
+        // T568 / RS-18 (Bediener-Anweisung 09.12.2026: „Merkdauer scheint mir etwas lang gewaehlt.
         // Refetch interval minus 3 h wuerde ich dynamisch sagen"): ein Fehlschlag, der die AUSKUNFT der
         // Seite ist — „fuer diese Sprache traegt die Staffel keine ZIP" —, wird gemerkt. Im Lauf immer,
         // ueber den Lauf hinaus nur mit Takt (und dann Takt minus drei Stunden).
@@ -1254,7 +1254,7 @@ internal static class Program
         string fm942GrundErst = fm942Client.LastSeasonPackError ?? string.Empty;
         var fm942Zweit = await fm942Client.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
         string fm942GrundZweit = fm942Client.LastSeasonPackError ?? string.Empty;
-        Check("F-M942: ein Staffel-Fehlschlag kostet im selben Lauf keine zweite Anfrage",
+        Check("RS-18: ein Staffel-Fehlschlag kostet im selben Lauf keine zweite Anfrage",
             fm942Handler.SeasonPages == 1 && fm942Erst.Count == 0 && fm942Zweit.Count == 0
             && fm942Handler.Requests == fm942AnfragenErst
             && fm942GrundErst.Contains("keine ZIP fuer de", StringComparison.Ordinal)
@@ -1265,7 +1265,7 @@ internal static class Program
         var fm942NaechsterHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
         var fm942NaechsterClient = new TvSubtitlesClient(new HttpClient(fm942NaechsterHandler), fm942Cache) { SeasonMissTtl = fm942Frist };
         var fm942Naechster = await fm942NaechsterClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
-        Check("F-M942: der Vermerk steht auf der Platte — auch der naechste Lauf fragt nicht",
+        Check("RS-18: der Vermerk steht auf der Platte — auch der naechste Lauf fragt nicht",
             fm942NaechsterHandler.Requests == 0 && fm942Naechster.Count == 0 && File.Exists(fm942Vermerk),
             "Anfragen im naechsten Lauf " + fm942NaechsterHandler.Requests + ", Vermerk "
             + (File.Exists(fm942Vermerk) ? "vorhanden" : "fehlt"));
@@ -1280,7 +1280,7 @@ internal static class Program
         await fm942LaufClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
         int fm942LaufAnfragen = fm942LaufHandler.Requests;
         await fm942LaufClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
-        Check("F-M942: ohne Takt gilt der Vermerk nur im Lauf — die Platte bleibt frei",
+        Check("RS-18: ohne Takt gilt der Vermerk nur im Lauf — die Platte bleibt frei",
             fm942LaufHandler.Requests == fm942LaufAnfragen
             && !File.Exists(Path.Combine(ImArchiveCache(fm942LaufBasis), fm942Schluessel + ".miss")),
             "Anfragen " + fm942LaufHandler.Requests + " nach zwei Griffen");
@@ -1291,28 +1291,28 @@ internal static class Program
         var fm942AbgelaufenHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3), SeasonPageCarriesDe = true };
         var fm942AbgelaufenClient = new TvSubtitlesClient(new HttpClient(fm942AbgelaufenHandler), fm942Cache) { SeasonMissTtl = fm942Frist };
         var fm942Abgelaufen = await fm942AbgelaufenClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
-        Check("F-M942: ein abgelaufener Vermerk wird nicht mehr geehrt — gefragt, geholt, weggeraeumt",
+        Check("RS-18: ein abgelaufener Vermerk wird nicht mehr geehrt — gefragt, geholt, weggeraeumt",
             fm942AbgelaufenHandler.SeasonPages == 1 && fm942AbgelaufenHandler.DownloadPages == 1
             && fm942Abgelaufen.Count > 0 && !File.Exists(fm942Vermerk),
             "Seiten " + fm942AbgelaufenHandler.SeasonPages + ", ZIP-Abrufe " + fm942AbgelaufenHandler.DownloadPages
             + ", Eintraege " + fm942Abgelaufen.Count);
 
         // Naht im Quelltext: EINE Funktion fuer den Takt, und der Lauf gibt die Frist in JEDER Anfrage mit.
-        Check("F-M942: der Takt kommt aus EINER Funktion — IsDue und der Merker fragen dieselbe",
-            // F-M959: die Funktion nimmt nur noch den Takt — eine leere Antwort verlaengert ihn nicht.
+        Check("RS-18: der Takt kommt aus EINER Funktion — IsDue und der Merker fragen dieselbe",
+            // RS-17: die Funktion nimmt nur noch den Takt — eine leere Antwort verlaengert ihn nicht.
             trackerQuelle.Contains("public static TimeSpan NextAskGap(TimeSpan gap) => gap;", StringComparison.Ordinal)
-            // F-M949: seit 12.4.2.69 steht die Toleranz hinter demselben Ausdruck — die eine Funktion
+            // RS-17: seit 12.4.2.69 steht die Toleranz hinter demselben Ausdruck — die eine Funktion
             // bleibt die eine Funktion.
             && trackerQuelle.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
             && !trackerQuelle.Contains("EmptyGap(gap)", StringComparison.Ordinal),
             "NextAskGap in DownloadSearchTracker, IsDue darauf umgestellt");
-        Check("F-M942: die Merkfrist ist der Takt minus drei Stunden und geht in jede Anfrage des Laufs",
+        Check("RS-18: die Merkfrist ist der Takt minus drei Stunden und geht in jede Anfrage des Laufs",
             dlQuelle.Contains("DownloadSearchTracker.NextAskGap(refetchGap)", StringComparison.Ordinal)
             && dlQuelle.Contains("SeasonMissLead = TimeSpan.FromHours(3)", StringComparison.Ordinal)
             && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
             "drei Uebergabestellen (Hauptsuche, HI-Suche, Zusatzquelle)");
 
-        // T569 / F-M943 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst gefuehrt wird
+        // T569 / RS-17 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst gefuehrt wird
         // in der Uebersicht"): die Staffelseite nennt je Folge die Sprachen, die es gibt. Fehlt die
         // gewuenschte, ist der Einzelweg genauso aussichtslos wie das Paket — und wird nicht gefragt.
         string fm943Basis = Path.Combine(Path.GetTempPath(), "tvst-943-" + Guid.NewGuid().ToString("N")[..8]);
@@ -1325,13 +1325,13 @@ internal static class Program
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
         // Der Kern der Betreiber-Anweisung „Erst sehen was da ist, dann zugreifen": der ZIP-Knopf wird
         // GAR NICHT gedrueckt, wenn die Uebersicht die Sprache nicht fuehrt.
-        Check("F-M943 (e): fuehrt die Uebersicht die Sprache nicht, wird der ZIP-Knopf gar nicht gedrueckt",
+        Check("RS-17 (e): fuehrt die Uebersicht die Sprache nicht, wird der ZIP-Knopf gar nicht gedrueckt",
             fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.SeasonPages == 0
             && fm943Handler.DownloadPages == 0 && fm943Handler.EpisodePages == 0,
             "Treffer " + fm943De.Count + ", Uebersicht " + fm943Handler.EpisodeListPages
             + ", Staffelseite " + fm943Handler.SeasonPages + ", ZIP " + fm943Handler.DownloadPages
             + ", Folgenseite " + fm943Handler.EpisodePages);
-        Check("F-M943: der Grund nennt die Uebersicht, nicht eine fehlende ZIP",
+        Check("RS-17: der Grund nennt die Uebersicht, nicht eine fehlende ZIP",
             (fm943Client.LastSeasonPackError ?? string.Empty).Contains("Uebersicht", StringComparison.Ordinal)
             && (fm943Client.LastSeasonPackError ?? string.Empty).Contains("kein de", StringComparison.Ordinal),
             "\"" + (fm943Client.LastSeasonPackError ?? "—") + "\"");
@@ -1339,7 +1339,7 @@ internal static class Program
         int fm943ZipVorher = fm943Handler.SeasonPages;
         var fm943DeNochmal = await fm943Endpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "de")).ConfigureAwait(false);
-        Check("F-M943: die zweite Folge derselben Staffel drueckt nicht wieder auf den kaputten Knopf",
+        Check("RS-17: die zweite Folge derselben Staffel drueckt nicht wieder auf den kaputten Knopf",
             fm943DeNochmal.Count == 0 && fm943Handler.SeasonPages == fm943ZipVorher
             && fm943Handler.EpisodePages == 0,
             "ZIP-Abrufe " + fm943Handler.SeasonPages + " (vorher " + fm943ZipVorher + ")");
@@ -1352,7 +1352,7 @@ internal static class Program
         var fm943En = await fm943EnEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
 
-        // PROBE F-M942/F-M943 mit Frist: auf Prod setzt die Engine `SeasonMissTtl` (Takt minus 3 h),
+        // PROBE RS-18/RS-17 mit Frist: auf Prod setzt die Engine `SeasonMissTtl` (Takt minus 3 h),
         // im Test oben ist er null. Hier dieselbe Lage wie live: Frist gesetzt, Platte vorhanden.
         fm943Client.SeasonMissTtl = TimeSpan.FromHours(21);
         var fm943FristHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2) };
@@ -1370,23 +1370,23 @@ internal static class Program
         string[] fristDateien = Directory.GetFiles(fm943FristBasis, "*.miss", SearchOption.AllDirectories);
         var fm943FristZweit = await fm943FristEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "de")).ConfigureAwait(false);
-        Check("F-M942 mit Frist: der Vermerk steht auf der Platte und die zweite Folge fragt nicht",
+        Check("RS-18 mit Frist: der Vermerk steht auf der Platte und die zweite Folge fragt nicht",
             fristDateien.Length == 1 && fm943FristZweit.Count == 0
             && fm943FristHandler.SeasonPages == zipNachErstem
-            && (fm943FristClient.LastSeasonPackError ?? string.Empty).Contains("F-M942", StringComparison.Ordinal),
+            && (fm943FristClient.LastSeasonPackError ?? string.Empty).Contains("RS-18", StringComparison.Ordinal),
             "Dateien " + fristDateien.Length + ", ZIP-Abrufe " + fm943FristHandler.SeasonPages
             + " (nach erster Folge " + zipNachErstem + "), Grund \"" + (fm943FristClient.LastSeasonPackError ?? "—") + "\"");
         try { Directory.Delete(fm943FristBasis, true); } catch { }
 
-        Check("F-M943 (e): eine Sprache, die die Uebersicht nennt, geht ihren Weg — erst sehen, dann zugreifen",
+        Check("RS-17 (e): eine Sprache, die die Uebersicht nennt, geht ihren Weg — erst sehen, dann zugreifen",
             fm943En.Count > 0 && fm943EnHandler.EpisodeListPages == 1 && fm943EnHandler.SeasonPages == 1,
             "Treffer " + fm943En.Count + ", Uebersicht " + fm943EnHandler.EpisodeListPages
             + ", Staffelseite " + fm943EnHandler.SeasonPages);
-        Check("F-M943: beide Leser teilen EINEN Abruf der Staffelseite, und die Invalidierung raeumt beide",
+        Check("RS-17: beide Leser teilen EINEN Abruf der Staffelseite, und die Invalidierung raeumt beide",
             tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
-            // F-M995: der dritte Leser ist die Zeilenauskunft (SeasonHtmlAsync) — alle drei haengen am
+            // : der dritte Leser ist die Zeilenauskunft (SeasonHtmlAsync) — alle drei haengen am
             // selben Merker, also bleibt es bei EINEM Abruf je Staffel und Lauf.
-            // F-M1157: seit der Sprachbericht ueber SeasonHtmlAsync liest, haelt er keinen eigenen
+            // SR-34: seit der Sprachbericht ueber SeasonHtmlAsync liest, haelt er keinen eigenen
             // Merker mehr — es bleiben zwei Lesestellen (EpisodePagesAsync und SeasonHtmlAsync selbst),
             // der eine Abruf je Staffel und Lauf bleibt.
             && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2
@@ -1407,23 +1407,23 @@ internal static class Program
             // Ein liegengebliebenes Testverzeichnis darf die Suite nicht entscheiden.
         }
 
-        // ---- F-M1151: die Jahresliste (tvshows.html) gegen die Seite, die der Dienst WIRKLICH
+        // ---- SR-37: die Jahresliste (tvshows.html) gegen die Seite, die der Dienst WIRKLICH
         // ausgeliefert hat (fixtures/tvshows.html, abgerufen 23.12.2026, 600.160 Bytes) -----------
         var jahresSeite = await File.ReadAllTextAsync(Path.Combine(_fixtures, "tvshows.html")).ConfigureAwait(false);
         var jahresKarte = TvSubtitlesClient.ParseShowYears(jahresSeite);
-        Check("F-M1151: die Jahresliste liefert die Serien der Seite", jahresKarte.Count >= 2800,
+        Check("SR-37: die Jahresliste liefert die Serien der Seite", jahresKarte.Count >= 2800,
             jahresKarte.Count + " Eintraege");
-        Check("F-M1151: Malcolm in the Middle traegt seine Jahre",
+        Check("SR-37: Malcolm in the Middle traegt seine Jahre",
             jahresKarte.TryGetValue(422, out var malcolm)
             && malcolm.Name == "Malcolm in the Middle" && malcolm.First == 2000 && malcolm.Last == 2006,
             jahresKarte.TryGetValue(422, out var m2) ? m2.ToString() : "422 fehlt");
         // Die Seite selbst schreibt bei 12 Serien eine Spanne, deren Ende VOR dem Anfang liegt
         // (gemessen 23.12.2026: "Bob Hearts Abishola 2019-2004"). Das ist ihr Fehler, nicht unserer —
         // verglichen wird ohnehin nur das Startjahr, deshalb wird hier nur das Startjahr geprueft.
-        Check("F-M1151: jede Zeile traegt ein brauchbares Startjahr",
+        Check("SR-37: jede Zeile traegt ein brauchbares Startjahr",
             jahresKarte.Values.All(j => j.First >= 1900 && j.First <= 2100),
             jahresKarte.Values.Count(j => j.First < 1900 || j.First > 2100) + " ohne Startjahr");
-        Check("F-M1151: eine Serie mit einem Jahr statt einer Spanne",
+        Check("SR-37: eine Serie mit einem Jahr statt einer Spanne",
             jahresKarte.TryGetValue(1769, out var einzeln) && einzeln.First == einzeln.Last,
             jahresKarte.TryGetValue(1769, out var e2) ? e2.ToString() : "1769 fehlt");
 
@@ -1439,12 +1439,12 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M663: eine Staffel-ZIP mit Regular UND HI je Folge. Die Texte unterscheiden sich, damit eine
+    /// SR-08: eine Staffel-ZIP mit Regular UND HI je Folge. Die Texte unterscheiden sich, damit eine
     /// Pruefung sehen kann, ob der Griff die richtige Fassung liefert — vertauschte Bytes waeren sonst
     /// nicht von richtigen zu unterscheiden.
     /// </summary>
     /// <summary>
-    /// F-M768: ein Client MIT eingeschalteter Ablage — so laeuft prod. Ohne Merker ist die Ablage der
+    /// SR-05: ein Client MIT eingeschalteter Ablage — so laeuft prod. Ohne Merker ist die Ablage der
     /// Ort, der eine Staffel ueber die Folgen eines Laufs hinweg bezahlt.
     /// </summary>
     private static TvSubtitlesClient MitAblage(HttpMessageHandler handler, out string ordner, string? vorhanden = null)
@@ -1463,7 +1463,7 @@ internal static class Program
         {
             for (int folge = fromEpisode; folge <= toEpisode; folge++)
             {
-                // F-M664: `withHi: false` baut die Fassung, die viele Staffeln wirklich haben — regulaer
+                // SR-08: `withHi: false` baut die Fassung, die viele Staffeln wirklich haben — regulaer
                 // vorhanden, HI nur auf der Folgenseite. Nur damit laesst sich pruefen, ob die HI-Fassung
                 // wirklich erst NACH dem Einzelweg geholt wird.
                 foreach (bool hi in withHi ? new[] { false, true } : new[] { false })
@@ -1482,7 +1482,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M665: ein Rumpf, der die ZIP-Signatur traegt und sonst Muell ist — so nimmt ihn der Cache an
+    /// SR-10: ein Rumpf, der die ZIP-Signatur traegt und sonst Muell ist — so nimmt ihn der Cache an
     /// (er prueft nur <c>PK</c>) und die Leseprobe scheitert erst beim Entpacken. Genau der Fall
     /// „kaputte Datei auf der Platte", ohne eine halbe Datei schreiben zu muessen.
     /// </summary>
@@ -1492,7 +1492,7 @@ internal static class Program
         new byte[] { 0x50, 0x4B, 3, 4 }.Concat(Enumerable.Repeat((byte)0x41, payloadBytes)).ToArray();
 
     /// <summary>
-    /// F-M663: eine Staffel, wie die Seite sie fuehrt — Serienliste, Staffelseite mit dem ZIP-Link, die
+    /// SR-08: eine Staffel, wie die Seite sie fuehrt — Serienliste, Staffelseite mit dem ZIP-Link, die
     /// ZIP selbst (die Seite antwortet auf <c>download-…</c> direkt mit ihr) und die Folgenseiten.
     /// <para>
     /// Gezaehlt wird JE ART der Anfrage: nur so laesst sich sagen, ob die Staffel EINEN Abruf gekostet
@@ -1521,17 +1521,17 @@ internal static class Program
 
         public int Requests { get; private set; }
 
-        /// <summary>F-M942: fuehrt die Staffelseite die deutsche ZIP? Vorgabe: nein.</summary>
+        /// <summary>RS-18: fuehrt die Staffelseite die deutsche ZIP? Vorgabe: nein.</summary>
         public bool SeasonPageCarriesDe { get; set; }
 
         /// <summary>
-        /// F-M943: die Sprachen, die die Uebersicht je Folge nennt. Vorgabe: nur englisch — der Fall,
+        /// RS-17: die Sprachen, die die Uebersicht je Folge nennt. Vorgabe: nur englisch — der Fall,
         /// an dem gemessen wurde („The Middle" Staffel 8 fuehrt en und fr, kein de).
         /// </summary>
         public HashSet<string> SeasonOverviewLanguages { get; } = new(StringComparer.Ordinal) { "en" };
 
         /// <summary>
-        /// F-M664: jede Anfrage in ihrer Reihenfolge, nur der Dateiname. Damit laesst sich die
+        /// SR-08: jede Anfrage in ihrer Reihenfolge, nur der Dateiname. Damit laesst sich die
         /// Stufenfolge (Staffel-ZIP vor Folgenseite) nachweisen statt behaupten.
         /// </summary>
         public List<string> Order { get; } = new();
@@ -1552,7 +1552,7 @@ internal static class Program
             if (name.StartsWith("subtitle-3234-2-", StringComparison.Ordinal))
             {
                 SeasonPages++;
-                // F-M942: die Seite traegt die Staffel-ZIP nur fuer die Sprachen, die sie fuehrt. Ohne
+                // RS-18: die Seite traegt die Staffel-ZIP nur fuer die Sprachen, die sie fuehrt. Ohne
                 // `SeasonPageCarriesDe` fehlt der deutsche Verweis — genau der Fall „die Seite hat fuer
                 // diese Sprache nichts", den der Merker festhaelt.
                 string de = SeasonPageCarriesDe
@@ -1586,10 +1586,10 @@ internal static class Program
             {
                 EpisodeListPages++;
 
-                // F-M943: die Staffelseite fuehrt JE FOLGE die Sprachen, die es gibt —
+                // RS-17: die Staffelseite fuehrt JE FOLGE die Sprachen, die es gibt —
                 // `episode-9001-en.html` neben `episode-9001.html`. Die Uebersicht ist damit die
                 // Auskunft darueber, welche Sprachen diese Staffel traegt.
-                // F-M995: die echte Staffelseite fuehrt je Folge eine Tabellenzeile mit der Nummer
+                // : die echte Staffelseite fuehrt je Folge eine Tabellenzeile mit der Nummer
                 // (`2x01`), der Folgenseite, der Anzahl und einer Fahne je Sprache — am 12.12.2026 an
                 // `/tvshow-4246-1.html` abgelesen. Die Attrappe bildet genau diese Gestalt nach, damit
                 // der Parser an ihr geprueft wird und nicht an einer vereinfachten.
@@ -1679,7 +1679,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M641: ein Zip mit den genannten Eintraegen — der Pack, den die Seite bekommt. Mehrere
+    /// SR-05: ein Zip mit den genannten Eintraegen — der Pack, den die Seite bekommt. Mehrere
     /// Eintraege mit demselben Namen sind Absicht: sie belegen, dass die Folgenliste ohne Dubletten
     /// gelesen wird.
     /// </summary>
@@ -1707,7 +1707,7 @@ internal static class Program
             1422, "tt1442464", null, doubleEpisode, hearingImpaired);
 
     /// <summary>
-    /// F-M516: die Feldnamen des Anlege-Formulars, so wie sie im echten HTML stehen — nur innerhalb des
+    /// TM-16: die Feldnamen des Anlege-Formulars, so wie sie im echten HTML stehen — nur innerhalb des
     /// Formulars (die Seite trägt auch die Suchleiste und eine Sprachauswahl), und ohne den
     /// Absende-Knopf, der keinen Namen hat.
     /// </summary>
@@ -1762,7 +1762,7 @@ internal static class Program
         }
     }
 
-    /// <summary>F-M502: die Meldung einer Ablehnung, oder null wenn nichts abgelehnt wurde — damit
+    /// <summary>TM-15: die Meldung einer Ablehnung, oder null wenn nichts abgelehnt wurde — damit
     /// eine Pruefung auch den TEXT lesen kann und nicht nur, DASS abgelehnt wurde.</summary>
     private static string? Refusal(Action action)
     {
@@ -1792,7 +1792,7 @@ internal static class Program
 
     /// <summary>An HTTP handler that answers "ok" and remembers what it was handed.</summary>
     /// <summary>
-    /// F-M543: eine Staffel mit fuenf Folgen 9x01-9x05 und ein Zaehler fuer jede Anfrage. Die Seiten
+    /// QA-12: eine Staffel mit fuenf Folgen 9x01-9x05 und ein Zaehler fuer jede Anfrage. Die Seiten
     /// entstehen hier, damit die Reihenfolge feststeht — die echten Fixtures laufen neueste zuerst.
     /// </summary>
     private sealed class SeasonFixtureHandler : HttpMessageHandler
@@ -1838,19 +1838,19 @@ internal static class Program
 
         public string? LastContentType { get; private set; }
 
-        /// <summary>F-M516: der Rumpf der letzten Anfrage, damit eine Pruefung die Teile zaehlen kann.</summary>
+        /// <summary>TM-16: der Rumpf der letzten Anfrage, damit eine Pruefung die Teile zaehlen kann.</summary>
         public string LastBodyText { get; private set; } = string.Empty;
 
-        /// <summary>F-M516: der Status, mit dem geantwortet wird (Vorgabe 200).</summary>
+        /// <summary>TM-16: der Status, mit dem geantwortet wird (Vorgabe 200).</summary>
         public HttpStatusCode ReplyStatus { get; set; } = HttpStatusCode.OK;
 
-        /// <summary>F-M523: Rumpf je URL — eine ganze Suche braucht Liste, Staffel- und Folgenseite.</summary>
+        /// <summary>QA-12: Rumpf je URL — eine ganze Suche braucht Liste, Staffel- und Folgenseite.</summary>
         public Func<string, string>? BodyFor { get; set; }
 
-        /// <summary>F-M516: der Rumpf der Antwort (Vorgabe „ok“).</summary>
+        /// <summary>TM-16: der Rumpf der Antwort (Vorgabe „ok“).</summary>
         public string ReplyBody { get; set; } = "<html><b>ok</b>\n</html>";
 
-        /// <summary>F-M516: der <c>Location</c>-Kopf, wenn die Antwort eine Weiterleitung ist.</summary>
+        /// <summary>TM-16: der <c>Location</c>-Kopf, wenn die Antwort eine Weiterleitung ist.</summary>
         public string? ReplyLocation { get; set; }
 
         public int RepliedWith { get; private set; } = 200;
@@ -1883,7 +1883,7 @@ internal static class Program
         }
     }
 
-    /// <summary>F-M1214-Nachtrag 2: a handler that only returns the show list and counts posts.</summary>
+    /// <summary>SR-46-Nachtrag 2: a handler that only returns the show list and counts posts.</summary>
     private sealed class SimpleShowListHandler : HttpMessageHandler
     {
         private readonly string _html;

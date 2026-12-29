@@ -1,4 +1,4 @@
-// F-M340: is the .01 on disk byte-identical to what the INCUMBENT fit produces from the .99?
+// DL-22: is the .01 on disk byte-identical to what the INCUMBENT fit produces from the .99?
 // If yes, no rewrite is needed and the operator's already-listened files stay untouched.
 using System;
 using System.Collections.Generic;

@@ -8,11 +8,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M605 (operator approval 18.11.2026: "Ok", after the question "Yes but do we not also create
+/// TM-19 (operator approval 18.11.2026: "Ok", after the question "Yes but do we not also create
 /// at tvst?"): the **no of a source** is remembered together with the signature of the track, so that the same track is not
 /// asked again in every run.
 /// <para>
-/// Cause: F-M603 closed only the case "created, identifier not readable". Every other state of an
+/// Cause: TM-18 closed only the case "created, identifier not readable". Every other state of an
 /// address — for tvsubtitles <c>would-create</c>, <c>create-already-tried</c>, <c>refused</c>,
 /// <c>unclear</c>, <c>no-title</c>, <c>no-year</c>, for moviesubtitles the corresponding movie states —
 /// still ended as a SKIP without a mark. That left the pair open, the file returned in every run,
@@ -37,15 +37,15 @@ public static class SourceRefusalStore
 
     private static ScribeSqliteContext? _db;
 
-    /// <summary>F-M1184: alle Absagen eines Scans, einmal gelesen — nach <c>hash|pos|</c> gruppiert.</summary>
+    /// <summary>UP-49: alle Absagen eines Scans, einmal gelesen — nach <c>hash|pos|</c> gruppiert.</summary>
     private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
 
     /// <summary>
-    /// F-M1184 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
+    /// UP-49 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
     /// <para>
     /// Grund: <see cref="RefusedAtPosition"/> fragte je Spur und Quelle mit
     /// <c>StartsWith</c> UND <c>EndsWith</c> in die Tabelle — gemessen am 26.12.2026 kostete die
-    /// Quellenprüfung im Upload-Scan 110 s bei 1.881 Dateien, der Marken-Index allein (F-M1183)
+    /// Quellenprüfung im Upload-Scan 110 s bei 1.881 Dateien, der Marken-Index allein (UP-49)
     /// brachte davon nichts. Ein Präfix-Scan je Frage ist der teuerste Weg, eine Zeile zu finden.
     /// </para>
     /// </summary>
@@ -83,14 +83,14 @@ public static class SourceRefusalStore
         return zeilen.Count;
     }
 
-    /// <summary>F-M1184: schließt den scan-weiten Absage-Index.</summary>
+    /// <summary>UP-49: schließt den scan-weiten Absage-Index.</summary>
     public static void EndScanRefusals()
     {
         _scanRows = null;
     }
 
     /// <summary>
-    /// F-M609 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
+    /// TM-18 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
     /// <see cref="UploadVerdict.Refused"/> — that is, every decision, no matter whether the site made it
     /// or one of our pre-checks. The earlier prefixes (`film-source-*`, `second-source-show-*`,
     /// "no TMDb entry") were only an approximation of the same statement: back then every new
@@ -128,7 +128,7 @@ public static class SourceRefusalStore
     /// <returns>True when the refusal should be remembered.</returns>
     public static bool ShouldRemember(string? reason, Api.UploadVerdict verdict)
     {
-        // F-M609: the verdict decides, not the wording. A "no" without justification is always
+        // TM-18: the verdict decides, not the wording. A "no" without justification is always
         // still a no; a disturbance is never remembered, even if it sounds like a refusal.
         _ = reason;
         return verdict == Api.UploadVerdict.Refused;
@@ -278,10 +278,10 @@ public static class SourceRefusalStore
     }
 
     /// <summary>
-    /// F-M728: does the remembered NO of this source stand on THIS TRACK? The question is asked via the position
+    /// ST-40: does the remembered NO of this source stand on THIS TRACK? The question is asked via the position
     /// — the key is <c>mediaHash|subPos|langTag|source</c> — and not via the language tag:
-    /// the store keeps ISO (ENG, F-M557), the refusal stands under the code of the source (EN), and
-    /// both mean the same track, because the track IS the position (F-M669). Valid only for the same
+    /// the store keeps ISO (ENG, UP-36), the refusal stands under the code of the source (EN), and
+    /// both mean the same track, because the track IS the position (ST-19). Valid only for the same
     /// signature: a new text (different version) carries a different hash and is asked again.
     /// </summary>
     /// <param name="mediaHash">Hash of the media file.</param>
@@ -308,7 +308,7 @@ public static class SourceRefusalStore
                         + "|" + subPos.ToString(CultureInfo.InvariantCulture) + "|";
         string suffix = "|" + provider.ToString().Trim().ToLowerInvariant();
 
-        // F-M1184: steht der scan-weite Index, wird im Speicher entschieden — gleiche Bedingung
+        // UP-49: steht der scan-weite Index, wird im Speicher entschieden — gleiche Bedingung
         // (Präfix, Suffix, Signatur), nur ohne Tabellensuche.
         var weit = _scanRows;
         if (weit != null)
@@ -355,8 +355,8 @@ public static class SourceRefusalStore
         => string.IsNullOrEmpty(text) ? string.Empty : (text.Length <= max ? text : text[..max]);
 
     /// <summary>
-    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
-    /// self-help that the TMDb store has had since F-M545. Attaching via
+    /// ST-17: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help that the TMDb store has had since QA-09. Attaching via
     /// <c>Plugin.AttachStores</c> remains the regular path; this here is the net underneath.
     /// </summary>
     /// <returns>The data context, or null when there is none.</returns>
@@ -382,7 +382,7 @@ public static class SourceRefusalStore
 }
 
 /// <summary>
-/// F-M605: one remembered source refusal — which track, which source, which content it was refused for.
+/// TM-19: one remembered source refusal — which track, which source, which content it was refused for.
 /// </summary>
 public class SourceRefusalEntity
 {

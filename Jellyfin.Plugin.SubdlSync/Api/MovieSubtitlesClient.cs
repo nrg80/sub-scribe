@@ -27,7 +27,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M506 (Etappe 1, 15.11.2026): the moviesubtitles.org client — the THIRD source, and the one that
+/// TM-14 (Etappe 1, 15.11.2026): the moviesubtitles.org client — the THIRD source, and the one that
 /// only serves films. Like tvsubtitles.net the site has no API: <c>/api.php</c>, <c>/sitemap.xml</c>,
 /// <c>/rss.xml</c> answer 302 to <c>/</c>, <c>/login.php</c>/<c>/panel.php</c>/<c>/upload.php</c> as well.
 /// Everything runs over HTML and the site's own forms.
@@ -40,13 +40,13 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </para>
 /// <para>
 /// WHAT THIS CLASS IS AND IS NOT: it is the source's method surface — resolve, list, fetch, download,
-/// build an upload, send an upload, create a film. The DOWNLOAD side is wired since F-M507 (Etappe 2a):
+/// build an upload, send an upload, create a film. The DOWNLOAD side is wired since TM-14 (Etappe 2a):
 /// <see cref="Endpoints.MovieSubtitlesDownloadEndpoint"/> uses <see cref="FindMovieAsync"/>,
 /// <see cref="MovieAsync"/> and <see cref="DownloadAsync"/>, the movie number lives in
 /// <c>FileEntity.MsubMovieId</c>, and the source has its two switches. The UPLOAD side is wired since
-/// F-M508 (Etappe 2b): <see cref="Endpoints.MovieSubtitlesUploadEndpoint"/> builds the form out of
+/// TM-14 (Etappe 2b): <see cref="Endpoints.MovieSubtitlesUploadEndpoint"/> builds the form out of
 /// <see cref="BuildUpload"/> and hands it to <see cref="UploadAsync"/>. CREATING A FILM is built since
-/// F-M513: <see cref="BuildAddMovie"/>/<see cref="AddMovieAsync"/> post <c>add-movie.php</c>, and
+/// TM-16: <see cref="BuildAddMovie"/>/<see cref="AddMovieAsync"/> post <c>add-movie.php</c>, and
 /// <see cref="CheckForAddAsync"/> is the one search that both resolves and guards against a duplicate.
 /// </para>
 /// <para>
@@ -66,30 +66,30 @@ public sealed class MovieSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects (301) to <c>https://www.</c>.</summary>
     public const string BaseUrl = "https://www.moviesubtitles.org";
 
-    /// <summary>F-M1149: the shelf key for the site's film lists (letter list, search, upload filter).</summary>
+    /// <summary>SR-37: the shelf key for the site's film lists (letter list, search, upload filter).</summary>
     public const string MovieListScope = "page:msub:list";
 
-    /// <summary>F-M1149: one hour — a list only changes when the site adds a film, not by the minute.</summary>
+    /// <summary>SR-37: one hour — a list only changes when the site adds a film, not by the minute.</summary>
     public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
 
 
 
     /// <summary>
-    /// F-M735: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
+    /// SR-15: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
     /// only the bridge remains for the callers that hold the fetch in hand anyway.
     /// </summary>
     public static IReadOnlyDictionary<string, MovieSubtitlesLanguage> Languages =>
         Sources.Msub.MsubLanguages.Site;
 
     /// <summary>
-    /// F-M735: the conversion itself lives with the source — the fetch only passes it on.
+    /// SR-15: the conversion itself lives with the source — the fetch only passes it on.
     /// </summary>
     /// <param name="code">A language code, in any spelling.</param>
     /// <returns>An abbreviation of the site, or null.</returns>
     public static string? SiteLanguage(string? code) => Sources.Msub.MsubLanguages.ToSite(code);
 
     /// <summary>
-    /// F-M506: the rip select of the upload form, in the form's own order, plus the empty value — nine
+    /// TM-14: the rip select of the upload form, in the form's own order, plus the empty value — nine
     /// values and the empty one. It is NOT the tvsubtitles.net list (<c>WEB HDTV HEVC DVDRip DVDSCR
     /// BDRip BluRay</c>): <c>HDRip</c>, <c>BrRip</c>, <c>WEBRip</c> and <c>WEB-DL</c> exist only here,
     /// <c>HDTV</c>, <c>HEVC</c> and <c>DVDSCR</c> only there. A shared table would send a value the form
@@ -99,7 +99,7 @@ public sealed class MovieSubtitlesClient
         new[] { "DVDRip", "BluRay", "BrRip", "BDRip", "HDRip", "WEB", "WEBRip", "WEB-DL", string.Empty };
 
     /// <summary>
-    /// F-M506: pull the quality statement of a file name onto a rip value of THIS site — source
+    /// TM-14: pull the quality statement of a file name onto a rip value of THIS site — source
     /// before codec, first match wins.
     /// <para>
     /// THE DIFFERENCE FROM <see cref="TvSubtitlesClient.RipFromQuality"/> IS DELIBERATE: there the
@@ -259,8 +259,8 @@ public sealed class MovieSubtitlesClient
     private static readonly Regex InvertedArticle = new(
         "^(.*),\\s*(the|a|an)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    // F-M507: the article the site moves to the back — only the English ones, because only those are
-    // F-M507: the article the site moves to the back — only the English ones, because it inverts only those
+    // TM-14: the article the site moves to the back — only the English ones, because only those are
+    // TM-14: the article the site moves to the back — only the English ones, because it inverts only those
     private static readonly Regex LeadingArticle = new(
         "^(the|a|an)\\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -268,7 +268,7 @@ public sealed class MovieSubtitlesClient
     private readonly ILogger? _logger;
 
     /// <summary>
-    /// F-M521: the debug channel for moviesubtitles.org — same two lines per request as the series
+    /// QA-10: the debug channel for moviesubtitles.org — same two lines per request as the series
     /// address and as SubDL, Debug only. Search, fetch, adding a film and uploading all pass through
     /// these call sites, so both directions are covered by one wiring.
     /// </summary>
@@ -282,7 +282,7 @@ public sealed class MovieSubtitlesClient
     /// </summary>
     /// <param name="http">The HttpClient to use. <see cref="ScribeApiClient.NewHttpClient"/> gives one
     /// that identifies itself as this plugin; a caller may pass its own for a test.</param>
-    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    /// <param name="logger">For the page shelf's read and write lines (SR-34).</param>
     public MovieSubtitlesClient(HttpClient http, ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
@@ -297,7 +297,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the film list of one letter, as the DOWNLOAD view shows it (<c>movies-&lt;L&gt;.html</c>).
+    /// TM-14: the film list of one letter, as the DOWNLOAD view shows it (<c>movies-&lt;L&gt;.html</c>).
     /// Only films with at least one entry appear here (487 for O against 492 in the upload view).
     /// </summary>
     /// <param name="letter">A..Z, or <c>#</c> for the digit list (the page calls it <c>movies-0.html</c>).</param>
@@ -317,7 +317,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the site's own search. It answers <c>HTTP 500</c> and a VALID result list in the body —
+    /// TM-14: the site's own search. It answers <c>HTTP 500</c> and a VALID result list in the body —
     /// the status is therefore not read as an error here, only the body is used. An empty body or an
     /// empty list is an empty answer, not an exception; the caller decides what that means.
     /// </summary>
@@ -341,7 +341,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the same list in the upload view (<c>add.php?filter=</c>) — the way the site itself finds
+    /// TM-14: the same list in the upload view (<c>add.php?filter=</c>) — the way the site itself finds
     /// the <c>tvid</c> of a film. The filter is a plain substring match somewhere in the title, so the
     /// answer wants a year comparison, not a name match (<c>filter=dark</c> answers 162 films).
     /// </summary>
@@ -364,7 +364,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M1149 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): every film list of the
+    /// SR-37 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): every film list of the
     /// site goes through here — the letter list (<c>movies-M.html</c>, 631 KB measured), the search and
     /// the upload filter. The answer rests one hour in the shelf. Stored is the PARSED list, not the
     /// page: the letter list is larger than the shelf's body limit (512 KB) as HTML.
@@ -411,7 +411,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M507 (stage 2a): the FILM for a TMDb title and a TMDb year — searched, compared tightly,
+    /// TM-14 (stage 2a): the FILM for a TMDb title and a TMDb year — searched, compared tightly,
     /// without guessing.
     /// <para>
     /// The site's search is a substring filter, not a name comparison: <c>search.php?q=The
@@ -434,9 +434,9 @@ public sealed class MovieSubtitlesClient
     public async Task<int?> FindMovieAsync(
         string? title, int? year, CancellationToken cancellationToken = default)
     {
-        // F-M1150 (Betreiber 23.12.2026: "Ok"): the letter list goes FIRST, the search only when it
+        // SR-37 (Betreiber 23.12.2026: "Ok"): the letter list goes FIRST, the search only when it
         // does not answer. One letter page carries every film of that letter (measured: "M" = 1.523
-        // films, 631 KB, 0,7 s) and rests an hour in the shelf (F-M1149), while the search costs 5,3 s
+        // films, 631 KB, 0,7 s) and rests an hour in the shelf (SR-37), while the search costs 5,3 s
         // for ONE film. A hit in the list is a full answer — the list carries name AND year, so the
         // same strict comparison decides. A MISS proves nothing: the list is a browse index, films
         // without subtitles are not in it, so it never means "does not exist" — that is why the search
@@ -474,7 +474,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M507: the spellings that are queried for a title — in the order of their
+    /// TM-14: the spellings that are queried for a title — in the order of their
     /// Versuchs.
     /// <para>
     /// <c>The Matrix</c> → <c>The Matrix</c>, <c>Matrix</c> (without the leading article, because the
@@ -519,7 +519,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M1150: the film in the site's own letter list — the cheap first look before the search.
+    /// SR-37: the film in the site's own letter list — the cheap first look before the search.
     /// </summary>
     /// <param name="title">The title as it is written.</param>
     /// <param name="year">The year, or null/0 when it is unknown.</param>
@@ -563,7 +563,7 @@ public sealed class MovieSubtitlesClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page as parsed. A film without subtitles answers HTTP 200 with an empty entry list.</returns>
     /// <summary>
-    /// F-M1112 (operator finding 19.12.2026: "The pre-check queries the wrong address"): asks, BEFORE
+    /// TM-17 (operator finding 19.12.2026: "The pre-check queries the wrong address"): asks, BEFORE
     /// uploading, whether the upload form really exists for this <c>tvid</c>.
     /// <para>
     /// The early version of this question went to <c>add.php?let=&lt;number&gt;</c> — but <c>let</c> is the
@@ -611,8 +611,8 @@ public sealed class MovieSubtitlesClient
         string schluessel = movieId.ToString(CultureInfo.InvariantCulture);
         _ = schluessel;
 
-        // F-M1162: the page itself is served by the one shelf inside GetTextAsync — the private film
-        // scope of F-M1157 is gone, so a second caller of the same URL cannot fetch it twice.
+        // SR-34: the page itself is served by the one shelf inside GetTextAsync — the private film
+        // scope of SR-34 is gone, so a second caller of the same URL cannot fetch it twice.
         var html = await GetTextAsync(
             string.Format(CultureInfo.InvariantCulture, "{0}/movie-{1}.html", BaseUrl, movieId),
             null, cancellationToken).ConfigureAwait(false);
@@ -621,7 +621,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: one entry's own page — rip, release, file name(s), size, parts.
+    /// TM-14: one entry's own page — rip, release, file name(s), size, parts.
     /// </summary>
     /// <param name="subtitleId">The entry id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -642,7 +642,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: parses a film list. Three shapes land here because the site lists films in three views
+    /// TM-14: parses a film list. Three shapes land here because the site lists films in three views
     /// that share the ids but not the markup: the download list (<c>movies-&lt;L&gt;.html</c>), the search
     /// result list, and the upload list (<c>add.php?let=…</c>/<c>add.php?filter=…</c>).
     /// </summary>
@@ -740,7 +740,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: all films of a list whose title matches the one searched for — according to
+    /// TM-16: all films of a list whose title matches the one searched for — according to
     /// <see cref="TitleKey"/>, that is with the article order undone (<c>Sample Film, The</c> =
     /// <c>The Matrix</c>) and without a repeated year. The list is the shared basis of both
     /// decisions: <see cref="ResolveMovie"/> takes the unambiguous number from it, and the
@@ -765,7 +765,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the film for a title and a year — compared tightly, after the same normalisation
+    /// TM-14: the film for a title and a year — compared tightly, after the same normalisation
     /// that <see cref="TvSubtitlesClient.NormalizeShowName"/> applies for series (case does not
     /// matter, <c>&amp;</c>/<c>and</c>/<c>und</c> as the same word, whitespace to one space), plus
     /// the site's article inversion (<c>Sample Film, The</c> = <c>The Sample Film</c>) and the year.
@@ -801,7 +801,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: the decision BEFORE creating — from a hit list, without network, without store.
+    /// TM-16: the decision BEFORE creating — from a hit list, without network, without store.
     /// <para>
     /// THE THREE CASES, and only these:
     /// <list type="bullet">
@@ -833,7 +833,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: the one place where title hits become a decision — so that the
+    /// TM-16: the one place where title hits become a decision — so that the
     /// list version (<see cref="ResolveForAdd"/>) and the network version
     /// (<see cref="CheckForAddAsync"/>) cannot drift apart.
     /// </summary>
@@ -861,7 +861,7 @@ public sealed class MovieSubtitlesClient
 
         if (matches.Count > 0)
         {
-            // F-M1115: a namesake with ANOTHER year is not a duplicate — the site keeps such pairs
+            // SR-46: a namesake with ANOTHER year is not a duplicate — the site keeps such pairs
             // itself ("Thing, The" 1982 and 2011). Only "the very same year twice" is a reason not
             // to create; here the year found is only carried along for the log line.
             return new MovieSubtitlesAddCheck(
@@ -876,7 +876,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the comparison key of a film title — the inversion undone, a repeated year removed, and
+    /// TM-14: the comparison key of a film title — the inversion undone, a repeated year removed, and
     /// then exactly the three adjustments of <see cref="TvSubtitlesClient.NormalizeShowName"/>.
     /// </summary>
     /// <param name="title">The title as written.</param>
@@ -901,7 +901,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: parses a film page — the heading and every entry, with the language taken from the FLAG
+    /// TM-14: parses a film page — the heading and every entry, with the language taken from the FLAG
     /// IMAGE of its own block (the section heading and the word in the title are read as a cross-check,
     /// but the flag is what the entry carries).
     /// </summary>
@@ -990,7 +990,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: parses one entry's own page (<c>subtitle-&lt;id&gt;.html</c>).
+    /// TM-14: parses one entry's own page (<c>subtitle-&lt;id&gt;.html</c>).
     /// </summary>
     /// <param name="html">The page source.</param>
     /// <returns>The page, or null when the page is the signature of an UNKNOWN id: HTTP 200 with an
@@ -1088,7 +1088,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the target of the download redirect — a RELATIVE <c>Location</c>, e.g.
+    /// TM-14: the target of the download redirect — a RELATIVE <c>Location</c>, e.g.
     /// <c>files/Sample_Film_JJJJ.WEB-DL.GRP.en.zip</c>, or with brackets because the name existed already:
     /// <c>files/Sample_Film_JJJJ.ru(2).zip</c>. The brackets are part of the name and stay.
     /// </summary>
@@ -1125,7 +1125,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: makes an absolute address out of the redirect target. Brackets, commas and apostrophes
+    /// TM-14: makes an absolute address out of the redirect target. Brackets, commas and apostrophes
     /// stay literal (they are legal in a path and the site names its files that way); only what really
     /// has to be encoded is encoded — a space becomes <c>%20</c>, a non-ASCII byte its UTF-8 escape.
     /// </summary>
@@ -1145,7 +1145,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: is this payload a ZIP? The local header <c>PK\u0003\u0004</c> decides — not a content
+    /// TM-14: is this payload a ZIP? The local header <c>PK\u0003\u0004</c> decides — not a content
     /// type, which the site does not always set.
     /// </summary>
     /// <param name="payload">The bytes that came back.</param>
@@ -1155,7 +1155,7 @@ public sealed class MovieSubtitlesClient
         && payload[2] == 0x03 && payload[3] == 0x04;
 
     /// <summary>
-    /// F-M506: fetches one subtitle — the redirect, the bytes, the right file out of the ZIP.
+    /// TM-14: fetches one subtitle — the redirect, the bytes, the right file out of the ZIP.
     /// <para>
     /// The site answers <c>download-&lt;id&gt;.html</c> with a 302 to a RELATIVE <c>files/…</c>. The
     /// redirect is followed here (a handler may also follow it itself — then the final URI names the
@@ -1212,7 +1212,7 @@ public sealed class MovieSubtitlesClient
         else
         {
             response.EnsureSuccessStatusCode();
-            // F-M968: read only up to the limit.
+            // QA-06: read only up to the limit.
             payload = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
                       ?? throw new InvalidOperationException(
                           "the subtitle file exceeds " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
@@ -1257,15 +1257,15 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: the tag this client writes into the comment — the plugin name and the version that is
+    /// TM-14: the tag this client writes into the comment — the plugin name and the version that is
     /// actually running, read from the assembly so a build cannot carry a stale number.
     /// </summary>
     public static string ClientTag { get; } =
         "Sub Scribe " + (typeof(MovieSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0");
 
     /// <summary>
-    /// F-M506: the comment field of an upload — the TMDb and IMDb ids plus this client's tag, the same
-    /// shape the tvsubtitles upload uses (F-M481). The site has no field for either id.
+    /// TM-14: the comment field of an upload — the TMDb and IMDb ids plus this client's tag, the same
+    /// shape the tvsubtitles upload uses (TM-10). The site has no field for either id.
     /// </summary>
     /// <param name="tmdbId">The TMDb id, when known.</param>
     /// <param name="imdbId">The IMDb id, when known.</param>
@@ -1274,20 +1274,20 @@ public sealed class MovieSubtitlesClient
     /// <returns>The comment line, e.g. <c>TMDB 872585 / IMDb tt15398776 / Sub Scribe 12.1.12.394</c>.</returns>
     public static string Comment(long? tmdbId, string? imdbId, string? extra = null, string? release = null)
     {
-        // F-M574: there is ONE comment builder (Api.Endpoints.UploadComment). This version remains for
+        // UP-35: there is ONE comment builder (Api.Endpoints.UploadComment). This version remains for
         // callers without a title and delivers the same spelling: identifiers, then the suffix, no client tag.
         return Api.Endpoints.UploadComment.Movie(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0, release);
     }
 
     /// <summary>
-    /// F-M506: builds the upload form's parts and validates them against what the page accepts. Nothing
+    /// TM-14: builds the upload form's parts and validates them against what the page accepts. Nothing
     /// is sent here, and no name is invented: what the form does not offer is refused with one line.
     /// </summary>
     /// <param name="movieId">The film id (the form's <c>tvid</c>) — 0 is refused, see remarks.</param>
     /// <param name="language">A code from <see cref="Languages"/>, an ISO code, or an ISO code with region.</param>
     /// <param name="releaseName">The release name of the media file — the RELEASE GROUP is taken from it
-    /// through <see cref="SeasonPack.ReleaseGroup"/> and goes into the <c>release</c> field (F-M505); the
+    /// through <see cref="SeasonPack.ReleaseGroup"/> and goes into the <c>release</c> field (TM-15); the
     /// file name itself is NOT sent. A name that states no group sends an empty field.</param>
     /// <param name="fileName">The file name of the upload part; must end in .srt or .zip.</param>
     /// <param name="data">The bytes of the subtitle.</param>
@@ -1407,7 +1407,7 @@ public sealed class MovieSubtitlesClient
             parts.Add(MovieSubtitlesUploadPart.File("UFile3", extras[1].FileName.Trim(), extras[1].Data));
         }
 
-        // F-M574: identifiers, film title, year — for a film the episode line drops away.
+        // UP-35: identifiers, film title, year — for a film the episode line drops away.
         parts.Add(MovieSubtitlesUploadPart.Field("comments", Api.Endpoints.UploadComment.Movie(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), movieTitle, year, releaseName)));
         parts.Add(MovieSubtitlesUploadPart.Field("go", "1"));
@@ -1416,7 +1416,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: builds the multipart body of an upload and hands back the boundary with it. Exposed so a
+    /// TM-14: builds the multipart body of an upload and hands back the boundary with it. Exposed so a
     /// suite can assert the exact bytes without a network call.
     /// </summary>
     /// <param name="upload">The payload from <see cref="BuildUpload"/>.</param>
@@ -1454,7 +1454,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: sends the upload to <c>add.php</c>. Without <paramref name="dryRun"/> false nothing
+    /// TM-14: sends the upload to <c>add.php</c>. Without <paramref name="dryRun"/> false nothing
     /// leaves the process — the body is built either way, so a dry run measures exactly what a real one
     /// would send. The dry-run flag comes from the caller and is never read from the configuration here.
     /// </summary>
@@ -1489,7 +1489,7 @@ public sealed class MovieSubtitlesClient
             true, LastStatus, plain.Trim(), body.Length, boundary);
     }
 
-    // ---- F-M513: create a FILM ---------------------------------------------------------------
+    // ---- TM-16: create a FILM ---------------------------------------------------------------
     //
     // User order 16.11.2026 ("Then test creating one once"): a film that the site does NOT
     // carry should be created on upload and the subtitle uploaded along with it.
@@ -1502,19 +1502,19 @@ public sealed class MovieSubtitlesClient
     // the result is "created, id not readable" — with the text of the response beside it.
 
     /// <summary>
-    /// F-M513: the oldest year that is plausible as a film year — 1888 (the first film).
+    /// TM-16: the oldest year that is plausible as a film year — 1888 (the first film).
     /// </summary>
     public const int MinAddMovieYear = 1888;
 
     /// <summary>
-    /// F-M513: the most recent year the form accepts — the current year plus three. Films are
+    /// TM-16: the most recent year the form accepts — the current year plus three. Films are
     /// announced before they run; "+3" covers that lead time and still keeps the check
     /// a number instead of an open door. The form itself only says <c>maxlength=4</c>.
     /// </summary>
     public static int MaxAddMovieYear => DateTime.UtcNow.Year + 3;
 
     /// <summary>
-    /// F-M513: builds the create form (<c>add-movie.php</c>) — the fields in the site's order:
+    /// TM-16: builds the create form (<c>add-movie.php</c>) — the fields in the site's order:
     /// <c>name</c>, <c>year</c>, <c>go</c>. Nothing is sent, no number invented.
     /// <para>
     /// WHAT IS CHECKED BEFORE SENDING: an empty name and a year outside
@@ -1557,7 +1557,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: the multipart body of the create form, with its boundary. Extracted so that a
+    /// TM-16: the multipart body of the create form, with its boundary. Extracted so that a
     /// suite can check the bytes without network — and so that dry run and the real case build the same
     /// body (it is built ONCE, before the dry-run branch).
     /// </summary>
@@ -1581,7 +1581,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M515: the site's wording when it REALLY created a film. PROVEN LIVE on
+    /// TM-16: the site's wording when it REALLY created a film. PROVEN LIVE on
     /// 16.11.2026 (a real POST, multipart, <c>go=1</c>, <c>/add-movie.php</c>): HTTP 200,
     /// 8467 bytes, in the body
     /// <c>&lt;div class="subtitle2"&gt;&lt;b&gt;Movie has been added. Thank you.&lt;/b&gt;&lt;/div&gt;</c> —
@@ -1590,7 +1590,7 @@ public sealed class MovieSubtitlesClient
     public const string AddMovieCreatedMarker = "Movie has been added";
 
     /// <summary>
-    /// F-M515: the wording with which the site rejects a SECOND creation of the same title. PROVEN
+    /// TM-16: the wording with which the site rejects a SECOND creation of the same title. PROVEN
     /// LIVE on 16.11.2026 (second POST of the same name): HTTP 200, 8459 bytes,
     /// <c>&lt;div class="subtitle2"&gt;&lt;b&gt;This Movie already exist&lt;/b&gt;&lt;/div&gt;</c>. The site
     /// writes "exist", not "exists" — the marker is theirs.
@@ -1604,7 +1604,7 @@ public sealed class MovieSubtitlesClient
     public const string AddMovieExistsMarker = "This Movie already exist";
 
     /// <summary>
-    /// F-M515: what the response to <c>POST /add-movie.php</c> STATES — and only what the two
+    /// TM-16: what the response to <c>POST /add-movie.php</c> STATES — and only what the two
     /// proven markers state.
     /// <para>
     /// <see cref="MovieSubtitlesAddOutcome.Created"/> only with the marker "Movie has been added";
@@ -1633,7 +1633,7 @@ public sealed class MovieSubtitlesClient
         return MovieSubtitlesAddOutcome.Rejected;
     }
 
-    /// <summary>F-M515: the beginning of the response text, so that a rejection carries its reason.</summary>
+    /// <summary>TM-16: the beginning of the response text, so that a rejection carries its reason.</summary>
     private static string Excerpt(string? text)
     {
         var clean = (text ?? string.Empty).Trim();
@@ -1641,7 +1641,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M1114: the report form of the site — <c>POST report_bad.php</c> with <c>sid</c>, <c>go=1</c>
+    /// SR-32: the report form of the site — <c>POST report_bad.php</c> with <c>sid</c>, <c>go=1</c>
     /// and the text. Measured on 19.12.2026: the page <c>subtitle-&lt;id&gt;.html</c> carries a
     /// "Report bad" link to <c>report_bad.php?sid=&lt;id&gt;</c>, the form posts multipart to the same
     /// address, no login and no captcha. The site confirms with a sentence containing "thank"; every
@@ -1693,14 +1693,14 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513/F-M515: creates a film (<c>POST /add-movie.php</c>), reads the response by its
+    /// TM-16/TM-16: creates a film (<c>POST /add-movie.php</c>), reads the response by its
     /// proven markers and then looks up which number it got.
     /// <para>
     /// THIS METHOD DOES NOT CHECK WHETHER THE FILM ALREADY EXISTS — <see cref="CheckForAddAsync"/> does
     /// that, and the caller asks it beforehand. This method creates what it is given.
     /// </para>
     /// <para>
-    /// THE RESPONSE IS READ, NOT INTERPRETED (F-M515, proven live): "Movie has been added" means
+    /// THE RESPONSE IS READ, NOT INTERPRETED (TM-16, proven live): "Movie has been added" means
     /// created, "This Movie already exist" means refused. In BOTH cases exactly ONE follow-up search runs —
     /// the same tight search as before (title and year, all spellings) —, and the number comes from
     /// its hit list, never from the response (which names none). A second POST never happens: "already
@@ -1795,7 +1795,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M515: the follow-up search after creating — once, for both proven responses. A failed
+    /// TM-16: the follow-up search after creating — once, for both proven responses. A failed
     /// search is no number: it yields <see cref="MovieSubtitlesAddStatus.Unclear"/>.
     /// </summary>
     private async Task<MovieSubtitlesAddCheck> TryCheckForAddAsync(
@@ -1816,7 +1816,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: the one search BEFORE creating — and at the same time the resolution. It queries the
+    /// TM-16: the one search BEFORE creating — and at the same time the resolution. It queries the
     /// spellings from <see cref="SearchTerms"/> one after the other (the title, the title without a leading
     /// article, the inverted form <c>Sample Film, The</c>), collects the title hits and decides
     /// by <see cref="ResolveForAdd"/>.
@@ -1992,7 +1992,7 @@ public sealed class MovieSubtitlesClient
     private async Task<string> GetTextAsync(
         string url, string? referer, CancellationToken cancellationToken, bool tolerateErrorStatus = false)
     {
-        // F-M1162: every page of this client goes through the one shelf — the subtitle page (F-M506)
+        // SR-34: every page of this client goes through the one shelf — the subtitle page (TM-14)
         // and the upload check were the two paths that asked the site on every call.
         HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
             "mst",
@@ -2006,7 +2006,7 @@ public sealed class MovieSubtitlesClient
                     return new HtmlShelf.Fetch(stand, null);
                 }
 
-                // F-M968: a page is read only up to 8 MB.
+                // QA-06: a page is read only up to 8 MB.
                 byte[]? bytes = await BodyLimit.ReadAsync(antwort, BodyLimit.Text, token).ConfigureAwait(false);
                 return new HtmlShelf.Fetch(stand, bytes is null ? null : Encoding.UTF8.GetString(bytes));
             },
@@ -2049,7 +2049,7 @@ public sealed class MovieSubtitlesClient
 }
 
 /// <summary>
-/// F-M506: one language of the site's own table — the select value, the display name as the form spells
+/// TM-14: one language of the site's own table — the select value, the display name as the form spells
 /// it, and the code the site writes into the download name.
 /// </summary>
 /// <param name="Code">The value of <c>&lt;option value="…"&gt;</c>, which is also what the upload sends.</param>
@@ -2059,7 +2059,7 @@ public sealed class MovieSubtitlesClient
 public sealed record MovieSubtitlesLanguage(string Code, string Name, string FileCode);
 
 /// <summary>
-/// F-M506: one film of a list — the id is the <c>tvid</c> of the upload form, one number, global.
+/// TM-14: one film of a list — the id is the <c>tvid</c> of the upload form, one number, global.
 /// </summary>
 /// <param name="Id">The film id.</param>
 /// <param name="Name">The name as the site writes it, with the article behind a comma when it has one.</param>
@@ -2068,7 +2068,7 @@ public sealed record MovieSubtitlesLanguage(string Code, string Name, string Fil
 public sealed record MovieSubtitlesMovie(int Id, string Name, int Year, IReadOnlyList<string> Languages);
 
 /// <summary>
-/// F-M506: one entry of a film page.
+/// TM-14: one entry of a film page.
 /// </summary>
 /// <param name="SubtitleId">The id used by <c>subtitle-&lt;id&gt;.html</c> and <c>download-&lt;id&gt;.html</c>.</param>
 /// <param name="Language">The site's code, taken from the flag image of the entry's own block.</param>
@@ -2085,7 +2085,7 @@ public sealed record MovieSubtitlesEntry(
     string Title, string Uploaded, int Downloads);
 
 /// <summary>
-/// F-M506: a parsed film page — heading and entries, plus the language sections the page groups them by.
+/// TM-14: a parsed film page — heading and entries, plus the language sections the page groups them by.
 /// </summary>
 /// <param name="Name">The film's name from the heading, without the year.</param>
 /// <param name="Year">The year from the heading; 0 when the heading states none.</param>
@@ -2097,7 +2097,7 @@ public sealed record MovieSubtitlesMoviePage(
     string Name, int Year, int Downloads, IReadOnlyList<string> Sections, IReadOnlyList<MovieSubtitlesEntry> Entries);
 
 /// <summary>
-/// F-M506: one entry's own page.
+/// TM-14: one entry's own page.
 /// </summary>
 /// <param name="MovieId">The film id from the <c>Back to …</c> link; 0 for the garbage signature.</param>
 /// <param name="MovieName">The film's name from the heading.</param>
@@ -2121,7 +2121,7 @@ public sealed record MovieSubtitlesSubtitlePage(
 }
 
 /// <summary>
-/// F-M506: what a download produced — and WHICH file, because the case matters.
+/// TM-14: what a download produced — and WHICH file, because the case matters.
 /// </summary>
 /// <param name="Name">The name of the returned member (or of the bare <c>.srt</c>).</param>
 /// <param name="Data">The bytes, untouched.</param>
@@ -2136,14 +2136,14 @@ public sealed record MovieSubtitlesDownload(
 }
 
 /// <summary>
-/// F-M506: one file of an upload — used for <c>UFile2</c>/<c>UFile3</c>.
+/// TM-14: one file of an upload — used for <c>UFile2</c>/<c>UFile3</c>.
 /// </summary>
 /// <param name="FileName">The name in the multipart part.</param>
 /// <param name="Data">The bytes.</param>
 public sealed record MovieSubtitlesUploadFile(string FileName, byte[] Data);
 
 /// <summary>
-/// F-M506: one part of the upload form — a text field, or a file field with its bytes.
+/// TM-14: one part of the upload form — a text field, or a file field with its bytes.
 /// </summary>
 /// <param name="Name">The form field's name, verbatim.</param>
 /// <param name="Value">The value of a text field; empty for a file part.</param>
@@ -2167,7 +2167,7 @@ public sealed record MovieSubtitlesUploadPart(string Name, string Value, string?
 }
 
 /// <summary>
-/// F-M506: a finished upload payload — the form's parts in the form's order, plus the two derived names.
+/// TM-14: a finished upload payload — the form's parts in the form's order, plus the two derived names.
 /// </summary>
 /// <param name="Parts">The parts in the order the page sends them.</param>
 /// <param name="LanguageName">The language as the page spells it.</param>
@@ -2188,7 +2188,7 @@ public sealed record MovieSubtitlesUpload(
 }
 
 /// <summary>
-/// F-M506: what an upload did — or what it would have sent, in a dry run.
+/// TM-14: what an upload did — or what it would have sent, in a dry run.
 /// </summary>
 /// <param name="Sent">False in a dry run; nothing left the process.</param>
 /// <param name="Status">The HTTP status, null in a dry run.</param>
@@ -2199,7 +2199,7 @@ public sealed record MovieSubtitlesUploadResult(
     bool Sent, int? Status, string? Response, int BodyBytes, string Boundary);
 
 /// <summary>
-/// F-M513: the payload of the create form (<c>add-movie.php</c>) — <c>name</c>, <c>year</c>,
+/// TM-16: the payload of the create form (<c>add-movie.php</c>) — <c>name</c>, <c>year</c>,
 /// <c>go</c>, in the site's order.
 /// </summary>
 /// <param name="Name">The title as it is sent (trimmed).</param>
@@ -2216,7 +2216,7 @@ public sealed record MovieSubtitlesAddMovie(
 }
 
 /// <summary>
-/// F-M513/F-M515: the outcomes of a create attempt.
+/// TM-16/TM-16: the outcomes of a create attempt.
 /// </summary>
 public static class MovieSubtitlesAddOutcome
 {
@@ -2230,19 +2230,19 @@ public static class MovieSubtitlesAddOutcome
     public const string CreatedIdUnknown = "created-id-unknown";
 
     /// <summary>
-    /// F-M515: the site said "This Movie already exist" — it created NOTHING, and the follow-up search
+    /// TM-16: the site said "This Movie already exist" — it created NOTHING, and the follow-up search
     /// nevertheless named a number (the film is therefore findable). No second create attempt.
     /// </summary>
     public const string Exists = "exists";
 
     /// <summary>
-    /// F-M515: the site said "This Movie already exist", but the follow-up search named no number. Measured
+    /// TM-16: the site said "This Movie already exist", but the follow-up search named no number. Measured
     /// live: exactly that happens with a film just created that the site does not (yet) carry anywhere.
     /// </summary>
     public const string ExistsUnknownId = "exists-id-not-readable";
 
     /// <summary>
-    /// F-M515: HTTP 2xx, but NO proven marker — the site did not create (measured live: the
+    /// TM-16: HTTP 2xx, but NO proven marker — the site did not create (measured live: the
     /// unchanged form, 8399 bytes, without a message). <c>Ok = false</c>, the text excerpt is the reason.
     /// </summary>
     public const string Rejected = "rejected";
@@ -2252,7 +2252,7 @@ public static class MovieSubtitlesAddOutcome
 }
 
 /// <summary>
-/// F-M513: what a create attempt yielded — including the question whether the number was readable.
+/// TM-16: what a create attempt yielded — including the question whether the number was readable.
 /// </summary>
 /// <param name="Ok">True only on HTTP 2xx. A 2xx does NOT say that the id is known — that is said by
 /// <paramref name="Outcome"/>.</param>
@@ -2268,7 +2268,7 @@ public sealed record MovieSubtitlesAddMovieResult(
     string Outcome, int? MovieId);
 
 /// <summary>
-/// F-M513: the three outcomes of the question "may I create the film?" — plus the case that the question
+/// TM-16: the three outcomes of the question "may I create the film?" — plus the case that the question
 /// could not be answered. The caller decides from that whether it sends.
 /// </summary>
 public static class MovieSubtitlesAddStatus
@@ -2287,7 +2287,7 @@ public static class MovieSubtitlesAddStatus
 }
 
 /// <summary>
-/// F-M513: the decision before creating — it belongs in the result, not only in the log.
+/// TM-16: the decision before creating — it belongs in the result, not only in the log.
 /// </summary>
 /// <param name="Status">One of the values from <see cref="MovieSubtitlesAddStatus"/>.</param>
 /// <param name="MovieId">The number to take — only with <see cref="MovieSubtitlesAddStatus.Take"/>.</param>

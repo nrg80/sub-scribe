@@ -21,9 +21,9 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// Central OSHash cache backed by the plugin's data store (F-M88c, F-M119).
+/// Central OSHash cache backed by the plugin's data store (UP-04, ST-05).
 /// </summary>
-/// F-M61b: keyed by file path; a lookup validates size AND mtime and treats a mismatch as a miss,
+/// ST-12: keyed by file path; a lookup validates size AND mtime and treats a mismatch as a miss,
 /// so a replaced file is re-hashed automatically.
 public sealed class OshashCache
 {
@@ -46,13 +46,13 @@ public sealed class OshashCache
         _logger = logger;
     }
 
-    /// <summary>F-M411: paths whose cache hit has already been logged in this process.</summary>
+    /// <summary>UP-05: paths whose cache hit has already been logged in this process.</summary>
     private static readonly HashSet<string> LoggedHits = new(StringComparer.Ordinal);
 
     public string? Lookup(string mediaPath, long size, long mtimeUnix, TimeSpan revalidateEvery, out DateTime validatedUtc)
     {
         validatedUtc = DateTime.MinValue;
-        var e = _db.Oshashes.FindByIdDetached(mediaPath); // F-M1062: a reader, not a write path
+        var e = _db.Oshashes.FindByIdDetached(mediaPath); // ST-49: a reader, not a write path
         if (e == null || e.Size != size || e.MtimeUnix != mtimeUnix)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash lookup miss {Path}", mediaPath);
@@ -66,13 +66,13 @@ public sealed class OshashCache
             return null;
         }
 
-        // F-M411 (operator order 02.11.2026): one line per file, not one per stream. A single
+        // UP-05 (operator order 02.11.2026): one line per file, not one per stream. A single
         // episode was logged 215 times in one cycle — the run looked like it was doing nothing but
         // looking things up.
         bool firstHit;
         lock (LoggedHits)
         {
-            // F-M967: the set grew with every file in the process; beyond 20,000 it starts over.
+            // QA-05: the set grew with every file in the process; beyond 20,000 it starts over.
             if (LoggedHits.Count >= 20000)
             {
                 LoggedHits.Clear();
@@ -91,7 +91,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<(string Path, long Size, long MtimeUnix, long ValidatedUnix)> Snapshot()
     {
-        // F-M1059: one answer, not 1,695 objects in the context.
+        // ST-48: one answer, not 1,695 objects in the context.
         return _db.Oshashes
             .Project(e => new { e.Id, e.Size, e.MtimeUnix, e.Updated })
             .Select(e => (e.Id, e.Size, e.MtimeUnix, (long)(e.Updated - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds))
@@ -110,7 +110,7 @@ public sealed class OshashCache
         };
         _db.Oshashes.Upsert(zeile);
 
-        // F-M1071: the seeder writes one hash row PER FILE and does not need it afterwards.
+        // ST-47: the seeder writes one hash row PER FILE and does not need it afterwards.
         // Without this hook every hash row sat in the context after a scan.
         _db.Oshashes.ForgetAfterSave(zeile);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash store {Path} {Hash}", mediaPath, hash);
@@ -130,7 +130,7 @@ public sealed class OshashCache
     {
         if (libraryRoots == null || libraryRoots.Count == 0)
         {
-            // F-M1037: until now the cleanup only reported through its return value what it had done — and the
+            // LG-09: until now the cleanup only reported through its return value what it had done — and the
             // caller writes that number into a line that is easily overlooked. Now the debug log says
             // why NOTHING happened: without a root there would be nothing to check, and a silent null
             // looks like an empty cache (operator 14.12.2026: "Why is the oshash cache empty?").
@@ -158,7 +158,7 @@ public sealed class OshashCache
             }
         }
 
-        // F-M1060: first the identifiers as an answer, then the check on disk.
+        // ST-48: first the identifiers as an answer, then the check on disk.
         var dead = _db.Oshashes.Project(e => e.Id)
             .Where(id => !File.Exists(id))
             .ToList();
@@ -168,7 +168,7 @@ public sealed class OshashCache
             _db.Oshashes.Delete(p);
         }
 
-        // F-M1037: a number from which the inventory can be read — before this, nothing said how many
+        // LG-09: a number from which the inventory can be read — before this, nothing said how many
         // records the cache holds, so "the cache is empty" could not be refuted.
         LogUtil.Detail(
             _logger,
@@ -209,7 +209,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<string> GetAllPaths()
     {
-        return _db.Oshashes.Project(e => e.Id).ToList(); // F-M1059: only the identifiers
+        return _db.Oshashes.Project(e => e.Id).ToList(); // ST-48: only the identifiers
     }
 
     public void Flush()

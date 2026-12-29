@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M372: how many episodes a season HAS — asked at IMDb, TMDB as the fallback.
+/// ST-22: how many episodes a season HAS — asked at IMDb, TMDB as the fallback.
 /// <para>
 /// A season pack claims to SubDL that the season is complete (<c>is_full_season=true</c>).
 /// That claim is about the season that AIRED, not about the folder on disk: eight of ten
@@ -34,7 +34,7 @@ public static class SeasonEpisodeIndex
     /// <summary>One answer per (imdb id, season) per plugin lifetime — a season never changes.</summary>
     private static readonly Dictionary<(string ImdbId, int Season), IReadOnlyList<int>> Cache = new();
 
-    /// <summary>F-M967: cap for the season answers; beyond it the in-process cache starts over.</summary>
+    /// <summary>QA-05: cap for the season answers; beyond it the in-process cache starts over.</summary>
     private const int CacheCeiling = 5000;
 
     /// <summary>
@@ -65,7 +65,7 @@ public static class SeasonEpisodeIndex
             }
         }
 
-        // F-M407 (operator order 02.11.2026): TMDb answers FIRST. IMDb's public GraphQL endpoint
+        // UP-23 (operator order 02.11.2026): TMDb answers FIRST. IMDb's public GraphQL endpoint
         // ignores `filter:{includeSeasons:["1"]}` — asked for season 1 of tt33270224 it answered
         // `total: 20` with episode numbers 1..20, the whole series, where the season has 7 and 4 of
         // them have aired. That number decided completeness: the season could never be complete and
@@ -93,7 +93,7 @@ public static class SeasonEpisodeIndex
     }
 
     /// <summary>
-    /// F-M1087: ONE client for the season index. Previously every question built its own HttpClient
+    /// UP-46: ONE client for the season index. Previously every question built its own HttpClient
     /// plus a handler chain — one per series and season. The handler carries the connection pool, so
     /// every call cost a pool, a handler and a buffer, and the connections were never reused.
     /// </summary>
@@ -120,7 +120,7 @@ public static class SeasonEpisodeIndex
 
         try
         {
-            var http = IndexHttp.Value; // F-M1087
+            var http = IndexHttp.Value; // UP-46
             var body = JsonSerializer.Serialize(new
             {
                 query = Query,
@@ -190,14 +190,14 @@ public static class SeasonEpisodeIndex
 
         try
         {
-            // F-M779: the season index built an HttpClient of its OWN and thereby walked past the
+            // TM-21: the season index built an HttpClient of its OWN and thereby walked past the
             // shelf — the same season was fetched twice, once from the shelf and once past
-            // the shelf. Now the chain hangs on the same handler (F-M555): the key is the address without
+            // the shelf. Now the chain hangs on the same handler (QA-09): the key is the address without
             // api_key, and only a status 200 is stored.
-            // F-M547/F-M783: the shelf sits OUTSIDE, the pacing INSIDE. A hit is answered by the
+            // QA-11/TM-21: the shelf sits OUTSIDE, the pacing INSIDE. A hit is answered by the
             // shelf before the chain even reaches the pacer — so it costs no pause. Only
             // a real fetch goes through PacingHandler and retry, exactly as in the main client.
-            var http = IndexHttp.Value; // F-M1087
+            var http = IndexHttp.Value; // UP-46
             string url = $"{TmdbBase}/tv/{tmdbId}/season/{season}?api_key={Uri.EscapeDataString(tmdbApiKey)}";
             using var resp = await http.GetAsync(url, ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)

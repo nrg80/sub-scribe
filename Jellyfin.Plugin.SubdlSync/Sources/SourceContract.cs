@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M682: the boundary between plugin and source. Four requests, no fifth.
+/// ST-26: the boundary between plugin and source. Four requests, no fifth.
 /// <para>
 /// Only neutral data crosses this boundary: no <c>HttpClient</c>, no JSON, no
 /// address of a source, no foreign id form. Whoever knows a source stands BEHIND the boundary
@@ -47,7 +47,7 @@ public interface ISourceEngine
     SourceCapabilities Capabilities { get; }
 
     /// <summary>
-    /// F-M683: the settings THIS source declares — its own fields, in the order in which
+    /// ST-27: the settings THIS source declares — its own fields, in the order in which
     /// they are to appear.
     /// <para>
     /// That is the answer to "what does this source need, and what of it may be configured": the
@@ -58,14 +58,14 @@ public interface ISourceEngine
     /// </para>
     /// <para>
     /// Every field is stored in the source's own file
-    /// (<c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>, F-M683), read via
+    /// (<c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>, ST-27), read via
     /// <see cref="SourceSettings"/>; a secret is never handed out.
     /// </para>
     /// </summary>
     IReadOnlyList<SourceField> Fields { get; }
 
     /// <summary>
-    /// F-M682, request 1: searches subtitles for a title. Within ONE request the engine may make
+    /// ST-26, request 1: searches subtitles for a title. Within ONE request the engine may make
     /// any number of fetches (find the series, the season, the episode page, the entries) — the limit
     /// counts requests, not queries.
     /// </summary>
@@ -75,7 +75,7 @@ public interface ISourceEngine
     Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct);
 
     /// <summary>
-    /// F-M682, request 2: fetches the bytes behind a handle.
+    /// ST-26, request 2: fetches the bytes behind a handle.
     /// </summary>
     /// <param name="request">Handle, for containers the episode and the member name.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -83,7 +83,7 @@ public interface ISourceEngine
     Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct);
 
     /// <summary>
-    /// F-M682, request 3: submits subtitles — single or as a container.
+    /// ST-26, request 3: submits subtitles — single or as a container.
     /// </summary>
     /// <param name="request">Bytes, language, variant, release name, target, comment, scope.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -91,7 +91,7 @@ public interface ISourceEngine
     Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct);
 
     /// <summary>
-    /// F-M682, request 4: reports a defect on a foreign id.
+    /// ST-26, request 4: reports a defect on a foreign id.
     /// </summary>
     /// <param name="request">Foreign id, kind of the defect, text.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -100,7 +100,7 @@ public interface ISourceEngine
 }
 
 /// <summary>
-/// F-M682: what the plugin passes to the engine. The engine does NOT create an
+/// ST-26: what the plugin passes to the engine. The engine does NOT create an
 /// <see cref="System.Net.Http.HttpClient"/> of its own and no own cookie container: the client comes
 /// from outside, so that every query goes the same way as the rest of the run (exactly that is where
 /// the tvst season fetch failed: own client, own cookie container, the test suite ran on 0 fetches).
@@ -113,7 +113,7 @@ public interface ISourceEngine
 /// <param name="Tvst">The already built tvst client, when it exists.</param>
 /// <param name="Msub">The already built movie client, when it exists.</param>
 /// <param name="DataFolder">
-/// F-M683: the plugin's data folder — the sources' settings files live there
+/// ST-27: the plugin's data folder — the sources' settings files live there
 /// (<c>sources/&lt;key&gt;.json</c>). Null means "no folder known": then the defaults of the
 /// declaration apply and nothing is written.
 /// </param>
@@ -129,9 +129,9 @@ public sealed record SourceEngineContext(
     Action<string>? Trace = null);
 
 /// <summary>
-/// F-M735: the language report of a source. It answers three questions that used to run across the
+/// SR-15: the language report of a source. It answers three questions that used to run across the
 /// static tables of the HTTP clients: how do I spell an ISO code on THIS site, what does a
-/// code of THIS site mean in the store (F-M557), and does the site keep a closed list at all.
+/// code of THIS site mean in the store (UP-36), and does the site keep a closed list at all.
 /// <para>
 /// <see cref="Supported"/> is <c>null</c> when the source keeps no list (SubDL takes what comes) —
 /// that is something different from an empty list, which would mean "I can do nothing".
@@ -146,7 +146,7 @@ public sealed record SourceLanguageVoice(
     IReadOnlyList<string>? Supported);
 
 /// <summary>
-/// F-M682: what a source can do — asked, not read off the name.
+/// ST-26: what a source can do — asked, not read off the name.
 /// <para>
 /// The values describe the engine AS THE PLUGIN HAS WIRED IT FOR THIS RUN: the
 /// capabilities of the source and the operator's switch are already accounted for in them
@@ -163,15 +163,15 @@ public sealed record SourceCapabilities
     public string DisplayName { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets F-M731: the short name a source carries in a row ("subdl", "tvst"). Empty means:
+    /// Gets SR-01: the short name a source carries in a row ("subdl", "tvst"). Empty means:
     /// take <see cref="Key"/>. Until now the coordinator had a special case for EXACTLY one
     /// source (`source == "tvsubtitles" ? "tvst" : source`, twice) — a switch that would have forced
     /// every fourth source to touch the coordinator. Now the source says it itself.
     /// </summary>
     public string ShortName { get; init; } = string.Empty;
 
-    // F-M746 (operator request 25.11.2026: "We can introduce abbreviations for the tabs SubDL, tvst, mst"):
-    // The tab label is NOT the short name of the row. F-M731 records that the row carries the source's
+    // CF-14 (operator request 25.11.2026: "We can introduce abbreviations for the tabs SubDL, tvst, mst"):
+    // The tab label is NOT the short name of the row. SR-01 records that the row carries the source's
     // short name per pair and all other rows stay unchanged; an abbreviation for the tab must therefore
     // not drag the rows along. Hence a carrier of its own: empty means "take the short name".
     public string TabName { get; init; } = string.Empty;
@@ -181,11 +181,11 @@ public sealed record SourceCapabilities
     /// </summary>
     public string Short => string.IsNullOrEmpty(ShortName) ? Key : ShortName;
 
-    /// <summary>The label of the tab (F-M746); empty means: the short name of the row.</summary>
+    /// <summary>The label of the tab (CF-14); empty means: the short name of the row.</summary>
     public string Tab => string.IsNullOrEmpty(TabName) ? Short : TabName;
 
     /// <summary>
-    /// Gets F-M768: the SEAT of this source in the question order. Sources with the same seat compete
+    /// Gets SR-05: the SEAT of this source in the question order. Sources with the same seat compete
     /// for THE SAME place — tvsubtitles.net and moviesubtitles.org are two addresses of ONE seat
     /// (<c>tvst</c>), and the media kind decides which of the two takes it. Empty means:
     /// the seat is the key itself (one source, one place).
@@ -200,7 +200,7 @@ public sealed record SourceCapabilities
     public string Seat => string.IsNullOrEmpty(Family) ? Key : Family;
 
     /// <summary>
-    /// Gets F-M769: does this source run the MAIN SEARCH of the run — the query with id check, backfill,
+    /// Gets CF-23: does this source run the MAIN SEARCH of the run — the query with id check, backfill,
     /// HI pool and quota paths that does not go through an endpoint? Exactly one source does.
     /// <para>
     /// The question stood in the run as <c>quelle == SourceOrder.MainSearch</c> in four places until
@@ -208,7 +208,7 @@ public sealed record SourceCapabilities
     /// </para>
     /// </summary>
     /// <summary>
-    /// Gets F-M996: does the search of this source deliver BOTH sides of the HI split in one answer,
+    /// Gets : does the search of this source deliver BOTH sides of the HI split in one answer,
     /// without the fetch naming the property? OpenSubtitles marks every hit (`hearing_impaired` in the
     /// attribute) but does not query it — there one answer for both sides is the same answer, and the
     /// store may keep one row for both. SubDL, subsource and tvsubtitles separate already in the
@@ -217,7 +217,7 @@ public sealed record SourceCapabilities
     public bool SearchSweepsBothHiSides { get; init; }
 
     /// <summary>
-    /// Gets F-M997: does the source take the SEASON alone — i.e. a question without the episode, whose
+    /// Gets : does the source take the SEASON alone — i.e. a question without the episode, whose
     /// answer then holds for all episodes of that season? subdl (season_number), subsource.net (the
     /// season page carries one number per season) and subf2m.co (-season-N) can do that; tvsubtitles
     /// needs the episode in the fetch and therefore leaves it out.
@@ -231,54 +231,54 @@ public sealed record SourceCapabilities
     public bool IsMainSearch { get; init; }
 
     /// <summary>
-    /// Gets F-M769: does the search of this source need a MOVIE RECORD (title, year) beforehand and the
+    /// Gets CF-23: does the search of this source need a MOVIE RECORD (title, year) beforehand and the
     /// number under which the site carries the movie? moviesubtitles.org searches that way; the other
     /// sources get by with id or name. The question replaces the name comparison in the run.
     /// </summary>
     public bool NeedsFilmRecord { get; init; }
 
     /// <summary>
-    /// Gets F-M769: does the source send along the content hash of the VIDEO FILE and
+    /// Gets CF-23: does the source send along the content hash of the VIDEO FILE and
     /// its size on a submission (opensubtitles.com associates a submission with a file via both)? The
     /// other sources need neither.
     /// </summary>
     public bool SendsMediaHash { get; init; }
 
     /// <summary>
-    /// Gets F-M769: is this source kept in the endpoint catalog via the GENERAL engine endpoint
+    /// Gets CF-23: is this source kept in the endpoint catalog via the GENERAL engine endpoint
     /// (a thin adapter onto its four requests), instead of via a legacy client of this build? The run
     /// therefore builds the catalog from the capabilities, not from four fixed constructor calls.
     /// </summary>
     public bool UsesEngineEndpoint { get; init; }
 
     /// <summary>
-    /// Gets F-M769: the DOWNLOAD switch of THIS run (<c>downloadEnabled</c> of its own file, with
+    /// Gets CF-23: the DOWNLOAD switch of THIS run (<c>downloadEnabled</c> of its own file, with
     /// the legacy value as fallback). The registry accounts for it when building; an engine on its own
     /// says "not set" with <c>true</c>, because the switch is not its property.
     /// </summary>
     public bool DownloadEnabled { get; init; } = true;
 
-    /// <summary>Gets F-M769: the UPLOAD switch of THIS run; the same origin as <see cref="DownloadEnabled"/>.</summary>
+    /// <summary>Gets CF-23: the UPLOAD switch of THIS run; the same origin as <see cref="DownloadEnabled"/>.</summary>
     public bool UploadEnabled { get; init; } = true;
 
     /// <summary>
-    /// Gets F-M769: is what this source needs (access, key) present for the download? The question
+    /// Gets CF-23: is what this source needs (access, key) present for the download? The question
     /// stood in the run as <c>_config.IsConfiguredForDownload(provider)</c>; the registry answers it
     /// from the capabilities of the source.
     /// </summary>
     public bool ReadyForDownload { get; init; } = true;
 
-    /// <summary>Gets F-M769: is what this source needs present for the upload?</summary>
+    /// <summary>Gets CF-23: is what this source needs present for the upload?</summary>
     public bool ReadyForUpload { get; init; } = true;
 
     /// <summary>
-    /// Gets F-M769: the self-report of a source that keeps a network state of its own (last
+    /// Gets CF-23: the self-report of a source that keeps a network state of its own (last
     /// seen HTTP status, discarded entries, container faults, self-resolved number).
     /// <c>null</c> means: this source keeps none — the run then asks nothing and names 0.
     /// </summary>
     public ISourceDiagnostics? Diagnostics { get; init; }
 
-    /// <summary>Gets F-M769: does this source serve the named media kind?</summary>
+    /// <summary>Gets CF-23: does this source serve the named media kind?</summary>
     /// <param name="isSeries">True for a series, false for a movie.</param>
     /// <returns>True when it is responsible for that kind.</returns>
     public bool Serves(bool isSeries) => isSeries ? ServesSeries : ServesMovies;
@@ -287,7 +287,7 @@ public sealed record SourceCapabilities
     public bool CanUpload { get; init; }
 
     /// <summary>
-    /// Gets F-M762: does the upload of this source have a follow-up? SubDL hands out a
+    /// Gets CF-24: does the upload of this source have a follow-up? SubDL hands out a
     /// handle number on upload and delivers the final entry number only later — that follow-up is
     /// the reason an upload run schedules an appointment at all. The other sources do not have it.
     /// </summary>
@@ -300,9 +300,9 @@ public sealed record SourceCapabilities
     public bool CanHearingImpaired { get; init; }
 
     /// <summary>
-    /// F-M809: the source can convert to a different frame rate during the fetch itself.
+    /// SR-19: the source can convert to a different frame rate during the fetch itself.
     /// <para>
-    /// The frame rate check before the fetch (F-M43) so far discards every candidate whose
+    /// The frame rate check before the fetch (DL-03) so far discards every candidate whose
     /// stated rate deviates from the file by more than the tolerance — with the three legacy sources
     /// that is right, because they only deliver what they have. OpenSubtitles.com on the other hand
     /// accepts <c>in_fps</c> and <c>out_fps</c> in the fetch and converts on the server (documented in
@@ -320,12 +320,12 @@ public sealed record SourceCapabilities
 
     /// <summary>
     /// Gets does this source sit in the pack slot in THIS run? Capability AND switch — the answer
-    /// the run needs when it does not want to compare a source name (F-M654/F-M680).
+    /// the run needs when it does not want to compare a source name (SR-05/ST-36).
     /// </summary>
     public bool CanSeasonPacks { get; init; }
 
     /// <summary>
-    /// F-M687: does the source take the FINISHED container (an archive in ONE field) instead of the
+    /// ST-26: does the source take the FINISHED container (an archive in ONE field) instead of the
     /// single files? tvsubtitles.net puts a zip into its season slot, SubDL builds its container
     /// itself from the member files.
     /// <para>
@@ -339,18 +339,18 @@ public sealed record SourceCapabilities
     /// <summary>Gets does the source create a missing title itself?</summary>
     public bool CanCreateTitle { get; init; }
 
-    /// <summary>F-M625: does the source keep a quota and answer with exhaustion?</summary>
+    /// <summary>SR-01: does the source keep a quota and answer with exhaustion?</summary>
     public bool CanQuota { get; init; }
 
     /// <summary>
-    /// F-M696: does the source serve TV SERIES? Operator announcement 22.11.2026: "Maybe pass to the gui
+    /// ST-29: does the source serve TV SERIES? Operator announcement 22.11.2026: "Maybe pass to the gui
     /// whether it does tvshows, movies or only one of the two as a tag." The report stands here so that
     /// it can stand as a badge on the card AND be available as a variable — the seeder
     /// decides the kind today by fixed source names (ScribeSeeder.cs), not by a declaration.
     /// </summary>
     public bool ServesSeries { get; init; }
 
-    /// <summary>F-M696: does the source serve MOVIES?</summary>
+    /// <summary>ST-29: does the source serve MOVIES?</summary>
     public bool ServesMovies { get; init; }
 
     /// <summary>Gets does the source find via an IMDb id?</summary>
@@ -369,13 +369,13 @@ public sealed record SourceCapabilities
     public SourcePace Pace { get; init; } = new();
 
     /// <summary>
-    /// F-M735: the language report of THIS source — in both directions and with the statement whether
+    /// SR-15: the language report of THIS source — in both directions and with the statement whether
     /// it keeps a closed list. The run asks here; it names no client and no table.
     /// </summary>
     public SourceLanguageVoice? Language { get; init; }
 
     /// <summary>
-    /// F-M682: can this engine answer a request of this kind at all? A missing
+    /// ST-26: can this engine answer a request of this kind at all? A missing
     /// capability is never called; the question stands here so that the run can ask it without
     /// knowing the source name.
     /// </summary>
@@ -391,7 +391,7 @@ public sealed record SourceCapabilities
     };
 }
 
-/// <summary>F-M682: the keys with which a source can search.</summary>
+/// <summary>ST-26: the keys with which a source can search.</summary>
 public enum SourceSearchKey
 {
     /// <summary>IMDb id (<c>tt…</c>).</summary>
@@ -408,7 +408,7 @@ public enum SourceSearchKey
 }
 
 /// <summary>
-/// F-M682: the rate limits of a source, as the source names them itself. 0 means "the source names
+/// ST-26: the rate limits of a source, as the source names them itself. 0 means "the source names
 /// no limit" — not "unlimited, go ahead".
 /// </summary>
 /// <param name="UploadsPerHour">Submissions per hour, 0 when the source names none.</param>
@@ -416,7 +416,7 @@ public enum SourceSearchKey
 public sealed record SourcePace(int UploadsPerHour = 0, double MinCallPauseSeconds = 0);
 
 /// <summary>
-/// F-M682, request 1: everything we know about the title. The request is the ONLY description
+/// ST-26, request 1: everything we know about the title. The request is the ONLY description
 /// of the title the engine gets to see — it reads neither settings nor store.
 /// </summary>
 public sealed record SourceSearchRequest
@@ -449,26 +449,26 @@ public sealed record SourceSearchRequest
     public string? OsHash { get; init; }
 
     /// <summary>
-    /// Gets F-M942: how long a source may remember a failure that is its own report
+    /// Gets RS-18: how long a source may remember a failure that is its own report
     /// ("there is nothing here for this season and language"). The run uses the cadence of the
     /// entry minus three hours; <see cref="TimeSpan.Zero"/> means "only within this run".
     /// </summary>
     public TimeSpan SeasonMissTtl { get; init; }
 
     /// <summary>
-    /// F-M686: the number THIS medium already has at THIS source (store), when known.
+    /// ST-26: the number THIS medium already has at THIS source (store), when known.
     /// <para>
     /// It is the reason the search does not have to guess: the run reads it from its own
-    /// store (F-M507) and passes it over as a string — the engine compares it with its
+    /// store (TM-14) and passes it over as a string — the engine compares it with its
     /// own form and searches only when it is missing. No source has to know the store for that.
     /// </para>
     /// </summary>
     public string? MediaNumber { get; init; }
 
     /// <summary>
-    /// F-M686: the search breadth — how many hits the source should contribute per language at most
+    /// ST-26: the search breadth — how many hits the source should contribute per language at most
     /// (0 = the source decides itself). It is the ONE setting of the correction attempts
-    /// (F-M95/F-M331): how many candidates are searched and how many the run fetches at most.
+    /// (DL-01/DL-07): how many candidates are searched and how many the run fetches at most.
     /// </summary>
     public int EarlyStop { get; init; }
 
@@ -483,10 +483,10 @@ public sealed record SourceSearchRequest
 }
 
 /// <summary>
-/// F-M682, request 1: a candidate of the source. The handle is opaque — only the engine that
+/// ST-26, request 1: a candidate of the source. The handle is opaque — only the engine that
 /// handed it out knows what stands in it.
 /// <para>
-/// F-M686: the fields AFTER the four mandatory facts are what the run needs for ranking, reporting
+/// ST-26: the fields AFTER the four mandatory facts are what the run needs for ranking, reporting
 /// and booking — and only the SOURCE fills them. They are named neutrally because the run reads them
 /// without knowing who supplies them: <see cref="EntryId"/> is the id under which the
 /// store keeps the entry, <see cref="Address"/> the address under which it lies at the source,
@@ -497,7 +497,7 @@ public sealed record SourceSearchRequest
 /// <param name="Handle">Opaque handle for <see cref="ISourceEngine.FetchAsync"/>.</param>
 /// <param name="Language">
 /// Language of the entry in the spelling THIS source carries, capitalised (SubDL: its
-/// code <c>EN</c>, tvsubtitles.net: ISO 639-2 <c>ENG</c>). F-M686: the run checks it against its
+/// code <c>EN</c>, tvsubtitles.net: ISO 639-2 <c>ENG</c>). ST-26: the run checks it against its
 /// own language list — unifying a source's spelling afterwards would mean rewriting every
 /// language statement in the store.
 /// </param>
@@ -513,65 +513,65 @@ public sealed record SourceCandidate(
     /// <summary>Gets the episode, when the source names it (0 = none).</summary>
     public int Episode { get; init; }
 
-    /// <summary>Gets F-M686: the first episode of a range container (0 = no statement).</summary>
+    /// <summary>Gets ST-26: the first episode of a range container (0 = no statement).</summary>
     public int EpisodeFrom { get; init; }
 
-    /// <summary>Gets F-M686: the last episode of a range container (0 = no statement).</summary>
+    /// <summary>Gets ST-26: the last episode of a range container (0 = no statement).</summary>
     public int EpisodeEnd { get; init; }
 
-    /// <summary>Gets F-M686: the frame rate the entry names (0 = no statement).</summary>
+    /// <summary>Gets ST-26: the frame rate the entry names (0 = no statement).</summary>
     public double Fps { get; init; }
 
-    /// <summary>Gets F-M686: the number of fetches the source names (0 = no statement; tie-breaker).</summary>
+    /// <summary>Gets ST-26: the number of fetches the source names (0 = no statement; tie-breaker).</summary>
     public long Downloads { get; init; }
 
-    /// <summary>Gets F-M686: the uploader, when the source names it (log lines only).</summary>
+    /// <summary>Gets ST-26: the uploader, when the source names it (log lines only).</summary>
     public string? Author { get; init; }
 
-    /// <summary>Gets F-M686: the file name at the source, when it differs from the release name.</summary>
+    /// <summary>Gets ST-26: the file name at the source, when it differs from the release name.</summary>
     public string? OriginalName { get; init; }
 
     /// <summary>
-    /// Gets F-M686: the id under which the store keeps this entry (<c>originId</c>,
+    /// Gets ST-26: the id under which the store keeps this entry (<c>originId</c>,
     /// <c>subdlDownloadId</c>, <c>tvSubtitlesDownloadId</c>, <c>moviesubtitlesDownloadId</c>). It is
     /// thus the mark at which QA and report recognise the same entry.
     /// </summary>
     public string? EntryId { get; init; }
 
     /// <summary>
-    /// Gets F-M686: the address under which the entry lies at the source. The run uses it
+    /// Gets ST-26: the address under which the entry lies at the source. The run uses it
     /// only as a key ("I have already tried this entry") and passes it back as the handle —
     /// it does not build it and does not parse it.
     /// </summary>
     public string? Address { get; init; }
 
     /// <summary>
-    /// Gets F-M686: the id the REPORT ROUTE of the source needs (the run reports via
+    /// Gets ST-26: the id the REPORT ROUTE of the source needs (the run reports via
     /// <see cref="ISourceEngine.ReportAsync"/> with exactly this string). Empty when the source
     /// has no report route with an id.
     /// </summary>
     public string? ReportId { get; init; }
 
     /// <summary>
-    /// Gets F-M686: the members of a container, in the source's order. Only this list
-    /// lets the run weigh the CONTAINER against the single fetch (F-M384) and pick the one
-    /// episode from it (F-M215) without ever seeing the foreign address.
+    /// Gets ST-26: the members of a container, in the source's order. Only this list
+    /// lets the run weigh the CONTAINER against the single fetch (DL-04) and pick the one
+    /// episode from it (DL-11) without ever seeing the foreign address.
     /// </summary>
     public IReadOnlyList<SourceMember> Members { get; init; } = Array.Empty<SourceMember>();
 
     /// <summary>
-    /// Gets F-M760: how many subtitle files the container of this source holds — 0 when the source
+    /// Gets CF-17: how many subtitle files the container of this source holds — 0 when the source
     /// does not say. Filled from the container itself (SubDL counts its <c>unpack_files</c>, tvsubtitles
     /// the read season ZIP), never from a file name. The number is read only by the statistics
-    /// (F-M759): from two files on, the delivery is a season pack. A source that keeps no containers
+    /// (CF-17): from two files on, the delivery is a season pack. A source that keeps no containers
     /// leaves it alone — nothing is guessed.
     /// </summary>
     public int ContainerFileCount { get; init; }
 }
 
 /// <summary>
-/// F-M686: a member of a container, as the search reports it — name, season, episode and the
-/// HI mark of THIS file (it is often the other one than that of the container, F-M260).
+/// ST-26: a member of a container, as the search reports it — name, season, episode and the
+/// HI mark of THIS file (it is often the other one than that of the container, DL-27).
 /// </summary>
 /// <param name="FileName">The name of the file inside the container.</param>
 /// <param name="Season">The season the member belongs to (0 = no statement).</param>
@@ -579,7 +579,7 @@ public sealed record SourceCandidate(
 /// <param name="HearingImpaired">True when THIS file is the hearing-impaired version.</param>
 public sealed record SourceMember(string FileName, int Season, int Episode, bool HearingImpaired);
 
-/// <summary>F-M682, request 1: the answer of the search — candidates and, when it went wrong, the reason.</summary>
+/// <summary>ST-26, request 1: the answer of the search — candidates and, when it went wrong, the reason.</summary>
 /// <param name="Candidates">The candidates in the source's order.</param>
 /// <param name="Fault">The normalized fault, or null.</param>
 public sealed record SourceSearchAnswer(
@@ -595,40 +595,40 @@ public sealed record SourceSearchAnswer(
         => new(Array.Empty<SourceCandidate>(), fault);
 }
 
-/// <summary>F-M682, request 2: the handle the search handed out.</summary>
+/// <summary>ST-26, request 2: the handle the search handed out.</summary>
 /// <param name="Handle">The opaque handle.</param>
 /// <param name="Episode">For containers the wanted episode, otherwise null.</param>
 /// <param name="MemberName">For containers the member name, otherwise null.</param>
 public sealed record SourceFetchRequest(string Handle, int? Episode = null, string? MemberName = null)
 {
     /// <summary>
-    /// F-M686: the season, when the container has to be resolved via season AND episode — the same
+    /// ST-26: the season, when the container has to be resolved via season AND episode — the same
     /// statement the fetch used to pass along.
     /// </summary>
     public int Season { get; init; }
 
     /// <summary>
-    /// F-M686: the language to fetch for — for sources that carry several versions in ONE file
+    /// ST-26: the language to fetch for — for sources that carry several versions in ONE file
     /// and pick the right one via its language code in the file name (moviesubtitles.org for
     /// cut films). Empty means "any, the source takes the first".
     /// </summary>
     public string Language { get; init; } = string.Empty;
 
     /// <summary>
-    /// F-M809: the frame rate in which the subtitle is present — only for sources with
+    /// SR-19: the frame rate in which the subtitle is present — only for sources with
     /// <see cref="SourceCapabilities.CanConvertFramerate"/>. Null means "no conversion".
     /// </summary>
     public double InFps { get; init; }
 
     /// <summary>
-    /// F-M809: the frame rate in which the video file runs. Together with <see cref="InFps"/> the
+    /// SR-19: the frame rate in which the video file runs. Together with <see cref="InFps"/> the
     /// request "convert". Both 0 = deliver unchanged.
     /// </summary>
     public double OutFps { get; init; }
 }
 
 /// <summary>
-/// F-M682, request 2: the bytes behind a handle.
+/// ST-26, request 2: the bytes behind a handle.
 /// </summary>
 /// <param name="Bytes">The content, unchanged.</param>
 /// <param name="FileName">The name of the subtitle inside the container (or its own name).</param>
@@ -648,13 +648,13 @@ public sealed record SourceFetchAnswer(
     public int Status { get; init; }
 
     /// <summary>
-    /// F-M845: True when the bytes came from the shared archive store and therefore NO fetch
+    /// SR-34: True when the bytes came from the shared archive store and therefore NO fetch
     /// was necessary. The run reports that in the summary as a cache hit.
     /// </summary>
     public bool ServedFromCache { get; init; }
 
     /// <summary>
-    /// F-M998 (operator, 12.12.2026: "Downloaded files / total number if files in the subs"): how
+    ///  (operator, 12.12.2026: "Downloaded files / total number if files in the subs"): how
     /// many subtitles lay in the delivered CONTAINER. The fetch returns only the chosen episode —
     /// a season pack with ten episodes therefore reported ONE file so far. 0 means: no container,
     /// the bytes are the subtitle file itself.
@@ -662,7 +662,7 @@ public sealed record SourceFetchAnswer(
     public int ContainerSubtitles { get; init; }
 
     /// <summary>
-    /// F-M1033 (operator, 14.12.2026: "That is how it was meant from the start"): the container was
+    /// LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): the container was
     /// FETCHED, but no episode out of it — the source loaded the season ZIP and chose no
     /// file. <see cref="Bytes"/> is empty then, and the run still counts the container:
     /// one file with <see cref="ContainerSubtitles"/> subtitles. The next candidate may keep
@@ -671,9 +671,9 @@ public sealed record SourceFetchAnswer(
     public bool ContainerOnly { get; init; }
 
     /// <summary>
-    /// F-M686: a genuinely empty answer of the source — a 200 that carried nothing. It is to be
+    /// ST-26: a genuinely empty answer of the source — a 200 that carried nothing. It is to be
     /// distinguished from "no fetch" (status 0) and from a refusal; the run repeats exactly this
-    /// case (F-M455).
+    /// case (DL-16).
     /// </summary>
     public bool GenuineEmpty => Status == 200 && Bytes.Length == 0;
 
@@ -681,7 +681,7 @@ public sealed record SourceFetchAnswer(
     public bool HasBytes => Bytes.Length > 0 && Fault is null;
 }
 
-/// <summary>F-M682, request 3: the target of a submission. The source translates it into its own address.</summary>
+/// <summary>ST-26, request 3: the target of a submission. The source translates it into its own address.</summary>
 /// <param name="IsSeries">True for a series, false for a movie.</param>
 /// <param name="Title">The title, as it is written.</param>
 /// <param name="Year">The year, when known.</param>
@@ -699,26 +699,26 @@ public sealed record SourceSendTarget(
     int? Episode = null)
 {
     /// <summary>
-    /// Gets F-M687: the id the run has ALREADY resolved for this target at the source —
+    /// Gets ST-26: the id the run has ALREADY resolved for this target at the source —
     /// the series number of the season slot or the movie number of the movie page, as a string,
     /// because the boundary carries no foreign id form.
     /// <para>
     /// It is the reason the send does not have to search a second time: the resolution the
-    /// run has already done and checked in its store (F-M501/F-M508). If it is missing, the engine
+    /// run has already done and checked in its store (TM-15/TM-14). If it is missing, the engine
     /// resolves itself — the same route as before, only as a fallback and not as the rule.
     /// </para>
     /// </summary>
     public string? MediaId { get; init; }
 }
 
-/// <summary>F-M682, request 3: a member of a container.</summary>
+/// <summary>ST-26, request 3: a member of a container.</summary>
 /// <param name="FileName">The name under which the member stands in the container or is sent.</param>
 /// <param name="Episode">The episode the member belongs to.</param>
 /// <param name="Bytes">The content.</param>
 public sealed record SourcePackMember(string FileName, int Episode, byte[] Bytes);
 
 /// <summary>
-/// F-M682, request 3: a submission. The comment is the PLUGIN'S TEXT — the engine invents none
+/// ST-26, request 3: a submission. The comment is the PLUGIN'S TEXT — the engine invents none
 /// and writes neither version nor client name into it.
 /// </summary>
 public sealed record SourceSendRequest
@@ -748,7 +748,7 @@ public sealed record SourceSendRequest
     public bool AsPack { get; init; }
 
     /// <summary>
-    /// Gets F-M734: "create the title when it is missing" — operator decision 24.11.2026 ("2 can go
+    /// Gets SR-14: "create the title when it is missing" — operator decision 24.11.2026 ("2 can go
     /// into the upload contract").
     /// <para>
     /// Until now the coordinator resolved the title itself and created it via a resolver that
@@ -765,7 +765,7 @@ public sealed record SourceSendRequest
     public bool EnsureTitle { get; init; }
 
     /// <summary>
-    /// Gets F-M734: dry run — the engine builds what it would send and sends nothing. Necessary
+    /// Gets SR-14: dry run — the engine builds what it would send and sends nothing. Necessary
     /// since the title creation stands in the request: a dry run must not create a movie or a series
     /// on the site, and it must not report a pair as "decided" either.
     /// </summary>
@@ -777,31 +777,31 @@ public sealed record SourceSendRequest
     public IReadOnlyList<SourcePackMember> Members { get; init; } = Array.Empty<SourcePackMember>();
 
     /// <summary>
-    /// Gets F-M687: the value that goes into the quality or rip field of THIS source — as the
+    /// Gets ST-26: the value that goes into the quality or rip field of THIS source — as the
     /// run has computed it.
     /// <para>
     /// The mapping "our release name → selection field of the site" is a property of the site and
     /// stays in the client; WHICH of our values goes in is decided by the run, because it was already
     /// decided there (SubDL takes the documented code, the series page its rip, the
-    /// movie page its own set — F-M506/F-M511). Empty means "no statement", and that is allowed.
+    /// movie page its own set — TM-14/TM-16). Empty means "no statement", and that is allowed.
     /// </para>
     /// </summary>
     public string Quality { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets F-M687: the frame rate code of the source (SubDL documents it, F-M350), empty when unknown.
+    /// Gets ST-26: the frame rate code of the source (SubDL documents it, TM-09), empty when unknown.
     /// </summary>
     public string Framerate { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets F-M687: the episode title the run knows — for the series page it is the only place
+    /// Gets ST-26: the episode title the run knows — for the series page it is the only place
     /// where the correct name travels along, because the site builds the file name from its own
-    /// episode entry (F-M572). Null when the run knows none.
+    /// episode entry (UP-35). Null when the run knows none.
     /// </summary>
     public string? EpisodeTitle { get; init; }
 
     /// <summary>
-    /// Gets F-M687: the release names of the members of a container, in the order of the episodes —
+    /// Gets ST-26: the release names of the members of a container, in the order of the episodes —
     /// SubDL stores the field as a list, and a container carries the names of all its episodes.
     /// Empty means "only <see cref="ReleaseName"/>".
     /// </summary>
@@ -828,12 +828,12 @@ public sealed record SourceSendRequest
 }
 
 /// <summary>
-/// F-M687: a container request — or the NO of one of the run's gates, with its reason.
+/// ST-26: a container request — or the NO of one of the run's gates, with its reason.
 /// <para>
 /// The coordinator builds the container, the run knows where it goes (series title, year, number
 /// of the site); both together make up <see cref="Request"/>. If a gate of the run says no, there is
 /// no request and the reason stands in <see cref="Refusal"/> — nothing is sent then, and that is no
-/// failure (F-M648).
+/// failure (SR-06).
 /// </para>
 /// </summary>
 /// <param name="Request">The request to the engine, or null.</param>
@@ -841,7 +841,7 @@ public sealed record SourceSendRequest
 public sealed record SourcePackRequest(SourceSendRequest? Request, string? Refusal = null);
 
 /// <summary>
-/// F-M685: the ONE outcome of the two writing requests — the same for SENDING and REPORTING.
+/// ST-35: the ONE outcome of the two writing requests — the same for SENDING and REPORTING.
 /// <para>
 /// Until now there were two statements for the same matter: on sending "busy" was only a
 /// side field (a 429 came back as "without verdict" with <c>Fault = RateLimited</c>), on reporting
@@ -871,12 +871,12 @@ public enum SourceOutcome
 }
 
 /// <summary>
-/// F-M682/F-M685, request 3: answer to a submission.
+/// ST-26/ST-35, request 3: answer to a submission.
 /// </summary>
 /// <param name="Outcome">The one outcome: accepted, refused, busy or failed.</param>
 /// <param name="Reason">The reason in the source's plain text, when it names one.</param>
 /// <param name="RetryAfterSeconds">
-/// F-M685: the wait time for <see cref="SourceOutcome.Busy"/> — from <c>Retry-After</c> or the
+/// ST-35: the wait time for <see cref="SourceOutcome.Busy"/> — from <c>Retry-After</c> or the
 /// reset time of the source, <c>null</c> when the source names none. It stands AT THE OUTCOME;
 /// the fault route of Search and Fetch is unaffected by it.
 /// </param>
@@ -886,8 +886,8 @@ public enum SourceOutcome
 /// none. The field is therefore optional and there is NO column for it in the store.
 /// </param>
 /// <summary>
-/// F-M734: what happened to the title, in NEUTRAL words — the states the run needs for its ladder
-/// (F-M603/F-M607/F-M608/F-M610), without the words of a site.
+/// SR-14: what happened to the title, in NEUTRAL words — the states the run needs for its ladder
+/// (TM-18/TM-18/TM-18/TM-18), without the words of a site.
 /// </summary>
 public enum SourceTitleState
 {
@@ -917,7 +917,7 @@ public enum SourceTitleState
 }
 
 /// <summary>
-/// F-M734: the result of the title question. <paramref name="TitleId"/> is the id the site gives
+/// SR-14: the result of the title question. <paramref name="TitleId"/> is the id the site gives
 /// the title (as a string, because the boundary carries no foreign id form); it goes into the
 /// store as soon as the run sees it.
 /// </summary>
@@ -926,15 +926,15 @@ public enum SourceTitleState
 /// <param name="Reason">The source's plain text, when it gives one.</param>
 public sealed record SourceTitleAnswer(SourceTitleState State, string? TitleId = null, string? Reason = null)
 {
-    /// <summary>F-M734: the question was not asked.</summary>
+    /// <summary>SR-14: the question was not asked.</summary>
     public static SourceTitleAnswer NotAsked => new(SourceTitleState.NotAsked);
 
-    /// <summary>Gets F-M734: the title exists and the send route may continue.</summary>
+    /// <summary>Gets SR-14: the title exists and the send route may continue.</summary>
     public bool Resolved => State is SourceTitleState.Ready or SourceTitleState.Created;
 
     /// <summary>
-    /// Gets F-M734: the site has proven the title but named no id — the pair is decided
-    /// without an upload being claimed (F-M603/F-M610).
+    /// Gets SR-14: the site has proven the title but named no id — the pair is decided
+    /// without an upload being claimed (TM-18/TM-18).
     /// </summary>
     public bool Settled => State is SourceTitleState.CreatedWithoutId or SourceTitleState.ExistsWithoutId;
 }
@@ -943,37 +943,37 @@ public sealed record SourceSendAnswer(
     SourceOutcome Outcome, string? Reason = null, int? RetryAfterSeconds = null, string? SubmissionId = null)
 {
     /// <summary>
-    /// Gets F-M734: what happened to the title. <see cref="SourceTitleAnswer.NotAsked"/> means: the
+    /// Gets SR-14: what happened to the title. <see cref="SourceTitleAnswer.NotAsked"/> means: the
     /// question was not asked.
     /// </summary>
     public SourceTitleAnswer Title { get; init; } = SourceTitleAnswer.NotAsked;
 
-    /// <summary>F-M685: the source has accepted.</summary>
+    /// <summary>ST-35: the source has accepted.</summary>
     /// <param name="submissionId">Its submission id, when it names one.</param>
     /// <param name="reason">Its text, when it gives one.</param>
     /// <returns>The answer.</returns>
     public static SourceSendAnswer Accepted(string? submissionId = null, string? reason = null)
         => new(SourceOutcome.Accepted, reason, null, submissionId);
 
-    /// <summary>F-M685: the source has finally refused.</summary>
+    /// <summary>ST-35: the source has finally refused.</summary>
     /// <param name="reason">Its plain text.</param>
     /// <returns>The answer.</returns>
     public static SourceSendAnswer Rejected(string reason) => new(SourceOutcome.Rejected, reason);
 
-    /// <summary>F-M685: temporarily not possible.</summary>
+    /// <summary>ST-35: temporarily not possible.</summary>
     /// <param name="retryAfterSeconds">The named wait time, or null.</param>
     /// <param name="reason">Its plain text, when it gives one.</param>
     /// <returns>The answer.</returns>
     public static SourceSendAnswer Busy(int? retryAfterSeconds, string? reason = null)
         => new(SourceOutcome.Busy, reason, retryAfterSeconds);
 
-    /// <summary>F-M685: network, login or something unknown.</summary>
+    /// <summary>ST-35: network, login or something unknown.</summary>
     /// <param name="reason">The reason, when one is known.</param>
     /// <returns>The answer.</returns>
     public static SourceSendAnswer Failed(string? reason) => new(SourceOutcome.Failed, reason);
 }
 
-/// <summary>F-M682, request 4: the kind of the defect, in neutral words.</summary>
+/// <summary>ST-26, request 4: the kind of the defect, in neutral words.</summary>
 public enum SourceReportKind
 {
     /// <summary>The subtitle is missing or the file is no longer there.</summary>
@@ -992,18 +992,18 @@ public enum SourceReportKind
     Other,
 }
 
-/// <summary>F-M682, request 4: a report to the source.</summary>
+/// <summary>ST-26, request 4: a report to the source.</summary>
 /// <param name="RemoteId">The foreign id of the entry.</param>
 /// <param name="Kind">The kind of the defect, in neutral words.</param>
 /// <param name="Text">The report text, as the plugin writes it.</param>
 public sealed record SourceReportRequest(string RemoteId, SourceReportKind Kind, string Text);
 
 /// <summary>
-/// F-M682/F-M685, request 4: answer to a report.
+/// ST-26/ST-35, request 4: answer to a report.
 /// </summary>
 /// <param name="Outcome">The same one outcome as when sending.</param>
 /// <param name="Reason">The reason in the source's plain text, when it names one.</param>
-/// <param name="RetryAfterSeconds">F-M685: the wait time for <see cref="SourceOutcome.Busy"/>, otherwise null.</param>
+/// <param name="RetryAfterSeconds">ST-35: the wait time for <see cref="SourceOutcome.Busy"/>, otherwise null.</param>
 /// <param name="MessageId">
 /// The id the source gives the report, IF it gives one. Today none of the three sources
 /// returns one; the field is optional and there is NO column for it.
@@ -1011,33 +1011,33 @@ public sealed record SourceReportRequest(string RemoteId, SourceReportKind Kind,
 public sealed record SourceReportAnswer(
     SourceOutcome Outcome, string? Reason = null, int? RetryAfterSeconds = null, string? MessageId = null)
 {
-    /// <summary>F-M685: the source has accepted the report.</summary>
+    /// <summary>ST-35: the source has accepted the report.</summary>
     /// <param name="messageId">Its id, when it names one.</param>
     /// <param name="reason">Its text, when it gives one.</param>
     /// <returns>The answer.</returns>
     public static SourceReportAnswer Accepted(string? messageId = null, string? reason = null)
         => new(SourceOutcome.Accepted, reason, null, messageId);
 
-    /// <summary>F-M685: the source has finally refused the report.</summary>
+    /// <summary>ST-35: the source has finally refused the report.</summary>
     /// <param name="reason">Its plain text.</param>
     /// <returns>The answer.</returns>
     public static SourceReportAnswer Rejected(string reason) => new(SourceOutcome.Rejected, reason);
 
-    /// <summary>F-M685: temporarily not possible.</summary>
+    /// <summary>ST-35: temporarily not possible.</summary>
     /// <param name="retryAfterSeconds">The named wait time, or null.</param>
     /// <param name="reason">Its plain text, when it gives one.</param>
     /// <returns>The answer.</returns>
     public static SourceReportAnswer Busy(int? retryAfterSeconds, string? reason = null)
         => new(SourceOutcome.Busy, reason, retryAfterSeconds);
 
-    /// <summary>F-M685: network, login or something unknown.</summary>
+    /// <summary>ST-35: network, login or something unknown.</summary>
     /// <param name="reason">The reason, when one is known.</param>
     /// <returns>The answer.</returns>
     public static SourceReportAnswer Failed(string? reason) => new(SourceOutcome.Failed, reason);
 }
 
 /// <summary>
-/// F-M682: the normalized faults of the boundary. Every engine translates its own states into these,
+/// ST-26: the normalized faults of the boundary. Every engine translates its own states into these,
 /// so that the run does not have to learn the fault language of a source.
 /// </summary>
 public enum SourceFault
@@ -1055,7 +1055,7 @@ public enum SourceFault
     AuthFailed,
 
     /// <summary>
-    /// F-M844 (operator announcement 30.11.2026: "Fetch quota exhausted is not a reject but a
+    /// SR-41 (operator announcement 30.11.2026: "Fetch quota exhausted is not a reject but a
     /// pass." / "Not a pass but a skip"): The source is not allowed for this run, because its
     /// quota is used up or it is paused. No fault of the source, no fault of the
     /// candidate — the fetch is omitted and counted as a skip, not as a reject.
@@ -1073,7 +1073,7 @@ public enum SourceFault
 }
 
 /// <summary>
-/// F-M682: a normalized fault including the reason and — for <see cref="SourceFault.RateLimited"/> —
+/// ST-26: a normalized fault including the reason and — for <see cref="SourceFault.RateLimited"/> —
 /// the wait time the source named.
 /// </summary>
 /// <param name="Kind">The normalized fault.</param>
@@ -1115,7 +1115,7 @@ public sealed record SourceFaultInfo(SourceFault Kind, string? Reason = null, in
 }
 
 /// <summary>
-/// F-M682: small, source-independent computations of the boundary — the content hash and the
+/// ST-26: small, source-independent computations of the boundary — the content hash and the
 /// spelling of a language. Both stand here so that no engine brings its own version.
 /// </summary>
 public static class SourceNeutral
@@ -1133,7 +1133,7 @@ public static class SourceNeutral
 
     /// <summary>
     /// The one spelling in which the boundary carries a language: ISO 639-2 in upper case
-    /// (F-M557). The code of the source stays behind that.
+    /// (UP-36). The code of the source stays behind that.
     /// </summary>
     /// <param name="code">A language code, in whatever spelling.</param>
     /// <returns>The ISO code in upper case, or empty.</returns>
@@ -1143,7 +1143,7 @@ public static class SourceNeutral
             : (Language.LanguageMapper.Canonical(code) ?? string.Empty).ToUpperInvariant();
 
     /// <summary>
-    /// F-M682: the seconds until a deadline the source has named — never negative, never guessed.
+    /// ST-26: the seconds until a deadline the source has named — never negative, never guessed.
     /// </summary>
     /// <param name="resetUtc">The deadline, or null.</param>
     /// <param name="clock">The run's clock.</param>
@@ -1160,7 +1160,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M799: the file name a source gets — the neutral name with the code that
+    /// UP-10: the file name a source gets — the neutral name with the code that
     /// THIS source carries.
     /// </summary>
     /// <remarks>
@@ -1187,7 +1187,7 @@ public static class SourceNeutral
         // boundary does not reach into the pipeline.
         string marker = hearingImpaired ? ".SDH" : string.Empty;
 
-        // F-M1193 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
+        // UP-16 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
         // run knows a release name, the name goes out in the shape the other uploads of these sites
         // carry — release, then the identifier, then the language. Dots instead of spaces.
         string rumpf = isSeries
@@ -1211,7 +1211,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1194: the base of a SERIES name — the show title, the episode token and the quality marks the
+    /// UP-16: the base of a SERIES name — the show title, the episode token and the quality marks the
     /// release carries, in dots. The show title comes from the library (the folder of the series) because
     /// a file name like <c>S01E01 - The Emperor's Peace.mkv</c> does not carry it.
     /// </summary>
@@ -1238,7 +1238,7 @@ public static class SourceNeutral
             teile.Add(marke);
         }
 
-        // F-M1195: the release group closes the base, the way a release carries it — attached to the last
+        // UP-16: the release group closes the base, the way a release carries it — attached to the last
         // mark, so it reads `…x265-GRP` and never `…x265.-GRP`.
         if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe)
         {
@@ -1249,7 +1249,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1203: the base of a MOVIE name — the title, the year and the quality marks the release
+    /// UP-17: the base of a MOVIE name — the title, the year and the quality marks the release
     /// carries, in dots. When no separate title/year are known, the release name itself is used.
     /// </summary>
     /// <param name="movieTitle">The title of the movie, when known.</param>
@@ -1281,7 +1281,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1195: the release group a release name carries — the part behind the last hyphen of its last
+    /// UP-16: the release group a release name carries — the part behind the last hyphen of its last
     /// dotted segment. A hyphen inside a title (<c>Spider-Man</c>) never counts, because that segment has
     /// no hyphen in front of a group; nor does a segment with spaces, which is prose and not a release.
     /// </summary>
@@ -1315,7 +1315,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1194 / F-M1203: the quality marks a release name carries — resolution, then the source,
+    /// UP-16 / UP-17: the quality marks a release name carries — resolution, then the source,
     /// then the codec. Only what really stands there is taken; nothing is guessed.
     /// </summary>
     /// <param name="releaseName">The release name.</param>
@@ -1343,7 +1343,7 @@ public static class SourceNeutral
             marks.Add(aufloesung);
         }
 
-        // F-M1203: the source token sits between resolution and codec, exactly as scene releases carry it.
+        // UP-17: the source token sits between resolution and codec, exactly as scene releases carry it.
         // Longer forms are tested first so "WEB-DL" is not swallowed by "WEB".
         string? quelle = null;
         foreach (string kandidat in new[] { "WEBRip", "WEB-DL", "BluRay", "BDRip", "HDTV", "DVDRip", "REMUX", "WEB" })
@@ -1373,7 +1373,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1193: the release name in the shape a file name may carry — dots between the parts, nothing
+    /// UP-16: the release name in the shape a file name may carry — dots between the parts, nothing
     /// but letters, digits, dots and hyphens. Returns the empty string when nothing is left.
     /// </summary>
     /// <param name="releaseName">The release name of the run, as it read it.</param>
@@ -1405,7 +1405,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M682: the language list of a request in the spelling of a source — via that source's own
+    /// ST-26: the language list of a request in the spelling of a source — via that source's own
     /// language bridge, never via a second table.
     /// </summary>
     /// <param name="codes">Our ISO codes.</param>
@@ -1426,7 +1426,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M682: the language of a candidate in our spelling — the source names its code,
+    /// ST-26: the language of a candidate in our spelling — the source names its code,
     /// the boundary passes it on in ISO 639-2.
     /// </summary>
     /// <param name="code">The code of the source.</param>
@@ -1434,10 +1434,10 @@ public static class SourceNeutral
     /// <returns>The ISO code in upper case, or the source's code in upper case.</returns>
     public static string CandidateLanguage(string? code, Func<string, string?>? map = null)
     {
-        // F-M908: the source's bridge too delivers a spelling that only the canon makes —
+        // SR-15: the source's bridge too delivers a spelling that only the canon makes —
         // tvsubtitles names the bibliographic form (GER, FRE, CHI), and a store with GER next to
         // DEU carries two truths. What the bridge says therefore goes through the same conversion
-        // as a raw code; only when the canon does not know it does it stay as is (F-M798: a
+        // as a raw code; only when the canon does not know it does it stay as is (UP-09: a
         // valid code for the wrong language is worse than none — so nothing is guessed here,
         // at most it is passed through unchanged).
         if (map?.Invoke(code ?? string.Empty) is { Length: > 0 } gemappt)
@@ -1449,7 +1449,7 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M682: the number a source names in an answer to a brake, in seconds.
+    /// ST-26: the number a source names in an answer to a brake, in seconds.
     /// </summary>
     /// <param name="status">The HTTP status of the attempt.</param>
     /// <param name="resetUtc">The deadline of the source, when it named one.</param>

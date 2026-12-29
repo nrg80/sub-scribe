@@ -2,7 +2,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Test harness for F-M346 to F-M349. Run from the repo root:
+// Test harness for TM-23 to TM-25. Run from the repo root:
 //     dotnet run -c Release  (project: scripts/tests/namefallback)
 // Exit code 0 = all checks green.
 
@@ -53,7 +53,7 @@ Check("two of them in a row too", Field("[Crunchyroll] [Sub] Some Show S01E02", 
 Check("a bracket inside the title survives", Field("Rambo (2008) [Extended] 1080p", "Title") == "Rambo", Field("Rambo (2008) [Extended] 1080p", "Title"));
 
 Console.WriteLine("\nF-M349 — dressed-up letters");
-// F-M724 (24.11.2026): the fold is arithmetic now, so it does not depend on ICU any more — this
+// ST-41 (24.11.2026): the fold is arithmetic now, so it does not depend on ICU any more — this
 // harness runs InvariantGlobalization and the dressed name still has to read. The checks below are
 // unconditional on purpose: a "SKIP" here would hide exactly the bug the change fixes.
 string dressed = "[\U0001D41C\U0001D405\U0001D429\U0001D42D] \U0001D403\U0001D400\U0001D405\U0001D413 \U0001D412\U0001D413\U0001D400\U0001D413\U0001D404 (\U0001D7DA\U0001D7D8\U0001D7DA\U0001D7DC) \U0001D40F\U0001D411\U0001D408\U0001D40C\U0001D404 - \U0001D413\U0001D41B\U0001D415";

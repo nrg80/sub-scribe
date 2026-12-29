@@ -18,7 +18,7 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M449: one SubDL account publishes machine-translated subtitles. Whether those uploads may be
+/// DL-05: one SubDL account publishes machine-translated subtitles. Whether those uploads may be
 /// downloaded is a switch on its own (`Allow AI translated subs`, off by default), and the answer is
 /// applied to the SEARCH RESULT — a candidate from that account never enters ranking, never costs a
 /// download unit and never becomes a fallback for an item that has no other candidate.
@@ -30,7 +30,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// so a different account whose name merely starts the same way keeps its candidates.
 /// </para>
 /// <para>
-/// F-M1076: SubDL does not stay at one such account — measured on 2026-12-29, the site marks a
+/// DL-05: SubDL does not stay at one such account — measured on 2026-12-29, the site marks a
 /// second automated uploader with the same "Automated" badge: the official-source importer
 /// Crunchyroll. The badge itself never reaches the API; the author name is the carrier. The filter
 /// therefore holds a LIST of normalised account keys instead of one name. Adding an account is one
