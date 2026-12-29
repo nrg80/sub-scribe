@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt die Sprachtafel aus der amtlichen ISO-639-2-Liste (F-M797).
+"""Erzeugt die Sprachtafel aus der amtlichen ISO-639-2-Liste (UP-09).
 
 Quelle: Library of Congress, Registrierungsstelle fuer ISO 639-2,
         https://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt
@@ -70,14 +70,14 @@ def main() -> int:
 // Stand der Liste: {len(zeilen)} Kennzeichen, davon {mit_eins} mit zweistelligem Pendant und
 // {abweichend} mit abweichender terminologischer Form (B != T).
 //
-// F-M797: die Uebersetzung zwischen den Normen wird nicht getippt, sie wird aus der amtlichen
+// UP-09: die Uebersetzung zwischen den Normen wird nicht getippt, sie wird aus der amtlichen
 // Liste erzeugt. Jede Zeile traegt beide dreistelligen Formen, den Zweisteller (leer, wenn die
 // Sprache keinen hat) und den englischen Namen.
 
 namespace Jellyfin.Plugin.SubScribe.Language;
 
 /// <summary>
-/// Die amtliche ISO-639-2-Liste als Daten (F-M797).
+/// Die amtliche ISO-639-2-Liste als Daten (UP-09).
 /// </summary>
 public static class LanguageTable
 {{

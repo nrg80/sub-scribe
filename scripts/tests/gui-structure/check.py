@@ -10,16 +10,16 @@
 # warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # See the GNU General Public License for more details.
 
-# F-M273: the configuration page has a host-free structural regression check. The checks are
+# LG-14: the configuration page has a host-free structural regression check. The checks are
 # structural, not wording-dependent, so a comment rewrite cannot raise a false failure.
-# F-M270-F-M272: it asserts the refresh control, its single stamp writer and the cadences.
+# CF-07-RS-09: it asserts the refresh control, its single stamp writer and the cadences.
 """Structural checks for the configuration page (no Jellyfin host needed).
 
 Why this exists: three defects in this page were invisible in the browser and only showed up
 as "it feels sluggish" or "why is this on every tab" —
 
   1. A section placed OUTSIDE the tab containers stays visible under EVERY tab, because
-     subdlShowTab() only toggles elements carrying class="subdl-tab" (F-M265).
+     subdlShowTab() only toggles elements carrying class="subdl-tab" (LG-15).
   2. A loader called only at page init never updates again, so a manual run looked like it
      had not happened at all (measured 30.09.2026 — the user read it as server caching).
   3. A `window.x` reference to something that is NOT on window resolves to undefined, and the
@@ -64,7 +64,7 @@ def read_source(*parts):
         return ""
 
 def run_case_probe(page_src):
-    """F-M689: fahre die Uebersetzungsfunktionen der Seite gegen eine Endpunkt-Antwort.
+    """ST-27: fahre die Uebersetzungsfunktionen der Seite gegen eine Endpunkt-Antwort.
 
     Warum echt und nicht per Textsuche: der Fehler vom 22.11.2026 war syntaktisch einwandfreies
     JavaScript, das nur die falsche Schreibweise las — eine Textpruefung haette ihn nie gesehen.
@@ -176,8 +176,8 @@ def run_case_probe(page_src):
     if arten != ["switch", "switch", "secret", "text", "text", "switch", "number", "choice"]:
         fehler.append("Arten=%s" % arten)
 
-    # F-M691: die beiden Richtungsschalter stehen als Schalter auf der Karte, mit ihrem Wert.
-    # F-M693: die Gruppe kommt mit — badges sind die Reihe oben, alles andere bleibt Zeile.
+    # ST-28: die beiden Richtungsschalter stehen als Schalter auf der Karte, mit ihrem Wert.
+    # ST-29: die Gruppe kommt mit — badges sind die Reihe oben, alles andere bleibt Zeile.
     if felder and felder[0].get("badge") is not True:
         fehler.append("upload.badge=%r" % felder[0].get("badge"))
     if len(felder) > 1 and felder[1].get("badge") is not True:
@@ -220,7 +220,7 @@ def main():
     html = open(path, encoding="utf-8").read()
 
     # ---- 1. Tabs: the Workers section belongs to the general tab, and only there ----
-    # F-M850 (Betreiberanweisung 01.12.2026): der fruehere General-Reiter heisst Essential und traegt die
+    # SR-43 (Betreiberanweisung 01.12.2026): der fruehere General-Reiter heisst Essential und traegt die
     # Einstellungen; die Bloecke Connections bis Statistics sind der neue Reiter Status direkt danach.
     tabs = ["essential", "status", "expert", "upload", "download"]
     idx = {}
@@ -276,41 +276,41 @@ def main():
     # above Statistics, so the button no longer sits below the Workers list).
     check("refresh button sits below the Connections block",
           btn > html.find('id="ScribeDirStatusList"'))
-    # F-M853 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle löschen, endpoint order
+    # SR-43 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle löschen, endpoint order
     # zu einer Hauptüberschrift machen, und vor den endpoint reitern eine neue Hauptüberschrift Endpoint
     # configuration (Recommended) einführen. Hauptüberschrift TMDb (Required) zu TMDb Configuration (required)
     # umbennenen"): geprueft wird die neue Gliederung des Essential-Reiters.
     ess853 = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
-    check("F-M853: the bare 'Endpoints' heading is gone",
+    check("SR-43: the bare 'Endpoints' heading is gone",
           "<h3>Endpoints</h3>" not in ess853)
-    check("F-M853: 'Endpoint order' is a main heading of its own",
+    check("SR-43: 'Endpoint order' is a main heading of its own",
           "<h3>Endpoint order</h3>" in ess853
           and ess853.find("<h3>Endpoint order</h3>") < ess853.find('id="SourceOrderBlock"'))
     h3_ec = ess853.find("<h3>Endpoint configuration (<span class=\"subdl-required\">Recommended</span>)</h3>")
-    # F-M856 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block endpoint configuration
+    # SR-43 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block endpoint configuration
     # bitte tauschen"): die Konfiguration steht jetzt VOR der Reihenfolge.
-    check("F-M853/F-M856: 'Endpoint configuration (Recommended)' heads the source tabs, before Endpoint order",
+    check("SR-43/SR-43: 'Endpoint configuration (Recommended)' heads the source tabs, before Endpoint order",
           h3_ec != -1 and h3_ec < ess853.find('id="SourceTabs"')
           and h3_ec < ess853.find('<h3>Endpoint order</h3>'))
-    # F-M858 (Betreiberanweisung 01.12.2026: "Tmdb configuration<< configuration klein in der Überschrift")
-    # F-M860 (Vorschlag 1, angenommen): die Pflicht steht EINMAL im Setup-Block, TMDb ist eine
+    # SR-44 (Betreiberanweisung 01.12.2026: "Tmdb configuration<< configuration klein in der Überschrift")
+    # SR-44 (Vorschlag 1, angenommen): die Pflicht steht EINMAL im Setup-Block, TMDb ist eine
     # Unterueberschrift darin.
-    check("F-M860: one 'Setup (required)' heading carries the three required fields",
+    check("SR-44: one 'Setup (required)' heading carries the three required fields",
           ess853.count('<span class="subdl-required">required</span>') == 1
           and "<h3>Setup (<span class=\"subdl-required\">required</span>)</h3>" in ess853
           and "<h4>Libraries (opt-in)</h4>" in ess853
           and "<h4>Target languages (download)</h4>" in ess853
           and "<h4>TMDb</h4>" in ess853)
 
-    # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
+    # SR-43 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
     # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
     # belegt die erste Zeile allein, die vier uebrigen teilen die zweite.
-    # F-M856: die gemeinsame Kante kommt jetzt aus dem Raster (vier Spalten, Essential spannt alle vier).
-    check("F-M854/F-M856: Essential spans all four columns and is centred",
+    # SR-43: die gemeinsame Kante kommt jetzt aus dem Raster (vier Spalten, Essential spannt alle vier).
+    check("SR-43/SR-43: Essential spans all four columns and is centred",
           ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
           and 'grid-column: 1 / -1' in html and "justify-content: center" in html)
 
-    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # SR-43 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
     # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
     # Statistics und dem Statistik-Reset. Vorher stand er davor.
     check("refresh button sits below the Workers list and the statistics",
@@ -353,13 +353,13 @@ def main():
     # ---- 2e. The stamp belongs directly ABOVE the button, and ONLY the button writes it ----
     # User order 30.09.2026: "Dann nur noch vom refresh bitte" — der Zeitstempel hat nur EINEN Schreiber
     # (den Knopf). Seine Lage hat der Betreiber am 01.12.2026 gedreht: "Text Manually refreshed bitte unter
-    # den den refresh knopf im status reiter" (F-M865) — der Text sagt, was der Knopf zuletzt getan hat,
+    # den den refresh knopf im status reiter" (SR-44) — der Text sagt, was der Knopf zuletzt getan hat,
     # also steht er darunter.
     ts = html.find('id="ScribeStatusTimestamp"')
     check("timestamp element exists exactly once",
           html.count('id="ScribeStatusTimestamp"') == 1,
           "count=%d" % html.count('id="ScribeStatusTimestamp"'))
-    check("F-M865: timestamp sits directly BELOW the refresh button", ts != -1 and btn != -1 and ts > btn)
+    check("SR-44: timestamp sits directly BELOW the refresh button", ts != -1 and btn != -1 and ts > btn)
     if idx.get("status", -1) != -1:
         check("timestamp sits inside the status tab", idx["status"] < ts)
     # Neither automatic loader may stamp the line.
@@ -380,7 +380,7 @@ def main():
     # quota already had one; stats and workers were added so no layer can serve a stale body.
     check("stats request carries a cache-buster", "statsUrl += (statsUrl.indexOf('?')" in html)
     check("workers request carries a cache-buster", "wUrl += (wUrl.indexOf('?')" in html)
-    # F-M1098: die Statusanfrage laeuft je Ampel; der Cache-Buster steht am gemeinsamen Abruf.
+    # LG-20: die Statusanfrage laeuft je Ampel; der Cache-Buster steht am gemeinsamen Abruf.
     check("status request carries a cache-buster",
           "url += (url.indexOf('?')" in html and "'only=' + encodeURIComponent(key)" in html)
     check("quota request carries a cache-buster", "subdlQ += (subdlQ.indexOf('?')" in html)
@@ -394,40 +394,40 @@ def main():
     # quota covers BOTH the API/search allowance and the download allowance
     # Operator order 16.11.2026: both bars belong to SubDL and say so — the tvst family has its
     # own lights now, so an unlabelled "Downloads" bar would be read as the whole plugin's.
-    # F-M1122: der Balken einer Quelle entsteht jetzt in subdlQuotaBar; der Alt-Fallback zeichnet
+    # SR-42: der Balken einer Quelle entsteht jetzt in subdlQuotaBar; der Alt-Fallback zeichnet
     # die SubDL-Balken weiter, wenn der Server noch keine Quellenzeilen kennt.
     check("quota loader renders the SubDL.com API calls bar",
           ("renderBar('SubDL.com API calls'" in html) or ("subdlQuotaBar('SubDL.com API calls'" in html))
-    # F-M807: die Seite schickt das Token mit. Jede Route des Plugins verlangt eine Anmeldung (F-M805);
+    # CF-12: die Seite schickt das Token mit. Jede Route des Plugins verlangt eine Anmeldung (SR-17);
     # ein blankes fetch() traegt keinen Kopf und bekommt 401 — die Ampeln standen dann auf "failed".
     stelle808 = html.find("function subdlAuthHeaders(")
-    check("F-M807: the page has one helper that builds the auth header",
+    check("CF-12: the page has one helper that builds the auth header",
           stelle808 >= 0 and "ApiClient.accessToken" in html[stelle808:stelle808 + 700]
           and "MediaBrowser Token=" in html[stelle808:stelle808 + 700])
     blanke808 = re.findall(r"fetch\([^;]{0,400}?\{\s*headers:\s*\{[^}]*\}", html, re.S)
-    check("F-M807: no fetch() sends a bare Accept header instead of the token",
+    check("CF-12: no fetch() sends a bare Accept header instead of the token",
           all("subdlAuthHeaders" in b for b in blanke808),
           f"{len(blanke808)} fetch()-Aufrufe mit eigenem Kopf, "
           f"{sum('subdlAuthHeaders' in b for b in blanke808)} davon mit Token")
-    check("F-M807: the helper is used by every fetch() that calls a plugin route",
+    check("CF-12: the helper is used by every fetch() that calls a plugin route",
           html.count("subdlAuthHeaders(") >= 6,
           f"{html.count('subdlAuthHeaders(')} Stellen")
 
     check("quota loader renders the SubDL downloads bar",
           ("renderBar('SubDL downloads'" in html) or ("subdlQuotaBar('SubDL downloads'" in html))
-    # F-M1122: eine Quelle pro Abruf, gezeichnet sobald SIE antwortet — nicht erst, wenn alle da sind.
-    check("F-M1122: der Kasten holt die Balken je Quelle (Plugins/SubdlQuota/Source)",
+    # SR-42: eine Quelle pro Abruf, gezeichnet sobald SIE antwortet — nicht erst, wenn alle da sind.
+    check("SR-42: der Kasten holt die Balken je Quelle (Plugins/SubdlQuota/Source)",
           "Plugins/SubdlQuota/Source" in html and "key=' + encodeURIComponent(key)" in html)
-    check("F-M1122: jeder Block wird aus SEINER Antwort gezeichnet (subdlQuotaDraw je key)",
+    check("SR-42: jeder Block wird aus SEINER Antwort gezeichnet (subdlQuotaDraw je key)",
           "function subdlQuotaDraw(" in html and "subdlQuotaDraw(key, res.name || key, res.rows)" in html)
-    # F-M1123: der Streifen besteht aus zwei Zeilen — Ueberschrift allein, Schalter darunter.
-    check("F-M1123: der Bibliotheksstreifen traegt Ueberschrift und Schalterreihe getrennt",
+    # SR-44: der Streifen besteht aus zwei Zeilen — Ueberschrift allein, Schalter darunter.
+    check("SR-44: der Bibliotheksstreifen traegt Ueberschrift und Schalterreihe getrennt",
           "subdlSourceEl('div', 'subdl-strip-row')" in html
           and "subdlSourceEl('span', 'subdl-strip-caption'" in html)
-    check("F-M1123: die Streifen-CSS stellt die Ueberschrift auf eine eigene Zeile",
+    check("SR-44: die Streifen-CSS stellt die Ueberschrift auf eine eigene Zeile",
           ".subdl-strip-caption { display: block;" in html
           and ".subdl-strip-row { display: flex;" in html)
-    check("F-M1122: die Balken stehen in Ampelfolge, wyzie vor opensubtitles",
+    check("SR-42: die Balken stehen in Ampelfolge, wyzie vor opensubtitles",
           "subdlQuotaOrder = ['subsource', 'subdl', 'subf2m', 'tvsubtitles', 'yts'," in html
           and html.index("'wyzie', 'os']") > html.index("subdlQuotaOrder = ["))
     # status covers the lights AND the library read/write rows
@@ -472,7 +472,7 @@ def main():
     else:
         check("PluginConfiguration.cs found next to the page", False, cfg_cs)
 
-    # ---- 5c. F-M324: there is NO second page script ----
+    # ---- 5c. DL-24: there is NO second page script ----
     # The page carried TWO copies of the same JavaScript: the inline block in this file and a
     # separate Configuration/configPage.js, embedded as a resource and served over the ConfigJs
     # route. The route was never called. Checked live in a real browser on 08.10.2026, by two
@@ -504,15 +504,15 @@ def main():
           "configPage.js" not in open(csproj, encoding="utf-8").read(), csproj)
 
     # ---- 8. Intro text stays OPERATIONAL: no measured values, and a length budget ----
-    # F-M299: the block under an h4 heading says what the section DOES. Measurements, episode
+    # CF-10: the block under an h4 heading says what the section DOES. Measurements, episode
     # counts and before/after numbers are spec and commit material. Two intros shipped at 392
     # and 493 rendered characters carrying "Measured accurate to about 0.2 s" and "Measured on
     # 36 drifting episodes: worst line 10.74 s -> 0.17 s, 36 of 36 improved" — the user rejected
     # it as the storyteller returning. The accepted house norm is the Drift-check intro (~241).
     #
-    # F-M302: AND THE TEXT MUST NOT CONTRADICT THE CODE. Length and vocabulary were the whole
+    # DL-24: AND THE TEXT MUST NOT CONTRADICT THE CODE. Length and vocabulary were the whole
     # check until 06.10.2026, and both were green while two intros still claimed the audio path
-    # CANNOT fix a drifting file — false since the staircase (F-M300) landed, and the user read
+    # CANNOT fix a drifting file — false since the staircase (DL-18) landed, and the user read
     # it on his phone as "4 methods where there should be one". A short sentence stating the
     # opposite of the code passes a length cap AND a ban list, so neither half can carry this.
     # The pattern below is deliberately narrow: it matches the REFUTED claims only, not every
@@ -544,12 +544,12 @@ def main():
     all_desc = re.findall(r'<div class="fieldDescription"[^>]*>(.*?)</div>', html, re.S)
     all_labels = re.findall(r'<label class="emby-checkbox-label">.*?<span>(.*?)</span>', html, re.S)
     refuted = {
-        "cannot correct": "the audio path DOES correct a drifting file now (F-M300 staircase)",
-        "can not correct": "the audio path DOES correct a drifting file now (F-M300 staircase)",
-        "has no valid single correction": "no valid SINGLE offset does not mean no correction (F-M300)",
-        "is only reported": "a drifting file is corrected, not merely reported (F-M300)",
-        "never shifted": "a drifting file IS shifted, segment by segment (F-M300)",
-        "cannot touch": "the audio path is not limited to constant offsets any more (F-M300)",
+        "cannot correct": "the audio path DOES correct a drifting file now (DL-18 staircase)",
+        "can not correct": "the audio path DOES correct a drifting file now (DL-18 staircase)",
+        "has no valid single correction": "no valid SINGLE offset does not mean no correction (DL-18)",
+        "is only reported": "a drifting file is corrected, not merely reported (DL-18)",
+        "never shifted": "a drifting file IS shifted, segment by segment (DL-18)",
+        "cannot touch": "the audio path is not limited to constant offsets any more (DL-18)",
     }
     for raw in all_desc + all_labels:
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", raw)).strip()
@@ -576,11 +576,11 @@ def main():
     check("no third backtick outside a comment or the CSS literal",
           html.count("`") % 2 == 0, "count=%d" % html.count("`"))
 
-    # ---- 6b. F-M308/T123: the statistics table ----
+    # ---- 6b. LG-03/T123: the statistics table ----
     # One ROW per counter, label left and number right in two bounded columns. Asserted here rather
     # than trusted, because the counters are the only readout of what a run did, and the failure
     # modes are all silent: a row that reads a field the API never sends prints 0 forever (the
-    # F-M218 class of bug), a row added to ONE copy of the file pair never renders (the file-pair
+    # LG-03 class of bug), a row added to ONE copy of the file pair never renders (the file-pair
     # trap), and a row claiming a direction the counter does not have states something untrue.
     #
     # Cross-checked against the SOURCE, so a rename on the C# side cannot leave the page reading a
@@ -601,18 +601,18 @@ def main():
     # Asserted because a regrouping that reverts is invisible — the table still renders, it just
     # reads the old way, and no number changes. The labels are matched as they appear in `rows`.
     order = re.findall(r"\['([^']+)'", renderer)
-    # F-M322 (operator order 08.10.2026): the type row and the year row were WITHDRAWN, with their
+    # DL-25 (operator order 08.10.2026): the type row and the year row were WITHDRAWN, with their
     # counters — the operator asked for both to go ("Type movies series und searches run without the
     # year kann entfallen. In statistik und der Zähler"). The table is SEVEN rows now and the volume
     # pair leads directly; the both-directions row that used to sit between them no longer exists, so
     # the prefix assertion covers the two volume rows only.
-    # F-M759 (26.11.2026): jede Richtung fuehrt ihre Volumen-Zeile und DIRECT darunter ihre Pack-Zeile.
+    # CF-17 (26.11.2026): jede Richtung fuehrt ihre Volumen-Zeile und DIRECT darunter ihre Pack-Zeile.
     # Vier Volumen-Zeilen stehen jetzt vorn, Download zuerst.
-    # F-M982 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)" / „Season
+    # LG-05 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)" / „Season
     # Packs downloaded (files/subs)", Beispiel „30/55"): die zwei Download-Zeilen tragen jetzt
     # ausdruecklich Dateien UND Untertitel. Die Betreiberworte sind die Anforderung — die Labels
     # werden hier woertlich gefuehrt, nicht abgeleitet.
-    # F-M1030: seit dem 14.12.2026 fuehrt jede Richtung EINE Volumen-Zeile; die frueheren vier
+    # LG-06: seit dem 14.12.2026 fuehrt jede Richtung EINE Volumen-Zeile; die frueheren vier
     # Zeilen (Einzel und Pack getrennt) lasen wie zwei Messungen derselben Groesse.
     expected_prefix = [
         "Subtitles downloaded (files/subs)",
@@ -626,23 +626,23 @@ def main():
     check("the remaining rows are grouped by direction, downloads before uploads",
           bool(dl) and bool(up) and max(dl) < min(up),
           "downloads at %s, uploads at %s" % (dl, up))
-    # F-M455/F-M458 (operator order 10.11.2026): the reported-to-SubDL row joined the table right
+    # DL-16/DL-25 (operator order 10.11.2026): the reported-to-SubDL row joined the table right
     # under the Auto-Sync row, and its first label pushed the figure out of the column — labels stay
     # within the width of the longest row that already fits. Eight rows now, each exactly once.
-    # F-M928: elf Zeilen — der Auto-Sync hat seit F-M913 zwei Messarten und steht deshalb zweimal
+    # UP-51: elf Zeilen — der Auto-Sync hat seit DL-19 zwei Messarten und steht deshalb zweimal
     # in der Tabelle (Text und Ton).
-    # F-M1030: zwei Volumen-Zeilen statt vier. F-M1035: die Zeile der losen Umbenennungen entfaellt
-    # mit der Umbenennung selbst (F-M1024) — acht Zeilen.
+    # LG-06: zwei Volumen-Zeilen statt vier. die Zeile der losen Umbenennungen entfaellt
+    # mit der Umbenennung selbst (CF-21) — acht Zeilen.
     check("every quality row is present exactly once",
           len(order) == 8 and len(set(order)) == 8,
           "%d row(s): %s" % (len(order), order))
-    check("the reported-to-SubDL row sits directly under Auto-Sync (F-M455)",
+    check("the reported-to-SubDL row sits directly under Auto-Sync (DL-16)",
           order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync (audio)") + 1,
           "Auto-Sync at %d, broken-report at %d" % (order.index("Downloads: Auto-Sync (audio)"),
                                                     order.index("Downloads: Broken subtitles reported")))
-    # F-M458 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
+    # DL-25 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
     # longer than "Downloads: rejected after being fetched", the longest row the table already fits.
-    # F-M982 (Betreiber-Anweisung 12.12.2026): „Single subtitles downloaded (files/subs)" ist mit
+    # LG-05 (Betreiber-Anweisung 12.12.2026): „Single subtitles downloaded (files/subs)" ist mit
     # 41 Zeichen laenger als die alte Grenze (39, „Downloads: rejected after being fetched"). Die
     # Anforderung des Betreibers geht der abgeleiteten Breitenregel vor — die Grenze ist deshalb die
     # laengste Zeile, die er selbst benannt hat.
@@ -650,30 +650,30 @@ def main():
         len("Downloads: rejected after being fetched"),
         len("Subtitles downloaded (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
-    check("no statistics label is longer than the longest row the table already fits (F-M458)",
+    check("no statistics label is longer than the longest row the table already fits (DL-25)",
           not too_long,
           "too long: %s (max %d characters)" % (too_long, longest_fitting))
-    # F-M459 (operator order 10.11.2026): "die statistics zahlen wie beim status in der tabelle
+    # DL-25 (operator order 10.11.2026): "die statistics zahlen wie beim status in der tabelle
     # rechtsbuendig". Right-aligning inside the cell was already there and still looked ragged,
     # because the table was only as wide as label plus figure. It now spans the field and pushes the
     # value column to the right edge, so the figures end where the status and worker columns end.
     stats_grid = re.search(r"#StatsTable \{(.*?)\}", html, re.S)
-    check("the statistics grid spans the field and pins the figures to its right edge (F-M459)",
+    check("the statistics grid spans the field and pins the figures to its right edge (DL-25)",
           stats_grid is not None
           and "justify-content: space-between" in stats_grid.group(1)
           and "width: 100%" in stats_grid.group(1),
           "grid block: %s" % (stats_grid.group(1)[:80] if stats_grid else "not found"))
     # The two withdrawn counters must not come back by halves: a row deleted from the page while the
-    # field stays in the API is the F-M218 file-pair trap in reverse, and it leaves a counter that
+    # field stays in the API is the LG-03 file-pair trap in reverse, and it leaves a counter that
     # still counts and is never read.
-    # Checked across EVERY carrier, not just the page: a withdrawal done by halves is the F-M218
+    # Checked across EVERY carrier, not just the page: a withdrawal done by halves is the LG-03
     # file-pair trap in reverse — the row disappears from the table while the field survives in the
     # entity, the writer or the API, and the counter keeps counting with nobody reading it. Planted
     # and confirmed RED for the page AND for the API field separately (a page-only check passed the
     # planted API field, which is why this reads all four sources).
     withdrawn = {
-        # F-M1035 (Betreiber 14.12.2026: "Ja. Ohne deploy"): die Zeile der losen Umbenennungen faellt
-        # samt Zaehler und Feld weg — die Umbenennung selbst ist mit F-M1024 entfallen, also konnte der
+        # (Betreiber 14.12.2026: "Ja. Ohne deploy"): die Zeile der losen Umbenennungen faellt
+        # samt Zaehler und Feld weg — die Umbenennung selbst ist mit CF-21 entfallen, also konnte der
         # Zaehler nur noch null melden.
         "loose-language": ("Loose subtitles: language codes added", "LooseSubtitlesRenamed",
                            "LooseSubtitlesRenamed", "looseSubtitlesRenamed", "_pendingLooseSubtitlesRenamed"),
@@ -703,21 +703,21 @@ def main():
         check("the withdrawn %s counter is gone from every carrier" % label,
               not rows_left and not live,
               "row(s) %s / still wired in %s" % (rows_left, live))
-    # F-M311: the language-code row is the only one that is NOT a direction — it counts FILES the
+    # LG-05: the language-code row is the only one that is NOT a direction — it counts FILES the
     # seeder edited on disk, and the seeder serves both directions. A direction prefix would claim a
     # scope the count does not have. Asserted because it sits among prefixed rows and "Downloads:" is
     # the tempting thing to write.
     check("the language-code row carries no direction prefix",
           "Media files: language codes added" in order,
           "row missing or renamed: %s" % order)
-    # F-M218 (user decision 07.10.2026): the upload row must NOT say "after being fetched" — the
+    # LG-03 (user decision 07.10.2026): the upload row must NOT say "after being fetched" — the
     # upload direction fetches nothing, every increment sits on a skip path ahead of the API call.
     # Asserted because the wording was copied from the download row and reads as plausible: nothing
     # breaks, the number is right, only the sentence is false. Also asserted positively, so a rename
     # to something else has to be a deliberate act rather than a silent drift.
     # 02.11.2026 (operator): the word "discarded" read as "SubDL threw an upload away" — the row
     # counted attempts that never left, so it said "stopped before sending".
-    # 18.11.2026 (operator, F-M595): „Stopped before sending bitte nur noch für qa fails in die
+    # 18.11.2026 (operator, LG-04): „Stopped before sending bitte nur noch für qa fails in die
     # Statistik. Wording: Uploads qa fails not uploaded" — the row counts ONLY the quality-gate
     # verdicts now, and it says so. The point of the assertion stays: no upload row may claim a
     # fetch, and a rename has to be deliberate.
@@ -731,7 +731,7 @@ def main():
           "Downloads: rejected after being fetched" in order,
           "download row missing or renamed: %s" % [o for o in order if o.startswith("Downloads:")])
 
-    # F-M322 (operator correction 08.10.2026): the row labels are SHORT. "direction" is written
+    # DL-25 (operator correction 08.10.2026): the row labels are SHORT. "direction" is written
     # "dir" and the year row names the year, not the tag it is carried on. Asserted as a pair of
     # negatives, because the long forms are the ones a copy-paste re-introduces and the table
     # renders perfectly either way — the only thing that changes is that it no longer fits.
@@ -739,7 +739,7 @@ def main():
           not any("year tag" in o for o in order),
           "a row still says 'year tag': %s" % [o for o in order if "year" in o])
 
-    # F-M322 (operator order 08.10.2026): the value column is sized for SIX digits and right-aligned,
+    # DL-25 (operator order 08.10.2026): the value column is sized for SIX digits and right-aligned,
     # so every number shares one edge. Asserted, because the failure is invisible in a screenshot:
     # with max-content alone the column takes the width of the widest number PRESENT, so the row of
     # numbers looks aligned on the day it is looked at and shifts as the counters grow.
@@ -757,7 +757,7 @@ def main():
     api_src = os.path.abspath(api_src)
     if os.path.exists(api_src):
         api = open(api_src, encoding="utf-8").read()
-        # F-M920: das Feld darf jetzt einen Live-Zuschlag tragen (`row.Uploaded + lauf`), der
+        # UP-33: das Feld darf jetzt einen Live-Zuschlag tragen (`row.Uploaded + lauf`), der
         # Ursprung bleibt `row.` — deshalb ohne Zwang auf das Komma.
         api_fields = set(re.findall(r"^\s+(\w+) = row\.(\w+)", api, re.M))
         api_names = {f for _, f in api_fields}
@@ -769,11 +769,11 @@ def main():
         check("the fitted-to-audio row reads a field the API sends",
               "FittedToAudio" in api_names,
               "FittedToAudio missing from the Stats endpoint")
-        # F-M928: dasselbe fuer die zweite Messart.
+        # UP-51: dasselbe fuer die zweite Messart.
         check("the fitted-to-subtitle row reads a field the API sends",
               "FittedToSubtitle" in api_names,
               "FittedToSubtitle missing from the Stats endpoint")
-        # F-M311: same for the language-code counter — a name invented in the page would render a
+        # LG-05: same for the language-code counter — a name invented in the page would render a
         # permanent 0 and look like a feature that never fires.
         check("the language-code row reads a field the API sends",
               "LanguageCodesAllocated" in api_names,
@@ -802,9 +802,9 @@ def main():
             # (there is no field whose name equals its parameter), and comparing field names to
             # parameter names reports a complete guard as broken.
             add = plugin[plugin.index("public void AddStatusCounters("):]
-            # F-M1004: der Schreiber endet nicht mehr an einem Upsert, sondern an der SQL-Zeile; die
-            # F-M1003-Fehlerzeile steht als letzte Anweisung der Methode und schliesst den Rumpf ab.
-            # F-M1006: die Methode endet nicht mehr an einer Fehlerzeile, sondern an der Buchung ins
+            # CF-16: der Schreiber endet nicht mehr an einem Upsert, sondern an der SQL-Zeile; die
+            # CF-16-Fehlerzeile steht als letzte Anweisung der Methode und schliesst den Rumpf ab.
+            # CF-16: die Methode endet nicht mehr an einer Fehlerzeile, sondern an der Buchung ins
             # Journal; der Anker ist die letzte Anweisung vor dem Rueckgabewert.
             add = add[:add.index("StatisticsLedger.RecordAll(db, vorgang, deltas)")]
             sig = add[:add.index(")")]
@@ -815,7 +815,7 @@ def main():
                   "missing from the guard: %s" % ", ".join(not_guarded))
             # And every parameter must actually reach a column: a parameter the guard checks but
             # the writer never stores silently accepts work and reports nothing.
-            # F-M1006: die Parameter landen nicht mehr in einer UPDATE-Zeile, sondern in der Liste der
+            # CF-16: die Parameter landen nicht mehr in einer UPDATE-Zeile, sondern in der Liste der
             # Deltas, die ins Journal gebucht werden.
             body_after = add[add.index("var deltas = "):]
             unwritten = sorted(p for p in params
@@ -852,7 +852,7 @@ def main():
     else:
         check("the status controller is reachable for the field cross-check", False, api_src)
 
-    # F-M324: the renderer exists ONCE. It used to be duplicated in configPage.js, and the two
+    # DL-24: the renderer exists ONCE. It used to be duplicated in configPage.js, and the two
     # copies had to be asserted IDENTICAL because a row added to one only would render in one
     # embedding and not the other. There is no second copy any more, so the check that remains is
     # that the surviving one carries the renderer at all — and that no second file reappears.
@@ -861,7 +861,7 @@ def main():
     check("no second copy of the page script exists",
           not os.path.isfile(os.path.join(os.path.dirname(path), "configPage.js")))
 
-    # ---- 6h. F-M322: the auto-sync's own light and the switch wording ----
+    # ---- 6h. DL-25: the auto-sync's own light and the switch wording ----
     # The operator asked for the alignment's status as its own readout, both in the Workers list and
     # under the download switch, and for the switch to say what it does in plain words. Asserted on the
     # SOURCE because all three failures are silent: a light wired to a worker the API does not publish
@@ -882,7 +882,7 @@ def main():
     if not os.path.exists(pipeline_src):
         check("the download pipeline is reachable for the counter check", False, pipeline_src)
 
-    # F-M913/F-M914: the switch names the reference the fit really uses — the file's own embedded
+    # DL-19: the switch names the reference the fit really uses — the file's own embedded
     # subtitle. The audio is only the fallback, so "spoken track" no longer describes the switch.
     check("the download switch names the sync without promising a reference",
           "Automatically synchronize subtitle</span>" in html,
@@ -900,7 +900,7 @@ def main():
           "Correct subtitle timing" not in html,
           "old wording left behind")
 
-    # F-M322 (operator correction 08.10.2026): the worker row and the statistics row spell the same
+    # DL-25 (operator correction 08.10.2026): the worker row and the statistics row spell the same
     # thing the same way — "Auto-Sync". Asserted POSITIVELY and as a negative pair, because the two
     # spellings drifted apart once already ("Autosync" here, "Auto-Synch" there) and neither breaks
     # the page: one word for one worker is the point.
@@ -914,7 +914,7 @@ def main():
           '"Upl. Postproc."' in worker_src and '"Postproc."' not in worker_src,
           "postprocessing row not renamed")
 
-    # F-M322 (operator order 08.10.2026, corrected the same day): the auto-sync's light lives in the
+    # DL-25 (operator order 08.10.2026, corrected the same day): the auto-sync's light lives in the
     # WORKERS LIST and nowhere else. The first version also mirrored it under the download switch;
     # the operator struck that — one readout, one place. Asserted as an ABSENCE, because a mirror is
     # exactly the kind of thing that gets helpfully re-added and the page still renders either way:
@@ -928,9 +928,9 @@ def main():
           "the mirrored light's script survived the markup")
 
     # The statistics row says what it counts, and it counts the FILES THE RUN MOVED — the operator's
-    # order is that only successful auto-syncs are measured, so a "no proven gain" file (F-M321) must
+    # order is that only successful auto-syncs are measured, so a "no proven gain" file (DL-21) must
     # not reach this counter. Asserted as a positive/negative pair on the pipeline source.
-    # F-M928: ZWEI Zeilen — „(text)" und „(audio)". Die eine Zeile las nur den Tonabgleich und
+    # UP-51: ZWEI Zeilen — „(text)" und „(audio)". Die eine Zeile las nur den Tonabgleich und
     # meldete 0, obwohl der Lauf 24 Untertitel gegen die eingebettete Textspur ausgerichtet hatte.
     check("the statistics rows are named for the auto-sync, one per measurement",
           "Downloads: Auto-Sync (text)" in order and "Downloads: Auto-Sync (audio)" in order,
@@ -949,7 +949,7 @@ def main():
     else:
         check("the download pipeline is reachable for the counter check", False, pipeline_src)
 
-    # ---- 6b2. F-M322/T134: the auto-sync row survives the UPLOAD direction ----
+    # ---- 6b2. DL-25/T134: the auto-sync row survives the UPLOAD direction ----
     # The row is written from RunDirectionAsync, which runs for BOTH directions; the download's summary
     # is the upload run's `null`. The first version dereferenced it straight away, and the NRE it threw
     # landed AFTER a green run — the upload's catch painted that direction red and MarkCycleFailure
@@ -983,18 +983,18 @@ def main():
     else:
         check("the dispatcher is reachable for the auto-sync null check", False, disp)
 
-    # ---- 6c. F-M309/T124: the fit's logging split ----
+    # ---- 6c. LG-11/T124: the fit's logging split ----
     # Normal must show WHETHER the fit ran and HOW MUCH it did; Verbose must show WHICH audio track
     # and WHICH subtitle. Asserted on the source because the levels are what make the feature
     # falsifiable in the field: a fit that leaves no Normal trace cannot be told apart from a fit
-    # that never ran, and F-M286 requires every counter to be printed somewhere.
+    # that never ran, and LG-04 requires every counter to be printed somewhere.
     dl = os.path.abspath(os.path.join(os.path.dirname(path), "..", "Pipeline", "DownloadPipeline.cs"))
     if os.path.exists(dl):
         src = open(dl, encoding="utf-8").read()
         check("the run START line names the fit switch at Normal",
               # LOGGING.md 1.11: `:l` druckt das Wort ohne Anführungszeichen
               "audio fit={Fit:l}" in src)
-        # F-M913: die Zeile nennt jetzt BEIDE Herkuenfte — die Zahl der Anpassungen gesamt und die
+        # DL-19: die Zeile nennt jetzt BEIDE Herkuenfte — die Zahl der Anpassungen gesamt und die
         # Aufteilung zwischen eingebettetem Untertitel und Ton. Ein blosses "fitted to audio" waere
         # eine falsche Auskunft, sobald die Referenz der Untertitel war.
         check("the run DONE line carries the fit counter at Normal",
@@ -1017,7 +1017,7 @@ def main():
     else:
         check("DownloadPipeline.cs reachable for the logging check", False, dl)
 
-    # ---- 6d. F-M311: the seeder's counter must not be lost before a run reports it ----
+    # ---- 6d. LG-05: the seeder's counter must not be lost before a run reports it ----
     # The scan does not always get a run (no arrivals, empty queue), and it has edited files either
     # way — so the pending counter must ACCUMULATE across scans and be cleared exactly once, by the
     # writer. An assignment here loses every number produced by a scan whose direction ended without
@@ -1034,17 +1034,17 @@ def main():
     else:
         check("ScribeEventDispatcher.cs reachable for the counter check", False, disp)
 
-    # ---- 6e. F-M312/F-M313: a dry run must not RENAME a loose subtitle either ----
-    # The container rewrite was already suppressed (F-M263), but this rename had NO dry-run guard:
+    # ---- 6e. CF-21/CF-25: a dry run must not RENAME a loose subtitle either ----
+    # The container rewrite was already suppressed (RT-09), but this rename had NO dry-run guard:
     # the seeder contained not one DryRun check, and the gate's switch covers the container only — so
-    # a dry run moved the user's files while reporting that it writes nothing (F-M22). Asserted on the
+    # a dry run moved the user's files while reporting that it writes nothing (UP-25). Asserted on the
     # source because the symptom is silent and rare: it only shows on an install that has unlabelled
     # sidecars AND a dry run armed, and nothing in the log contradicts the report.
     sd = os.path.abspath(os.path.join(os.path.dirname(path), "..", "ScheduledTasks", "ScribeSeeder.cs"))
     if os.path.exists(sd):
         sdsrc = open(sd, encoding="utf-8").read()
         # The predicate must exist AND cover BOTH directions: the seeder serves no single direction,
-        # so tying the write to one switch would let the other dry run edit the library (F-M22).
+        # so tying the write to one switch would let the other dry run edit the library (UP-25).
         # Matched on the PREDICATE BODY, not on the call site: an earlier form of this check tested a
         # condition that was true for any file containing the call — it could never fail.
         pred_start = sdsrc.find("private static bool DryRunActive()")
@@ -1052,27 +1052,27 @@ def main():
         check("the seeder has a dry-run predicate covering both directions",
               pred_start >= 0 and "DryRun" in pred_body and "DownloadDryRun" in pred_body,
               "DryRunActive must consult BOTH switches: %r" % pred_body[:70])
-        # F-M1024 (Bediener 13.12.2026: "Umbenennen ganz lassen"): der Seeder benennt keine Beidatei
+        # CF-21 (Bediener 13.12.2026: "Umbenennen ganz lassen"): der Seeder benennt keine Beidatei
         # mehr um — damit entfaellt die Umbenennung samt ihrer Trockenlauf-Sperre. Geprueft wird jetzt das
         # Gegenteil: es gibt keinen Verschiebe-Aufruf mehr, dafuer die neue Zeile.
-        check("and the seeder no longer renames a sidecar at all (F-M1024)",
+        check("and the seeder no longer renames a sidecar at all (CF-21)",
               "File.Move(loosePath, target)" not in sdsrc
-              and "the name is left as it is (F-M1024)" in sdsrc,
+              and "the name is left as it is (CF-21)" in sdsrc,
               "the rename must be gone, not merely guarded")
         # The counter must count the MOVE, not the attempt: driving it off the path comparison would
         # count a refusal whose target happened to differ, and off the call itself a dry run.
-        # F-M1024: mit der Umbenennung entfaellt auch ihr Zaehler. Er bleibt als Feld bestehen und
+        # CF-21: mit der Umbenennung entfaellt auch ihr Zaehler. Er bleibt als Feld bestehen und
         # meldet ehrlich null — statt eines Fortschritts, den es nicht mehr gibt.
-        check("no rename counter can claim work any more (F-M1024)",
+        check("no rename counter can claim work any more (CF-21)",
               "renamed = true;" not in sdsrc and "out bool renamed" not in sdsrc,
               "the rename counter must be gone together with the rename")
-        check("the rename counter is gone together with its row (F-M1035)",
+        check("the rename counter is gone together with its row (CF-21)",
               "LooseSubtitlesRenamed" not in sdsrc and ".Renamed;" not in sdsrc,
               "the seeder still carries a counter nobody reads")
     else:
         check("ScribeSeeder.cs reachable for the dry-run check", False, sd)
 
-    # ---- 6g. F-M314: the rename hangs off the SAME switch as the container write ----
+    # ---- 6g. LG-10: the rename hangs off the SAME switch as the container write ----
     # Two switches for one act — allocating a missing language code — let the operator ask for
     # allocation and still get a library that reads as unlabelled. The rename used to sit on
     # `UploadResolveUnd`, the UPLOADER's switch on the Upload tab, which never owned a seeder pass
@@ -1094,12 +1094,12 @@ def main():
               sdsrc2.count("config?.AllocateMissingLanguageCodes != true") >= 2,
               "container and rename must consult the same switch")
 
-    # ---- 6f. F-M1035: der Kanal des entfallenen Zaehlers bleibt nicht als Leitung stehen ----
-    # Ein Feld, das niemand mehr liest, ist die Haelfte einer Ruecknahme (F-M218). Geprueft wird der
+    # ---- 6f. CF-21: der Kanal des entfallenen Zaehlers bleibt nicht als Leitung stehen ----
+    # Ein Feld, das niemand mehr liest, ist die Haelfte einer Ruecknahme (LG-03). Geprueft wird der
     # Dispatcher, weil er den Zaehler frueher uebernahm und an den Schreiber reichte.
     if os.path.exists(disp):
         dsrc2 = open(disp, encoding="utf-8").read()
-        check("the withdrawn counter left no channel behind (F-M1035)",
+        check("the withdrawn counter left no channel behind (CF-21)",
               "_pendingLooseSubtitlesRenamed" not in dsrc2
               and "delta.LooseSubtitlesRenamed" not in dsrc2,
               "the dispatcher still carries the withdrawn counter")
@@ -1122,7 +1122,7 @@ def main():
         finally:
             os.unlink(tmp)
 
-    # ---- F-M324 (operator order 08.10.2026): the download tab reads in the order the cycle works ----
+    # ---- DL-24 (operator order 08.10.2026): the download tab reads in the order the cycle works ----
     # "Continue after daily limit" directly above "Follow-up rounds for downloads", and BOTH above
     # the quality-gates heading, where "Automatically synchronize" used to sit. Asserted as ORDER,
     # not as presence: all three controls render perfectly in any sequence, so a presence check
@@ -1134,7 +1134,7 @@ def main():
     pos_fu = dl_section.find('id="FollowUpRoundsDownload"')
     pos_sync = dl_section.find('id="QaDownloadAutoSync"')
     pos_gates = dl_section.find("Quality gates (before download save)")
-    # F-M711: der Kasten ist entfernt — die Reihenfolge-Pruefung entfaellt mit ihm.
+    # ST-28: der Kasten ist entfernt — die Reihenfolge-Pruefung entfaellt mit ihm.
     check("download: Follow-up rounds comes before Automatically synchronize",
           pos_fu != -1 and pos_sync != -1 and pos_fu < pos_sync,
           "follow-up=%d sync=%d" % (pos_fu, pos_sync))
@@ -1148,7 +1148,7 @@ def main():
           dl_section.count('id="QaDownloadAutoSync"') == 1,
           "count=%d" % dl_section.count('id="QaDownloadAutoSync"'))
 
-    # ---- F-M339 (operator order 09.10.2026): every gate names its default --------------------
+    # ---- LG-07 (operator order 09.10.2026): every gate names its default --------------------
     # "Bei Quality gates upload fehlen noch die defaults in der gui" - then, after the first pass:
     # "3 von 5 fehlen". Of the FIVE gates in "Quality gates (before upload)" exactly three carried
     # no default: Minimum cue count, Validate SRT structure and Check sync plausibility. The two
@@ -1157,7 +1157,7 @@ def main():
     # Asserted by PAIRING each checkbox with its own description, because a count of the word
     # "Default:" in the section is satisfied by one row carrying it twice - and the section also
     # opens with a block intro that is not a field. Every gate the operator can tick must state
-    # what it is set to out of the box (F-M230), and the number of gates is asserted too, so a row
+    # what it is set to out of the box (CF-01), and the number of gates is asserted too, so a row
     # added later cannot slip in unlabelled.
     # The section ends with the UPLOAD TAB, not with the other heading: the download tab's markup
     # sits between them (measured: the download tab opens 33 lines after this section starts), so
@@ -1179,28 +1179,28 @@ def main():
                            r'<div class="fieldDescription">(.*?)</div>',
                            ug_section, re.S)
     missing = [gid for gid, desc in gate_rows if "Default:" not in desc]
-    check("F-M339: every upload quality gate names its default",
+    check("LG-07: every upload quality gate names its default",
           gate_rows and not missing,
           "gates=%d, without a default: %s" % (len(gate_rows), missing or "none"))
-    check("F-M339: the upload section still holds its five gates",
+    check("LG-07: the upload section still holds its five gates",
           len(gate_rows) == 5,
           "count=%d - a row added later must be checked for its default too" % len(gate_rows))
-    check("F-M339: the three that were missing are named explicitly",
+    check("LG-07: the three that were missing are named explicitly",
           not [g for g in ("QaMinCues", "QaValidateSrt", "QaCheckSync") if g in missing],
           "the operator counted them: 3 of 5")
 
-    # ---- F-M338 (operator order 09.10.2026): the two directions read the same --------------
+    # ---- RS-07 (operator order 09.10.2026): the two directions read the same --------------
     # "In upload gui: continue after daily limit (ohne api)". The upload control carried a word the
     # download control does not ("Continue after daily API limit" vs "Continue after daily limit"),
     # and the operator dropped it. Asserted as a PARITY between the two labels plus the ABSENCE of
-    # the word: the two switches do the same thing in their own direction (F-M49), so a difference
+    # the word: the two switches do the same thing in their own direction (RS-07), so a difference
     # in wording reads as a difference in behaviour - which is what makes the extra words worse
     # than redundant.
     up_pos = html.find('id="UploadContinueAfterLimit"')
     dl_pos = html.find('id="DownloadContinueAfterLimit"')
 
     def _visible_label(pos):
-        """Nur der SICHTBARE Satz. Seit F-M526 haengt ein Quellenmerker IM Text-Span
+        """Nur der SICHTBARE Satz. Seit QA-14 haengt ein Quellenmerker IM Text-Span
         („… <span class=src-badge>SubDL only</span>"); ein Vergleich der rohen Spans wuerde
         den Merker mitzaehlen und die Paritaet der beiden Richtungen falsch bewerten."""
         if pos == -1:
@@ -1211,62 +1211,62 @@ def main():
 
     up_label = _visible_label(up_pos)
     dl_label = _visible_label(dl_pos)
-    # F-M711: der Kasten "Continue after daily limit" steht nicht mehr in der Weboberfläche — die
+    # ST-28: der Kasten "Continue after daily limit" steht nicht mehr in der Weboberfläche — die
     # Einstellung ist ein Feld der SubDL-Karte geworden. Damit entfällt die Satzgleichheit beider
     # Richtungen; die Prüfung auf das Verschwinden steht weiter unten, wo `page_src` vorliegt.
 
-    # ---- F-M850 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit roter
+    # ---- SR-43 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit roter
     # Hintergrundfarbe belegt. Blöcke connections bis statistics gehen in einen neuen reiter status nach
     # Essential in normaler reiter farbe"): der erste Reiter heisst Essential und ist rot, der neue Reiter
     # Status steht direkt dahinter in normaler Farbe, und die Bloecke sind sauber getrennt.
     knopf_folge = re.findall(r'data-tab="([a-z]+)">([A-Za-z]+)</button>', html)
-    check("F-M850: the tab row reads Essential, Status, Download, Upload, Expert",
+    check("SR-43: the tab row reads Essential, Status, Download, Upload, Expert",
           knopf_folge[:5] == [("essential", "Essential"), ("status", "Status"),
                               ("download", "Download"), ("upload", "Upload"), ("expert", "Expert")],
           "gemessen: " + str(knopf_folge[:5]))
     ess = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
     sta = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
-    check("F-M850: Essential carries the settings up to and including Media files",
+    check("SR-43: Essential carries the settings up to and including Media files",
           "<h3>Media files</h3>" in ess and "<h3>Connections</h3>" not in ess
           and 'id="DownloadLanguagesDisplay"' in ess)
-    check("F-M850: Status carries Connections, Workers and Statistics",
+    check("SR-43: Status carries Connections, Workers and Statistics",
           "<h3>Connections</h3>" in sta and "<h3>Workers</h3>" in sta and "<h3>Statistics</h3>" in sta
           and 'id="WorkerRunList"' in sta and 'id="StatsTable"' in sta)
-    check("F-M850: the Essential tab is red, the Status tab is not",
+    check("SR-43: the Essential tab is red, the Status tab is not",
           '.subdl-tab-btn[data-tab="essential"] { background: #7a1f24;' in html
           and '.subdl-tab-btn[data-tab="status"]' not in html)
-    # F-M851 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den balken Connections
+    # SR-43 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den balken Connections
     # zu Qouta ... libary directories wird zu einer eigenen Hauptüberschrift"): drei Hauptueberschriften.
     stat851 = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
-    check("F-M851: Quota heads the bars, Connections heads the lights",
+    check("SR-43: Quota heads the bars, Connections heads the lights",
           stat851.find("<h3>Quota</h3>") != -1
           and stat851.find("<h3>Quota</h3>") < stat851.find('id="ScribeQuotaBox"')
           and stat851.find("<h3>Connections</h3>") > stat851.find('id="ScribeQuotaBox"')
           and stat851.find("<h3>Connections</h3>") < stat851.find('id="ScribeStatusBox"'))
-    check("F-M851: Library directories is a heading of its own, outside the lights box",
+    check("SR-43: Library directories is a heading of its own, outside the lights box",
           "<h3>Library directories</h3>" in stat851 and "<h4" not in stat851
           and stat851.find("<h3>Library directories</h3>") > stat851.find('id="ScribeStatusBox"'))
-    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # SR-43 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
     # ganz unten genügt dort"): der Save-Knopf verschwindet auf dem Status-Reiter, der Auffrischknopf bleibt.
-    check("F-M852: the save button hides on the Status tab and returns on every other tab",
+    check("SR-43: the save button hides on the Status tab and returns on every other tab",
           'id="SubdlSaveRow"' in html
           and "saveRow.style.display = (tab === 'status') ? 'none' : ''" in html)
-    check("F-M852: the Status tab still ends with the refresh button",
+    check("SR-43: the Status tab still ends with the refresh button",
           stat851.find('id="RefreshSubdlStatus"') > stat851.find('id="StatsTable"'))
 
-    check("F-M851: a light row never wraps and cuts its text with an ellipsis",
+    check("SR-43: a light row never wraps and cuts its text with an ellipsis",
           "flex-wrap: nowrap" in html and "text-overflow: ellipsis" in html)
-    # F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
+    # SR-43 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
     # Beschriftung bleibt vollstaendig — Adresse und " API" gehoeren zum Namen der Quelle.
-    check("F-M851: the labels keep their address and ' API' (never shrunk)",
+    check("SR-43: the labels keep their address and ' API' (never shrunk)",
           "flex: 0 0 auto; white-space: nowrap" in html
           and ".subdl-label { flex: 0 1 auto" not in html
           and "OpenSubtitles.com Login" in html and "subsource.net API" in html)
 
-    check("F-M850: the page opens on Essential",
+    check("SR-43: the page opens on Essential",
           "subdlShowTab('essential')" in html and "subdlShowTab('general')" not in html)
 
-    # ---- F-M337 (operator order 09.10.2026): the General tab carries everything that matters ----
+    # ---- DL-24 (operator order 09.10.2026): the General tab carries everything that matters ----
     # "Target languages (download, required)" moves up under the library selection, so the first
     # tab holds the three things a run needs: which libraries, which languages, and the switches.
     # FOLLOW-UP (same order, second pass): the control was a `<label class="inputLabel">` inside an
@@ -1284,44 +1284,44 @@ def main():
     gen_section = html[gen_start:gen_end if gen_end != -1 else len(html)]
     dl_start = html.rfind('data-tab-content="download"')
     dl_section = html[dl_start:]
-    check("F-M337: Target languages sits on the Essential tab",
+    check("DL-24: Target languages sits on the Essential tab",
           'id="DownloadLanguagesDisplay"' in gen_section,
           "the operator asked for it there: the first page carries what a run needs")
-    check("F-M337: Target languages is GONE from the Download tab",
+    check("DL-24: Target languages is GONE from the Download tab",
           'id="DownloadLanguagesDisplay"' not in dl_section,
           "a second copy would render and be saved twice, last one winning")
-    check("F-M337: Target languages sits BELOW the library selection",
+    check("DL-24: Target languages sits BELOW the library selection",
           gen_section.find('id="LibraryList"') < gen_section.find('id="DownloadLanguagesDisplay"'),
           "the operator asked for it under the library list")
-    check("F-M337: Target languages sits ABOVE the refetch interval",
+    check("DL-24: Target languages sits ABOVE the refetch interval",
           gen_section.find('id="DownloadLanguagesDisplay"') < gen_section.find('id="RefetchInterval"'),
           "it belongs to the same block as the library, not below the schedule")
-    check("F-M337: exactly ONE Target languages control on the page",
+    check("DL-24: exactly ONE Target languages control on the page",
           html.count('id="DownloadLanguagesDisplay"') == 1,
           "count=%d" % html.count('id="DownloadLanguagesDisplay"')) 
-    check("F-M337: the picker button and the modal are still wired",
+    check("DL-24: the picker button and the modal are still wired",
           'id="DownloadLangList"' in html and 'DownloadLangPickerBtn' in html
           and "subdlGetSelectedLangs" in html and "subdlPopulateLangList" in html,
           "the control moved, not the machinery - moving the block must not orphan the picker")
     # The heading itself: an `<h3>` whose text names the direction, and the input is NOT inside a
     # field container any more (an `inputContainer` around it is what made it read as a field).
-    # F-M860 (Vorschlag 1, angenommen): die Zielsprachen sind eine Unterueberschrift des Setup-Blocks; die
+    # SR-44 (Vorschlag 1, angenommen): die Zielsprachen sind eine Unterueberschrift des Setup-Blocks; die
     # Pflichtmarke traegt der Block, nicht mehr jedes Feld.
     head = re.search(r"<h4>Target languages \(download\)</h4>", gen_section)
-    check("F-M337: the heading names the direction it belongs to",
+    check("DL-24: the heading names the direction it belongs to",
           head is not None,
           "a bare \"Target languages\" does not say whose languages, while its siblings name theirs")
-    check("F-M337: the heading is a real heading element, not a styled label",
+    check("DL-24: the heading is a real heading element, not a styled label",
           head is not None and '<div class="inputContainer">' not in gen_section[head.end():head.end() + 260],
           "the field-container form is what made it read as a caption rather than a section")
-    check("F-M337: the control is the only one on the page with this heading",
+    check("DL-24: the control is the only one on the page with this heading",
           html.count("Target languages (download") == 1,
           "count=%d" % html.count("Target languages (download"))
-    check("F-M337: the old label form is gone",
+    check("DL-24: the old label form is gone",
           'inputLabelUnfocused" for="DownloadLanguagesDisplay"' not in html,
           "leaving it behind would render a second, stale caption")
 
-    # ---- F-M324: one worker row, one worker's own result ----
+    # ---- DL-24: one worker row, one worker's own result ----
     # The green branch handed the SEEDER's string to every direction row, so `Seeder` and `Upload`
     # carried the identical sentence on the live endpoint (measured on prod) while the upload row
     # never stated its own result. Asserted as a negative pair, because both spellings render.
@@ -1360,7 +1360,7 @@ def main():
         check("a skipped leg does not overwrite a scan that ran this cycle",
               "_seedLegsScanned > 0" in disp_src)
 
-        # ---- F-M330 (operator order 08.10.2026): one lit lamp, for the worker that is working ----
+        # ---- LG-17 (operator order 08.10.2026): one lit lamp, for the worker that is working ----
         # "seeder gets blue only, download only download, upload only upload — as it is successive."
         # Measured live on prod before the fix: the Seeder scanned while Download AND Upload were
         # already blue, both started 19:12:52 by the same cycle. The cycle marked both directions up
@@ -1393,7 +1393,7 @@ def main():
               "DirectionRowWritten(upload: true)" in task_src
               and "DirectionRowWritten(upload: false)" in task_dl)
 
-    # ---- F-M331 (operator order 08.10.2026): a spent allowance acts like the download switch ----
+    # ---- DL-07 (operator order 08.10.2026): a spent allowance acts like the download switch ----
     # "Api limit oder download limit voll, downloader startet erst garnicht." Measured on prod the
     # same day: the 50/day download limit was spent from 05:59, yet four further cycles each walked
     # ~1000 queued items, spent the day's SEARCH allowance (59 -> 194) and saved nothing.
@@ -1413,7 +1413,7 @@ def main():
         check("the download queue is gated by that flag, like the download switch",
               "downloadAllowed ||" in seed_src
               and "bool downloadAllowed = true" in seed_src,
-              "a spent limit must keep items out of the queue the way switching off does — unless another source can run (F-M492)")
+              "a spent limit must keep items out of the queue the way switching off does — unless another source can run (TM-14)")
     if disp_src:
         # Assert the EXACT call site, not the method name: `if (false) …ReadDownloadAllowanceAsync(…)`
         # contains every one of those words and disables the probe completely. Measured: the
@@ -1447,29 +1447,29 @@ def main():
               "heldByAllowance" in disp_src
               and "!config.AnyDownloadEnabled || heldByAllowance" in disp_src,
               "gating only the fill still walks what earlier cycles queued")
-        # F-M365 superseded the deferred row: a held-back download writes NO row (a row would have
+        # LG-16 superseded the deferred row: a held-back download writes NO row (a row would have
         # to invent a time for work that did not happen) and says why in the log instead.
         check("and a held-back download writes no row, it sets the flag",
               "_downHeldByAllowance = true" in disp_src
               and "Outcome.Deferred, _downloadAllowanceHeld" not in disp_src,
-              "F-M365: no direction outcome, so no row")
-        # LOGGING.md 1.10: genau EIN Ereignis-Code pro Zeile — der Code der Zeile ist F-M331
-        # („queued items stay due"), F-M365 steht als Kommentar an der Fundstelle.
+              "LG-16: no direction outcome, so no row")
+        # LOGGING.md 1.10: genau EIN Ereignis-Code pro Zeile — der Code der Zeile ist DL-07
+        # („queued items stay due"), LG-16 steht als Kommentar an der Fundstelle.
         check("and the log line carries the reason the direction was held back",
               "download held back \u2014 {Reason}" in disp_src
-              and "(F-M331)" in disp_src
-              and "(F-M331); no worker row" not in disp_src)
+              and "(DL-07)" in disp_src
+              and "(DL-07); no worker row" not in disp_src)
         check("the flag is handed to the seeder, so the queue stays empty too",
               "downloadAllowed: _downloadAllowanceHeld == null" in disp_src)
 
-    # ---- F-M334 (operator order 09.10.2026): the dry run escapes the DOWNLOAD brake, not the search one ----
+    # ---- DL-06 (operator order 09.10.2026): the dry run escapes the DOWNLOAD brake, not the search one ----
     # "Also weiter wenn download dry run test ein" — the test could not be started: the probe read
     # 50/50 and held back the one run whose entire purpose is to report what WOULD happen.
     #
     # Only the FILE brake may be skipped. A dry run DOES search every item, spends search quota and
     # draws every line it prints from those answers, so the search allowance must keep holding it —
     # an exception that lifted both would let a dry run walk a library with the search quota spent
-    # and print nothing, which is the same wall F-M331 was written against.
+    # and print nothing, which is the same wall DL-07 was written against.
     #
     # Asserted by POSITION inside the probe, and the closing brace is the point: it proves the
     # download read sits INSIDE the guard while the search read sits OUTSIDE it. Two separate
@@ -1511,7 +1511,7 @@ def main():
               "!config.DownloadDryRun" in _probe and "!config.DryRun" not in _probe,
               "the two switches are separate settings; the wrong one would exempt the wrong mode")
 
-    # ---- F-M335 (operator order 09.10.2026): the dry run's queue guard, and the Auto-Sync row's start ----
+    # ---- DL-06 (operator order 09.10.2026): the dry run's queue guard, and the Auto-Sync row's start ----
     # TWO defects the operator reported together, both live on prod.
     #
     # (1) "Wieso funktioniert der stop download button nicht mehr" led to the queue, and the queue
@@ -1554,7 +1554,7 @@ def main():
                   f"a flag written but never read is a mode that is not actually guarded "
                   f"(writes={_assigned}, reads={_read})")
 
-    # (2) F-M340 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+    # (2) DL-22 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
     # wird auf run"): Die Zeile von Auto-Sync steht GENAU fuer die Dauer einer Messung auf „run" und geht
     # danach zurueck. Sie wird nicht mehr am Rand des Download-Laufs geoeffnet — vorher war sie blau,
     # solange der Download lief, auch wenn gar nichts auszurichten war.
@@ -1562,41 +1562,41 @@ def main():
         pipe_src_869 = read_source("Pipeline", "DownloadPipeline.cs")
         _sync_at = pipe_src_869.find("private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(")
         _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
-        check("F-M340: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
+        check("DL-22: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
               "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
               and "autoSyncZeile?.Start(" in _sync_body,
               "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
-        check("F-M340: die Oeffnung steht VOR dem Aufruf der Messung",
+        check("DL-22: die Oeffnung steht VOR dem Aufruf der Messung",
               _sync_body.find("autoSyncZeile?.Start(") >= 0
               and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
               "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
-        check("F-M340: die Zeile geht nach der Messung wieder zurueck",
+        check("DL-22: die Zeile geht nach der Messung wieder zurueck",
               _sync_body.count("autoSyncZeile?.Finish(") >= 2
               and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
               "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
-        check("F-M340: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
+        check("DL-22: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
               "MarkAutoSyncRunning" not in disp_src,
               "am Laufrand geoeffnet war sie fuer die ganze Dauer des Downloads blau")
-        check("F-M340: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
+        check("DL-22: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
               "private void RecordAutoSyncRow(" in disp_src
               and "Outcome.Skipped" in disp_src[disp_src.find("private void RecordAutoSyncRow("):],
               "die Einzelzeile je Aufruf ist keine Bilanz — die schreibt der Abschluss")
 
-    # (3) F-M870 (Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer"):
+    # (3) LG-15 (Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer"):
     # Ein Stopp ist ein Stopp. Standen in einer Runde ein erschoepftes Kontingent UND der Stopp-Knopf,
     # schrieb der Kontingent-Zweig „deferred — rescheduled" ueber das „user stop" der Stopp-Route.
     if disp_src:
-        check("F-M870: der Stopp schlaegt das Kontingent — ein Stopp ist kein deferred",
+        check("LG-15: der Stopp schlaegt das Kontingent — ein Stopp ist kein deferred",
               "bool stopByMarker" in disp_src
               and "if (quotaStopped && !stopByMarker)" in disp_src
               and "user stop — quota/rate limit had stopped the run before" in disp_src,
               "sonst liest der Betreiber nach seinem Stopp deferred — rescheduled")
         _marker_at = disp_src.find("bool stopByMarker")
-        check("F-M870: erkannt wird der Stopp am Marker, nicht am blossen Flag",
+        check("LG-15: erkannt wird der Stopp am Marker, nicht am blossen Flag",
               _marker_at >= 0 and "PipelineStopSignal.HasMarker" in disp_src[_marker_at:_marker_at + 700],
-              "ein Neustart setzt StopRequested ebenfalls und ist kein Stopp (F-M293)")
+              "ein Neustart setzt StopRequested ebenfalls und ist kein Stopp (LG-15)")
 
-    # ---- F-M50 (operator order 08.10.2026): ONE setting, TWO effects ----
+    # ---- DL-01 (operator order 08.10.2026): ONE setting, TWO effects ----
     # "Die correction attempts bestimmen wieviele Kandidaten pro Sprache gesucht werden und wie oft die
     # autosync Schleife maximal Kandidaten zieht bis das Ergebnis passt. Aus 2 variables mach eine."
     #
@@ -1621,7 +1621,7 @@ def main():
               "that cap fired first at equal values and hid the limit")
         check("the limit counts FITS only, never gate rejections",
               "if (walkLimit > 0 && refusalsThisRun >= walkLimit)" in pipe_src,
-              "a gate rejection must not spend the Auto-Sync's budget (F-M320)")
+              "a gate rejection must not spend the Auto-Sync's budget (DL-21)")
         # Assert the SIGNATURE, not the word: `keepBest` still appears in the comment that explains
         # why the parameter was removed, and a word-level ban would forbid documenting history.
         # Measured: the word-level version went RED on a correct file.
@@ -1645,7 +1645,7 @@ def main():
     #
     # Each button sits under ITS OWN description and starts the task by NAME through the same
     # `subdlStartTask` helper the run buttons use. The point of the pair of assertions below is that
-    # the button is a MANUAL TRIGGER and nothing else: F-M210 makes the cadence setting the only thing
+    # the button is a MANUAL TRIGGER and nothing else: UP-30 makes the cadence setting the only thing
     # that schedules a job, so a button that also touched `PruneMode`/`OshashRefresh` would be a
     # second, hidden scheduler.
     for btn_id, task_name, cfg_id in [
@@ -1660,13 +1660,13 @@ def main():
               f"document.querySelector('#{btn_id}').addEventListener('click', function () {{ subdlStartTask('{task_name}'); }})" in html)
         # ...and the button must not write the cadence: it lives in the same container as the select,
         # so assert the handler body carries no assignment to the cadence field. This is the
-        # F-M210 half — a manual fire must not reschedule anything.
+        # UP-30 half — a manual fire must not reschedule anything.
         handler = html.split(f"document.querySelector('#{btn_id}').addEventListener", 1)[1].split("});", 1)[0]
         check(f"{btn_id} does not touch the {cfg_id} cadence",
               f"{cfg_id}" not in handler and "subdlStartTask" in handler,
-              "a manual button that also sets the interval would be a hidden scheduler (F-M210)")
+              "a manual button that also sets the interval would be a hidden scheduler (UP-30)")
 
-    # F-M210a as re-decided 10.10.2026 (operator order: "Never / manual für alle 3 jobs zu manual
+    # UP-30 as re-decided 10.10.2026 (operator order: "Never / manual für alle 3 jobs zu manual
     # auflösen"). Until then one setting carried TWO spellings: the label read Manual while the stored
     # value was `Never` — frozen that way on 08.10.2026 precisely so a rename could not reset a
     # configuration already made. The operator has now asked for the value to be Manual as well, so
@@ -1680,7 +1680,7 @@ def main():
     #       a dropped name either throws or silently falls back to a cadence nobody chose,
     #   (d) the load path reads a stored Never as Manual, so the menu shows the value the file means
     #       instead of showing nothing at all.
-    # F-M445: the postprocessing interval menu is GONE — it has no cadence of its own any more, it is
+    # UP-27: the postprocessing interval menu is GONE — it has no cadence of its own any more, it is
     # armed by every finished upload run. Only the two maintenance menus are left.
     for cfg_id in ("PruneMode", "OshashRefresh"):
         # Scoped to THIS select's own option list. A page-wide search is wrong twice over: the page
@@ -1689,7 +1689,7 @@ def main():
         # select's own delimiters instead: index the id, then take up to its closing tag.
         _i = html.find(f'id="{cfg_id}"')
         blk = html[_i:html.find('</select>', _i)] if _i != -1 else ''
-        check(f"{cfg_id} offers Manual as the VALUE (F-M210a)",
+        check(f"{cfg_id} offers Manual as the VALUE (UP-30)",
               '<option value="Manual">Manual</option>' in blk,
               "one setting, one spelling: the menu must store the word it shows")
         check(f"{cfg_id} menu entry reads just 'Manual'",
@@ -1722,7 +1722,7 @@ def main():
           "OshashRefreshMode.Manual => TimeSpan.Zero" in _oshtask,
           "the switch falls back to Monthly — an unnamed disabling value would start rehashing")
 
-    # F-M60 REMOVED (operator order 08.10.2026: "Dann bitte file-retry weg in code und gui. Alleinige
+    # QA-03 REMOVED (operator order 08.10.2026: "Dann bitte file-retry weg in code und gui. Alleinige
     # Aufgabe database refresh."). A removal is invisible in a passing run, so it needs its own absence
     # assertions — and they must cover BOTH ends the order names: the page AND the code. Each one is
     # proven red by a planted negative control (see the suite's own report).
@@ -1741,7 +1741,7 @@ def main():
     _dl = read_source("Pipeline", "DownloadPipeline.cs")
     _cfg = read_source("Configuration", "PluginConfiguration.cs")
     _ref = read_source("ScheduledTasks", "ScribeDatabaseRefreshTask.cs")
-    check("the F-M60 removal checks can reach their sources",
+    check("the QA-03 removal checks can reach their sources",
           None not in (_up, _dl, _cfg, _ref),
           "an unreadable source would silently skip every assertion below it")
     if True:
@@ -1775,7 +1775,7 @@ def main():
               "mediaRoots" in _ref and "RootsUsable(mediaRoots)" in _ref,
               "without the root gate an unmounted volume would delete live media state")
 
-    # F-M333 (operator order 08.10.2026): "Only missing languages" gets a real second mode. ON is
+    # DL-27 (operator order 08.10.2026): "Only missing languages" gets a real second mode. ON is
     # unchanged (sidecar counts, embedded counts); OFF means ONLY our own recorded download closes a
     # pair, so every target language is fetched once even when the file already carries it — and the
     # fetched file must not overwrite the one already there.
@@ -1823,11 +1823,11 @@ def main():
 
     check("the postprocessing section carries a manual run button",
           'id="RunPostprocessNow"' in html)
-    # F-M295 (08.10.2026): the button starts the TASK, not the endpoint. The endpoint ran the work but
+    # DL-18 (08.10.2026): the button starts the TASK, not the endpoint. The endpoint ran the work but
     # wrote no status row, so the operator saw an empty list and reported the run as not having happened
     # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Upl. Postproc."
     # row, so the task route is the one that leaves evidence.
-    # F-M295: the literal in the page is tied to the task's own Name — read from the source, not
+    # DL-18: the literal in the page is tied to the task's own Name — read from the source, not
     # repeated here. A hardcoded copy passes every green build while the browser answers
     # "Task not found" (measured 29.11.2026: both task and button were renamed, the check kept the old
     # spelling and failed the release instead of the browser).
@@ -1843,7 +1843,7 @@ def main():
           bool(_pp_name) and _pp_lit == _pp_name,
           "a name mismatch fails only in the browser, as 'Task not found'")
 
-    # F-M291 (operator order 08.10.2026, "Nur die automatischen runs vom Postprocessing an den upload
+    # UP-27 (operator order 08.10.2026, "Nur die automatischen runs vom Postprocessing an den upload
     # binden, manuell darf immer"): the upload binding belongs to the AUTOMATIC path ONLY. This is a
     # half-removal by nature — the failure mode is not a crash but a manual run that silently declines —
     # so it is asserted from BOTH sides, and each side alone would pass on a broken file.
@@ -1854,7 +1854,7 @@ def main():
         # Assert the GATE CONSTRUCT, not the word: both files legitimately NAME UploadEnabled in the
         # comment that explains why the gate was removed, and a word-level ban went RED on a correct
         # file (measured). Match an `if` that tests the flag — that is the shape a re-added gate takes.
-        # F-M477: the flag is now read through IsUploadEnabled(…); the shape a re-added gate takes
+        # CF-13: the flag is now read through IsUploadEnabled(…); the shape a re-added gate takes
         # covers both spellings.
         gate = re.compile(r"if\s*\(\s*!?\s*(?:[\w.]*UploadEnabled|[\w.]*IsUploadEnabled\s*\([^)]*\))\s*\)")
         check("the manual endpoint no longer refuses when upload is off",
@@ -1864,9 +1864,9 @@ def main():
               gate.search(task) is None,
               "the dashboard's run button reaches the work through this task")
         # ...and the AUTOMATIC path must still be bound, or the removal took the rule with it.
-        # F-M445: the automatic path is bound to the upload switch AND to the armed moment — there is
+        # UP-27: the automatic path is bound to the upload switch AND to the armed moment — there is
         # no cadence left to test against.
-        # F-M769: die Bindung ist dieselbe — die Quelle wird jetzt ueber ihre Faehigkeit gewaehlt
+        # CF-23: die Bindung ist dieselbe — die Quelle wird jetzt ueber ihre Faehigkeit gewaehlt
         # (MainSearchUploadOn), nicht mehr ueber ihren Namen.
         check("the automatic path is still bound to the upload switch",
               "Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue" in sched,
@@ -1876,12 +1876,12 @@ def main():
     # naming it in the sentence was noise, and the operator asked for it twice on other labels too.
     # Asserted as a PAIR so a re-added suffix is caught as well as a lost rule: the binding sentence
     # is what the page must keep, the pointer at the button is what it must not grow back.
-    # F-M445 (operator order 02.11.2026): the delay field carries the "0 = inactive" meaning, and the
+    # UP-27 (operator order 02.11.2026): the delay field carries the "0 = inactive" meaning, and the
     # page states it — that replaced the sentence about the upload switch (the gate is asserted above).
     check("the description names the off value of the delay",
           "0 = inactive" in html,
           "a field whose zero means 'off' must say so, or 0 reads like 'immediately'")
-    # ── F-M445: fester Anker weg, Termin kommt vom Upload-Lauf, letzter Auftrag gewinnt ──
+    # ── UP-27: fester Anker weg, Termin kommt vom Upload-Lauf, letzter Auftrag gewinnt ──
     check("the postprocessing interval menu is gone from the page",
           'id="UploadPostprocessInterval"' not in html,
           "there is no fixed anchor any more — a leftover menu would edit a field nobody reads")
@@ -1918,7 +1918,7 @@ def main():
           "the button below always runs" not in html,
           "the button sits directly under the line; naming it again is the noise the operator removed")
 
-    # ---- F-M336 (operator finding 09.10.2026): a worker row may not claim work the run did not do ----
+    # ---- DL-22 (operator finding 09.10.2026): a worker row may not claim work the run did not do ----
     # Measured on the test bench: a download DRY RUN stored "20 downloaded, 22 unavailable, 1 skipped"
     # while carrying DryRun=1, and the run's own log line for the same run said "20 would have saved".
     # Asserted as a PAIR of labels plus the WIRING, because each half alone stays green on the defect:
@@ -1933,185 +1933,185 @@ def main():
         # the plain one otherwise. Asserting the bare words is not enough - the plain label legitimately
         # remains as the else-arm (measured: a "no unconditional label remains" check fired on correct
         # code), and a hypothetical label that exists but is never chosen satisfies a word-level test.
-        check("F-M336: the download count is labelled by the run's mode (paired)",
+        check("DL-22: the download count is labelled by the run's mode (paired)",
               'dryRun ? "{0} would have saved" : "{0} downloaded",' in code,
               "the dry-run arm must read 'would have saved' - the run's own log line words")
-        check("F-M336: the upload count is labelled by the run's mode (paired)",
+        check("DL-22: the upload count is labelled by the run's mode (paired)",
               'dryRun ? "{0} would have uploaded" : "{0} uploaded",' in code,
               "same rule for the upload direction - the two summaries are symmetric here")
-        check("F-M336: neither count is printed without its mode",
+        check("DL-22: neither count is printed without its mode",
               code.count("dryRun ?") >= 2 and '"{0} downloaded"' not in code.split("dryRun ?")[0],
               "a label outside the ternary would print a claim the run cannot back")
 
         # The wiring: the mode must be read and PASSED. A caller left on the two-argument form
         # compiles and prints the old claim, which is exactly the state this fix left behind.
-        check("F-M336: DescribeDirectionRun takes the mode",
+        check("DL-22: DescribeDirectionRun takes the mode",
               re.search(r"DescribeDirectionRun\s*\(bool upload[^)]*bool dryRun\s*\)", code) is not None,
               "the label cannot be derived inside the method - it takes no configuration")
-        check("F-M336: the call site passes the run's own mode",
+        check("DL-22: the call site passes the run's own mode",
               re.search(r"DescribeDirectionRun\s*\(upload,\s*upSummary,\s*downSummary,\s*directionWasDryRun\s*\)", code) is not None,
               "a two-argument call would compile and keep the claim")
         # Anchored on the VARIABLE, not on the expression: the same expression legitimately sits in
         # CleanupDirectionQueue (measured: 2 occurrences), so a presence test stayed GREEN when the
         # call site was mutated to read the OTHER direction's summary - the old read kept satisfying
         # the check. Tying it to the name the call site uses is what makes the mutation visible.
-        check("F-M336: the mode is read from the summary of the direction being written",
+        check("DL-22: the mode is read from the summary of the direction being written",
               re.search(r"bool directionWasDryRun = upload \? upSummary\?\.IsDryRun == true : downSummary\?\.IsDryRun == true;", code) is not None,
-              "each direction consults its OWN summary (the F-M335(1) asymmetry)")
-        check("F-M336: that read sits ABOVE the row write (asserted as an order)",
+              "each direction consults its OWN summary (the DL-06(1) asymmetry)")
+        check("DL-22: that read sits ABOVE the row write (asserted as an order)",
               code.find("bool directionWasDryRun =") < code.find("DescribeDirectionRun(upload, upSummary, downSummary, directionWasDryRun)"),
               "after the write a corrected value cannot reach the row")
-    # --- F-M354: a status line names the STATE, not the row's own name again -------------------
+    # --- LG-19: a status line names the STATE, not the row's own name again -------------------
     status_path = os.path.join(DEFAULT, "..", "..", "Api", "ScribeStatusController.cs")
     status = open(os.path.normpath(status_path), encoding="utf-8").read()
-    check("F-M354: the SubDL-API success line says 'reachable', not 'API reachable' (the label says SubDL API)",
+    check("LG-19: the SubDL-API success line says 'reachable', not 'API reachable' (the label says SubDL API)",
           'dto.Message = "reachable";' in status and 'dto.Message = "API reachable";' not in status,
           "'API reachable' next to the label 'SubDL API'")
     # 16.11.2026: both tvst addresses joined as reachability lights and share ONE probe, so the
     # same one-word line stands in three places: SubDL API, TMDb, and the tvst/mst probe.
-    # F-M730: die SubDL-Lichter und die Erreichbarkeit der anderen Quellen kommen nicht mehr aus dem
+    # SR-13: die SubDL-Lichter und die Erreichbarkeit der anderen Quellen kommen nicht mehr aus dem
     # Regler, sondern aus der Selbstauskunft der Quelle. Die Regel bleibt: die Zeile nennt den ZUSTAND,
     # nicht die Beschriftung noch einmal.
     subdl_lichter = open(os.path.normpath(os.path.join(
         DEFAULT, "..", "..", "Sources", "Subdl", "SubdlStatus.cs")), encoding="utf-8").read()
     erreichbar = open(os.path.normpath(os.path.join(
         DEFAULT, "..", "..", "Sources", "ReachabilityStatus.cs")), encoding="utf-8").read()
-    # F-M742: die Texte sind wieder Englisch (wie vor dem dritten Vertrag) — die Regel bleibt dieselbe.
-    check("F-M354: each light names the STATE, not its own label again (SubDL API, SubDL Login, TMDb, tvst/mst)",
+    # ST-34: die Texte sind wieder Englisch (wie vor dem dritten Vertrag) — die Regel bleibt dieselbe.
+    check("LG-19: each light names the STATE, not its own label again (SubDL API, SubDL Login, TMDb, tvst/mst)",
           'dto.Message = "reachable";' in status
           and 'dto.Message = "API reachable";' not in status
           and '"reachable"' in subdl_lichter and '"API reachable"' not in subdl_lichter
           and 'reachable' in erreichbar,
           "one of the four lights repeats its label in the message")
-    check("F-M354: the login success line says 'OK', not 'Login OK' (the label says SubDL Login)",
+    check("LG-19: the login success line says 'OK', not 'Login OK' (the label says SubDL Login)",
           '"OK"' in subdl_lichter and "Login OK" not in subdl_lichter,
           "'Login OK' next to the label 'SubDL Login'")
     for gone in ("Login failed: wrong username/password", "Login failed: not authorized — check API key",
                  "Login rate-limited — try again later", "Login succeeded but returned no token"):
-        check("F-M354: the failure line no longer repeats 'Login ...' (%s)" % gone.split(":")[0],
+        check("LG-19: the failure line no longer repeats 'Login ...' (%s)" % gone.split(":")[0],
               gone not in status, gone)
-    # --- F-M355: the directory row names the library and its state, not the path again ---------
-    check("F-M355: the directory row does NOT append the path to the status message",
+    # --- LG-19: the directory row names the library and its state, not the path again ---------
+    check("LG-19: the directory row does NOT append the path to the status message",
           "(d.Message || '') + ' — ' + (d.Path" not in html, "path is still concatenated into the visible status")
-    # F-M1102: die Zeile nimmt beide Schreibweisen (Strom klein, Einzelabruf gross) — die Aussage
+    # LG-20: die Zeile nimmt beide Schreibweisen (Strom klein, Einzelabruf gross) — die Aussage
     # bleibt: im Span steht die Meldung, sonst nichts.
-    check("F-M355: it renders the status message alone",
+    check("LG-19: it renders the status message alone",
           re.search(r"<span class=\"subdl-msg\">' \+ dText \+ '</span>';", html) is not None
           and "var dText = d.Message || d.message || '';" in html,
           "expected the message as the only content")
-    check("F-M355: the path stays available in the API answer (diagnostics)",
+    check("LG-19: the path stays available in the API answer (diagnostics)",
           "public string Path { get; set; }" in status, "DirectoryStatusDto.Path")
-    # --- F-M356: the state word is right-aligned, one column with the workers block --------------
-    check("F-M356: the status message is pushed to the row end (margin-left:auto)",
+    # --- LG-19: the state word is right-aligned, one column with the workers block --------------
+    check("LG-19: the status message is pushed to the row end (margin-left:auto)",
           re.search(r"\.subdl-msg \{[^}]*margin-left: auto", html) is not None, "margin-left:auto missing")
-    check("F-M356: and right-aligned, so longer messages end on the same edge",
+    check("LG-19: and right-aligned, so longer messages end on the same edge",
           re.search(r"\.subdl-msg \{[^}]*text-align: right", html) is not None, "text-align:right missing")
-    check("F-M356: the login/api/tmdb rows and the directory rows all carry that class",
+    check("LG-19: the login/api/tmdb rows and the directory rows all carry that class",
           html.count('class="subdl-msg"') >= 3, "expected the three status rows to carry subdl-msg")
-    check("F-M356: the JS-injected CSS block still parses (no stray backtick inside it)",
+    check("LG-19: the JS-injected CSS block still parses (no stray backtick inside it)",
           html.count("var css = `") == 1 and html.count("`;") >= 1, "template literal broken")
-    # --- F-M357: the refetch field says what it is, in the words of the field name -----------------
+    # --- LG-19: the refetch field says what it is, in the words of the field name -----------------
     # Die Beschreibungen sind englisch (Operator-Entscheid 16.11.2026: "Alles Englisch"); geprueft
     # wird weiter die Sache: das Feld sagt, was es ist, in den Worten des Feldnamens.
-    check("F-M357: the refetch description reads 'Refetch interval for download and upload'",
+    check("LG-19: the refetch description reads 'Refetch interval for download and upload'",
           "Refetch interval for download and upload." in html, "expected the plain wording")
-    check("F-M357: the older wording 'Unified refetch for both ...' is gone",
+    check("LG-19: the older wording 'Unified refetch for both ...' is gone",
           "Unified refetch" not in html, "'Unified refetch' still present")
-    # --- F-M358: the status rows sit on the same rhythm as the worker lines ----------------------
-    check("F-M358: the status box no longer adds a flex gap of its own",
+    # --- LG-19: the status rows sit on the same rhythm as the worker lines ----------------------
+    check("LG-19: the status box no longer adds a flex gap of its own",
           "gap:0.8em" not in html, "the inline gap is still on #ScribeStatusBox")
-    # F-M843 (Betreiberauftrag 30.11.2026: "Die Lesbarkeit von connections ist schwierig. Es wirkt
-    # gedrungen." — "Ja" zu den Vorschlaegen 1-3): die Randlosigkeit aus F-M358 ist damit ueberholt;
+    # SR-43 (Betreiberauftrag 30.11.2026: "Die Lesbarkeit von connections ist schwierig. Es wirkt
+    # gedrungen." — "Ja" zu den Vorschlaegen 1-3): die Randlosigkeit aus LG-19 ist damit ueberholt;
     # die Ampel-Zeilen tragen wieder Luft und die erste Zeile jeder Quelle eine Trennlinie.
-    # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
+    # SR-43 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
-    # F-M864 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
+    # SR-44 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
     # rechtsbündig zu den reitern"): Jellyfin gibt jedem emby-button margin:.3em; im Raster sass die Reihe damit
     # versetzt. Die Kopfzeilenknoepfe setzen den Rand auf 0.
-    check("F-M864: the header buttons carry no margin of their own",
+    check("SR-44: the header buttons carry no margin of their own",
           ".subdl-run-header > button { width: 100%; min-width: 0; margin: 0;" in html)
-    check("F-M864: no emby-button margin survives on a header button",
+    check("SR-44: no emby-button margin survives on a header button",
           "#SubdlRunHeader .emby-button" not in html and ".subdl-run-header > button" in html)
 
-    # F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder nebeneinander
+    # SR-44 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder nebeneinander
     # und links und rechts außen an den reitern angepasst"): die Kopfzeile ist ein Raster mit drei Spalten und
     # demselben Abstand wie die Reiterleiste.
-    check("F-M863: the run buttons sit in three equal columns with the tab strip's gap",
+    check("SR-44: the run buttons sit in three equal columns with the tab strip's gap",
           ".subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;" in html)
-    check("F-M863: each run button fills its column",
+    check("SR-44: each run button fills its column",
           ".subdl-run-header > button { width: 100%; min-width: 0;" in html)
-    check("F-M863: the run header sits between tab strip and form, sharing its edges",
+    check("SR-44: the run header sits between tab strip and form, sharing its edges",
           ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
           and '<div id="ScribeTabs" class="subdl-tabs">' in html
           and html.find('<div id="ScribeTabs"') < html.find('id="SubdlRunHeader"') < html.find('id="SubdlSyncConfigForm"'))
 
-    # F-M861 (Betreiberbefund 01.12.2026: "Wieso ist die endpoint order schon wieder anders als ich sie
+    # SR-30 (Betreiberbefund 01.12.2026: "Wieso ist die endpoint order schon wieder anders als ich sie
     # eingestellt habe" / "Das du den fehler findest wieso nach update des plugins die Reihenfolge ändert"):
     # subdlOrderSeed las SubdlSyncConfig.config — eine Eigenschaft, die es NIE gab (das Objekt trug nur
     # pluginUniqueId). Also wurde immer die alte Zwei-Werte-Vorbelegung gezeichnet, und ein Pfeilklick
     # schrieb sie beim Speichern fest. Vier Prüfungen halten den Weg jetzt fest.
-    check("F-M861: the config object carries the loaded configuration",
+    check("SR-30: the config object carries the loaded configuration",
           "pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b'," in html
           and "config: null" in html
           and "SubdlSyncConfig.config = config;" in html)
-    check("F-M861: the order is not drawn before the configuration is read",
+    check("SR-30: the order is not drawn before the configuration is read",
           "if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }" in html
           and "if (subdlOrderBereit) { subdlOrderDraw(payload); }" in html
           and html.count("subdlOrderFreigeben();") >= 2)
-    check("F-M861: the seed reads the saved list, not a hardcoded default",
+    check("SR-30: the seed reads the saved list, not a hardcoded default",
           "var liste = (feld && feld.value) || '';" in html
           and "if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }" in html)
-    check("F-M861: an arrow click marks the sequence as the operator's own",
+    check("SR-30: an arrow click marks the sequence as the operator's own",
           "subdlOrderGeaendert = true;" in html
           and "if (subdlOrderGeaendert) { return; }" in html)
 
-    # F-M860 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
-    check("F-M860: one explanation line covers libraries and languages",
+    # SR-44 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
+    check("SR-44: one explanation line covers libraries and languages",
           "Empty = off: no libraries, no run; no languages, no download." in html
           and "Libraries to work in. Empty = no run." not in html
           and "Languages to download. Empty = download off." not in html)
-    check("F-M860: the source cards carry no name element",
+    check("SR-44: the source cards carry no name element",
           "subdl-source-name" not in html
           and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in html)
 
-    # F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die reiter als
+    # SR-44 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die reiter als
     # header auf jeder Seite"): die drei Laufknoepfe stehen als Kopfzeile ausserhalb der Reiter.
     kopf_i = html.find('id="SubdlRunHeader"')
     erster_reiter_i = html.find('<div class="subdl-tab" data-tab-content=')
-    check("F-M858: the three run buttons sit in a header outside the tabs",
+    check("SR-44: the three run buttons sit in a header outside the tabs",
           kopf_i != -1 and erster_reiter_i != -1 and kopf_i < erster_reiter_i
           and 'id="RunDownloadNow"' in html[kopf_i:kopf_i + 1200]
           and 'id="RunUploadNow"' in html[kopf_i:kopf_i + 1200]
           and 'id="StopAllNow"' in html[kopf_i:kopf_i + 1200])
-    check("F-M858: no run button is left inside a tab",
+    check("SR-44: no run button is left inside a tab",
           html[erster_reiter_i:].count('id="RunDownloadNow"') == 0
           and html[erster_reiter_i:].count('id="StopAllNow"') == 0)
 
-    # F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
+    # SR-42 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
     # rahmen"): jeder Quellenblock der Balken steht in einem eigenen Rahmen.
-    check("F-M859: every source block of the bars carries a frame",
+    check("SR-42: every source block of the bars carries a frame",
           ".subdl-quota-source { border: 1px solid" in html
           and 'class="subdl-quota-source"' in html
           and html.count('subdl-quota-source-name') >= 2)
 
-    # F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten und
+    # SR-43 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten und
     # eine Reduzierung vorschlagen" — Vorschlag umgesetzt): Fettschrift bleibt an vier Rollen plus dem kleinen
     # Prioritaets-Zaehler; Beschriftungen, Ergebnis-Farben und der Fliesstext tragen kein Fett mehr.
     fett = re.findall(r"[^\n{}]*\{[^}]*font-weight[^}]*\}", html)
-    # F-M860 nimmt den Karten-Namen heraus, damit faellt auch seine Fett-Regel: vier Rollen bleiben.
-    check("F-M857: bold is down to four rules (outcome, total, required, priority badge)",
+    # SR-44 nimmt den Karten-Namen heraus, damit faellt auch seine Fett-Regel: vier Rollen bleiben.
+    check("SR-43: bold is down to four rules (outcome, total, required, priority badge)",
           len(fett) == 4
           and all(k in html for k in (".subdl-outcome { font-weight: 600; }",
                                       "#StatsTable .subdl-stat-total { font-weight: 600; }",
                                       ".subdl-required { color: #00a4dc; font-weight: 600;",
                                       ".subdl-prio {")),
           "gefunden: %d" % len(fett))
-    check("F-M857: the labels, the result colours and the prose carry no bold",
+    check("SR-43: the labels, the result colours and the prose carry no bold",
           ".subdl-label { min-width: 8em; }" in html
           and ".subdl-source-result.ok { color: #107c10; }" in html
           and "<strong>" not in html and "<b>" not in html)
-    # F-M857 (Nebenbefund): ein Deklarationsblock ohne Selektor hat nie gewirkt und ist entfernt. Der Test
+    # SR-43 (Nebenbefund): ein Deklarationsblock ohne Selektor hat nie gewirkt und ist entfernt. Der Test
     # haelt die Regel: im eingebetteten CSS hat jede Deklaration einen Selektor.
     css_block = html[html.index("var css = `"):html.index("`;", html.index("var css = `"))]
     verwaist = []
@@ -2119,41 +2119,41 @@ def main():
         selektor = treffer.group(1).split("*/")[-1].strip()
         if not selektor and "/*" not in treffer.group(1):
             verwaist.append(css_block[max(0, treffer.start()-40):treffer.start()+40].replace("\n", " "))
-    check("F-M857: no declaration block without a selector in the stylesheet",
+    check("SR-43: no declaration block without a selector in the stylesheet",
           not verwaist, "ohne Selektor: %d (%s)" % (len(verwaist), verwaist[:1]))
 
-    # F-M856 (Betreiberanweisung 01.12.2026): Bloecke getauscht, gemeinsame Reiterkanten aus dem Raster, Essential
+    # SR-43 (Betreiberanweisung 01.12.2026): Bloecke getauscht, gemeinsame Reiterkanten aus dem Raster, Essential
     # zentriert.
-    check("F-M856: 'Endpoint configuration' comes before 'Endpoint order', cards included",
+    check("SR-43: 'Endpoint configuration' comes before 'Endpoint order', cards included",
           ess853.find("<h3>Endpoint configuration (") < ess853.find('id="SourceCards"')
           and ess853.find('id="SourceCards"') < ess853.find("<h3>Endpoint order</h3>"))
-    check("F-M856: the tab strip is a four-column grid, Essential spans all four and is centred",
+    check("SR-43: the tab strip is a four-column grid, Essential spans all four and is centred",
           ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
           and "grid-column: 1 / -1" in html and "text-align: center" in html)
 
-    # F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer neuen
+    # SR-43 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer neuen
     # Hauptüberschrift gut"): mehr Luft vor jeder Hauptueberschrift, in jedem Reiter; die erste bleibt nah.
-    check("F-M855: every main heading gets more room above, the first one stays close",
+    check("SR-43: every main heading gets more room above, the first one stays close",
           ".subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }" in html
           and ".subdl-tab > h3:first-of-type { margin-top: 0.5em; }" in html)
 
     # Gemessen am 01.12.2026 im Browser (390px): Ampel 0px, Verzeichnisse 4px, Worker 0px — die drei Bloecke
-    # atmeten NICHT gleich. F-M854 zieht alle drei auf 4px (Worker ueber row-gap, sie sind display:contents).
-    check("F-M854: lights, directories and worker rows share one rhythm (4px)",
+    # atmeten NICHT gleich. SR-43 zieht alle drei auf 4px (Worker ueber row-gap, sie sind display:contents).
+    check("SR-43: lights, directories and worker rows share one rhythm (4px)",
           "#ScribeStatusBox { row-gap: 4px; }" in html
           and "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
           and html.count("row-gap: 4px;") >= 2
           and "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" not in html)
-    # F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
-    # Haarlinien aus F-M843 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
-    check("F-M851: the separators at the lights are gone",
+    # SR-43 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
+    # Haarlinien aus SR-43 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
+    check("SR-43: the separators at the lights are gone",
           "border-top: 1px solid rgba(255, 255, 255, 0.10)" not in html,
           "hairline rule still in the stylesheet")
-    check("F-M846: the bars are 14px on a lighter track with rounded ends",
+    check("SR-42: the bars are 14px on a lighter track with rounded ends",
           ".subdl-bar { background: #4a4a4a; border-radius: 7px; height: 14px;" in html, "bar rule not updated")
-    check("F-M843: the number keeps its contrast and uses tabular figures",
+    check("SR-43: the number keeps its contrast and uses tabular figures",
           "font-variant-numeric: tabular-nums" in html and "opacity: 1;" in html, "number rule not updated")
-    # F-M846 (30.11.2026, nachdem F-M843 unsichtbar blieb): eine Regel, die zweimal dasteht, gewinnt
+    # SR-42 (30.11.2026, nachdem SR-43 unsichtbar blieb): eine Regel, die zweimal dasteht, gewinnt
     # mit der spaeteren Fassung — und die war die alte. Sechs Selektoren waren doppelt, alle sechs an
     # Balken und Zahl. Diese Pruefung haelt den Block einschliesslich seiner Randzeilen sauber.
     _seen = {}
@@ -2162,33 +2162,33 @@ def main():
         _k = _m.group(1)
         _seen[_k] = _seen.get(_k, 0) + 1
     _dup = sorted(k for k, v in _seen.items() if v > 1)
-    check("F-M846: no selector in the stylesheet is declared twice (a later copy silently wins)",
+    check("SR-42: no selector in the stylesheet is declared twice (a later copy silently wins)",
           not _dup, "declared twice: " + ", ".join(_dup[:6]))
-    check("F-M846: the reset line is a class, not an inline style",
+    check("SR-42: the reset line is a class, not an inline style",
           "class=\"subdl-quota-reset\"" in html and ".subdl-quota-reset {" in html, "reset line not a class")
-    # --- F-M359: the deferral note names the DAY of the next attempt, not just the time --------
-    check("F-M359: a day+time formatter exists",
+    # --- LG-18: the deferral note names the DAY of the next attempt, not just the time --------
+    check("LG-18: a day+time formatter exists",
           "var subdlFmtDayTime = function (iso)" in html, "subdlFmtDayTime missing")
-    check("F-M359: it renders the short weekday from the locale",
+    check("LG-18: it renders the short weekday from the locale",
           "weekday: 'short'" in html, "weekday:short missing")
-    check("F-M359: the deferral note uses it instead of the bare time",
+    check("LG-18: the deferral note uses it instead of the bare time",
           "var when = d.due ? subdlFmtDayTime(d.due) : '';" in html, "deferral note still time-only")
-    check("F-M359: the bare-time helper is no longer wired into the deferral note",
+    check("LG-18: the bare-time helper is no longer wired into the deferral note",
           "var when = d.due ? resetLocal(d.due) : '';" not in html, "resetLocal still used for the note")
-    # F-M585 (Operator-Anweisung 17.11.2026: "Der text zu upload season packs in der gui muss weg.
+    # UP-40 (Operator-Anweisung 17.11.2026: "Der text zu upload season packs in der gui muss weg.
     # Nur noch tick upload season packs."): der Schalter traegt nur das Haekchen — kein Beschreibungstext,
-    # und der alte F-M391-Hinweis ("deleted from SubDL first") ist mit dem Loeschstopp hinfaellig.
-    check("F-M585: the season pack toggle has no description text any more",
+    # und der alte UP-19-Hinweis ("deleted from SubDL first") ist mit dem Loeschstopp hinfaellig.
+    check("UP-40: the season pack toggle has no description text any more",
           "its single upload is deleted from SubDL first" not in html
           and "instead of one upload per episode" not in html,
           "the old season pack description is still there")
-    # F-M719 (Ansage 23.11.2026: "Upload tab / upload season packs kann dann entfallen"): das Kaestchen
+    # ST-29 (Ansage 23.11.2026: "Upload tab / upload season packs kann dann entfallen"): das Kaestchen
     # ist weg — beide Richtungen haengen jetzt am Schalter "Packs" der jeweiligen Quellenkarte.
-    check("F-M719: the 'Upload season packs' tickbox is gone from the upload section",
+    check("ST-29: the 'Upload season packs' tickbox is gone from the upload section",
           'id="UploadSeasonPacks"' not in html
           and "<span>Upload season packs</span>" not in html)
 
-    # ---- F-M497 (Operator-Anweisung 15.11.2026: „Pflichtkonfiguration ist tmdb key … Kennzeichnung
+    # ---- TM-01 (Operator-Anweisung 15.11.2026: „Pflichtkonfiguration ist tmdb key … Kennzeichnung
     # als required for subdl"): Pflicht ist ALLEIN der TMDb-Schlüssel. Die drei SubDL-Felder sagen
     # „Required for SubDL only", damit ein Bediener nicht glaubt, er müsse ein Konto haben; der
     # TMDb-Schlüssel steht als Required da. Die Feld-IDs bleiben, was sie waren — eine Umbenennung
@@ -2205,104 +2205,104 @@ def main():
         nxt = page_src_f497.find('<h3>', start + len(heading))
         return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
 
-    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift "Endpoints" ist entfallen; der Abschnitt
+    # SR-43 (Betreiberanweisung 01.12.2026): die Ueberschrift "Endpoints" ist entfallen; der Abschnitt
     # beginnt mit der Hauptueberschrift "Endpoint order".
-    # F-M853: der Quellen-Abschnitt besteht jetzt aus ZWEI Hauptueberschriften ("Endpoint order" und
+    # SR-43: der Quellen-Abschnitt besteht jetzt aus ZWEI Hauptueberschriften ("Endpoint order" und
     # "Endpoint configuration (Recommended)") — der Block reicht deshalb bis zum Refetch-Intervall.
-    # F-M856: der Quellen-Abschnitt beginnt jetzt mit "Endpoint configuration" und endet vor dem
+    # SR-43: der Quellen-Abschnitt beginnt jetzt mit "Endpoint configuration" und endet vor dem
     # Refetch-Intervall; "Endpoint order" steht darin hinter den Karten.
     _sb_start = page_src_f497.index('<h3>Endpoint configuration (')
     subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
-    # F-M860 (Betreiberanweisung 01.12.2026, Vorschlag 1): TMDb ist eine Unterueberschrift des Setup-Blocks.
+    # SR-44 (Betreiberanweisung 01.12.2026, Vorschlag 1): TMDb ist eine Unterueberschrift des Setup-Blocks.
     def _bis(heading, ende='<h3>'):
         start = page_src_f497.index(heading)
         nxt = page_src_f497.find(ende, start + len(heading))
         return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
     tmdb_block = _bis('<h4>TMDb</h4>', '<h3>')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
-    # F-M688: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
+    # ST-27: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
     # (apiKey) erklaert die Engine in ihrem eigenen Schema, nicht mehr die Seite.
-    check("F-M497: the TMDb key is Required on the page, the SubDL key's 'required' lives in the engine's schema",
+    check("TM-01: the TMDb key is Required on the page, the SubDL key's 'required' lives in the engine's schema",
           "Required for SubDL only" not in subdl_block
           and 'id="SourceCards"' in subdl_block
           and re.search(r'subdl-required">required</span>', page_src_f497) is not None
           and "Free API key after registration at" in tmdb_block
           and 'id="TmdbApiKey"' in tmdb_block
           and re.search(r"new\(FieldApiKey,.*?Required: true", subdl_engine_src) is not None,
-          "F-M497: TMDb ist Pflicht; die Quelle erklaert ihr Pflichtfeld selbst (apiKey, Required: true)")
+          "TM-01: TMDb ist Pflicht; die Quelle erklaert ihr Pflichtfeld selbst (apiKey, Required: true)")
 
-    # ---- F-M755 (Betreiberanweisung 25.11.2026: "Gui Beschreibung tmdb api ist noch zuviel: Free API key
+    # ---- CF-11 (Betreiberanweisung 25.11.2026: "Gui Beschreibung tmdb api ist noch zuviel: Free API key
     # after registration at at themoviedb.org. mit moviedvorg als link"): die Zeile sagt nur noch, wie man
-    # einen kostenlosen Schluessel bekommt, und die Adresse ist das Linkwort (F-M745: eine Zeile, <= 80 Zeichen).
+    # einen kostenlosen Schluessel bekommt, und die Adresse ist das Linkwort (CF-10: eine Zeile, <= 80 Zeichen).
     tmdb_hilfe = re.search(r'<div class="fieldDescription">(.*?)</div>', tmdb_block, re.S)
     tmdb_text = re.sub(r'<[^>]+>', '', tmdb_hilfe.group(1)).strip() if tmdb_hilfe else ""
-    check("F-M755: the TMDb help line says how to get a free key, and the address is the link word",
+    check("CF-11: the TMDb help line says how to get a free key, and the address is the link word",
           tmdb_text.startswith("Free API key after registration at themoviedb.org.")
           and len(tmdb_text) <= 80
           and 'href="https://www.themoviedb.org/"' in tmdb_hilfe.group(1)
           and ">themoviedb.org</a>" in tmdb_hilfe.group(1),
           "Text: %r (%d Zeichen)" % (tmdb_text, len(tmdb_text)))
 
-    # ---- F-M756 (Betreiberanweisung 25.11.2026: "Runtime tolerance share gui description. Diesmal vielleicht
+    # ---- CF-11 (Betreiberanweisung 25.11.2026: "Runtime tolerance share gui description. Diesmal vielleicht
     # zu wenig: percentage of cue span different to media span. Floor... . Default 12%."): das Feld sagt in zwei
     # Zeilen erst, was gemessen wird, dann Vorgabe und Untergrenze.
     _tol = re.search(r'id="DownloadRuntimeToleranceSharePercent".*?<div class="fieldDescription">(.*?)</div>', html, re.S)
     _zeilen = [re.sub(r'\s+', ' ', z).strip() for z in _tol.group(1).split('<br>')] if _tol else []
-    check("F-M756: the runtime tolerance field says what it measures, then the default and the floor",
+    check("CF-11: the runtime tolerance field says what it measures, then the default and the floor",
           len(_zeilen) == 2
           and _zeilen[0] == "Allowed drift between the cue span and the media runtime."
           and _zeilen[1] == "Default 12 %. Floor: 7 min films, 4 min episodes; 0 = floor only."
           and all(len(z) <= 80 for z in _zeilen),
           "Zeilen: %r" % (_zeilen,))
 
-    # ---- F-M228 (Betreiberbefund 25.11.2026: „previously the required in the headlines was in gui
+    # ---- CF-09 (Betreiberbefund 25.11.2026: „previously the required in the headlines was in gui
     # style blue"): die Pflichtmarke in den drei Ueberschriften traegt die Akzentfarbe. Der Befund war
     # eine Regression: die Klasse stand im Markup, ihre CSS-Regel war beim Karten-Umbau verloren
     # gegangen, und ohne Regel faellt ein span auf die Textfarbe der Ueberschrift zurueck.
-    # F-M860: die Pflicht steht einmal am Setup-Block statt an drei Ueberschriften — die Marke bleibt
+    # SR-44: die Pflicht steht einmal am Setup-Block statt an drei Ueberschriften — die Marke bleibt
     # dieselbe und traegt weiter die Akzentfarbe.
-    check("F-M228: the 'Required' marker in the headings is styled in the accent blue",
+    check("CF-09: the 'Required' marker in the headings is styled in the accent blue",
           ".subdl-required { color: #00a4dc" in page_src_f497
           and page_src_f497.count('class="subdl-required"') >= 2,
-          "F-M228: die Marke in den Ueberschriften braucht ihre eigene CSS-Regel")
+          "CF-09: die Marke in den Ueberschriften braucht ihre eigene CSS-Regel")
 
-    # ---- F-M743 (Betreiberwunsch 25.11.2026: „for the endpoint configuration maybe we can introduce
+    # ---- CF-14 (Betreiberwunsch 25.11.2026: „for the endpoint configuration maybe we can introduce
     # slides on the page to cycle through sources instead of putting them below of each other"): die
     # Quellen stehen als Reiter, nicht als Stapel. Geprueft wird die Mechanik, nicht die Optik: eine
     # Leiste, ein Knopf je Karte, genau eine sichtbare Karte, und die Karten bleiben im DOM.
-    check("F-M743: the source cards sit behind a tab strip, one per source",
+    check("CF-14: the source cards sit behind a tab strip, one per source",
           'id="SourceTabs"' in page_src_f497
           and "function subdlSourceTabs(" in page_src_f497
           and "function subdlSourceTab(" in page_src_f497
           and "subdlSourceTabs(list);" in page_src_f497,
-          "F-M743: eine Reiterleiste je Quelle im Abschnitt Endpoints")
+          "CF-14: eine Reiterleiste je Quelle im Abschnitt Endpoints")
     # Der erste Anlauf pruefte Quelltext-Zeichenketten, die den Fehler enthielten: die Karte wurde
     # versteckt (`.subdl-source-pane { display: none }`), und das Einschalten leerte nur den
     # Inline-Wert (`style.display = ''`), sodass die Klassenregel weiter versteckte — die Reiter waren
     # da, die Fenster nicht (Betreiberbefund 25.11.2026: "kein Fenster das es anzeigt oder cyclt").
     # Die Pruefung haengt jetzt an dem, was die Karte wirklich sichtbar macht.
-    check("F-M743: exactly one card is visible, the others stay in the document",
+    check("CF-14: exactly one card is visible, the others stay in the document",
           ".subdl-source-pane { display: none; }" in page_src_f497
           and ".subdl-source-pane.active { display: block; }" in page_src_f497
           and "cards[i].style.display = on ? 'block' : 'none';" in page_src_f497
           and "card.classList.add('subdl-source-pane');" in page_src_f497
           and page_src_f497.count("subdl-source-pane") >= 4,
-          "F-M743: die sichtbare Karte braucht eine Regel UND einen Inline-Wert; versteckte bleiben im DOM")
-    # F-M743, seit F-M708: beim Zeichnen ist der erste Reiter offen; beim Neuezeichnen nach dem Speichern
+          "CF-14: die sichtbare Karte braucht eine Regel UND einen Inline-Wert; versteckte bleiben im DOM")
+    # CF-14, seit ST-32: beim Zeichnen ist der erste Reiter offen; beim Neuezeichnen nach dem Speichern
     # bleibt der offene Reiter offen (sonst springt die Seite beim Schalten zurueck).
-    check("F-M743: the first tab is open when the page is drawn, and a redraw keeps the open one",
+    check("CF-14: the first tab is open when the page is drawn, and a redraw keeps the open one",
           "subdlSourceTab(keys.indexOf(offen) >= 0 ? offen : keys[0]);" in page_src_f497,
-          "F-M743: ohne diesen Aufruf steht die Seite mit drei versteckten Karten da")
-    check("F-M743: the source tabs carry their own class, so the direction tabs do not clear them",
+          "CF-14: ohne diesen Aufruf steht die Seite mit drei versteckten Karten da")
+    check("CF-14: the source tabs carry their own class, so the direction tabs do not clear them",
           "btn.className = 'subdl-source-tab raised emby-button';" in page_src_f497
           and '.subdl-source-tab.active' in page_src_f497
           and "subdl-tab-btn" not in page_src_f497[page_src_f497.find("function subdlSourceTabs("):
                                             page_src_f497.find("function subdlLoadSources(")],
-          "F-M743: eigene Klasse fuer die Quellenreiter (subdlShowTab fasst .subdl-tab-btn an)")
+          "CF-14: eigene Klasse fuer die Quellenreiter (subdlShowTab fasst .subdl-tab-btn an)")
 
-    # ---- F-M746 (Betreiberwunsch 25.11.2026: "Wir koennen fuer die Reiter Abkuerzungen einfuehren SubDL,
+    # ---- CF-14 (Betreiberwunsch 25.11.2026: "Wir koennen fuer die Reiter Abkuerzungen einfuehren SubDL,
     # tvst, mst"): der Reiter traegt eine Abkuerzung, der Kartenkopf den vollen Namen. Die Abkuerzung ist
-    # NICHT der Kurzname der Zeile — den haelt F-M731 fest (tvst in der Zeile je Paar, sonst unveraendert) —
+    # NICHT der Kurzname der Zeile — den haelt SR-01 fest (tvst in der Zeile je Paar, sonst unveraendert) —
     # sondern ein eigener Traeger in den Faehigkeiten der Quelle; die Seite haelt keine Namensliste.
     view_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync/Api/SourceSettingsView.cs"),
@@ -2310,71 +2310,71 @@ def main():
     kontrakt = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs"),
         encoding="utf-8").read()
-    check("F-M746: the tab carries the source's abbreviation, the card head the full name",
+    check("CF-14: the tab carries the source's abbreviation, the card head the full name",
           "btn.textContent = eintrag.tabName || eintrag.displayName || eintrag.key;" in page_src_f497
           and "btn.title = eintrag.displayName || eintrag.key;" in page_src_f497,
-          "F-M746: Reiter = Abkuerzung, Tooltip = voller Name")
-    check("F-M746: the read path carries the abbreviation through the mapper",
+          "CF-14: Reiter = Abkuerzung, Tooltip = voller Name")
+    check("CF-14: the read path carries the abbreviation through the mapper",
           "tabName: subdlSourceWert(eintrag, 'tabName')," in page_src_f497,
-          "F-M746: ohne diese Zeile im Mapper faellt der Reiter auf den vollen Namen zurueck")
-    check("F-M746: the abbreviation comes from the source, on its own carrier",
+          "CF-14: ohne diese Zeile im Mapper faellt der Reiter auf den vollen Namen zurueck")
+    check("CF-14: the abbreviation comes from the source, on its own carrier",
           "string TabName," in view_src
           and "engine.Capabilities.Tab," in view_src
           and "public string TabName { get; init; }" in kontrakt
           and "public string Tab =>" in kontrakt,
-          "F-M746: eigener Traeger TabName/Tab, nicht der Kurzname der Zeile (F-M731)")
+          "CF-14: eigener Traeger TabName/Tab, nicht der Kurzname der Zeile (SR-01)")
 
-    # ---- F-M745 (Betreiberansage 25.11.2026: "Beschreibung api key anpassen (Free API key after registration
+    # ---- CF-10 (Betreiberansage 25.11.2026: "Beschreibung api key anpassen (Free API key after registration
     # under Subdl.com << link wie bei tmdb"): ein Hilfetext darf eine Adresse als Link tragen. Gebaut wird der
     # Anker aus DOM-Knoten — der Text kommt als Textknoten, nie als Markup aus der Quelle.
-    check("F-M745: a help line may carry its address as a link, built from DOM nodes",
+    check("CF-10: a help line may carry its address as a link, built from DOM nodes",
           "function subdlSourceHelp(feld)" in page_src_f497
           and "div.appendChild(document.createTextNode(text.slice(0, at)));" in page_src_f497
           and "a.rel = 'noopener';" in page_src_f497
           and "if (field.help) { wrap.appendChild(subdlSourceHelp(field)); }" in page_src_f497
           and "if (field.help) { selWrap.appendChild(subdlSourceHelp(field)); }" in page_src_f497
           and "if (field.help) { boxWrap.appendChild(subdlSourceHelp(field)); }" in page_src_f497,
-          "F-M745: der Hilfetext wird ueber den Helfer gebaut, das Linkwort ersetzt — kein Markup aus der Quelle")
-    check("F-M745: the mapper carries the address and its link word through",
+          "CF-10: der Hilfetext wird ueber den Helfer gebaut, das Linkwort ersetzt — kein Markup aus der Quelle")
+    check("CF-10: the mapper carries the address and its link word through",
           "helpUrl: subdlSourceWert(feld, 'helpUrl')," in page_src_f497
           and "helpLink: subdlSourceWert(feld, 'helpLink')," in page_src_f497,
-          "F-M745: ohne diese zwei Zeilen im Feld-Mapper bleibt der Text ohne Link (Falle aus F-M746)")
+          "CF-10: ohne diese zwei Zeilen im Feld-Mapper bleibt der Text ohne Link (Falle aus CF-14)")
     engine_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.dirname(os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"),
         encoding="utf-8").read()
-    check("F-M745: the source names address and link word, the page builds the anchor",
+    check("CF-10: the source names address and link word, the page builds the anchor",
           'HelpUrl: "https://subdl.com", HelpLink: "subdl.com"' in engine_src
           and "innerHTML" not in page_src_f497[page_src_f497.find("function subdlSourceHelp(feld)"):
                                                page_src_f497.find("function subdlSourceEl(")],
-          "F-M745: kein Markup aus der Quelle - die Seite baut den Anker aus Knoten")
+          "CF-10: kein Markup aus der Quelle - die Seite baut den Anker aus Knoten")
 
-    # ---- F-M744 (Betreiberwunsch 25.11.2026: "Wenn irgendein endpoint nicht konfiguriert ist, keine
+    # ---- CF-14 (Betreiberwunsch 25.11.2026: "Wenn irgendein endpoint nicht konfiguriert ist, keine
     # Zugangsdaten fuer subdl zb, soll er als off angezeigt werden"; Betreiberbefund am selben Tag:
     # "3x on/off ist ein bisschen viel auf einer seite. Vorschlag: als Ampel aus der tabauswahl raus"):
     # der Zustand steht NICHT in jedem Kartenkopf, sondern als Ampel an der Reiterleiste — dort, wo die
     # Wahl zwischen den Quellen faellt. Das Wort kommt aus der Antwort (participates), nicht aus einer
     # zweiten Pruefung der Seite.
-    check("F-M744: the state sits as one lamp per tab, not as a word in every card",
+    check("CF-14: the state sits as one lamp per tab, not as a word in every card",
           "subdl-source-tab-lamp ' + (an ? 'on' : 'off')" in page_src_f497
           and "subdl-source-state" not in page_src_f497,
-          "F-M744: eine Ampel je Reiter; kein on/off-Wort mehr in den Karten")
-    check("F-M744: the lamp reads the endpoint's answer, not a second check of the page",
+          "CF-14: eine Ampel je Reiter; kein on/off-Wort mehr in den Karten")
+    check("CF-14: the lamp reads the endpoint's answer, not a second check of the page",
           "list[i].participates === true" in page_src_f497
           and ".subdl-source-tab-lamp.off" in page_src_f497,
-          "F-M744: participates entscheidet, hohler Ring statt Fuellung")
-    check("F-M744: the state colour is green or grey, never red",
+          "CF-14: participates entscheidet, hohler Ring statt Fuellung")
+    check("CF-14: the state colour is green or grey, never red",
           ".subdl-source-tab-lamp { display: inline-block" in page_src_f497
           and "background: #107c10" in page_src_f497
           and "inset 0 0 0 1px #767676" in page_src_f497
           and "#a4262c" not in page_src_f497[page_src_f497.find(".subdl-source-tab-lamp"):
                                                  page_src_f497.find(".subdl-source-tab-lamp") + 400],
-          "F-M228: rot bleibt fuer zerstoerende und fehlerhafte Zustaende")
+          "CF-09: rot bleibt fuer zerstoerende und fehlerhafte Zustaende")
 
-    # ---- F-M497 (Nachtrag des Nutzers: „Tmdb confi dann auch vor subdl konfi in der gui"): die
+    # ---- TM-01 (Nachtrag des Nutzers: „Tmdb confi dann auch vor subdl konfi in der gui"): die
     # Pflicht steht VOR der optionalen Quelle — wer die Seite liest, sieht zuerst, was er haben MUSS.
     # Nur die beiden Blöcke sind getauscht; geladen und gespeichert wird über die Feld-IDs
     # (querySelector('#…')), die von ihrer Position nichts wissen — der Tausch darf dort nichts ändern.
-    check("F-M497: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
+    check("TM-01: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
           page_src_f497.index('<h4>TMDb</h4>') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
@@ -2382,25 +2382,25 @@ def main():
           and "config.TmdbApiKey = tmdbKey;" in page_src_f497
           and "document.querySelector('#Username')" not in page_src_f497
           and "config.Username" not in page_src_f497,
-          "F-M497: TMDb zuerst, die Quellen danach — die Quellenfelder laufen nicht mehr ueber die Formular-IDs")
+          "TM-01: TMDb zuerst, die Quellen danach — die Quellenfelder laufen nicht mehr ueber die Formular-IDs")
 
-    # ---- F-M753 (Betreiberanweisung 25.11.2026: "Bitte auf das subdl muster vereinheitlichen"): der
+    # ---- CF-15 (Betreiberanweisung 25.11.2026: "Bitte auf das subdl muster vereinheitlichen"): der
     # TMDb-Schluessel verhaelt sich wie jedes Geheimnis einer Quellenkarte — kein Wert im Feld, dasselbe
     # Punktmuster, Auge nur bei abgelegtem Wert, leeres Feld heisst unveraendert.
-    check("F-M753: the TMDb field never carries the stored key — it is held beside the field",
+    check("CF-15: the TMDb field never carries the stored key — it is held beside the field",
           ".value = config.TmdbApiKey" not in page_src_f497
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497,
           "kein Wert im Feld, Ablage daneben")
-    check("F-M753: the field shows the same dot pattern as a source card",
+    check("CF-15: the field shows the same dot pattern as a source card",
           page_src_f497.count("'••••••••'") >= 2
           and "subdlTmdbFeld.placeholder = subdlTmdbAbgelegt ? '••••••••' : '';" in page_src_f497
           and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src_f497,
           "Karte und TMDb tragen dasselbe Muster")
-    check("F-M753: an empty field means unchanged, exactly as in a source card",
+    check("CF-15: an empty field means unchanged, exactly as in a source card",
           "var tmdbKey = tmdbGetippt || subdlTmdbAbgelegt;" in page_src_f497
           and "required" not in page_src_f497[page_src_f497.index('id="TmdbApiKey"'):page_src_f497.index('id="TmdbApiKey"') + 200],
           "leer = unveraendert, kein HTML-Pflichtfeld mehr")
-    check("F-M753: the eye appears only while a key is stored, and takes the shown value back",
+    check("CF-15: the eye appears only while a key is stored, and takes the shown value back",
           "auge.style.display = subdlTmdbAbgelegt ? '' : 'none';" in page_src_f497
           and "return Promise.resolve(subdlTmdbAbgelegt ? { value: subdlTmdbAbgelegt } : null);" in page_src_f497,
           "Auge nur bei abgelegtem Wert")
@@ -2412,14 +2412,14 @@ def main():
             line += "  (%s)" % detail
         print(line)
     print()
-    # ---- F-M398 (operator order 02.11.2026): in the workers line a dry worker is marked with the
+    # ---- LG-17 (operator order 02.11.2026): in the workers line a dry worker is marked with the
     # single word "dry", standing right beside the outcome word — the blue "run" tag while it runs.
     check(html.count('subdl-dryrun\">dry<') == 1,
-          "F-M398: the workers line marks a dry worker with the word 'dry', not 'dry run'")
+          "LG-17: the workers line marks a dry worker with the word 'dry', not 'dry run'")
     check(re.search(r"oc\.text \+\s*\n\s*\(w\.DryRun \? '<span class=\"subdl-dryrun\">dry</span>' : ''\)", html) is not None,
-          "F-M398: the marker is appended to the outcome text in the same cell, beside the run tag")
+          "LG-17: the marker is appended to the outcome text in the same cell, beside the run tag")
 
-    # ---- F-M401 (operator order 02.11.2026): "run dry" — the marker is known when the run starts.
+    # ---- UP-25 (operator order 02.11.2026): "run dry" — the marker is known when the run starts.
     root_cs = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync")
     try:
@@ -2427,82 +2427,82 @@ def main():
         up_src = open(os.path.join(root_cs, "ScheduledTasks/ScribeUploadTask.cs"), encoding="utf-8").read()
         down_src = open(os.path.join(root_cs, "ScheduledTasks/ScribeDownloadTask.cs"), encoding="utf-8").read()
     except OSError as exc:
-        check(False, "F-M401: worker sources readable (%s)" % exc)
+        check(False, "UP-25: worker sources readable (%s)" % exc)
         reg_src = up_src = down_src = ""
     check("bool dryRun = false)" in reg_src and "row.DryRun = dryRun;" in reg_src.split("public void Start(")[1][:1200],
-          "F-M401: Start records the dry flag, so a running dry worker says so")
+          "UP-25: Start records the dry flag, so a running dry worker says so")
     check("dryRun: plugin.Configuration.DryRun" in up_src,
-          "F-M401: the upload worker passes its dry flag when it starts")
+          "UP-25: the upload worker passes its dry flag when it starts")
     check("dryRun: plugin.Configuration.DownloadDryRun" in down_src,
-          "F-M401: the download worker passes its dry flag when it starts")
+          "UP-25: the download worker passes its dry flag when it starts")
 
-    # ---- F-M402 (operator order 02.11.2026): the cycle line in the log carries the same marker.
+    # ---- UP-25 (operator order 02.11.2026): the cycle line in the log carries the same marker.
     try:
         disp_src = open(os.path.join(root_cs, "ScheduledTasks/ScribeEventDispatcher.cs"), encoding="utf-8").read()
     except OSError as exc:
-        check(False, "F-M402: dispatcher source readable (%s)" % exc)
+        check(False, "UP-25: dispatcher source readable (%s)" % exc)
         disp_src = ""
     check("cycle start ({Trigger}, dir {Dir}{Dry})." in disp_src,
-          "F-M402: the cycle start line carries the dry marker")
+          "UP-25: the cycle start line carries the dry marker")
     check(disp_src.count("cycle end ({Trigger}, dir {Dir}{Dry})") == 2,
-          "F-M402: and so do both cycle end lines")
+          "UP-25: and so do both cycle end lines")
     check('return ", dry";' in disp_src,
-          "F-M402: one helper decides the word, so the lines cannot drift apart")
+          "UP-25: one helper decides the word, so the lines cannot drift apart")
 
-    # ---- F-M403 (operator order 02.11.2026): one spelling for the mode — "dry" inline, "DRY-RUN" on
+    # ---- UP-25 (operator order 02.11.2026): one spelling for the mode — "dry" inline, "DRY-RUN" on
     # event lines. No third variant may creep back in.
     try:
         up_src2 = open(os.path.join(root_cs, "Pipeline/UploadPipeline.cs"), encoding="utf-8").read()
         down_src2 = open(os.path.join(root_cs, "Pipeline/DownloadPipeline.cs"), encoding="utf-8").read()
     except OSError as exc:
-        check(False, "F-M403: pipeline sources readable (%s)" % exc)
+        check(False, "UP-25: pipeline sources readable (%s)" % exc)
         up_src2 = down_src2 = ""
     # LOGGING.md 1.11: kein leeres Suffix mehr — das ", dry" hängt an einer eigenen Vorlage, damit
     # die Zeile ohne Trockenlauf kein `""` mehr druckt. Die Prüfung stand hier über lange Zeit mit
     # vertauschten Argumenten (`check(name, ok, detail)`) und war deshalb immer grün.
-    check("F-M403: die Upload-Startzeile sagt ', dry' inline statt dry-run=True",
+    check("UP-25: die Upload-Startzeile sagt ', dry' inline statt dry-run=True",
           '"[Sub Scribe] upload: started, dry"' in up_src2
           and '"[Sub Scribe] upload: started"' in up_src2)
-    check("F-M403: die Download-Startzeile tut dasselbe",
+    check("UP-25: die Download-Startzeile tut dasselbe",
           '"[Sub Scribe] download: started, dry, refetch={Refetch}, audio fit={Fit:l}"' in down_src2
           and '"[Sub Scribe] download: started, refetch={Refetch}, audio fit={Fit:l}"' in down_src2)
     check("dry-run={" not in up_src2 and "dry-run={" not in down_src2,
-          "F-M403: no dry-run=Key=Value form is left in either pipeline")
+          "UP-25: no dry-run=Key=Value form is left in either pipeline")
     check("DRY-RUN would have uploaded" in up_src2,
-          "F-M403: the run-end line uses the DRY-RUN prefix")
+          "UP-25: the run-end line uses the DRY-RUN prefix")
     check("DRY RUN," not in up_src2 and "DRY RUN —" not in disp_src,
-          "F-M403: the space-separated variant is gone")
+          "UP-25: the space-separated variant is gone")
 
-    # ---- F-M401 (Nachtrag): während ein Worker läuft, gilt das LIVE-Flag, nicht die gespeicherte Zeile.
+    # ---- UP-25 (Nachtrag): während ein Worker läuft, gilt das LIVE-Flag, nicht die gespeicherte Zeile.
     try:
         ctrl_src = open(os.path.join(root_cs, "Api/ScribeStatusController.cs"), encoding="utf-8").read()
     except OSError as exc:
-        check(False, "F-M401: status controller readable (%s)" % exc)
+        check(False, "UP-25: status controller readable (%s)" % exc)
         ctrl_src = ""
     check("DryRun = IsLive(r) ? LiveDryFlag(r) : r.DryRun," in ctrl_src,
-          "F-M401: a running worker reports the live dry flag")
+          "UP-25: a running worker reports the live dry flag")
     check("return cfg.DryRun;" in ctrl_src and "return cfg.DownloadDryRun;" in ctrl_src,
-          "F-M401: upload and download read their own switch")
+          "UP-25: upload and download read their own switch")
 
-    # ---- F-M409: dry traegt das Grau von cancel.
+    # ---- LG-17: dry traegt das Grau von cancel.
     page_src = open(os.path.join(root_cs, "Configuration/configPage.html"), encoding="utf-8").read()
     check(".subdl-dryrun { color: #767676;" in page_src,
-          "F-M409: the dry marker uses the same grey as cancel")
+          "LG-17: the dry marker uses the same grey as cancel")
 
-    # ---- F-M473 (Betreiberentscheidung 15.12.2026: „Jetzt als festes Feature, nicht mehr
+    # ---- DL-28 (Betreiberentscheidung 15.12.2026: „Jetzt als festes Feature, nicht mehr
     # tooglebar"): der Schalter fuer die Bibliotheksmeldung ist aus der Oberflaeche verschwunden.
     check('id="RefreshLibraryAfterDownload"' not in page_src,
-          "F-M473: no switch for the library hand-over in the download tab")
+          "DL-28: no switch for the library hand-over in the download tab")
     check("document.querySelector('#RefreshLibraryAfterDownload')" not in page_src,
-          "F-M473: the page no longer loads or saves the switch")
+          "DL-28: the page no longer loads or saves the switch")
     check("RefreshLibraryAfterDownload" not in open(os.path.join(root_cs, "Configuration/PluginConfiguration.cs"), encoding="utf-8").read(),
-          "F-M473: the setting is gone from the configuration")
+          "DL-28: the setting is gone from the configuration")
     check(open(os.path.join(root_cs, "Pipeline/DownloadPipeline.cs"), encoding="utf-8").read()
               .count("TriggerLibraryRefreshForSavedSubtitles(summary);") == 1,
-          "F-M473: every run that saved still reports to the library")
+          "DL-28: every run that saved still reports to the library")
 
-    # ---- F-M525: die Familie steht als EINE Quelle da ---------------------------------------------
-    # Historie: F-M508/F-M509 prueften die ZWEI Adress-Schalter samt deutscher Familien-Ueberschrift —
+    # ---- QA-14: die Familie steht als EINE Quelle da ---------------------------------------------
+    # Historie: TM-14/TM-14 prueften die ZWEI Adress-Schalter samt deutscher Familien-Ueberschrift —
     # also genau das, was die Operator-Anweisung vom 17.11.2026 („Weniger in der gui rumlabwern. Tmdb
     # decided.") entfernt hat, und die Ueberschrift im Download-Tab, die am selben Tag fallen sollte
     # („Das tvst als Ueberschriftenstummel in der download gui kann auch weg"). Diese Pruefungen
@@ -2516,7 +2516,7 @@ def main():
     nxt = [n for n in nxt if n > 0]
     down_part = rest[:min(nxt)] if nxt else rest
 
-    # F-M698: der Essential-Reiter — die Ordnung steht dort.
+    # ST-31: der Essential-Reiter — die Ordnung steht dort.
     gen_i = page_src.find('data-tab-content="essential"')
     gen_j = page_src.find('data-tab-content="', gen_i + 10)
     general_part = page_src[gen_i:gen_j if gen_j != -1 else len(page_src)]
@@ -2525,7 +2525,7 @@ def main():
 
     # Der Reiter "download" ist der LETZTE — sein Ausschnitt laeuft sonst bis ins Seitenende und damit
     # durch den ganzen JavaScript-Block. Geprueft wird das MARKUP eines Reiters, nicht der Code: ein
-    # Kommentar im Skript ist kein Text, den der Betreiber liest (F-M694).
+    # Kommentar im Skript ist kein Text, den der Betreiber liest (ST-28).
     for name in ('up_part', 'down_part'):
         teil = locals()[name]
         schnitt = teil.find('<script')
@@ -2536,20 +2536,20 @@ def main():
         else:
             down_part = teil
 
-    # F-M691 (Operator-Anweisung 22.11.2026: „Enable upload/download pro source dann bitte auch ins
+    # ST-28 (Operator-Anweisung 22.11.2026: „Enable upload/download pro source dann bitte auch ins
     # source feld"): die Richtungsschalter standen bis hier als Kaestchen in diesen beiden Reitern. Jetzt
     # fuehrt sie die Karte ihrer Quelle unter „Endpoints" — ein Kaestchen hier waere ein zweiter Ort, an
     # dem dieselbe Frage beantwortet wird, und der eine davon wuerde luegen.
     for tab_name, part in (("upload", up_part), ("download", down_part)):
-        check("F-M691: the %s tab carries NO direction switch of its own" % tab_name,
+        check("ST-28: the %s tab carries NO direction switch of its own" % tab_name,
               not re.search(r'id="(Subdl|Tvst|TvSubtitles|MovieSubtitles)(Upload|Download)Enabled"', part),
               "Kaestchen im Reiter: %d" % len(re.findall(
                   r'id="(Subdl|Tvst|TvSubtitles|MovieSubtitles)(Upload|Download)Enabled"', part)))
-        # F-M694 (Betreiberbefund 22.11.2026: "Auf download und upload gui hast die Beschreibungen nicht
+        # ST-28 (Betreiberbefund 22.11.2026: "Auf download und upload gui hast die Beschreibungen nicht
         # vollstaendig entfernt"): die Reiter nennen die Quellen GAR NICHT mehr — auch nicht im Satz.
         # Was eine Quelle angeht, steht in ihrer Karte unter Endpoints; eine Zeile hier waere eine
         # zweite Beschreibung derselben Sache.
-        check("F-M694: the %s tab no longer describes the sources or their switches" % tab_name,
+        check("ST-28: the %s tab no longer describes the sources or their switches" % tab_name,
               "belongs to" not in part
               and "tvsubtitles.net" not in part
               and "moviesubtitles.org" not in part
@@ -2559,17 +2559,17 @@ def main():
               % (part.count("tvsubtitles.net") + part.count("moviesubtitles.org"),
                  part.count("belongs to"), part.count("Endpoint configuration")))
 
-    check("F-M525: the tvst heading is gone from the DOWNLOAD tab (operator order 17.11.2026)",
+    check("QA-14: the tvst heading is gone from the DOWNLOAD tab (operator order 17.11.2026)",
           down_part.count("<h3>tvst</h3>") == 0,
           "%d gefunden" % down_part.count("<h3>tvst</h3>"))
-    check("F-M534: the tvst heading is gone from the UPLOAD tab too (operator order 17.11.2026)",
+    check("QA-14: the tvst heading is gone from the UPLOAD tab too (operator order 17.11.2026)",
           up_part.count("<h3>tvst</h3>") == 0,
           "%d gefunden" % up_part.count("<h3>tvst</h3>"))
 
-    # F-M691: die Seite SCHREIBT die alten Schalter nicht mehr — ein Speichern dieser Seite darf die
+    # ST-28: die Seite SCHREIBT die alten Schalter nicht mehr — ein Speichern dieser Seite darf die
     # Werte, die in den Quelldateien gelten, nicht ueberschreiben (sonst setzt jeder Klick auf
     # „Save" in einem anderen Reiter die Richtungen zurueck).
-    check("F-M691: saving this page does not touch the old per-source direction flags",
+    check("ST-28: saving this page does not touch the old per-source direction flags",
           "config.SubdlUploadEnabled =" not in page_src
           and "config.SubdlDownloadEnabled =" not in page_src
           and "config.TvSubtitlesUploadEnabled =" not in page_src
@@ -2578,43 +2578,43 @@ def main():
           and "config.MovieSubtitlesDownloadEnabled =" not in page_src,
           "Zuweisungen an die Alt-Felder in der Seite")
 
-    # F-M704 (Betreiberbefund 22.11.2026: "Tvshow und movie badge bei den endpoints fehlt immer noch.
+    # ST-29 (Betreiberbefund 22.11.2026: "Tvshow und movie badge bei den endpoints fehlt immer noch.
     # Passwort Email fuer subdl muss bleiben. Auch die Ampeln sind nicht einsortiert"): drei Ursachen,
     # drei Pruefungen an EINER Stelle.
     # (a) die Liste der Faehigkeiten stand ZWEIMAL in der Seite, die zweite Ueberschreibung gewann und
     #     nannte 'servesSeries'/'servesMovies' nicht — die Art der Quelle kam nie an;
-    check("F-M704: the capability list is declared once and carries servesSeries/servesMovies",
+    check("ST-29: the capability list is declared once and carries servesSeries/servesMovies",
           page_src.count('var SUBDL_SOURCE_CAP_KEYS') == 1
           and "'servesSeries', 'servesMovies'" in page_src,
           "Liste einmal, mit der Art der Quelle")
     # (b) die Bedingung eines anderen Felds ('VisibleWhen apiKey = set') bekam einen Wahrheitswert statt
     #     'set' — Email und Passwort blieben dadurch unsichtbar;
-    check("F-M704: a secret answers the condition of another field in 'set'/'not set'",
+    check("ST-29: a secret answers the condition of another field in 'set'/'not set'",
           "? 'set' : 'not set';" in page_src
           and "'set' ? true : false" not in page_src,
           "Bedingungssprache bleibt 'set'")
-    # (c) F-M707 (Betreiberansage 22.11.2026: "Tvshows movies etc muss bei endpoint order nicht stehen.
+    # (c) ST-31 (Betreiberansage 22.11.2026: "Tvshows movies etc muss bei endpoint order nicht stehen.
     # Das on/off bitte in der spalte zentrieren"): die Zeile traegt NUR die Ampel — die Art steht auf
     # der Karte —, und die Ampel hat eine eigene Spalte mit mittiger Ausrichtung.
-    check("F-M707: an order row carries the lamp only, centred in its own column",
+    check("ST-31: an order row carries the lamp only, centred in its own column",
           "subdl-order-state" in page_src
           and "subdlSourceEl('span', 'subdl-order-tag'" not in page_src
           and "flex: 0 0 3.2em; text-align: center" in page_src,
           "nur Ampel, mittig in eigener Spalte")
-    # F-M708 (Betreiberbefund 22.11.2026: "Download enabled off ist lustiges wording. Download on/off.
+    # ST-32 (Betreiberbefund 22.11.2026: "Download enabled off ist lustiges wording. Download on/off.
     # Off message bitte rot und mit rotem kreuzchen statt haken. Das on unter change order geht nie off"):
     # die Meldung nennt die Beschriftung und den Zustand, "off" steht rot mit Kreuz, und die Ampel der
     # Reihenfolge haengt an "participates" statt an "configured".
-    check("F-M708: a save answers with the field label and its state, off in red with a cross",
+    check("ST-32: a save answers with the field label and its state, off in red with a cross",
           "bez + ' ' + (rumpf[feldName] ? 'on' : 'off')" in page_src
           and "(aus ? '\u2716 ' : '\u2714 ')" in page_src
           and "subdlSourceResult(key, aus ? 'fail' : 'ok'" in page_src,
           "Download off, rot mit Kreuz")
-    # F-M748/F-M868 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
+    # CF-15 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
     # nicht", „Subsource auch nicht"): der Wert wird beim ersten Druck geholt und GEMERKT; solange die
     # Antwort unterwegs ist dimmt das Auge, und verdeckt wird mit dem naechsten Druck. Das alte Halten
     # verwarf die Antwort, wenn der Finger schon weg war — und liess den Wert ueber einen blur fallen.
-    check("F-M868: the eye fetches the stored secret once, keeps it, and hides it on the next press",
+    check("CF-15: the eye fetches the stored secret once, keeps it, and hides it on the next press",
           "subdlAugeVerbinden(auge, input, function () {" in page_src
           and "auge.addEventListener('click', function (ev) {" in page_src
           and "if (gemerkt !== null) { einblenden(gemerkt); return; }" in page_src
@@ -2623,61 +2623,61 @@ def main():
           and ".subdl-eye.laedt { opacity: 0.55; }" in page_src
           and "input.value = '';" in page_src
           and "function subdlAugeZeichnen(auge) {" in page_src)
-    check("F-M868: the hold-only handlers are gone — no answer is dropped because a finger moved",
+    check("CF-15: the hold-only handlers are gone — no answer is dropped because a finger moved",
           "pointerdown" not in page_src and "pointerup" not in page_src
           and "pointercancel" not in page_src and "gedrueckt" not in page_src)
-    check("F-M748: the eye sits inside the field, at the right edge, and the field keeps its width",
+    check("CF-15: the eye sits inside the field, at the right edge, and the field keeps its width",
           ".subdl-secret-wrap { position: relative; display: flex; align-items: center; }" in page_src
           and ".subdl-secret-wrap input { padding-right: 34px; }" in page_src
           and "position: absolute; top: 50%; right: 4px; transform: translateY(-50%);" in page_src
           and "huelle.className = 'subdl-secret-wrap';" in page_src)
-    check("F-M748: both api keys carry the eye, and a shown secret is not sent as a change",
+    check("CF-15: both api keys carry the eye, and a shown secret is not sent as a change",
           "id=\"TmdbApiKeyEye\"" in page_src
           and "document.getElementById('TmdbApiKeyEye')" in page_src
           and "if (field.gesetzt) {" in page_src
           and "if (ctrl.getAttribute('data-shown-secret') === 'true') { continue; }" in page_src)
-    # F-M708 (Betreiberbefund 25.11.2026: "die ampel auf den slides geht nicht mit aus"): der Reiter
+    # ST-32 (Betreiberbefund 25.11.2026: "die ampel auf den slides geht nicht mit aus"): der Reiter
     # trug seinen Punkt weiter auf "on", weil die Leiste nach dem Speichern nicht neu gezeichnet wurde.
-    check("F-M708: the lamp on the tab strip is redrawn from the same answer, and the open tab stays open",
+    check("ST-32: the lamp on the tab strip is redrawn from the same answer, and the open tab stays open",
           "subdlSourceTabs(liste, key);" in page_src
           and "strip.querySelector('.subdl-source-tab.active')" in page_src
           and "subdlSourceTab(keys.indexOf(offen) >= 0 ? offen : keys[0]);" in page_src)
-    check("F-M708: the order lamp follows participation, not completeness of the file",
+    check("ST-32: the order lamp follows participation, not completeness of the file",
           "quelle.participates ? 'on' : 'off'" in page_src
           and "subdlSourceWert(eintrag, 'participates') === true" in page_src
           and "subdlOrderDraw(window.__subdlQuellen)" in page_src,
           "Ampel an participates, Neuzeichnung nach dem Speichern")
 
-    # F-M710 (Betreiberansage 22.11.2026: "Das gui bla bla asked in this order first one wins bitte
+    # ST-31 (Betreiberansage 22.11.2026: "Das gui bla bla asked in this order first one wins bitte
     # entfernen"): der Block nennt nur noch seinen Namen.
-    check("F-M710: the order block carries no description",
+    check("ST-31: the order block carries no description",
           'Asked in this order' not in page_src,
           "kein blabla am Block")
 
-    # F-M853 (Betreiberanweisung 01.12.2026: "endpoint order zu einer Hauptüberschrift machen"): der Block
+    # SR-43 (Betreiberanweisung 01.12.2026: "endpoint order zu einer Hauptüberschrift machen"): der Block
     # traegt jetzt eine Hauptueberschrift statt eines Feld-Labels.
-    check("F-M707/F-M853: the block is headed 'Endpoint order'",
+    check("ST-31/SR-43: the block is headed 'Endpoint order'",
           "<h3>Endpoint order</h3>" in page_src,
           "Hauptueberschrift Endpoint order")
 
-    # F-M705 (Betreiberbefund 22.11.2026: "Wenn ich auf save druecke kommt immer download enabled auch
+    # ST-33 (Betreiberbefund 22.11.2026: "Wenn ich auf save druecke kommt immer download enabled auch
     # wenn ich ausschalte. Ist eigentlich durch die tickbox abgedeckt"): nur Geaendertes geht mit, und
     # ohne Aenderung stellt die Karte gar keine Anfrage.
-    check("F-M705: saving sends only what changed, and nothing at all when nothing changed",
+    check("ST-33: saving sends only what changed, and nothing at all when nothing changed",
           "Object.keys(rumpf).length === 0" in page_src
           and "nothing changed" in page_src
           and "body: JSON.stringify(rumpf)" in page_src
           and "body: JSON.stringify(subdlSourceBody(card))" not in page_src,
           "nur die bewegten Felder")
 
-    # F-M703 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
+    # ST-31 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
     # einsortieren"): der Block steht im Abschnitt "Endpoints" — direkt unter der Ueberschrift und VOR den
     # Karten. Der Abschnitt liegt im General-Reiter; entscheidend ist die Position im Abschnitt.
     _ep_start = page_src.find('<h3>Endpoint order</h3>')
     _ep_ende = page_src.find('<h3>Media files</h3>', _ep_start)
     bereich = page_src[_ep_start:_ep_ende if _ep_ende > _ep_start else len(page_src)]
-    # F-M856: die Reihenfolge steht jetzt hinter den Karten — der Block wurde mit der Konfiguration getauscht.
-    check("F-M703/F-M856: the order sits under its own heading, now behind the cards",
+    # SR-43: die Reihenfolge steht jetzt hinter den Karten — der Block wurde mit der Konfiguration getauscht.
+    check("ST-31/SR-43: the order sits under its own heading, now behind the cards",
           bereich.find('id="SourceOrderBlock"') >= 0
           and bereich.find('id="SourceOrderBlock"') > bereich.find('id="SourceCards"')
           and 'id="SourceOrderRows"' in bereich
@@ -2686,7 +2686,7 @@ def main():
           and '><option value="TvSubtitlesFirst"' not in page_src,
           "Reihenfolge im Endpoints-Abschnitt, Alt-Kasten weg")
 
-    check("F-M698: the order list is built from the endpoint answer — one row per source",
+    check("ST-31: the order list is built from the endpoint answer — one row per source",
           "function subdlOrderSeed(payload)" in page_src
           and "function subdlOrderDraw(payload)" in page_src
           and "function subdlOrderMove(pos, schritt, payload)" in page_src
@@ -2695,99 +2695,99 @@ def main():
           and "subdlOrderDraw(payload);" in page_src,
           "Zeilen aus payload.quellen, nicht aus einer festen Liste")
 
-    # F-M702 (Betreiberansage 22.11.2026: "und das bla blah weglassen. nur apikey email for login und
+    # ST-30 (Betreiberansage 22.11.2026: "und das bla blah weglassen. nur apikey email for login und
     # Passwort. keine weitere Beschreibung, kein set."): kein Platzhalter, keine "set"-Zeile, keine
     # Beschreibung an einem Geheimfeld — die Ampel sagt, ob die Datei vollstaendig ist.
-    # F-M706: die Punkte sind zurueck ("Die .... Im feld bei api und Passwort fehlen"), das Wort "set"
-    # bleibt weg. F-M702 gilt weiter fuer den TEXT, nicht fuer das Punktmuster.
-    check("F-M702/F-M706: a secret shows dots but no word and no value",
+    # ST-32: die Punkte sind zurueck ("Die .... Im feld bei api und Passwort fehlen"), das Wort "set"
+    # bleibt weg. ST-30 gilt weiter fuer den TEXT, nicht fuer das Punktmuster.
+    check("ST-30/ST-32: a secret shows dots but no word and no value",
           "set — type to replace" not in page_src
           and "subdl-source-secret-state" not in page_src
           and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src,
           "Punkte ohne Wort")
 
-    # F-M706: "Die prio pfeile rechtsbuendig" und "Fuer subdl bei api key das required weg".
-    check("F-M706: the order arrows sit on the right edge",
+    # ST-32: "Die prio pfeile rechtsbuendig" und "Fuer subdl bei api key das required weg".
+    check("ST-32: the order arrows sit on the right edge",
           ".subdl-order-row .subdl-order-move:first-of-type { margin-left: auto; }" in page_src,
           "Pfeile rechtsbuendig")
-    check("F-M706: no Required marker on a source card",
+    check("ST-32: no Required marker on a source card",
           "subdlSourceEl('span', 'subdl-required', 'Required')" not in page_src,
           "Karte nennt nur den Feldnamen")
-    check("F-M706: the answer to a save names the new state of a switch",
+    check("ST-32: the answer to a save names the new state of a switch",
           "'downloadEnabled: off'" not in page_src
           and "(rumpf[feldName] ? 'on' : 'off')" in page_src,
           "Rueckmeldung nennt den Zustand")
 
-    # F-M706 (Betreiberansage 22.11.2026: "Das on bitte nur an einer stelle, der source order"): die
-    # Ampel steht NUR in der Reihenfolge — die Karte trug sie doppelt (F-M700 hatte sie dort eingebaut).
-    check("F-M706: the state light lives only in the source order, not on the card",
+    # ST-32 (Betreiberansage 22.11.2026: "Das on bitte nur an einer stelle, der source order"): die
+    # Ampel steht NUR in der Reihenfolge — die Karte trug sie doppelt (ST-32 hatte sie dort eingebaut).
+    check("ST-32: the state light lives only in the source order, not on the card",
           "subdl-source-state-row" not in page_src
           and ".subdl-order-state" in page_src
           and "subdlSourceEl('span', 'subdl-order-state '" in page_src,
           "Ampel nur in der Reihenfolge")
 
-    # F-M699 (Betreiberbefund 22.11.2026: "es ist komisch das subdl subdl hintereinander steht"): der
+    # ST-30 (Betreiberbefund 22.11.2026: "es ist komisch das subdl subdl hintereinander steht"): der
     # Kartenkopf nennt den Namen EINMAL; der Schluessel haengt als title am Namen.
-    # F-M860 (Vorschlag 3, angenommen): die Karte nennt den Namen GAR nicht mehr — er steht im Reiter, der zu
+    # SR-44 (Vorschlag 3, angenommen): die Karte nennt den Namen GAR nicht mehr — er steht im Reiter, der zu
     # ihr fuehrt, und mit dem Schluessel als Titel an der Karte.
-    check("F-M699/F-M860: the card carries no name element, the name and key ride as its tooltip",
+    check("ST-30/SR-44: the card carries no name element, the name and key ride as its tooltip",
           "subdl-source-key" not in page_src
           and "subdl-source-name" not in page_src
           and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in page_src,
           "Kartenname oder Schluessel-Element noch vorhanden")
 
-    # F-M701: ohne gespeicherte Liste zeigt die Ordnung die ALTE Einstellung — sonst zeigt die Oberfläche
+    # ST-31: ohne gespeicherte Liste zeigt die Ordnung die ALTE Einstellung — sonst zeigt die Oberfläche
     # die Reihenfolge der Engines (subdl zuerst), während der Lauf "tvst first" fährt. Im Browser gemessen:
     # vor der Korrektur stand "1. SubDL" bei DownloadOrder=TvSubtitlesFirst.
-    # F-M933 (j), F-M867: ohne gespeicherte Liste zeigt die Ordnung die SITZREIHENFOLGE (was der Server
+    # SR-29 (j), SR-30: ohne gespeicherte Liste zeigt die Ordnung die SITZREIHENFOLGE (was der Server
     # ueber DisplayKeys liefert) — nicht mehr die alte Drei-Namen-Vorbelegung, die subsource und subf2m
     # ans Ende haengte (subf2m auf Platz 6, Betreiberbefund 08.12.2026).
-    check("F-M933 (j): with no saved list the order follows the seats, not a three-name default",
+    check("SR-29 (j): with no saved list the order follows the seats, not a three-name default",
           "'subdl,tvsubtitles,moviesubtitles'" not in page_src
           and "'tvsubtitles,moviesubtitles,subdl'" not in page_src
-          and "F-M933 (j)" in page_src,
+          and "SR-29 (j)" in page_src,
           "alte Drei-Namen-Vorbelegung noch vorhanden")
 
-    check("F-M698: the page saves the list and derives the old two-value field from it",
+    check("ST-31: the page saves the list and derives the old two-value field from it",
           "config.SourceOrderList = ordnungFeld" in page_src
           and "config.DownloadOrder = (erste === 'subdl')" in page_src,
           "SourceOrderList ist die Wahrheit, DownloadOrder wird abgeleitet")
 
-    check("F-M508: the addresses are data, not controls — no address switch survives in the page",
+    check("TM-14: the addresses are data, not controls — no address switch survives in the page",
           page_src.count('id="MovieSubtitlesUploadEnabled"') == 0
           and page_src.count('id="MovieSubtitlesDownloadEnabled"') == 0
           and page_src.count('id="TvSubtitlesUploadEnabled"') == 0
           and page_src.count('id="TvSubtitlesDownloadEnabled"') == 0)
 
-    check("F-M508: the film-address fields keep their place in the configuration — the page no longer names them",
+    check("TM-14: the film-address fields keep their place in the configuration — the page no longer names them",
           "config.MovieSubtitlesUploadEnabled" not in page_src
           and "config.MovieSubtitlesDownloadEnabled" not in page_src
           and "config.TvSubtitlesUploadEnabled" not in page_src
           and "config.TvSubtitlesDownloadEnabled" not in page_src)
 
-    # ---- F-M526: jede Einstellung sagt, WELCHE Quelle sie betrifft -------------------------------
+    # ---- QA-14: jede Einstellung sagt, WELCHE Quelle sie betrifft -------------------------------
     # Operator-Anweisung 17.11.2026: „Dann sollten wir in der gui vermerken welches feature nur auf
     # subdl oder tvst wirkt und nicht auf das andere. SubDL only/TVST only". Der Merker steht am
     # Schalter selbst — nicht in einer Liste weiter unten, wo man ihn beim Suchen nicht liest.
     # Nur die eindeutigen Faelle sind markiert; alles andere wirkt auf beide Quellen (TMDb, Sprachen,
     # Qualitaetspruefungen, Auto-Abgleich, Bibliotheks-Refresh) und bleibt ohne Merker.
-    # F-M533: ReportBrokenSubtitles ist NICHT mehr SubDL-only — derselbe Schalter meldet jetzt auch
+    # QA-15: ReportBrokenSubtitles ist NICHT mehr SubDL-only — derselbe Schalter meldet jetzt auch
     # an tvsubtitles.net (eigene Meldeform "Report bad"), deshalb traegt er keinen Merker mehr.
-    # F-M641: "Upload season packs" ist ebenfalls NICHT mehr SubDL-only — seit dem 20.11.2026 baut
+    # SR-05: "Upload season packs" ist ebenfalls NICHT mehr SubDL-only — seit dem 20.11.2026 baut
     # auch tvsubtitles.net Packs, der Schalter gibt beide Quellen frei.
-    # F-M665 (Operator 21.11.2026: „die tvst-Staffel-ZIP in denselben Platten-Cache … source
+    # SR-10 (Operator 21.11.2026: „die tvst-Staffel-ZIP in denselben Platten-Cache … source
     # unabhängig"): die zwei Archiv-Cache-Felder tragen KEINEN Quellenmerker mehr — der Cache dient
     # jeder Engine, die Quelle steckt im Schlüsselraum (tvst.<Serie>.<Staffel>.<Sprache>).
-    # F-M664 (Operator 21.11.2026): auch der HI-Schalter ist nicht mehr SubDL-only — mit der
+    # SR-08 (Operator 21.11.2026): auch der HI-Schalter ist nicht mehr SubDL-only — mit der
     # Ohr-Marke der Eintragsseite und dem .HI.-Marker der Staffel-ZIP liefert tvst HI-Fassungen
     # ebenso. Bleiben drei Merker: die zwei Tageslimit-Schalter und der AI-Schalter.
-    # F-M711 (Betreiberansage 22.11.2026: „Die 2 verbleibenden subdl only Einstellungen können dann auch
+    # ST-28 (Betreiberansage 22.11.2026: „Die 2 verbleibenden subdl only Einstellungen können dann auch
     # in den endpoint kasten und das badge subdl only kann entfallen"): das Tupel ist LEER — die drei
     # letzten Merker sind weg, ihre Einstellungen stehen als Felder in der Karte der Quelle.
     subdl_only = ()
 
-    # F-M711: der Text und die Felder — der Kasten ist weg, die Einstellung steht in der Quelle.
-    check("F-M711: the 'Continue after daily limit' box is gone from the page",
+    # ST-28: der Text und die Felder — der Kasten ist weg, die Einstellung steht in der Quelle.
+    check("ST-28: the 'Continue after daily limit' box is gone from the page",
           "Continue after daily limit" not in page_src
           and 'id="UploadContinueAfterLimit"' not in page_src
           and 'id="DownloadContinueAfterLimit"' not in page_src
@@ -2797,138 +2797,138 @@ def main():
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
         "Jellyfin.Plugin.SubdlSync", "Sources", "Subdl", "SubdlEngine.cs")
     _subdl_text = open(_subdl_quelle, encoding="utf-8").read() if os.path.exists(_subdl_quelle) else ""
-    check("F-M711: the three settings are declared by the SubDL source itself",
+    check("ST-28: the three settings are declared by the SubDL source itself",
           all(k in _subdl_text for k in ("uploadContinueAfterLimit", "downloadContinueAfterLimit",
                                          "allowAiTranslatedSubs")),
           "Felder in der Erklaerung der Quelle")
 
-    # F-M527: Jellyfin zeichnet das Haekchen ueber die Nachbar-Kette
+    # QA-14: Jellyfin zeichnet das Haekchen ueber die Nachbar-Kette
     # `.emby-checkbox:checked + span + .checkboxOutline` — das Outline-<span> haengt der Baustein
     # selbst ans ENDE des Labels. Steht zwischen Text-Span und Outline ein weiteres <span>, ist die
     # Kette unterbrochen: der Klick zaehlt, aber es erscheint kein Haken (Operator-Befund 17.11.2026:
     # „Die boxen mit dem subdl only badge lassen sich nicht mehr ticken"). Der Merker gehoert deshalb
     # IN den Text-Span, nie daneben.
-    check("F-M527: no badge sits between the label text and Jellyfin's checkbox outline",
+    check("QA-14: no badge sits between the label text and Jellyfin's checkbox outline",
           '</span> <span class="src-badge' not in page_src,
           "%d kaputte Ketten" % page_src.count('</span> <span class="src-badge'))
-    # F-M711: die drei Controls, die diesen Merker trugen, stehen nicht mehr in der Seite.
+    # ST-28: die drei Controls, die diesen Merker trugen, stehen nicht mehr in der Seite.
 
-    # F-M711: es gibt keinen Quellenmerker mehr — auch keine eigene Gestalt dafür.
-    check("F-M711: no source badge and no badge styling survive in the page",
+    # ST-28: es gibt keinen Quellenmerker mehr — auch keine eigene Gestalt dafür.
+    check("ST-28: no source badge and no badge styling survive in the page",
           "src-subdl" not in page_src and "src-tvst" not in page_src,
           "kein Merker, keine Gestalt")
 
-    check("F-M526: no marker claims a tvst-only setting that does not exist",
-          page_src.count("src-tvst") == 0)  # F-M711: keine Merker mehr, auch keine Gestalt
+    check("QA-14: no marker claims a tvst-only setting that does not exist",
+          page_src.count("src-tvst") == 0)  # ST-28: keine Merker mehr, auch keine Gestalt
 
-    # F-M719: den quellenblinden Pack-Schalter gibt es nicht mehr. Der Schalter "Packs" steht auf jeder
-    # Quellenkarte und meint beide Richtungen (F-M719 ersetzt F-M641, das den Schalter fuer beide
+    # ST-29: den quellenblinden Pack-Schalter gibt es nicht mehr. Der Schalter "Packs" steht auf jeder
+    # Quellenkarte und meint beide Richtungen (ST-29 ersetzt SR-05, das den Schalter fuer beide
     # Quellen fuehrte).
     # Die Karte baut ihre Felder zur Laufzeit aus dem Schema der Quelle (SourceField-<key>-<field>);
     # das Feld "Packs" heisst dort packsEnabled und wird von SubDL und tvst gleich erklärt.
     _subdl_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
-    check("F-M719: the global pack switch is gone — the per-source 'Packs' switch carries both directions",
+    check("ST-29: the global pack switch is gone — the per-source 'Packs' switch carries both directions",
           'id="UploadSeasonPacks"' not in page_src
           and 'var id = \'SourceField-\' + entry.key + \'-\' + field.key;' in page_src
           and 'new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch' in _subdl_src)
 
-    # F-M533: der Melde-Schalter wirkt auf BEIDE Quellen und darf keinen Quellenmerker tragen.
-    check("F-M533: the report switch carries no source marker any more",
+    # QA-15: der Melde-Schalter wirkt auf BEIDE Quellen und darf keinen Quellenmerker tragen.
+    check("QA-15: the report switch carries no source marker any more",
           page_src.count('>SubDL only</span>') == 0,
           "%d Abzeichen (erwartet 3: Tageslimit x2 und AI — Melde-, Pack-, Cache- und HI-Schalter tragen keins)"
           % page_src.count('>SubDL only</span>'))
-    # F-M747: der Melde-Schalter steht seit dem 25.11.2026 in der Karte der Quelle, nicht mehr im
+    # CF-14: der Melde-Schalter steht seit dem 25.11.2026 in der Karte der Quelle, nicht mehr im
     # Download-Abschnitt — die Seite traegt den alten Schalter nicht mehr, das Etikett sitzt am Feld.
-    check("F-M747: the page carries no global report switch — the tick sits in the source card",
+    check("CF-14: the page carries no global report switch — the tick sits in the source card",
           "ReportBrokenSubtitles" not in page_src
           and "FieldReportEnabled, \"Report\"" in _subdl_src
           and "FieldReportEnabled, \"Report\"" in read_source("Sources", "Tvst", "TvstEngine.cs"))
 
-    # F-M660: die Staffel-Urteile der Pack-Phase sind ein eigener Speicher und muessen im Dropdown
+    # ST-18: die Staffel-Urteile der Pack-Phase sind ein eigener Speicher und muessen im Dropdown
     # waehlbar sein — sonst bleibt eine Staffel gesperrt, obwohl die Spur laengst frei ist.
-    check("F-M660: the reset dropdown offers the pack verdicts as its own choice",
+    check("ST-18: the reset dropdown offers the pack verdicts as its own choice",
           '<option value="pack">' in page_src
           and '<option value="verdicts+pack">' in page_src)
-    # F-M723 (Betreiberanweisung 24.11.2026: "drop down für alle Einträge des files aus der plugin db
+    # ST-43 (Betreiberanweisung 24.11.2026: "drop down für alle Einträge des files aus der plugin db
     # resetten" + "die gui Beschreibung deutlich einkurzen. Manuell manipulation of a file in the
     # plugin database."): das Dropdown bietet den Eintrag, der ALLES nimmt, und der Block erklaert
     # nichts mehr — ein Satz.
-    check("F-M723: the reset dropdown offers 'everything of this file'",
+    check("ST-43: the reset dropdown offers 'everything of this file'",
           '<option value="all">everything of this file</option>' in page_src)
-    check("F-M723: the reset block is one sentence — manual manipulation of a file in the plugin database",
+    check("ST-43: the reset block is one sentence — manual manipulation of a file in the plugin database",
           "Manual manipulation of a file in the plugin database." in page_src
           and "Put one file back into the queue." not in page_src
           and "Pack verdicts" not in page_src)
 
-    # ---- F-M688 (Betreiber-Entscheidung 22.11.2026: „Die übergeordneten Einstellungen haben wir ja
+    # ---- ST-27 (Betreiber-Entscheidung 22.11.2026: „Die übergeordneten Einstellungen haben wir ja
     # schon. Was wir jetzt brauchen sind flexibel einblendbare Eigenschaften pro engine", „Und
     # entsprechend ein eigenes konfi file pro engine", „Und die hmi Anpassung?"): der Abschnitt
     # Quellen. Geprueft wird, was die Seite TUT, nicht was sie behauptet: der Zeichner baut die
     # Karten aus der Antwort des Endpunkts, kennt keinen Quellenamen, deckt alle Feldarten ab, wertet
     # visibleWhen aus, laesst ein Geheimnis ohne Wert und schreibt beim Speichern genau eine Quelle.
-    quellen_start = page_src.find('// ==== F-M688')
-    quellen_ende = page_src.find('// ==== F-M688 Ende ====')
+    quellen_start = page_src.find('// ==== ST-27')
+    quellen_ende = page_src.find('// ==== ST-27 Ende ====')
     quellen = page_src[quellen_start:quellen_ende] if (quellen_start != -1 and quellen_ende > quellen_start) else ""
 
-    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift des Quellen-Abschnitts heisst jetzt
+    # SR-43 (Betreiberanweisung 01.12.2026): die Ueberschrift des Quellen-Abschnitts heisst jetzt
     # "Endpoint configuration (Recommended)"; "Endpoints" allein ist entfallen.
-    check("F-M688: the page carries ONE sources section, and it is a real heading",
+    check("ST-27: the page carries ONE sources section, and it is a real heading",
           page_src.count('<h3>Endpoint configuration (') == 1 and page_src.count('id="SourceCards"') == 1,
           "h3=%d cards=%d" % (page_src.count('<h3>Endpoint configuration ('), page_src.count('id="SourceCards"')))
 
     gen_q = html.find('data-tab-content="essential"')
     gen_end_q = html.find('data-tab-content=', gen_q + 1) if gen_q != -1 else -1
     gen_q_section = html[gen_q:gen_end_q if gen_end_q != -1 else len(html)] if gen_q != -1 else ""
-    check("F-M688: the sources section sits INSIDE the essential tab (a section outside renders under every tab)",
+    check("ST-27: the sources section sits INSIDE the essential tab (a section outside renders under every tab)",
           'id="SourceCards"' in gen_q_section,
           "the cards would otherwise follow the operator onto all four tabs")
 
-    check("F-M688: the cards are drawn from the endpoint, and the loader runs when the page builds",
+    check("ST-27: the cards are drawn from the endpoint, and the loader runs when the page builds",
           quellen != "" and "ApiClient.getUrl('Plugins/SubdlSync/Sources')" in quellen
           and "'Plugins/SubdlSync/Sources/' + encodeURIComponent(key)" in quellen
           and page_src.count('subdlLoadSources();') == 1,
           "loader calls=%d" % page_src.count('subdlLoadSources();'))
 
-    check("F-M688: the drawing block names NO source — the answer decides which cards exist",
+    check("ST-27: the drawing block names NO source — the answer decides which cards exist",
           quellen != ""
           and all(("'" + name + "'") not in quellen and ('"' + name + '"') not in quellen
                   for name in ("subdl", "tvsubtitles", "moviesubtitles")),
           "a name here would mean the card is built from our knowledge of the source, not from its schema")
 
-    check("F-M688: every field kind of the schema occurs in the drawing block",
+    check("ST-27: every field kind of the schema occurs in the drawing block",
           all(("'" + kind + "'") in quellen
               for kind in ("text", "url", "secret", "number", "switch", "choice")),
           "one missing kind means a field of that kind renders as nothing")
 
-    check("F-M688: the number field carries its bounds, and the choice its options",
+    check("ST-27: the number field carries its bounds, and the choice its options",
           "'number'" in quellen and "input.setAttribute('min', field.min)" in quellen
           and "input.setAttribute('max', field.max)" in quellen
           and "data-options" in quellen and "JSON.parse(row.getAttribute('data-options'))" in quellen,
           "min/max and the options come from the schema, not from a second list in the page")
 
-    # F-M702 hat die Hilfe abgeschafft, F-M706 die Pflichtmarke auf der Karte (Betreiberansage
-    # 22.11.2026: "Fuer subdl bei api key das required weg"). Von F-M688 bleibt: eine Hilfe, falls eine
+    # ST-30 hat die Hilfe abgeschafft, ST-32 die Pflichtmarke auf der Karte (Betreiberansage
+    # 22.11.2026: "Fuer subdl bei api key das required weg"). Von ST-27 bleibt: eine Hilfe, falls eine
     # Engine eine erklaert, steht UNTER dem Feld — die Karte selbst bringt keine.
-    check("F-M688: a help text, if an engine declares one, stands under the field",
+    check("ST-27: a help text, if an engine declares one, stands under the field",
           "field.help" in quellen
           and "subdl-required', 'Required'" not in quellen,
           "Hilfe unter dem Feld, keine Pflichtmarke auf der Karte")
 
-    check("F-M688: visibleWhen is read from the schema and stored on the row it governs",
+    check("ST-27: visibleWhen is read from the schema and stored on the row it governs",
           "field.visibleWhen" in quellen and "data-visible-when-field" in quellen
           and "data-visible-when-value" in quellen,
           "the condition is the schema's, not a second rule in the page")
 
-    check("F-M688: visibleWhen is evaluated on typing and on switching — no reload needed",
+    check("ST-27: visibleWhen is evaluated on typing and on switching — no reload needed",
           "function subdlSourceApplyVisibility" in quellen
           and "card.addEventListener('input'" in quellen
           and "card.addEventListener('change'" in quellen
           and "subdlSourceApplyVisibility(card)" in quellen,
           "a condition read only at page build would leave 'account' hidden after entering a key")
 
-    # F-M702 hat "set"/"not set" abgeschafft; von F-M688 bleibt die Absicht: ein getippter Schluessel
+    # ST-30 hat "set"/"not set" abgeschafft; von ST-27 bleibt die Absicht: ein getippter Schluessel
     # muss das Feld, das von ihm abhaengt, sofort zeigen — ohne erst zu speichern.
-    check("F-M688: a typed secret reveals the field that depends on it, without a save first",
+    check("ST-27: a typed secret reveals the field that depends on it, without a save first",
           "(abgelegt || ctrl.value.length > 0)" in quellen
           and "subdlSourceApplyVisibility" in quellen,
           "Abhaengigkeit ohne Speichern sichtbar")
@@ -2940,59 +2940,59 @@ def main():
         _end = quellen.find("} else {", _sb2 if _sb2 != -1 else _sb)
         if _sb2 != -1 and _end > _sb2:
             _secret_branch = quellen[_sb2:_end]
-    check("F-M688: a secret field never carries a value into the DOM — only its stored state",
+    check("ST-27: a secret field never carries a value into the DOM — only its stored state",
           _secret_branch != "" and 'data-value' not in _secret_branch
           and "input.type = 'password'" in quellen
           and "row.setAttribute('data-gesetzt'" in _secret_branch,
           "the endpoint sends wert=null for a secret; the page must not invent one")
 
-    # F-M705 hat die Form geaendert (frueh weiter statt Zuweisung) — geprueft wird die ABSICHT:
+    # ST-33 hat die Form geaendert (frueh weiter statt Zuweisung) — geprueft wird die ABSICHT:
     # ein leeres Geheimfeld geht nicht mit.
-    check("F-M688: an empty secret field is not sent — it means 'leave it as it is'",
+    check("ST-27: an empty secret field is not sent — it means 'leave it as it is'",
           "if (ctrl.value === '') { continue; }" in quellen,
           "sending the empty box would wipe a stored key on every save")
 
-    check("F-M688: a hidden field is not sent either — what the card shows is what is written",
+    check("ST-27: a hidden field is not sent either — what the card shows is what is written",
           "row.style.display === 'none'" in quellen and "subdlSourceBody" in quellen,
           "a hidden account would otherwise be overwritten with an empty string")
 
-    check("F-M688: the card has its OWN 'Save' button, and it writes exactly one source",
+    check("ST-27: the card has its OWN 'Save' button, and it writes exactly one source",
           "save.textContent = 'Save';" in quellen
           and "'Plugins/SubdlSync/Sources/' + encodeURIComponent(key)" in quellen
           and "method: 'POST'" in quellen
           and 'ApiClient.updatePluginConfiguration' not in quellen,
           "one button per card; the page-wide save must stay out of the card's path")
 
-    # F-M708: das Wort kommt weiter vom Endpunkt, jetzt aber aus "participates" — sonst blieb die
+    # ST-32: das Wort kommt weiter vom Endpunkt, jetzt aber aus "participates" — sonst blieb die
     # Ampel auf "on", wenn beide Richtungen einer Quelle aus sind.
-    check("F-M688: the state word is 'on' or 'off', taken from the endpoint's participation flag",
+    check("ST-27: the state word is 'on' or 'off', taken from the endpoint's participation flag",
           "quelle.participates ? 'on' : 'off'" in page_src,
           "the operator named the two states himself")
 
-    # F-M693 (Betreiberansage 22.11.2026: "Badges upload /download /packs / report. Each with it's own
-    # toogle"): F-M688 sagte, die Faehigkeiten seien reine Anzeige. Das ist ueberholt — der Betreiber
+    # ST-29 (Betreiberansage 22.11.2026: "Badges upload /download /packs / report. Each with it's own
+    # toogle"): ST-27 sagte, die Faehigkeiten seien reine Anzeige. Das ist ueberholt — der Betreiber
     # will sie schaltbar. Was BLEIBT: der Faehigkeits-Block der Antwort (Takt, Sprachtafel, Suchschluessel)
     # ist weiter nur Anzeige; schaltbar sind allein die vier Felder, die die Engine als Badge erklaert.
     _badges_fn = quellen[quellen.find('function subdlSourceBadges'):
                         quellen.find('function subdlSourceField')] \
         if quellen.find('function subdlSourceBadges') != -1 and quellen.find('function subdlSourceField') != -1 else ""
-    check("F-M693: the badges are switches, and they are FIELDS — not a second write path",
+    check("ST-29: the badges are switches, and they are FIELDS — not a second write path",
           _badges_fn != ""
           and "list[i].badge" in _badges_fn
           and "subdlSourceField(entry, list[i])" in _badges_fn
           and "capabilities" not in _badges_fn,
           "der Badge ist ein Feld mit Schalter, kein Sonderweg an den Werten vorbei")
 
-    check("F-M688: after a save the card is refilled from the answer, and the written fields are named",
+    check("ST-27: after a save the card is refilled from the answer, and the written fields are named",
           "if (ant && ant.quelle)" in quellen and "card.parentNode.replaceChild(neu, card)" in quellen
           and "subdlSourceApplyValues(neu)" in quellen and "'✔ '" in quellen,
           "the card must show the state AFTER the write, not the one before it")
 
-    check("F-M688: a refusal is shown at the card in the endpoint's own words",
+    check("ST-27: a refusal is shown at the card in the endpoint's own words",
           "res.error" in quellen and "'fail'" in quellen and "err.message" in quellen,
           "400, unknown field, missing required or a broken bound — the text is the server's")
 
-    check("F-M688: the three old SubDL fields are GONE from the page — one value, one place",
+    check("ST-27: the three old SubDL fields are GONE from the page — one value, one place",
           'id="Username"' not in page_src and 'id="Password"' not in page_src
           and 'id="ApiKey"' not in page_src
           and 'config.Username' not in page_src and 'config.Password' not in page_src
@@ -3000,47 +3000,47 @@ def main():
           "Username/Password/ApiKey: %d/%d/%d occurrences"
           % (page_src.count('id="Username"'), page_src.count('id="Password"'), page_src.count('id="ApiKey"')))
 
-    check("F-M688: the page-wide save is still there and still the only updatePluginConfiguration",
+    check("ST-27: the page-wide save is still there and still the only updatePluginConfiguration",
           page_src.count('ApiClient.updatePluginConfiguration(') == 1
           and 'ApiClient.updatePluginConfiguration(SubdlSyncConfig.pluginUniqueId, config)' in page_src,
           "count=%d — the superior settings keep their collective save"
           % page_src.count('ApiClient.updatePluginConfiguration('))
 
-    check("F-M688: the card takes its values from the source's file, not from the plugin configuration",
+    check("ST-27: the card takes its values from the source's file, not from the plugin configuration",
           quellen != "" and 'entry.fields' in quellen and 'getPluginConfiguration' not in quellen,
-          "the values arrived in sources/<key>.json (F-M683); reading the old fields would be a second place")
+          "the values arrived in sources/<key>.json (ST-27); reading the old fields would be a second place")
 
-    # ---- F-M689: die Schreibweise des Endpunkts ------------------------------------------------
+    # ---- ST-27: die Schreibweise des Endpunkts ------------------------------------------------
     # Der Betreiber meldete am 22.11.2026 drei LEERE Karten mit "aus" und "Speichern": der
     # Endpunkt antwortet in der Schreibweise von .NET (DisplayName, Configured, Fields, Key …),
     # der Zeichner las die von JavaScript. Jedes Feld war undefined. Die Pruefung hier faehrt die
     # Uebersetzungsfunktionen der Seite ECHT gegen eine Antwort in der Endpunkt-Schreibweise —
     # ein Rueckfall auf nur-kleine-Schreibweise faellt damit auf, statt im Browser zu landen.
-    check("F-M689: the page translates the endpoint's spelling before drawing",
+    check("ST-27: the page translates the endpoint's spelling before drawing",
           "function subdlSourceWert" in page_src and "function subdlSourceAntwort" in page_src,
           "subdlSourceWert / subdlSourceAntwort")
-    check("F-M689: the renderer takes the translated answer, not the raw 'sources' key",
+    check("ST-27: the renderer takes the translated answer, not the raw 'sources' key",
           "payload.quellen" in page_src and "payload.sources" not in page_src,
           "payload.quellen / payload.sources")
-    check("F-M689: the save answer goes through the same translation",
+    check("ST-27: the save answer goes through the same translation",
           page_src.count("subdlSourceAntwort(") >= 3,
           "count=%d" % page_src.count("subdlSourceAntwort("))
 
-    # ---- F-M690: die Seite spricht ENGLISCH, auch im Abschnitt Endpoints ----------------------
+    # ---- ST-27: die Seite spricht ENGLISCH, auch im Abschnitt Endpoints ----------------------
     # Betreiber-Anweisung 22.11.2026, woertlich: "Und Quellen ist Sources or better Endpoints auf
     # Englisch" — die Seite ist durchgehend englisch (Libraries, Target languages, Status,
     # Statistics, Workers, Media files); ein deutscher Abschnittstonfall waere der einzige.
-    check("F-M690/F-M853: the section heading is English ('Endpoint configuration'), not 'Quellen'",
+    check("ST-27/SR-43: the section heading is English ('Endpoint configuration'), not 'Quellen'",
           '<h3>Endpoint configuration (' in page_src and '<h3>Quellen</h3>' not in page_src,
           "h3 Endpoint configuration=%d, h3 Quellen=%d"
           % (page_src.count('<h3>Endpoint configuration ('), page_src.count('<h3>Quellen</h3>')))
 
     # Die Woerter, die eine Karte selbst schreibt: on/off, Save, set/not set. Der Bedingungswert
     # im Schema ist sprachneutral ("set"), damit die Engine nicht die Sprache der Oberflaeche kennt.
-    # F-M702: "set"/"not set" gibt es nicht mehr — die Karte zeigt nur on/off und Save.
-    # F-M704: 'set'/'not set' ist die BEDINGUNGSSPRACHE des Schemas ('VisibleWhen apiKey = set'),
+    # ST-30: "set"/"not set" gibt es nicht mehr — die Karte zeigt nur on/off und Save.
+    # ST-29: 'set'/'not set' ist die BEDINGUNGSSPRACHE des Schemas ('VisibleWhen apiKey = set'),
     # kein angezeigtes Wort — angezeigt werden nur on/off und Save.
-    check("F-M690: the card's own words are English (on/off, Save) and the schema's "
+    check("ST-27: the card's own words are English (on/off, Save) and the schema's "
           "condition value is language-neutral",
           "quelle.participates ? 'on' : 'off'" in page_src
           and "save.textContent = 'Save';" in page_src
@@ -3048,7 +3048,7 @@ def main():
           and "field.gesetzt ? 'gesetzt'" not in page_src
           and "? 'set' : 'not set';" in page_src)
 
-    # ---- F-M692: die Karte bleibt karg -----------------------------------------------------------
+    # ---- ST-30: die Karte bleibt karg -----------------------------------------------------------
     # Betreiberbefund 22.11.2026, woertlich: "Well address is not needed. All these badges reduce to
     # minimum. Url is fixed, no gui need. Api key not filled, password entry not available."
     # Drei Folgen: (a) die Adresse ist kein Feld mehr (die Engine erklaert sie nicht, s. sources),
@@ -3056,17 +3056,17 @@ def main():
     # (c) ein Geheimfeld SIEHT gefuellt aus und ist ein normales Eingabefeld — es trug ein
     # is="emby-input", das der Browser an einem per JS erzeugten Element NICHT mehr aufwertet, weshalb
     # es im dunklen Theme praktisch unsichtbar blieb.
-    # F-M702 hat den Platzhalter abgeschafft; von F-M692 bleibt: das Geheimfeld ist ein echtes,
+    # ST-30 hat den Platzhalter abgeschafft; von ST-30 bleibt: das Geheimfeld ist ein echtes,
     # sichtbares Eingabefeld, und sein Wert steht nirgends im DOM.
-    check("F-M692/F-M702: a secret field is a real input with no placeholder and no value in the DOM",
+    check("ST-30/ST-30: a secret field is a real input with no placeholder and no value in the DOM",
           "input.style.width = '100%'" in quellen
           and "input.placeholder = field.gesetzt ? '••••••••' : '';" in quellen
           and "input.type = 'password'" in quellen
           and "Ein Geheimnis bekommt KEIN data-value" in quellen,
           "echtes Feld, kein Platzhalter, kein Wert im DOM")
-    check("F-M692: the card no longer draws an address field",
+    check("ST-30: the card no longer draws an address field",
           "field.kind === 'url'" in page_src and "'SourceField-' + entry.key + '-' + field.key" in page_src,
-          "die Karte kennt die Art noch, aber keine Quelle erklaert sie mehr (sources: F-M692)")
+          "die Karte kennt die Art noch, aber keine Quelle erklaert sie mehr (sources: ST-30)")
 
     # Jede SUBDL_SOURCE_*-Kennung, die die Seite BENUTZT, muss sie auch DEFNINIEREN. Am 22.11.2026 fiel
     # beim Umbau die Definition von SUBDL_SOURCE_CAP_KEYS weg, waehrend subdlSourceFaehigkeiten sie
@@ -3078,42 +3078,42 @@ def main():
           benutzt <= definiert,
           "fehlt: " + (", ".join(sorted(benutzt - definiert)) or "nichts"))
 
-    # ---- F-M693: Badges mit eigenem Schalter, Speichern wie die uebrigen Knoepfe -----------------
+    # ---- ST-29: Badges mit eigenem Schalter, Speichern wie die uebrigen Knoepfe -----------------
     # Betreiberansage 22.11.2026: "Seadon zip toggle also for tvst. Save Button similar to the other look
     # and feel. Badges upload /download /packs / report. Each with it's own toogle".
-    check("F-M693: the capability line is gone — the badges carry their own switches",
+    check("ST-29: the capability line is gone — the badges carry their own switches",
           "subdlSourceCaps" not in quellen
           and "SUBDL_SOURCE_CAP_WORDS" not in quellen
           and "function subdlSourceBadges(entry)" in quellen
           and "if (badges) { card.appendChild(badges); }" in quellen,
           "eine Reihe Schalter statt einer Aufzaehlung")
-    # F-M1121 (20.12.2026): neben den Badges stehen jetzt auch die Bibliotheks-Reihen ("strip:") —
+    # SR-44 (20.12.2026): neben den Badges stehen jetzt auch die Bibliotheks-Reihen ("strip:") —
     # beide werden oben gezeichnet und dürfen unten NICHT noch einmal als Zeile erscheinen.
-    check("F-M693: badge fields are drawn once — not again as a row below",
+    check("ST-29: badge fields are drawn once — not again as a row below",
           "if (list[i].badge || list[i].strip) { continue; }" in quellen
           and "row.classList.add('subdl-badge')" in quellen,
           "derselbe Feld-Renderer, kein zweiter Weg durch die Werte")
-    # F-M695 (Betreiberbefund 22.11.2026: "Save Button still not the blue type elsewhere used in the gui"):
+    # ST-30 (Betreiberbefund 22.11.2026: "Save Button still not the blue type elsewhere used in the gui"):
     # Der Knopf muss ein AUFGEWERTETES emby-button sein — die Kennung gehoert in den createElement-Aufruf,
     # ein spaeter gesetztes is="..." bleibt wirkungslos. Deshalb: subdlSourceButton('button','emby-button').
-    check("F-M695: the Save button is an upgraded emby-button, like every other button on the page",
+    check("ST-30: the Save button is an upgraded emby-button, like every other button on the page",
           "subdlSourceButton('button', 'emby-button')" in quellen
           and "save.className = 'raised button-submit emby-button subdl-source-save'" in quellen
           and 'document.createElement(tag, { is: isName })' in quellen
           and "class=\"raised button-submit" in page_src,
           "createElement mit is-Option, sonst keine Aufwertung")
-    # F-M696 (Betreiberbefund 22.11.2026: "Einige Tickboxen in der gui klappen nicht."): Felder, Kaestchen
+    # ST-29 (Betreiberbefund 22.11.2026: "Einige Tickboxen in der gui klappen nicht."): Felder, Kaestchen
     # und Auswahl werden NICHT aufgewertet — ein Element, das aufgewertet wird, bevor type/id/name stehen,
     # ist halbfertig, und ein Teil der Kaestchen laesst sich dann nicht mehr anklicken. Die Gestalt kommt
-    # aus den Klassen. Nur der Knopf wird aufgewertet (F-M695, er ist blau).
-    check("F-M696: inputs, checkboxes and selects are plain elements wearing the emby classes",
+    # aus den Klassen. Nur der Knopf wird aufgewertet (ST-30, er ist blau).
+    check("ST-29: inputs, checkboxes and selects are plain elements wearing the emby classes",
           "subdlSourceButton('input'" not in quellen
           and "subdlSourceButton('select'" not in quellen
           and "box.className = 'emby-checkbox'" in quellen
           and "input.className = 'emby-input'" in quellen
           and "select.className = 'emby-select'" in quellen,
           "Kaestchen/Felder ohne Aufwertung, mit Klasse")
-    check("F-M696: the card head carries the kind of the source as a tag",
+    check("ST-29: the card head carries the kind of the source as a tag",
           "subdlSourceServes(entry)" in quellen
           and "faehig.servesSeries" in quellen
           and "faehig.servesMovies" in quellen
@@ -3121,59 +3121,59 @@ def main():
           and ".subdl-source-serves" in page_src,
           "Kennzeichen aus den Faehigkeiten, nicht aus dem Namen")
 
-    # F-M718 (Ansage 23.11.2026): "Und die ampeln bitte tmdb an oberste Stelle" — die Status-Ampeln
+    # ST-34 (Ansage 23.11.2026): "Und die ampeln bitte tmdb an oberste Stelle" — die Status-Ampeln
     # stehen in der Reihenfolge, in der ein Nutzer sie braucht: erst der Schlüssel, ohne den nichts
     # laeuft (TMDb), dann die Konten, dann die Erreichbarkeit der beiden Webseiten. Die Reihenfolge
     # steht im HTML; die Skripte greifen ueber die Ids zu und sind davon unabhaengig.
-    check("F-M749: the Connections block stands above the Workers list",
+    check("CF-08: the Connections block stands above the Workers list",
           page_src.find('<h3>Connections</h3>') < page_src.find('id="WorkerRunList"')
           and page_src.find('id="ScribeStatusBox"') < page_src.find('id="WorkerRunList"')
           and page_src.find('id="ScribeLocalDeferLine"') > page_src.find('<h3>Connections</h3>'),
           "connections heading before the worker list, deferral line after it")
-    check("F-M749: the refresh control stands below the Connections block",
+    check("CF-08: the refresh control stands below the Connections block",
           page_src.find('id="RefreshSubdlStatus"') > page_src.find('id="ScribeDirStatusList"')
           and page_src.find('id="ScribeDirStatusList"') > page_src.find('id="ScribeStatusBox"'),
           "refresh button after the connections block")
-    check("F-M749: the Workers list stands directly above Statistics",
+    check("CF-08: the Workers list stands directly above Statistics",
           page_src.find('id="WorkerRunList"') < page_src.find('<h3>Statistics</h3>')
           and page_src.find('id="ScribeLocalDeferLine"') < page_src.find('<h3>Statistics</h3>'),
           "workers above statistics, no block in between")
 
-    # F-M757 (Betreiberanweisung 25.11.2026, woertlich: "Statistics in der gui ganz nach unten in
+    # CF-08 (Betreiberanweisung 25.11.2026, woertlich: "Statistics in der gui ganz nach unten in
     # general"): die Statistik ist der LETZTE Block des Reiters. Sie beschreibt, was der
     # Auffrischknopf neu holt, und steht deshalb unter ihm — nicht mehr zwischen Dateiarbeit und
     # Worker-Liste. Der Knopf bleibt der Griff, die Zahlen stehen darunter.
-    # F-M852 (Betreiberanweisung 01.12.2026): die Reihenfolge ist umgedreht — der Auffrischknopf steht
+    # SR-43 (Betreiberanweisung 01.12.2026): die Reihenfolge ist umgedreht — der Auffrischknopf steht
     # jetzt UNTER der Statistik, als letzter Block des Reiters.
-    check("F-M757/F-M852: the Statistics block stands above the refresh control",
+    check("CF-08/SR-43: the Statistics block stands above the refresh control",
           page_src.find('id="RefreshSubdlStatus"') > page_src.find('<h3>Statistics</h3>')
           and page_src.find('id="RefreshSubdlStatus"') > page_src.find('id="StatsTable"'),
           "Statistik ueber dem Auffrischknopf")
-    # F-M759 (Betreiberanweisung 26.11.2026, woertlich: "season packs downloaded unter subtitles
+    # CF-17 (Betreiberanweisung 26.11.2026, woertlich: "season packs downloaded unter subtitles
     # downloaded und season packs uploaded unter subtitles uploaded einfuehren … season packs dann nur
     # noch unter seasonpacks, nicht mehr unter subtitles zaehlen. Ein zip ist ein seasonpack"): je
     # Richtung steht die Pack-Zeile DIREKT unter der Untertitel-Zeile, und sie liest den eigenen Zaehler.
-    # F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die frueheren vier Zeilen
+    # LG-06 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die frueheren vier Zeilen
     # sind zu einer je Richtung geworden. Geprueft wird jetzt das Gegenteil — es gibt keine eigene
     # Pack-Zeile mehr, und die eine Zeile je Richtung traegt BEIDE Herkuenfte.
     _dl = page_src.find("'Subtitles downloaded (files/subs)'")
     _ul = page_src.find("'Subtitles uploaded (files/subs)'")
-    check("F-M1030: keine eigene Pack-Zeile mehr in der Statistik",
+    check("LG-06: keine eigene Pack-Zeile mehr in der Statistik",
           page_src.find("'Season packs downloaded (files/subs)'") < 0
           and page_src.find("'Season packs uploaded (files/subs)'") < 0,
           "die vier Volumen-Zeilen sind zwei geworden")
-    check("F-M1030: die Download-Zeile traegt Einzel und Pack",
+    check("LG-06: die Download-Zeile traegt Einzel und Pack",
           _dl > 0
           and 's.Downloaded||0)+(s.SeasonPacksDownloaded||0)' in page_src[_dl:_dl + 400]
           and 's.DownloadedSubs||0)+(s.SeasonPackSubs||0)' in page_src[_dl:_dl + 400],
           "eine Zeile, zwei Herkuenfte")
-    check("F-M1030: die Upload-Zeile traegt Einzel und Pack",
+    check("LG-06: die Upload-Zeile traegt Einzel und Pack",
           _ul > 0
           and 's.Uploaded||0)+(s.SeasonPacksUploaded||0)' in page_src[_ul:_ul + 400]
           and 's.UploadedSubs||0)+(s.SeasonPackSubsUploaded||0)' in page_src[_ul:_ul + 400],
           "eine Zeile, zwei Herkuenfte")
 
-    # F-M758 (Betreiberanweisung 25.11.2026, woertlich: "Der reset statistics button kann dann
+    # CF-07 (Betreiberanweisung 25.11.2026, woertlich: "Der reset statistics button kann dann
     # eigentlich genauso gestaltet werden wie der regreh starus button"): der Reset-Knopf traegt den
     # Fussabdruck des Auffrischknopfs. Beide lesen nur, beide grau, beide volle Breite — der blaue
     # Save bleibt der einzige blaue Knopf des Reiters.
@@ -3182,7 +3182,7 @@ def main():
         m = _re.search(r'<button[^>]*id="%s"[^>]*>' % kennung, page_src)
         return m.group(0) if m else ""
     _reset, _refresh = _knopf("ResetStats"), _knopf("RefreshSubdlStatus")
-    check("F-M758: the Reset statistics button carries the refresh button's footprint",
+    check("CF-07: the Reset statistics button carries the refresh button's footprint",
           _reset != "" and _refresh != ""
           and 'class="raised button-submit block emby-button"' in _reset
           and 'class="raised button-submit block emby-button"' in _refresh
@@ -3190,27 +3190,27 @@ def main():
           and 'width:100%' in _reset and 'width:100%' in _refresh
           and 'display:block' in _reset,
           "gleiche Klassen, gleiche Inline-Maße, gleiches Grau")
-    check("F-M758: the reset button never becomes the blue action",
+    check("CF-07: the reset button never becomes the blue action",
           'button-submit' in _reset and 'background-color:#424242' in _reset
           and 'emby-button-block' not in _reset,
           "kein blauer Aktionsknopf")
 
-    check("F-M757: Statistics is the last block of the General tab",
+    check("CF-08: Statistics is the last block of the General tab",
           page_src.find('<h3>Statistics</h3>') < page_src.find('data-tab-content="expert"')
           and page_src.find('id="StatsTable"') < page_src.find('data-tab-content="expert"')
           and page_src.find('<h3>Statistics</h3>') > page_src.find('<h3>Workers</h3>')
           and page_src.find('<h3>Statistics</h3>') > page_src.find('<h3>Media files</h3>'),
           "Statistik nach Media files, Workern, Status und Knopf, vor dem naechsten Reiter")
 
-    # F-M752 (Betreiberanweisung 25.11.2026, woertlich: "Refetch interval bitte vor den media files
+    # CF-08 (Betreiberanweisung 25.11.2026, woertlich: "Refetch interval bitte vor den media files
     # block einsortieren. Gui general"): der Takt steht direkt ueber der Dateiarbeit — nach den
     # Quellen, vor "Media files". Das Feld bleibt im selben Formular, die Speicherstelle ist unberuehrt.
-    check("F-M752: the Refetch interval block stands directly before the Media files block",
+    check("CF-08: the Refetch interval block stands directly before the Media files block",
           page_src.find('id="RefetchInterval"') > 0
           and page_src.find('id="RefetchInterval"') < page_src.find('<h3>Media files</h3>')
           and page_src.find('<h3>Refetch interval</h3>') > page_src.find('id="SourceCards"'),
           "Takt nach den Quellen, vor den Media files")
-    check("F-M752: the interval is named once and the schedule line travels with it",
+    check("CF-08: the interval is named once and the schedule line travels with it",
           page_src.count('id="RefetchInterval"') == 1
           and page_src.find('id="RandomScheduleInfo"') > page_src.find('<h3>Refetch interval</h3>')
           and page_src.find('id="RandomScheduleInfo"') < page_src.find('<h3>Media files</h3>'),
@@ -3219,154 +3219,154 @@ def main():
     box = page_src.find('id="ScribeStatusBox"')
     reihenfolge = [page_src.find('id="%s"' % i, box) for i in
                    ('TmdbApiStatus', 'SubdlLoginStatus', 'ScribeApiStatus', 'TvstStatus', 'MstStatus')]
-    check("F-M718: TMDb steht als erste Ampel, danach Konten, dann die beiden Webseiten",
+    check("ST-34: TMDb steht als erste Ampel, danach Konten, dann die beiden Webseiten",
           box > 0 and all(p > box for p in reihenfolge)
           and reihenfolge == sorted(reihenfolge),
           "Positionen: %s" % reihenfolge)
 
-    # F-M887 (02.12.2026, Betreiber: „das textfeld wieder nicht unter der Überschrift und darunter
+    # CF-10 (02.12.2026, Betreiber: „das textfeld wieder nicht unter der Überschrift und darunter
     # die Beschreibung"): ein mehrzeiliges Feld traegt dieselbe Klasse wie die einzeiligen.
     # Ohne sie ist ein <textarea> inline-block mit Default-Breite, rutscht neben die Ueberschrift
     # und zieht sie per Baseline mit nach unten (im Browser gemessen: Feld top 193, Label top 243 —
     # das Feld stand 50 px HOEHER als seine eigene Ueberschrift).
     felder = re.findall(r"<textarea[^>]*>", page_src)
     ohne = [f for f in felder if "emby-input" not in f]
-    check("F-M887: jedes Textfeld traegt die Klasse emby-input und steht damit unter seiner Ueberschrift",
+    check("CF-10: jedes Textfeld traegt die Klasse emby-input und steht damit unter seiner Ueberschrift",
           bool(felder) and not ohne,
           "%d Textfelder, ohne Klasse: %s" % (len(felder), ohne))
 
     probe_ok, probe_detail = run_case_probe(page_src)
-    check("F-M689: the translation runs against a real endpoint answer (all six field kinds)",
+    check("ST-27: the translation runs against a real endpoint answer (all six field kinds)",
           probe_ok, probe_detail)
 
 
-    # F-M896 (Betreiber-Wunsch 03.12.2026: „Im Menue. Im Menue auf der linken Seite"): die Seite des
+    # SR-28 (Betreiber-Wunsch 03.12.2026: „Im Menue. Im Menue auf der linken Seite"): die Seite des
     # Plugins haengt als eigener Punkt im Administrationsmenue. Der Mechanismus sind vier Felder an
     # `PluginPageInfo`; ohne sie registriert der Server nur eine Konfigurationsseite, und der Punkt
     # fehlt — das ist im Browser genauso unsichtbar wie im Code, deshalb steht es hier.
     plugin_src = read_source('Plugin.cs')
     q = chr(34)
-    check('F-M896: die Plugin-Seite steht im Hauptmenue (EnableInMainMenu)',
+    check('SR-28: die Plugin-Seite steht im Hauptmenue (EnableInMainMenu)',
           'EnableInMainMenu = true' in plugin_src)
-    check('F-M896: der Menuepunkt heisst mit Klarnamen Sub Scribe',
+    check('SR-28: der Menuepunkt heisst mit Klarnamen Sub Scribe',
           f'DisplayName = {q}Sub Scribe{q}' in plugin_src)
-    check('F-M896: Menue-Abschnitt und Symbol sind gesetzt',
+    check('SR-28: Menue-Abschnitt und Symbol sind gesetzt',
           f'MenuSection = {q}Plugins{q}' in plugin_src
           and f'MenuIcon = {q}subtitles{q}' in plugin_src)
     seite = 'Jellyfin.Plugin.SubScribe.Configuration.configPage.html'
     wurzel = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
-    check('F-M896: die eingetragene Seite existiert auch (sonst zeigt der Menuepunkt ins Leere)',
+    check('SR-28: die eingetragene Seite existiert auch (sonst zeigt der Menuepunkt ins Leere)',
           seite in plugin_src
           and os.path.exists(os.path.join(wurzel, 'Jellyfin.Plugin.SubdlSync', 'Configuration',
                                          'configPage.html')),
           seite)
 
 
-    # F-M911 (Betreiber-Auftrag 05.12.2026: „Der Zyklus lief nicht", nachdem der Knopf
+    # SR-28 (Betreiber-Auftrag 05.12.2026: „Der Zyklus lief nicht", nachdem der Knopf
     # „Not started (unknown)" meldete): der Handlauf gibt wieder, was der Server geantwortet hat.
     # Bis 12.4.2.26 las die Seite nur `reason`; ein HTTP 400/404/503 ohne dieses Feld erschien als
     # „unknown" — ununterscheidbar von einem belegten Zyklus. Dieser Fall ist im Browser unsichtbar
     # (er zeigt eine Meldung, die wie eine gueltige Ablehnung aussieht), deshalb steht er hier.
     m911 = re.search(r"function subdlRunDirection\(direction\)\s*\{(.*?)\n\s{16}\}", html, re.S)
     m911_block = m911.group(1) if m911 else ''
-    check('F-M911: der Handlauf holt die Antwort samt Status (ApiClient.fetch)',
+    check('SR-28: der Handlauf holt die Antwort samt Status (ApiClient.fetch)',
           'ApiClient.fetch({' in m911_block and '.text()' in m911_block,
           'Abschnitt gefunden' if m911 else 'Funktion nicht gefunden')
-    check('F-M911: der Grund kommt aus reason, dann error, sonst aus dem HTTP-Status',
+    check('SR-28: der Grund kommt aus reason, dann error, sonst aus dem HTTP-Status',
           re.search(r"koerper\.reason\s*\|\|\s*koerper\.error", m911_block) is not None
           and "'HTTP ' + antwort.status" in m911_block,
           m911_block[:0] or '')
-    check('F-M911: der Status steht im Klartext, wenn er ueber 299 liegt',
+    check('SR-28: der Status steht im Klartext, wenn er ueber 299 liegt',
           'antwort.status >= 300' in m911_block and '— HTTP ' in m911_block)
-    check('F-M911: „unknown" als Ersatzgrund ist verschwunden',
+    check('SR-28: „unknown" als Ersatzgrund ist verschwunden',
           "'unknown'" not in m911_block and '"unknown"' not in m911_block)
 
-    # F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+    # LG-22 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
     # ausschaltbar unter general gestalten. Default off."): der Schalter steht im Expert-Reiter
     # unter General, wird geladen und gespeichert.
     expert_block = html[html.index('data-tab-content="expert"'):]
     general_block = expert_block[:expert_block.index('<h3>Rate Limit</h3>')]
-    check('F-M1044: der Speicherbericht steht im Expert-Reiter unter General',
+    check('LG-22: der Speicherbericht steht im Expert-Reiter unter General',
           'class="checkboxContainer checkboxContainer-withDescription"' in general_block
           and 'id="MemoryReportEnabled"' in general_block
           and '<span>Memory report</span>' in general_block,
           'Checkbox fehlt oder steht ausserhalb von Expert/General')
-    check('F-M1044: der Schalter wird geladen und gespeichert',
+    check('LG-22: der Schalter wird geladen und gespeichert',
           "memorySwitch.checked = config.MemoryReportEnabled === true;" in html
           and "config.MemoryReportEnabled = memorySwitchSave.checked;" in html
           and html.count("document.querySelector('#MemoryReportEnabled')") == 2,
           'Lade- oder Speicherzeile fehlt')
-    check('F-M1044: die Beschreibung nennt den Default off',
+    check('LG-22: die Beschreibung nennt den Default off',
           'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
           'Default fehlt in der Beschreibung')
 
-    # F-M1102 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
+    # LG-20 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
     # Felder klein, die Einzelabrufe gross. Die Seite muss beide lesen, sonst bleibt jede Lampe
     # auf "Checking..." stehen, obwohl die Zeilen ankommen.
-    check('F-M1102: die Malfunktion liest beide Schreibweisen',
+    check('LG-20: die Malfunktion liest beide Schreibweisen',
           'dto.Light || dto.light' in html,
           'malen liest nur eine Schreibweise')
-    check('F-M1102: die Verzeichnisliste liest beide Schreibweisen',
+    check('LG-20: die Verzeichnisliste liest beide Schreibweisen',
           'd.Light || d.light' in html and 'd.Message || d.message' in html,
           'verzeichnisse liest nur eine Schreibweise')
-    check('F-M1102: der Strom ruft dieselbe Malfunktion',
+    check('LG-20: der Strom ruft dieselbe Malfunktion',
           "malen(dto.key, dto.light);" in html,
           'Strompfad ruft malen nicht mit der Zeile')
 
-    # F-M1105 (Betreiber 19.12.2026: "Bau um"): jede Zeile malt zuerst ihren eigenen Abruf, der
+    # LG-20 (Betreiber 19.12.2026: "Bau um"): jede Zeile malt zuerst ihren eigenen Abruf, der
     # Strom faerbt nur nach. Vorher hing die ganze Anzeige am Strom — kam er im Browser nicht durch,
     # blieb jede Lampe auf "Checking...", obwohl der Server alle Zeilen lieferte.
-    check('F-M1105: die Zeilen werden gemalt, bevor der Strom geoeffnet wird',
+    check('LG-20: die Zeilen werden gemalt, bevor der Strom geoeffnet wird',
           'einzeln();\n                var url = ApiClient.getUrl' in html,
           'der Strom startet vor dem Einzelabruf')
-    check('F-M1105: der Strom faellt nicht mehr auf einzeln zurueck',
+    check('LG-20: der Strom faellt nicht mehr auf einzeln zurueck',
           'zurueckgefallen' not in html,
           'der alte Rueckfall steht noch im Code')
-    check('F-M1105: einzeln fragt jede Quelle einzeln ab',
+    check('LG-20: einzeln fragt jede Quelle einzeln ab',
           "['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie']" in html,
           'die Quellenliste des Einzelabrufs fehlt')
 
-    # F-M1196 (Betreiber 28.12.2026): addic7ed und wyzie fehlten in dieser Liste. Ihre Kacheln hingen
+    # LG-20 (Betreiber 28.12.2026): addic7ed und wyzie fehlten in dieser Liste. Ihre Kacheln hingen
     # damit allein am Strom und blieben grau, wenn der vor der Antwort abbrach (addic7ed antwortet erst
     # nach 40 s). Der Abruf jeder Quelle dauert lange — genau dafuer ist der Einzelabruf da.
-    check('F-M1196: addic7ed und wyzie stehen im Einzelabruf',
+    check('LG-20: addic7ed und wyzie stehen im Einzelabruf',
           "'addic7ed', 'wyzie']" in html,
           'eine Quelle haengt weiter allein am Strom')
 
-    # F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
+    # RS-11-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
     # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
-    check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
+    check('RS-11-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
           '<table>' in html and '<thead>' in html)
-    check('F-M1216-Tabelle: die Tabelle hat die vier sichtbaren Spalten Dir/Kind/Next/Retry',
+    check('RS-11-Tabelle: die Tabelle hat die vier sichtbaren Spalten Dir/Kind/Next/Retry',
           '<th>Dir</th>' in html
           and '<th>Kind</th>' in html
           and '<th>Next</th>' in html
           and '<th>Retry</th>' in html)
-    check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
+    check('RS-11-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
           'Recovery fires pending' not in html)
-    check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
+    check('RS-11-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
           'if (hasFireNext)' in html
           and 'fireNext.slice().sort' in html
           and 'a.At.localeCompare(b.At)' in html)
-    check('F-M1216-Tabelle: die Überschrift "Next activities" steht als <h3> direkt vor der Tabelle',
+    check('RS-11-Tabelle: die Überschrift "Next activities" steht als <h3> direkt vor der Tabelle',
           'Next activities' in html
           and 'font-weight:600' not in html
           and '<h3>Next activities</h3><table>' in html)
-    check('F-M1216-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
+    check('RS-11-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
           html.count('<table><thead>') == 1)
-    check('F-M1216-Tabelle: die Zeile verschwindet, wenn kein FireNext-Inhalt ansteht',
+    check('RS-11-Tabelle: die Zeile verschwindet, wenn kein FireNext-Inhalt ansteht',
           'if (tableHtml)' in html
           and "fireLine.style.display = 'none'" in html)
-    check('F-M1216-Tabelle: die doppelte Postprocessing-Zeile entfaellt (steht als both/postprocess in der Tabelle)',
+    check('RS-11-Tabelle: die doppelte Postprocessing-Zeile entfaellt (steht als both/postprocess in der Tabelle)',
           'id="PostprocessDueLine"' not in html
           and 'Postprocessing due' not in html)
-    check('F-M1216-Tabelle: die doppelte Ankunfts-Prosa entfaellt (steht als download|upload/arrival in der Tabelle)',
+    check('RS-11-Tabelle: die doppelte Ankunfts-Prosa entfaellt (steht als download|upload/arrival in der Tabelle)',
           'Arrival fire pending' not in html)
-    check('F-M1216-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/refetch mit Respaced=true in der Tabelle)',
+    check('RS-11-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/refetch mit Respaced=true in der Tabelle)',
           'id="CycleDueLine"' not in html
           and 'Next cycle ' not in html
           and 'cyWhenIso' not in html)
-    check('F-M1216-Tabelle: das Kind führt Lang- und Kurzform; die Entscheidung fällt an der gemessenen Breite',
+    check('RS-11-Tabelle: das Kind führt Lang- und Kurzform; die Entscheidung fällt an der gemessenen Breite',
           'var subdlKindPair = function' in html
           and 'subdlFitKindCell' in html
           and 'data-kind-short' in html
@@ -3388,34 +3388,34 @@ def main():
           and "'postprocess'" in html
           and "'refetch'" in html
           and "return [k, k]" in html)
-    check('F-M1216-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
+    check('RS-11-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
           "' spaced'" in html
           and "' respaced'" not in html,
           'altes Suffix "respaced" steht noch im Anzeigetext')
-    check('F-M1216-Tabelle: es gibt keinen Fragment "ospaced"',
+    check('RS-11-Tabelle: es gibt keinen Fragment "ospaced"',
           'ospaced' not in html)
-    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (xx/yy) und tabular-nums',
+    check('RS-11-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (xx/yy) und tabular-nums',
           'width: 5ch' in html
           and 'font-variant-numeric: tabular-nums' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld; Zaehler rechts, Limit links',
+    check('RS-11-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld; Zaehler rechts, Limit links',
           'var retryText = function' in html
           and re.search(r'subdl-retry-n" style="[^"]*width:2ch;[^"]*text-align:right;[^"]*"', html) is not None
           and re.search(r'subdl-retry-l" style="[^"]*width:2ch;[^"]*text-align:left;[^"]*"', html) is not None
           and 'x.RetryLimit' in html
           and 'x.RetryCount' in html)
-    check('F-M1216-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
+    check('RS-11-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
           "pad(next) + '/' + pad(x.RetryLimit)" not in html
           and "return n < 10 ? '0' + n" not in html
           and 'padStart' not in html,
           'fuehrende Null-Polsterung ist noch vorhanden')
-    check('F-M1216-Nachtrag 7: Zeilen ohne Zaehler bekommen eine leere Retry-Zelle',
+    check('RS-11-Nachtrag 7: Zeilen ohne Zaehler bekommen eine leere Retry-Zelle',
           "if (!x || !x.RetryLimit) { return ''; }" in html)
-    check('F-M1216-Nachtrag 7: der Header heisst Retry',
+    check('RS-11-Nachtrag 7: der Header heisst Retry',
           '<th>Retry</th>' in html)
-    check('F-M1216-Nachtrag 7: die Tabelle hat genau vier Kopfzellen',
+    check('RS-11-Nachtrag 7: die Tabelle hat genau vier Kopfzellen',
           html.count('<th>Dir</th><th>Kind</th><th>Next</th><th>Retry</th>') == 1)
-    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Retry/Dir nicht',
+    check('RS-11-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Retry/Dir nicht',
           'table-layout: auto' in html
           and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
           and 'overflow-wrap: break-word' in html
@@ -3423,72 +3423,72 @@ def main():
           and '#RecoveryFiresLine td:first-child' in html
           and '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3)' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('F-M1216-Tabelle: die Next-Spalte ist rechtsbuendig, tabular-nums und zeigt Datum direkt an der Uhrzeit',
+    check('RS-11-Tabelle: die Next-Spalte ist rechtsbuendig, tabular-nums und zeigt Datum direkt an der Uhrzeit',
           '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums;' in html
           and 'subdlFmtDateTimeShort' in html
           and "d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html
           and '&nbsp;' in html)
-    check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
+    check('RS-11-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
           "d === 'upload' ? 'up'" in html
           and "d === 'download' ? 'down'" in html
           and 'dirText(x.Direction)' in html)
-    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
+    check('RS-11-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
           "case 'day':" in html
           and "'1d-rec'" in html
           and "'1d-recovery'" in html
           and "case 'hour':" in html
           and "'1h-rec'" in html
           and "'1h-recovery'" in html)
-    check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
+    check('RS-11-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
-    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet Monat/Tag ohne Jahr und ohne Felder',
+    check('RS-11-Nachtrag 5/T774 (c): die Kurzform rechnet Monat/Tag ohne Jahr und ohne Felder',
           'var subdlFmtDateTimeShort = function' in html
           and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html
           and "'&nbsp;' + time" in html)
-    check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
+    check('RS-11-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (SR-40/SR-40)',
           "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
-    check('F-M1216-Nachtrag 5/T774 (e): die Next-Zelle hat keine 2ch/8ch-Felder mehr',
+    check('RS-11-Nachtrag 5/T774 (e): die Next-Zelle hat keine 2ch/8ch-Felder mehr',
           'display:inline-block;width:' not in html[html.find('var subdlFmtDateTimeShort = function'):
                                                    html.find('};', html.find('var subdlFmtDateTimeShort = function')) + 2],
           'Füllfelder in der Next-Zelle sind noch vorhanden')
 
-    # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
+    # RS-11-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
     # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.
-    check('F-M1216-Deferral-Zeile: subdlToMinuteUtc rundet auf die volle UTC-Minute',
+    check('RS-11-Deferral-Zeile: subdlToMinuteUtc rundet auf die volle UTC-Minute',
           'var subdlToMinuteUtc = function (iso)' in html
           and 'Math.floor(d.getTime() / 60000)' in html,
           'die Minuten-Rundung fehlt oder rechnet nicht in UTC')
-    check('F-M1216-Deferral-Zeile: subdlRenderWorkers speichert FireNext fuer den Deferral-Filter',
+    check('RS-11-Deferral-Zeile: subdlRenderWorkers speichert FireNext fuer den Deferral-Filter',
           'subdlLastFireNext = fireNext || []' in html,
           'FireNext wird nicht zwischengespeichert')
-    check('F-M1216-Deferral-Zeile: subdlLastFireNext wird im aeusseren Scope deklariert, nicht im Config-Callback',
+    check('RS-11-Deferral-Zeile: subdlLastFireNext wird im aeusseren Scope deklariert, nicht im Config-Callback',
           html.count('var subdlLastFireNext = [];') == 1
           and html.index('var subdlLastFireNext = [];') < html.index('function subdlInitConfigPage')
           and 'var subdlLastFireNext = [];' not in html[html.index('function subdlInitConfigPage'):html.index('function subdlInitConfigPage') + 2000],
           'Deklaration steht falsch oder doppelt')
-    check('F-M1216-Deferral-Zeile: subdlLoadQuotaLocal baut einen Minuten-Index aus FireNext.At',
+    check('RS-11-Deferral-Zeile: subdlLoadQuotaLocal baut einen Minuten-Index aus FireNext.At',
           '(subdlLastFireNext || []).forEach(function (x)' in html
           and 'subdlToMinuteUtc(x.At)' in html,
           'der FireNext-Minuten-Index fehlt')
-    check('F-M1216-Deferral-Zeile: Deferrals werden gefiltert, bevor localLines gebaut wird',
+    check('RS-11-Deferral-Zeile: Deferrals werden gefiltert, bevor localLines gebaut wird',
           'var localLines = deferred' in html
           and '.filter(function (d)' in html
           and 'subdlToMinuteUtc(d.due)' in html
           and '!fireMinutes[dueMin]' in html,
           'der Filter vor localLines fehlt')
-    check('F-M1216-Deferral-Zeile: ein Deferral ohne due bleibt erhalten',
+    check('RS-11-Deferral-Zeile: ein Deferral ohne due bleibt erhalten',
           'dueMin == null || !fireMinutes[dueMin]' in html,
           'Deferrals ohne due wuerden faelschlich entfernt')
-    check('F-M1216-Deferral-Zeile: abgeschaltete Richtungen/Notizen bleiben unveraendert',
+    check('RS-11-Deferral-Zeile: abgeschaltete Richtungen/Notizen bleiben unveraendert',
           'offNotes.forEach(function (t) { localLines.push(t); })' in html,
           'die Notizen werden nicht mehr in die Zeile geschrieben')
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
-    # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
+    # fuer die Zusammenfassung unsichtbar (QA-14 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]
 
     # Eine rote Zahl ohne Namen ist keine Auskunft: jeder rote Satz nennt sich hier selbst samt
-    # gemessenem Wert. (Bis F-M693 stand in dieser Datei nur die Summe — drei rote Pruefungen waren
+    # gemessenem Wert. (Bis ST-29 stand in dieser Datei nur die Summe — drei rote Pruefungen waren
     # damit unsichtbar, und die Zusammenfassung sagte nur "364/367".)
     for (name, _ok, detail) in failed:
         print("  ROT   %s  [%s]" % (name, detail))

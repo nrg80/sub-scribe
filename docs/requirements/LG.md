@@ -130,7 +130,7 @@ The pack phase writes exactly one line for every complete season, stating whethe
 
 ## LG-11 — Audio fit behaviour
 
-The audio fit logs whether it is enabled at Normal level and what it fitted against at Verbose level. It fits its offset on dialogue lines only, treats a cue that contains only bracket groups as a sound label, vetoes any segment that wins level by aligning with a song, and deducts the alignment time from the next download's pacing wait without dropping below zero.
+The audio fit logs whether it is enabled at Normal level and what it fitted against at Verbose level. It fits its offset on dialogue lines only. It treats a cue that contains only bracket groups as a sound label. It vetoes any segment that wins level by aligning with a song. It also deducts the alignment time from the next download's pacing wait without dropping below zero.
 
 **Why** — because fitting on music or effects would shift dialogue incorrectly and because alignment time must not double the pacing pause.
 
@@ -213,7 +213,7 @@ Deferred means a recovery fire was scheduled for a worker or the pipeline cycle 
 
 ## LG-19 — Status-row wording
 
-Status rows name the state rather than repeating the row's own label, place the state word on the right edge of the row, show a directory's library name and state without repeating the path, describe the refetch field in its own words, and never fall back to a question mark for the library name.
+Status rows name the state rather than repeating the row's own label. They place the state word on the right edge of the row. They show a directory's library name and state without repeating the path. They describe the refetch field in its own words, and never fall back to a question mark for the library name.
 
 **Why** — because a duplicated label or an absolute path pushes the actual state out of view and because a question mark hides a parsing mismatch.
 

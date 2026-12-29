@@ -1509,7 +1509,7 @@
    "suite": "endpoints",
    "checks": 3,
    "requirement": "UP-20",
-   "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und F-M397 fragt jede Quelle"
+   "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und UP-19 fragt jede Quelle"
   },
   "UP-20_T2": {
    "suite": "endpoints",
@@ -1761,7 +1761,7 @@
    "suite": "gui-structure",
    "checks": 5,
    "requirement": "SR-42",
-   "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
+   "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte SR-43 unsichtbar gemacht)."
   },
   "SR-41_T4": {
    "suite": "sources",
@@ -1977,7 +1977,7 @@
    "suite": "endpoints",
    "checks": 4,
    "requirement": "SR-24",
-   "title": "Der dritte Strich nimmt jede Quelle aus dem Lauf; Zwangspause und Kontingent-Trennung sind gefallen (F-M1197)."
+   "title": "Der dritte Strich nimmt jede Quelle aus dem Lauf; Zwangspause und Kontingent-Trennung sind gefallen (SR-24)."
   },
   "SR-28_T3": {
    "suite": "sources",
@@ -2969,7 +2969,6 @@
   "T694": {
    "suite": "archivecache",
    "checks": 5,
-   "requirement": "F-M1113",
    "title": "Untere und obere Grenze fuer den Datei-Cache"
   },
   "SR-32_T2": {
@@ -3066,7 +3065,7 @@
    "suite": "endpoints",
    "checks": 4,
    "requirement": "SR-24",
-   "title": "Dritter Strich setzt ein Stundenfeuer, fuer jede Quelle gleich (F-M1130, aufgehoben durch F-M1197)"
+   "title": "Dritter Strich setzt ein Stundenfeuer, fuer jede Quelle gleich (SR-24)"
   },
   "UP-48_T": {
    "suite": "endpoints",

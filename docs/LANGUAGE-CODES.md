@@ -1,6 +1,6 @@
 # One language code inside the client
 
-Inside the plugin exactly one language code is spoken: ISO 639-2/T, three letters, upper case — `ENG`, `DEU`, `ARA`. Every spelling that differs is translated at the edge where it appears, and nowhere else. F-M789 and F-M790 made that form binding in November: the store carries ISO and never the code of a source. F-M557 is a separate rule — the closedness stamp per source. The rule applies to the upload pipeline, the download pipeline, the store and every source adapter; the concept runs in 12.3.8.87.
+Inside the plugin exactly one language code is spoken: ISO 639-2/T, three letters, upper case — `ENG`, `DEU`, `ARA`. Every spelling that differs is translated at the edge where it appears, and nowhere else. UP-08 and UP-08 made that form binding in November: the store carries ISO and never the code of a source. UP-36 is a separate rule — the closedness stamp per source. The rule applies to the upload pipeline, the download pipeline, the store and every source adapter; the concept runs in 12.3.8.87.
 
 ## Who speaks which form
 
@@ -53,8 +53,8 @@ direction of the translation, not of the data.
 | `Voice(key)` | `Sources/SourceLanguages.cs` | picks the bridge of a named source, so a caller never names one |
 | `IsoLanguage(code)` | `Sources/SourceContract.cs` | a value at the boundary → ISO 639-2/T; an unknown code comes back upper-cased; empty in, empty out; never null |
 | `MapLanguages(codes, map)` | `Sources/SourceContract.cs` | our codes → the codes of one source, deduplicated |
-| `CandidateLanguage(siteCode, map)` | `Sources/SourceContract.cs` | a source's code → T for the store; what the bridge returns is canonicalised (F-M908) |
-| `DetectLanguage(content)` | `Qa/QaGates.cs` | the library's 639-1 → T (F-M802) |
+| `CandidateLanguage(siteCode, map)` | `Sources/SourceContract.cs` | a source's code → T for the store; what the bridge returns is canonicalised (SR-15) |
+| `DetectLanguage(content)` | `Qa/QaGates.cs` | the library's 639-1 → T (UP-10) |
 | `CorrectedLanguage`, `IsFamilyMatch`, `LangFamilyMap` | `Qa/QaGates.cs` | a comparison; both sides are translated first |
 | `Canonical(tag)` | `Qa/AudioTrackChoice.cs` | a Matroska audio tag → T |
 | the name token | `Registry/SidecarNaming.cs` | T ↔ the lower-case token in `<name>.<lang>.<slot>.srt`, both ways |
@@ -73,7 +73,7 @@ a source by its short name and never has to know which class stands behind it. `
 a candidate.
 
 A bridge may answer in any form the site uses: tvsubtitles returns the bibliographic `GER`, `FRE` and `CHI`,
-and sites write `pob` for Brazilian Portuguese. Since F-M908 the boundary canonicalises that answer before
+and sites write `pob` for Brazilian Portuguese. Since SR-15 the boundary canonicalises that answer before
 it reaches the store. `CandidateLanguage` sends the bridge's result through `Canonical`, so `pob` becomes
 `POR` and `GER` becomes `DEU`; the store keeps ISO 639-2/T and never a second spelling.
 
@@ -103,7 +103,7 @@ forms is a bug, not a convenience.
 
 ## What went wrong
 
-Measured on 27.11.2026: the library reported eight episodes of one season with 38 to 39 subtitle streams each over 33 languages, English among them, so a pack looked possible by that measure. The plan then refused every one of its 40+ language pairs with the same sentence, *neither the store nor the files of every aired episode carry this language*. Both witnesses were broken the same way and neither lied about the files: the store answered `ENG`, the file scan answered twice in `EN`, and the comparison asked whether the stream's source code equals the pair's code, so `en` never equalled `ENG`. The scan also read the stream list off the item object, which carries no media sources for a season read as folder children — the pitfall F-M468, fixed in one place and left standing in another. The result was a stored refusal, signed with the files' signature, which would have survived every further run.
+Measured on 27.11.2026: the library reported eight episodes of one season with 38 to 39 subtitle streams each over 33 languages, English among them, so a pack looked possible by that measure. The plan then refused every one of its 40+ language pairs with the same sentence, *neither the store nor the files of every aired episode carry this language*. Both witnesses were broken the same way and neither lied about the files: the store answered `ENG`, the file scan answered twice in `EN`, and the comparison asked whether the stream's source code equals the pair's code, so `en` never equalled `ENG`. The scan also read the stream list off the item object, which carries no media sources for a season read as folder children — the pitfall DL-14, fixed in one place and left standing in another. The result was a stored refusal, signed with the files' signature, which would have survived every further run.
 
 ## The repair
 
@@ -115,8 +115,8 @@ Verdicts of the pack phase are keyed by the language mark, so a season whose pai
 
 ## How it is checked
 
-T437 in the `endpoints` run holds four checks, and T448 in `langcorrect` holds six for the detector (F-M802). The three spellings `en`, `eng` and `EN` meet in one form. The languages of a file are asked by id and named in ISO. The plan carries ISO everywhere and compares ISO against ISO, and the comparison is strict, so an unlabelled track never answers for a language.
+T437 in the `endpoints` run holds four checks, and T448 in `langcorrect` holds six for the detector (UP-10). The three spellings `en`, `eng` and `EN` meet in one form. The languages of a file are asked by id and named in ISO. The plan carries ISO everywhere and compares ISO against ISO, and the comparison is strict, so an unlabelled track never answers for a language.
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), F-M557, F-M789, F-M790, F-M797, F-M798 and F-M802, with the pitfall F-M468. Guarded by `endpoints` and `langcorrect`.
+[SPECIFICATION.md](SPECIFICATION.md), UP-36, UP-08, UP-08, UP-09, UP-09 and UP-10, with the pitfall DL-14. Guarded by `endpoints` and `langcorrect`.

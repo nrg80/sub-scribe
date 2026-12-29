@@ -59,7 +59,7 @@ wrong caller. An oversized body: anything above the per-entry ceiling stays wher
 Retention counts days from the last use and a hit moves the entry to now, so a track that keeps being sent does not
 age out while dead entries sit still. The defaults are 15 days and 256 MB; both switches belong to the cache and not
 to a source. A run starts by trimming, first everything older than the retention and then the oldest entries until
-the ceiling is met, and the Database Refresh trims again whether or not a run happens (F-M915). A reset of the plugin
+the ceiling is met, and the Database Refresh trims again whether or not a run happens (DL-19). A reset of the plugin
 database purges the cache with it, because a reset means forget everything. One stale case stays: a replaced file with the same size and the same modification time, which the
 change time closes because it cannot be set back from outside. A remuxed container changes its size and often the
 order of its streams, so the name no longer matches and the entry is a miss — the correct answer, not a defect.
@@ -118,5 +118,5 @@ without a clock, and a marker that clears itself once a ZIP arrives. The suite `
 pack switch of its own. T546 and T548 cover the envelope store: the track it is built from, the packed form, the
 readable old rows, and the refresh that prunes every store.
 
-[SPECIFICATION.md](SPECIFICATION.md), F-M370, F-M542, F-M555, F-M663, F-M665, F-M719, F-M763, F-M766, F-M767,
-F-M768, F-M772, F-M773, F-M775, F-M776, F-M777, F-M778, F-M912, F-M913, F-M915, F-M942, F-M943. F-M774 is deliberately not built.
+[SPECIFICATION.md](SPECIFICATION.md), ST-04, QA-09, QA-09, SR-08, SR-10, ST-29, CF-16, CF-22, CF-22,
+SR-05, TM-20, TM-20, TM-20, TM-20, TM-21, TM-21, DL-19, DL-19, DL-19, RS-18, RS-17.

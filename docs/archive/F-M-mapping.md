@@ -1,0 +1,376 @@
+# F-M mapping — old requirement numbers to the consolidated rules
+
+Until the tabula rasa the rules lived in `docs/specification/01…22-*.md` and were numbered `F-M1`…`F-M1225`.
+They now live in `docs/requirements/<AREA>.md` as 306 rules. Every old number maps to exactly one new rule
+(or was dropped as superseded); the old chapters are kept in `docs/archive/specification/` and the old test
+catalogue (`T1`…`T787`) in `docs/archive/tests/` — they read as history, not as the current state.
+
+- New rules: `docs/requirements/` — 306 rules, 1091 old numbers + 48 dropped numbers = 1139 accounted for.
+- Dropped numbers: see the second table; `Ersatz` names the rule that carries the matter today, `—` means the
+  reference is simply gone (the matter itself no longer exists).
+- Code and comments no longer carry `F-M` numbers; a test is named `<RULE>_T` (`_T2`, `_T3` … for further
+  tests of the same rule) and bound to its rule in `scripts/tests/counts.json`.
+
+## Old number to new rule
+
+| new | old numbers |
+|---|---|
+| CF-01 | F-M213, F-M18, F-M230 |
+| CF-02 | F-M34, F-M35, F-M36 |
+| CF-03 | F-M220 |
+| CF-04 | F-M90, F-M181 |
+| CF-05 | F-M192, F-M201 |
+| CF-06 | F-M211, F-M1012 |
+| CF-07 | F-M53, F-M270, F-M271, F-M758 |
+| CF-08 | F-M749, F-M752, F-M757 |
+| CF-09 | F-M222, F-M228, F-M229 |
+| CF-10 | F-M299, F-M745, F-M887 |
+| CF-11 | F-M754, F-M755, F-M756 |
+| CF-12 | F-M216, F-M807 |
+| CF-13 | F-M477, F-M479, F-M503, F-M478, F-M385 |
+| CF-14 | F-M743, F-M744, F-M746, F-M747 |
+| CF-15 | F-M748, F-M753, F-M750, F-M751, F-M1028 |
+| CF-16 | F-M763, F-M1002, F-M1003, F-M1004, F-M1006, F-M1014, F-M1007 |
+| CF-17 | F-M759, F-M760, F-M1000, F-M1005 |
+| CF-18 | F-M1008, F-M1009, F-M1027, F-M1013, F-M1011 |
+| CF-19 | F-M1023, F-M1026, F-M1010 |
+| CF-20 | F-M1016, F-M1017, F-M1018, F-M1019, F-M1020, F-M1021, F-M1022 |
+| CF-21 | F-M1015, F-M1169, F-M1024 |
+| CF-22 | F-M784, F-M785, F-M786, F-M787, F-M788, F-M766, F-M767 |
+| CF-23 | F-M769, F-M770 |
+| CF-24 | F-M177, F-M761, F-M762, F-M764, F-M765 |
+| CF-25 | F-M313 |
+| DL-01 | F-M578, F-M95, F-M50 |
+| DL-02 | F-M45, F-M579, F-M93d |
+| DL-03 | F-M43, F-M44, F-M46 |
+| DL-04 | F-M384, F-M474 |
+| DL-05 | F-M449, F-M1076 |
+| DL-06 | F-M277, F-M334, F-M335 |
+| DL-07 | F-M331, F-M58, F-M1206 |
+| DL-08 | F-M52, F-M89 |
+| DL-09 | F-M187, F-M931, F-M936, F-M251 |
+| DL-10 | F-M451, F-M471 |
+| DL-11 | F-M215, F-M383, F-M454, F-M457, F-M463 |
+| DL-12 | F-M466, F-M469 |
+| DL-13 | F-M472, F-M569 |
+| DL-14 | F-M467, F-M468, F-M1048 |
+| DL-15 | F-M461, F-M464, F-M456, F-M462 |
+| DL-16 | F-M455, F-M450, F-M460 |
+| DL-17 | F-M382, F-M388, F-M387 |
+| DL-18 | F-M296, F-M300, F-M307, F-M295 |
+| DL-19 | F-M297, F-M913, F-M912, F-M915, F-M916, F-M305 |
+| DL-20 | F-M306, F-M315, F-M316, F-M317 |
+| DL-21 | F-M318, F-M320, F-M321, F-M319, F-M452 |
+| DL-22 | F-M323, F-M340, F-M336, F-M328 |
+| DL-23 | F-M465, F-M470 |
+| DL-24 | F-M337, F-M329, F-M303, F-M304, F-M324, F-M302 |
+| DL-25 | F-M183, F-M458, F-M459, F-M322 |
+| DL-26 | F-M565, F-M566, F-M567, F-M568, F-M570, F-M151a |
+| DL-27 | F-M42, F-M42b, F-M241, F-M260, F-M333, F-M64, F-M932 |
+| DL-28 | F-M47, F-M661, F-M156, F-M473 |
+| DL-29 | F-M41 |
+| DL-30 | F-M239 |
+| LG-01 | F-M24a, F-M224, F-M226, F-M225, F-M245, F-M969 |
+| LG-02 | F-M24d |
+| LG-03 | F-M23, F-M207, F-M218, F-M308, F-M986, F-M983 |
+| LG-04 | F-M247, F-M286, F-M595 |
+| LG-05 | F-M982, F-M985, F-M1031, F-M1100, F-M311, F-M193 |
+| LG-06 | F-M958, F-M987, F-M988, F-M1029, F-M1030, F-M1032, F-M1033, F-M1034 |
+| LG-07 | F-M597, F-M598, F-M599, F-M1172, F-M339, F-M341 |
+| LG-08 | F-M615, F-M618, F-M619, F-M269 |
+| LG-09 | F-M255, F-M1038, F-M990, F-M1037, F-M1103 |
+| LG-10 | F-M262, F-M640, F-M314 |
+| LG-11 | F-M309, F-M310, F-M360, F-M361, F-M364 |
+| LG-12 | F-M152 |
+| LG-13 | F-M209 |
+| LG-14 | F-M273 |
+| LG-15 | F-M265, F-M621, F-M1042, F-M293, F-M1036, F-M870 |
+| LG-16 | F-M267, F-M289, F-M353, F-M365, F-M366, F-M984 |
+| LG-17 | F-M268, F-M330, F-M292, F-M398, F-M409, F-M352 |
+| LG-18 | F-M294, F-M359, F-M623 |
+| LG-19 | F-M354, F-M355, F-M356, F-M357, F-M1138 |
+| LG-20 | F-M1098, F-M1099, F-M1102, F-M1105, F-M1196 |
+| LG-21 | F-M290 |
+| LG-22 | F-M1044, F-M1050 |
+| QA-01 | F-M5, F-M541, F-M539 |
+| QA-02 | F-M261, F-M536 |
+| QA-03 | F-M66, F-M60 |
+| QA-04 | F-M59, F-M546, F-M552, F-M549 |
+| QA-05 | F-M967, F-M1043 |
+| QA-06 | F-M968, F-M970, F-M1049 |
+| QA-07 | F-M544, F-M498 |
+| QA-08 | F-M554, F-M556, F-M519 |
+| QA-09 | F-M555, F-M542, F-M545 |
+| QA-10 | F-M553, F-M550, F-M551, F-M521 |
+| QA-11 | F-M547, F-M548 |
+| QA-12 | F-M543, F-M522, F-M523 |
+| QA-13 | F-M540, F-M538 |
+| QA-14 | F-M520, F-M526, F-M527, F-M534, F-M525 |
+| QA-15 | F-M532, F-M533, F-M531, F-M530, F-M529, F-M528 |
+| QA-16 | F-M535 |
+| QA-17 | F-M524 |
+| QA-18 | F-M301 |
+| RS-01 | F-M20, F-M593, F-M1209 |
+| RS-02 | F-M594, F-M954, F-M955, F-M956 |
+| RS-03 | F-M1198, F-M26 |
+| RS-04 | F-M54, F-M238 |
+| RS-05 | F-M1201, F-M1210 |
+| RS-06 | F-M927, F-M1207, F-M1208, F-M1211, F-M1212 |
+| RS-07 | F-M49, F-M338 |
+| RS-08 | F-M81z, F-M1217, F-M72 |
+| RS-09 | F-M70, F-M288, F-M272 |
+| RS-10 | F-M65, F-M182, F-M926 |
+| RS-11 | F-M1213, F-M1216 |
+| RS-12 | F-M51, F-M149 |
+| RS-13 | F-M116, F-M248 |
+| RS-14 | F-M204, F-M117, F-M146, F-M67 |
+| RS-15 | F-M351 |
+| RS-16 | F-M941, F-M945, F-M946, F-M947, F-M960 |
+| RS-17 | F-M950, F-M949, F-M943, F-M959 |
+| RS-18 | F-M942, F-M944 |
+| RS-19 | F-M951, F-M952 |
+| RS-20 | F-M235 |
+| RS-21 | F-M25 |
+| RS-22 | F-M886 |
+| RT-01 | F-M1 |
+| RT-02 | F-M1a, F-M233 |
+| RT-03 | F-M4a, F-M189 |
+| RT-04 | F-M188 |
+| RT-05 | F-M111 |
+| RT-06 | F-M55, F-M57 |
+| RT-07 | F-M888 |
+| RT-08 | F-M259, F-M278 |
+| RT-09 | F-M263 |
+| RT-10 | F-M1075, F-M1088 |
+| RT-11 | F-M244 |
+| SR-01 | F-M564, F-M624, F-M625, F-M626, F-M627, F-M630, F-M731 |
+| SR-02 | F-M629, F-M636 |
+| SR-03 | F-M628, F-M631, F-M632, F-M633, F-M634, F-M635 |
+| SR-04 | F-M637, F-M638, F-M639 |
+| SR-05 | F-M641, F-M642, F-M643, F-M647, F-M654, F-M600, F-M768 |
+| SR-06 | F-M644, F-M648, F-M650, F-M651, F-M653, F-M657 |
+| SR-07 | F-M655, F-M656 |
+| SR-08 | F-M662, F-M663, F-M664 |
+| SR-09 | F-M658, F-M659 |
+| SR-10 | F-M665 |
+| SR-11 | F-M666 |
+| SR-12 | F-M729, F-M732 |
+| SR-13 | F-M730, F-M733 |
+| SR-14 | F-M734 |
+| SR-15 | F-M735, F-M901, F-M907, F-M908 |
+| SR-16 | F-M736 |
+| SR-17 | F-M805 |
+| SR-18 | F-M808 |
+| SR-19 | F-M809 |
+| SR-20 | F-M810, F-M815, F-M816, F-M818, F-M819 |
+| SR-21 | F-M823, F-M824, F-M825, F-M826, F-M827, F-M828 |
+| SR-22 | F-M811, F-M812, F-M813, F-M814, F-M821 |
+| SR-23 | F-M649, F-M871, F-M872, F-M873, F-M875, F-M906, F-M909, F-M910 |
+| SR-24 | F-M817, F-M889, F-M890, F-M897, F-M898, F-M899, F-M900, F-M902, F-M1130, F-M966, F-M822, F-M874, F-M880, F-M835 |
+| SR-25 | F-M877, F-M882, F-M883, F-M934 |
+| SR-26 | F-M935, F-M937, F-M938, F-M939, F-M940, F-M884 |
+| SR-27 | F-M892, F-M893, F-M904, F-M903 |
+| SR-28 | F-M820, F-M829, F-M891, F-M894, F-M895, F-M896, F-M911 |
+| SR-29 | F-M833, F-M834, F-M837, F-M933, F-M1120, F-M1126, F-M1125, F-M1128 |
+| SR-30 | F-M836, F-M1127, F-M861, F-M841, F-M867 |
+| SR-31 | F-M1133, F-M1159 |
+| SR-32 | F-M831, F-M1114, F-M1117, F-M1144, F-M1118 |
+| SR-33 | F-M878, F-M1116 |
+| SR-34 | F-M1162, F-M1157, F-M993, F-M980, F-M845, F-M849 |
+| SR-35 | F-M981, F-M989, F-M991, F-M832 |
+| SR-36 | F-M1119, F-M1152, F-M1153, F-M1154 |
+| SR-37 | F-M1142, F-M1145, F-M1148, F-M1149, F-M1150, F-M1151, F-M1163 |
+| SR-38 | F-M1137, F-M1156, F-M1161, F-M1146, F-M1155 |
+| SR-39 | F-M1141, F-M1139, F-M1143, F-M1158 |
+| SR-40 | F-M838, F-M839, F-M840, F-M1045, F-M1136, F-M1140, F-M1164, F-M1165 |
+| SR-41 | F-M844, F-M847, F-M848, F-M830, F-M842, F-M1177, F-M866 |
+| SR-42 | F-M879, F-M881, F-M885, F-M859, F-M1122, F-M846 |
+| SR-43 | F-M843, F-M850, F-M851, F-M852, F-M853, F-M854, F-M855, F-M856, F-M857 |
+| SR-44 | F-M858, F-M860, F-M862, F-M863, F-M864, F-M865, F-M1121, F-M1123 |
+| SR-45 | F-M1179, F-M1180, F-M1202, F-M1181, F-M1182, F-M1167, F-M1168 |
+| SR-46 | F-M1178, F-M1214, F-M1115, F-M1147 |
+| SR-47 | F-M1041, F-M1063 |
+| ST-01 | F-M94, F-M274, F-M368 |
+| ST-02 | F-M234, F-M258, F-M583 |
+| ST-03 | F-M214, F-M237, F-M236, F-M342, F-M404 |
+| ST-04 | F-M370, F-M386, F-M964 |
+| ST-05 | F-M119, F-M275 |
+| ST-06 | F-M282, F-M240, F-M283, F-M285, F-M284 |
+| ST-07 | F-M246, F-M367, F-M371, F-M243, F-M254 |
+| ST-08 | F-M256, F-M257, F-M971, F-M1040 |
+| ST-09 | F-M185, F-M186 |
+| ST-10 | F-M61, F-M39 |
+| ST-11 | F-M17z, F-M298, F-M198 |
+| ST-12 | F-M38, F-M61b, F-M196, F-M197, F-M199, F-M200 |
+| ST-13 | F-M194, F-M194b, F-M325, F-M326 |
+| ST-14 | F-M195, F-M195b, F-M327 |
+| ST-15 | F-M193a |
+| ST-16 | F-M602, F-M614 |
+| ST-17 | F-M616, F-M617, F-M514 |
+| ST-18 | F-M620, F-M660, F-M992 |
+| ST-19 | F-M670, F-M672, F-M677 |
+| ST-20 | F-M673, F-M676 |
+| ST-21 | F-M671, F-M675, F-M674 |
+| ST-22 | F-M372, F-M373, F-M390 |
+| ST-23 | F-M374, F-M377, F-M378, F-M376, F-M249b |
+| ST-24 | F-M974 |
+| ST-25 | F-M678 |
+| ST-26 | F-M682, F-M686, F-M687 |
+| ST-27 | F-M683, F-M688, F-M689, F-M690 |
+| ST-28 | F-M691, F-M694, F-M711 |
+| ST-29 | F-M693, F-M696, F-M704, F-M712, F-M719 |
+| ST-30 | F-M692, F-M695, F-M697, F-M699, F-M702 |
+| ST-31 | F-M698, F-M701, F-M703, F-M707, F-M710 |
+| ST-32 | F-M700, F-M706, F-M708 |
+| ST-33 | F-M705, F-M709 |
+| ST-34 | F-M684, F-M718, F-M742 |
+| ST-35 | F-M685, F-M713, F-M714, F-M715, F-M1170 |
+| ST-36 | F-M679, F-M680, F-M681 |
+| ST-37 | F-M737 |
+| ST-38 | F-M740, F-M739 |
+| ST-39 | F-M741 |
+| ST-40 | F-M728 |
+| ST-41 | F-M724 |
+| ST-42 | F-M726 |
+| ST-43 | F-M723, F-M723a, F-M727, F-M727a |
+| ST-44 | F-M716, F-M717 |
+| ST-45 | F-M721, F-M722 |
+| ST-46 | F-M771 |
+| ST-47 | F-M1046, F-M1064, F-M1070, F-M1071, F-M1072, F-M1073 |
+| ST-48 | F-M1051, F-M1059, F-M1060 |
+| ST-49 | F-M1052, F-M1053, F-M1062, F-M1068 |
+| ST-50 | F-M1171, F-M1173 |
+| ST-51 | F-M1054, F-M1055, F-M1058 |
+| ST-52 | F-M1056, F-M1057, F-M1061, F-M1069 |
+| ST-53 | F-M1065, F-M1066, F-M1067 |
+| TM-01 | F-M203, F-M497, F-M221 |
+| TM-02 | F-M12, F-M24b |
+| TM-03 | F-M19, F-M63, F-M343 |
+| TM-04 | F-M11, F-M26a, F-M27, F-M62, F-M206, F-M208, F-M232 |
+| TM-05 | F-M190, F-M219, F-M231, F-M28, F-M190b, F-M191b |
+| TM-06 | F-M28a, F-M151, F-M151b |
+| TM-07 | F-M217, F-M738, F-M512 |
+| TM-08 | F-M17a, F-M17d |
+| TM-09 | F-M344, F-M350 |
+| TM-10 | F-M480, F-M481, F-M482 |
+| TM-11 | F-M483, F-M484, F-M485 |
+| TM-12 | F-M486, F-M487, F-M488, F-M493 |
+| TM-13 | F-M489, F-M490, F-M500, F-M17c2 |
+| TM-14 | F-M491, F-M492, F-M494, F-M495, F-M499, F-M504, F-M509 |
+| TM-15 | F-M501, F-M502, F-M505 |
+| TM-16 | F-M510, F-M511, F-M513, F-M515, F-M516, F-M517 |
+| TM-17 | F-M606, F-M1112 |
+| TM-18 | F-M603, F-M607, F-M608, F-M609, F-M610 |
+| TM-19 | F-M605, F-M612, F-M1192 |
+| TM-20 | F-M963, F-M772, F-M773, F-M775, F-M776, F-M780, F-M781 |
+| TM-21 | F-M779, F-M783, F-M778, F-M782, F-M777, F-M965 |
+| TM-22 | F-M962 |
+| TM-23 | F-M346 |
+| TM-24 | F-M347 |
+| TM-25 | F-M348, F-M349 |
+| TM-26 | F-M537 |
+| UP-01 | F-M3, F-M6, F-M48 |
+| UP-02 | F-M7, F-M441, F-M85 |
+| UP-03 | F-M596, F-M613, F-M406 |
+| UP-04 | F-M1074, F-M69, F-M88c |
+| UP-05 | F-M405, F-M410, F-M411, F-M440 |
+| UP-06 | F-M249, F-M250, F-M252 |
+| UP-07 | F-M430, F-M408 |
+| UP-08 | F-M789, F-M790 |
+| UP-09 | F-M791, F-M792, F-M797, F-M798, F-M793, F-M794, F-M796 |
+| UP-10 | F-M10, F-M799, F-M802 |
+| UP-11 | F-M15, F-M375, F-M74, F-M400 |
+| UP-12 | F-M13, F-M14, F-M16, F-M68, F-M443 |
+| UP-13 | F-M4, F-M17c, F-M17x, F-M142 |
+| UP-14 | F-M8, F-M413, F-M414, F-M432, F-M435, F-M421, F-M423 |
+| UP-15 | F-M9, F-M191, F-M29, F-M202 |
+| UP-16 | F-M30, F-M1193, F-M1194, F-M1195, F-M71 |
+| UP-17 | F-M1203, F-M1204, F-M1205 |
+| UP-18 | F-M264, F-M266, F-M438 |
+| UP-19 | F-M395, F-M397, F-M391, F-M804, F-M806 |
+| UP-20 | F-M800, F-M801, F-M425, F-M424, F-M429 |
+| UP-21 | F-M415, F-M416, F-M417, F-M433, F-M434, F-M442, F-M791a, F-M426, F-M422 |
+| UP-22 | F-M394, F-M389, F-M431, F-M444 |
+| UP-23 | F-M399, F-M396, F-M604, F-M611, F-M601, F-M407, F-M795, F-M412 |
+| UP-24 | F-M2, F-M21, F-M26b, F-M436 |
+| UP-25 | F-M22, F-M276, F-M496, F-M401, F-M402, F-M403 |
+| UP-26 | F-M427, F-M428, F-M437 |
+| UP-27 | F-M445, F-M17y, F-M176, F-M332, F-M291 |
+| UP-28 | F-M94h, F-M205 |
+| UP-29 | F-M448, F-M475 |
+| UP-30 | F-M227, F-M223, F-M210, F-M210a, F-M212, F-M924 |
+| UP-31 | F-M287, F-M131 |
+| UP-32 | F-M917, F-M918, F-M447 |
+| UP-33 | F-M919, F-M920, F-M922, F-M1135 |
+| UP-34 | F-M446, F-M925, F-M973 |
+| UP-35 | F-M379, F-M380, F-M381, F-M574, F-M572 |
+| UP-36 | F-M557, F-M558, F-M559, F-M560, F-M562, F-M563, F-M1218, F-M576 |
+| UP-37 | F-M561, F-M586 |
+| UP-38 | F-M571, F-M573, F-M575 |
+| UP-39 | F-M587, F-M588, F-M589, F-M590, F-M591, F-M592, F-M1200 |
+| UP-40 | F-M184, F-M582, F-M584, F-M585, F-M581, F-M580, F-M577, F-M905, F-M1215, F-M972 |
+| UP-41 | F-M921, F-M1224, F-M1095, F-M476 |
+| UP-42 | F-M1220, F-M1221, F-M1222, F-M1223, F-M977, F-M1108, F-M1111, F-M1096 |
+| UP-43 | F-M1101, F-M1225 |
+| UP-44 | F-M975, F-M976, F-M1104, F-M1107, F-M1109, F-M1110, F-M1047 |
+| UP-45 | F-M1077, F-M1078, F-M1079, F-M1080, F-M1081, F-M1082, F-M1083, F-M1084, F-M1089 |
+| UP-46 | F-M1085, F-M1086, F-M1087 |
+| UP-47 | F-M1090, F-M1094 |
+| UP-48 | F-M1131 |
+| UP-49 | F-M1183, F-M1184, F-M1191, F-M1175 |
+| UP-50 | F-M1186, F-M1187, F-M1188, F-M1189, F-M1185 |
+| UP-51 | F-M928, F-M929, F-M930 |
+| UP-52 | F-M1106, F-M1097 |
+
+## Dropped numbers
+
+| old | Ersatz |
+|---|---|
+| F-M5x | — |
+| F-M17f | — |
+| F-M37 | — |
+| F-M40 | — |
+| F-M242 | DL-21 |
+| F-M279 | — |
+| F-M312 | CF-21 |
+| F-M358 | LG-19 |
+| F-M369 | ST-04 |
+| F-M418 | UP-20 |
+| F-M420 | UP-20 |
+| F-M506 | TM-14 |
+| F-M507 | TM-14 |
+| F-M508 | TM-14 |
+| F-M622 | — |
+| F-M645 | — |
+| F-M646 | — |
+| F-M667 | ST-19 |
+| F-M668 | ST-19 |
+| F-M669 | ST-19 |
+| F-M725 | — |
+| F-M803 | — |
+| F-M869 | — |
+| F-M876 | — |
+| F-M914 | — |
+| F-M948 | RS-17 |
+| F-M953 | RS-03 |
+| F-M958c | — |
+| F-M961 | ST-23 |
+| F-M994 | — |
+| F-M995 | — |
+| F-M996 | — |
+| F-M997 | — |
+| F-M998 | — |
+| F-M999 | — |
+| F-M1001 | — |
+| F-M1007a | — |
+| F-M1025 | — |
+| F-M1071b | — |
+| F-M1091 | UP-48 |
+| F-M1092 | UP-48 |
+| F-M1093 | UP-48 |
+| F-M1113 | — |
+| F-M1124 | — |
+| F-M1160 | — |
+| F-M1166 | — |
+| F-M1197 | — |
+| F-M1199 | RS-05 |

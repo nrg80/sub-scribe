@@ -211,7 +211,7 @@ The fit first uses the first embedded subtitle track by its line starts, and onl
 
 ## DL-20 — Sidecar slot assignment
 
-Aligned files are written from slot 01 upward and untouched originals from slot 51 upward, kept originals occupy slots 51 to 99 while corrected files stop at 49, and every slot is written in two digits in track order with the original selectable and locked against upload.
+Aligned files are written from slot 01 upward and untouched originals from slot 51 upward. Kept originals occupy slots 51 to 99 while corrected files stop at 49. Every slot is written in two digits in track order with the original selectable and locked against upload.
 
 **Why** — Encoding the file kind in the slot number lets Jellyfin present aligned and preserved originals separately and prevents the upload side from treating an untouched original as publishable.
 
@@ -225,7 +225,7 @@ Aligned files are written from slot 01 upward and untouched originals from slot 
 
 ## DL-21 — Correction retry and language closure
 
-The downloader repeats a candidate until its correction proves itself within the QA retry limit that bounds the fit, a file the fit finds nothing wrong with becomes the good file at slot 01 with its original at slot 51, and a language closes on exactly one corrected file once a version passes significance.
+The downloader repeats a candidate until its correction proves itself within the QA retry limit that bounds the fit. A file the fit finds nothing wrong with becomes the good file at slot 01 with its original at slot 51. A language closes on exactly one corrected file once a version passes significance.
 
 **Why** — Bounding retries keeps runtime predictable, while the significance gate ensures only a genuinely corrected subtitle marks the language as complete.
 
@@ -261,7 +261,7 @@ An upload run arms the follow-up appointment when a source with a postprocessing
 
 ## DL-24 — Configuration page layout
 
-The download tab reads in cycle order with everything a run needs in the general library tab, the correction block is one section with one switch that covers the whole of what it names, the page carries its JavaScript once, and user-facing text never contradicts the code.
+The download tab reads in cycle order with everything a run needs in the general library tab. The correction block is one section with one switch that covers the whole of what it names. The page carries its JavaScript once, and user-facing text never contradicts the code.
 
 **Why** — Settings must follow the operator's mental model of a run, switches must control exactly what they claim, and duplicated or misleading text causes real misconfiguration.
 
@@ -306,7 +306,7 @@ Completeness for an item and a source derives from the result rows through one s
 
 ## DL-27 — Languages and hearing-impaired handling
 
-Target languages form an unordered multi-select with an optional hearing-impaired addition searched in its own HI lane, the downloader reads the HI flag of the file it actually fetched, only-missing has two real modes, a language change needs no reset pass, and the loud-word rule applies only where the file uses lowercase.
+Target languages form an unordered multi-select with an optional hearing-impaired addition searched in its own HI lane. The downloader reads the HI flag of the file it actually fetched. Only-missing has two real modes, a language change needs no reset pass, and the loud-word rule applies only where the file uses lowercase.
 
 **Why** — Languages and HI variants must be requested, stored and interpreted consistently without forcing a global rescan for every configuration change.
 

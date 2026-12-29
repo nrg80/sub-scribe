@@ -275,7 +275,7 @@ The diagnostics endpoint reports the heap the collector holds, the working set a
 
 ## CF-24 — Conditional follow-up reseed and pack decisions
 
-A conditional follow-up reseed runs once per cycle only when new library arrivals were collected while a seed, download or upload was already running. Whether a source needs a follow-up pass is a source capability; the arrival question is asked before the library is examined; the upload endpoint carries no pack switch of its own; and a release group is read from the file name only behind a technical word, never behind an episode title.
+A conditional follow-up reseed runs once per cycle only when new library arrivals were collected while a seed, download or upload was already running. Whether a source needs a follow-up pass is a source capability. The arrival question is asked before the library is examined. The upload endpoint carries no pack switch of its own. A release group is read from the file name only behind a technical word, never behind an episode title.
 
 **Why** — because a follow-up that runs after the work, an endpoint that invents a pack gate, or a group read from a title would all make wrong pack decisions.
 

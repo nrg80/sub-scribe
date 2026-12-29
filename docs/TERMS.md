@@ -3,7 +3,7 @@
 One concept, one word, in every document: a second word for the same thing is not a style question, it
 hides a second meaning, so the retired word is named below and cannot creep back in. English is the master
 and the German wording is retired; `SPECIFICATION.md`, `CONTRACTS.md`, `AUTOSYNC.md`, `DATABASE.md`,
-`CACHING.md`, `TESTS.md`, `GUI.md`, `GATES.md`, `RUNS.md`, `QUEUE.md`, `QUOTA.md`, `NAMING.md`, `EXTRACTION.md`,
+`CACHING.md`, `requirements/`, `GUI.md`, `GATES.md`, `RUNS.md`, `QUEUE.md`, `QUOTA.md`, `NAMING.md`, `EXTRACTION.md`,
 `TITLE-RESOLUTION.md`, `LOGGING.md`, `ENDPOINTS.md`, `SUBDL.md`, `TVSUBTITLES.md`, `MOVIESUBTITLES.md`,
 `OPENSUBTITLES.md`,
 `RELEASE.md`, `README.md` use these words and no synonyms.
@@ -52,7 +52,7 @@ and the German wording is retired; `SPECIFICATION.md`, `CONTRACTS.md`, `AUTOSYNC
 - **lock** — pipeline knowledge that a title stays closed after repeated failure. Retired: Sperre.
 - **loose subtitle** — a subtitle file lying loose in the library next to the media file, as opposed to one
   embedded in it. Retired: Beiwerk. The plugin database keeps the old name as a level: the table is
-  `sidecar` and its identifiers read `#yyyyy&zzz` (F-M671, F-M674). That double word has two homes and
+  `sidecar` and its identifiers read `#yyyyy&zzz` (ST-21, ST-21). That double word has two homes and
   stays, because renaming a stored key is a migration for a word; a document that means the concept writes
   `loose subtitle`, one that means the table writes `sidecar`.
 - **identifier** — a value that names something; short form `id` in code only. Retired: Kennung.

@@ -1,6 +1,6 @@
 # The settings page
 
-One settings page, one tab per concern, no second place for the same setting (F-M18, F-M53). The page is the only surface the operator works
+One settings page, one tab per concern, no second place for the same setting (CF-01, CF-07). The page is the only surface the operator works
 on: it switches the directions, picks the libraries, collects the credentials and shows what the last runs did. Everything it displays comes
 from the plugin, and no readout is computed in the page. The normative rules stand in §13 (page and readouts) and §22 (fields per source),
 the log wording in `LOGGING.md`, the data model in `DATABASE.md`.

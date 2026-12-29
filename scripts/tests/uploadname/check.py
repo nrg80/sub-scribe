@@ -10,7 +10,7 @@
 # warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # See the GNU General Public License for more details.
 
-"""Structural checks for the upload filename (F-M30 — T155).
+"""Structural checks for the upload filename (UP-16 — T155).
 
 Why this exists: the filename carried IMDB id, season/episode and language and nothing else, so a
 normal and an SDH upload of the same episode were indistinguishable at SubDL, and the name could not
@@ -114,7 +114,7 @@ def main():
     ident = [t for t in ("Environment.MachineName", "installationId", "machineId", "Guid.NewGuid", "UserName")
              if t in helper]
     check("the name carries no installation, machine or user identifier", not ident,
-          ", ".join(ident) if ident else "none — F-M29 stands")
+          ", ".join(ident) if ident else "none — UP-15 stands")
 
     # --- der Titel/Jahr, mit dem der strikte Id-Test fragt (02.12.2026, Trinity) --------------
     # Gemessen: "Trinity.2026.S01…" lag unter "Trinity Blood"; der Test fragte "Trinity Blood"

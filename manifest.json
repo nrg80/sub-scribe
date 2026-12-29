@@ -10,7 +10,7 @@
     "versions": [
       {
         "version": "12.4.4.33",
-        "changelog": "v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded (F-M1225); the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten",
+        "changelog": "v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded (UP-43); the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten",
         "targetAbi": "12.1.0.0",
         "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.33-dev/Jellyfin.Plugin.SubdlSync_12.4.4.33.zip",
         "checksum": "eb715e535a49200a7a609c808b4f0aa9",

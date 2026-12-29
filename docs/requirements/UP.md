@@ -502,7 +502,7 @@ A pack name carries the SDH variant, its width follows the resolution token rath
 
 ## UP-36 — Closedness, accounting and snapshots
 
-Closedness is one stamp per source on the file with per-track accounting and the track signature beside the stamp, deliberate skips count while failed attempts do not, every file logs its counts, active means switched on with an upload path, `IsCompleteFor` is the single authority the queue is derived from, the head and stream loop walk the same snapshot the seeder queries live, and the done entry takes one final look into the media row before stream fetches, position accounting and directory listings.
+Closedness is one stamp per source on the file with per-track accounting and the track signature beside the stamp. Deliberate skips count while failed attempts do not. Every file logs its counts. Active means switched on with an upload path. `IsCompleteFor` is the single authority the queue is derived from. The head and stream loop walk the same snapshot the seeder queries live. The done entry takes one final look into the media row before stream fetches, position accounting and directory listings.
 
 **Why** — Because a file is complete only when every relevant track position is accounted for, and the queue must be derived from the same truth the pipeline later walks.
 
@@ -541,7 +541,7 @@ The pack question is asked once per season and per source, cheapest first, with 
 
 ## UP-39 — Parallel sources and fault tolerance
 
-The two sources of a track upload in parallel with a small offset, upload ids are resolved once at the end of the run, the transfer pause follows a real transmission of the track, each source notes acceptance immediately, a source timeout or death fails only that source for the rest of the run, and the existing strikes suffice without a run ending after three silent items.
+The two sources of a track upload in parallel with a small offset. Upload ids are resolved once at the end of the run. The transfer pause follows a real transmission of the track. Each source notes acceptance immediately. A source timeout or death fails only that source for the rest of the run. The existing strikes suffice without a run ending after three silent items.
 
 **Why** — Because two sources should not be serialized by id lookup or rate-limit pauses, and one sick source must not abort a healthy one.
 
@@ -555,7 +555,7 @@ The two sources of a track upload in parallel with a small offset, upload ids ar
 
 ## UP-40 — Scope of duplicate, rejection and verdict checks
 
-Duplicate and rejection checks are scoped to the same source, extraction errors park as `extraction-failed` only when the file exists, single and pack uploads do not exclude each other, the pair question relies on stored proof rather than run circumstances, a stored verdict closes the pair including sidecars and states why it has expired, a language placeholder leaves the question open until detection, and a closed title lock makes every position terminal for that source.
+Duplicate and rejection checks are scoped to the same source. Extraction errors park as `extraction-failed` only when the file exists. Single and pack uploads do not exclude each other. The pair question relies on stored proof rather than run circumstances. A stored verdict closes the pair including sidecars and states why it has expired. A language placeholder leaves the question open until detection. A closed title lock makes every position terminal for that source.
 
 **Why** — Because a verdict must close the right thing for the right reason, and circumstances of one run must not write permanent rejections.
 
@@ -573,7 +573,7 @@ Duplicate and rejection checks are scoped to the same source, extraction errors 
 
 ## UP-41 — Content-hash economy and HI pool
 
-A content hash is uploaded once per medium, a candidate with already known content is locked for 65 days and skipped, one candidate per content is emitted per item even when two text tracks carry the same bytes, and the HI pool is walked in ranking order so its variant carries the main track when the regular source is exhausted.
+A content hash is uploaded once per medium. A candidate with already known content is locked for 65 days and skipped. One candidate per content is emitted per item even when two text tracks carry the same bytes. The HI pool is walked in ranking order so its variant carries the main track when the regular source is exhausted.
 
 **Why** — Because the same bytes must not be submitted repeatedly, and a hearing-impaired variant should still be able to carry the main track.
 
@@ -585,7 +585,7 @@ A content hash is uploaded once per medium, a candidate with already known conte
 
 ## UP-42 — Receipts
 
-A receipt is filled by any non-rejection value, written immediately after acceptance with timestamp and/or id and never only a placeholder, completed for all four upload sources, read through the episode rather than a hash, kept once per episode, language and source, and a submission list reports its rows as submissions rather than published entries.
+A receipt is filled by any non-rejection value. It is written immediately after acceptance with timestamp and/or id and never only a placeholder. It is completed for all four upload sources, read through the episode rather than a hash, and kept once per episode, language and source. A submission list reports its rows as submissions rather than published entries.
 
 **Why** — Because a receipt must prove that something was accepted, and all sources must write one in a uniform way.
 
@@ -609,7 +609,7 @@ The uploaded proof is read per source where it is written, including files witho
 
 ## UP-44 — Pack marks and track-row identity
 
-A pack mark records `uploaded` without requiring an id and a mark without an id closes no season, a new track row carries its id before any mark points to it, a track row id is never changed and an old row without an id is replaced, the track mark may fall back to the bare key, a track row is followed only once per context, and the pack phase holds ids rather than Jellyfin objects.
+A pack mark records `uploaded` without requiring an id and a mark without an id closes no season. A new track row carries its id before any mark points to it. A track row id is never changed and an old row without an id is replaced. The track mark may fall back to the bare key. A track row is followed only once per context. The pack phase holds ids rather than Jellyfin objects.
 
 **Why** — Because the pack mark must prove publication without pretending to have a handle, and the pack phase must not hold large object graphs in memory.
 
@@ -624,7 +624,7 @@ A pack mark records `uploaded` without requiring an id and a mark without an id 
 
 ## UP-45 — Memory and allocation accounting
 
-Each upload object logs heap size and held row counts at section boundaries, the send line reports heap before and after source calls, and allocated bytes are recorded per track, section, pair preparation, gap and pack member including its two check steps; download search and fetch log their allocated bytes too.
+Each upload object logs heap size and held row counts at section boundaries. The send line reports heap before and after source calls. Allocated bytes are recorded per track, section, pair preparation, gap and pack member including its two check steps. Download search and fetch log their allocated bytes too.
 
 **Why** — Because a run that approaches its container memory limit must expose which step is allocating, rather than only reporting final heap size.
 
@@ -691,7 +691,7 @@ Marks and rejections are loaded once per scan, titles with no open work produce 
 
 ## UP-50 — Wyzie search request shape
 
-A wyzie call is logged with its key masked, the search URL is built by a pure function, one request per page and source carries all target languages, subsource.net receives the language list in one request, and the no-candidates line names the languages that were actually asked.
+A wyzie call is logged with its key masked. The search URL is built by a pure function, and one request per page and source carries all target languages. subsource.net receives the language list in one request, and the no-candidates line names the languages that were actually asked.
 
 **Why** — Because wyzie charges per source, not per language, and the search URL must be testable and auditable without sending a request.
 

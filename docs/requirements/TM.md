@@ -158,7 +158,7 @@ The tvst series number is stored in the plugin database and a missing series is 
 
 ## TM-16 — Missing titles are created on upload with a tight duplicate guard
 
-A film or series missing on a source is created on upload under a tight duplicate-entry guard. The site's form and its answer are read at one or two proven markers, the new number is taken from the site's search rather than from the answer or a guessed highest id, the film page's rip value receives the quality from the release name before the form, a run logs which endpoint was asked and which source won, and a found opposite-site number is written into the plugin database even without a known media hash.
+A film or series missing on a source is created on upload under a tight duplicate-entry guard. The site's form and its answer are read at one or two proven markers. The new number is taken from the site's search rather than from the answer or a guessed highest id. The film page's rip value receives the quality from the release name before the form. A run logs which endpoint was asked and which source won. A found opposite-site number is written into the plugin database even without a known media hash.
 
 **Why** — because creating missing titles requires reading the site's real response and avoiding guessed identifiers that would collide.
 
@@ -194,7 +194,7 @@ Upload acceptance runs a proof-bound ladder: create, search, then a 2 s wait, wi
 
 ## TM-19 — Substantive refusals, own tvst marks and the no-identifier acceptance ladder
 
-A source's substantive No is remembered per track, source and content in the plugin database; the tvst upload identifier is not read back and receives none or an own mark; and a pair accepted without a readable identifier waits 1, 7 and 30 days before it counts as never uploaded.
+A source's substantive No is remembered per track, source and content in the plugin database. The tvst upload identifier is not read back and receives none or an own mark. A pair accepted without a readable identifier waits 1, 7 and 30 days before it counts as never uploaded.
 
 **Why** — because a refusal must persist for the same content without blocking new rips, because tvst pages return no usable identifier, and because sites may lag before indexing a newly created title.
 
@@ -211,7 +211,7 @@ Every foreign-API answer lives in a single on-disk shelf beside the plugin datab
 
 **Details**
 - Shelf file: `api-search-cache.sqlite`, table `answer` with `TtlSeconds` per row. The key carries host, path and query without credentials. Downloads and non-GET requests bypass the shelf.
-- Default lifetimes: a TMDb identifier by number lives 365 days; a title-and-year guess lives 30 days; a TMDb detail lives 3 days; a TMDb search lives 1 day; a title search or page request lives 30 minutes; SubDL and OpenSubtitles answers live 1 hour; a miss lives 30 minutes.
+- Default lifetimes: a TMDb identifier by number lives 365 days; a title-and-year guess lives 30 days. A TMDb detail lives 3 days; a TMDb search lives 1 day. A title search or page request lives 30 minutes. SubDL and OpenSubtitles answers live 1 hour. A miss lives 30 minutes.
 - Ceilings: 16 MB over facts and 16 MB over raw answers, with a total file ceiling of 128 MB. Eviction removes expired rows first, then the oldest rows.
 - Refresh deletes expired rows, runs `VACUUM` after a journal checkpoint, and removes the legacy `tmdb-cache.sqlite` seven days after migration. Reset empties the table and folds the file.
 

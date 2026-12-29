@@ -39,7 +39,7 @@ object Parsed(string name) => parse!.Invoke(null, new object[] { name });
 string Field(string name, string prop) => Parsed(name)!.GetType().GetProperty(prop)!.GetValue(Parsed(name))?.ToString();
 string? Id(string name) => (string?)extract!.Invoke(null, new object[] { name });
 
-Console.WriteLine("\nF-M346 — an id in the name");
+Console.WriteLine("\nTM-23 — an id in the name");
 Check("the canonical id is read", Id("The Counterfeiters 2007 tt0813547 sqi") == "tt0813547", Id("The Counterfeiters 2007 tt0813547 sqi"));
 Check("also with dots and a container suffix", Id("Zombies.2018.tt6878820.sqi.1080p.WEB-DL.mkv") == "tt6878820");
 Check("case-insensitive", Id("Zombies 2018 TT6878820 sqi") == "tt6878820");
@@ -47,12 +47,12 @@ Check("no id → null", Id("Sampleland S02E04 Blank Curtain 1080p") is null);
 Check("a six-digit id is not one", Id("Film 2020 tt123456 sqi") is null);
 Check("the id never ends up in the title", Field("Zombies 2018 tt6878820 sqi", "Title") == "Zombies", Field("Zombies 2018 tt6878820 sqi", "Title"));
 
-Console.WriteLine("\nF-M348 — leading bracket labels");
+Console.WriteLine("\nTM-25 — leading bracket labels");
 Check("a leading label is stripped", Field("[NETFLIX] Ranma ½ (2024) 3rd Season", "Title") == "Ranma ½", Field("[NETFLIX] Ranma ½ (2024) 3rd Season", "Title"));
 Check("two of them in a row too", Field("[Crunchyroll] [Sub] Some Show S01E02", "Title") == "Some Show", Field("[Crunchyroll] [Sub] Some Show S01E02", "Title"));
 Check("a bracket inside the title survives", Field("Rambo (2008) [Extended] 1080p", "Title") == "Rambo", Field("Rambo (2008) [Extended] 1080p", "Title"));
 
-Console.WriteLine("\nF-M349 — dressed-up letters");
+Console.WriteLine("\nTM-25 — dressed-up letters");
 // ST-41 (24.11.2026): the fold is arithmetic now, so it does not depend on ICU any more — this
 // harness runs InvariantGlobalization and the dressed name still has to read. The checks below are
 // unconditional on purpose: a "SKIP" here would hide exactly the bug the change fixes.

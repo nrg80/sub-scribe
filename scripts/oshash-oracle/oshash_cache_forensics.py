@@ -15,12 +15,12 @@ For every row in the `oshashes` collection it:
      inside an expected one:
 
      MATCH            stored == recomputed. The cache is trustworthy here.
-     MISSING FILE     the path is gone. Not a hash defect: F-M119 says the
+     MISSING FILE     the path is gone. Not a hash defect: ST-05 says the
                       OSHash refresh deliberately leaves these untouched (the
                       state prune owns deletions). Reported, never counted wrong.
      SIZE DRIFT       stored Size != current file size. The file changed after
                       the hash was taken; the cache MUST treat this as a miss
-                      (F-M61b), which is the designed behaviour -- so this is
+                      (ST-12), which is the designed behaviour -- so this is
                       information about the file, not a stolen hash.
      MISMATCH         same size, different hash. This is the only verdict that
                       means the cache is holding a wrong value.
@@ -152,8 +152,8 @@ def main():
 
         print()
         print("  MATCH        " + str(counts["match"]))
-        print("  MISSING FILE " + str(counts["missing"]) + "   (path gone; F-M119 keeps these by design)")
-        print("  SIZE DRIFT   " + str(counts["drift"]) + "   (file changed; cache must treat as miss, F-M61b)")
+        print("  MISSING FILE " + str(counts["missing"]) + "   (path gone; ST-05 keeps these by design)")
+        print("  SIZE DRIFT   " + str(counts["drift"]) + "   (file changed; cache must treat as miss, ST-12)")
         print("  MISMATCH     " + str(counts["mismatch"]) + "   <-- the only verdict that means a WRONG stored value")
         for k in grand:
             grand[k] += counts[k]

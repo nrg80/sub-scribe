@@ -2,7 +2,7 @@
 # This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# F-M304 UI wiring check. ONE toggle, and it must be wired in the file that is actually
+# DL-24 UI wiring check. ONE toggle, and it must be wired in the file that is actually
 # delivered: a checkbox that exists in the markup but is bound nowhere is worse than a missing
 # one — the setting looks present, saves as undefined, and silently reverts on the next load.
 #
@@ -45,7 +45,7 @@ REMOVED = [
     'QaDownloadAudioTrackByLanguage',
     'QaDownloadAnchorSync',
     # Operator order 08.10.2026: "Toggle no download without imdb tmdb id kann auch weg." The
-    # match is a hard criterion now, so there is nothing to switch — F-M45 lost its switch.
+    # match is a hard criterion now, so there is nothing to switch — DL-02 lost its switch.
     # Asserted across markup AND the C# property list in the same pass: a leftover
     # `config.DownloadRequireImdb` in the page throws at load and takes the other bindings with
     # it, and a field left in the configuration reads like the setting still exists.
@@ -55,7 +55,7 @@ REMOVED = [
 fails = 0
 src = open(HTML, encoding='utf-8').read()
 
-print("=== F-M304 GUI wiring — one correction switch ===")
+print("=== DL-24 GUI wiring — one correction switch ===")
 for name, pat in CHECKS:
     ok = re.search(pat, src) is not None
     print(f"  [{'ok' if ok else 'FAIL'}] {name}")

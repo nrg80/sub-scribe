@@ -1,69 +1,44 @@
-# Specification — Jellyfin Plugin "Sub Scribe" (Upload + Download)
+# Specification — Jellyfin Plugin "Sub Scribe"
 
-This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
-**Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
-**Version:** 2.147
-**Status:** Implementation — v12.4.4.33. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
+**Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com and download of
+missing external subtitles from several sources.
+**Version:** 12.4.4.33
+**Status:** Implementation — the rules below are the current state, kept level with the code.
 
-**A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
-check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
-does not live here. It lives locally, sorted by chapter and marked with the requirement number. This document
-states the rule, its constants, its ground and its test.**
+The rules live in `docs/requirements/`, one file per area. A rule is a heading
+`## XX-NN — Title`, its rule text in the present tense, a `**Why**` paragraph carrying the decision behind
+it, and where useful `**Details**` with the concrete values, names and tables. A rule without a test says so
+itself with `**Ohne Test** — <reason>`.
 
-**The vocabulary is `docs/TERMS.md` — one word per concept, and English is the master.** This document uses it without repeating it.
+Tests are not numbered separately. A test is named after the rule it proves: `<RULE>_T` for the first,
+`<RULE>_T2`, `<RULE>_T3` … for the following ones, and it is bound to its rule in
+`scripts/tests/counts.json`. Twelve tests still carry an old `T` number: they belong to retired suites.
 
-**Counting convention of the contents counters.** A section counter is the **number of definition lines in its block, sub-headings included, retired entries included** — a plain count that says nothing about what is in force. A section counter that excludes its sub-sections is not the convention. Checked by T115.
+## The ten areas
 
-## Contents
+| Area | Paper | Rules | Scope |
+|---|---|---|---|
+| UP | `requirements/UP.md` | 52 | Upload pipeline: what is sent, in which name, with which receipt |
+| DL | `requirements/DL.md` | 30 | Download of missing external subtitles and their alignment |
+| SR | `requirements/SR.md` | 47 | Subtitle sources: the one contract and the per-source quirks |
+| ST | `requirements/ST.md` | 53 | State and store: tables, migrations, what is remembered |
+| TM | `requirements/TM.md` | 26 | TMDb, SubDL and tvst identifiers and endpoints |
+| LG | `requirements/LG.md` | 22 | Logging and status lamps |
+| CF | `requirements/CF.md` | 25 | Core configuration, counters and cache |
+| RS | `requirements/RS.md` | 22 | Scheduler, quota and timing |
+| RT | `requirements/RT.md` | 11 | Run time: queue, run kinds, dry run |
+| QA | `requirements/QA.md` | 18 | Subtitle quality assurance |
 
-- [1. Objective and Scope](specification/01-objective-and-scope.md) — 2 requirements
-- [2. Seeder — what enters the queue](specification/02-seeder-what-enters-the-queue.md) — 16 requirements
-- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 211 requirements
- - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 19 requirements
- - [3.2 Dry Run — Upload](specification/03-upload-pipeline.md) — 3 requirements
- - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
- - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 36 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905, F-M1200, F-M1215, F-M1218, F-M1220–F-M1225)
- - [3.5 The ffmpeg handle — one pass, one count, one exit code](specification/03-upload-pipeline.md) — cross-cutting
-- [4. Download Pipeline](specification/04-download-pipeline.md) — 103 requirements
- - [4.1 Quality Gates — Download](specification/04-download-pipeline.md) — 33 requirements
- - [4.2 Dry Run — Download](specification/04-download-pipeline.md) — 1 requirements
- - [4.3 Auto-Sync — Download](specification/04-download-pipeline.md) — 27 requirements
+## History
 
- - [4.4 Season Packs — Download](specification/04-download-pipeline.md) — Querschnitt, zitiert F-M334, F-M384, F-M397, F-M454
- - [4.5 Download completion criteria](specification/04-download-pipeline.md) — 7 requirements (F-M565–F-M570, F-M1048)
-- [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 19 requirements
-- [6. Database Refresh](specification/06-database-refresh.md) — 11 requirements
-- [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements
-- [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
+The consolidated rules replace the `F-M` numbering. `docs/archive/F-M-mapping.md` maps every old number to
+its rule (or names the rule that carries the matter today). The old chapters stay readable in
+`docs/archive/specification/`, the old test catalogue in `docs/archive/tests/` and `docs/archive/TESTS.md`;
+both describe what the project looked like before the consolidation and are not the current state.
 
-- [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 91 requirements
-- [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 57 requirements
-- [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 30 requirements
-- [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
-- [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 77
-- [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 120 requirements
-- [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 93 requirements
-- [16. Non-Goals](specification/16-non-goals.md)
-- [17. Non-Functional Requirements](specification/17-non-functional-requirements.md) — 10 non-functional entries
-- [18. Acceptance Criteria](specification/18-acceptance-criteria.md) — 7 acceptance entries
-- [19. Test Library](specification/19-test-library.md) — 40 requirements
-- [21. Adding another source — checklist and pitfalls](specification/21-adding-another-source-checklist-and-pitfalls.md) — 1 requirement (F-M564) + checklist
- - [21.1 The steps](specification/21-adding-another-source-checklist-and-pitfalls.md) — checklist
- - [21.2 What goes wrong (measured)](specification/21-adding-another-source-checklist-and-pitfalls.md) — pitfalls
- - [21.3 What stays off limits](specification/21-adding-another-source-checklist-and-pitfalls.md) — taboos
+## Checks
 
-- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 220 requirements
-- [20. References](specification/20-references.md) — 4 requirements
-
-
-## How this document is organised
-
-The rules stand in `specification/`, one file per chapter, numbered like the contents above. This file is
-the entry point: it names the chapters, the status and the counting convention. A rule has exactly one
-home — the chapter file — and its `F-M` number never moves, even when a chapter is renamed or split.
-
-The body of a chapter is never copied here. A reader follows the contents, a script reads the chapter
-files in numeric order. Both see the same text.
-
-Die Marken beider Richtungen (Quittung, Download-Marke, verbrannt, Striche, Feuer-Umfang, Licht)
-stehen zentral in [MARKEN.md](MARKEN.md).
+- `python3 scripts/tests/spec-doc/check.py` — numbers gapless per area, no duplicates, every rule with text
+  and `Why`, no old references, every test bound to an existing rule, every rule with a test or a stated
+  reason, and no credential, address or operator path in any document.
+- `python3 scripts/tests/counts/check.py` — the binding in `counts.json` against the suites that run it.

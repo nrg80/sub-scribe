@@ -322,7 +322,7 @@ Each source card shows its four possibilities — upload, download, packs, repor
 
 ## ST-30 — A source card stays sparse
 
-A card stays sparse: the name shows the source key only as a tooltip, one line of badges is shown, a secret field looks filled, a description is only a few words, no field queries nothing, no placeholder and no set line are used, and only the save button carries the page's blue type.
+A card stays sparse: the name shows the source key only as a tooltip, one line of badges is shown, and a secret field looks filled. A description is only a few words. No field queries nothing, no placeholder and no set line are used. Only the save button carries the page's blue type.
 
 **Why** — because a busy card duplicates information and buries the state under help text and placeholders.
 
@@ -484,7 +484,7 @@ One origin rule over a list of targets decides upload — no source is counted u
 
 ## ST-46 — A closed title is a pause, not a schedule
 
-A closed title is a pause: the close date sits in the write date of its row, the opening time is computed from the key as five days plus an offset of up to six hours, and reading past that date answers open for exactly one probe.
+A closed title is a pause: the close date sits in the write date of its row. The opening time is computed from the key as five days plus an offset of up to six hours. Reading past that date answers open for exactly one probe.
 
 **Why** — because a fixed short retry repeats the same false match forever, while scheduling openings in a second table adds state that can drift or be missed.
 
@@ -495,7 +495,7 @@ A closed title is a pause: the close date sits in the write date of its row, the
 
 ## ST-47 — Memory returns at every run boundary
 
-The store pins its page cache to the default value, a shrinking call returns the connection's cache at run end, a compacting collection returns the heap, rows only created leave the context after the next successful write, a finished generation detaches its six registries, and the seeder frees its index when its scan ends.
+The store pins its page cache to the default value. A shrinking call returns the connection's cache at run end. A compacting collection returns the heap. Rows only created leave the context after the next successful write. A finished generation detaches its six registries, and the seeder frees its index when its scan ends.
 
 **Why** — because the context lives as long as the process and holds every tracked row, so memory grows across runs unless each boundary explicitly releases what it does not need.
 

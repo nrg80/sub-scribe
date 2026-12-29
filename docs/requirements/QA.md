@@ -4,7 +4,7 @@ This area governs how subtitle streams are extracted, decoded, queued, validated
 
 ## QA-01 — Single ffmpeg pass per file
 
-The ffmpeg pass runs once per file for all of its text subtitle streams, extracting all streams in a single invocation into a temp folder using repeated `-map 0:s:N -c:s srt -f srt` output pairs. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index; exit 0 with an empty result means the stream carries no text and is a final verdict, while a non-zero exit means the whole pass failed and each empty stream is retried once with a per-stream call. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason.
+The ffmpeg pass runs once per file for all of its text subtitle streams, extracting all streams in a single invocation into a temp folder using repeated `-map 0:s:N -c:s srt -f srt` output pairs. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index. Exit 0 with an empty result means the stream carries no text and is a final verdict. A non-zero exit means the whole pass failed and each empty stream is retried once with a per-stream call. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason.
 
 **Why** — Because a settled or fully discarded entry has no extractable work left, and correct subtitle-relative indexing prevents extraction of the wrong stream type.
 
@@ -64,7 +64,7 @@ Five places that hold memory beyond the run are closed. The debounce stores only
 
 ## QA-06 — Bounded and shared reading with piecewise library walk
 
-Both directions read the library piecewise, every foreign body is read under shared byte limits that apply across calls, and the tracker release has no gap. A walk reads identifiers first and objects in blocks of 100 per library; the pack phase keeps only season numbers and identifiers. A single subtitle body is read up to 8 MB, a season or pack archive up to 200 MB, a text or JSON page up to 8 MB, and a retry body up to 200 MB; reading happens in 64 KB chunks, a declared length above the limit fails immediately, and otherwise reading stops when the limit is exceeded. At most two large bodies are read concurrently, small bodies up to 8 MB run freely, and the buffer is pre-sized to the declared length up to 8 MB.
+Both directions read the library piecewise, every foreign body is read under shared byte limits that apply across calls, and the tracker release has no gap. A walk reads identifiers first and objects in blocks of 100 per library; the pack phase keeps only season numbers and identifiers. A single subtitle body is read up to 8 MB, a season or pack archive up to 200 MB, a text or JSON page up to 8 MB, and a retry body up to 200 MB. Reading happens in 64 KB chunks. A declared length above the limit fails immediately, and otherwise reading stops when the limit is exceeded. At most two large bodies are read concurrently, small bodies up to 8 MB run freely, and the buffer is pre-sized to the declared length up to 8 MB.
 
 **Why** — Because reading everything at once or unbounded bodies can exhaust the process memory.
 

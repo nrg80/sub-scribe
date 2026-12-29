@@ -59,8 +59,8 @@ source and a year from another can never be confirmed, and the refusal then look
 
 ## The requirements it needs
 
-F-M66 keeps an unresolved item in the ladder, F-M190 makes the resolution type-free, F-M217 lets the file
-name decide, F-M219 and F-M231 place the two search rungs and the identity test, F-M738 makes the pair
-decide. The fallback is F-M346 to F-M348, the bracketed year F-M510, the stored answers F-M542 and
-F-M775. The lock is F-M608, F-M610, F-M615, F-M618, F-M619 and F-M771; the shelf that never closes a title
-is F-M777.
+QA-03 keeps an unresolved item in the ladder, TM-05 makes the resolution type-free, TM-07 lets the file
+name decide, TM-05 and TM-05 place the two search rungs and the identity test, TM-07 makes the pair
+decide. The fallback is TM-23 to TM-25, the bracketed year TM-16, the stored answers QA-09 and
+TM-20. The lock is TM-18, TM-18, LG-08, LG-08, LG-08 and ST-46; the shelf that never closes a title
+is TM-21.

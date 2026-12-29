@@ -2,7 +2,7 @@
 
 The queue is two lists, one per direction, and one file that holds both: `cycle-queues.json` in the plugin's data
 folder. The dispatcher writes it through a temporary file and reads it back on start, so a restart continues with what
-was open. No run may work an item that does not stand in it (F-M111, F-M244).
+was open. No run may work an item that does not stand in it (RT-05, RT-11).
 
 ## The item and its three states
 
@@ -19,25 +19,25 @@ sources that queued it and two stamps. Nothing else: no language, no verdict, no
 
 The queue is not worked in the order it was written. The seeder sorts its candidates newest first, items without an
 IMDb or TMDb id last, and that stamp does not reach the snapshot, whose copy carries only id, path and name. A run
-sorts the selection itself, newest first (F-M59).
+sorts the selection itself, newest first (QA-04).
 
 ## What a failure leaves behind
 
 Only a real failure counts; an item a source does not have keeps its number, because the refetch interval owns that
 case. At three it turns `Purged`, leaves the file when the run ends, and its id goes to `purged-items.json`, skipped
-by every merge. A stopped run or a dry run leaves the rest open, and no clock prunes the list (F-M22, F-M131).
+by every merge. A stopped run or a dry run leaves the rest open, and no clock prunes the list (UP-25, UP-31).
 
 ## What an item says about sources
 
 Only the upload entry names sources; the download question is answered from the tracks of the file. The names are
 stored as text and stand at the item, because the queue is merged across scans and a map beside it knows only the last
-one (F-M549). A merge takes the fresh answer and leaves the names when it is empty (F-M552, F-M546).
+one (QA-04). A merge takes the fresh answer and leaves the names when it is empty (QA-04, QA-04).
 
 ## Who fills it
 
 The seeder fills the queue once per leg of a cycle. It fills only the direction the cycle covers: download while that
 switch is on and a source may still fetch, upload only for sources with open work, and on an arrival cycle only the
-ids that arrived (F-M233, F-M331). The queue grows from files with at least one open stamp (F-M557, F-M563).
+ids that arrived (RT-02, DL-07). The queue grows from files with at least one open stamp (UP-36, UP-36).
 
 ## Who drains it
 
@@ -48,12 +48,12 @@ dispatcher marks every filtered item whose counter did not move as `Done` and re
 ## When a direction is switched off
 
 A direction that is off fills nothing and starts no run, and its entries stay for the cycle after it comes back; a
-spent allowance does the same, items left due. Nothing leaves the queue because a switch was turned off (F-M331).
+spent allowance does the same, items left due. Nothing leaves the queue because a switch was turned off (DL-07).
 
 ## What the queue never holds
 
 No folder, no series, no season, no virtual item — the scan asks only for movies and episodes. No item whose file was
 missing, none outside the selected libraries, no id purged before. No finished work, no pack, no language, no verdict.
 
-[SPECIFICATION.md](SPECIFICATION.md), F-M22, F-M59, F-M111, F-M131, F-M233, F-M244, F-M331, F-M546, F-M549, F-M552,
-F-M557, F-M563.
+[SPECIFICATION.md](SPECIFICATION.md), UP-25, QA-04, RT-05, UP-31, RT-02, RT-11, DL-07, QA-04, QA-04, QA-04,
+UP-36, UP-36.

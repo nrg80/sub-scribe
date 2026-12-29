@@ -2,7 +2,7 @@
   This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
   SPDX-License-Identifier: GPL-3.0-or-later
 
-  F-M1021, Stufe 1 des Konzeptpapiers "pack building without file access": der Schluessel der
+  CF-20, Stufe 1 des Konzeptpapiers "pack building without file access": der Schluessel der
   Textablage muss den Inhalt beschreiben, nicht die Datei. Geprueft wird das an einer echten Datei:
   der genaue Schluessel MUSS sich aendern, wenn die Datei angefasst wird — der inhaltliche DARF es
   nicht.

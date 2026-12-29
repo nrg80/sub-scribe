@@ -172,7 +172,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// </summary>
     /// <param name="srtContent">Raw SRT content.</param>
     /// <returns>Lowercase 32-character hex hash.</returns>
-    /// F-M17c2: remote duplicate detection needs BOTH the canonical payload (ST-09) and this
+    /// UP-132: remote duplicate detection needs BOTH the canonical payload (ST-09) and this
     /// function (ST-09); either one alone makes the comparison meaningless.
     public static string ComputeHash(string srtContent)
     {

@@ -141,7 +141,7 @@ internal static class Program
         // -------------------------------------------------------------------------------------
         // 2. The member search of a candidate (the real reader, not a copy).
         // -------------------------------------------------------------------------------------
-        Console.WriteLine("\nF-M724 — the pack search finds a styled member");
+        Console.WriteLine("\nST-41 — the pack search finds a styled member");
 
         var smallcaps = new SubtitleCandidate { ReleaseName = "Small caps", Url = "x.zip", Language = "EN" };
         smallcaps.UnpackFiles.Add(Member("Show ꜱ01ᴇ05 ᴡᴇʙ EN.srt", 0, 0, hi: false));
@@ -167,7 +167,7 @@ internal static class Program
         // -------------------------------------------------------------------------------------
         // 3. The archive unpacker: both sides of the comparison fold.
         // -------------------------------------------------------------------------------------
-        Console.WriteLine("\nF-M724 — the unpacker compares folded names on both sides");
+        Console.WriteLine("\nST-41 — the unpacker compares folded names on both sides");
 
         var unpack = typeof(ScribeApiClient).GetMethod("UnpackAsync", BindingFlags.NonPublic | BindingFlags.Static);
         Check(unpack != null, "the archive unpacker is reachable");
@@ -206,7 +206,7 @@ internal static class Program
         // -------------------------------------------------------------------------------------
         // 4. tvsubtitles: pack members and the episode list of a zip.
         // -------------------------------------------------------------------------------------
-        Console.WriteLine("\nF-M724 — the tvsubtitles pack readers fold too");
+        Console.WriteLine("\nST-41 — the tvsubtitles pack readers fold too");
 
         byte[] tvstZip = Zip(("ＭｏｂＬａｎｄ - ２ｘ０５ - Ｂｉｒｄｌａｎｄ.ｅｎ.ｓｒｔ", "1\n00:00:01,000 --> 00:00:02,000\nx\n"));
         var members = TvSubtitlesClient.ReadSeasonArchive(tvstZip);
@@ -227,7 +227,7 @@ internal static class Program
         // -------------------------------------------------------------------------------------
         // 5. The media parser reads the same fold — without ICU, which the old call needed.
         // -------------------------------------------------------------------------------------
-        Console.WriteLine("\nF-M724 — the media parser folds without ICU");
+        Console.WriteLine("\nST-41 — the media parser folds without ICU");
 
         var parser = typeof(TextFold).Assembly.GetType("Jellyfin.Plugin.SubScribe.Pipeline.MediaNameParser");
         var parse = parser?.GetMethod("Parse", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);

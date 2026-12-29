@@ -259,7 +259,7 @@ internal static class Program
             && !TvSubtitlesDownloadEndpoint.TryParseSeasonPackId("seasonpack:3234:2:en", out _, out _, out _, out _)
             && !TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(null, out _, out _, out _, out _));
 
-        // ---- 5c. SR-08: die Naht im Lauf (Quelltext-Grenzen, wie die uebrigen F-M5xx-Pruefungen) --
+        // ---- 5c. SR-08: die Naht im Lauf (Quelltext-Grenzen) --
         var pipeline664 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("SR-08: die HI-Treffer werden JE ENGINE gefuehrt, nicht in einem gemeinsamen Topf",
             pipeline664.Contains("var hiProQuelle = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);", StringComparison.Ordinal)
@@ -7836,7 +7836,7 @@ internal static class Program
         // UP-52: kein Laufzeitdeckel fuer den Nachlauf.
         Check("UP-52: das Deckelfeld ist weg", !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs")).Contains("PostprocessMaxRuntimeMinutes", StringComparison.Ordinal), "das Feld steht noch");
         Check("UP-52: der Nachlauf laeuft ohne Zeitlimit", up1095.Contains("var ct = CancellationToken.None;", StringComparison.Ordinal) && up1095.Contains("UP-52", StringComparison.Ordinal), "das Limit steht noch");
-        Check("UP-52: die Spec nennt das Feld nicht mehr", !ReadText(Path.Combine(root, "docs/specification/05-upload-postprocessing.md")).Contains("`PostprocessMaxRuntimeMinutes` (Default 5", StringComparison.Ordinal), "die Spec verspricht das Feld noch");
+        Check("UP-52: die Spec nennt das Feld nicht mehr", !ReadText(Path.Combine(root, "docs/requirements/UP.md")).Contains("`PostprocessMaxRuntimeMinutes` (Default 5", StringComparison.Ordinal), "die Spec verspricht das Feld noch");
         // LG-20: eine Ampel je Aufruf.
         var st1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
         Check("LG-20: der Endpunkt kennt `only`", st1098.Contains("[FromQuery] string? only = null", StringComparison.Ordinal), "der Parameter fehlt");

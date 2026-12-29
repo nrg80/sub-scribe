@@ -768,8 +768,8 @@ internal static class Program
         // ST-19/ST-19: beide Pack-Karten lesen die Quelle-Tabelle (je Quelle gefiltert) und lassen eine
         // Absage aus — die Bedingung steht dort neben `ClosedAt`, weil ein gescheiterter Behälter kein
         // Urteil hat. Seit Schema 23 heißt die gelesene Marke `marke` (vorher `row`).
-        Check(reg.Contains("if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)", StringComparison.Ordinal)
-              && reg.Split("if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)").Length - 1 >= 2,
+        Check(reg.Contains("if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || !marke.IsClosed)", StringComparison.Ordinal)
+              && reg.Split("if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || !marke.IsClosed)").Length - 1 >= 2,
             "SR-06: and the pack maps of both sources leave it out, so a changed content is planned again");
 
         Console.WriteLine();

@@ -3,7 +3,7 @@
 Here is the record of the third source: `docs/MOVIESUBTITLES.md` (URL chain, forms,
 value lists, open points) and the pages the site actually delivered on 15.11.2026.
 
-**The code for it is `Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs` (F-M506), run by
+**The code for it is `Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs` (TM-14), run by
 `MovieSubtitlesRun.cs` in this directory: 93 checks offline against `fixtures/`, `--live` as a
 read probe.** Call:
 

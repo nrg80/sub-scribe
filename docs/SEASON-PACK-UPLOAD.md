@@ -46,7 +46,7 @@ subtitle file while the plan knows the hash of the video file — the two never 
 instance on 11.12.2026: ten episodes stood with status `uploaded` and language `DEU`, and the plan still
 reported no receipt for any of them. The media hash stays as a second witness, not as the first. The same row answers which episodes carry a
 language, so a season that went up as sidecars is not refused for having no track in its video file.
-See F-M977.
+See UP-42.
 
 ## How it is built and sent
 
@@ -68,5 +68,5 @@ never runs just because a switch is on.
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M372, F-M397, F-M442, F-M443, F-M585, F-M600, F-M611,
-F-M647, F-M650, F-M687, F-M799 and F-M800. Guarded by `endpoints`, `seasonpack` and `packretry`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly ST-22, UP-19, UP-21, UP-12, UP-40, SR-05, UP-23,
+SR-05, SR-06, ST-26, UP-10 and UP-20. Guarded by `endpoints`, `seasonpack` and `packretry`.

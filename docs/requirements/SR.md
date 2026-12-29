@@ -489,7 +489,7 @@ One wyzie question covers both HI and non-HI sides, the target languages travel 
 
 ## SR-40 — Quota Bar Truth
 
-Download marks are written per source. Every quota bar names the window and the reset day only when the source states them, an unreadable quota still keeps its row with the reason shown, and each bar shows the truth of its own pot — a spent hour does not colour the day row.
+Download marks are written per source. Every quota bar names the window and the reset day only when the source states them. An unreadable quota still keeps its row with the reason shown. Each bar shows the truth of its own pot — a spent hour does not colour the day row.
 
 **Why** — because invented units or inherited colours from another pot make the GUI lie about why a source is stopped.
 
@@ -555,7 +555,7 @@ The run buttons Upload, Download and Stop sit side by side in one header above e
 
 ## SR-45 — Pack Verdict
 
-A pack verdict hangs on the file signature of the season. An embedded track is never treated as a download for pack decisions, the pack carrying a language is refused only when no track of that language is usable, a loose file is no upload candidate once stock knows it as a find, and a find line locks every source while an upload receipt locks only its own.
+A pack verdict hangs on the file signature of the season. An embedded track is never treated as a download for pack decisions. The pack carrying a language is refused only when no track of that language is usable. A loose file is no upload candidate once stock knows it as a find. A find line locks every source while an upload receipt locks only its own.
 
 **Why** — because packs and singles have different evidence; a download find should block uploads everywhere, but a successful upload to one source should still allow uploading to another.
 

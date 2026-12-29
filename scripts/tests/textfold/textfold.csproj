@@ -9,7 +9,7 @@
   implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
   See the GNU General Public License for more details.
 
-  Store-free and network-free: F-M724 (one fold for every name comparison) is
+  Store-free and network-free: ST-41 (one fold for every name comparison) is
   driven through the REAL readers — TextFold itself, SubtitleCandidate's member
   search, the archive unpacker with a ZIP fixture, the tvsubtitles pack readers
   and the media-name parser.
