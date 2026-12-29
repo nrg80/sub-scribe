@@ -928,6 +928,13 @@ public class ScribeStatusController : ControllerBase
             fireNextItems.Add(("upload", "arrival", arrivalUp.Value));
         }
 
+        // F-M1216-Nachtrag 4 (operator 29.12.2026, verbatim: "Trag rs doch in die Tabelle ein, kind: lock spacing"):
+        // the deferred cycle anchor becomes one more row in the unified next-fire list.
+        if (cycleDue.HasValue)
+        {
+            fireNextItems.Add(("both", "lock spacing", cycleDue.Value));
+        }
+
         fireNextItems.Sort((a, b) => a.At.CompareTo(b.At));
         var fireNextDebug = fireNextItems.Count == 0
             ? "next []"

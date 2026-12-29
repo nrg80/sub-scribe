@@ -192,9 +192,10 @@ internal static class Program
                   && ctrl.Contains("workerFires.Remove(\"SubDLPostprocessTask\")", StringComparison.Ordinal),
                 "F-M445: the moment rides on its own field — the worker row is not painted yellow forever");
             string page = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
-            Check(page.Contains("id=\"PostprocessDueLine\"", StringComparison.Ordinal)
-                  && page.Contains("ppLine.style.display = ppWhen ? '' : 'none'", StringComparison.Ordinal),
-                "F-M445: one line under the workers, gone once the run starts");
+            Check(page.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal)
+                  && page.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal)
+                  && page.Contains("Postprocessing due", StringComparison.Ordinal) == false,
+                "F-M445/F-M1216: das bewaffnete Postprocessing steht als both/postprocess in der Next-activities-Tabelle, nicht mehr als eigene Zeile");
             Check(sched.Contains("_postprocessArmUtc.ToString(\"O\", CultureInfo.InvariantCulture)", StringComparison.Ordinal)
                   && sched.Contains("ParseInstant(fields, \"postprocessDefer\")", StringComparison.Ordinal),
                 "F-M445: the armed moment is persisted under the old field name and read back");

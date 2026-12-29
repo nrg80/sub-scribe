@@ -213,6 +213,9 @@ def run_case_probe(page_src):
 
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    # Der Metrik-Laeufer ruft jede Suite mit dem Repository-Root auf; daraus die Seite ableiten.
+    if os.path.isdir(path):
+        path = DEFAULT
     path = os.path.abspath(path)
     html = open(path, encoding="utf-8").read()
 
@@ -3350,9 +3353,21 @@ def main():
           and '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table>' in html)
     check('F-M1216-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
           html.count('<table><thead>') == 1)
-    check('F-M1216-Tabelle: die Zeile verschwindet, wenn weder Zählung noch Termin ansteht',
-          'if (html)' in html
+    check('F-M1216-Tabelle: die Zeile verschwindet, wenn kein FireNext-Inhalt ansteht',
+          'if (tableHtml)' in html
           and "fireLine.style.display = 'none'" in html)
+    check('F-M1216-Tabelle: die doppelte Postprocessing-Zeile entfaellt (steht als both/postprocess in der Tabelle)',
+          'id="PostprocessDueLine"' not in html
+          and 'Postprocessing due' not in html)
+    check('F-M1216-Tabelle: die doppelte Ankunfts-Prosa entfaellt (steht als download|upload/arrival in der Tabelle)',
+          'Arrival fire pending' not in html)
+    check('F-M1216-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/lock spacing in der Tabelle)',
+          'id="CycleDueLine"' not in html
+          and 'Next cycle ' not in html
+          and 'cyWhenIso' not in html)
+    check('F-M1216-Tabelle: das neue Kind "lock spacing" laeuft unveraendert durch kindText',
+          'var kindText = function' in html
+          and ': k;' in html)
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").

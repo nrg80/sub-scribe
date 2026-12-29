@@ -5750,13 +5750,17 @@ internal static class Program
             && coordDatei.Contains("GetPendingFires deliberately", StringComparison.Ordinal)
             && !coordDatei.Contains("result[\"PipelineCycle\"]", StringComparison.Ordinal));
         Check(
-            "F-M623: the answer carries CycleDue, CycleWhy, attempt and limit, and the page prints one line",
+            "F-M623/F-M1216-Nachtrag 4: the answer still carries CycleDue/Why/Attempt/Limit, and the deferred cycle is reported as a FireNext row",
             statusDatei.Contains("CycleDue = cycleDue?.ToString(\"O\"", StringComparison.Ordinal)
             && statusDatei.Contains("CycleWhy = cycleWhy", StringComparison.Ordinal)
             && statusDatei.Contains("CycleAttemptLimit = cycleAttemptLimit", StringComparison.Ordinal)
-            && guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
-            && guiDatei.Contains("'Next cycle '", StringComparison.Ordinal)
-            && guiDatei.Contains("d.CycleAttemptLimit", StringComparison.Ordinal));
+            && statusDatei.Contains("\"both\", \"lock spacing\", cycleDue.Value", StringComparison.Ordinal)
+            && !guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
+            && !guiDatei.Contains("'Next cycle '", StringComparison.Ordinal));
+        Check(
+            "F-M1216-Nachtrag 4: the cycle deferral sorts into FireNext like any other entry",
+            statusDatei.Contains("fireNextItems.Add((\"both\", \"lock spacing\", cycleDue.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
 
         // -----------------------------------------------------------------------------------------
         // F-M738 (Befund 24.11.2026): "TMDb-Kennung weicht ab" wurde als "es wurde korrigiert"
@@ -8329,10 +8333,9 @@ internal static class Program
             status1213.Contains("FireArrival = new", StringComparison.Ordinal)
             && status1213.Contains("GetArrivalFire()", StringComparison.Ordinal),
             "FireArrival oder sein Auslesen fehlt");
-        Check("F-M1216-Nachtrag/T774 (d): die Seite zeigt das Ankunftsfeuer je Richtung",
-            seite1213n5.Contains("Arrival fire pending: ", StringComparison.Ordinal)
-            && seite1213n5.Contains("d.FireArrival", StringComparison.Ordinal),
-            "die Seite zeigt das Ankunftsfeuer nicht");
+        Check("F-M1216-Nachtrag/T774 (d): die Seite zeigt das Ankunftsfeuer NICHT mehr als Prosa (steht als Tabelle)",
+            !seite1213n5.Contains("Arrival fire pending: ", StringComparison.Ordinal),
+            "die Ankunfts-Prosa ist noch da");
 
         // F-M1216-Nachtrag 2 (Betreiber 29.12.2026: "Scheduled/refetch fire ... mit Datum ... Listen").
         var koord1216n2 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));

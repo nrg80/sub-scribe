@@ -273,16 +273,11 @@
                         <h3>Workers</h3>
                         <div class="fieldDescription" id="WorkersLine" style="margin-bottom:0.25em;">&mdash;</div>
                         <div id="WorkerRunList"></div>
-                        <!-- F-M1213: "x of y" of the recovery fires since the last regular run. -->
+                        <!-- F-M1213: "x of y" of the recovery fires since the last regular run.
+                             F-M1216 (Betreiberanweisung 29.12.2026): die Tabelle "Next activities" ersetzt
+                             die frueheren Prosa-Zeilen; alles, was in der Tabelle schon steht, wird hier
+                             nicht wiederholt. -->
                         <div class="fieldDescription" id="RecoveryFiresLine" style="margin-top:0.25em; display:none;"></div>
-                        <!-- F-M445 (operator order 02.11.2026 "eine logzeile unter die worker schreiben wann ein
-                             postprocessing ansteht. Zeile entfällt wenn gestartet"): one line, filled from
-                             PostprocessDue; empty and invisible while no order is armed. -->
-                        <div class="fieldDescription" id="PostprocessDueLine" style="margin-top:0.25em; display:none;"></div>
-                        <!-- F-M623 (Operator-Anweisung 19.11.2026 "Nur das cycle deferral"): der Zyklus
-                             selbst hat keine Worker-Zeile — sein aufgeschobener Anker bekommt deshalb
-                             seine eigene Zeile. Leer und unsichtbar, solange nichts aufgeschoben ist. -->
-                        <div class="fieldDescription" id="CycleDueLine" style="margin-top:0.25em; display:none;"></div>
                         <!-- F-M885 (Betreiberanweisung 02.12.2026, wörtlich: „Recovery fire steht jetzt 2x da.
                              Bitte das recovery fire thu ... Entfernen und nur einmal melden"): die eigene
                              Zeile ist wieder weg. Der Termin steht schon in der Worker-Zeile des
@@ -1635,32 +1630,16 @@
                             if (line) {
                                 line.textContent = 'The last run of each worker.';
                             }
-                            // F-M623: der aufgeschobene Zyklus, in einer Zeile. Grund und Versuch stehen
-                            // dabei, weil "wartet" allein am 19.11.2026 nicht zu deuten war.
-                            var cyLine = document.querySelector('#CycleDueLine');
-                            if (cyLine) {
-                                var cyWhen = d && d.CycleDue ? subdlFmtDayTime(d.CycleDue) : '';
-                                if (cyWhen) {
-                                    var cyText = 'Next cycle ' + cyWhen;
-                                    if (d.CycleWhy) { cyText += ' — ' + d.CycleWhy; }
-                                    if (d.CycleAttemptLimit) { cyText += ' (attempt ' + d.CycleAttempt + '/' + d.CycleAttemptLimit + ')'; }
-                                    cyLine.textContent = cyText + '.';
-                                } else {
-                                    cyLine.textContent = '';
-                                }
-                                cyLine.style.display = cyWhen ? '' : 'none';
-                            }
                             // F-M1216: the worker line counts only pending recovery fires, not the fired counts.
                             // F-M1216-Nachtrag 2: the line also shows the unified next-fire list, with empty
                             // directions hidden and the refetch anchor at the back.
                             // F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als Tabelle
-                            // mit sichtbarem Kopf, keine Null-Zeilen, keine Null-Töpfe.
+                            // mit sichtbarem Kopf, keine Null-Zeilen, keine Null-Toepfe.
+                            // F-M1216 (29.12.2026): Prosa-Zeilen, die in der Tabelle schon stehen, entfallen.
+                            var fireNext = d && d.FireNext;
+                            var hasFireNext = fireNext && fireNext.length > 0;
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
-                                var fa = d && d.FireArrival;
-                                var fireNext = d && d.FireNext;
-                                var hasFireNext = fireNext && fireNext.length > 0;
-
                                 var tableHtml = '';
                                 if (hasFireNext) {
                                     var kindText = function (k) {
@@ -1675,29 +1654,13 @@
                                     tableHtml = '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
 
-                                var arrivalHtml = '';
-                                if (!hasFireNext && fa) {
-                                    var dlWhen = fa.Download ? subdlFmtDayTime(fa.Download) : '';
-                                    var upWhen = fa.Upload ? subdlFmtDayTime(fa.Upload) : '';
-                                    arrivalHtml = '<p>Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none') + '.</p>';
-                                }
-
-                                var html = tableHtml + arrivalHtml;
-                                if (html) {
-                                    fireLine.innerHTML = html;
+                                if (tableHtml) {
+                                    fireLine.innerHTML = tableHtml;
                                     fireLine.style.display = '';
                                 } else {
                                     fireLine.innerHTML = '';
                                     fireLine.style.display = 'none';
                                 }
-                            }
-                            var ppLine = document.querySelector('#PostprocessDueLine');
-                            if (ppLine) {
-                                // F-M445: the armed postprocessing order, in the same words as the rest of
-                                // the page. No order means no line — it vanishes the moment the run starts.
-                                var ppWhen = d && d.PostprocessDue ? subdlFmtDateTime(d.PostprocessDue) : '';
-                                ppLine.textContent = ppWhen ? 'Postprocessing due ' + ppWhen + '.' : '';
-                                ppLine.style.display = ppWhen ? '' : 'none';
                             }
                             list.innerHTML = '';
 workers.forEach(function (w) {
