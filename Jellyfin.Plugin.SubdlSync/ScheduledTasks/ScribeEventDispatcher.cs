@@ -68,6 +68,11 @@ public sealed class ScribeEventDispatcher : IDisposable
     private Timer? _debounceTimer;
     private bool _timerArmed;
 
+    // F-M1216-Nachtrag: the moment the on-arrival debounce will fire. Set when the timer is armed,
+    // cleared when it fires, is discarded or the dispatcher is disposed. A stale value must never
+    // be reported as pending.
+    private DateTime? _arrivalDueUtc;
+
     // F-M448 (operator order 05.11.2026): a seed that meets a running library scan waits instead of
     // scanning. One-shot timer — a second trigger simply moves the retry further out.
     private readonly object _lock = new();
@@ -135,6 +140,12 @@ public sealed class ScribeEventDispatcher : IDisposable
     // F-M897: the scope of the next fetch — set only by the recovery fire and consumed after the run.
     // Empty/null means "all engines" and is the normal case.
     private System.Collections.Generic.IReadOnlyCollection<string>? _sourceScope;
+
+    // F-M1213: true while the current cycle is a regular run that must reset the recovery-fire
+    // counters. Decided in TriggerCycle from the reason and the F-M897 source scope; cleared in
+    // RunCycleAsync's finally so the flag lives only for this cycle.
+    private volatile bool _runResetsCounters;
+
     /// <summary>
     /// F-M889: true while an arrival cycle is running. The coordinator then leaves an already
     /// placed recovery fire unchanged (a pending recovery stays untouched by the
@@ -356,6 +367,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             _eventDirection = upArr && downArr ? CycleDirection.Both : upArr ? CycleDirection.UploadOnly : CycleDirection.DownloadOnly;
             _timerArmed = true;
+            _arrivalDueUtc = DateTime.UtcNow + DebounceWindow;
         }
 
         // F-M111: remember the CHANGED ITEMS (not libraries — Fix 13.09.2026:
@@ -380,6 +392,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         lock (_lock)
         {
             _timerArmed = false;
+            _arrivalDueUtc = null;
             if (_cycleActive)
             {
                 // F-M233: a cycle is running, so this window cannot start its own.
@@ -476,6 +489,23 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             Fm152cFollowUpIfPending();
         }
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag: exposes the pending on-arrival fire, if any. Only armed timers with a future
+    /// due time count; the direction is taken from the direction latched when the debounce was armed.
+    /// </summary>
+    /// <returns>Download flag, upload flag and the due time (UTC).</returns>
+    public (bool Download, bool Upload, DateTime? Due) GetArrivalFire()
+    {
+        if (!_timerArmed || _arrivalDueUtc == null || _arrivalDueUtc.Value <= DateTime.UtcNow)
+        {
+            return (false, false, null);
+        }
+
+        bool download = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.DownloadOnly;
+        bool upload = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.UploadOnly;
+        return (download, upload, _arrivalDueUtc);
     }
 
     /// <summary>(19.09.2026): if during-cycle arrivals were collected but
@@ -660,6 +690,12 @@ public sealed class ScribeEventDispatcher : IDisposable
             _pendingDirection = dir; // fresh cycle: latch starts at the trigger's direction
         }
 
+        // F-M1213: a regular run resets the recovery-fire counters. Regular = manual start, or a
+        // scheduled start without an F-M897 source scope (empty/null). A scheduled start that
+        // carries a scope is a recovery fire and must NOT reset; arrivals never reset.
+        _runResetsCounters = reason is "manual-download" or "manual-upload"
+            || (reason is "scheduled-download" or "scheduled-upload" && (onlySources?.Count ?? 0) == 0);
+
         _ = Task.Run(async () =>
         {
             try
@@ -757,6 +793,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         finally
         {
             ArrivalCycleActive = false; // F-M889
+            _runResetsCounters = false; // F-M1213: the reset flag lives only for this cycle
             if (IsArrivalTrigger(trigger))
             {
                 RecordArrivalDirectionFinish(dir);
@@ -1179,6 +1216,8 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
+        ResetFireCountsForDirection(upload);
+
         var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
         var name = upload ? "Upload" : "Download";
         var gespeichert = plugin.WorkerRuns.Get(key);
@@ -1396,6 +1435,22 @@ public sealed class ScribeEventDispatcher : IDisposable
         return parts.Count == 0 ? "nothing to do" : string.Join(", ", parts);
     }
 
+    // F-M1213: a regular run resets the recovery-fire counters for the direction that runs.
+    // Arrivals and recovery-fire runs leave them untouched.
+    private void ResetFireCountsForDirection(bool upload)
+    {
+        if (!_runResetsCounters)
+        {
+            return;
+        }
+
+        var coord = ScribeSchedulerCoordinator.Instance;
+        if (coord != null)
+        {
+            coord.ResetFireCounts(upload);
+        }
+    }
+
     /// <summary>
     /// Runs one direction against its queue. Orchestrates setup, execution,
     /// result bookkeeping and cleanup.
@@ -1426,6 +1481,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
         try
         {
+            ResetFireCountsForDirection(upload);
             var (queue, filter, retriesAtStart) = PrepareDirectionRun(upload, scopeIds);
             if (filter.Count == 0)
             {
@@ -2927,6 +2983,8 @@ public sealed class ScribeEventDispatcher : IDisposable
         // would drop out of the queue without a word.
         ScribeScanStop.Signal();
         _debounceTimer?.Dispose();
+        _timerArmed = false;
+        _arrivalDueUtc = null;
         _cts.Cancel();
         _cts.Dispose();
         if (Instance == this)

@@ -2806,7 +2806,7 @@ internal static class Program
             "F-M822: ohne gestellten Termin gilt der neue");
 
         string koordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
-        Check(koordinator.Contains("DateTime gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
+        Check(koordinator.Contains("gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
               && koordinator.Contains("the later requirement wins (F-M822)", StringComparison.Ordinal),
             "F-M822: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
         Check(!koordinator.Contains("skipping duplicate (F-M65)", StringComparison.Ordinal),
@@ -3682,7 +3682,7 @@ internal static class Program
         //
         // (1) Abstimmung ohne Jitter: die gemeldete Frist geht nackt in den Vergleich, der Gewinner ist
         // das Maximum — danach erst kommt der Wurf.
-        Check(coordinator.Contains("var tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;", StringComparison.Ordinal)
+        Check(coordinator.Contains("tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;", StringComparison.Ordinal)
               && coordinator.Contains("tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc", StringComparison.Ordinal)
               && coordinator.Contains("fireAt = tagesBasis.AddMinutes(StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes));", StringComparison.Ordinal)
               && !coordinator.Contains("GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)", StringComparison.Ordinal),
@@ -3813,31 +3813,45 @@ internal static class Program
             treffer892.Count > 1 ? treffer892[0].Name + " / " + treffer892[1].Name : "?");
 
         var namensvetter = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity", 2026);
-        Check(namensvetter.Id is null && namensvetter.Reason is not null
-              && namensvetter.Reason.Contains("2009", StringComparison.Ordinal),
-            "F-M892: ein Namensvetter, der unser Jahr NICHT fuehrt, wird abgelehnt — mit Grund",
-            namensvetter.Reason ?? "kein Grund");
+        Check(namensvetter.Id is null && namensvetter.Reason is null,
+            "F-M892/F-M1214: ein Namensvetter, der nicht in unserem Anfangsjahr startet, fuehrt zur Neuanlage",
+            "id=" + (namensvetter.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
+            + " reason=" + (namensvetter.Reason ?? "kein Grund"));
 
-        var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
+        var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2005);
         Check(eigenesJahr.Id == 4272 && eigenesJahr.Reason is null,
-            "F-M892: fuehrt der Treffer unser Jahr (2005-2026), bleibt er die Antwort",
+            "F-M892/F-M1214: startet der Treffer in unserem Jahr (2005), bleibt er die Antwort",
             (eigenesJahr.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " / " + (eigenesJahr.Reason ?? "kein Grund"));
 
+        var spanneOhneTreffer = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
+        Check(spanneOhneTreffer.Id is null && spanneOhneTreffer.Reason is null,
+            "F-M892/F-M1214: eine Spanne, die unser Jahr enthaelt, aber nicht damit startet, ist kein Treffer");
+
         var schweigen = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Etwas anderes", 2026);
         Check(schweigen.Id is null && schweigen.Reason is null,
-            "F-M892: nennt die Suche den Namen gar nicht, wird nichts behauptet — die Serienliste entscheidet");
+            "F-M892/F-M1214: nennt die Suche den Namen gar nicht, wird nichts behauptet");
 
         string engine892 = File.ReadAllText(Path.Combine(plugin, "Sources", "Tvst", "TvstEngine.cs"));
         string lookup892 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "TvstShowLookup.cs"));
         Check(engine892.Contains("ResolveShowForYear", StringComparison.Ordinal)
-              && engine892.Contains("refusing the show for", StringComparison.Ordinal)
+              && engine892.Contains("no hit starts in our year", StringComparison.Ordinal)
               && engine892.Contains("ResolveShowAsync(request.Target.Title, request.Target.Year, ct)", StringComparison.Ordinal),
-            "F-M892: der Versand fragt das Jahr mit und lehnt einen fremden Namensvetter ab");
+            "F-M892/F-M1214: der Versand fragt das Jahr mit und laesst einen fremden Namensvetter zur Anlage laufen");
 
         Check(lookup892.Contains("ResolveShowForYear", StringComparison.Ordinal)
-              && lookup892.Contains("which runs", StringComparison.Ordinal),
-            "F-M892: auch ein angelegter Titel wird nachgesehen — landet er auf einem fremden Objekt, kein Versand");
+              && lookup892.Contains("starts in", StringComparison.Ordinal),
+            "F-M892/F-M1214: auch ein angelegter Titel wird nachgesehen — startet er nicht in unserem Jahr, kein Versand");
+
+        Check(lookup892.Contains("no first-air year to prove the page entry", StringComparison.Ordinal)
+              && lookup892.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
+            "F-M1214-Nachtrag 2: TvstShowLookup refuses creation when the first-air year is unknown");
+
+        string msubLookup1214 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "MsubMovieLookup.cs"));
+        Check(msubLookup1214.Contains("year is not > 0", StringComparison.Ordinal)
+              && msubLookup1214.Contains("the record names no year", StringComparison.Ordinal)
+              && msubLookup1214.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
+            "F-M1214-Nachtrag 2: MsubMovieLookup refuses creation when the year is unknown");
 
         // -----------------------------------------------------------------------------------------
         // ── F-M894 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag

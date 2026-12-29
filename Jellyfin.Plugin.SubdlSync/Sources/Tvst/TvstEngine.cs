@@ -606,16 +606,16 @@ public sealed class TvstEngine : ISourceEngine
         var liste = await _client.ShowsAsync(ct).ConfigureAwait(false);
         var genau = TvSubtitlesClient.ResolveShow(liste, name);
 
-        // F-M892: the series list carries NO year — "Trinity" from 2009 and "Trinity" from 2026 look
+        // F-M892/F-M1214: the series list carries NO year — "Trinity" from 2009 and "Trinity" from 2026 look
         // the same there. Only the site search adds the period; only it can say whether the
-        // namesake carries our year at all. If it does not, there is NO upload: that
+        // namesake starts in our year. If it does not, there is NO upload: that
         // would be a foreign series (measured 03.12.2026: "Trinity Blood" was given the year 2026 this way).
         // F-M1151 (Betreiber 23.12.2026: "Ok"): the years table answers the common case without any
         // search. Measured: one fetch of tvshows.html (12,1 s, 2.825 series with years) instead of a
         // 5–10 s search per series. Only the CLEAR case is taken here — the series stands in the list
-        // and its first air year IS our year. Everything else (a namesake, a year inside a range, a
-        // series the table does not carry) keeps the old way below, because that is where the refusal
-        // rule of F-M892 lives.
+        // and its first air year IS our year. Everything else (a namesake, a different first year, a
+        // series the table does not carry) keeps the old way below, because that is where the
+        // first-year rule of F-M892/F-M1214 lives.
         if (jahr is int unserJahr && genau is int ausListe)
         {
             try
@@ -639,18 +639,15 @@ public sealed class TvstEngine : ISourceEngine
         if (jahr is int unser)
         {
             var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
-            var (nummer, grund) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, unser);
-            if (grund is not null)
-            {
-                _context.Logger?.LogWarning(
-                    "tvst: refusing the show for \"{Name}\": {Reason} (F-M892)", name, grund);
-                return null;
-            }
-
+            var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, unser);
             if (nummer is not null)
             {
                 return nummer;
             }
+
+            // F-M892/F-M1214: no hit starts in our year — do not fall back to the name-only list,
+            // because that would lead to a foreign series. The caller must create.
+            return null;
         }
 
         if (genau is not null)

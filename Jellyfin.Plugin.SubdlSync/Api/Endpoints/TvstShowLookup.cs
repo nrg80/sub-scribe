@@ -78,22 +78,25 @@ public sealed class TvstShowLookup
         var exact = TvSubtitlesClient.ResolveShow(shows, name);
         if (exact is > 0)
         {
-            // F-M892: the name alone is not enough — the series list carries no year. Only the
-            // period of the site search says whether the namesake is our series. If it does not carry our
-            // year, NOTHING is uploaded (measured 03.12.2026: "Trinity" 2026 landed in
-            // "Trinity Blood" 2005-2026, because only the name was compared there).
+            // F-M892/F-M1214: the name alone is not enough — the series list carries no year. Only the
+            // period of the site search says whether the namesake is our series. If it does not start in our
+            // year, it is a different series and a new creation is tried (the site may attach it to a namesake,
+            // which is caught after creation). If the search is silent, nothing is claimed here.
             if (firstAirYear is int namensvetterJahr)
             {
                 var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
-                var (nummer, grund) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, namensvetterJahr);
-                if (grund is not null)
+                var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, namensvetterJahr);
+                if (nummer is int id)
                 {
-                    _logger?.LogWarning("tvst: refusing \"{Name}\": {Reason} (F-M892)", name, grund);
-                    return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: grund);
+                    return new SourceTitleAnswer(SourceTitleState.Ready, Id(id));
                 }
-            }
 
-            return new SourceTitleAnswer(SourceTitleState.Ready, Id(exact));
+                // No hit starts in our year: the namesake is a different series. Continue to creation (c).
+            }
+            else
+            {
+                return new SourceTitleAnswer(SourceTitleState.Ready, Id(exact));
+            }
         }
 
         // (c) Create — never in a dry run.
@@ -111,10 +114,12 @@ public sealed class TvstShowLookup
                 SourceTitleState.Unclear, Reason: "creating this show was already tried in this run");
         }
 
+        // F-M1214-Nachtrag 2: without a known first-air year the year check has no basis and no
+        // creation is allowed. A pure name hit was already taken above.
         if (firstAirYear is not int jahr || jahr < 1900 || jahr > 2100)
         {
             return new SourceTitleAnswer(
-                SourceTitleState.NotAskable, Reason: "the page asks for a first-air year and there is none");
+                SourceTitleState.NotAskable, Reason: "no first-air year to prove the page entry");
         }
 
         var staffeln = Math.Clamp(seasons ?? 1, 1, TvSubtitlesClient.MaxSeason);
@@ -149,22 +154,21 @@ public sealed class TvstShowLookup
 
         if (gefunden is > 0)
         {
-            // F-M892: what the site has created is LOOKED UP instead of believed — its form
+            // F-M892/F-M1214: what the site has created is LOOKED UP instead of believed — its form
             // also attaches a title to an existing object with a similar name. If the
-            // object does not carry our year, it is a foreign series: no submission.
+            // object does not start in our year, it is a foreign series: no submission.
             if (firstAirYear is int angelegtJahr)
             {
                 var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
                 var eintrag = mitJahr.FirstOrDefault(e => e.Id == gefunden.Value);
-                if (eintrag.Id > 0 && eintrag.FromYear is int von && eintrag.ToYear is int bis
-                    && (angelegtJahr < von || angelegtJahr > bis))
+                if (eintrag.Id > 0 && eintrag.FromYear is int von && angelegtJahr != von)
                 {
                     _logger?.LogWarning(
-                        "tvst: \"{Name}\" landed on id {Id}, which runs {Von}-{Bis}, not {Jahr} (F-M892)",
-                        name, eintrag.Id, von, bis, angelegtJahr);
+                        "tvst: \"{Name}\" landed on id {Id}, which starts in {Von}, not {Jahr} (F-M892, F-M1214)",
+                        name, eintrag.Id, von, angelegtJahr);
                     return new SourceTitleAnswer(
                         SourceTitleState.NotAskable,
-                        Reason: $"the page put \"{name}\" on id {eintrag.Id}, which runs {von}-{bis}, not {angelegtJahr}");
+                        Reason: $"the page put \"{name}\" on id {eintrag.Id}, which starts in {von}, not {angelegtJahr}");
                 }
             }
 

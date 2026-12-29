@@ -273,14 +273,11 @@
                         <h3>Workers</h3>
                         <div class="fieldDescription" id="WorkersLine" style="margin-bottom:0.25em;">&mdash;</div>
                         <div id="WorkerRunList"></div>
-                        <!-- F-M445 (operator order 02.11.2026 "eine logzeile unter die worker schreiben wann ein
-                             postprocessing ansteht. Zeile entfällt wenn gestartet"): one line, filled from
-                             PostprocessDue; empty and invisible while no order is armed. -->
-                        <div class="fieldDescription" id="PostprocessDueLine" style="margin-top:0.25em; display:none;"></div>
-                        <!-- F-M623 (Operator-Anweisung 19.11.2026 "Nur das cycle deferral"): der Zyklus
-                             selbst hat keine Worker-Zeile — sein aufgeschobener Anker bekommt deshalb
-                             seine eigene Zeile. Leer und unsichtbar, solange nichts aufgeschoben ist. -->
-                        <div class="fieldDescription" id="CycleDueLine" style="margin-top:0.25em; display:none;"></div>
+                        <!-- F-M1213: "x of y" of the recovery fires since the last regular run.
+                             F-M1216 (Betreiberanweisung 29.12.2026): die Tabelle "Next activities" ersetzt
+                             die frueheren Prosa-Zeilen; alles, was in der Tabelle schon steht, wird hier
+                             nicht wiederholt. -->
+                        <div id="RecoveryFiresLine" style="display:none;"></div>
                         <!-- F-M885 (Betreiberanweisung 02.12.2026, wörtlich: „Recovery fire steht jetzt 2x da.
                              Bitte das recovery fire thu ... Entfernen und nur einmal melden"): die eigene
                              Zeile ist wieder weg. Der Termin steht schon in der Worker-Zeile des
@@ -599,12 +596,16 @@
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
                         </div>
 
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
-                                <input id="UploadRecoveryFireEnabled" name="UploadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
-                                <span>Recovery fire — upload</span>
-                            </label>
-                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="UploadMaxDailyFires">Maximum daily recovery fires</label>
+                            <input id="UploadMaxDailyFires" name="UploadMaxDailyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many daily fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="UploadMaxHourlyFires">Maximum hourly recovery fires</label>
+                            <input id="UploadMaxHourlyFires" name="UploadMaxHourlyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many hourly fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
                         </div>
                     <h3>Quality gates (before upload)</h3>
                         <div class="fieldDescription">Quality gates for uploads. All on by default.</div>
@@ -667,12 +668,16 @@
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
                         </div>
 
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
-                                <input id="DownloadRecoveryFireEnabled" name="DownloadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
-                                <span>Recovery fire — download</span>
-                            </label>
-                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadMaxDailyFires">Maximum daily recovery fires</label>
+                            <input id="DownloadMaxDailyFires" name="DownloadMaxDailyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many daily fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadMaxHourlyFires">Maximum hourly recovery fires</label>
+                            <input id="DownloadMaxHourlyFires" name="DownloadMaxHourlyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many hourly fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
                         </div>
 
                         <div class="checkboxContainer checkboxContainer-withDescription">
@@ -924,6 +929,17 @@
             min-width: 6ch;
         }
         #StatsTable .subdl-stat-total { font-weight: 600; }
+        /* F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
+           sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
+           F-M1216-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
+           Dir und Next bleiben nowrap, Kind darf umbrechen und nimmt die Restbreite, damit
+           "database refresh (respaced)" bei 360--390 px nicht aus dem Rahmen laeuft. */
+        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; table-layout: auto; }
+        #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
+        #RecoveryFiresLine thead th { border-bottom-width: 2px; }
+        #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; white-space: nowrap; }
+        #RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%; white-space: normal; overflow-wrap: break-word; }
+        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; white-space: nowrap; }
 
         #WorkerRunList {
             display: grid;
@@ -1163,6 +1179,15 @@
                 return subdlFmtDateTime(d);
             };
 
+            // F-M1216-Deferral-Zeile: ein Zeitstempel als UTC-Minuten seit Epoche, damit zwei
+            // Stempel auf die Minute genau verglichen werden koennen (z. B. Deferral-Due vs. FireNext.At).
+            var subdlToMinuteUtc = function (iso) {
+                var s = subdlAsUtc(iso);
+                var d = (s instanceof Date) ? s : new Date(s);
+                if (isNaN(d.getTime())) { return null; }
+                return Math.floor(d.getTime() / 60000);
+            };
+
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
             function subdlShowTab(tab) {
                 var sections = document.querySelectorAll('.subdl-tab');
@@ -1363,6 +1388,9 @@
                     console.log('[Sub Scribe] config loaded');
                     // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
                     SubdlSyncConfig.config = config;
+                    // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
+                    // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
+                    var subdlLastFireNext = [];
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
@@ -1450,9 +1478,11 @@
                         document.querySelector('#DownloadLanguagesDisplay').value = (config.DownloadLanguages || '');
                         document.querySelector('#DownloadOnlyMissing').checked = config.DownloadOnlyMissing;
                         document.querySelector('#DownloadHearingImpaired').checked = config.DownloadHearingImpaired;
-                        // F-M1160: default ON — an unset field in an older configuration must not switch fires off.
-                        document.querySelector('#DownloadRecoveryFireEnabled').checked = config.DownloadRecoveryFireEnabled !== false;
-                        document.querySelector('#UploadRecoveryFireEnabled').checked = config.UploadRecoveryFireEnabled !== false;
+                        // F-M1213: fire cap per direction and pot, 0..30, default 6. A cap of 0 means no fire of this pot.
+                        document.querySelector('#DownloadMaxDailyFires').value = (function () { var v = parseInt(config.DownloadMaxDailyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#DownloadMaxHourlyFires').value = (function () { var v = parseInt(config.DownloadMaxHourlyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#UploadMaxDailyFires').value = (function () { var v = parseInt(config.UploadMaxDailyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#UploadMaxHourlyFires').value = (function () { var v = parseInt(config.UploadMaxHourlyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
                         document.querySelector('#DownloadRuntimeToleranceSharePercent').value = config.DownloadRuntimeToleranceSharePercent;
                         document.querySelector('#AllocateMissingLanguageCodes').checked = config.AllocateMissingLanguageCodes;
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
@@ -1616,28 +1646,43 @@
                             if (line) {
                                 line.textContent = 'The last run of each worker.';
                             }
-                            // F-M623: der aufgeschobene Zyklus, in einer Zeile. Grund und Versuch stehen
-                            // dabei, weil "wartet" allein am 19.11.2026 nicht zu deuten war.
-                            var cyLine = document.querySelector('#CycleDueLine');
-                            if (cyLine) {
-                                var cyWhen = d && d.CycleDue ? subdlFmtDayTime(d.CycleDue) : '';
-                                if (cyWhen) {
-                                    var cyText = 'Next cycle ' + cyWhen;
-                                    if (d.CycleWhy) { cyText += ' — ' + d.CycleWhy; }
-                                    if (d.CycleAttemptLimit) { cyText += ' (attempt ' + d.CycleAttempt + '/' + d.CycleAttemptLimit + ')'; }
-                                    cyLine.textContent = cyText + '.';
-                                } else {
-                                    cyLine.textContent = '';
+                            // F-M1216: the worker line counts only pending recovery fires, not the fired counts.
+                            // F-M1216-Nachtrag 2: the line also shows the unified next-fire list, with empty
+                            // directions hidden and the refetch anchor at the back.
+                            // F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als Tabelle
+                            // mit sichtbarem Kopf, keine Null-Zeilen, keine Null-Toepfe.
+                            // F-M1216 (29.12.2026): Prosa-Zeilen, die in der Tabelle schon stehen, entfallen.
+                            var fireNext = d && d.FireNext;
+                            var hasFireNext = fireNext && fireNext.length > 0;
+                            // F-M1216-Deferral-Zeile: merken, damit subdlLoadQuotaLocal redundante
+                            // lokale Deferrals unterdruecken kann (Termin bereits in Next activities).
+                            subdlLastFireNext = fireNext || [];
+                            var fireLine = document.querySelector('#RecoveryFiresLine');
+                            if (fireLine) {
+                                var tableHtml = '';
+                                if (hasFireNext) {
+                                    var kindText = function (k) {
+                                        return k === 'day' ? 'daily recovery' : k === 'hour' ? 'hourly recovery'
+                                            : k === 'database' ? 'database refresh' : k === 'oshash' ? 'oshash refresh'
+                                            : k === 'postprocess' ? 'postprocessing' : k;
+                                    };
+                                    var dirText = function (d) {
+                                        return d === 'upload' ? 'up' : d === 'download' ? 'down' : d || '';
+                                    };
+                                    var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
+                                    var rowHtml = rows.map(function (x) {
+                                        return '<tr><td>' + dirText(x.Direction) + '</td><td>' + kindText(x.Kind) + (x.Respaced ? ' (respaced)' : '') + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
+                                    }).join('');
+                                    tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Dir</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
-                                cyLine.style.display = cyWhen ? '' : 'none';
-                            }
-                            var ppLine = document.querySelector('#PostprocessDueLine');
-                            if (ppLine) {
-                                // F-M445: the armed postprocessing order, in the same words as the rest of
-                                // the page. No order means no line — it vanishes the moment the run starts.
-                                var ppWhen = d && d.PostprocessDue ? subdlFmtDateTime(d.PostprocessDue) : '';
-                                ppLine.textContent = ppWhen ? 'Postprocessing due ' + ppWhen + '.' : '';
-                                ppLine.style.display = ppWhen ? '' : 'none';
+
+                                if (tableHtml) {
+                                    fireLine.innerHTML = tableHtml;
+                                    fireLine.style.display = '';
+                                } else {
+                                    fireLine.innerHTML = '';
+                                    fireLine.style.display = 'none';
+                                }
                             }
                             list.innerHTML = '';
 workers.forEach(function (w) {
@@ -2006,15 +2051,30 @@ workers.forEach(function (w) {
                         // here: a run-lock deferral is not a rate limit, and calling it one sends the
                         // reader after the wrong problem. The direction name is added, the rest is verbatim.
                         var deferred = (loc && loc.deferred) || [];
-                        var localLines = deferred.map(function (d) {
-                            // F-M359: day + time, so a fire on Tuesday does not read like this morning.
-                            var when = d.due ? subdlFmtDayTime(d.due) : '';
-                            var reason = d.reason || 'deferred';
-                            var when2 = d.due2 ? subdlFmtDayTime(d.due2) : '';
-                            // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit.
-                            return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '')
-                                + (when2 ? '; ' + (d.due2Kind || 'daily') + ' fire ' + when2 : '');
+                        // F-M1216-Deferral-Zeile: ein Deferral-Eintrag faellt weg, wenn sein Termin
+                        // (auf die Minute gerundet) bereits als Zeile in FireNext steht — unabhaengig
+                        // von der Richtung. Die Notizen (abgeschaltete Richtungen) bleiben.
+                        var fireMinutes = {};
+                        (subdlLastFireNext || []).forEach(function (x) {
+                            var m = subdlToMinuteUtc(x.At);
+                            if (m != null) { fireMinutes[m] = true; }
                         });
+                        var localLines = deferred
+                            .filter(function (d) {
+                                // F-M1216-Deferral-Zeile: unterdruecken, wenn der Termin auf die Minute
+                                // bereits in FireNext (Next activities) steht — egal welche Richtung.
+                                var dueMin = subdlToMinuteUtc(d.due);
+                                return dueMin == null || !fireMinutes[dueMin];
+                            })
+                            .map(function (d) {
+                                // F-M359: day + time, so a fire on Tuesday does not read like this morning.
+                                var when = d.due ? subdlFmtDayTime(d.due) : '';
+                                var reason = d.reason || 'deferred';
+                                var when2 = d.due2 ? subdlFmtDayTime(d.due2) : '';
+                                // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit.
+                                return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '')
+                                    + (when2 ? '; ' + (d.due2Kind || 'daily') + ' fire ' + when2 : '');
+                            });
                         // F-M352: die abgeschalteten Richtungen und die Nur-Hand-Arbeiter reiten auf
                         // DIESER Zeile — ein Statustext, keine zweite Zeile irgendwo auf der Seite.
                         var offNotes = (loc && loc.notes) || [];
@@ -2334,9 +2394,11 @@ workers.forEach(function (w) {
                         config.DownloadLanguages = document.querySelector('#DownloadLanguagesDisplay').value;
                         config.DownloadOnlyMissing = document.querySelector('#DownloadOnlyMissing').checked;
                         config.DownloadHearingImpaired = document.querySelector('#DownloadHearingImpaired').checked;
-                        // F-M1160: one switch per direction, both recovery windows.
-                        config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;
-                        config.UploadRecoveryFireEnabled = document.querySelector('#UploadRecoveryFireEnabled').checked;
+                        // F-M1213: fire cap per direction and pot, 0..30, default 6. A cap of 0 means no fire of this pot.
+                        config.DownloadMaxDailyFires = (function () { var v = parseInt(document.querySelector('#DownloadMaxDailyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.DownloadMaxHourlyFires = (function () { var v = parseInt(document.querySelector('#DownloadMaxHourlyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.UploadMaxDailyFires = (function () { var v = parseInt(document.querySelector('#UploadMaxDailyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.UploadMaxHourlyFires = (function () { var v = parseInt(document.querySelector('#UploadMaxHourlyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
                         config.DownloadRuntimeToleranceSharePercent = (function () { var v = parseInt(document.querySelector('#DownloadRuntimeToleranceSharePercent').value, 10); return isNaN(v) ? 12 : v; })();
                         config.AllocateMissingLanguageCodes = document.querySelector('#AllocateMissingLanguageCodes').checked;
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;

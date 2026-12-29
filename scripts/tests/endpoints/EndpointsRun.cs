@@ -776,6 +776,17 @@ internal static class Program
             downloadSource.Contains("bool erfolg = !_config.QaDownloadAutoSync || alignedForNaming;", StringComparison.Ordinal)
             && downloadSource.Contains("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal));
 
+        // F-M452-Nachtrag (29.12.2026): ein behaltenes Original ist kein Erfolg, es bleibt nur als
+        // verbrannter Kandidat vorgemerkt. RecordSuccess laeuft nur nach einem echten Erfolg
+        // (alignedForNaming / hiAligned); der "original"-Marker steht davon unabhaengig.
+        Check("F-M452-Nachtrag: main-track RecordSuccess only runs after a proven save",
+            downloadSource.Contains("if (alignedForNaming) // F-M452-Nachtrag: main RecordSuccess only after real success", StringComparison.Ordinal)
+            && downloadSource.Contains("_qaFails.RecordSuccess(item.Id.ToString(), lang);", StringComparison.Ordinal));
+        Check("F-M452-Nachtrag: HI-track RecordSuccess mirrors the main rule and the original marker stands on its own",
+            downloadSource.Contains("if (hiAligned) // F-M452-Nachtrag: HI RecordSuccess only after real success", StringComparison.Ordinal)
+            && downloadSource.Contains("kind: \"original\"", StringComparison.Ordinal)
+            && CountOccurrences(downloadSource, "kind: \"original\"") == 2);
+
         // ---- 14. Quellenabhaengige Vorpruefungen und Herkunft an jeder Ablage (F-M492/F-M493) -----
         var cfgSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
         var dispatcherSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
@@ -3972,7 +3983,7 @@ internal static class Program
                 tvstReg.EnsureFile("aaaa000000000001", patch: m => m.TvstShowId = "512");
                 Check("eine gespeicherte TvstShowId verhindert Suche UND Anlage (F-M501)",
                     uploadSource.Contains("Registry.GetMedia(mediaHash!)?.TvstShowId", StringComparison.Ordinal)
-                    && uploadSource.Contains("Registry.TvstShowIdAtPath(first.Item?.Path)", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
                     && uploadSource.Contains("MediaId = bekannteSerienId,", StringComparison.Ordinal)
                     && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"))
                         .Contains("SourceTitleState.Ready, showId.Value.ToString(CultureInfo.InvariantCulture)", StringComparison.Ordinal),
@@ -3991,6 +4002,48 @@ internal static class Program
                     vorhanden.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Ready && vorhanden.TitleId == "512"
                     && handlerVorhanden.Posts == 0 && handlerVorhanden.Gets == 2,
                     "state=" + vorhanden.State + " posts=" + handlerVorhanden.Posts + " gets=" + handlerVorhanden.Gets);
+
+                // (b2) F-M1214: der Name passt, aber das Anfangsjahr nicht — dann wird angelegt. Hängt die Seite
+                // die Anlage an einen Namensvetter mit anderem Anfangsjahr, bleibt die Ablehnung erhalten.
+                var handlerFremd = new TvstSiteHandler(512, "The Sample");
+                var seiteFremd = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerFremd)));
+                var fremd = await seiteFremd
+                    .FindOrCreateAsync("The Sample", 2026, 9, "aaaa000000000002b", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ein Namensvetter mit fremdem Anfangsjahr wird angelegt, aber nicht als Treffer uebernommen (F-M1214)",
+                    fremd.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && fremd.TitleId is null
+                    && handlerFremd.Posts == 1,
+                    "state=" + fremd.State + " posts=" + handlerFremd.Posts + " gets=" + handlerFremd.Gets);
+
+                // (b3) F-M1214-Nachtrag 2: ohne bekanntes Anfangsjahr wird NICHTS angelegt.
+                var handlerOhneJahr = new TvstSiteHandler(512, "The Sample");
+                var seiteOhneJahr = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerOhneJahr)));
+                var ohneJahr0 = await seiteOhneJahr
+                    .FindOrCreateAsync("The Sample Ohne Jahr", 0, 9, "aaaa000000000002c", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                var ohneJahrNull = await seiteOhneJahr
+                    .FindOrCreateAsync("The Sample Ohne Jahr", null, 9, "aaaa000000000002d", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ohne bekanntes Anfangsjahr wird keine Serie angelegt (F-M1214-Nachtrag 2)",
+                    ohneJahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && ohneJahr0.TitleId is null
+                    && ohneJahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+                    && ohneJahrNull.TitleId is null
+                    && handlerOhneJahr.Posts == 0,
+                    "state0=" + ohneJahr0.State + " stateNull=" + ohneJahrNull.State + " posts=" + handlerOhneJahr.Posts);
+
+                // (b4) F-M1214-Nachtrag 2: ein exakter Namensfund ohne Jahr bleibt ein Treffer.
+                var handlerExactOhneJahr = new TvstSiteHandler(512, "The Sample");
+                var seiteExactOhneJahr = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerExactOhneJahr)));
+                var exactOhneJahr = await seiteExactOhneJahr
+                    .FindOrCreateAsync("The Sample", null, 9, "aaaa000000000002e", dryRun: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+                Check("ein exakter Namensfund in der Liste bleibt ohne Jahr ein Treffer (F-M1214-Nachtrag 2)",
+                    exactOhneJahr.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Ready
+                    && exactOhneJahr.TitleId == "512"
+                    && handlerExactOhneJahr.Posts == 0,
+                    "state=" + exactOhneJahr.State + " id=" + exactOhneJahr.TitleId);
 
                 // (c) Kein Treffer: genau EINE Anlage, danach wird erneut gesucht.
                 var neu = new TmdbSeriesInfo("Beispielserie Test", "Beispielserie Test", 2026, 3);
@@ -4324,11 +4377,26 @@ internal static class Program
                     // F-M734: auch der Behaelter-Weg fragt den Nachschlageweg nicht mehr — die Nummer
                     // steht im Auftrag, die Titel-Frage faehrt im Versand (SeasonPackCoordinator).
                     && !uploadSource.Contains("ResolveForMediaAsync(", StringComparison.Ordinal)
-                    && uploadSource.Contains("Registry.TvstShowIdAtPath(first.Item?.Path)", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
                     // der alte Weg (Serienname aus dem Dateinamen) steht im tvst-Zweig nicht mehr
                     && !uploadSource.Contains(
                         "var parsed = Pipeline.MediaNameParser.Parse(Path.GetFileNameWithoutExtension(releaseName))",
                         StringComparison.Ordinal));
+
+                // F-M1214: Serien tragen ihr Jahr in den SubDL-Suchweg.
+                Check("Serien tragen ihr Jahr in den SubDL-Suchweg (F-M1214/T772)",
+                    downloadSource.Contains("int? suchJahr = MediaNameParser.Parse(mediaPath).Year", StringComparison.Ordinal)
+                    && downloadSource.Contains("(item as Episode)?.Series?.ProductionYear", StringComparison.Ordinal)
+                    && downloadSource.Contains("SearchRequestFor(", StringComparison.Ordinal));
+
+                // F-M1214: eine falsch gemerkte tvst-Seriennummer wird geloescht, bevor sie fuehrt.
+                Check("gespeicherte tvst-Seriennummer wird gegen die Jahresliste geprueft und bei Nicht-Passung geloescht (F-M1214/T773)",
+                    uploadSource.Contains("VerifiedTvstShowIdAsync(", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.ClearTvstShowId(mediaHash, mediaPath)", StringComparison.Ordinal)
+                    && uploadSource.Contains("_tvstClient.ShowYearsAsync(ct)", StringComparison.Ordinal),
+                    "verified=" + uploadSource.Contains("VerifiedTvstShowIdAsync(", StringComparison.Ordinal)
+                    + " clear=" + uploadSource.Contains("Registry.ClearTvstShowId(mediaHash, mediaPath)", StringComparison.Ordinal)
+                    + " years=" + uploadSource.Contains("_tvstClient.ShowYearsAsync(ct)", StringComparison.Ordinal));
 
             // (h) Die Migration selbst: eine Datei aus Schema 12 (media ohne TvstShowId) wird beim
             // Oeffnen um die Spalte erweitert, der Bestand bleibt lesbar.
@@ -5682,13 +5750,93 @@ internal static class Program
             && coordDatei.Contains("GetPendingFires deliberately", StringComparison.Ordinal)
             && !coordDatei.Contains("result[\"PipelineCycle\"]", StringComparison.Ordinal));
         Check(
-            "F-M623: the answer carries CycleDue, CycleWhy, attempt and limit, and the page prints one line",
+            "F-M623/F-M1216-Nachtrag 5/6: the answer still carries CycleDue/Why/Attempt/Limit, and the deferred cycle is reported as a FireNext refetch row with Respaced=true and the direction taken from the switches",
             statusDatei.Contains("CycleDue = cycleDue?.ToString(\"O\"", StringComparison.Ordinal)
             && statusDatei.Contains("CycleWhy = cycleWhy", StringComparison.Ordinal)
             && statusDatei.Contains("CycleAttemptLimit = cycleAttemptLimit", StringComparison.Ordinal)
-            && guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
-            && guiDatei.Contains("'Next cycle '", StringComparison.Ordinal)
-            && guiDatei.Contains("d.CycleAttemptLimit", StringComparison.Ordinal));
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("refetchDirection != null", StringComparison.Ordinal)
+            && !guiDatei.Contains("id=\"CycleDueLine\"", StringComparison.Ordinal)
+            && !guiDatei.Contains("'Next cycle '", StringComparison.Ordinal));
+        Check(
+            "F-M1216-Nachtrag 5/6: the cycle deferral sorts into FireNext like any other entry",
+            statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", true, cycleDeferral.DueUtc.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Sort((a, b) => a.At.CompareTo(b.At))", StringComparison.Ordinal));
+
+        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/...);
+        // Respaced=true markiert vom Lock verschobene Termine; die Seite haengt "(respaced)" an.
+        Check(
+            "F-M1216-Nachtrag 5: the coordinator exposes a per-pot reason (direction × day/hour)",
+            coordDatei.Contains("public string? GetPendingFireWhy(bool upload, bool isHour)", StringComparison.Ordinal)
+            && coordDatei.Contains("public string? GetPendingFireWhy(bool upload)", StringComparison.Ordinal),
+            "the per-pot reason probe is missing or the old overload was removed");
+        Check(
+            "F-M1216-Nachtrag 5: the coordinator exposes a raw reason token for maintenance slots",
+            coordDatei.Contains("public string? GetMaintenanceFireWhy(string slot)", StringComparison.Ordinal),
+            "GetMaintenanceFireWhy is missing");
+        Check(
+            "F-M1216-Nachtrag 5: a lock-busy deferral stamps the moved pot as respaced",
+            coordDatei.Contains("_recoveryFireDownloadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_recoveryFireUploadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_hourFireDownloadWhy = \"respaced\";", StringComparison.Ordinal)
+            && coordDatei.Contains("_hourFireUploadWhy = \"respaced\";", StringComparison.Ordinal),
+            "DeferFire does not tag the deferred pot as respaced");
+        Check(
+            "F-M1216-Nachtrag 5: the controller keeps day/hour kind and adds a Respaced flag",
+            statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: false)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: false, isHour: true)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: false)", StringComparison.Ordinal)
+            && statusDatei.Contains("GetPendingFireWhy(upload: true, isHour: true)", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"day\", dlDayRespaced, dlDay))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"download\", \"hour\", dlHourRespaced, dlHour))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"day\", ulDayRespaced, ulDay))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"hour\", ulHourRespaced, ulHour))", StringComparison.Ordinal),
+            "the controller does not keep day/hour kind and add Respaced");
+        Check(
+            "F-M1216-Nachtrag 5/6: maintenance slots keep their kind and add Respaced via GetMaintenanceFireWhy",
+            statusDatei.Contains("GetMaintenanceFireWhy(\"refresh\")", StringComparison.Ordinal)
+            && statusDatei.Contains("GetMaintenanceFireWhy(\"oshash\")", StringComparison.Ordinal)
+            && statusDatei.Contains("GetMaintenanceFireWhy(\"postprocess\")", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"database\", dbRespaced, dbFire.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"both\", \"oshash\", oshashRespaced, oshashFire.Value))", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value))", StringComparison.Ordinal),
+            "maintenance slots do not carry Respaced or postprocessing is not upload");
+        Check(
+            "F-M1216-Nachtrag 5: the FireNext DTO carries Respaced",
+            statusDatei.Contains("x.Respaced", StringComparison.Ordinal),
+            "Respaced is missing from the FireNext payload");
+
+        // F-M1216-Nachtrag 6 (operator instruction 29.12.2026): direction in the FireNext table must
+        // follow the direction switches, not be hard-wired to "both".
+        Check(
+            "F-M1216-Nachtrag 6: postprocessing is reported as upload direction",
+            statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value))", StringComparison.Ordinal),
+            "postprocessing still carries 'both'");
+        Check(
+            "F-M1216-Nachtrag 6: the regular refetch anchor takes its direction from the switches",
+            statusDatei.Contains("refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? \"both\"", StringComparison.Ordinal)
+            && statusDatei.Contains("cfg.AnyDownloadEnabled ? \"download\"", StringComparison.Ordinal)
+            && statusDatei.Contains("cfg.AnyUploadEnabled ? \"upload\"", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", false, refetchFire.Value))", StringComparison.Ordinal),
+            "refetch direction is not derived from the switches");
+        Check(
+            "F-M1216-Nachtrag 6: refetch is omitted when neither direction is enabled",
+            statusDatei.Contains("refetchDirection != null", StringComparison.Ordinal)
+            && statusDatei.Contains("if (refetchDirection != null && refetchFire.HasValue)", StringComparison.Ordinal)
+            && statusDatei.Contains("if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)", StringComparison.Ordinal),
+            "refetch row is not gated by direction switches");
+
+        // F-M1216-Nachtrag 6: arrival already latches the direction at arm time; verify the gate.
+        string dispDatei = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs")).ConfigureAwait(false);
+        Check(
+            "F-M1216-Nachtrag 6: arrival direction is latched from the active on-arrival switches at arm time",
+            dispDatei.Contains("bool upArr = config.AnyUploadEnabled && config.UploadOnArrival;", StringComparison.Ordinal)
+            && dispDatei.Contains("bool downArr = config.AnyDownloadEnabled && config.DownloadOnArrival;", StringComparison.Ordinal)
+            && dispDatei.Contains("_eventDirection = upArr && downArr ? CycleDirection.Both : upArr ? CycleDirection.UploadOnly : CycleDirection.DownloadOnly;", StringComparison.Ordinal)
+            && dispDatei.Contains("bool download = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.DownloadOnly;", StringComparison.Ordinal)
+            && dispDatei.Contains("bool upload = _eventDirection == CycleDirection.Both || _eventDirection == CycleDirection.UploadOnly;", StringComparison.Ordinal),
+            "arrival does not derive its direction flags from the armed switches");
 
         // -----------------------------------------------------------------------------------------
         // F-M738 (Befund 24.11.2026): "TMDb-Kennung weicht ab" wurde als "es wurde korrigiert"
@@ -8110,23 +8258,238 @@ internal static class Program
         Check("F-M1158: subdl sucht nach Kennung, nicht nach Namen",
             subdlQuelle1158.Contains("SearchesByName = false,", StringComparison.Ordinal),
             "subdl nimmt den Namen fuer die Suche — dann muss er im Schluessel bleiben");
-        // F-M1160 (Betreiber 25.12.2026: "einen toogle um beides das daily und hourly recovery fire
-        // abzuschalten. In download gui und upload gui"): ein Schalter je Richtung, beide Fenster.
-        var konfig1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
-        Check("F-M1160: beide Schalter gibt es und stehen auf an",
-            konfig1160.Contains("public bool DownloadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal)
-            && konfig1160.Contains("public bool UploadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal),
-            "die Schalter fehlen oder stehen auf aus");
-        var koord1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
-        Check("F-M1160: Tag- und Stundenzweig fragen den Schalter vor dem Stellen",
-            koord1160.Contains("private static bool RecoveryFiresEnabled(bool upload)", StringComparison.Ordinal)
-            && koord1160.Contains("Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal)
-            && koord1160.Contains("Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal),
-            "einer der beiden Zweige stellt weiter ohne Schalter");
-        Check("F-M1160: ein schon gestelltes Feuer wird bei aus verworfen",
-            koord1160.Contains("Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).", StringComparison.Ordinal)
-            && koord1160.Contains("_hourFireDownloadSources.Clear();", StringComparison.Ordinal),
-            "ein gestelltes Feuer ueberlebt das Ausschalten");
+        // F-M1213 Nachtrag 5 (Betreiber am 28.12.2026): die Recovery-Fire-Schalter (F-M1160) entfallen;
+        // ein Deckel von 0 bedeutet "kein Feuer dieses Topfes".
+        var konfig1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check("F-M1213-N5: die alten Schalter sind als Obsolete-Altfelder erhalten",
+            konfig1213n5.Contains("[Obsolete(\"Replaced by DownloadMaxDailyFires/DownloadMaxHourlyFires == 0 (F-M1213).\")]", StringComparison.Ordinal)
+            && konfig1213n5.Contains("[Obsolete(\"Replaced by UploadMaxDailyFires/UploadMaxHourlyFires == 0 (F-M1213).\")]", StringComparison.Ordinal),
+            "die Obsolete-Markierungen fehlen");
+        Check("F-M1213-N5: es gibt eine einmalige Migration vom alten Schalter zu 0-Deckeln",
+            konfig1213n5.Contains("public void MigrateRecoveryFireSwitches()", StringComparison.Ordinal)
+            && konfig1213n5.Contains("DownloadMaxDailyFires = 0;", StringComparison.Ordinal)
+            && konfig1213n5.Contains("UploadMaxDailyFires = 0;", StringComparison.Ordinal)
+            && konfig1213n5.Contains("Plugin.cs").Equals(false),
+            "die Migration fehlt oder setzt nicht beide Richtungen auf 0");
+        var plugin1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1213-N5: die Migration wird beim Start aufgerufen",
+            plugin1213n5.Contains("Configuration.MigrateRecoveryFireSwitches()", StringComparison.Ordinal),
+            "der Start ruft die Migration nicht");
+        var koord1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1213-N5: RecoveryFiresEnabled beantwortet sich aus den Deckeln",
+            koord1213n5.Contains("return DayFireCap(upload) > 0 || HourFireCap(upload) > 0;", StringComparison.Ordinal),
+            "RecoveryFiresEnabled liest nicht die Deckel");
+        Check("F-M1213-N5: der Tageszweig stellt bei DayFireCap 0 kein Feuer",
+            koord1213n5.Contains("if (DayFireCap(upload) <= 0)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).", StringComparison.Ordinal),
+            "der Tageszweig prueft den Deckel nicht");
+        Check("F-M1213-N5: der Stundenzweig stellt bei HourFireCap 0 kein Feuer",
+            koord1213n5.Contains("if (HourFireCap(upload) <= 0)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, hour) not armed: the cap is 0 (F-M1213).", StringComparison.Ordinal),
+            "der Stundenzweig prueft den Deckel nicht");
+        Check("F-M1213-N5: ein noch gestelltes Feuer wird verworfen, wenn beide Deckel 0 sind",
+            koord1213n5.Contains("Recovery fire ({Direction}) dropped: both caps are 0, the pending fire ({Scope}) is not served (F-M1213).", StringComparison.Ordinal),
+            "ein altes Feuer ueberlebt die Deckel-0-Einstellung");
+        var seite1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1213-N5: die Oberflaeche traegt die Recovery-Fire-Schalter nicht mehr",
+            !seite1213n5.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && !seite1213n5.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && !seite1213n5.Contains("config.DownloadRecoveryFireEnabled", StringComparison.Ordinal)
+            && !seite1213n5.Contains("config.UploadRecoveryFireEnabled", StringComparison.Ordinal),
+            "die Seite zeigt oder speichert noch einen der alten Schalter");
+
+        // F-M1213 (Betreiber 28.12.2026: "Pls build a maximum number of hourly and daily recovery
+        // fires ... Default for each is 6", nachgeschoben: "Counter shall reset on each on arrival,
+        // manual or refetch run of the direction. Range 0..30 each"): ein Deckel je Richtung und
+        // Topf, Zaehler in der Worker-Zeile, Ruecksetzung durch den regulaeren Lauf.
+        var konfig1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check("F-M1213: vier Deckel, je Richtung und Topf, Vorgabe 6",
+            konfig1213.Contains("public int DownloadMaxDailyFires { get; set; } = 6;", StringComparison.Ordinal)
+            && konfig1213.Contains("public int DownloadMaxHourlyFires { get; set; } = 6;", StringComparison.Ordinal)
+            && konfig1213.Contains("public int UploadMaxDailyFires { get; set; } = 6;", StringComparison.Ordinal)
+            && konfig1213.Contains("public int UploadMaxHourlyFires { get; set; } = 6;", StringComparison.Ordinal),
+            "einer der vier Deckel fehlt oder steht nicht auf 6");
+        Check("F-M1213: der Deckel begrenzt auf 0..30",
+            koord1213n5.Contains("Math.Clamp(upload ? c.UploadMaxDailyFires : c.DownloadMaxDailyFires, 0, MaxFireCap)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Math.Clamp(upload ? c.UploadMaxHourlyFires : c.DownloadMaxHourlyFires, 0, MaxFireCap)", StringComparison.Ordinal),
+            "die Grenzen 0..30 fehlen");
+        Check("F-M1213: ein faelliges Feuer am Deckel wird verworfen und benannt",
+            koord1213n5.Contains("Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
+            && koord1213n5.Contains("!FireWithinCap(tagGefeuert, DayFireCap(upload))", StringComparison.Ordinal)
+            && koord1213n5.Contains("!FireWithinCap(stundeGefeuert, HourFireCap(upload))", StringComparison.Ordinal),
+            "der Deckel-Zweig oder seine Zeile fehlt");
+        Check("F-M1213: gezaehlt wird beim Feuern, nicht beim Stellen",
+            koord1213n5.Contains("_dayFiresDownload++", StringComparison.Ordinal) && koord1213n5.Contains("_dayFiresUpload++", StringComparison.Ordinal)
+            && koord1213n5.Contains("_hourFiresDownload++", StringComparison.Ordinal) && koord1213n5.Contains("_hourFiresUpload++", StringComparison.Ordinal)
+            && koord1213n5.Contains("public (int Day, int Hour) FireCounts(bool upload)", StringComparison.Ordinal),
+            "die Zaehler stehen nicht an der Fehlerstelle");
+        Check("F-M1213: der Refetch-Anker im Koordinator setzt die Zaehler nicht mehr zurueck",
+            !koord1213n5.Contains("ResetFireCounts(upload:", StringComparison.Ordinal),
+            "der Refetch-Anker setzt noch zurueck");
+        var disp1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        var triggerCycleStart = disp1213.IndexOf("public bool TriggerCycle", StringComparison.Ordinal);
+        var triggerCycleEnd = disp1213.IndexOf("private async Task RunCycleAsync", StringComparison.Ordinal);
+        var triggerCycleBody = disp1213.Substring(triggerCycleStart, triggerCycleEnd - triggerCycleStart);
+        var runDirStart = disp1213.IndexOf("private async Task RunDirectionAsync", StringComparison.Ordinal);
+        var runDirEnd = disp1213.IndexOf("private bool TryAcquireRunLock", StringComparison.Ordinal);
+        var runDirBody = disp1213.Substring(runDirStart, runDirEnd - runDirStart);
+        var silentStart = disp1213.IndexOf("private void NoteSilentDirectionRun", StringComparison.Ordinal);
+        var silentEnd = disp1213.IndexOf("private async Task RunFollowUpRoundsAsync", StringComparison.Ordinal);
+        var silentBody = disp1213.Substring(silentStart, silentEnd - silentStart);
+        Check("F-M1213: der Reset sitzt in RunDirectionAsync und NoteSilentDirectionRun, geschuetzt durch _runResetsCounters, nicht in TriggerCycle",
+            runDirBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
+            && silentBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
+            && !triggerCycleBody.Contains("ResetFireCounts", StringComparison.Ordinal),
+            "der Reset sitzt nicht am richtigen Ort");
+        Check("F-M1213/T770: Ankunftslauf setzt die Zaehler nicht zurueck",
+            !triggerCycleBody.Contains("arrival-followup", StringComparison.Ordinal),
+            "TriggerCycle erkennt arrival-followup als regulaeren Lauf");
+        Check("F-M1213/T771: geplanter Feuerlauf setzt die Zaehler nicht zurueck",
+            triggerCycleBody.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal),
+            "TriggerCycle setzt auch bei nicht-leerem F-M897-Scope zurueck");
+        Check("F-M1213: die Zaehler reisen in recovery-fires.json",
+            koord1213n5.Contains("downloadDayCount", StringComparison.Ordinal)
+            && koord1213n5.Contains("schluessel.Contains(\"Count\"", StringComparison.Ordinal),
+            "die Zaehler werden nicht gespeichert oder nicht gelesen");
+        var status1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M1213: die Worker-Antwort traegt die Zaehler",
+            status1213.Contains("FireCounts = new", StringComparison.Ordinal)
+            && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
+            "die Worker-Antwort nennt die Zaehler nicht");
+        Check("F-M1213: die Seite zeigt vier Felder 0..30 und speichert sie",
+            seite1213n5.Contains("id=\"DownloadMaxDailyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"DownloadMaxHourlyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"UploadMaxDailyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"UploadMaxHourlyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("config.DownloadMaxDailyFires = (function ()", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal),
+            "ein Feld, das Speichern oder die Worker-Zeile fehlt");
+
+        // F-M1216 (Betreiber 29.12.2026: "Nur anstehende zaehlen" und "Alles loggen, debug level").
+        Check("F-M1216/T774: der Controller meldet je Richtung und Topf, was ansteht",
+            status1213.Contains("FirePending = new", StringComparison.Ordinal)
+            && status1213.Contains("TryDirectionFires(upload: false,", StringComparison.Ordinal)
+            && status1213.Contains("TryDirectionFires(upload: true,", StringComparison.Ordinal)
+            && status1213.Contains("pendingDownloadDay = pendingDownloadDayUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingDownloadHour = pendingDownloadHourUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingUploadDay = pendingUploadDayUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingUploadHour = pendingUploadHourUtc != default ? 1 : 0", StringComparison.Ordinal),
+            "FirePending oder die vier Topf-Umformungen fehlen");
+        Check("F-M1216/T774: die Berechnung landet auf Debug im Log",
+            status1213.Contains("_logger.LogDebug(", StringComparison.Ordinal)
+            && status1213.Contains("(F-M1216).", StringComparison.Ordinal),
+            "die Debug-Zeile fehlt");
+        Check("F-M1216/T774: die Seite zeigt nur anstehende Feuer",
+            seite1213n5.Contains("<h3>Next activities</h3>", StringComparison.Ordinal)
+            && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
+            && !seite1213n5.Contains("Recovery fires pending", StringComparison.Ordinal)
+            && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)
+            && !seite1213n5.Contains("' of ' + fc.DownloadDayMax", StringComparison.Ordinal),
+            "die Seite zeigt nicht die Next-activities-Ueberschrift oder enthaelt noch alte Zaehler-Prosa");
+        Check("F-M1216/T774: die Seite baut die Termine als echte Tabelle",
+            seite1213n5.Contains("<table>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Kind</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
+            "die Tabelle mit sichtbarem Kopf fehlt");
+        Check("F-M1216/T774: die alten Zaehler und Deckel bleiben im Endpunkt",
+            status1213.Contains("FireCounts = new", StringComparison.Ordinal)
+            && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
+            "FireCounts ist aus der Antwort verschwunden");
+        Check("F-M1216-Nachtrag/T774 (a): der Dispatcher merkt die Ankunfts-Faelligigkeit und loescht sie wieder",
+            disp1213.Contains("_arrivalDueUtc = DateTime.UtcNow + DebounceWindow", StringComparison.Ordinal)
+            && disp1213.Contains("_arrivalDueUtc = null", StringComparison.Ordinal),
+            "die Ankunfts-Faelligigkeit wird nicht gesetzt oder nicht geloescht");
+        Check("F-M1216-Nachtrag/T774 (b): GetArrivalFire prueft Armierung und Zukunft",
+            disp1213.Contains("public (bool Download, bool Upload, DateTime? Due) GetArrivalFire()", StringComparison.Ordinal)
+            && disp1213.Contains("if (!_timerArmed || _arrivalDueUtc == null || _arrivalDueUtc.Value <= DateTime.UtcNow)", StringComparison.Ordinal),
+            "GetArrivalFire prueft nicht beide Bedingungen");
+        Check("F-M1216-Nachtrag/T774 (c): die Worker-Antwort traegt das Ankunftsfeuer je Richtung",
+            status1213.Contains("FireArrival = new", StringComparison.Ordinal)
+            && status1213.Contains("GetArrivalFire()", StringComparison.Ordinal),
+            "FireArrival oder sein Auslesen fehlt");
+        Check("F-M1216-Nachtrag/T774 (d): die Seite zeigt das Ankunftsfeuer NICHT mehr als Prosa (steht als Tabelle)",
+            !seite1213n5.Contains("Arrival fire pending: ", StringComparison.Ordinal),
+            "die Ankunfts-Prosa ist noch da");
+
+        // F-M1216-Nachtrag 2 (Betreiber 29.12.2026: "Scheduled/refetch fire ... mit Datum ... Listen").
+        var koord1216n2 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1216-Nachtrag 2/T774 (a): GetNextRefetchFire existiert und liefert bei OnArrival/Manual null",
+            koord1216n2.Contains("public DateTime? GetNextRefetchFire()", StringComparison.Ordinal)
+            && koord1216n2.Contains("effective is UpdateInterval.OnArrival || effective == UpdateInterval.Manual", StringComparison.Ordinal)
+            && koord1216n2.Contains("return null;", StringComparison.Ordinal),
+            "GetNextRefetchFire ist nicht vorhanden oder prueft OnArrival/Manual nicht");
+        Check("F-M1216-Nachtrag 2/T774 (b): der Controller traegt FireNext und nutzt GetNextRefetchFire",
+            status1213.Contains("FireNext = ", StringComparison.Ordinal)
+            && status1213.Contains("GetNextRefetchFire()", StringComparison.Ordinal),
+            "FireNext oder der Aufruf von GetNextRefetchFire fehlen");
+        Check("F-M1216-Nachtrag 2/T774 (c): die Seite liest FireNext und baut daraus eine Tabelle",
+            seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
+            && seite1213n5.Contains("<table>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
+            "die Seite zeigt FireNext nicht als Tabelle");
+        Check("F-M1216-Nachtrag 2/T774 (d): die Tabelle wird nur bei Inhalt aufgebaut und sortiert nach Zeit",
+            seite1213n5.Contains("if (hasFireNext)", StringComparison.Ordinal)
+            && seite1213n5.Contains("fireNext.slice().sort", StringComparison.Ordinal)
+            && seite1213n5.Contains("a.At.localeCompare(b.At)", StringComparison.Ordinal),
+            "die Tabelle fehlt der Inhaltsschutz oder die Sortierung");
+
+        // F-M1216-Nachtrag 3 (Betreiber 29.12.2026: "die restlichen Jobs ... in die Tabelle einpflegen").
+        var koord1216n3 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1216-Nachtrag 3/T774 (a): GetNextDatabaseRefreshFire existiert und prueft PruneMode plus Deferral",
+            koord1216n3.Contains("public DateTime? GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Weekly", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Monthly", StringComparison.Ordinal)
+            && koord1216n3.Contains("Configuration.PruneMode.Yearly", StringComparison.Ordinal)
+            && koord1216n3.Contains("_pruneDeferredUntil", StringComparison.Ordinal),
+            "GetNextDatabaseRefreshFire ist nicht vorhanden oder prueft Modus/Deferral nicht");
+        Check("F-M1216-Nachtrag 3/T774 (b): GetNextOshashRefreshFire existiert und nutzt RandomOshashTime",
+            koord1216n3.Contains("public DateTime? GetNextOshashRefreshFire()", StringComparison.Ordinal)
+            && koord1216n3.Contains("RandomOshashTime", StringComparison.Ordinal)
+            && koord1216n3.Contains("_oshashDeferredUntil", StringComparison.Ordinal),
+            "GetNextOshashRefreshFire ist nicht vorhanden oder nutzt nicht den OSHash-Anker");
+        Check("F-M1216-Nachtrag 3/T774 (c): der Controller traegt database/oshash/postprocess und ruft beide Methoden",
+            status1213.Contains("GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
+            && status1213.Contains("GetNextOshashRefreshFire()", StringComparison.Ordinal)
+            && status1213.Contains("\"database\"", StringComparison.Ordinal)
+            && status1213.Contains("\"oshash\"", StringComparison.Ordinal)
+            && status1213.Contains("\"postprocess\"", StringComparison.Ordinal)
+            && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
+            "die drei neuen Eintraege oder ihre Bedingungen fehlen");
+        Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die Kinds auf ihre Texte",
+            seite1213n5.Contains("'database' ? 'database refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash' ? 'oshash refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postprocess' ? 'postprocessing'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'day' ? 'daily recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hour' ? 'hourly recovery'", StringComparison.Ordinal),
+            "kindText kennt ein Label nicht");
+
+        // F-M1216-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,
+        // wenn ihr Termin (auf die Minute gerundet) bereits als Zeile in FireNext steht — unabhaengig
+        // von der Richtung. Server-Antwort (local.deferred) bleibt unveraendert.
+        Check("F-M1216-Deferral-Zeile: die Seite kennt einen Minuten-Vergleicher",
+            seite1213n5.Contains("var subdlToMinuteUtc = function (iso)", StringComparison.Ordinal)
+            && seite1213n5.Contains("Math.floor(d.getTime() / 60000)", StringComparison.Ordinal),
+            "der UTC-Minuten-Vergleicher fehlt");
+        Check("F-M1216-Deferral-Zeile: FireNext wird aus dem Worker-Abruf zwischengespeichert",
+            seite1213n5.Contains("subdlLastFireNext = fireNext || []", StringComparison.Ordinal),
+            "FireNext wird nicht fuer den Deferral-Filter gespeichert");
+        Check("F-M1216-Deferral-Zeile: der Filter baut einen Minuten-Index aus FireNext.At",
+            seite1213n5.Contains("(subdlLastFireNext || []).forEach(function (x)", StringComparison.Ordinal)
+            && seite1213n5.Contains("subdlToMinuteUtc(x.At)", StringComparison.Ordinal),
+            "der Index ueber FireNext-Minuten fehlt");
+        Check("F-M1216-Deferral-Zeile: Deferrals werden vor localLines gefiltert",
+            seite1213n5.Contains("var localLines = deferred", StringComparison.Ordinal)
+            && seite1213n5.Contains(".filter(function (d)", StringComparison.Ordinal)
+            && seite1213n5.Contains("subdlToMinuteUtc(d.due)", StringComparison.Ordinal)
+            && seite1213n5.Contains("!fireMinutes[dueMin]", StringComparison.Ordinal),
+            "der Filter vor localLines fehlt");
+        Check("F-M1216-Deferral-Zeile: Notizen/abgeschaltete Richtungen bleiben in der Zeile",
+            seite1213n5.Contains("offNotes.forEach(function (t) { localLines.push(t); })", StringComparison.Ordinal),
+            "die Notizen werden nicht mehr in die Deferral-Zeile geschrieben");
+
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").
         var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
@@ -8143,46 +8506,11 @@ internal static class Program
             && wyzie1161.Contains("no key — nothing to ping", StringComparison.Ordinal),
             "der Ping prueft den Schluessel nicht");
         Check("F-M1161: der Termin ist Fensterbeginn plus 5 bis 10 Minuten, einmal je Tag",
-            koord1160.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
-            && koord1160.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
-            && koord1160.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
-            && koord1160.Contains("_wyziePingMarker", StringComparison.Ordinal),
+            koord1213n5.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
+            && koord1213n5.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
+            && koord1213n5.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
+            && koord1213n5.Contains("_wyziePingMarker", StringComparison.Ordinal),
             "der Zeitgeber fehlt oder ist nicht auf einen Lauf je Tag begrenzt");
-        Check("F-M1160: die Worker-Zeile meldet bei aus kein Feuer",
-            koord1160.Contains("if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)", StringComparison.Ordinal)
-            && koord1160.Contains("if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)", StringComparison.Ordinal),
-            "GetPendingFires nennt weiter einen Termin, den es nicht bedienen wird");
-        var seite1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
-        Check("F-M1160: je ein Kaestchen im Download- und im Upload-Abschnitt",
-            seite1160.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
-            && seite1160.Contains("config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;", StringComparison.Ordinal)
-            && seite1160.Contains("config.UploadRecoveryFireEnabled !== false", StringComparison.Ordinal),
-            "die Seite zeigt oder speichert einen der Schalter nicht");
-        // F-M1160 (Betreiber 25.12.2026: "Die Recovery fire toogles wollte ich nicht in expert gui
-        // sondern in upload and download gui unter 2...n follow up run haben"): der Schalter steht im
-        // Richtungs-Reiter, direkt hinter dem Folgelauf-Kaestchen — nicht im Expert-Reiter.
-        static int Abstand(string ganz, string von, string bis, string fehlt)
-        {
-            int a = ganz.IndexOf(von, StringComparison.Ordinal);
-            int b = ganz.IndexOf(bis, StringComparison.Ordinal);
-            if (a < 0 || b < 0 || b < a)
-            {
-                return -1;
-            }
-
-            string dazwischen = ganz[a..b];
-            return dazwischen.Contains("data-tab-content", StringComparison.Ordinal) ? -1 : b - a;
-        }
-
-        int abstandDownload = Abstand(seite1160, "id=\"FollowUpRoundsDownload\"", "id=\"DownloadRecoveryFireEnabled\"", string.Empty);
-        int abstandUpload = Abstand(seite1160, "id=\"FollowUpRoundsUpload\"", "id=\"UploadRecoveryFireEnabled\"", string.Empty);
-        Check("F-M1160: download-Schalter sitzt hinter dem Folgelauf-Kaestchen",
-            abstandDownload > 0 && abstandDownload < 1200,
-            "der download-Schalter steht nicht im Download-Reiter hinter dem Folgelauf-Kaestchen");
-        Check("F-M1160: upload-Schalter sitzt hinter dem Folgelauf-Kaestchen",
-            abstandUpload > 0 && abstandUpload < 1200,
-            "der upload-Schalter steht nicht im Upload-Reiter hinter dem Folgelauf-Kaestchen");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),
@@ -8549,6 +8877,16 @@ internal static class Program
             "F-M1111: die Skip-Frage liest die Folge zuerst",
             storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
             "die Skip-Frage kennt die Folge nicht");
+        Check(
+            "F-M1213: regular runs reset via the dispatcher flag — manual or scheduled without F-M897 scope",
+            dispatcherSource.Contains("private volatile bool _runResetsCounters", StringComparison.Ordinal)
+            && dispatcherSource.Contains("_runResetsCounters = reason is \"manual-download\" or \"manual-upload\"", StringComparison.Ordinal)
+            && dispatcherSource.Contains("reason is \"scheduled-download\" or \"scheduled-upload\"", StringComparison.Ordinal)
+            && dispatcherSource.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal)
+            && dispatcherSource.Contains("if (!_runResetsCounters)", StringComparison.Ordinal)
+            && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
+            "F-M1213 reset flag and guard");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

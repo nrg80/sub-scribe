@@ -68,6 +68,7 @@ public sealed class MsubMovieLookup
 
         // Without a year the site's name comparison is not tight enough (`filter=dune` answers five
         // movies), and a guessed hit would be a number that means a different movie (F-M508).
+        // F-M1214-Nachtrag 2: a year <= 0 (or null) is unknown — no creation is allowed either.
         if (year is not > 0)
         {
             return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: "the record names no year");

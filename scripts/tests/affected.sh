@@ -148,7 +148,7 @@ for s in $LIST; do
     [[ -f "scripts/tests/$s/check.py" ]] && continue
     echo "=== $s"
     /opt/data/.dotnet/dotnet run --project "scripts/tests/$s/$s.csproj" -c Release -- "$ROOT" 2>&1 \
-        | grep -E "FAIL|bestanden|all green" | tail -2
+        | grep -E "FAIL|bestanden|all green|OK" | tail -2
 done
 
 echo

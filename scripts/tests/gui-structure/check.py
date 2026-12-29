@@ -213,6 +213,9 @@ def run_case_probe(page_src):
 
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    # Der Metrik-Laeufer ruft jede Suite mit dem Repository-Root auf; daraus die Seite ableiten.
+    if os.path.isdir(path):
+        path = DEFAULT
     path = os.path.abspath(path)
     html = open(path, encoding="utf-8").read()
 
@@ -3329,6 +3332,84 @@ def main():
     check('F-M1196: addic7ed und wyzie stehen im Einzelabruf',
           "'addic7ed', 'wyzie']" in html,
           'eine Quelle haengt weiter allein am Strom')
+
+    # F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
+    # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
+    check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
+          '<table>' in html and '<thead>' in html)
+    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Dir/Kind/Next',
+          '<th>Dir</th>' in html
+          and '<th>Kind</th>' in html
+          and '<th>Next</th>' in html)
+    check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
+          'Recovery fires pending' not in html)
+    check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
+          'if (hasFireNext)' in html
+          and 'fireNext.slice().sort' in html
+          and 'a.At.localeCompare(b.At)' in html)
+    check('F-M1216-Tabelle: die Überschrift "Next activities" steht als <h3> direkt vor der Tabelle',
+          'Next activities' in html
+          and 'font-weight:600' not in html
+          and '<h3>Next activities</h3><table>' in html)
+    check('F-M1216-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
+          html.count('<table><thead>') == 1)
+    check('F-M1216-Tabelle: die Zeile verschwindet, wenn kein FireNext-Inhalt ansteht',
+          'if (tableHtml)' in html
+          and "fireLine.style.display = 'none'" in html)
+    check('F-M1216-Tabelle: die doppelte Postprocessing-Zeile entfaellt (steht als both/postprocess in der Tabelle)',
+          'id="PostprocessDueLine"' not in html
+          and 'Postprocessing due' not in html)
+    check('F-M1216-Tabelle: die doppelte Ankunfts-Prosa entfaellt (steht als download|upload/arrival in der Tabelle)',
+          'Arrival fire pending' not in html)
+    check('F-M1216-Tabelle: die Cycle-Deferral-Zeile entfaellt (steht als both/refetch mit Respaced=true in der Tabelle)',
+          'id="CycleDueLine"' not in html
+          and 'Next cycle ' not in html
+          and 'cyWhenIso' not in html)
+    check('F-M1216-Tabelle: das Kind bleibt die echte Art; "(respaced)" kommt aus dem Respaced-Flag',
+          'var kindText = function' in html
+          and 'x.Respaced' in html
+          and "(x.Respaced ? ' (respaced)' : '')" in html
+          and ': k;' in html)
+    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
+          'table-layout: auto' in html
+          and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
+          and 'overflow-wrap: break-word' in html
+          and 'white-space: normal' in html
+          and '#RecoveryFiresLine td:first-child' in html
+          and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
+          "d === 'upload' ? 'up'" in html
+          and "d === 'download' ? 'down'" in html
+          and 'dirText(x.Direction)' in html)
+    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recovery" bzw. "hourly recovery"',
+          "k === 'day' ? 'daily recovery'" in html
+          and "k === 'hour' ? 'hourly recovery'" in html)
+
+    # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
+    # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.
+    check('F-M1216-Deferral-Zeile: subdlToMinuteUtc rundet auf die volle UTC-Minute',
+          'var subdlToMinuteUtc = function (iso)' in html
+          and 'Math.floor(d.getTime() / 60000)' in html,
+          'die Minuten-Rundung fehlt oder rechnet nicht in UTC')
+    check('F-M1216-Deferral-Zeile: subdlRenderWorkers speichert FireNext fuer den Deferral-Filter',
+          'subdlLastFireNext = fireNext || []' in html,
+          'FireNext wird nicht zwischengespeichert')
+    check('F-M1216-Deferral-Zeile: subdlLoadQuotaLocal baut einen Minuten-Index aus FireNext.At',
+          '(subdlLastFireNext || []).forEach(function (x)' in html
+          and 'subdlToMinuteUtc(x.At)' in html,
+          'der FireNext-Minuten-Index fehlt')
+    check('F-M1216-Deferral-Zeile: Deferrals werden gefiltert, bevor localLines gebaut wird',
+          'var localLines = deferred' in html
+          and '.filter(function (d)' in html
+          and 'subdlToMinuteUtc(d.due)' in html
+          and '!fireMinutes[dueMin]' in html,
+          'der Filter vor localLines fehlt')
+    check('F-M1216-Deferral-Zeile: ein Deferral ohne due bleibt erhalten',
+          'dueMin == null || !fireMinutes[dueMin]' in html,
+          'Deferrals ohne due wuerden faelschlich entfernt')
+    check('F-M1216-Deferral-Zeile: abgeschaltete Richtungen/Notizen bleiben unveraendert',
+          'offNotes.forEach(function (t) { localLines.push(t); })' in html,
+          'die Notizen werden nicht mehr in die Zeile geschrieben')
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").

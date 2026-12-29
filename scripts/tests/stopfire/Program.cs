@@ -139,6 +139,20 @@ c3.ScheduleRecoveryFireAt(upload: true, DateTime.UtcNow.AddMinutes(30));
 Check("a respaced fire names itself and does not borrow the quota wording",
     c3.PendingFireReason(upload: true) == "rate limit or lock busy",
     c3.PendingFireReason(upload: true) ?? "null");
+Check("a respaced day fire reports its pot-specific reason as respaced",
+    c3.GetPendingFireWhy(upload: true, isHour: false) == "respaced",
+    c3.GetPendingFireWhy(upload: true, isHour: false) ?? "null");
+Check("a respaced day fire does not invent an hour reason",
+    c3.GetPendingFireWhy(upload: true, isHour: true) == null,
+    c3.GetPendingFireWhy(upload: true, isHour: true) ?? "not-null");
+
+// F-M1216-Nachtrag 5: a regular quota day fire is NOT labelled respaced, so the table stays 'day'.
+var c1216 = new ScribeSchedulerCoordinator(null, new TestPaths(dir2), NullLogger<ScribeSchedulerCoordinator>.Instance);
+var quotaAnchor = DateTime.UtcNow.AddMinutes(120);
+c1216.ScheduleRecoveryFire(upload: true, quotaAnchor);
+Check("a regular quota day fire keeps its own reason token",
+    c1216.GetPendingFireWhy(upload: true, isHour: false) == "quota",
+    c1216.GetPendingFireWhy(upload: true, isHour: false) ?? "null");
 
 string disp = File.ReadAllText(Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
 Check("the scan defer no longer runs an in-process timer", !disp.Contains("_scanDeferTimer", StringComparison.Ordinal), "timer still present");
@@ -225,6 +239,102 @@ Check("the maintenance tokens are persisted next to their moments",
     src.Contains("refreshWhy", StringComparison.Ordinal) && src.Contains("oshashWhy", StringComparison.Ordinal)
     && src.Contains("postprocessWhy", StringComparison.Ordinal), "persist keys");
 
+// --- F-M1213: der Deckel je Richtung und Topf ------------------------------------------------
+Check("F-M1213: unter dem Deckel darf ein Feuer, am Deckel nicht",
+    ScribeSchedulerCoordinator.FireWithinCap(5, 6) && ScribeSchedulerCoordinator.FireWithinCap(0, 6)
+    && !ScribeSchedulerCoordinator.FireWithinCap(6, 6) && !ScribeSchedulerCoordinator.FireWithinCap(0, 0),
+    "die Grenze stimmt nicht");
+var (tag0, stunde0) = coord.FireCounts(upload: false);
+var (upTag0, upStunde0) = coord.FireCounts(upload: true);
+Check("F-M1213: ein frischer Koordinator zaehlt null", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
+    $"{tag0}/{stunde0} und {upTag0}/{upStunde0}");
+coord.ResetFireCounts(upload: false);
+string zahlDatei = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
+Check("F-M1213: die Zaehler reisen in recovery-fires.json",
+    zahlDatei.Contains("downloadDayCount", StringComparison.Ordinal) && zahlDatei.Contains("uploadHourCount", StringComparison.Ordinal),
+    zahlDatei.Length > 200 ? "Schluessel fehlen" : zahlDatei);
+
+// --- F-M351 (29.12.2026): a stop marker beats the persisted fire file -------------------------
+// Case 1: a cancelled fire is gone from the file, and a new coordinator does not resurrect it.
+string f351dir = Path.Combine(Path.GetTempPath(), "stopfile-" + Guid.NewGuid().ToString("N")[..8]);
+Directory.CreateDirectory(f351dir);
+var c6 = new ScribeSchedulerCoordinator(null, new TestPaths(f351dir), NullLogger<ScribeSchedulerCoordinator>.Instance);
+var t1 = DateTime.UtcNow;
+c6.ScheduleRecoveryFireAt(upload: false, t1.AddMinutes(60));
+Check("F-M351: download fire is armed before stop", c6.GetPendingFires().ContainsKey("SubdlSyncDownloadTask"), "no download fire");
+c6.CancelPendingFire(upload: false, reason: "stop marker download");
+Check("F-M351: cancelled fire is gone from the coordinator", !c6.GetPendingFires().ContainsKey("SubdlSyncDownloadTask"), "fire still pending");
+string fileAfterCancel = File.ReadAllText(Path.Combine(f351dir, "recovery-fires.json"));
+Check("F-M351: cancelled fire is gone from recovery-fires.json",
+    fileAfterCancel.Contains("\"download\":\"\"", StringComparison.Ordinal), fileAfterCancel);
+var c7 = new ScribeSchedulerCoordinator(null, new TestPaths(f351dir), NullLogger<ScribeSchedulerCoordinator>.Instance);
+Check("F-M351: a fresh coordinator does not resurrect a cancelled fire", !c7.GetPendingFires().ContainsKey("SubdlSyncDownloadTask"), "resurrected");
+
+// Case 2: a file with a fire plus a stop marker on disk is loaded with the fire discarded.
+string f351dir2 = Path.Combine(Path.GetTempPath(), "stopmarkerload-" + Guid.NewGuid().ToString("N")[..8]);
+string f351data2 = Path.Combine(f351dir2, "data");
+string f351cfg2 = Path.Combine(f351dir2, "config");
+Directory.CreateDirectory(f351data2);
+Directory.CreateDirectory(f351cfg2);
+File.WriteAllText(
+    Path.Combine(f351cfg2, "recovery-fires.json"),
+    "{\"download\":\"" + t1.AddMinutes(60).ToString("O") + "\",\"upload\":\"\","
+    + "\"downloadHour\":\"\",\"uploadHour\":\"\","
+    + "\"downloadWhy\":\"quota\",\"uploadWhy\":\"\",\"downloadHourWhy\":\"\",\"uploadHourWhy\":\"\","
+    + "\"downloadBase\":\"\",\"uploadBase\":\"\",\"downloadHourBase\":\"\",\"uploadHourBase\":\"\","
+    + "\"downloadSources\":\"subdl\",\"uploadSources\":\"\",\"downloadHourSources\":\"\",\"uploadHourSources\":\"\","
+    + "\"downloadDayCount\":\"0\",\"downloadHourCount\":\"0\",\"uploadDayCount\":\"0\",\"uploadHourCount\":\"0\"}");
+File.WriteAllText(Path.Combine(f351data2, ".stop-download"), t1.ToString("O"));
+ScribeSchedulerCoordinator.DataFolder = () => f351data2;
+var c8 = new ScribeSchedulerCoordinator(null, new TestPaths(f351cfg2, f351data2), NullLogger<ScribeSchedulerCoordinator>.Instance);
+Check("F-M351: LoadRecoveryFires discards a download fire when the stop marker is present",
+    !c8.GetPendingFires().ContainsKey("SubdlSyncDownloadTask"), "download fire loaded despite marker");
+Check("F-M351-Nachtrag: the stop marker is read from the data folder, not the config folder",
+    File.Exists(Path.Combine(f351data2, ".stop-download")) && !File.Exists(Path.Combine(f351cfg2, ".stop-download")), "marker in wrong folder");
+string fileAfterLoad = File.ReadAllText(Path.Combine(f351cfg2, "recovery-fires.json"));
+Check("F-M351: recovery-fires.json is rewritten empty for the stopped direction",
+    fileAfterLoad.Contains("\"download\":\"\"", StringComparison.Ordinal), fileAfterLoad);
+
+// Case 3: an upload fire in the future is also discarded when the stop marker is present at load time.
+string f351dir3 = Path.Combine(Path.GetTempPath(), "stopmarkerupload-" + Guid.NewGuid().ToString("N")[..8]);
+string f351data3 = Path.Combine(f351dir3, "data");
+string f351cfg3 = Path.Combine(f351dir3, "config");
+Directory.CreateDirectory(f351data3);
+Directory.CreateDirectory(f351cfg3);
+File.WriteAllText(
+    Path.Combine(f351cfg3, "recovery-fires.json"),
+    "{\"download\":\"\",\"upload\":\"" + t1.AddMinutes(60).ToString("O") + "\","
+    + "\"downloadHour\":\"\",\"uploadHour\":\"\","
+    + "\"downloadWhy\":\"\",\"uploadWhy\":\"quota\",\"downloadHourWhy\":\"\",\"uploadHourWhy\":\"\","
+    + "\"downloadBase\":\"\",\"uploadBase\":\"\",\"downloadHourBase\":\"\",\"uploadHourBase\":\"\","
+    + "\"downloadSources\":\"\",\"uploadSources\":\"subdl\",\"downloadHourSources\":\"\",\"uploadHourSources\":\"\","
+    + "\"downloadDayCount\":\"0\",\"downloadHourCount\":\"0\",\"uploadDayCount\":\"0\",\"uploadHourCount\":\"0\"}");
+File.WriteAllText(Path.Combine(f351data3, ".stop-upload"), t1.ToString("O"));
+ScribeSchedulerCoordinator.DataFolder = () => f351data3;
+var c9 = new ScribeSchedulerCoordinator(null, new TestPaths(f351cfg3, f351data3), NullLogger<ScribeSchedulerCoordinator>.Instance);
+Check("F-M351: LoadRecoveryFires discards an upload fire when the stop marker is present",
+    !c9.GetPendingFires().ContainsKey("SubdlSyncUploadTask"), "upload fire loaded despite marker");
+Check("F-M351-Nachtrag: the upload stop marker is read from the data folder, not the config folder",
+    File.Exists(Path.Combine(f351data3, ".stop-upload")) && !File.Exists(Path.Combine(f351cfg3, ".stop-upload")), "marker in wrong folder");
+string fileAfterLoadUp = File.ReadAllText(Path.Combine(f351cfg3, "recovery-fires.json"));
+Check("F-M351: recovery-fires.json is rewritten empty for the stopped upload direction",
+    fileAfterLoadUp.Contains("\"upload\":\"\"", StringComparison.Ordinal), fileAfterLoadUp);
+
+// Case 4: a stop marker with NO pending/due fire must NOT swallow the tick.
+string f351dir4 = Path.Combine(Path.GetTempPath(), "stopmarkernofire-" + Guid.NewGuid().ToString("N")[..8]);
+string f351data4 = Path.Combine(f351dir4, "data");
+string f351cfg4 = Path.Combine(f351dir4, "config");
+Directory.CreateDirectory(f351data4);
+Directory.CreateDirectory(f351cfg4);
+ScribeSchedulerCoordinator.DataFolder = () => f351data4;
+var c10 = new ScribeSchedulerCoordinator(null, new TestPaths(f351cfg4, f351data4), NullLogger<ScribeSchedulerCoordinator>.Instance);
+c10.ScheduleRecoveryFireAt(upload: false, t1.AddMinutes(60)); // future, not due
+File.WriteAllText(Path.Combine(f351data4, ".stop-download"), t1.ToString("O"));
+var method = typeof(ScribeSchedulerCoordinator).GetMethod("TryFireDueDirection", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+bool blocked = method != null && (bool)(method.Invoke(c10, new object[] { false, DateTime.UtcNow }) ?? false);
+Check("F-M351-Nachtrag: a stop marker without a due fire returns false (tick continues to anchors)",
+    !blocked, "TryFireDueDirection returned true and would block the tick");
+
 Console.WriteLine();
 Console.WriteLine(f == 0 ? ">>> STOPFIRE OK" : $">>> STOPFIRE {f} FAILURE(S)");
 return f == 0 ? 0 : 1;
@@ -237,7 +347,8 @@ void Check(string label, bool ok, string detail)
 
 sealed class TestPaths : IApplicationPaths
 {
-    public TestPaths(string dir) { ConfigurationDirectoryPath = dir; DataPath = dir; }
+    public TestPaths(string configDir) { ConfigurationDirectoryPath = configDir; DataPath = configDir; }
+    public TestPaths(string configDir, string dataDir) { ConfigurationDirectoryPath = configDir; DataPath = dataDir; }
 
     public string ProgramDataPath => Path.GetTempPath();
     public string ProgramSystemPath => Path.GetTempPath();

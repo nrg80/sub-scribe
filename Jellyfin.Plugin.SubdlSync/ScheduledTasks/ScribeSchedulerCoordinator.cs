@@ -47,6 +47,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     public static ScribeSchedulerCoordinator? Instance { get; private set; }
 
     /// <summary>
+    /// F-M351-Nachtrag: single probe for the plugin data folder. Live it points at the plugin
+    /// instance's data folder; tests override it so the stop-marker directory is separate from the
+    /// configuration directory that holds recovery-fires.json.
+    /// </summary>
+    public static Func<string?> DataFolder { get; set; } = () => Plugin.Instance?.DataFolderPath;
+
+    /// <summary>
     // F-M25: requirement marker added for traceability.
     /// F-M152 (rev.10): crypto-RNG uint32 for jitter dicing — every recovery
     /// fire rolls its own offset, direction-independent.
@@ -177,6 +184,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private readonly System.Collections.Generic.HashSet<string> _hourFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _hourFireUploadSources = new(StringComparer.Ordinal);
 
+    // F-M1213: how many fires of each direction and pot have RUN since the last regular run
+    // (on arrival, manual, refetch). The regular run resets them; the configuration caps them
+    // (0..30, default 6). A fire that is only armed, deferred or dropped does not count.
+    private int _dayFiresDownload;
+    private int _dayFiresUpload;
+    private int _hourFiresDownload;
+    private int _hourFiresUpload;
+
     // F-M897: the scope of the run that JUST fired. The tick deletes the due time BEFORE it queues
     // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
     // run (manual run, arrival) does not run into the fire's restriction.
@@ -186,6 +201,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private string? _wyziePingMarker;
 
     private string[]? _firedScopeUpload;
+
+    // F-M351 (operator finding 29.12.2026): the recovery-fire fields are read, written and persisted
+    // from the API thread (Stop), the scheduler tick and pipeline threads. One lock keeps the in-memory
+    // state and the file in step: PersistRecoveryFires builds the snapshot and writes it inside the lock.
+    private readonly object _fireLock = new();
 
     // F-M156 (20.09.2026): one-time global catch-up. If any anchor window is
     // missed, queue exactly one catch-up run. It does NOT stack per missed slot.
@@ -344,62 +364,26 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="upload">Direction whose fire is cancelled.</param>
     /// <param name="reason">Why (log only).</param>
     /// <returns>True when a fire was pending and is now gone.</returns>
-    /// <summary>
-    /// F-M353 (operator order 19.10.2026): the detail written to the row of a direction whose pending fire
-    /// was cancelled. It names the cause, not a run — a stop is not a run.
-    /// </summary>
-    public const string CancelledDetail = "fire cancelled — stopped by operator";
-
-    /// <summary>
-    /// F-M353: the worker row a cancelled fire belongs to.
-    /// <para>
-    /// Static and free of side effects so a harness can prove the direction mapping without a database.
-    /// </para>
-    /// </summary>
-    /// <param name="upload">True for the upload direction, false for the download.</param>
-    /// <returns>The row key, its display name, and the detail to store.</returns>
-    public static (string Key, string Name, string Detail) CancelledRow(bool upload)
-        => upload
-            ? (Registry.WorkerRunRegistry.UploadWorkerKey, "Upload", CancelledDetail)
-            : (Registry.WorkerRunRegistry.DownloadWorkerKey, "Download", CancelledDetail);
-
     public bool CancelPendingFire(bool upload, string reason)
     {
-        bool had;
         DateTime? was;
-        if (upload)
+        bool had;
+        lock (_fireLock)
         {
-            was = _recoveryFireUploadUtc;
-            had = was.HasValue || _hourFireUploadUtc.HasValue;
-            _recoveryFireUploadUtc = null;
-            _recoveryFireUploadWhy = null;
-            _recoveryFireUploadSources.Clear(); // F-M897: a cancelled fire carries no scope forward
-            _hourFireUploadUtc = null;          // F-M902: a stop cancels BOTH pools
-            _hourFireUploadWhy = null;
-            _hourFireUploadSources.Clear();
-        }
-        else
-        {
-            was = _recoveryFireDownloadUtc;
-            had = was.HasValue || _hourFireDownloadUtc.HasValue;
-            _recoveryFireDownloadUtc = null;
-            _recoveryFireDownloadWhy = null;
-            _recoveryFireDownloadSources.Clear(); // F-M897
-            _hourFireDownloadUtc = null;        // F-M902
-            _hourFireDownloadWhy = null;
-            _hourFireDownloadSources.Clear();
-        }
+            was = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            had = was.HasValue || (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+            if (!had)
+            {
+                LogUtil.Detail(_logger,
+                    "[Sub Scribe] stop ({Direction}): no fire pending — nothing to cancel (F-M351).",
+                    upload ? "upload" : "download");
+                return false;
+            }
 
-        if (!had)
-        {
-            LogUtil.Detail(_logger,
-                "[Sub Scribe] stop ({Direction}): no fire pending — nothing to cancel (F-M351).",
-                upload ? "upload" : "download");
-            return false;
+            ClearDirectionFire(upload);
+            ResetReschedule(upload ? "upload" : "download");
+            PersistRecoveryFires();
         }
-
-        ResetReschedule(upload ? "upload" : "download");
-        PersistRecoveryFires();
 
         // F-M353 (operator order 19.10.2026, "A. For upload and download"): the lamp must stop claiming a
         // deferral it no longer has. Until now a stop only cleared the fire, so the row kept reading
@@ -429,6 +413,62 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             was!.Value,
             reason);
         return true;
+    }
+
+    /// <summary>
+    /// F-M353 (operator order 19.10.2026): the detail written to the row of a direction whose pending fire
+    /// was cancelled. It names the cause, not a run — a stop is not a run.
+    /// </summary>
+    public const string CancelledDetail = "fire cancelled — stopped by operator";
+
+    /// <summary>
+    /// F-M353: the worker row a cancelled fire belongs to.
+    /// <para>
+    /// Static and free of side effects so a harness can prove the direction mapping without a database.
+    /// </para>
+    /// </summary>
+    /// <param name="upload">True for the upload direction, false for the download.</param>
+    /// <returns>The row key, its display name, and the detail to store.</returns>
+    public static (string Key, string Name, string Detail) CancelledRow(bool upload)
+        => upload
+            ? (Registry.WorkerRunRegistry.UploadWorkerKey, "Upload", CancelledDetail)
+            : (Registry.WorkerRunRegistry.DownloadWorkerKey, "Download", CancelledDetail);
+
+    /// <summary>
+    /// F-M351: helper that clears both fire pools of one direction. Must be called under <see cref="_fireLock"/>.
+    /// </summary>
+    private void ClearDirectionFire(bool upload)
+    {
+        if (upload)
+        {
+            _recoveryFireUploadUtc = null;
+            _recoveryFireUploadWhy = null;
+            _recoveryFireUploadSources.Clear(); // F-M897: no scope without a fire
+            _hourFireUploadUtc = null;          // F-M902: a stop cancels BOTH pools
+            _hourFireUploadWhy = null;
+            _hourFireUploadSources.Clear();
+        }
+        else
+        {
+            _recoveryFireDownloadUtc = null;
+            _recoveryFireDownloadWhy = null;
+            _recoveryFireDownloadSources.Clear(); // F-M897: no scope without a fire
+            _hourFireDownloadUtc = null;        // F-M902
+            _hourFireDownloadWhy = null;
+            _hourFireDownloadSources.Clear();
+        }
+    }
+
+    /// <summary>F-M351: true when a stop marker for this direction exists in the plugin data folder.</summary>
+    private static bool DirectionStopMarkerPresent(string dataDir, bool upload)
+    {
+        if (string.IsNullOrEmpty(dataDir))
+        {
+            return false;
+        }
+
+        var name = upload ? ".stop-upload" : ".stop-download";
+        return File.Exists(Path.Combine(dataDir, name));
     }
 
     /// <summary>
@@ -484,11 +524,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">The requesting source, or empty.</param>
     public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)
     {
-        if (!RecoveryFiresEnabled(upload))
+        if (HourFireCap(upload) <= 0)
         {
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).",
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: the cap is 0 (F-M1213).",
                 upload ? "upload" : "download");
             return;
         }
@@ -498,31 +538,39 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return; // F-M889
         }
 
-        var basisVorher = upload ? _hourBaseDownloadUtc : _hourBaseUploadUtc;
-        var basis = basisVorher.HasValue && basisVorher.Value > anchorUtc ? basisVorher.Value : anchorUtc;
-        var feuer = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
-
-        var quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
-        var quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
-        if (quelle != null)
+        DateTime feuer;
+        System.Collections.Generic.HashSet<string> quellen;
+        string? quelle;
+        DateTime basis;
+        lock (_fireLock)
         {
-            quellen.Add(quelle);
+            var basisVorher = upload ? _hourBaseUploadUtc : _hourBaseDownloadUtc;
+            basis = basisVorher.HasValue && basisVorher.Value > anchorUtc ? basisVorher.Value : anchorUtc;
+            feuer = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
+
+            quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+            quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
+            if (quelle != null)
+            {
+                quellen.Add(quelle);
+            }
+
+            if (upload)
+            {
+                _hourBaseUploadUtc = basis;
+                _hourFireUploadUtc = feuer;
+                _hourFireUploadWhy = "hourquota";
+            }
+            else
+            {
+                _hourBaseDownloadUtc = basis;
+                _hourFireDownloadUtc = feuer;
+                _hourFireDownloadWhy = "hourquota";
+            }
+
+            PersistRecoveryFires();
         }
 
-        if (upload)
-        {
-            _hourBaseUploadUtc = basis;
-            _hourFireUploadUtc = feuer;
-            _hourFireUploadWhy = "hourquota";
-        }
-        else
-        {
-            _hourBaseDownloadUtc = basis;
-            _hourFireDownloadUtc = feuer;
-            _hourFireDownloadWhy = "hourquota";
-        }
-
-        PersistRecoveryFires();
         LogUtil.Normal(
             _logger,
             "[Sub Scribe] Recovery fire ({Direction}, hour): the hourly window is spent — anchor {Anchor:yyyy-MM-dd HH:mm} local + {Low}..{High} min → fire {Fire:yyyy-MM-dd HH:mm} local, {Sources} (F-M902).",
@@ -558,11 +606,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)
     {
-        if (!RecoveryFiresEnabled(upload))
+        if (DayFireCap(upload) <= 0)
         {
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).",
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).",
                 upload ? "upload" : "download");
             return;
         }
@@ -725,6 +773,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">F-M897/F-M898: the source whose quota requests the fire.</param>
     public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)
     {
+        // F-M1213: a cap of 0 means no fires of this direction; do not arm a respaced fire when
+        // every pot is turned off.
+        if (!RecoveryFiresEnabled(upload))
+        {
+            return true;
+        }
+
         // The respacing path (lock-busy / rate limit): every REQUEST is
         // counted, before the duplicate check, so repeated triggers for the same slot
         // cannot push the work forward forever (user decision 25.09.2026:
@@ -767,36 +822,46 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>True when this call armed the fire; false when an earlier one was already pending.</returns>
     public bool ScheduleScanDeferFire(bool upload, DateTime fireAtUtc, int minutes)
     {
-        var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (existing.HasValue && existing.Value <= fireAtUtc)
+        bool moved;
+        bool armed;
+        DateTime? previous;
+        lock (_fireLock)
         {
-            LogUtil.Detail(
-                _logger,
-                "[Sub Scribe] Scan defer ({Direction}): fire at {Existing:yyyy-MM-dd HH:mm} UTC is already sooner — keeping it (F-M475).",
-                upload ? "upload" : "download",
-                existing.Value);
-            return false;
+            var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            if (existing.HasValue && existing.Value <= fireAtUtc)
+            {
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe] Scan defer ({Direction}): fire at {Existing:yyyy-MM-dd HH:mm} UTC is already sooner — keeping it (F-M475).",
+                    upload ? "upload" : "download",
+                    existing.Value);
+                return false;
+            }
+
+            previous = existing;
+            if (upload)
+            {
+                _recoveryFireUploadUtc = fireAtUtc;
+                _recoveryFireUploadWhy = "scan" + minutes.ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                _recoveryFireDownloadUtc = fireAtUtc;
+                _recoveryFireDownloadWhy = "scan" + minutes.ToString(CultureInfo.InvariantCulture);
+            }
+
+            PersistRecoveryFires();
+            moved = previous.HasValue;
+            armed = true;
         }
 
-        if (upload)
-        {
-            _recoveryFireUploadUtc = fireAtUtc;
-            _recoveryFireUploadWhy = "scan" + minutes.ToString(CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            _recoveryFireDownloadUtc = fireAtUtc;
-            _recoveryFireDownloadWhy = "scan" + minutes.ToString(CultureInfo.InvariantCulture);
-        }
-
-        PersistRecoveryFires();
-        if (existing.HasValue)
+        if (moved)
         {
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] Scan defer ({Direction}): fire moved from {Previous:yyyy-MM-dd HH:mm} UTC to {FireAt:yyyy-MM-dd HH:mm} UTC — the sooner attempt wins (F-M475).",
                 upload ? "upload" : "download",
-                existing.Value,
+                previous!.Value,
                 fireAtUtc);
         }
         else
@@ -809,7 +874,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 minutes);
         }
 
-        return true;
+        return armed;
     }
 
     /// <summary>
@@ -823,19 +888,54 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // F-M902: a direction can carry TWO fires. The reason belongs to the respective pending
         // pool — if only the hour fire is pending, the status line must be allowed to name its reason,
         // otherwise there would be a due time without a cause.
-        var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (tag.HasValue && DateTime.UtcNow < tag.Value)
+        lock (_fireLock)
         {
-            return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
-        }
+            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            if (tag.HasValue && DateTime.UtcNow < tag.Value)
+            {
+                return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
+            }
 
-        var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-        if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+            var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+            {
+                return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
+            }
+
+            return null; // an elapsed deadline is not a pending fire (F-M368)
+        }
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 5 (operator finding 29.12.2026): the reason token for ONE pot of a direction,
+    /// so the status table can label a respaced day/hour fire as <c>lock spacing</c>.
+    /// </summary>
+    /// <param name="upload">Direction: upload vs download.</param>
+    /// <param name="isHour">True for the hour pool, false for the day pool.</param>
+    /// <returns>The stored token, or null.</returns>
+    public string? GetPendingFireWhy(bool upload, bool isHour)
+    {
+        lock (_fireLock)
         {
-            return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
-        }
+            if (isHour)
+            {
+                var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+                if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+                {
+                    return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
+                }
+            }
+            else
+            {
+                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                if (tag.HasValue && DateTime.UtcNow < tag.Value)
+                {
+                    return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
+                }
+            }
 
-        return null; // an elapsed deadline is not a pending fire (F-M368)
+            return null;
+        }
     }
 
     /// <summary>
@@ -847,17 +947,20 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>The reason text, or null when no fire is pending.</returns>
     public string? PendingFireReason(bool upload)
     {
-        var why = GetPendingFireWhy(upload);
-        if (string.IsNullOrEmpty(why))
+        lock (_fireLock)
         {
-            // A fire from an older state file carries no token — say that it is a retry, not why.
-            var irgendwas = upload
-                ? (_recoveryFireUploadUtc.HasValue || _hourFireUploadUtc.HasValue)
-                : (_recoveryFireDownloadUtc.HasValue || _hourFireDownloadUtc.HasValue);
-            return irgendwas ? "retry scheduled (reason not recorded)" : null;
-        }
+            var why = GetPendingFireWhy(upload);
+            if (string.IsNullOrEmpty(why))
+            {
+                // A fire from an older state file carries no token — say that it is a retry, not why.
+                var irgendwas = upload
+                    ? (_recoveryFireUploadUtc.HasValue || _hourFireUploadUtc.HasValue)
+                    : (_recoveryFireDownloadUtc.HasValue || _hourFireDownloadUtc.HasValue);
+                return irgendwas ? "retry scheduled (reason not recorded)" : null;
+            }
 
-        return ReasonText(upload ? "upload" : "download", why);
+            return ReasonText(upload ? "upload" : "download", why);
+        }
     }
 
     /// <summary>
@@ -883,6 +986,35 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             case "postprocess":
                 return _postprocessArmUtc != DateTime.MinValue && nowUtc < _postprocessArmUtc
                     ? ReasonText("upload", _postprocessFireWhy)
+                    : null;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 5: the raw reason token for a maintenance slot, or null when nothing is pending.
+    /// The token is what decides whether the row is a lock-busy respacing ("lockbusy") or a normal
+    /// scheduled moment (anything else / null).
+    /// </summary>
+    /// <param name="slot">"refresh" (database), "oshash", or "postprocess".</param>
+    /// <returns>The stored token, or null.</returns>
+    public string? GetMaintenanceFireWhy(string slot)
+    {
+        var nowUtc = DateTime.UtcNow;
+        switch (slot)
+        {
+            case "refresh":
+                return _pruneDeferredUntil != DateTime.MinValue && nowUtc < _pruneDeferredUntil
+                    ? _refreshFireWhy
+                    : null;
+            case "oshash":
+                return _oshashDeferredUntil != DateTime.MinValue && nowUtc < _oshashDeferredUntil
+                    ? _oshashFireWhy
+                    : null;
+            case "postprocess":
+                return _postprocessArmUtc != DateTime.MinValue && nowUtc < _postprocessArmUtc
+                    ? _postprocessFireWhy
                     : null;
             default:
                 return null;
@@ -938,21 +1070,29 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     {
         // F-M902: a direction can now carry TWO fires (day and hour). To the outside the
         // earlier due time counts — that is the next run the operator must see.
-        var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-        if (tag.HasValue && stunde.HasValue)
+        lock (_fireLock)
         {
-            return tag.Value <= stunde.Value ? tag : stunde;
-        }
+            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            if (tag.HasValue && stunde.HasValue)
+            {
+                return tag.Value <= stunde.Value ? tag : stunde;
+            }
 
-        return tag ?? stunde;
+            return tag ?? stunde;
+        }
     }
 
     /// <summary>F-M902: the due time of a direction's SEPARATE hour fire, or null.</summary>
     /// <param name="upload">The direction.</param>
     /// <returns>The moment (UTC), or null.</returns>
     public DateTime? GetPendingHourFireUtc(bool upload)
-        => upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+    {
+        lock (_fireLock)
+        {
+            return upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+        }
+    }
 
     /// <summary>
     /// Every pending one-shot fire, keyed by the WORKER it belongs to (F-M294, user decision
@@ -967,7 +1107,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// triggered it. The five keys below are exactly the workers that can hold one.
     /// </para>
     /// <para>
-    /// F-M1160: a direction whose recovery switch is OFF reports no fire at all — the same answer the
+    /// F-M1213: a direction whose recovery caps are both 0 reports no fire at all — the same answer the
     /// tick gives when it drops a pending one. Otherwise the Workers line would keep naming a due
     /// time for a fire that will never be served.
     /// </para>
@@ -977,39 +1117,38 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     {
         var result = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
 
-        // Read in one pass each; the fields are written by the tick and read here by an HTTP thread.
-        // A torn read would at worst name a moment one tick off, never a wrong worker.
-        // F-M902: per direction the EARLIER of the two pools counts — the line promises the next
-        // run, not the largest due time.
-        var downTag = _recoveryFireDownloadUtc;
-        var upTag = _recoveryFireUploadUtc;
-        var downStunde = _hourFireDownloadUtc;
-        var upStunde = _hourFireUploadUtc;
-        var down = downTag.HasValue && downStunde.HasValue
-            ? (downTag.Value <= downStunde.Value ? downTag : downStunde)
-            : (downTag ?? downStunde);
-        var up = upTag.HasValue && upStunde.HasValue
-            ? (upTag.Value <= upStunde.Value ? upTag : upStunde)
-            : (upTag ?? upStunde);
+        // F-M351: the recovery-fire fields are protected by _fireLock so the HTTP thread reads a
+        // consistent snapshot. The maintenance slots are independent and only read here.
         var post = _postprocessArmUtc;
         var prune = _pruneDeferredUntil;
         var oshash = _oshashDeferredUntil;
-
-        // F-M368: a deadline that has already passed is NOT a pending fire. The anchor jobs store one,
-        // but the task itself can also run on Jellyfin's own trigger, and nobody tells the coordinator —
-        // measured 28.10.2026: the Database row still read "defer — next attempt Wed 4:40 PM" at half
-        // past ten, six hours after 16:40, while the run had finished green at 22:50. An elapsed
-        // deadline is what AnchorJobGate.DeferralElapsed lets through, so the display must not show it.
         var nowUtc = DateTime.UtcNow;
 
-        if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
+        lock (_fireLock)
         {
-            result[Registry.WorkerRunRegistry.DownloadWorkerKey] = down.Value;
-        }
+            // F-M902: per direction the EARLIER of the two pools counts — the line promises the next
+            // run, not the largest due time.
+            var downTag = _recoveryFireDownloadUtc;
+            var upTag = _recoveryFireUploadUtc;
+            var downStunde = _hourFireDownloadUtc;
+            var upStunde = _hourFireUploadUtc;
+            var down = downTag.HasValue && downStunde.HasValue
+                ? (downTag.Value <= downStunde.Value ? downTag : downStunde)
+                : (downTag ?? downStunde);
+            var up = upTag.HasValue && upStunde.HasValue
+                ? (upTag.Value <= upStunde.Value ? upTag : upStunde)
+                : (upTag ?? upStunde);
 
-        if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)
-        {
-            result[Registry.WorkerRunRegistry.UploadWorkerKey] = up.Value;
+            // F-M368: a deadline that has already passed is NOT a pending fire.
+            if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
+            {
+                result[Registry.WorkerRunRegistry.DownloadWorkerKey] = down.Value;
+            }
+
+            if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)
+            {
+                result[Registry.WorkerRunRegistry.UploadWorkerKey] = up.Value;
+            }
         }
 
         if (post != DateTime.MinValue && nowUtc < post)
@@ -1030,6 +1169,256 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return result;
     }
 
+    /// <summary>F-M1213: the documented default of the fire cap.</summary>
+    public const int DefaultFireCap = 6;
+
+    /// <summary>F-M1213: may a due fire of this pot still run? False once the counter stands at the cap.</summary>
+    /// <param name="used">Fires of this pot that already ran since the last regular run.</param>
+    /// <param name="cap">The configured cap (0..30).</param>
+    /// <returns>True while the counter is below the cap.</returns>
+    public static bool FireWithinCap(int used, int cap) => used < cap;
+
+    /// <summary>F-M1213: the upper end of the 0..30 range.</summary>
+    public const int MaxFireCap = 30;
+
+    /// <summary>
+    /// F-M1213: how many fires of this direction have RUN since the last regular run of the
+    /// direction (on arrival, manual, refetch) — day pot and hour pot separately. An armed,
+    /// deferred or dropped fire does not count.
+    /// </summary>
+    /// <param name="upload">True for the upload, false for the fetch.</param>
+    /// <returns>The two counters.</returns>
+    public (int Day, int Hour) FireCounts(bool upload)
+    {
+        lock (_fireLock)
+        {
+            return upload ? (_dayFiresUpload, _hourFiresUpload) : (_dayFiresDownload, _hourFiresDownload);
+        }
+    }
+
+    /// <summary>
+    /// F-M1213: resets the fire counters. Called from the dispatcher after a regular run of the
+    /// direction. Null resets both directions.
+    /// </summary>
+    /// <param name="upload">The direction, or null for both.</param>
+    public void ResetFireCounts(bool? upload = null)
+    {
+        lock (_fireLock)
+        {
+            if (upload != true)
+            {
+                _dayFiresDownload = 0;
+                _hourFiresDownload = 0;
+            }
+
+            if (upload != false)
+            {
+                _dayFiresUpload = 0;
+                _hourFiresUpload = 0;
+            }
+
+            PersistRecoveryFires();
+        }
+    }
+
+    /// <summary>F-M1213: the configured cap of the day pot — 0..30, default 6.</summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The cap.</returns>
+    public static int DayFireCap(bool upload)
+    {
+        var c = Plugin.Instance?.Configuration;
+        return c == null
+            ? DefaultFireCap
+            : Math.Clamp(upload ? c.UploadMaxDailyFires : c.DownloadMaxDailyFires, 0, MaxFireCap);
+    }
+
+    /// <summary>F-M1213: the configured cap of the hour pot — 0..30, default 6.</summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The cap.</returns>
+    public static int HourFireCap(bool upload)
+    {
+        var c = Plugin.Instance?.Configuration;
+        return c == null
+            ? DefaultFireCap
+            : Math.Clamp(upload ? c.UploadMaxHourlyFires : c.DownloadMaxHourlyFires, 0, MaxFireCap);
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 2: the next scheduled refetch anchor from the coordinator's rhythm.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. OnArrival and Manual mean no automatic
+    /// refetch, so the method returns null. For every other interval the first future slot within
+    /// the next 35 days is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next refetch fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextRefetchFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        var effective = config.RefetchInterval;
+        if (effective is UpdateInterval.OnArrival || effective == UpdateInterval.Manual)
+        {
+            return null;
+        }
+
+        var nowLocal = DateTime.Now;
+        for (int offset = 0; offset <= 35; offset++)
+        {
+            var day = nowLocal.AddDays(offset);
+            foreach (var slot in EffectiveFiresToday(effective, config, day))
+            {
+                if (slot.Effective > nowLocal)
+                {
+                    return slot.Effective.ToUniversalTime();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 3: the next scheduled database refresh from the coordinator's rhythm.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. Manual/Never means no scheduled refresh.
+    /// A pending deferral wins over the anchor. For Weekly/Monthly/Yearly the first future weekly
+    /// slot that also satisfies the cadence (every 1st/4th/52nd ISO week) is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next database refresh fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextDatabaseRefreshFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        int mod = config.PruneMode switch
+        {
+            Configuration.PruneMode.Weekly => 1,
+            Configuration.PruneMode.Monthly => 4,
+            Configuration.PruneMode.Yearly => 52,
+            _ => 0
+        };
+        if (mod == 0)
+        {
+            return null;
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (_pruneDeferredUntil != DateTime.MinValue && _pruneDeferredUntil > nowUtc)
+        {
+            return _pruneDeferredUntil;
+        }
+
+        var nowLocal = DateTime.Now;
+        var spec = config.RandomPruneTime;
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var anchorDay = AlignToWeeklySpecDay(spec, nowLocal);
+        if (!anchorDay.HasValue)
+        {
+            return null;
+        }
+
+        for (int w = 0; w <= 60; w++)
+        {
+            var slot = ParseWeeklySpec(spec, anchorDay.Value.AddDays(7 * w));
+            if (slot.HasValue && IsoWeek(slot.Value) % mod == 0 && slot.Value > nowLocal)
+            {
+                return slot.Value.ToUniversalTime();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 3: the next scheduled OSHash refresh from the coordinator's weekly anchor.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. A pending deferral wins over the anchor.
+    /// The first future weekly slot is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next OSHash refresh fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextOshashRefreshFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (_oshashDeferredUntil != DateTime.MinValue && _oshashDeferredUntil > nowUtc)
+        {
+            return _oshashDeferredUntil;
+        }
+
+        var nowLocal = DateTime.Now;
+        var spec = config.RandomOshashTime;
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var anchorDay = AlignToWeeklySpecDay(spec, nowLocal);
+        if (!anchorDay.HasValue)
+        {
+            return null;
+        }
+
+        for (int w = 0; w <= 8; w++)
+        {
+            var slot = ParseWeeklySpec(spec, anchorDay.Value.AddDays(7 * w));
+            if (slot.HasValue && slot.Value > nowLocal)
+            {
+                return slot.Value.ToUniversalTime();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// F-M1216-Nachtrag 3: starting from <paramref name="now"/>, move to the next date whose
+    /// weekday matches the day number in a "D HH:mm" weekly spec (1=Monday..7=Sunday).
+    /// </summary>
+    /// <param name="spec">The weekly spec.</param>
+    /// <param name="now">The starting local time.</param>
+    /// <returns>The nearest matching date, or null when the spec is malformed.</returns>
+    private static DateTime? AlignToWeeklySpecDay(string? spec, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(spec))
+        {
+            return null;
+        }
+
+        var parts = spec.Split(' ');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out int targetD) || targetD < 1 || targetD > 7)
+        {
+            return null;
+        }
+
+        if (IsWeeklyDaySpec(spec, now))
+        {
+            return now;
+        }
+
+        int todayD = now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)now.DayOfWeek;
+        int diff = (targetD - todayD + 7) % 7;
+        return now.AddDays(diff == 0 ? 7 : diff);
+    }
+
     /// <summary>
     /// F-M918 (operator finding 06.12.2026, verbatim: "actually hourly and daily recovery
     /// fire should be pending now, but only hourly is reported"): the two pools of a direction separately, so that the
@@ -1047,22 +1436,25 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         tag = default;
         stunde = default;
 
-        var tagRoh = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-
-        bool hatTag = tagRoh.HasValue && jetzt < tagRoh.Value;
-        bool hatStunde = stundeRoh.HasValue && jetzt < stundeRoh.Value;
-        if (hatTag)
+        lock (_fireLock)
         {
-            tag = tagRoh!.Value;
-        }
+            var tagRoh = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
 
-        if (hatStunde)
-        {
-            stunde = stundeRoh!.Value;
-        }
+            bool hatTag = tagRoh.HasValue && jetzt < tagRoh.Value;
+            bool hatStunde = stundeRoh.HasValue && jetzt < stundeRoh.Value;
+            if (hatTag)
+            {
+                tag = tagRoh!.Value;
+            }
 
-        return hatTag || hatStunde;
+            if (hatStunde)
+            {
+                stunde = stundeRoh!.Value;
+            }
+
+            return hatTag || hatStunde;
+        }
     }
 
     /// <summary>
@@ -1097,7 +1489,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="upload">The direction.</param>
     /// <returns>The sources; empty when the fire is direction-wide or none is pending.</returns>
     public System.Collections.Generic.IReadOnlyList<string> GetPendingFireSources(bool upload)
-        => (upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources).OrderBy(x => x, StringComparer.Ordinal).ToList();
+    {
+        lock (_fireLock)
+        {
+            return (upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        }
+    }
 
     /// <summary>
     /// F-M623 (operator instruction 19.11.2026: "Only the cycle deferral"): the deferred
@@ -1179,6 +1576,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     private void ScheduleRecoveryFire(bool upload, DateTime fireAtUtc, bool overload)
     {
+        if (DayFireCap(upload) <= 0)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         ScheduleRecoveryFireInternal(upload, fireAtUtc, overload, alreadyJittered: false, why: "overload");
     }
 
@@ -1215,13 +1621,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
-    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
-    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
-    /// </summary>
-    /// <param name="upload">The direction.</param>
-    /// <returns>True when fires may be armed and served.</returns>
     /// <summary>
     /// F-M1161: the one request that rolls wyzie.io's day counter over. It runs beside the tick, never
     /// inside it — the tick may not wait on the network. Without a key nothing goes out, so an
@@ -1265,9 +1664,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
-    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
-    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
+    /// F-M1213: may this direction arm recovery fires? A cap of 0 means "no fires of this pot";
+    /// the old F-M1160 toggle has retired. The answer is true while at least one pot still has room.
     /// </summary>
     /// <param name="upload">The direction.</param>
     /// <returns>True when fires may be armed and served.</returns>
@@ -1279,7 +1677,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return true;
         }
 
-        return upload ? config.UploadRecoveryFireEnabled : config.DownloadRecoveryFireEnabled;
+        return DayFireCap(upload) > 0 || HourFireCap(upload) > 0;
     }
 
     private void ScheduleRecoveryFireInternal(
@@ -1299,83 +1697,123 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // that of another source, the run started while the other was still locked, and the
         // run hit the same wall. The decision is in <see cref="LaterFire"/> and is made below
         // after the jitter addition.
-        var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-
-        var fireAt = fireAtUtc;
-        // NOTE: the overload path (service_busy) and the respacing path
-        // (alreadyJittered) are COUNTED by their public entry points
-        // (ScheduleOverloadFire / ScheduleRecoveryFireAt) — never here, or one
-        // request would consume two reschedule slots.
-        if (!overload && !alreadyJittered)
+        string? quelle;
+        DateTime fireAt;
+        bool hasExisting;
+        DateTime? previousUtc;
+        bool keptLater;
+        bool scopeAdded;
+        bool movedLater;
+        System.Collections.Generic.HashSet<string> quellen;
+        DateTime gewaehlt;
+        DateTime tagesBasis;
+        DateTime? tagesBasisVorher;
+        bool voteChanged;
+        lock (_fireLock)
         {
-            // F-M902 (operator instruction 04.12.2026: "The maximum of the pending
-            // daily limits is voted on: subdl download, subdl api, subsource api daily, ope subtitles daily.
-            // First max, then jitter 30 min to 240 min." and afterwards: "please with the metric daily limits
-            // without jitter. The jitter then on top"): the reported deadline goes BARE into the vote.
-            // The winner is the maximum of all deadlines reported up to here; ONLY then comes ONE
-            // roll of 30..240 minutes. Before, every event rolled for itself and afterwards the later
-            // due time won (F-M822) — two fires of the same hour thus had two different
-            // additions, and the vote took place over rolled instead of reported times.
-            var tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;
-            var tagesBasis = tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc
-                ? tagesBasisVorher.Value
-                : fireAtUtc;
-            if (upload)
+            var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            hasExisting = existing.HasValue;
+            previousUtc = existing;
+            fireAt = fireAtUtc;
+            tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;
+
+            // NOTE: the overload path (service_busy) and the respacing path
+            // (alreadyJittered) are COUNTED by their public entry points
+            // (ScheduleOverloadFire / ScheduleRecoveryFireAt) — never here, or one
+            // request would consume two reschedule slots.
+            if (!overload && !alreadyJittered)
             {
-                _dayBaseUploadUtc = tagesBasis;
+                // F-M902 (operator instruction 04.12.2026): the reported deadline goes BARE into the vote.
+                // The winner is the maximum of all deadlines reported up to here; ONLY then comes ONE
+                // roll of 30..240 minutes.
+                tagesBasis = tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc
+                    ? tagesBasisVorher.Value
+                    : fireAtUtc;
+                if (upload)
+                {
+                    _dayBaseUploadUtc = tagesBasis;
+                }
+                else
+                {
+                    _dayBaseDownloadUtc = tagesBasis;
+                }
+
+                voteChanged = tagesBasisVorher.HasValue && tagesBasis > tagesBasisVorher.Value;
+                fireAt = tagesBasis.AddMinutes(StableOffset(upload, "day", tagesBasis, lowMinutes, highMinutes));
             }
             else
             {
-                _dayBaseDownloadUtc = tagesBasis;
+                tagesBasis = default;
+                voteChanged = false;
             }
 
-            if (tagesBasisVorher.HasValue && tagesBasis > tagesBasisVorher.Value)
+            // F-M822: the later due time wins. The jitter only shifts backwards, so a
+            // later due time never lies before the deadline of an earlier request — the maximum is the safe choice.
+            // F-M897: the requesting source moves into this direction's set. It stays
+            // there even when a LATER request pushes the due time back.
+            quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+            quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+
+            gewaehlt = LaterFire(existing, fireAt);
+            keptLater = existing.HasValue && gewaehlt == existing.Value;
+            if (keptLater)
             {
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] Day-limit vote ({Direction}): {Later:yyyy-MM-dd HH:mm} local beats {Earlier:yyyy-MM-dd HH:mm} local before the jitter (F-M902).",
-                    upload ? "upload" : "download",
-                    TimeZoneInfo.ConvertTimeFromUtc(tagesBasis, TimeZoneInfo.Local),
-                    TimeZoneInfo.ConvertTimeFromUtc(tagesBasisVorher.Value, TimeZoneInfo.Local));
+                scopeAdded = quelle != null && quellen.Add(quelle);
+                if (scopeAdded)
+                {
+                    PersistRecoveryFires();
+                }
+
+                movedLater = false;
+                // leave lock before logging
             }
+            else
+            {
+                scopeAdded = false;
+                movedLater = existing.HasValue;
+                fireAt = gewaehlt;
 
-            fireAt = tagesBasis.AddMinutes(StableOffset(upload, "day", tagesBasis, lowMinutes, highMinutes));
+                if (quelle != null)
+                {
+                    quellen.Add(quelle);
+                }
 
-            // F-M65 user correction (09.09.2026): quota fires get 120..360 min of
-            // jitter ON TOP of the reset — NOT 0..30 min. Landing 02:00–06:59 UTC
-            // keeps this installation away from the 00:00 collective-restart herd
-            // (verified live: the 02:05 post-reset run died on a service_busy 429
-            // five minutes after reset while the panel showed only 24/2000 used —
-            // every API consumer restarts at exactly 00:00 UTC). Same anti-sync
-            // Rationale as (which dices 120..240 for the in-run wait).
-            // F-M152 (rev.11, user decision 17.09.2026): quota fires get 30..300 MINUTES
-            // of jitter on top of the reset — diced fresh per fire, crypto RNG,
-            // direction-independent (upload and download fires roll separately).
-            // Replaces the 5..30 window. Keeps away from the 00:00 UTC
-            // Collective-restart herd (rationale).
+                if (upload)
+                {
+                    _recoveryFireUploadUtc = fireAt;
+                    _recoveryFireUploadWhy = why;
+                }
+                else
+                {
+                    _recoveryFireDownloadUtc = fireAt;
+                    _recoveryFireDownloadWhy = why;
+                }
+
+                PersistRecoveryFires();
+            }
         }
 
-        // F-M822: the later due time wins. The jitter only shifts backwards, so a
-        // later due time never lies before the deadline of an earlier request — the maximum is the safe choice.
-        // F-M897: the requesting source moves into this direction's set. It stays
-        // there even when a LATER request pushes the due time back — the earlier source is
-        // likewise still locked and is asked along when firing.
-        var quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
-        var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+        if (voteChanged)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Day-limit vote ({Direction}): {Later:yyyy-MM-dd HH:mm} local beats {Earlier:yyyy-MM-dd HH:mm} local before the jitter (F-M902).",
+                upload ? "upload" : "download",
+                TimeZoneInfo.ConvertTimeFromUtc(tagesBasis, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(tagesBasisVorher!.Value, TimeZoneInfo.Local));
+        }
 
-        DateTime gewaehlt = LaterFire(existing, fireAt);
-        if (existing.HasValue && gewaehlt == existing.Value)
+        if (keptLater)
         {
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}): {Existing:yyyy-MM-dd HH:mm} local is later than {New:yyyy-MM-dd HH:mm} local — keeping the later one (F-M822).",
                 upload ? "upload" : "download",
-                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(previousUtc!.Value, TimeZoneInfo.Local),
                 TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
 
-            if (quelle != null && quellen.Add(quelle))
+            if (scopeAdded)
             {
-                PersistRecoveryFires();
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Recovery fire ({Direction}) also waits for {Source} — the run will ask {Sources} only (F-M897).",
@@ -1387,35 +1825,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return;
         }
 
-        if (existing.HasValue)
+        if (movedLater)
         {
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}) moved later: {Previous:yyyy-MM-dd HH:mm} local -> {Chosen:yyyy-MM-dd HH:mm} local — the later requirement wins (F-M822).",
                 upload ? "upload" : "download",
-                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(previousUtc!.Value, TimeZoneInfo.Local),
                 TimeZoneInfo.ConvertTimeFromUtc(gewaehlt, TimeZoneInfo.Local));
         }
-
-        fireAt = gewaehlt;
-
-        if (quelle != null)
-        {
-            quellen.Add(quelle);
-        }
-
-        if (upload)
-        {
-            _recoveryFireUploadUtc = fireAt;
-            _recoveryFireUploadWhy = why;
-        }
-        else
-        {
-            _recoveryFireDownloadUtc = fireAt;
-            _recoveryFireDownloadWhy = why;
-        }
-
-        PersistRecoveryFires();
 
         if (quelle != null)
         {
@@ -1430,7 +1848,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         if (overload)
         {
-            LogUtil.Normal(_logger, 
+            LogUtil.Normal(_logger,
                 "[Sub Scribe] Overload recovery fire scheduled ({Direction}): {FireAt:yyyy-MM-dd HH:mm} local — SubDL was transiently overloaded (service_busy); retrying this direction once in 10–30 min (F-M67).",
                 upload ? "upload" : "download",
                 TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
@@ -1439,9 +1857,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             // Lock-busy / rate-limit reschedule: the caller already
             // computed the exact time (now + JobSpacingMinutes) and no
-            // jitter applies to it. The old text claimed a quota reset with a
-            // 30..300 min jitter that never happened here — misleading in the log.
-            LogUtil.Normal(_logger, 
+            // jitter applies to it.
+            LogUtil.Normal(_logger,
                 // F-M206: a respacing fire carries no jitter and must not claim a quota reset.
                 "[Sub Scribe] Recovery fire scheduled ({Direction}): {FireAt:yyyy-MM-dd HH:mm} local — respaced by JobSpacingMinutes after lock-busy or rate-limit (no jitter).",
                 upload ? "upload" : "download",
@@ -1449,7 +1866,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         }
         else
         {
-            LogUtil.Normal(_logger, 
+            LogUtil.Normal(_logger,
                 "[Sub Scribe] Recovery fire scheduled ({Direction}): quota reset {Reset:yyyy-MM-dd HH:mm} local + {Low}..{High} min jitter → fire ~{FireAt:yyyy-MM-dd HH:mm} local — re-firing this direction once after the reset (F-M65, F-M152).",
                 upload ? "upload" : "download",
                 TimeZoneInfo.ConvertTimeFromUtc(fireAtUtc, TimeZoneInfo.Local),
@@ -1586,39 +2003,30 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>True when this tick handled the direction (fired or deferred).</returns>
     private bool TryFireDueDirection(bool upload, DateTime nowUtc)
     {
-        // F-M1160: the operator switch takes BOTH fires of a direction out — the day window and the
-        // hour window. A fire that is still pending (armed before the switch was turned off, or
-        // restored from recovery-fires.json after a restart) is dropped here: a switch that only
-        // stopped NEW fires would leave the old one standing and fire it anyway.
+        // F-M1213: a direction whose recovery caps are both 0 takes both fires out. A fire that is still
+        // pending (armed before the cap was set to 0, or restored from recovery-fires.json after a
+        // restart) is dropped here: a cap that only stopped NEW fires would leave the old one standing
+        // and fire it anyway.
         if (!RecoveryFiresEnabled(upload))
         {
-            bool tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
-            bool stundeOffen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+            bool tagOffen;
+            bool stundeOffen;
+            lock (_fireLock)
+            {
+                tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
+                stundeOffen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+                if (tagOffen || stundeOffen)
+                {
+                    ClearDirectionFire(upload);
+                    PersistRecoveryFires();
+                }
+            }
+
             if (tagOffen || stundeOffen)
             {
-                if (upload)
-                {
-                    _recoveryFireUploadUtc = null;
-                    _recoveryFireUploadWhy = null;
-                    _hourFireUploadUtc = null;
-                    _hourFireUploadWhy = null;
-                    _recoveryFireUploadSources.Clear();
-                    _hourFireUploadSources.Clear();
-                }
-                else
-                {
-                    _recoveryFireDownloadUtc = null;
-                    _recoveryFireDownloadWhy = null;
-                    _hourFireDownloadUtc = null;
-                    _hourFireDownloadWhy = null;
-                    _recoveryFireDownloadSources.Clear();
-                    _hourFireDownloadSources.Clear();
-                }
-
-                PersistRecoveryFires();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).",
+                    "[Sub Scribe] Recovery fire ({Direction}) dropped: both caps are 0, the pending fire ({Scope}) is not served (F-M1213).",
                     upload ? "upload" : "download",
                     tagOffen && stundeOffen ? "day and hour" : tagOffen ? "day" : "hour");
             }
@@ -1626,13 +2034,120 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return false;
         }
 
-        var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-        bool tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
-        bool stundeFaellig = stundenFeuer.HasValue && nowUtc >= stundenFeuer.Value;
+        // Take a consistent snapshot of the due fires and the counters.
+        bool tagFaellig;
+        bool stundeFaellig;
+        int tagGefeuert;
+        int stundeGefeuert;
+        lock (_fireLock)
+        {
+            var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
+            stundeFaellig = stundenFeuer.HasValue && nowUtc >= stundenFeuer.Value;
+            (tagGefeuert, stundeGefeuert) = FireCounts(upload);
+        }
+
         if (!tagFaellig && !stundeFaellig)
         {
             return false;
+        }
+
+        // F-M351-Nachtrag: a stop marker overrides any stored fire for this direction, but only when
+        // a fire is actually due. When nothing is pending we already returned false so the tick
+        // continues to the anchor jobs. The marker is NOT consumed here — it is removed by the next
+        // run or by Resume.
+        if (DirectionStopMarkerPresent(DataFolder(), upload))
+        {
+            bool had;
+            lock (_fireLock)
+            {
+                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+                had = tag.HasValue || stunde.HasValue;
+                if (had)
+                {
+                    ClearDirectionFire(upload);
+                    PersistRecoveryFires();
+                }
+            }
+
+            if (had)
+            {
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe] Recovery fire ({Direction}) dropped: stop marker is set — the stored fire will not fire (F-M351).",
+                    upload ? "upload" : "download");
+            }
+
+            return true; // direction handled for this tick
+        }
+
+        // F-M1213: the maximum number of fires per pot and direction. A due fire whose counter
+        // already stands at the cap is dropped — the direction waits for its next regular run
+        // (on arrival, manual, refetch), which resets the counters. Both pots are judged
+        // separately, the other one may still fire.
+        if (tagFaellig && !FireWithinCap(tagGefeuert, DayFireCap(upload)))
+        {
+            lock (_fireLock)
+            {
+                if (upload)
+                {
+                    _recoveryFireUploadUtc = null;
+                    _recoveryFireUploadWhy = null;
+                    _recoveryFireUploadSources.Clear();
+                }
+                else
+                {
+                    _recoveryFireDownloadUtc = null;
+                    _recoveryFireDownloadWhy = null;
+                    _recoveryFireDownloadSources.Clear();
+                }
+
+                PersistRecoveryFires();
+            }
+
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (F-M1213).",
+                upload ? "upload" : "download",
+                tagGefeuert,
+                DayFireCap(upload));
+            tagFaellig = false;
+        }
+
+        if (stundeFaellig && !FireWithinCap(stundeGefeuert, HourFireCap(upload)))
+        {
+            lock (_fireLock)
+            {
+                if (upload)
+                {
+                    _hourFireUploadUtc = null;
+                    _hourFireUploadWhy = null;
+                    _hourFireUploadSources.Clear();
+                }
+                else
+                {
+                    _hourFireDownloadUtc = null;
+                    _hourFireDownloadWhy = null;
+                    _hourFireDownloadSources.Clear();
+                }
+
+                PersistRecoveryFires();
+            }
+
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (F-M1213).",
+                upload ? "upload" : "download",
+                stundeGefeuert,
+                HourFireCap(upload));
+            stundeFaellig = false;
+        }
+
+        if (!tagFaellig && !stundeFaellig)
+        {
+            return true; // both due fires were dropped at the cap
         }
 
         // (14.09.2026): during early startup the TaskManager may not have registered the plugin tasks
@@ -1650,62 +2165,79 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return true;
         }
 
+        // Consume the fire under lock. Re-check the due state because another thread may have
+        // cancelled or deferred it while we were outside the lock.
         var umfang = new List<string>();
         var gruende = new List<string>();
-        if (tagFaellig)
+        string[]? umfangFest;
+        lock (_fireLock)
         {
-            var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
-            umfang.AddRange(quellen);
-            quellen.Clear();
-            gruende.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
-                ?? "quota window has reset");
+            var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
+            stundeFaellig = stundenFeuer.HasValue && nowUtc >= stundenFeuer.Value;
+
+            if (tagFaellig)
+            {
+                var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+                umfang.AddRange(quellen);
+                quellen.Clear();
+                gruende.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
+                    ?? "quota window has reset");
+                if (upload)
+                {
+                    _recoveryFireUploadUtc = null;
+                    _recoveryFireUploadWhy = null;
+                    _dayFiresUpload++;
+                }
+                else
+                {
+                    _recoveryFireDownloadUtc = null;
+                    _recoveryFireDownloadWhy = null;
+                    _dayFiresDownload++;
+                }
+            }
+
+            if (stundeFaellig)
+            {
+                var quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
+                umfang.AddRange(quellen);
+                quellen.Clear();
+                gruende.Add("the hourly window has rolled on");
+                if (upload)
+                {
+                    _hourFireUploadUtc = null;
+                    _hourFireUploadWhy = null;
+                    _hourFiresUpload++;
+                }
+                else
+                {
+                    _hourFireDownloadUtc = null;
+                    _hourFireDownloadWhy = null;
+                    _hourFiresDownload++;
+                }
+            }
+
+            umfangFest = umfang.Distinct(StringComparer.Ordinal).ToArray();
             if (upload)
             {
-                _recoveryFireUploadUtc = null;
-                _recoveryFireUploadWhy = null;
+                _firedScopeUpload = umfangFest.Length > 0 ? umfangFest : null;
             }
             else
             {
-                _recoveryFireDownloadUtc = null;
-                _recoveryFireDownloadWhy = null;
+                _firedScopeDownload = umfangFest.Length > 0 ? umfangFest : null;
             }
+
+            var richtung = upload ? "upload" : "download";
+            ResetReschedule(richtung); // really fired — clear the 16x counter
+            PersistRecoveryFires();
         }
 
-        if (stundeFaellig)
-        {
-            var quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
-            umfang.AddRange(quellen);
-            quellen.Clear();
-            gruende.Add("the hourly window has rolled on");
-            if (upload)
-            {
-                _hourFireUploadUtc = null;
-                _hourFireUploadWhy = null;
-            }
-            else
-            {
-                _hourFireDownloadUtc = null;
-                _hourFireDownloadWhy = null;
-            }
-        }
-
-        var umfangFest = umfang.Distinct(StringComparer.Ordinal).ToArray();
-        if (upload)
-        {
-            _firedScopeUpload = umfangFest.Length > 0 ? umfangFest : null;
-        }
-        else
-        {
-            _firedScopeDownload = umfangFest.Length > 0 ? umfangFest : null;
-        }
-
-        var richtung = upload ? "upload" : "download";
-        ResetReschedule(richtung); // really fired — clear the 16x counter
-        PersistRecoveryFires();
+        var richtungName = upload ? "upload" : "download";
         LogUtil.Normal(
             _logger,
             "[Sub Scribe] Recovery fire: {Direction} — {Reason}; queueing {Direction} run (F-M65, F-M475, F-M902).",
-            richtung,
+            richtungName,
             string.Join("; ", gruende));
         if (upload)
         {
@@ -2123,59 +2655,57 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             // Limit reached: stop pushing this fire forward. Drop it so the
             // direction falls back to its regular anchor instead of spinning.
-            if (upload)
+            lock (_fireLock)
             {
-                _recoveryFireUploadUtc = null;
-                _recoveryFireUploadWhy = null;
-                _recoveryFireUploadSources.Clear(); // F-M897: no scope without a fire
-                _hourFireUploadUtc = null;          // F-M902: the direction's hour fire with
-                _hourFireUploadWhy = null;
-                _hourFireUploadSources.Clear();
-            }
-            else
-            {
-                _recoveryFireDownloadUtc = null;
-                _recoveryFireDownloadWhy = null;
-                _recoveryFireDownloadSources.Clear(); // F-M897: no scope without a fire
-                _hourFireDownloadUtc = null;        // F-M902
-                _hourFireDownloadWhy = null;
-                _hourFireDownloadSources.Clear();
+                ClearDirectionFire(upload);
+                PersistRecoveryFires();
             }
 
-            PersistRecoveryFires();
+            _logger.LogWarning(
+                "[Sub Scribe] Recovery fire ({Direction}) dropped — reschedule limit reached, falling back to regular anchor (F-M117).",
+                upload ? "upload" : "download");
             return;
         }
 
         var spaced = DateTime.UtcNow.AddMinutes(JobSpacing(Plugin.Instance!.Configuration));
+        var jetzt = DateTime.UtcNow;
 
         // F-M902: what was due is what gets deferred. If only the hour fire is pending, it moves — otherwise
         // a held run would have put the day fire on a due time that never fired.
-        if (upload)
+        lock (_fireLock)
         {
-            if (_recoveryFireUploadUtc is { } tagUp && DateTime.UtcNow >= tagUp)
+            if (upload)
             {
-                _recoveryFireUploadUtc = spaced;
+                if (_recoveryFireUploadUtc is { } tagUp && jetzt >= tagUp)
+                {
+                    _recoveryFireUploadUtc = spaced;
+                    _recoveryFireUploadWhy = "respaced";
+                }
+
+                if (_hourFireUploadUtc is { } stundeUp && jetzt >= stundeUp)
+                {
+                    _hourFireUploadUtc = spaced;
+                    _hourFireUploadWhy = "respaced";
+                }
+            }
+            else
+            {
+                if (_recoveryFireDownloadUtc is { } tagDown && jetzt >= tagDown)
+                {
+                    _recoveryFireDownloadUtc = spaced;
+                    _recoveryFireDownloadWhy = "respaced";
+                }
+
+                if (_hourFireDownloadUtc is { } stundeDown && jetzt >= stundeDown)
+                {
+                    _hourFireDownloadUtc = spaced;
+                    _hourFireDownloadWhy = "respaced";
+                }
             }
 
-            if (_hourFireUploadUtc is { } stundeUp && DateTime.UtcNow >= stundeUp)
-            {
-                _hourFireUploadUtc = spaced;
-            }
+            PersistRecoveryFires();
         }
-        else
-        {
-            if (_recoveryFireDownloadUtc is { } tagDown && DateTime.UtcNow >= tagDown)
-            {
-                _recoveryFireDownloadUtc = spaced;
-            }
 
-            if (_hourFireDownloadUtc is { } stundeDown && DateTime.UtcNow >= stundeDown)
-            {
-                _hourFireDownloadUtc = spaced;
-            }
-        }
-
-        PersistRecoveryFires();
         _logger.LogWarning(
             "[Sub Scribe] Recovery fire ({Direction}) deferred — a run holds the lock; retrying at {Retry:yyyy-MM-dd HH:mm} UTC (F-M117).",
             upload ? "upload" : "download",
@@ -2354,47 +2884,63 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// (UTC ISO-8601, round-trip 'O'); consumed keys are written as null.</summary>
     private void PersistRecoveryFires()
     {
-        try
+        lock (_fireLock)
         {
-            // F-M475: the reason token travels with the moment, so a restart keeps both. Tokens carry
-            // no ',' and no ':' — LoadRecoveryFires splits on exactly those.
-            // F-M902: two pools per direction (day and hour). Each line carries moment, reason, scope
-            // and the VOTE BASIS (the bare deadline without jitter) — without the basis, the roll
-            // would be redone after a restart and the vote would lose its reference.
-            var payload = string.Format(
-                CultureInfo.InvariantCulture,
-                "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadHour\":\"{2}\",\"uploadHour\":\"{3}\","
-                + "\"downloadWhy\":\"{4}\",\"uploadWhy\":\"{5}\",\"downloadHourWhy\":\"{6}\",\"uploadHourWhy\":\"{7}\","
-                + "\"downloadBase\":\"{8}\",\"uploadBase\":\"{9}\",\"downloadHourBase\":\"{10}\",\"uploadHourBase\":\"{11}\","
-                + "\"downloadSources\":\"{12}\",\"uploadSources\":\"{13}\",\"downloadHourSources\":\"{14}\",\"uploadHourSources\":\"{15}\"}}",
-                _recoveryFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _recoveryFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _hourFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _hourFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _recoveryFireDownloadUtc.HasValue ? (_recoveryFireDownloadWhy ?? string.Empty) : string.Empty,
-                _recoveryFireUploadUtc.HasValue ? (_recoveryFireUploadWhy ?? string.Empty) : string.Empty,
-                _hourFireDownloadUtc.HasValue ? (_hourFireDownloadWhy ?? string.Empty) : string.Empty,
-                _hourFireUploadUtc.HasValue ? (_hourFireUploadWhy ?? string.Empty) : string.Empty,
-                _dayBaseDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _dayBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _hourBaseDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                _hourBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                // F-M897: the scope survives a restart too — otherwise a restored
-                // fire would fire the whole library again after the start.
-                _recoveryFireDownloadUtc.HasValue ? string.Join("+", _recoveryFireDownloadSources) : string.Empty,
-                _recoveryFireUploadUtc.HasValue ? string.Join("+", _recoveryFireUploadSources) : string.Empty,
-                _hourFireDownloadUtc.HasValue ? string.Join("+", _hourFireDownloadSources) : string.Empty,
-                _hourFireUploadUtc.HasValue ? string.Join("+", _hourFireUploadSources) : string.Empty);
-            File.WriteAllText(Path.Combine(_configDirectory, RecoveryFile), payload);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning("[Sub Scribe] Recovery-fire persist failed: {Msg}", ex.Message);
+            try
+            {
+                // F-M475: the reason token travels with the moment, so a restart keeps both. Tokens carry
+                // no ',' and no ':' — LoadRecoveryFires splits on exactly those.
+                // F-M902: two pools per direction (day and hour). Each line carries moment, reason, scope
+                // and the VOTE BASIS (the bare deadline without jitter) — without the basis, the roll
+                // would be redone after a restart and the vote would lose its reference.
+                var payload = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadHour\":\"{2}\",\"uploadHour\":\"{3}\","
+                    + "\"downloadWhy\":\"{4}\",\"uploadWhy\":\"{5}\",\"downloadHourWhy\":\"{6}\",\"uploadHourWhy\":\"{7}\","
+                    + "\"downloadBase\":\"{8}\",\"uploadBase\":\"{9}\",\"downloadHourBase\":\"{10}\",\"uploadHourBase\":\"{11}\","
+                    + "\"downloadSources\":\"{12}\",\"uploadSources\":\"{13}\",\"downloadHourSources\":\"{14}\",\"uploadHourSources\":\"{15}\","
+                    + "\"downloadDayCount\":\"{16}\",\"downloadHourCount\":\"{17}\",\"uploadDayCount\":\"{18}\",\"uploadHourCount\":\"{19}\"}}",
+                    _recoveryFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _recoveryFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _hourFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _hourFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _recoveryFireDownloadUtc.HasValue ? (_recoveryFireDownloadWhy ?? string.Empty) : string.Empty,
+                    _recoveryFireUploadUtc.HasValue ? (_recoveryFireUploadWhy ?? string.Empty) : string.Empty,
+                    _hourFireDownloadUtc.HasValue ? (_hourFireDownloadWhy ?? string.Empty) : string.Empty,
+                    _hourFireUploadUtc.HasValue ? (_hourFireUploadWhy ?? string.Empty) : string.Empty,
+                    _dayBaseDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _dayBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _hourBaseDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    _hourBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    // F-M897: the scope survives a restart too — otherwise a restored
+                    // fire would fire the whole library again after the start.
+                    _recoveryFireDownloadUtc.HasValue ? string.Join("+", _recoveryFireDownloadSources) : string.Empty,
+                    _recoveryFireUploadUtc.HasValue ? string.Join("+", _recoveryFireUploadSources) : string.Empty,
+                    _hourFireDownloadUtc.HasValue ? string.Join("+", _hourFireDownloadSources) : string.Empty,
+                    _hourFireUploadUtc.HasValue ? string.Join("+", _hourFireUploadSources) : string.Empty,
+                    // F-M1213: the counters survive a restart too, so a restart loop cannot mint fresh fires.
+                    _dayFiresDownload.ToString(CultureInfo.InvariantCulture),
+                    _hourFiresDownload.ToString(CultureInfo.InvariantCulture),
+                    _dayFiresUpload.ToString(CultureInfo.InvariantCulture),
+                    _hourFiresUpload.ToString(CultureInfo.InvariantCulture));
+                File.WriteAllText(Path.Combine(_configDirectory, RecoveryFile), payload);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("[Sub Scribe] Recovery-fire persist failed: {Msg}", ex.Message);
+            }
         }
     }
 
-    /// <summary>F-M116: reload pending recovery fires on startup. Past-due fires
-    /// stay as-is — CheckAndFire consumes them on the first tick (immediate fire).</summary>
+    /// <summary>
+    /// F-M116: reload pending recovery fires on startup. Past-due fires stay as-is — CheckAndFire
+    /// consumes them on the first tick (immediate fire).
+    /// <para>
+    /// F-M351: if a stop marker exists for a direction, any fire stored for that direction is
+    /// discarded before it reaches the in-memory fields, and the file is rewritten empty so the
+    /// next restart does not resurrect it either.
+    /// </para>
+    /// </summary>
     private void LoadRecoveryFires()
     {
         try
@@ -2407,112 +2953,179 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
             var payload = File.ReadAllText(file);
             bool any = false;
-            foreach (var part in payload.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            lock (_fireLock)
             {
-                var kv = part.Split(':', 2);
-                if (kv.Length != 2)
+                foreach (var part in payload.Split(',', StringSplitOptions.RemoveEmptyEntries))
                 {
-                    continue;
-                }
-
-                var raw = kv[1].Trim().Trim('"', '}');
-                if (string.IsNullOrWhiteSpace(raw))
-                {
-                    continue;
-                }
-
-                // F-M902: the keys are compared EXACTLY. Before, `Contains` decided, and
-                // "downloadHour" contains "download" — the hour fire would have been loaded as a day fire
-                // and the separation of the two pools would be gone again at the first restart.
-                var schluessel = kv[0].Trim().Trim('"');
-                bool stunde = schluessel.Contains("Hour", StringComparison.OrdinalIgnoreCase);
-                bool basis = schluessel.Contains("Base", StringComparison.OrdinalIgnoreCase);
-                bool hoch = schluessel.Contains("upload", StringComparison.OrdinalIgnoreCase);
-
-                if (schluessel.Contains("Why", StringComparison.OrdinalIgnoreCase))
-                {
-                    var grund = string.IsNullOrWhiteSpace(raw) ? null : raw;
-                    if (stunde && hoch)
+                    var kv = part.Split(':', 2);
+                    if (kv.Length != 2)
                     {
-                        _hourFireUploadWhy = grund;
-                    }
-                    else if (stunde)
-                    {
-                        _hourFireDownloadWhy = grund;
-                    }
-                    else if (hoch)
-                    {
-                        _recoveryFireUploadWhy = grund;
-                    }
-                    else
-                    {
-                        _recoveryFireDownloadWhy = grund;
+                        continue;
                     }
 
-                    continue;
-                }
-
-                if (schluessel.Contains("Sources", StringComparison.OrdinalIgnoreCase))
-                {
-                    var ziel = stunde
-                        ? (hoch ? _hourFireUploadSources : _hourFireDownloadSources)
-                        : (hoch ? _recoveryFireUploadSources : _recoveryFireDownloadSources);
-                    ziel.Clear();
-                    foreach (var name in raw.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                    var raw = kv[1].Trim().Trim('"', '}');
+                    if (string.IsNullOrWhiteSpace(raw))
                     {
-                        var sauber = name.Trim();
-                        if (sauber.Length > 0)
+                        continue;
+                    }
+
+                    // F-M902: the keys are compared EXACTLY. Before, `Contains` decided, and
+                    // "downloadHour" contains "download" — the hour fire would have been loaded as a day fire
+                    // and the separation of the two pools would be gone again at the first restart.
+                    var schluessel = kv[0].Trim().Trim('"');
+                    bool stunde = schluessel.Contains("Hour", StringComparison.OrdinalIgnoreCase);
+                    bool basis = schluessel.Contains("Base", StringComparison.OrdinalIgnoreCase);
+                    bool hoch = schluessel.Contains("upload", StringComparison.OrdinalIgnoreCase);
+
+                    // F-M1213: the fire counters travel with the file — digits, not a date.
+                    if (schluessel.Contains("Count", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var anzahl))
                         {
-                            ziel.Add(sauber);
+                            if (hoch)
+                            {
+                                if (stunde)
+                                {
+                                    _hourFiresUpload = anzahl;
+                                }
+                                else
+                                {
+                                    _dayFiresUpload = anzahl;
+                                }
+                            }
+                            else if (stunde)
+                            {
+                                _hourFiresDownload = anzahl;
+                            }
+                            else
+                            {
+                                _dayFiresDownload = anzahl;
+                            }
                         }
+
+                        continue;
                     }
 
-                    continue;
-                }
-
-                if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when))
-                {
-                    var zeit = when.ToUniversalTime();
-                    if (basis)
+                    if (schluessel.Contains("Why", StringComparison.OrdinalIgnoreCase))
                     {
+                        var grund = string.IsNullOrWhiteSpace(raw) ? null : raw;
                         if (stunde && hoch)
                         {
-                            _hourBaseUploadUtc = zeit;
+                            _hourFireUploadWhy = grund;
                         }
                         else if (stunde)
                         {
-                            _hourBaseDownloadUtc = zeit;
+                            _hourFireDownloadWhy = grund;
                         }
                         else if (hoch)
                         {
-                            _dayBaseUploadUtc = zeit;
+                            _recoveryFireUploadWhy = grund;
                         }
                         else
                         {
-                            _dayBaseDownloadUtc = zeit;
+                            _recoveryFireDownloadWhy = grund;
+                        }
+
+                        continue;
+                    }
+
+                    if (schluessel.Contains("Sources", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var ziel = stunde
+                            ? (hoch ? _hourFireUploadSources : _hourFireDownloadSources)
+                            : (hoch ? _recoveryFireUploadSources : _recoveryFireDownloadSources);
+                        ziel.Clear();
+                        foreach (var name in raw.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var sauber = name.Trim();
+                            if (sauber.Length > 0)
+                            {
+                                ziel.Add(sauber);
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when))
+                    {
+                        var zeit = when.ToUniversalTime();
+                        if (basis)
+                        {
+                            if (stunde && hoch)
+                            {
+                                _hourBaseUploadUtc = zeit;
+                            }
+                            else if (stunde)
+                            {
+                                _hourBaseDownloadUtc = zeit;
+                            }
+                            else if (hoch)
+                            {
+                                _dayBaseUploadUtc = zeit;
+                            }
+                            else
+                            {
+                                _dayBaseDownloadUtc = zeit;
+                            }
+                        }
+                        else if (stunde && hoch)
+                        {
+                            _hourFireUploadUtc = zeit;
+                        }
+                        else if (stunde)
+                        {
+                            _hourFireDownloadUtc = zeit;
+                        }
+                        else if (hoch)
+                        {
+                            _recoveryFireUploadUtc = zeit;
+                        }
+                        else
+                        {
+                            _recoveryFireDownloadUtc = zeit;
                         }
                     }
-                    else if (stunde && hoch)
-                    {
-                        _hourFireUploadUtc = zeit;
-                    }
-                    else if (stunde)
-                    {
-                        _hourFireDownloadUtc = zeit;
-                    }
-                    else if (hoch)
-                    {
-                        _recoveryFireUploadUtc = zeit;
-                    }
-                    else
-                    {
-                        _recoveryFireDownloadUtc = zeit;
-                    }
                 }
+
+                // F-M351: a stop marker overrides the file. Drop the direction's fires before they
+                // become live state, and mirror the cleared state back to disk.
+                bool stopDownload = DirectionStopMarkerPresent(DataFolder(), upload: false);
+                bool stopUpload = DirectionStopMarkerPresent(DataFolder(), upload: true);
+                if (stopDownload)
+                {
+                    _recoveryFireDownloadUtc = null;
+                    _recoveryFireDownloadWhy = null;
+                    _recoveryFireDownloadSources.Clear();
+                    _hourFireDownloadUtc = null;
+                    _hourFireDownloadWhy = null;
+                    _hourFireDownloadSources.Clear();
+                    _dayBaseDownloadUtc = null;
+                    _hourBaseDownloadUtc = null;
+                }
+
+                if (stopUpload)
+                {
+                    _recoveryFireUploadUtc = null;
+                    _recoveryFireUploadWhy = null;
+                    _recoveryFireUploadSources.Clear();
+                    _hourFireUploadUtc = null;
+                    _hourFireUploadWhy = null;
+                    _hourFireUploadSources.Clear();
+                    _dayBaseUploadUtc = null;
+                    _hourBaseUploadUtc = null;
+                }
+
+                if (stopDownload || stopUpload)
+                {
+                    PersistRecoveryFires();
+                }
+
+                any = _recoveryFireDownloadUtc.HasValue || _recoveryFireUploadUtc.HasValue
+                    || _hourFireDownloadUtc.HasValue || _hourFireUploadUtc.HasValue;
             }
 
-            if (_recoveryFireDownloadUtc.HasValue || _recoveryFireUploadUtc.HasValue
-                || _hourFireDownloadUtc.HasValue || _hourFireUploadUtc.HasValue)
+            if (any)
             {
                 LogUtil.Normal(_logger,
                     "[Sub Scribe] Recovery fires restored from disk: download {D}, upload {U}, download hour {Dh}, upload hour {Uh} (F-M116, F-M902).",

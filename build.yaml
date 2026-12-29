@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.15"
+version: "12.4.4.23"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,14 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.23: the pending activities table follows the direction switches — postprocessing reports upload, refetch reports download, upload or both and is dropped when neither direction is on, and the first column is Dir with short values; the AI account filter also drops the official-source importer Crunchyroll (F-M1216, F-M1076).
+  v12.4.4.22: Next activities is a real h3 now with the same look as the other headings, its kind column reads daily recovery / hourly recovery, and a local deferral line is dropped when its date is already a table row (F-M1216).
+  v12.4.4.21: the pending fires carry the heading Next activities; the worker lines that only repeated a table row are gone, and a deferred cycle now sits in the table as both / lock spacing (F-M1216).
+  v12.4.4.20: the pending fires are listed as a small table (direction, kind, next) and only what is really pending appears — no zero counts, no empty rows (F-M1216); a stop survives a restart: the fire file is written under one lock, and a stop marker drops a stored fire at load time and only blocks when a fire is due (F-M351).
+  v12.4.4.19: the worker row lists the next attempts with date and time, including the database refresh, the OSHash refresh and the upload postprocessing; a tvsubtitles series must start in our first-air year or a new one is created, and nothing is created without a known year (F-M1214); a discarded candidate stays remembered instead of being fetched again (F-M452).
+  v12.4.4.18: a series carries its year into the search (file name first, then the first-air year) and a stored tvsubtitles show number that does not match the year list is dropped and resolved again instead of uploading into the wrong namesake (F-M1214).
+  v12.4.4.17: the recovery-fire checkbox retires — a cap of 0 means no fires of that pot, and a stored-off switch becomes 0 caps once; arrivals, fires and the catch-up are covered by the new reset rule (F-M1213).
+  v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as "x of y" under the workers; arrivals and fire runs reset nothing (F-M1213).
   v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).
   v12.4.4.14: a request without an answer within the answer timeout costs one strike at once; a 429 still walks its ladder first (F-M1211).
   v12.4.4.12: the strike window is 1200x the API pace (F-M1208).

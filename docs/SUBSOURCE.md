@@ -297,5 +297,22 @@ offset is **three to five seconds**.
 
 ## Where it sits
 
-The source leads the default order: `subsource, subdl, tvsubtitles, moviesubtitles, opensubtitles`
-(F-M836). The catalogue overview in `manifest.json` and the README name it as well (F-M837).
+The source leads the default order (F-M836); the sequence itself is the seat list of `SourceRegistry`
+(last set by F-M1127). The catalogue overview in `manifest.json` and the README name it as well (F-M837).
+
+## The third strike carries a fire (F-M1130, F-M1207)
+
+The 429 brake of this source keeps its own rule (F-M830): only the **minute** window is sat out
+(reset plus three to five seconds), while a spent **hour** or **day** bucket takes the source out of
+the run and arms its fire (F-M898/F-M902, described above). That rule is unchanged.
+
+A source that does not answer follows the house rule like every other. Three faults of the transient
+kind inside the strike window take it out of the **rest of the run** and arm one hour fire — the hour
+after next, plus 5 to 35 minutes (F-M898/F-M902). The window is **1200× the API pace** (600 s with the
+default 0.5 s tick, F-M1208). A request that gets no answer within the answer timeout (**125× the API
+pace**, 62.5 s at the default tick) costs one strike at once and is not retried (F-M1211); a thrown
+transient network failure counts the same way (F-M1212); a caller stop never does. A bodyless 429
+still walks the 5/25/125 ladder first (F-M1201) — this source's own wait then runs on top of it.
+
+Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source; the former split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.

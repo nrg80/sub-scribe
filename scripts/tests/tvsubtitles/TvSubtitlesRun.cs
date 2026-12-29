@@ -407,6 +407,38 @@ internal static class Program
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, null) == TvstShowStatus.Unclear,
             "created+id, unclear+id, created without id, refused without id are four different answers");
 
+        // F-M1214: the year match is on the FIRST year, not the range.
+        var jahrTreffer = new List<Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ShowEntry>
+        {
+            new(4242, "Weissensee", 2010, 2013),
+        };
+        var passt = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2010);
+        Check("ResolveShowForYear matches when the entry starts in our year (F-M1214)",
+            passt.Id == 4242 && passt.Reason is null,
+            "id=" + (passt.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+
+        var spanne = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(jahrTreffer, "Weissensee", 2012);
+        Check("ResolveShowForYear rejects a range hit that does not start in our year (F-M1214)",
+            spanne.Id is null && spanne.Reason is null,
+            "id=" + (spanne.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+
+        // F-M1214-Nachtrag 2: TvstShowLookup refuses creation when no first-air year is known.
+        var jahrHandler = new SimpleShowListHandler(Fixture("add-tvshow-select.html"));
+        var jahrLookup = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(jahrHandler)));
+        var jahr0 = await jahrLookup
+            .FindOrCreateAsync("Unknown Show", 0, 1, "jahr0", dryRun: false, CancellationToken.None)
+            .ConfigureAwait(false);
+        var jahrNull = await jahrLookup
+            .FindOrCreateAsync("Unknown Show", null, 1, "jahrNull", dryRun: false, CancellationToken.None)
+            .ConfigureAwait(false);
+        Check("TvstShowLookup refuses creation without a known first-air year (F-M1214-Nachtrag 2)",
+            jahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && jahr0.TitleId is null
+            && jahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && jahrNull.TitleId is null
+            && jahrHandler.Posts == 0,
+            "state0=" + jahr0.State + " stateNull=" + jahrNull.State + " posts=" + jahrHandler.Posts);
+
         // ---- 6. the parsers against the pages the site served -----------------------------------
         var addHtml = Fixture("add-tvshow-select.html");
         var shows = TvSubtitlesClient.ParseShows(addHtml);
@@ -1848,6 +1880,29 @@ internal static class Program
             }
 
             return response;
+        }
+    }
+
+    /// <summary>F-M1214-Nachtrag 2: a handler that only returns the show list and counts posts.</summary>
+    private sealed class SimpleShowListHandler : HttpMessageHandler
+    {
+        private readonly string _html;
+
+        public int Posts { get; private set; }
+
+        public SimpleShowListHandler(string html) => _html = html;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                Posts++;
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(_html, Encoding.UTF8, "text/html"),
+            });
         }
     }
 }

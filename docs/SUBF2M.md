@@ -111,10 +111,12 @@ refused; the engine guesses nothing.
 
 ## Where it sits
 
-**Seat 3, directly above tvsubtitles.net** (operator's words: "oder: right above tvst", F-M933). The order is
-`subsource.net`, `SubDL.com`, `subf2m.co`, `tvsubtitles.net`, `moviesubtitles.org`, `opensubtitles.com`, and
-it is carried in four places that all have to agree: `SourceRegistry.Seats`, the `gehoert` array of
-`SourceRegistry.Build`, the status-light block of `configPage.html` and the stored `SourceOrderList`.
+**Seat 2 of 9** (operator's words 09.12.2026: "oder: right above tvst", F-M933); since F-M1127
+addic7ed.com sits between it and tvsubtitles.net. The default order is `subsource.net`, `subf2m.co`,
+`addic7ed.com`, `tvsubtitles.net`, `yts-subs.com`, `moviesubtitles.org`, `SubDL.com`,
+`opensubtitles.com`, `wyzie.io`, and it is carried in four places that all have to agree:
+`SourceRegistry.Seats`, the `gehoert` array of `SourceRegistry.Build`, the status-light block of
+`configPage.html` and the stored `SourceOrderList`.
 
 ## What it costs and what it limits
 

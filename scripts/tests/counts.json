@@ -235,7 +235,7 @@
   },
   "T198": {
    "suite": "stopfire",
-   "checks": 29
+   "checks": 64
   },
   "T201": {
    "suite": "hipool",
@@ -247,11 +247,11 @@
   },
   "T203": {
    "suite": "tvsubtitles",
-   "checks": 40
+   "checks": 42
   },
   "T205": {
    "suite": "endpoints",
-   "checks": 37
+   "checks": 38
   },
   "T206": {
    "suite": "endpoints",
@@ -271,7 +271,7 @@
   },
   "T210": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 6
   },
   "T211": {
    "suite": "endpoints",
@@ -343,7 +343,7 @@
   },
   "T228": {
    "suite": "moviesubtitles",
-   "checks": 84
+   "checks": 85
   },
   "T229": {
    "suite": "endpoints",
@@ -383,7 +383,7 @@
   },
   "T238": {
    "suite": "tvsubtitles",
-   "checks": 15
+   "checks": 16
   },
   "T239": {
    "suite": "moviesubtitles",
@@ -1756,7 +1756,7 @@
   },
   "T526": {
    "suite": "sources",
-   "checks": 7
+   "checks": 10
   },
   "T527": {
    "suite": "endpoints",
@@ -2538,7 +2538,7 @@
   },
   "T658": {
    "suite": "aifilter",
-   "checks": 6,
+   "checks": 7,
    "requirement": "F-M1076",
    "title": "Die Liste der automatischen Konten"
   },
@@ -2974,12 +2974,6 @@
    "requirement": "F-M1159",
    "title": "Kein anonymer Zugriff auf opensubtitles.com"
   },
-  "T734": {
-   "suite": "endpoints",
-   "checks": 7,
-   "requirement": "F-M1160",
-   "title": "Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus"
-  },
   "T735": {
    "suite": "endpoints",
    "checks": 4,
@@ -3183,6 +3177,48 @@
    "checks": 5,
    "requirement": "F-M1212",
    "title": "Geworfener Netzfehler zaehlt wie zurueckgegebener Transient-Fault"
+  },
+  "T769": {
+   "suite": "endpoints",
+   "checks": 10,
+   "requirement": "F-M1213",
+   "title": "Deckel je Richtung und Topf fuer Wiederanlauf-Feuer, Zaehler in der Worker-Zeile"
+  },
+  "T770": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1213",
+   "title": "Ankunftslauf resettet die Recovery-Fire-Zaehler nicht"
+  },
+  "T771": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1213",
+   "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
+  },
+  "T772": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1214",
+   "title": "Serien tragen ihr Jahr in den SubDL-Suchweg"
+  },
+  "T773": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "F-M1214",
+   "title": "Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht"
+  },
+  "T774": {
+   "suite": "endpoints",
+   "checks": 16,
+   "requirement": "F-M1216",
+   "title": "Worker-Zeile zaehlt nur anstehende Recovery-Fires und Ankunftsfeuer; alles auf Debug geloggt"
+  },
+  "T734": {
+   "suite": "endpoints",
+   "checks": 8,
+   "requirement": "F-M1213",
+   "title": "Recovery-Fire-Schalter entfallen; Deckel 0 bedeutet kein Feuer des Topfes"
   }
-}
+ }
 }

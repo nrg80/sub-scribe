@@ -675,6 +675,8 @@ public class ScribeStatusController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
+        var cfg = plugin.Configuration;
+
         var rows = plugin.WorkerRuns.List();
 
         // F-M292/F-M294 (user decision 03.10.2026): a worker whose deferred fire is still pending is
@@ -772,12 +774,258 @@ public class ScribeStatusController : ControllerBase
             recoveryFire = recoveryDue;
         }
 
+        // F-M1213: the recovery-fire counters of both directions — how many fires ran since the
+        // last regular run (on arrival, manual, refetch) and the configured cap of each pot.
+        int fireDayDownload = 0, fireHourDownload = 0, fireDayUpload = 0, fireHourUpload = 0;
+        int fireDayDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DefaultFireCap;
+        int fireHourDownloadMax = fireDayDownloadMax;
+        int fireDayUploadMax = fireDayDownloadMax;
+        int fireHourUploadMax = fireDayDownloadMax;
+        try
+        {
+            var coordFires = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordFires != null)
+            {
+                (fireDayDownload, fireHourDownload) = coordFires.FireCounts(upload: false);
+                (fireDayUpload, fireHourUpload) = coordFires.FireCounts(upload: true);
+                fireDayDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DayFireCap(upload: false);
+                fireHourDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourFireCap(upload: false);
+                fireDayUploadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DayFireCap(upload: true);
+                fireHourUploadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourFireCap(upload: true);
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the line then reads 0 of 6.
+        }
+
+        // F-M1216: pending recovery fires by direction and pot — what the coordinator still has to fire.
+        int pendingDownloadDay = 0, pendingDownloadHour = 0, pendingUploadDay = 0, pendingUploadHour = 0;
+        DateTime pendingDownloadDayUtc = default, pendingDownloadHourUtc = default;
+        DateTime pendingUploadDayUtc = default, pendingUploadHourUtc = default;
+        try
+        {
+            var coordPending = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordPending != null)
+            {
+                if (coordPending.TryDirectionFires(upload: false, out pendingDownloadDayUtc, out pendingDownloadHourUtc))
+                {
+                    pendingDownloadDay = pendingDownloadDayUtc != default ? 1 : 0;
+                    pendingDownloadHour = pendingDownloadHourUtc != default ? 1 : 0;
+                }
+
+                if (coordPending.TryDirectionFires(upload: true, out pendingUploadDayUtc, out pendingUploadHourUtc))
+                {
+                    pendingUploadDay = pendingUploadDayUtc != default ? 1 : 0;
+                    pendingUploadHour = pendingUploadHourUtc != default ? 1 : 0;
+                }
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the line reads all pending 0.
+        }
+
+        // F-M1216-Nachtrag: the on-arrival debounce of the dispatcher is itself a pending fire.
+        DateTime? arrivalDown = null;
+        DateTime? arrivalUp = null;
+        try
+        {
+            var arrival = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeEventDispatcher.Instance?.GetArrivalFire() ?? (false, false, (DateTime?)null);
+            if (arrival.Download && arrival.Due.HasValue)
+            {
+                arrivalDown = arrival.Due.Value;
+            }
+
+            if (arrival.Upload && arrival.Due.HasValue)
+            {
+                arrivalUp = arrival.Due.Value;
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — no arrival fire then.
+        }
+
+        var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+        var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+
+        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
+        // oshash/postprocess/refetch); ein bool Respaced sagt, dass der Termin wegen Lock-Spacing
+        // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
+        // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
+        // deferred cycle anchor.
+        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At)>();
+        try
+        {
+            var coordNext = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordNext != null)
+            {
+                if (coordNext.TryDirectionFires(upload: false, out var dlDay, out var dlHour))
+                {
+                    if (dlDay != default)
+                    {
+                        var dlDayWhy = coordNext.GetPendingFireWhy(upload: false, isHour: false);
+                        var dlDayRespaced = string.Equals(dlDayWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("download", "day", dlDayRespaced, dlDay));
+                    }
+
+                    if (dlHour != default)
+                    {
+                        var dlHourWhy = coordNext.GetPendingFireWhy(upload: false, isHour: true);
+                        var dlHourRespaced = string.Equals(dlHourWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("download", "hour", dlHourRespaced, dlHour));
+                    }
+                }
+
+                if (coordNext.TryDirectionFires(upload: true, out var ulDay, out var ulHour))
+                {
+                    if (ulDay != default)
+                    {
+                        var ulDayWhy = coordNext.GetPendingFireWhy(upload: true, isHour: false);
+                        var ulDayRespaced = string.Equals(ulDayWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("upload", "day", ulDayRespaced, ulDay));
+                    }
+
+                    if (ulHour != default)
+                    {
+                        var ulHourWhy = coordNext.GetPendingFireWhy(upload: true, isHour: true);
+                        var ulHourRespaced = string.Equals(ulHourWhy, "respaced", StringComparison.Ordinal);
+                        fireNextItems.Add(("upload", "hour", ulHourRespaced, ulHour));
+                    }
+                }
+
+                // F-M1216-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
+                // switches. Both on → both; only download → download; only upload → upload; neither →
+                // the refetch row is omitted entirely.
+                string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
+                    : cfg.AnyDownloadEnabled ? "download"
+                    : cfg.AnyUploadEnabled ? "upload"
+                    : null;
+
+                // F-M1216-Nachtrag 2: the regular refetch anchor (from the configured interval).
+                var refetchFire = coordNext.GetNextRefetchFire();
+                if (refetchDirection != null && refetchFire.HasValue)
+                {
+                    fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value));
+                }
+
+                // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
+                // are part of the unified next-fire list. The postprocessing only appears when upload
+                // is enabled and an armed moment exists.
+                var dbFire = coordNext.GetNextDatabaseRefreshFire();
+                if (dbFire.HasValue)
+                {
+                    var dbWhy = coordNext.GetMaintenanceFireWhy("refresh");
+                    var dbRespaced = string.Equals(dbWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("both", "database", dbRespaced, dbFire.Value));
+                }
+
+                var oshashFire = coordNext.GetNextOshashRefreshFire();
+                if (oshashFire.HasValue)
+                {
+                    var oshashWhy = coordNext.GetMaintenanceFireWhy("oshash");
+                    var oshashRespaced = string.Equals(oshashWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("both", "oshash", oshashRespaced, oshashFire.Value));
+                }
+
+                var ppFire = coordNext.GetUploadPostprocessDue();
+                if (ppFire.HasValue
+                    && Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.MainSearchUploadOn(cfg))
+                {
+                    var ppWhy = coordNext.GetMaintenanceFireWhy("postprocess");
+                    var ppRespaced = string.Equals(ppWhy, "lockbusy", StringComparison.Ordinal);
+                    fireNextItems.Add(("upload", "postprocess", ppRespaced, ppFire.Value));
+                }
+
+                // F-M623/F-M1216-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
+                // back by the lock — report it as refetch with Respaced=true.
+                var cycleDeferral = coordNext.GetCycleDeferral();
+                if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)
+                {
+                    fireNextItems.Add((refetchDirection, "refetch", true, cycleDeferral.DueUtc.Value));
+                }
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the list stays empty.
+        }
+
+        if (arrivalDown.HasValue)
+        {
+            fireNextItems.Add(("download", "arrival", false, arrivalDown.Value));
+        }
+
+        if (arrivalUp.HasValue)
+        {
+            fireNextItems.Add(("upload", "arrival", false, arrivalUp.Value));
+        }
+
+        fireNextItems.Sort((a, b) => a.At.CompareTo(b.At));
+        var fireNextDebug = fireNextItems.Count == 0
+            ? "next []"
+            : "next [" + string.Join(", ", fireNextItems.Select(x => $"{x.Direction} {x.Kind}{(x.Respaced ? " (respaced)" : "")} {x.At:yyyy-MM-dd HH:mm}Z")) + "]";
+
+        // F-M1216: one debug line with everything the worker line calculated. No warning/info.
+        _logger.LogDebug(
+            "[Sub Scribe] recovery fires: counts download {DD}/{DH} upload {UD}/{UH}, "
+            + "caps download {DDC}/{DHC} upload {UDC}/{UHC}, "
+            + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH}, "
+            + "arrival download {ADT} upload {AUT} "
+            + "{FireNextDebug} "
+            + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (F-M1216).",
+            fireDayDownload, fireHourDownload, fireDayUpload, fireHourUpload,
+            fireDayDownloadMax, fireHourDownloadMax, fireDayUploadMax, fireHourUploadMax,
+            pendingDownloadDayUtc == default ? "-" : pendingDownloadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingDownloadHourUtc == default ? "-" : pendingDownloadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingUploadDayUtc == default ? "-" : pendingUploadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingUploadHourUtc == default ? "-" : pendingUploadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            arrivalDownText,
+            arrivalUpText,
+            fireNextDebug,
+            pendingDownloadDay, pendingDownloadHour, pendingUploadDay, pendingUploadHour);
+
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             // F-M881: empty as long as nothing is due — the page then writes no row.
             RecoveryFire = recoveryFire?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-            // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
+            // F-M1213: "x of y" of both pots and directions for the workers line.
+            FireCounts = new
+            {
+                DownloadDay = fireDayDownload,
+                DownloadHour = fireHourDownload,
+                DownloadDayMax = fireDayDownloadMax,
+                DownloadHourMax = fireHourDownloadMax,
+                UploadDay = fireDayUpload,
+                UploadHour = fireHourUpload,
+                UploadDayMax = fireDayUploadMax,
+                UploadHourMax = fireHourUploadMax
+            },
+            // F-M1216: which pots are still pending, shown in the worker line.
+            FirePending = new
+            {
+                DownloadDay = pendingDownloadDay,
+                DownloadHour = pendingDownloadHour,
+                UploadDay = pendingUploadDay,
+                UploadHour = pendingUploadHour
+            },
+            // F-M1216-Nachtrag: the on-arrival debounce fire, per direction, shown in the worker line.
+            FireArrival = new
+            {
+                Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+            },
+            // F-M1216-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
+            // Empty directions are omitted by the page, not by the endpoint.
+            FireNext = fireNextItems.Select(x => new
+            {
+                x.Direction,
+                x.Kind,
+                x.Respaced,
+                At = x.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,
             CycleAttempt = cycleAttempt,

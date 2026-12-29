@@ -3855,7 +3855,12 @@ public sealed class DownloadPipeline : IDisposable
                                             tvSubtitlesDownloadId: herkunftHi.Tvst,
                                         osDownloadId: herkunftHi.Os, ssDownloadId: herkunftHi.Ss,
                                             moviesubtitlesDownloadId: herkunftHi.Msub));
-                                        _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
+                                        if (hiAligned) // F-M452-Nachtrag: HI RecordSuccess only after real success
+                                        {
+                                            // F-M452: a kept HI original is downloaded, but it is NOT a
+                                            // success — only a proven HI save resets the QA counter.
+                                            _qaFails.RecordSuccess(item.Id.ToString(), lang);
+                                        }
                                         // F-M759: the HI version can also come from an archive — then
                                         // it counts a season pack, not a subtitle.
                                         // F-M988: the fetch is counted above (ZaehleAbruf), so here too
@@ -5011,7 +5016,12 @@ public sealed class DownloadPipeline : IDisposable
                         tvSubtitlesDownloadId: herkunft.Tvst,
                                         osDownloadId: herkunft.Os, ssDownloadId: herkunft.Ss,
                         moviesubtitlesDownloadId: herkunft.Msub));
-                    _qaFails.RecordSuccess(item.Id.ToString(), lang); // A real save resets the QA counter
+                    if (alignedForNaming) // F-M452-Nachtrag: main RecordSuccess only after real success
+                    {
+                        // F-M452: a kept original is downloaded, but it is NOT a success — only a
+                        // proven (aligned or already-good) save resets the QA counter.
+                        _qaFails.RecordSuccess(item.Id.ToString(), lang);
+                    }
 
                     // F-M491 (operator order 15.11.2026: "a found one that meets the significance
                     // (with auto sync, otherwise just downloaded) counts as successfully downloaded"):
@@ -5402,11 +5412,15 @@ public sealed class DownloadPipeline : IDisposable
         string langs = string.Join(",", missing);
         var noHi = new List<SubtitleCandidate>();
 
-        // F-M937: the year belongs in the search term. Without it the run asks only the name, and a
+        // F-M937/F-M892: the year belongs in the search term. Without it the run asks only the name, and a
         // name like "Matrix" gets the site ten foreign titles (measured 09.12.2026: the search
         // answered with "matrix-runs-on-windows-xp", "matrix-dezionized", "the-matrix-1999" — the
         // right page was missing in the first three). With the year it names "the-matrix" in second place.
-        int? suchJahr = (item as Movie)?.ProductionYear;
+        // F-M231: the file name's year wins over Jellyfin's year; otherwise the series uses its first-air year.
+        int? suchJahr = MediaNameParser.Parse(mediaPath).Year
+            ?? ((item as Movie)?.ProductionYear is int py ? py
+                : (item as Episode)?.Series?.ProductionYear is int sy ? sy
+                : null);
 
         // F-M497 (operator order 15.11.2026: "If subdl is not configured -> skip subdl
         // download"): without an API key there is no search of the main search. It drops out of the chain

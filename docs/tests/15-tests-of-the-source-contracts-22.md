@@ -85,3 +85,13 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 **T709:** Die Ampel der neunten Quelle (F-M1128), in `sources`. **1 Pruefung**. Die Status-Registry meldet neun Anbieter mit eigenem Licht in Sitzreihenfolge; addic7ed.com ist dabei und traegt den Schluessel `addic7ed`.
 
 **T708:** Die Vorgabe der Frage-Reihenfolge (F-M1127), in `sources`. **1 Pruefung**. Sitzliste und gebaute Registry tragen die Reihe subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie; die Felder der Karten folgen derselben Folge.
+
+**T772:** Serien tragen ihr Jahr in den SubDL-Suchweg (F-M1214), in `endpoints`. **1 Pruefung**. `RunV2SearchAsync` verwendet fuer Serien das Dateiname-Jahr, sonst das Produktionsjahr der Serie; der Wert fliesst in `SearchRequestFor`.
+
+**T773:** Gespeicherte tvst-Seriennummer wird gegen das Anfangsjahr geprueft und bei Nicht-Passung geloescht, und ohne bekanntes Jahr wird keine Serie angelegt (F-M1214), in `endpoints`. **5 Pruefungen**. `VerifiedTvstShowIdAsync` fragt die Jahresliste und behaelt die Nummer nur, wenn `First` dem gesuchten Jahr entspricht; bei Abweichung wird `ClearTvstShowId` aufgerufen und die Nummer nicht mehr im Auftrag uebergeben. `TvstShowLookup.FindOrCreateAsync` verweigert bei Jahr `null`/`0`/unplausibel die Neuanlage, laesst aber einen exakten Namenstreffer in der Liste weiterhin als Treffer gelten.
+
+**T228:** Filme werden anhand von Titel und Jahr neu angelegt; ohne bekanntes Jahr wird kein Film angelegt (F-M1214), in `moviesubtitles`. **85 Pruefungen**. `MsubMovieLookup.FindOrCreateAsync` kehrt bei Jahr `null`/`0` mit `NotAskable` zurueck, ohne die Seite zu fragen oder einen POST zu senden.
+
+**T238:** Der Jahresvergleich bei der Aufloesung einer Serienliste liegt am Startjahr, und ohne bekanntes Jahr wird keine Serie angelegt (F-M1214), in `tvsubtitles`. **16 Pruefungen**. `ResolveShowForYear` trifft nur, wenn `FromYear` dem gesuchten Jahr entspricht. `TvstShowLookup.FindOrCreateAsync` lehnt bei unbekanntem Anfangsjahr ab.
+
+**T526:** Quell-Code enthaelt die Jahr-Guards fuer tvst und moviesubtitles (F-M1214), in `sources`. **10 Pruefungen**. `TvstShowLookup.cs` enthaelt den Guard `no first-air year to prove the page entry`; `MsubMovieLookup.cs` enthaelt den Guard `year is not > 0`.

@@ -768,6 +768,24 @@ internal static class Program
             "outcome=" + stumm.Outcome + " gets=" + stummSeite.Gets
             + " queries=" + string.Join(" | ", stummSeite.Queries));
 
+        // F-M1214-Nachtrag 2: MsubMovieLookup refuses creation when no year is known.
+        var lookupOhneJahr = new AddMovieSiteHandler();
+        var clientOhneJahr = new MovieSubtitlesClient(new HttpClient(lookupOhneJahr));
+        var ohneJahr0 = await new MsubMovieLookup(clientOhneJahr)
+            .FindOrCreateAsync("Mystery Film", 0, dryRun: false, CancellationToken.None)
+            .ConfigureAwait(false);
+        var ohneJahrNull = await new MsubMovieLookup(clientOhneJahr)
+            .FindOrCreateAsync("Mystery Film", null, dryRun: false, CancellationToken.None)
+            .ConfigureAwait(false);
+        Check("ohne bekanntes Jahr wird kein Film angelegt (F-M1214-Nachtrag 2)",
+            ohneJahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && ohneJahr0.TitleId is null
+            && ohneJahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && ohneJahrNull.TitleId is null
+            && lookupOhneJahr.Posts == 0 && lookupOhneJahr.Gets == 0,
+            "state0=" + ohneJahr0.State + " stateNull=" + ohneJahrNull.State
+            + " posts=" + lookupOhneJahr.Posts + " gets=" + lookupOhneJahr.Gets);
+
         // ---- 4h2. F-M515: die ANTWORT auf add-movie.php wird gelesen — an den echten Bytes ----------
         // Live belegt am 16.11.2026 mit zwei echten POSTs (multipart, go=1): Erfolg = HTTP 200, 8467
         // Bytes, „Movie has been added. Thank you."; verweigert = HTTP 200, 8459 Bytes, „This Movie

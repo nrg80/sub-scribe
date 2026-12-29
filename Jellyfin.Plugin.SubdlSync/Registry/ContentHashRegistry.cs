@@ -438,6 +438,15 @@ public sealed class ContentHashRegistry : IDisposable
             media => media.TvstShowId = showId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
+    /// F-M892: removes a stored tvst show number that no longer carries our year.
+    /// </summary>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <returns>How it was written — or <see cref="MediaNumberWrite.None"/>.</returns>
+    public MediaNumberWrite ClearTvstShowId(string? mediaHash, string? mediaPath)
+        => SetMediaNumber(mediaHash, mediaPath, media => media.TvstShowId = null);
+
+    /// <summary>
     /// F-M769: the number that THIS medium has at a source — read via the hash, otherwise via the
     /// path, in the field that the source names (<c>tvst</c>, <c>mst</c>). This is the source-neutral path
     /// for the sentence "what the source has just resolved itself, we remember".

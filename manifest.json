@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.15",
-        "changelog": "v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).",
+        "version": "12.4.4.23",
+        "changelog": "v12.4.4.23: the pending activities table follows the direction switches — postprocessing reports upload, refetch reports download, upload or both and is dropped when neither direction is on, and the first column is Dir with short values; the AI account filter also drops the official-source importer Crunchyroll (F-M1216, F-M1076).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.15/Jellyfin.Plugin.SubdlSync_12.4.4.15.zip",
-        "checksum": "d41407861d42e512bfcd9509dc983773",
-        "timestamp": "2026-12-28T20:17:18Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.23-dev/Jellyfin.Plugin.SubdlSync_12.4.4.23.zip",
+        "checksum": "89ae1563720aab54d51a51cf54458536",
+        "timestamp": "2026-12-29T08:19:36Z"
       }
     ]
   }

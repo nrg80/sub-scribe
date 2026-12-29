@@ -152,6 +152,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                     richtungen.Count,
                     string.Join(", ", richtungen));
             }
+
+            // F-M1213 Nachtrag 5: the F-M1160 recovery-fire toggles are retired — a cap of 0 now
+            // means "no fires". Translate a stored-off switch into zero caps once, then drop it.
+            Configuration.MigrateRecoveryFireSwitches();
         }
         catch (Exception ex)
         {
