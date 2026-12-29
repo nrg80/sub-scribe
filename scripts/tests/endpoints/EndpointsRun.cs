@@ -8478,21 +8478,21 @@ internal static class Program
             "die drei neuen Eintraege oder ihre Bedingungen fehlen");
         Check("F-M1216-Nachtrag 3/T774 (d): die Seite führt je Kind Lang- und Kurzform",
             seite1213n5.Contains("var subdlKindPair = function", StringComparison.Ordinal)
+            && seite1213n5.Contains("'day'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'1d-rec'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'1d-recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hour'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'1h-rec'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'1h-recovery'", StringComparison.Ordinal)
             && seite1213n5.Contains("'database'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'db refr.'", StringComparison.Ordinal)
             && seite1213n5.Contains("'db refresh'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'database refresh'", StringComparison.Ordinal)
             && seite1213n5.Contains("'oshash'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'oshash refr.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'osh. r.'", StringComparison.Ordinal)
             && seite1213n5.Contains("'oshash refresh'", StringComparison.Ordinal)
             && seite1213n5.Contains("'postprocess'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postproc.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postprocessing'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'day'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'daily recov'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'daily recovery'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'hour'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'hourly recov'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'hourly recovery'", StringComparison.Ordinal),
+            && seite1213n5.Contains("'postpr.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'refetch'", StringComparison.Ordinal),
             "subdlKindPair kennt ein Label nicht");
 
         // F-M1216-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,

@@ -3375,25 +3375,34 @@ def main():
           and 'addEventListener' in html
           and "'resize'" in html
           and 'x.Respaced' in html
-          and "(x.Respaced ? ' respaced' : '')" in html
-          and "'daily recov'" in html
-          and "'daily recovery'" in html
-          and "'hourly recov'" in html
-          and "'hourly recovery'" in html
+          and "(x.Respaced ? ' spaced' : '')" in html
+          and "'1d-rec'" in html
+          and "'1d-recovery'" in html
+          and "'1h-rec'" in html
+          and "'1h-recovery'" in html
+          and "'db refr.'" in html
           and "'db refresh'" in html
-          and "'database refresh'" in html
-          and "'oshash refr.'" in html
+          and "'osh. r.'" in html
           and "'oshash refresh'" in html
-          and "'postproc.'" in html
-          and "'postprocessing'" in html
+          and "'postpr.'" in html
+          and "'postprocess'" in html
+          and "'refetch'" in html
           and "return [k, k]" in html)
-    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (x/y) und tabular-nums',
+    check('F-M1216-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
+          "' spaced'" in html
+          and "' respaced'" not in html,
+          'altes Suffix "respaced" steht noch im Anzeigetext')
+    check('F-M1216-Tabelle: es gibt keinen Fragment "ospaced"',
+          'ospaced' not in html)
+    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (xx/yy) und tabular-nums',
           'width: 5ch' in html
           and 'font-variant-numeric: tabular-nums' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt x/y ohne fuehrende Null an',
+    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld rechtsbuendig',
           'var retryText = function' in html
-          and "next + '/' + x.RetryLimit" in html
+          and 'display:inline-block;width:2ch;text-align:right' in html
+          and 'subdl-retry-n' in html
+          and 'subdl-retry-l' in html
           and 'x.RetryLimit' in html
           and 'x.RetryCount' in html)
     check('F-M1216-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
@@ -3415,22 +3424,27 @@ def main():
           and '#RecoveryFiresLine td:first-child' in html
           and '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3)' in html
           and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Tabelle: die Next-Spalte ist rechtsbuendig, tabular-nums und trennt Monat/Tag/Uhrzeit',
+          '#RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums;' in html
+          and 'display:inline-block;width:2ch;text-align:right' in html
+          and '&nbsp;' in html)
     check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
           "d === 'upload' ? 'up'" in html
           and "d === 'download' ? 'down'" in html
           and 'dirText(x.Direction)' in html)
     check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
           "case 'day':" in html
-          and "'daily recov'" in html
-          and "'daily recovery'" in html
+          and "'1d-rec'" in html
+          and "'1d-recovery'" in html
           and "case 'hour':" in html
-          and "'hourly recov'" in html
-          and "'hourly recovery'" in html)
+          and "'1h-rec'" in html
+          and "'1h-recovery'" in html)
     check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
-    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet month/day, ohne year',
+    check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet Monat und Tag getrennt, ohne Jahr',
           'var subdlFmtDateTimeShort = function' in html
-          and "toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })" in html)
+          and "toLocaleDateString('en-US', { month: 'numeric' })" in html
+          and "toLocaleDateString('en-US', { day: 'numeric' })" in html)
     check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
           "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
 

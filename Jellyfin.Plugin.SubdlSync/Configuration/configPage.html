@@ -933,15 +933,17 @@
            sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
            F-M1216-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
            Dir und Next bleiben nowrap, Kind darf umbrechen und nimmt die Restbreite, damit
-           "db refresh respaced" bei 360--390 px nicht aus dem Rahmen laeuft.
-           F-M1216-Nachtrag 7: Retry-Spalte ist immer genau 5 Zeichen breit (Xx/yy), tabular-nums,
-           kein Umbruch. */
+           "db refresh spaced" bei 360--390 px nicht aus dem Rahmen laeuft.
+           F-M1216-Nachtrag 7: Retry-Spalte ist immer genau 5 Zeichen breit (xx/yy), tabular-nums,
+           kein Umbruch; Zaehler und Grenze stehen in je einem 2ch-Feld rechtsbuendig.
+           F-M1216-Nachtrag 5: die Next-Spalte ist rechtsbuendig, tabular-nums und trennt Monat,
+           Tag und Uhrzeit in Feldern, damit die Schraegstriche und AM/PM untereinanderstehen. */
         #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; table-layout: auto; }
         #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
         #RecoveryFiresLine thead th { border-bottom-width: 2px; }
         #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; white-space: nowrap; }
         #RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%; white-space: normal; overflow-wrap: break-word; }
-        #RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; }
+        #RecoveryFiresLine td:nth-child(3), #RecoveryFiresLine th:nth-child(3) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
         #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; width: 5ch; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 
         #WorkerRunList {
@@ -1154,9 +1156,12 @@
             var subdlFmtDateTimeShort = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
                 if (isNaN(d.getTime())) { return ''; }
-                var date = d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+                var month = d.toLocaleDateString('en-US', { month: 'numeric' });
+                var day = d.toLocaleDateString('en-US', { day: 'numeric' });
                 var time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-                return date + ' ' + time;
+                // F-M1216-Nachtrag 5: Monat rechtsbuendig in 2ch, Schraegstrich, Tag,
+                // geschuetztes Leerzeichen, Uhrzeit — damit Schraegstriche und AM/PM fluchten.
+                return '<span style="display:inline-block;width:2ch;text-align:right;">' + month + '</span>/<span>' + day + '</span>&nbsp;<span>' + time + '</span>';
             };
             var subdlFmtTime = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
@@ -1206,11 +1211,12 @@
             // gemessen; passt sie einzeilig, bleibt sie, sonst wird auf die Kurzform zurückgefallen.
             var subdlKindPair = function (k) {
                 switch (k) {
-                    case 'day': return ['daily recov', 'daily recovery'];
-                    case 'hour': return ['hourly recov', 'hourly recovery'];
-                    case 'database': return ['db refresh', 'database refresh'];
-                    case 'oshash': return ['oshash refr.', 'oshash refresh'];
-                    case 'postprocess': return ['postproc.', 'postprocessing'];
+                    case 'day': return ['1d-rec', '1d-recovery'];
+                    case 'hour': return ['1h-rec', '1h-recovery'];
+                    case 'database': return ['db refr.', 'db refresh'];
+                    case 'oshash': return ['osh. r.', 'oshash refresh'];
+                    case 'postprocess': return ['postpr.', 'postprocess'];
+                    case 'refetch': return ['refetch', 'refetch'];
                     default: return [k, k];
                 }
             };
@@ -1736,12 +1742,13 @@
                                     var retryText = function (x) {
                                         if (!x || !x.RetryLimit) { return ''; }
                                         var next = Math.min((x.RetryCount || 0) + 1, x.RetryLimit);
-                                        return next + '/' + x.RetryLimit;
+                                        // F-M1216-Nachtrag 7: Zaehler und Grenze in je einem 2ch-Feld rechtsbuendig.
+                                        return '<span class="subdl-retry-n" style="display:inline-block;width:2ch;text-align:right;">' + next + '</span>/<span class="subdl-retry-l" style="display:inline-block;width:2ch;text-align:right;">' + x.RetryLimit + '</span>';
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
                                         var pair = subdlKindPair(x.Kind);
-                                        var suffix = (x.Respaced ? ' respaced' : '');
+                                        var suffix = (x.Respaced ? ' spaced' : '');
                                         var shortFull = pair[0] + suffix;
                                         var longFull = pair[1] + suffix;
                                         return '<tr><td>' + dirText(x.Direction) + '</td><td data-kind-short="' + shortFull + '" data-kind-long="' + longFull + '" class="subdl-kind-cell">' + shortFull + '</td><td>' + subdlFmtDateTimeShort(x.At) + '</td><td>' + retryText(x) + '</td></tr>';
