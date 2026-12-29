@@ -8305,7 +8305,7 @@ internal static class Program
             && status1213.Contains("(F-M1216).", StringComparison.Ordinal),
             "die Debug-Zeile fehlt");
         Check("F-M1216/T774: die Seite zeigt nur anstehende Feuer",
-            seite1213n5.Contains("Next activities", StringComparison.Ordinal)
+            seite1213n5.Contains("<h3>Next activities</h3>", StringComparison.Ordinal)
             && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
             && !seite1213n5.Contains("Recovery fires pending", StringComparison.Ordinal)
             && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)

@@ -3347,10 +3347,10 @@ def main():
           'if (hasFireNext)' in html
           and 'fireNext.slice().sort' in html
           and 'a.At.localeCompare(b.At)' in html)
-    check('F-M1216-Tabelle: die Überschrift "Next activities" steht direkt vor der Tabelle',
+    check('F-M1216-Tabelle: die Überschrift "Next activities" steht als <h3> direkt vor der Tabelle',
           'Next activities' in html
-          and 'font-weight:600' in html
-          and '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table>' in html)
+          and 'font-weight:600' not in html
+          and '<h3>Next activities</h3><table>' in html)
     check('F-M1216-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
           html.count('<table><thead>') == 1)
     check('F-M1216-Tabelle: die Zeile verschwindet, wenn kein FireNext-Inhalt ansteht',

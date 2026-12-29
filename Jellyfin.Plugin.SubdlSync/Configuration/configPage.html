@@ -277,7 +277,7 @@
                              F-M1216 (Betreiberanweisung 29.12.2026): die Tabelle "Next activities" ersetzt
                              die frueheren Prosa-Zeilen; alles, was in der Tabelle schon steht, wird hier
                              nicht wiederholt. -->
-                        <div class="fieldDescription" id="RecoveryFiresLine" style="margin-top:0.25em; display:none;"></div>
+                        <div id="RecoveryFiresLine" style="display:none;"></div>
                         <!-- F-M885 (Betreiberanweisung 02.12.2026, wörtlich: „Recovery fire steht jetzt 2x da.
                              Bitte das recovery fire thu ... Entfernen und nur einmal melden"): die eigene
                              Zeile ist wieder weg. Der Termin steht schon in der Worker-Zeile des
@@ -1651,7 +1651,7 @@
                                     var rowHtml = rows.map(function (x) {
                                         return '<tr><td>' + (x.Direction || '') + '</td><td>' + kindText(x.Kind) + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
                                     }).join('');
-                                    tableHtml = '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
+                                    tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
 
                                 if (tableHtml) {
