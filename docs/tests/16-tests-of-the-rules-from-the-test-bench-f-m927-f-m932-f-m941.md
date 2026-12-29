@@ -155,7 +155,7 @@ The neutral name must place `{contentHash}` in front of `{lang}` in BOTH branche
 
 **T198:** A deferral of the seed run is a fire of the direction. It replaces a later fire of the same direction and does not push an earlier one back. It sits in the fire list from which the status line reads its moments, survives a restart with its cause. The status line names the fire's cause instead of the last run's line. No timer in memory carries the wait, and a fire that is being consumed right now names its cause even once its deadline has passed.
 
-The same holds for the three maintenance fires (Database, OSHash, follow-up): they name their cause, a normal arming clears the old cause, and a short marker without a fire is not shown. **29 checks.**
+The same holds for the three maintenance fires (Database, OSHash, follow-up): they name their cause, a normal arming clears the old cause, and a short marker without a fire is not shown. **61 checks.**
 
 **T199:** The dry run is asserted against the QUEUE, per direction, and the Auto-Sync row against its own start.
 

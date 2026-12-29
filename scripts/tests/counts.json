@@ -235,7 +235,7 @@
   },
   "T198": {
    "suite": "stopfire",
-   "checks": 29
+   "checks": 64
   },
   "T201": {
    "suite": "hipool",

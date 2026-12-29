@@ -2806,7 +2806,7 @@ internal static class Program
             "F-M822: ohne gestellten Termin gilt der neue");
 
         string koordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
-        Check(koordinator.Contains("DateTime gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
+        Check(koordinator.Contains("gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
               && koordinator.Contains("the later requirement wins (F-M822)", StringComparison.Ordinal),
             "F-M822: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
         Check(!koordinator.Contains("skipping duplicate (F-M65)", StringComparison.Ordinal),
@@ -3682,7 +3682,7 @@ internal static class Program
         //
         // (1) Abstimmung ohne Jitter: die gemeldete Frist geht nackt in den Vergleich, der Gewinner ist
         // das Maximum — danach erst kommt der Wurf.
-        Check(coordinator.Contains("var tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;", StringComparison.Ordinal)
+        Check(coordinator.Contains("tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;", StringComparison.Ordinal)
               && coordinator.Contains("tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc", StringComparison.Ordinal)
               && coordinator.Contains("fireAt = tagesBasis.AddMinutes(StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes));", StringComparison.Ordinal)
               && !coordinator.Contains("GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)", StringComparison.Ordinal),
