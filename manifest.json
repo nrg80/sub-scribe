@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.21",
-        "changelog": "v12.4.4.21: the pending fires carry the heading Next activities; the worker lines that only repeated a table row are gone, and a deferred cycle now sits in the table as both / lock spacing (F-M1216).",
+        "version": "12.4.4.22",
+        "changelog": "v12.4.4.22: Next activities is a real h3 now with the same look as the other headings, its kind column reads daily recovery / hourly recovery, and a local deferral line is dropped when its date is already a table row (F-M1216).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.21-dev/Jellyfin.Plugin.SubdlSync_12.4.4.21.zip",
-        "checksum": "7562259a9d03a45ffbeb068b199dce70",
-        "timestamp": "2026-12-29T05:56:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.22-dev/Jellyfin.Plugin.SubdlSync_12.4.4.22.zip",
+        "checksum": "c8c8d3f51bd1f8125bffe6f6dac8de42",
+        "timestamp": "2026-12-29T06:13:07Z"
       }
     ]
   }
