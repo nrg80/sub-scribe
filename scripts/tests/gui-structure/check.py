@@ -3387,15 +3387,20 @@ def main():
           and "'postproc.'" in html
           and "'postprocessing'" in html
           and "return [k, k]" in html)
-    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (Xx/yy) und tabular-nums',
+    check('F-M1216-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (x/y) und tabular-nums',
           'width: 5ch' in html
           and 'font-variant-numeric: tabular-nums' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt nullgefuelltes Xx/yy an',
+    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt x/y ohne fuehrende Null an',
           'var retryText = function' in html
-          and "pad(next) + '/' + pad(x.RetryLimit)" in html
+          and "next + '/' + x.RetryLimit" in html
           and 'x.RetryLimit' in html
           and 'x.RetryCount' in html)
+    check('F-M1216-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
+          "pad(next) + '/' + pad(x.RetryLimit)" not in html
+          and "return n < 10 ? '0' + n" not in html
+          and 'padStart' not in html,
+          'fuehrende Null-Polsterung ist noch vorhanden')
     check('F-M1216-Nachtrag 7: Zeilen ohne Zaehler bekommen eine leere Retry-Zelle',
           "if (!x || !x.RetryLimit) { return ''; }" in html)
     check('F-M1216-Nachtrag 7: der Header heisst Retry',

@@ -1732,12 +1732,11 @@
                                         return d === 'upload' ? 'up' : d === 'download' ? 'down' : d || '';
                                     };
                                     // F-M1216-Nachtrag 7: Retry-Anzeige. x = bereits verbrauchter Zaehler + 1,
-                                    // y = Limit. Nullgefuellt auf 2 Stellen je Seite. Kein Wert wenn Limit 0.
+                                    // y = Limit. Ohne fuehrende Null, Spalte bleibt 5 Zeichen breit. Kein Wert wenn Limit 0.
                                     var retryText = function (x) {
                                         if (!x || !x.RetryLimit) { return ''; }
                                         var next = Math.min((x.RetryCount || 0) + 1, x.RetryLimit);
-                                        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-                                        return pad(next) + '/' + pad(x.RetryLimit);
+                                        return next + '/' + x.RetryLimit;
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
