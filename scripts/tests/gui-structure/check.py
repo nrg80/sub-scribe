@@ -3462,6 +3462,11 @@ def main():
     check('F-M1216-Deferral-Zeile: subdlRenderWorkers speichert FireNext fuer den Deferral-Filter',
           'subdlLastFireNext = fireNext || []' in html,
           'FireNext wird nicht zwischengespeichert')
+    check('F-M1216-Deferral-Zeile: subdlLastFireNext wird im aeusseren Scope deklariert, nicht im Config-Callback',
+          html.count('var subdlLastFireNext = [];') == 1
+          and html.index('var subdlLastFireNext = [];') < html.index('function subdlInitConfigPage')
+          and 'var subdlLastFireNext = [];' not in html[html.index('function subdlInitConfigPage'):html.index('function subdlInitConfigPage') + 2000],
+          'Deklaration steht falsch oder doppelt')
     check('F-M1216-Deferral-Zeile: subdlLoadQuotaLocal baut einen Minuten-Index aus FireNext.At',
           '(subdlLastFireNext || []).forEach(function (x)' in html
           and 'subdlToMinuteUtc(x.At)' in html,

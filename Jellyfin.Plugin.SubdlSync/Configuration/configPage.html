@@ -1319,6 +1319,9 @@
             // abgelegte TMDb-Schluessel steht nur hier im Speicher der Seite, nicht im Feld. Das Feld
             // zeigt bei abgelegtem Wert dasselbe Punktmuster wie die Karten der Quellen (F-M706).
             var subdlTmdbAbgelegt = '';
+            // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
+            // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
+            var subdlLastFireNext = [];
 
             function subdlGetSelectedLangs() {
                 return SUBDL_LANG_PICKED.slice();
@@ -1461,9 +1464,6 @@
                     console.log('[Sub Scribe] config loaded');
                     // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
                     SubdlSyncConfig.config = config;
-                    // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
-                    // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
-                    var subdlLastFireNext = [];
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
