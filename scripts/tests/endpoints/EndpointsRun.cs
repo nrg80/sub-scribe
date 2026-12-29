@@ -8303,9 +8303,17 @@ internal static class Program
         Check("F-M1216/T774: die Seite zeigt nur anstehende Feuer",
             seite1213n5.Contains("d.FirePending", StringComparison.Ordinal)
             && seite1213n5.Contains("Recovery fires pending: ", StringComparison.Ordinal)
+            && seite1213n5.Contains("(fp.DownloadDay || 0) > 0", StringComparison.Ordinal)
+            && seite1213n5.Contains("(fp.UploadDay || 0) > 0", StringComparison.Ordinal)
             && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)
             && !seite1213n5.Contains("' of ' + fc.DownloadDayMax", StringComparison.Ordinal),
-            "die Seite zeigt noch die alte Zaehler-Zeile");
+            "die Seite zeigt noch die alte Zaehler-Zeile oder fehlt der Null-Schutz");
+        Check("F-M1216/T774: die Seite baut die Termine als echte Tabelle",
+            seite1213n5.Contains("<table>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Direction</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Kind</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
+            "die Tabelle mit sichtbarem Kopf fehlt");
         Check("F-M1216/T774: die alten Zaehler und Deckel bleiben im Endpunkt",
             status1213.Contains("FireCounts = new", StringComparison.Ordinal)
             && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
@@ -8338,16 +8346,17 @@ internal static class Program
             status1213.Contains("FireNext = ", StringComparison.Ordinal)
             && status1213.Contains("GetNextRefetchFire()", StringComparison.Ordinal),
             "FireNext oder der Aufruf von GetNextRefetchFire fehlen");
-        Check("F-M1216-Nachtrag 2/T774 (c): die Seite schreibt Next attempt und liest FireNext",
-            seite1213n5.Contains("Next attempt: ", StringComparison.Ordinal)
-            && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal),
-            "die Seite zeigt Next attempt nicht");
-        Check("F-M1216-Nachtrag 2/T774 (d): die Seite blendet eine leere Richtung aus",
-            seite1213n5.Contains("dlGroup.length", StringComparison.Ordinal)
-            && seite1213n5.Contains("upGroup.length", StringComparison.Ordinal)
-            && seite1213n5.Contains("if (dlGroup.length) { nextGroups.push", StringComparison.Ordinal)
-            && seite1213n5.Contains("if (upGroup.length) { nextGroups.push", StringComparison.Ordinal),
-            "die Richtungsfilter fehlen");
+        Check("F-M1216-Nachtrag 2/T774 (c): die Seite liest FireNext und baut daraus eine Tabelle",
+            seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
+            && seite1213n5.Contains("<table>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Direction</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
+            "die Seite zeigt FireNext nicht als Tabelle");
+        Check("F-M1216-Nachtrag 2/T774 (d): die Tabelle wird nur bei Inhalt aufgebaut und sortiert nach Zeit",
+            seite1213n5.Contains("if (hasFireNext)", StringComparison.Ordinal)
+            && seite1213n5.Contains("fireNext.slice().sort", StringComparison.Ordinal)
+            && seite1213n5.Contains("a.At.localeCompare(b.At)", StringComparison.Ordinal),
+            "die Tabelle fehlt der Inhaltsschutz oder die Sortierung");
 
         // F-M1216-Nachtrag 3 (Betreiber 29.12.2026: "die restlichen Jobs ... in die Tabelle einpflegen").
         var koord1216n3 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));

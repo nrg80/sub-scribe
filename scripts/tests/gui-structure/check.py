@@ -3330,6 +3330,27 @@ def main():
           "'addic7ed', 'wyzie']" in html,
           'eine Quelle haengt weiter allein am Strom')
 
+    # F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
+    # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
+    check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
+          '<table>' in html and '<thead>' in html)
+    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Direction/Kind/Next',
+          '<th>Direction</th>' in html
+          and '<th>Kind</th>' in html
+          and '<th>Next</th>' in html)
+    check('F-M1216-Tabelle: die anstehenden Töpfe werden nur bei Zahl > 0 genannt',
+          '(fp.DownloadDay || 0) > 0' in html
+          and '(fp.DownloadHour || 0) > 0' in html
+          and '(fp.UploadDay || 0) > 0' in html
+          and '(fp.UploadHour || 0) > 0' in html)
+    check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
+          'if (hasFireNext)' in html
+          and 'fireNext.slice().sort' in html
+          and 'a.At.localeCompare(b.At)' in html)
+    check('F-M1216-Tabelle: die Zeile verschwindet, wenn weder Zählung noch Termin ansteht',
+          'if (html)' in html
+          and "fireLine.style.display = 'none'" in html)
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]

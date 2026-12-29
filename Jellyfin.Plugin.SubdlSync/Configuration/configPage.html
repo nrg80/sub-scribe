@@ -934,6 +934,13 @@
             min-width: 6ch;
         }
         #StatsTable .subdl-stat-total { font-weight: 600; }
+        /* F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
+           sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile. */
+        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; margin-top: 0.25em; }
+        #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
+        #RecoveryFiresLine thead th { border-bottom-width: 2px; }
+        #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; }
+        #RecoveryFiresLine td:last-child, #RecoveryFiresLine th:last-child { padding-right: 0; }
 
         #WorkerRunList {
             display: grid;
@@ -1646,42 +1653,62 @@
                             // F-M1216: the worker line counts only pending recovery fires, not the fired counts.
                             // F-M1216-Nachtrag 2: the line also shows the unified next-fire list, with empty
                             // directions hidden and the refetch anchor at the back.
+                            // F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als Tabelle
+                            // mit sichtbarem Kopf, keine Null-Zeilen, keine Null-Töpfe.
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
                                 var fp = d && d.FirePending;
                                 var fa = d && d.FireArrival;
                                 var fireNext = d && d.FireNext;
                                 var hasFireNext = fireNext && fireNext.length > 0;
-                                if (fp || fa) {
-                                    var fireParts = [];
-                                    if (fp) {
-                                        fireParts.push('Recovery fires pending: download ' + fp.DownloadDay + ' daily, ' + fp.DownloadHour + ' hourly · upload ' + fp.UploadDay + ' daily, ' + fp.UploadHour + ' hourly');
+
+                                var pendingParts = [];
+                                if (fp) {
+                                    var hasDlDay = (fp.DownloadDay || 0) > 0;
+                                    var hasDlHour = (fp.DownloadHour || 0) > 0;
+                                    var hasUpDay = (fp.UploadDay || 0) > 0;
+                                    var hasUpHour = (fp.UploadHour || 0) > 0;
+                                    var dlPending = [];
+                                    if (hasDlDay) { dlPending.push(fp.DownloadDay + ' daily'); }
+                                    if (hasDlHour) { dlPending.push(fp.DownloadHour + ' hourly'); }
+                                    var upPending = [];
+                                    if (hasUpDay) { upPending.push(fp.UploadDay + ' daily'); }
+                                    if (hasUpHour) { upPending.push(fp.UploadHour + ' hourly'); }
+                                    var pendingGroup = [];
+                                    if (dlPending.length) { pendingGroup.push('download ' + dlPending.join(', ')); }
+                                    if (upPending.length) { pendingGroup.push('upload ' + upPending.join(', ')); }
+                                    if (pendingGroup.length) {
+                                        pendingParts.push('Recovery fires pending: ' + pendingGroup.join(' · '));
                                     }
-                                    if (hasFireNext) {
-                                        var kindText = function (k) {
-                                            return k === 'day' ? 'daily' : k === 'hour' ? 'hourly'
-                                                : k === 'database' ? 'database refresh' : k === 'oshash' ? 'oshash refresh'
-                                                : k === 'postprocess' ? 'postprocessing' : k;
-                                        };
-                                        var fmtFire = function (x) {
-                                            return kindText(x.Kind) + ' ' + subdlFmtDateTime(x.At);
-                                        };
-                                        var dlGroup = fireNext.filter(function (x) { return x.Direction === 'download'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
-                                        var upGroup = fireNext.filter(function (x) { return x.Direction === 'upload'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
-                                        var refGroup = fireNext.filter(function (x) { return x.Direction === 'both'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
-                                        var nextGroups = [];
-                                        if (dlGroup.length) { nextGroups.push('download: ' + dlGroup.map(fmtFire).join(', ')); }
-                                        if (upGroup.length) { nextGroups.push('upload: ' + upGroup.map(fmtFire).join(', ')); }
-                                        if (refGroup.length) { nextGroups.push(refGroup.map(fmtFire).join(', ')); }
-                                        fireParts.push('Next attempt: ' + nextGroups.join(' · '));
-                                    } else if (fa) {
-                                        var dlWhen = fa.Download ? subdlFmtDayTime(fa.Download) : '';
-                                        var upWhen = fa.Upload ? subdlFmtDayTime(fa.Upload) : '';
-                                        fireParts.push('Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none'));
-                                    }
-                                    fireLine.textContent = fireParts.join('. ') + '.';
+                                }
+
+                                var tableHtml = '';
+                                if (hasFireNext) {
+                                    var kindText = function (k) {
+                                        return k === 'day' ? 'daily' : k === 'hour' ? 'hourly'
+                                            : k === 'database' ? 'database refresh' : k === 'oshash' ? 'oshash refresh'
+                                            : k === 'postprocess' ? 'postprocessing' : k;
+                                    };
+                                    var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
+                                    var rowHtml = rows.map(function (x) {
+                                        return '<tr><td>' + (x.Direction || '') + '</td><td>' + kindText(x.Kind) + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
+                                    }).join('');
+                                    tableHtml = '<table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
+                                }
+
+                                var arrivalHtml = '';
+                                if (!hasFireNext && fa) {
+                                    var dlWhen = fa.Download ? subdlFmtDayTime(fa.Download) : '';
+                                    var upWhen = fa.Upload ? subdlFmtDayTime(fa.Upload) : '';
+                                    arrivalHtml = '<p>Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none') + '.</p>';
+                                }
+
+                                var html = pendingParts.map(function (p) { return '<p>' + p + '.</p>'; }).join('') + tableHtml + arrivalHtml;
+                                if (html) {
+                                    fireLine.innerHTML = html;
                                     fireLine.style.display = '';
                                 } else {
+                                    fireLine.innerHTML = '';
                                     fireLine.style.display = 'none';
                                 }
                             }
