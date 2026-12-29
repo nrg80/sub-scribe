@@ -12,9 +12,9 @@
         "version": "12.4.4.24",
         "changelog": "v12.4.4.24: a quota-stopped run reports deferred only when a recovery fire is actually pending for the direction, otherwise it ends ok with its detail; the Next activities table fits one line — db refresh, oshash refr., postproc., daily recov, hourly recov, respaced without brackets and no year in the Next column (F-M1217, F-M1216).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.24-dev/Jellyfin.Plugin.SubdlSync_12.4.4.24.zip",
-        "checksum": "ffaca9270af633b9e5218e7ba0676012",
-        "timestamp": "2026-12-29T10:56:34Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.24/Jellyfin.Plugin.SubdlSync_12.4.4.24.zip",
+        "checksum": "1f80e0c55db6ec656d4f56faa5c637c6",
+        "timestamp": "2026-12-29T11:08:31Z"
       }
     ]
   }
