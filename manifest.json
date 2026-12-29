@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.18",
-        "changelog": "v12.4.4.18: a series carries its year into the search (file name first, then the first-air year) and a stored tvsubtitles show number that does not match the year list is dropped and resolved again instead of uploading into the wrong namesake (F-M1214).",
+        "version": "12.4.4.19",
+        "changelog": "v12.4.4.19: the worker row lists the next attempts with date and time, including the database refresh, the OSHash refresh and the upload postprocessing; a tvsubtitles series must start in our first-air year or a new one is created, and nothing is created without a known year (F-M1214); a discarded candidate stays remembered instead of being fetched again (F-M452).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.18-dev/Jellyfin.Plugin.SubdlSync_12.4.4.18.zip",
-        "checksum": "bccd931607e8b37513ecf2f1676f1b94",
-        "timestamp": "2026-12-29T00:10:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.19-dev/Jellyfin.Plugin.SubdlSync_12.4.4.19.zip",
+        "checksum": "5deba81b942e00ad0f3ce1de1ece7951",
+        "timestamp": "2026-12-29T04:59:19Z"
       }
     ]
   }
