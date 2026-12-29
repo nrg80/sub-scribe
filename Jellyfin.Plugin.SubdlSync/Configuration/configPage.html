@@ -933,7 +933,7 @@
            sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
            F-M1216-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
            Dir und Next bleiben nowrap, Kind darf umbrechen und nimmt die Restbreite, damit
-           "database refresh (respaced)" bei 360--390 px nicht aus dem Rahmen laeuft. */
+           "db refresh respaced" bei 360--390 px nicht aus dem Rahmen laeuft. */
         #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; table-layout: auto; }
         #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
         #RecoveryFiresLine thead th { border-bottom-width: 2px; }
@@ -1662,16 +1662,16 @@
                                 var tableHtml = '';
                                 if (hasFireNext) {
                                     var kindText = function (k) {
-                                        return k === 'day' ? 'daily recovery' : k === 'hour' ? 'hourly recovery'
-                                            : k === 'database' ? 'database refresh' : k === 'oshash' ? 'oshash refresh'
-                                            : k === 'postprocess' ? 'postprocessing' : k;
+                                        return k === 'day' ? 'daily recov' : k === 'hour' ? 'hourly recov'
+                                            : k === 'database' ? 'db refresh' : k === 'oshash' ? 'oshash refr.'
+                                            : k === 'postprocess' ? 'postproc.' : k;
                                     };
                                     var dirText = function (d) {
                                         return d === 'upload' ? 'up' : d === 'download' ? 'down' : d || '';
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
-                                        return '<tr><td>' + dirText(x.Direction) + '</td><td>' + kindText(x.Kind) + (x.Respaced ? ' (respaced)' : '') + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
+                                        return '<tr><td>' + dirText(x.Direction) + '</td><td>' + kindText(x.Kind) + (x.Respaced ? ' respaced' : '') + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
                                     }).join('');
                                     tableHtml = '<h3>Next activities</h3><table><thead><tr><th>Dir</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
