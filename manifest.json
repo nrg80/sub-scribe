@@ -12,9 +12,9 @@
         "version": "12.4.4.36",
         "changelog": "v12.4.4.36: documentation and numbering merged into one system — 306 rules, tests named after their rule; behaviour unchanged",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.36-dev/Jellyfin.Plugin.SubdlSync_12.4.4.36.zip",
-        "checksum": "d220303d64ad7d57104c4bc01e3f6b91",
-        "timestamp": "2026-12-30T09:34:04Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.36/Jellyfin.Plugin.SubdlSync_12.4.4.36.zip",
+        "checksum": "fa203ba2b6dede8cc93442a3a95f06a4",
+        "timestamp": "2026-12-30T09:37:35Z"
       }
     ]
   }
