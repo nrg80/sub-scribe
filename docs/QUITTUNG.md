@@ -60,6 +60,22 @@ Beleg Bench 12.4.4.32 auf `Buddy.2026`: 6 Uploads, 1 `SKIP` (`already-uploaded:m
 
 **UP-43:** SelfEcho ist keine Ablehnung. Wenn dieselbe (Sprache, Variante) bereits von einer Quelle gehalten wird, wird deren Quittung auf die eigene Position kopiert und als `uploaded` geschrieben — damit ist die Position terminal und hat einen nachweisbaren Beleg. Alte `duplicate-self-echo`-Zeilen bleiben nur stehen, solange eine Quelle das Paar hält; sonst fallen sie wie bisher unter ST-02.
 
+## Drei Zustände je Quelle — hochgeladen, abgelehnt, pausiert
+
+Für jede Quelle gibt es drei Zustände, und sie liegen in drei Speichern mit verschiedener Reichweite:
+
+- **hochgeladen** — die Quittung (dieses Feld), je Folge, Sprache und Quelle.
+- **abgelehnt** — `SourceRefusalStore`, Schlüssel Medien-Hash + Position + Sprache + Quelle; gilt für
+  immer, bis ein Erfolg oder geänderter Text sie löst. Jede substanzielle Absage schließt die ganze
+  Datei für diese Quelle, Grund egal (UP-40).
+- **pausiert** — `TitleFailureStore`, Schlüssel Quelle + Titel, mit Stufe und Fälligkeit (5/30/90
+  Tage; 1/7/30 Tage, wenn die Seite den Titel ohne Kennung angelegt hat).
+
+Die Pause hängt am Titel (alle Spuren, alle Sprachen), Quittung und Absage an der Spur. **Eine Pause
+schreibt keine Absage:** sie ist in diesem Durchgang nur ein Skip, die Datei bleibt für diese Quelle
+offen und kommt nach Ablauf der Pause wieder auf die Liste, wo der Lauf erneut fragt. Stand die
+Pause fälschlich im Absage-Speicher, war die Datei endgültig zu und die Wartezeit lief leer (UP-40).
+
 ## Was NICHT dazugehört
 
 - Kein Abgleich gegen alle eigenen Uploads (kostete 18 s je Zeile und fand nie etwas).

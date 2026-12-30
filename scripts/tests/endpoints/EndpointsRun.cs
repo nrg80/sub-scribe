@@ -1334,6 +1334,17 @@ internal static class Program
             && uploadSource.Contains("reason: RejectReason.ExtractionFailed", StringComparison.Ordinal)
             && uploadSource.IndexOf("bool dateiDa = File.Exists(mediaPath);", StringComparison.Ordinal)
                 < uploadSource.IndexOf("reason: RejectReason.ExtractionFailed", StringComparison.Ordinal));
+        Check("UP-40_T16: eine Titel-Pause ist kein Urteil und wird nicht im Absage-Speicher gemerkt",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/UploadResult.cs"))
+                .Contains("public static UploadResult Paused(string reason, string? sourceText = null)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/UploadResult.cs"))
+                .Contains("Verdict = UploadVerdict.NoVerdict", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SourceRefusalStore.cs"))
+                .Contains("return verdict == Api.UploadVerdict.Refused;", StringComparison.Ordinal)
+            && uploadSource.Contains("return UploadResult.Paused(\"film-source-title-closed\");", StringComparison.Ordinal)
+            && uploadSource.Contains("return UploadResult.Paused(\"second-source-title-closed\");", StringComparison.Ordinal)
+            && uploadSource.Contains("return UploadResult.Skipped(\"film-source-title-closed\");", StringComparison.Ordinal)
+            && uploadSource.Contains("return UploadResult.Skipped(\"second-source-title-closed\");", StringComparison.Ordinal));
 
         // --- DL-01 / DL-02: zwei Bestandskonzepte, deren Wegfall am 17.11.2026 ohne Beleg war
         //     und deshalb als Anforderung festgeschrieben wurde --------------------------------

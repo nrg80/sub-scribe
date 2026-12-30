@@ -8238,7 +8238,7 @@ public sealed class UploadPipeline : IPackFiller
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[moviesubtitles] {Name} [{Lang}] — title {Title} is paused after repeated failed creations ({Reason}), nothing asked until the pause ends (TM-18, ST-46)",
                 neutralName, lang, msubTitelId, msubGesperrt);
-            return UploadResult.Skipped("film-source-title-closed");
+            return UploadResult.Paused("film-source-title-closed");
         }
 
         // SR-14: title and send are ONE request. If the film is missing, the engine creates it on the site
@@ -8868,7 +8868,7 @@ public sealed class UploadPipeline : IPackFiller
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[tvsubtitles] {Name} [{Lang}] — title {Title} is paused after repeated failed creations ({Reason}), nothing asked until the pause ends (TM-18, ST-46)",
                 neutralName, lang, tvstTitelId, tvstGesperrt);
-            return UploadResult.Skipped("second-source-title-closed");
+            return UploadResult.Paused("second-source-title-closed");
         }
 
         // SR-14: title and send are ONE request — as with the film address. If the series is missing, the

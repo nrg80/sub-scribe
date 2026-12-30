@@ -255,6 +255,16 @@ public class UploadResult
         => new() { Ok = false, SkippedItem = true, Reason = reason, SourceText = sourceText };
 
     /// <summary>
+    /// UP-40: a pause is not a verdict — the file stays open for this source and will be asked again
+    /// after the pause ends. It is a skip in this run only.
+    /// </summary>
+    /// <param name="reason">Why the attempt is paused.</param>
+    /// <param name="sourceText">ST-35: the source's plain text, when it named one.</param>
+    /// <returns>The result.</returns>
+    public static UploadResult Paused(string reason, string? sourceText = null)
+        => new() { Ok = false, SkippedItem = true, Reason = reason, SourceText = sourceText, Verdict = UploadVerdict.NoVerdict };
+
+    /// <summary>
     /// TM-18: the source took the attempt but returned no usable id — evidence enough to close the pair,
     /// but not a success to report.
     /// </summary>
