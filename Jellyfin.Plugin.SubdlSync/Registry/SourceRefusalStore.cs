@@ -43,7 +43,10 @@ public static class SourceRefusalStore
     /// <summary>
     /// T786: dateiweite Titel-Absagen, einmal je Scan — nach <c>hash|source|</c> gruppiert.
     /// Enthält nur Absagen, die den Titel für die ganze Datei schließen
-    /// (<c>film-source-title-closed</c>, <c>second-source-title-closed</c>).
+    /// (<c>film-source-title-closed</c>, <c>second-source-title-closed</c>,
+    /// <c>film-source-no-tmdb-id</c>, <c>film-source-no-film-record</c>,
+    /// <c>film-source-films-only</c>, <c>second-source-no-tmdb-id</c>,
+    /// <c>second-source-no-series-record</c>).
     /// </summary>
     private static Dictionary<string, List<SourceRefusalEntity>>? _titleLevelRows;
 
@@ -51,6 +54,11 @@ public static class SourceRefusalStore
     {
         "film-source-title-closed",
         "second-source-title-closed",
+        "film-source-no-tmdb-id",
+        "film-source-no-film-record",
+        "film-source-films-only",
+        "second-source-no-tmdb-id",
+        "second-source-no-series-record",
     };
 
     /// <summary>
@@ -385,7 +393,7 @@ public static class SourceRefusalStore
     }
 
     /// <summary>
-    /// T786 / F-M1215: wurde für dieses Medium bei dieser Quelle eine dateiweite Titel-Absage
+    /// T786 / F-M1215: wurde für dieses Medium bei dieser Quelle eine dateiweite Absage
     /// (<see cref="TitleLevelReasons"/>) gemerkt? Wenn ja, ist jede Position der Datei für diese
     /// Quelle terminal — unabhängig von <c>subPos</c> und Sprach-Etikett. Andere Quellen bleiben offen.
     /// <para>

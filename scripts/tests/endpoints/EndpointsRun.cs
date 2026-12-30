@@ -9477,6 +9477,21 @@ internal static class Program
                     !pos1Tvst,
                     $"pos1Tvst={pos1Tvst}");
 
+                // T786-Erweiterung: auch ein dateiweites No-ID-Urteil (hier second-source-no-tmdb-id)
+                // schliesst jede Position der Datei fuer dieselbe Quelle.
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
+                    hashTr, 0, "es", "tvsubtitles", sigTr, "second-source-no-tmdb-id",
+                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.Refused);
+
+                // Index neu aufbauen, damit die frisch eingetragene Absage im Titel-Lager landet.
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.BeginScanRefusals(trDb.Context);
+
+                bool pos1TvstNoId = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
+                Check("F-M1215: No-ID-Absage (second-source-no-tmdb-id) schliesst Position 1 der Datei fuer diese Quelle",
+                    pos1TvstNoId,
+                    $"pos1TvstNoId={pos1TvstNoId}");
+
                 Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
             }
         }

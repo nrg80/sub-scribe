@@ -3288,9 +3288,9 @@
   },
   "T786": {
    "suite": "endpoints",
-   "checks": 3,
+   "checks": 4,
    "requirement": "F-M1215",
-   "title": "Gemerkte film-source-title-closed Absage gilt fuer alle Spuren der Datei bei dieser Quelle"
+   "title": "Gemerkte film-source-title-closed und No-ID-Absagen gelten fuer alle Spuren der Datei bei dieser Quelle"
   }
  }
 }

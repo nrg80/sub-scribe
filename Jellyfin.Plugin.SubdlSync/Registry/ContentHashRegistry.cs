@@ -1471,8 +1471,8 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // T786 / F-M1215: a title-level refusal (<c>film-source-title-closed</c> or
-        // <c>second-source-title-closed</c>) was remembered for one track/position of this file,
+        // T786 / F-M1215: a title-level refusal (any reason in
+        // <see cref="SourceRefusalStore.TitleLevelReasons"/>) was remembered for one track/position of this file,
         // but the title verdict concerns the whole file for this source. Every position of this
         // file becomes terminal for this source, regardless of language tag.
         if (SourceRefusalStore.TitleLevelRefused(mediaHash, provider))
