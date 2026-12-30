@@ -1535,6 +1535,12 @@
    "requirement": "UP-40",
    "title": "Ein bereits hochgeladener Einzel darf zusaetzlich in den Pack: beide Pack-Aufrufstellen fragen die Sperre fuer den Pack, und die Ausnahme deckt nur die beiden schon-da-Gruende"
   },
+  "UP-40_T16": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40",
+   "title": "Eine Titel-Pause ist kein Urteil und wird nicht im Absage-Speicher gemerkt"
+  },
   "UP-20_T": {
    "suite": "endpoints",
    "checks": 3,
