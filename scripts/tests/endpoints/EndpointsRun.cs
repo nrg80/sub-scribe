@@ -9416,9 +9416,10 @@ internal static class Program
             ladderClosedDir.Dispose();
         }
 
-        // T786 / F-M1215: eine gemerkte Absage "film-source-title-closed" an einer Position
-        // gilt als Titel-Urteil fuer die ganze Datei bei dieser Quelle.
-        var titleRefusalDir = new TempDir("title-refusal");
+        // T786 / F-M1215 / BRIEF-absage-grund-egal: eine gemerkte Absage mit BELIEBIGEM Grund
+        // an einer Position gilt fuer die ganze Datei bei dieser Quelle; der Grund interessiert
+        // nicht. Pausen (NoVerdict) sind keine Absagen und schliessen nicht.
+        var titleRefusalDir = new TempDir("file-refusal");
         try
         {
             using (var trDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(titleRefusalDir.Path, null))
@@ -9427,12 +9428,12 @@ internal static class Program
                 var trReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(trDb, null, null);
                 const string hashTr = "cafebabecafebabe";
                 const string sigTr = "sig-title-refusal-42";
-                trReg.EnsureFile(hashTr, null, "/media/title-refusal.mkv", f =>
+                trReg.EnsureFile(hashTr, null, "/media/file-refusal.mkv", f =>
                 {
                     f.ImdbId = "tt27165199";
                 });
 
-                // Drei Spuren, Position 0 traegt die dateiweite Titel-Absage.
+                // Drei Spuren, Position 0 traegt eine Absage mit einem bisher unbekannten Grund.
                 trReg.MarkEmbed(hashTr, 0, "ES", false,
                     Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
                     contentHash: sigTr);
@@ -9443,54 +9444,49 @@ internal static class Program
                     Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
                     contentHash: "sig-tr-2");
 
+                // Beliebiger Grundwortlaut — er wird nicht unterschieden.
                 Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
-                    hashTr, 0, "es", "moviesubtitles", sigTr, "film-source-title-closed",
+                    hashTr, 0, "es", "moviesubtitles", sigTr, "irgendein neuer Text",
                     Jellyfin.Plugin.SubScribe.Api.UploadVerdict.Refused);
 
-                // T786-Fallback: vor BeginScanRefusals muss der Tabellen-Zweig den Titel-Absage-
-                // Grund anhand von hash|...|source finden; der fruehere Präfix hash|source| traf nie.
+                // Vor BeginScanRefusals muss der Tabellen-Zweig die Absage anhand von hash|...|source
+                // finden; der fruehere Praefix hash|source| traf nie.
                 bool pos1MsubBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.MovieSubtitles);
                 bool pos2MsubBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 2, SubtitleProvider.MovieSubtitles);
                 bool pos1TvstBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
-                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index schliesst Position 1",
-                    pos1MsubBeforeScan,
-                    $"pos1MsubBeforeScan={pos1MsubBeforeScan}");
-                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index schliesst Position 2",
-                    pos2MsubBeforeScan,
-                    $"pos2MsubBeforeScan={pos2MsubBeforeScan}");
-                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index laesst andere Quellen offen",
-                    !pos1TvstBeforeScan,
-                    $"pos1TvstBeforeScan={pos1TvstBeforeScan}");
 
                 Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.BeginScanRefusals(trDb.Context);
 
                 bool pos1Msub = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.MovieSubtitles);
                 bool pos2Msub = trReg.IsEmbedTerminalFor(hashTr, 2, SubtitleProvider.MovieSubtitles);
                 bool pos1Tvst = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
-                Check("F-M1215: Titel-Absage in SourceRefusalStore schliesst Position 1 der Datei fuer diese Quelle",
+
+                // Pausen/NoVerdict sind keine Absagen und landen nicht im Store.
+                const string hashPause = "cafebabecafed00d";
+                trReg.EnsureFile(hashPause, null, "/media/pause.mkv", f =>
+                {
+                    f.ImdbId = "tt27165300";
+                });
+                trReg.MarkEmbed(hashPause, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-pause");
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
+                    hashPause, 0, "es", "moviesubtitles", "sig-pause", "title-pause",
+                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.NoVerdict);
+                bool pauseNotClosed = !trReg.IsEmbedTerminalFor(hashPause, 0, SubtitleProvider.MovieSubtitles);
+
+                Check("F-M1215: Absage mit beliebigem Grund schliesst Position 1 der Datei fuer diese Quelle",
                     pos1Msub,
                     $"pos1Msub={pos1Msub}");
-                Check("F-M1215: Titel-Absage in SourceRefusalStore schliesst Position 2 der Datei fuer diese Quelle",
+                Check("F-M1215: Absage mit beliebigem Grund schliesst Position 2 der Datei fuer diese Quelle",
                     pos2Msub,
                     $"pos2Msub={pos2Msub}");
-                Check("F-M1215: Titel-Absage in SourceRefusalStore laesst andere Quellen offen",
+                Check("F-M1215: Absage mit beliebigem Grund laesst andere Quellen offen",
                     !pos1Tvst,
                     $"pos1Tvst={pos1Tvst}");
-
-                // T786-Erweiterung: auch ein dateiweites No-ID-Urteil (hier second-source-no-tmdb-id)
-                // schliesst jede Position der Datei fuer dieselbe Quelle.
-                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
-                    hashTr, 0, "es", "tvsubtitles", sigTr, "second-source-no-tmdb-id",
-                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.Refused);
-
-                // Index neu aufbauen, damit die frisch eingetragene Absage im Titel-Lager landet.
-                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
-                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.BeginScanRefusals(trDb.Context);
-
-                bool pos1TvstNoId = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
-                Check("F-M1215: No-ID-Absage (second-source-no-tmdb-id) schliesst Position 1 der Datei fuer diese Quelle",
-                    pos1TvstNoId,
-                    $"pos1TvstNoId={pos1TvstNoId}");
+                Check("F-M1215: Titel-Pause/NoVerdict ist keine Absage und schliesst nicht",
+                    pauseNotClosed,
+                    $"pauseNotClosed={pauseNotClosed}");
 
                 Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
             }

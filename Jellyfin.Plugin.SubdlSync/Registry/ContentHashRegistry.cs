@@ -1471,11 +1471,14 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // T786 / F-M1215: a title-level refusal (any reason in
-        // <see cref="SourceRefusalStore.TitleLevelReasons"/>) was remembered for one track/position of this file,
-        // but the title verdict concerns the whole file for this source. Every position of this
-        // file becomes terminal for this source, regardless of language tag.
-        if (SourceRefusalStore.TitleLevelRefused(mediaHash, provider))
+        // T786 / F-M1215 / BRIEF-absage-grund-egal (operator decision 30.12.2026):
+        // a remembered substantive refusal of this source on any track/position of this file
+        // makes every position of this file terminal for this source, regardless of subPos,
+        // language tag, content signature or reason wording (measured: 34× "the film id is not usable
+        // for an upload (no form on add.php?tvid=…)", 12× film-source-id-not-usable, 7× second-source-no-language).
+        // Pauses (TitleFailureStore, NoVerdict, accepted-without-id ladder) are not refusals and stay
+        // in their own stores.
+        if (SourceRefusalStore.RefusedForFile(mediaHash, provider))
         {
             return true;
         }

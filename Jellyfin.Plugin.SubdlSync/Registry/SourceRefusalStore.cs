@@ -41,25 +41,15 @@ public static class SourceRefusalStore
     private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
 
     /// <summary>
-    /// T786: dateiweite Titel-Absagen, einmal je Scan — nach <c>hash|source|</c> gruppiert.
-    /// Enthält nur Absagen, die den Titel für die ganze Datei schließen
-    /// (<c>film-source-title-closed</c>, <c>second-source-title-closed</c>,
-    /// <c>film-source-no-tmdb-id</c>, <c>film-source-no-film-record</c>,
-    /// <c>film-source-films-only</c>, <c>second-source-no-tmdb-id</c>,
-    /// <c>second-source-no-series-record</c>).
+    /// T786 / BRIEF-absage-grund-egal (operator decision 30.12.2026): dateiweite Absagen,
+    /// einmal je Scan — nach <c>hash|source|</c> gruppiert. Jede gemerkte substanzielle Absage
+    /// gilt für die ganze Datei bei dieser Quelle; der Grundwortlaut interessiert nicht
+    /// (gemessen: 34× "the film id is not usable for an upload (no form on add.php?tvid=…)",
+    /// 12× <c>film-source-id-not-usable</c>, 7× <c>second-source-no-language</c>).
+    /// Pausen (<see cref="TitleFailureStore"/>, NoVerdict, Annahme-ohne-Kennung-Leiter) sind
+    /// keine Absagen und landen nie in dieser Tabelle (siehe <see cref="ShouldRemember"/>).
     /// </summary>
-    private static Dictionary<string, List<SourceRefusalEntity>>? _titleLevelRows;
-
-    private static readonly string[] TitleLevelReasons = new[]
-    {
-        "film-source-title-closed",
-        "second-source-title-closed",
-        "film-source-no-tmdb-id",
-        "film-source-no-film-record",
-        "film-source-films-only",
-        "second-source-no-tmdb-id",
-        "second-source-no-series-record",
-    };
+    private static Dictionary<string, List<SourceRefusalEntity>>? _fileLevelRows;
 
     /// <summary>
     /// F-M1184 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
@@ -82,7 +72,7 @@ public static class SourceRefusalStore
 
         var zeilen = db.SourceRefusalRows.AsNoTracking().ToList();
         var lager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
-        var titelLager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        var fileLager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
         foreach (var r in zeilen)
         {
             var teile = r.Id.Split('|');
@@ -100,22 +90,23 @@ public static class SourceRefusalStore
 
             liste.Add(r);
 
-            // T786: ein Titel-Absage-Grund gilt für die ganze Datei, unabhängig von Position/Sprache.
-            if (teile.Length >= 4 && IsTitleLevelReason(r.Reason))
+            // T786 / BRIEF-absage-grund-egal: jede gemerkte Absage einer Quelle für diese Datei
+            // schliesst die ganze Datei für diese Quelle. Der Grund wird nicht unterschieden.
+            if (teile.Length >= 4)
             {
-                string titelSchluessel = teile[0] + "|" + teile[3] + "|";
-                if (!titelLager.TryGetValue(titelSchluessel, out var titelListe))
+                string fileSchluessel = teile[0] + "|" + teile[3] + "|";
+                if (!fileLager.TryGetValue(fileSchluessel, out var fileListe))
                 {
-                    titelListe = new List<SourceRefusalEntity>();
-                    titelLager[titelSchluessel] = titelListe;
+                    fileListe = new List<SourceRefusalEntity>();
+                    fileLager[fileSchluessel] = fileListe;
                 }
 
-                titelListe.Add(r);
+                fileListe.Add(r);
             }
         }
 
         _scanRows = lager;
-        _titleLevelRows = titelLager;
+        _fileLevelRows = fileLager;
         return zeilen.Count;
     }
 
@@ -123,12 +114,8 @@ public static class SourceRefusalStore
     public static void EndScanRefusals()
     {
         _scanRows = null;
-        _titleLevelRows = null;
+        _fileLevelRows = null;
     }
-
-    private static bool IsTitleLevelReason(string? reason)
-        => !string.IsNullOrEmpty(reason)
-           && Array.Exists(TitleLevelReasons, r => string.Equals(r, reason, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// F-M609 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
@@ -393,19 +380,22 @@ public static class SourceRefusalStore
     }
 
     /// <summary>
-    /// T786 / F-M1215: wurde für dieses Medium bei dieser Quelle eine dateiweite Absage
-    /// (<see cref="TitleLevelReasons"/>) gemerkt? Wenn ja, ist jede Position der Datei für diese
-    /// Quelle terminal — unabhängig von <c>subPos</c> und Sprach-Etikett. Andere Quellen bleiben offen.
+    /// T786 / F-M1215 / BRIEF-absage-grund-egal (operator decision 30.12.2026):
+    /// wurde für dieses Medium bei dieser Quelle irgendeine gemerkte substanzielle Absage
+    /// geschrieben? Wenn ja, ist jede Position der Datei für diese Quelle terminal — unabhängig
+    /// von <c>subPos</c>, Sprach-Etikett, Content-Signatur und Grundwortlaut. Andere Quellen bleiben offen.
     /// <para>
-    /// Der Titel-Lock (<see cref="TitleFailureStore"/>, F-M608/F-M771) und der Titel-Ladder
-    /// (F-M1192) schließen den Titel ebenfalls dateiweit, werden aber dort geführt. Hier geht es
-    /// um die aus dem Quellen-Weigerungs-Grund entstehende dateiweite Wirkung.
+    /// Der Titel-Lock (<see cref="TitleFailureStore"/>, F-M608/F-M771), die Titel-Pause und der
+    /// Titel-Ladder (F-M1192) schließen den Titel ebenfalls dateiweit, werden aber dort geführt
+    /// und sind keine Absagen. Diese Methode fragt ausschließlich die Quellen-Absage-Tabelle;
+    /// da <see cref="ShouldRemember"/> nur <see cref="UploadVerdict.Refused"/> speichert, landen
+    /// Pausen/NoVerdict hier nie.
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Hash of the media file.</param>
     /// <param name="provider">The source in question.</param>
-    /// <returns>True when a title-level refusal was remembered for this file and source.</returns>
-    public static bool TitleLevelRefused(string? mediaHash, Configuration.SubtitleProvider provider)
+    /// <returns>True when any refusal was remembered for this file and source.</returns>
+    public static bool RefusedForFile(string? mediaHash, Configuration.SubtitleProvider provider)
     {
         ScribeSqliteContext? db = Store();
         if (db == null || string.IsNullOrWhiteSpace(mediaHash))
@@ -417,25 +407,24 @@ public static class SourceRefusalStore
         string sourceSuffix = "|" + provider.ToString().Trim().ToLowerInvariant();
 
         // F-M1184 / T786: steht der scan-weite Index, wird im Speicher entschieden.
-        var titleRows = _titleLevelRows;
-        if (titleRows != null)
+        var fileRows = _fileLevelRows;
+        if (fileRows != null)
         {
-            return titleRows.TryGetValue(hashPrefix + provider.ToString().Trim().ToLowerInvariant() + "|", out var candidates) && candidates.Count > 0;
+            return fileRows.TryGetValue(hashPrefix + provider.ToString().Trim().ToLowerInvariant() + "|", out var candidates) && candidates.Count > 0;
         }
 
         try
         {
             lock (Gate)
             {
-                // F-M1184: Der heisse Pfad laeuft ueber _titleLevelRows. Der Fallback hier ist
+                // F-M1184: Der heisse Pfad laeuft ueber _fileLevelRows. Der Fallback hier ist
                 // selten; die gesamte Tabelle ist klein (nur Absagen). Wir lesen alle Zeilen und
                 // filtern im Speicher, weil die kombinierte StartsWith/EndsWith-Abfrage in diesem
                 // EF-Core-SQLite-Stack nicht korrekt zurueckluefert, obwohl die gleiche Bedingung
                 // in .NET true ergibt.
                 return db.SourceRefusalRows.AsNoTracking().ToList()
                     .Any(r => r.Id.StartsWith(hashPrefix, StringComparison.Ordinal)
-                              && r.Id.EndsWith(sourceSuffix, StringComparison.Ordinal)
-                              && IsTitleLevelReason(r.Reason));
+                              && r.Id.EndsWith(sourceSuffix, StringComparison.Ordinal));
             }
         }
         catch (Exception)

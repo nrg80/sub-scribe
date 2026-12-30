@@ -3290,7 +3290,7 @@
    "suite": "endpoints",
    "checks": 4,
    "requirement": "F-M1215",
-   "title": "Gemerkte film-source-title-closed und No-ID-Absagen gelten fuer alle Spuren der Datei bei dieser Quelle"
+   "title": "Gemerkte Absage mit beliebigem Grund gilt fuer alle Spuren der Datei bei dieser Quelle; Pause schliesst nicht"
   }
  }
 }
