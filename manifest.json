@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.33",
-        "changelog": "v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded (F-M1225); the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten",
+        "version": "12.4.4.34",
+        "changelog": "v12.4.4.34: a track whose text is already uploaded at this source counts as done, whatever its language tag says — and a refusal that concerns the whole file for a source (title closed, no TMDb id, no record, films only) counts for every track of that file at that source, so the files that came back in every upload run stop returning",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.33-dev/Jellyfin.Plugin.SubdlSync_12.4.4.33.zip",
-        "checksum": "eb715e535a49200a7a609c808b4f0aa9",
-        "timestamp": "2026-12-29T21:45:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.34-dev/Jellyfin.Plugin.SubdlSync_12.4.4.34.zip",
+        "checksum": "e0c98efffa5d278676c8836db57df74c",
+        "timestamp": "2026-12-30T05:35:26Z"
       }
     ]
   }
