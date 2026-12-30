@@ -8,7 +8,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T152 / F-M344: the upload reports the SOURCE quality of the subtitle.
+// T152 / TM-09: the upload reports the SOURCE quality of the subtitle.
 //
 // THREE THINGS ARE ASSERTED, and the first two are why this harness is not a unit test of a pure
 // function alone:
@@ -60,7 +60,7 @@ static string Flatten(string s)
     return Regex.Replace(s, "\\s+", " ");
 }
 
-Console.WriteLine("T152 / F-M344 — upload source quality");
+Console.WriteLine("T152 / TM-09 — upload source quality");
 Console.WriteLine();
 
 // --- 1. the documented value list ---------------------------------------------------------------
@@ -147,9 +147,9 @@ Check(
     pipeline.Contains("string quality = SourceQuality.Detect(loosePath, mediaPath);", StringComparison.Ordinal),
     "the pipeline reads the value from the subtitle's own name, the container as fallback");
 Check(
-    // F-M509: der Aufruf steht jetzt in der Versandtabelle der Quelle (SendToSourceAsync); die Pruefung
+    // TM-14: der Aufruf steht jetzt in der Versandtabelle der Quelle (SendToSourceAsync); die Pruefung
     // haelt die Absicht fest — der erkannte Wert geht als `quality` in den Upload, nicht ein Literal.
-    // F-M769: der Auftrag wird generisch gebaut; der erkannte Wert geht als `Quality = quality` hinein.
+    // CF-23: der Auftrag wird generisch gebaut; der erkannte Wert geht als `Quality = quality` hinein.
     pipeline.Contains("Quality = quality,", StringComparison.Ordinal)
     && pipeline.Contains("string fileName = familienAdresse", StringComparison.Ordinal),
     "… and passes it into the upload call");

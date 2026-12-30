@@ -24,7 +24,7 @@ new key, and one key can log several accounts in. The JWT is valid for 24 hours;
 account, because about thirteen requests within a few seconds are answered with `429` — on `/login` as well,
 which makes a re-login per call self-defeating (*measured*).
 
-**One place does not use that cache: the status page** (F-M828, operator order 30.11.2026: „Login Ampel nicht
+**One place does not use that cache: the status page** (SR-21, operator order 30.11.2026: „Login Ampel nicht
 cachen"). Its login line signs in on every check (`SignInAsync(force: true)`), so a changed password shows up
 there at once instead of waiting for the cached session to expire. The runs keep using the cache — they ask
 often, and the `/login` limit is real.
@@ -56,10 +56,11 @@ Two traps, both *measured* on 30.11.2026 (Breaking Bad, S01E01, German):
 ## The mark after an upload
 
 A subtitle that went up is recorded **per source**. The next run sees it as "already there" for that
-source and leaves it alone (F-M824, *measured* 30.11.2026). The record is a row of the mark table keyed by
+source and leaves it alone (SR-21, *measured* 30.11.2026). The record is a row of the mark table keyed by
 the source, `os` among them. The three older sites had a column of their own; this one had none, and the
-writer was missing, so an upload stayed open for ever. The id the site returns is kept with the mark
-(`UploadId`). The site names one for a submission, unlike tvsubtitles.net and moviesubtitles.org.
+writer was missing, so an upload stayed open for ever. The beta upload route does not return a usable
+identifier in the accepted answer, so the mark is written with an `own:` id and a timestamp, like the other
+sources that name none. See `docs/QUITTUNG.md` (UP-42) for the rule shared by all four upload sources; the receipt is read back relaxed: any non-refusal value counts.
 
 ## The path (download)
 
@@ -80,7 +81,7 @@ The download itself is `POST /download` with `{"file_id": …, "sub_format": "sr
 it the CDN answers `403` (*measured*). Documented extras that are still unused: `timeshift` in seconds and
 `file_name` for the delivered name.
 
-### The frame rate is converted on the server (F-M809)
+### The frame rate is converted on the server (SR-19)
 
 `in_fps`/`out_fps` are part of the download body, and this source is the only one of the four that can do
 the conversion: subdl.com, tvsubtitles.net and moviesubtitles.org deliver what they have. Before this
@@ -103,7 +104,7 @@ Documented search filters that decide whether an entry is acceptable at all:
 `allowAiTranslatedSubs` switch exists for subdl.com, and a source that silently includes machine-translated
 entries would fill the library with what the operator switched off elsewhere.
 
-### The handle, not the address (F-M808)
+### The handle, not the address (SR-18)
 
 The two identifier spaces are not only an API matter — the *run* has to keep them apart too. A
 candidate carries a `handle` (the value its own source's search handed out) and an `address` (`Url`:
@@ -142,7 +143,7 @@ the MD5 of the **raw** SRT, plus `moviehash`, `moviebytesize`, `moviefilename`, 
 and is an answer, not a failure.
 
 Because nothing comes back — no credit, no submission id to follow, no listing under the account — the source
-declares the upload capability while expecting nothing from it (F-M810). Anything that reads a credit must not
+declares the upload capability while expecting nothing from it (SR-20). Anything that reads a credit must not
 read it from here.
 
 ## Languages
@@ -168,16 +169,16 @@ only, so the source never creates one.
 ## What it costs
 
 Twenty downloads per day for a signed-up account, one thousand for a VIP account, resetting at 00:00 UTC
-(`reset_time_utc` in every download answer). **An API key alone is not enough** — since F-M1159 the
+(`reset_time_utc` in every download answer). **An API key alone is not enough** — since SR-31 the
 service is used with key **and** login; without either the source answers a search-basis fault and sends
 no request at all, and the lamp reads `not configured — API key and login required`.
 
 Searching is free of charge and unlimited; the throttling above is a rate limit, not an allowance.
-The two must not be confused, and the code keeps them apart in two different places (F-M812). The **rate limit** hangs on the API call itself (`ExternalApiPacer` — a pause after
+The two must not be confused, and the code keeps them apart in two different places (SR-22). The **rate limit** hangs on the API call itself (`ExternalApiPacer` — a pause after
 every external answer, `MinCallPauseSec`, default 0,5 s, drawn by `PacingHandler` inside every HTTP
 chain). The **allowance** hangs on the fetch and the send (the daily counter,
 `WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A spent download allowance takes the
-source out of the run, search included (F-M847); a run with room left fetches and searches. Uploading
+source out of the run, search included (SR-41); a run with room left fetches and searches. Uploading
 costs nothing because it achieves nothing.
 
 ## What is documented, what is measured, what is not proven
@@ -185,7 +186,7 @@ costs nothing because it achieves nothing.
 - **Documented and relied on:** the two authentications, `/subtitles` and its parameters (including
   `parent_imdb_id`, `parent_tmdb_id`, `season_number`, `episode_number`, `year`), `/download` and its body,
   `/infos/languages`, `/infos/user`, the download allowance and its reset.
-- **Measured and relied on:** the `file_id`/`id` trap, the handle-does-not-equal-address trap (F-M808:
+- **Measured and relied on:** the `file_id`/`id` trap, the handle-does-not-equal-address trap (SR-18:
   record id as fetch handle → `Sanford and Son`, 647 cues, Croatian instead of 1861 cues of German), the
   `403` without `User-Agent` on the link, the episode-id union, `429` under bursts, the invisible upload
   route, the missing report route.
@@ -227,7 +228,7 @@ Vendor documentation, read 29.11.2026:
 For the neighbouring source, its own reference is the place to look: `SUBDL.md` cites both
 <https://subdl.com/api-doc> (v1) and <https://subdl.com/developers> (v2).
 
-## What a run writes about it (F-M814)
+## What a run writes about it (SR-22)
 
 Debug level, two lines per request, same shape as the other three sources: `API call GET
 https://api.opensubtitles.com/api/v1/subtitles` and `API response GET … → 200`. The channel is
@@ -241,7 +242,7 @@ only. That promise needed fixing on 29.11.2026 — a bare path (`/subtitles?imdb
 instead of removed. `SiteTrace.Short` now cuts the query before parsing and leaves file addresses alone.
 Measured after: 2 lines for a seven-candidate search, no allowance spent (searching is free).
 
-## Sending: this consumer may not (F-M815)
+## Sending: this consumer may not (SR-20)
 
 Measured 29.11.2026, 21:34, through the engine with a real file from a run (Tracker S01E01, German, 47.099
 bytes; video 332.030.358 bytes, oshash `fab4480b5741bf56`): login answered **200**, then
@@ -260,7 +261,7 @@ The verdict was mis-booked as well: a 403 counted as *failed*, which reads like 
 would retry. `OsEngine.Translate` reads the body now — `uploads_not_enabled` becomes a **rejection** with the
 source's own sentence, every other 401/403 stays a failure.
 
-## How to check whether a key may upload (F-M816)
+## How to check whether a key may upload (SR-20)
 
 There is no field for it. `GET /infos/user` reports `allowed_downloads`, `allowed_translations`,
 `downloads_count`, `ext_installed`, `level`, `remaining_downloads`, `reset_time`, `reset_time_utc`,
@@ -269,7 +270,7 @@ it looks at the content:
 
 - `POST /subtitles/upload` with an **empty object** → `403 uploads_not_enabled` means the consumer may not
   send; a field rejection (`400`/`422`) means it may. An empty payload can never store anything, because
-  neither `subcontent` nor `moviehash` travels with it. One API call (the pacer, F-M812), no download
+  neither `subcontent` nor `moviehash` travels with it. One API call (the pacer, SR-22), no download
   allowance.
 - Measured 29.11.2026: **all five** consumer keys on this host — the one Sub Scribe carries and the four older
   ones `scripts/movies2-sub-uploader.py` uses — answer `403 uploads_not_enabled`, and they do so **without a
@@ -284,7 +285,7 @@ In the plugin the answer reaches the operator without opening a log: `OsStatus` 
 when that source's upload switch is on. Measured: first call 6 trace lines (login, `/infos/user`, probe), second
 call 2.
 
-## Where the operator sees it (F-M816/F-M817)
+## Where the operator sees it (SR-20/SR-24)
 
 The light for this source in Status → *opensubtitles.com* carries the sentence; the bar keeps the numbers
 (operator: "Die upload nachricht und nur die war an der ampel schon gut. Reachable, API key not allowed for
@@ -308,9 +309,9 @@ The daily allowance arms the recovery fire from the reset *this source* names (`
 `23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" this
 source used to land on.
 
-## Key alone, or key plus account (F-M818, F-M1159)
+## Key alone, or key plus account (SR-20, SR-31)
 
-Since F-M1159 there is no anonymous use: the service is used with **key and login**, and anything less
+Since SR-31 there is no anonymous use: the service is used with **key and login**, and anything less
 is not configured. Both fields are therefore mandatory.
 
 | Configuration | Search / fetch | Numbers at the bar | Light |
@@ -321,26 +322,26 @@ is not configured. Both fields are therefore mandatory.
 Measured 29.11.2026: `GET /infos/user` answers `401 {"errors":["No token in request"]}` without a token, while
 `GET /infos/formats` answers `200` to the key alone — so reachability is asked with the small call, and the
 account fields are what turn numbers on. Without an account the bar draws no row at all instead of a zero
-(F-M733).
+(SR-13).
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
+Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
-hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
-tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
 
-F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+RS-06 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
 
-F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+RS-06 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
 anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
 returned Transient fault; caller cancellation is rethrown and not counted.

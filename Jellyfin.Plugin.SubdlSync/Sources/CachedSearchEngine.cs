@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M993: stores the PARSED search response of a source in the response store.
+/// SR-34: stores the PARSED search response of a source in the response store.
 /// <para>
 /// Until 12.4.2.101 this wrapper sat around the download endpoint (<c>CachedDownloadEndpoint</c>). The flow
 /// however searches through <c>engine.SearchAsync</c> (measured on 12.12.2026: 1,770 file-cache rows in the run,
@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// </para>
 /// <para>
 /// A response from the store is not a fetch: it costs neither request nor quota and does not count
-/// as a download (F-M988). An error is NOT stored — "the source did not answer" is no
+/// as a download (LG-06). An error is NOT stored — "the source did not answer" is no
 /// statement about the source's holdings, and it must not cut off the next run.
 /// </para>
 /// </summary>
@@ -48,7 +48,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly bool _seasonAlone;
 
     /// <summary>
-    /// F-M1118: a source that offers no season pack cannot answer a "pack" question differently
+    /// SR-32: a source that offers no season pack cannot answer a "pack" question differently
     /// from a "single" one. The pack marker therefore stays out of its key, so both questions share
     /// one cached answer instead of two identical ones (operator: "halt auch unscharf … alle
     /// gesuchten … mit in die gecachte kandidatenliste").
@@ -57,7 +57,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly bool _searchesByName;
 
     /// <summary>
-    /// F-M1119: one question per key at a time. Measured on production 20.12.2026: two workers asked
+    /// SR-36: one question per key at a time. Measured on production 20.12.2026: two workers asked
     /// the same key within 1,7 s, both read a miss and both spent a request ("The Hunger Games: Sunrise
     /// on the Reaping" at 10:59:45,771 and 10:59:47,417). The second caller now waits for the first
     /// answer instead of asking again — the store is only written after the source answered, so a
@@ -67,9 +67,9 @@ public sealed class CachedSearchEngine : ISourceEngine
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">The engine whose responses are stored.</param>
-    /// <param name="logger">For the read and write lines (Debug, F-M990).</param>
+    /// <param name="logger">For the read and write lines (Debug, LG-09).</param>
     /// <param name="targetLanguages">
-    /// F-M994: the target languages of the run from the configuration. They are asked ONCE and the
+    /// : the target languages of the run from the configuration. They are asked ONCE and the
     /// answer is used for all language variants; which language the caller wants is decided only by
     /// the narrowing after the read.
     /// </param>
@@ -102,20 +102,20 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <summary>Gets the store area of this source.</summary>
     public string Scope => _scope;
 
-    /// <summary>F-M993: builds the key from the question — normalised so that two equal questions hit it.</summary>
+    /// <summary>SR-34: builds the key from the question — normalised so that two equal questions hit it.</summary>
     /// <param name="request">The search request.</param>
     /// <param name="sweepsBothHiSides">Does the source serve both HI sides in one response?</param>
     /// <param name="seasonQuestion">
-    /// F-M997: the question targets the whole season. Then the file name stays out — it names the
+    /// : the question targets the whole season. Then the file name stays out — it names the
     /// individual episode (`…S02E03…`) and would turn every episode into its own key. Only allowed
     /// when a fixed id represents the title; without it the name stays the only difference.
     /// </param>
     /// <param name="packless">
-    /// F-M1118: the source offers no season pack. Then the pack marker stays out of the key — a
+    /// SR-32: the source offers no season pack. Then the pack marker stays out of the key — a
     /// question for a pack and one for a single file are the same question to it.
     /// </param>
     /// <param name="searchesByName">
-    /// F-M1158: does the source EVER search by a name? A source that goes by id alone (subdl,
+    /// SR-39: does the source EVER search by a name? A source that goes by id alone (subdl,
     /// wyzie, yts — `SearchesByName` is off there) never sees the file name, so the name cannot
     /// change its answer and stays out of the key as soon as an id is there. Measured 24.12.2026:
     /// 25 subdl questions, all of them films, each key led by its file name — and with the name
@@ -153,7 +153,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        // F-M997: if the source takes the season alone, it is asked ONCE per season — the episode
+        // : if the source takes the season alone, it is asked ONCE per season — the episode
         // then does not enter the key, and the second episode of the same season hits the same
         // row. Which episode the caller wants is decided only by the narrowing after the read.
         // The file hash belongs to the INDIVIDUAL file. If it stayed in the season question, every episode
@@ -167,44 +167,44 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         if (TryRead(key) is { } kept)
         {
-            // F-M990: hits are logged, but only in the Debug mode of the plugin.
-            LogUtil.Detail(_logger, "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} candidate(s), no request spent (F-M993)",
+            // LG-09: hits are logged, but only in the Debug mode of the plugin.
+            LogUtil.Detail(_logger, "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} candidate(s), no request spent (SR-34)",
                 _scope, key, kept.Candidates.Count);
 
-            // F-M997: a row from the store also carries the whole season — the caller's
+            // : a row from the store also carries the whole season — the caller's
             // episode is narrowed out exactly as with a freshly fetched response.
             return Narrow(kept, request);
         }
 
-        LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (F-M993)", _scope, key);
+        LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (SR-34)", _scope, key);
 
-        // F-M997: the season question is logged separately — otherwise the log would not show
+        // : the season question is logged separately — otherwise the log would not show
         // that the episode is deliberately absent and the response covers the whole season.
         if (!ReferenceEquals(keyReq, request))
         {
-            LogUtil.Detail(_logger, "[Sub Scribe-Answer] season question {Scope} \"{Name}\" S{Season} — one answer for every episode, the caller's episode is picked after reading (F-M997)",
+            LogUtil.Detail(_logger, "[Sub Scribe-Answer] season question {Scope} \"{Name}\" S{Season} — one answer for every episode, the caller's episode is picked after reading ()",
                 _scope, request.Name, request.Season);
         }
 
-        // F-M994: the question is asked WIDE — all target languages of the run in one go. What the caller
+        // : the question is asked WIDE — all target languages of the run in one go. What the caller
         // wants of it is narrowed out only after the read (Narrow). Without target languages in the
         // configuration the request stays as it comes.
         SourceSearchRequest wide = keyReq with
         {
             Languages = _targets.Count == 0 ? request.Languages : _targets,
 
-            // F-M996: if the source serves both HI sides in one response, it is asked without that marker —
+            // : if the source serves both HI sides in one response, it is asked without that marker —
             // otherwise it would cut off the other side already in the fetch.
             HearingImpaired = _sweepsHi ? null : request.HearingImpaired,
         };
-        // F-M1119: the same question is asked ONCE, however many workers want it. The second caller
+        // SR-36: the same question is asked ONCE, however many workers want it. The second caller
         // joins the answer that is already on its way instead of spending a second request — the log
         // showed two searches for one title inside 1,7 s, both after a miss.
         var own = new TaskCompletionSource<SourceSearchAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<SourceSearchAnswer> inFlight = _inFlight.GetOrAdd(key, own.Task);
         if (!ReferenceEquals(inFlight, own.Task))
         {
-            LogUtil.Detail(_logger, "[Sub Scribe-Answer] joined {Scope} \"{Key}\" — the same question is already on its way, no second request (F-M1119)",
+            LogUtil.Detail(_logger, "[Sub Scribe-Answer] joined {Scope} \"{Key}\" — the same question is already on its way, no second request (SR-36)",
                 _scope, key);
             SourceSearchAnswer shared = await inFlight.ConfigureAwait(false);
             return Narrow(shared, request);
@@ -221,12 +221,12 @@ public sealed class CachedSearchEngine : ISourceEngine
                 try
                 {
                     ApiSearchCache.Put(_scope, key, JsonSerializer.Serialize(answer, Json), ttl);
-                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write {Scope} \"{Key}\" — {Count} candidate(s), {Minutes} min (F-M993)",
+                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write {Scope} \"{Key}\" — {Count} candidate(s), {Minutes} min (SR-34)",
                         _scope, key, answer.Candidates.Count, (int)ttl.TotalMinutes);
                 }
                 catch (Exception ex) when (ex is JsonException or NotSupportedException)
                 {
-                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write failed {Scope} \"{Key}\": {Type}: {Msg} (F-M993)",
+                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write failed {Scope} \"{Key}\": {Type}: {Msg} (SR-34)",
                         _scope, key, ex.GetType().Name, ex.Message);
                 }
             }
@@ -247,7 +247,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M994: narrows out of the wide response what THIS caller ordered — language
+    /// : narrows out of the wide response what THIS caller ordered — language
     /// and search width. The stored row stays the full list.
     /// </summary>
     /// <param name="answer">The source's response (wide).</param>
@@ -262,7 +262,7 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
 
-        // F-M997: a season response carries all episodes. Kept is what belongs to THIS episode:
+        // : a season response carries all episodes. Kept is what belongs to THIS episode:
         // the entry names it itself, is a season pack (episode 0) or covers it as a range.
         if (_seasonAlone && request is { IsSeries: true, Episode: > 0 })
         {
@@ -274,7 +274,7 @@ public sealed class CachedSearchEngine : ISourceEngine
                 .ToList();
         }
 
-        // F-M996: if the source serves both HI sides in one response, only this step narrows them out.
+        // : if the source serves both HI sides in one response, only this step narrows them out.
         if (_sweepsHi && request.HearingImpaired is { } hiSeite)
         {
             kandidaten = kandidaten.Where(k => k.HearingImpaired == hiSeite).ToList();

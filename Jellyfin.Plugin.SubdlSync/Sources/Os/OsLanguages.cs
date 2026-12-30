@@ -51,7 +51,7 @@ public static class OsLanguages
     /// <summary>
     /// Site code → ISO 639-2/B. Included is what the inventory carries and what the site
     /// spells differently from the standard; the rest is resolved via the standard's two-letter code. A code
-    /// that is missing here is NOT guessed (F-M798) — the search then leaves the language out and the
+    /// that is missing here is NOT guessed (UP-09) — the search then leaves the language out and the
     /// upload is rejected with the language's code.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> BySite =

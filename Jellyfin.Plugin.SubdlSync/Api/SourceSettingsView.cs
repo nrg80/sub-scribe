@@ -18,7 +18,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
-/// <summary>F-M683: a declared field, exactly as the endpoint delivers it.</summary>
+/// <summary>ST-27: a declared field, exactly as the endpoint delivers it.</summary>
 /// <param name="Key">The stable key (storage name).</param>
 /// <param name="Label">The German label.</param>
 /// <param name="Kind">The kind (text, secret, number, switch, choice, url).</param>
@@ -48,13 +48,13 @@ public sealed record SourceFieldView(
     string? HelpUrl,
     string? HelpLink);
 
-/// <summary>F-M683: the pacing limits of a source, as it states them itself.</summary>
+/// <summary>ST-27: the pacing limits of a source, as it states them itself.</summary>
 /// <param name="UploadsPerHour">Submissions per hour, 0 when the source states none.</param>
 /// <param name="MinCallPauseSeconds">Minimum gap, 0 when none is known.</param>
 public sealed record SourcePaceView(int UploadsPerHour, double MinCallPauseSeconds);
 
 /// <summary>
-/// F-M683: the capabilities of a source as <see cref="SourceCapabilities"/> keeps them today — without the
+/// ST-27: the capabilities of a source as <see cref="SourceCapabilities"/> keeps them today — without the
 /// language bridge as a function, but with its results for the languages the run uses.
 /// </summary>
 /// <param name="CanUpload">Does the source accept own subtitles?</param>
@@ -79,10 +79,10 @@ public sealed record SourceCapabilityView(
     bool CanCreateTitle,
     bool CanQuota,
 
-    /// <summary>F-M696: does the source serve TV series?</summary>
+    /// <summary>ST-29: does the source serve TV series?</summary>
     bool ServesSeries,
 
-    /// <summary>F-M696: does the source serve movies?</summary>
+    /// <summary>ST-29: does the source serve movies?</summary>
     bool ServesMovies,
     bool SearchesByImdb,
     bool SearchesByTmdb,
@@ -91,7 +91,7 @@ public sealed record SourceCapabilityView(
     SourcePaceView Pace,
     IReadOnlyDictionary<string, string?> Languages);
 
-/// <summary>F-M683: ONE source, exactly as the endpoint delivers it.</summary>
+/// <summary>ST-27: ONE source, exactly as the endpoint delivers it.</summary>
 /// <param name="Key">The source key.</param>
 /// <param name="DisplayName">The display name.</param>
 /// <param name="Configured">May this source run along? (False with a broken file or a missing mandatory field.)</param>
@@ -100,7 +100,7 @@ public sealed record SourceCapabilityView(
 /// <param name="Capabilities">Its capabilities.</param>
 /// <param name="Fields">Its declared fields in declaration order, with the current values.</param>
 /// <param name="Counters">
-/// F-M684: what THIS source has done in running operation — jobs, fetches, pages, failures by
+/// ST-34: what THIS source has done in running operation — jobs, fetches, pages, failures by
 /// kind, last success and last failure including the reason. The numbers live in memory and are stored
 /// nowhere; they arise where things happen, not from reading a log.
 /// </param>
@@ -108,13 +108,13 @@ public sealed record SourceEntryView(
     string Key,
     string DisplayName,
 
-    // F-M746 (operator wish 25.11.2026: "We could introduce abbreviations for the tabs SubDL, tvst, mst"):
+    // CF-14 (operator wish 25.11.2026: "We could introduce abbreviations for the tabs SubDL, tvst, mst"):
     // the tab carries the source's abbreviation, the card header continues to carry the full name. It comes from
     // the source's capabilities (SourceCapabilities.Tab), not from a list in the page.
     string TabName,
     bool Configured,
 
-    // F-M708 (operator finding 22.11.2026: "The on under change order never goes off"): the indicator of the
+    // ST-32 (operator finding 22.11.2026: "The on under change order never goes off"): the indicator of the
     // order showed "configured" — that is, only whether the file is complete. Whoever switches both directions
     // of a source off still reads the file as complete, and the indicator stayed on "on".
     // "Participates" is the right statement: configured AND at least one direction open.
@@ -125,7 +125,7 @@ public sealed record SourceEntryView(
     IReadOnlyList<SourceFieldView> Fields,
     SourceCountersView Counters);
 
-/// <summary>F-M683: the result of a write.</summary>
+/// <summary>ST-27: the result of a write.</summary>
 /// <param name="Ok">Was it saved?</param>
 /// <param name="Error">The reason why not, or null.</param>
 /// <param name="UnknownFields">The rejected, unknown fields.</param>
@@ -139,7 +139,7 @@ public sealed record SourceSaveResult(
     SourceEntryView? Entry);
 
 /// <summary>
-/// F-M683: the response shape of the settings endpoint — a pure computation over registry and file,
+/// ST-27: the response shape of the settings endpoint — a pure computation over registry and file,
 /// so that it is testable without HTTP (the same separation as with the endpoint adapters: the controller
 /// stays a thin shell).
 /// <para>
@@ -158,10 +158,10 @@ public sealed record SourceSaveResult(
 /// </summary>
 public static class SourceSettingsView
 {
-    /// <summary>F-M683: the languages for which the capabilities deliver the language bridge.</summary>
+    /// <summary>ST-27: the languages for which the capabilities deliver the language bridge.</summary>
     private static readonly string[] BridgeLanguages = { "DEU", "ENG", "FRA", "SPA" };
 
-    /// <summary>F-M683: all sources of the registry, in query order, with fields and values.</summary>
+    /// <summary>ST-27: all sources of the registry, in query order, with fields and values.</summary>
     /// <param name="registry">The built registry.</param>
     /// <param name="dataDir">The plugin's data folder.</param>
     /// <returns>One entry per source.</returns>
@@ -172,7 +172,7 @@ public static class SourceSettingsView
     }
 
     /// <summary>
-    /// F-M683: saves the passed fields of EXACTLY ONE source. Empty secret fields mean
+    /// ST-27: saves the passed fields of EXACTLY ONE source. Empty secret fields mean
     /// "leave unchanged", unknown fields are rejected, and the mandatory fields are checked against the
     /// state AFTER the write.
     /// </summary>
@@ -181,7 +181,7 @@ public static class SourceSettingsView
     /// <param name="key">The source.</param>
     /// <param name="updates">Field name → value; null means "nothing passed".</param>
     /// <param name="logger">
-    /// F-M684: the logger that reports a REJECTION. Until F-M683 a rejected input was visible only in the
+    /// ST-34: the logger that reports a REJECTION. Until ST-27 a rejected input was visible only in the
     /// endpoint's response — the log said nothing, and an operator who believed a setting was
     /// "saved" had no evidence. What is reported is the reason, never the value.
     /// </param>
@@ -222,7 +222,7 @@ public static class SourceSettingsView
         var merged = new Dictionary<string, string>(current.Stored, StringComparer.Ordinal);
         var geschrieben = new List<string>();
 
-        // F-M819: what was explicitly cleared in THIS call. A mandatory field that the operator
+        // SR-20: what was explicitly cleared in THIS call. A mandatory field that the operator
         // is deleting right now is therefore not "missing" but "gone" — the source then shows as not
         // configured (`Configured: false`), and that is a valid statement, not an error.
         var geloescht = new HashSet<string>(StringComparer.Ordinal);
@@ -231,12 +231,12 @@ public static class SourceSettingsView
         {
             SourceField feld = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
 
-            // F-M819 (operator instruction 29.11.2026: "Please fix secret fields"): a secret could
+            // SR-20 (operator instruction 29.11.2026: "Please fix secret fields"): a secret could
             // NOT be deleted via this route — neither with `null` nor with `""`; both were
             // silently ignored (`written: []`), the old value stayed in the file.
             // Now two separate statements: `null` means "I say nothing about it" and leaves the value
             // standing; the explicitly empty text means "delete it" and removes the entry. The page
-            // only ever sends a secret when something was really typed (F-M705/F-M748), so
+            // only ever sends a secret when something was really typed (ST-33/CF-15), so
             // an empty field cannot come from there — but for scripts and the operator the way
             // is open.
             if (feld.IsSecret && paar.Value is null)
@@ -272,7 +272,7 @@ public static class SourceSettingsView
 
         SourceSettingsFile.Save(dataDir, key, schema, merged);
 
-        // F-M750: what was written is stated by the line itself — source, field, old -> new.
+        // CF-15: what was written is stated by the line itself — source, field, old -> new.
         foreach (string feldKey in geschrieben)
         {
             SourceField feld = schema.First(f => string.Equals(f.Key, feldKey, StringComparison.Ordinal));
@@ -281,7 +281,7 @@ public static class SourceSettingsView
                 key,
                 feld,
                 current.Stored.TryGetValue(feldKey, out string? vorher) ? vorher : null,
-                // F-M819: a deleted field no longer stands in the state — `merged[feldKey]` threw
+                // SR-20: a deleted field no longer stands in the state — `merged[feldKey]` threw
                 // KeyNotFoundException here, and the save ended as an exception instead of as a message.
                 merged.TryGetValue(feldKey, out string? nachher) ? nachher : null,
                 mode);
@@ -291,7 +291,7 @@ public static class SourceSettingsView
     }
 
     /// <summary>
-    /// F-M748: read the stored value of ONE secret field — for the duration of a press on the eye.
+    /// CF-15: read the stored value of ONE secret field — for the duration of a press on the eye.
     /// Only a real secret field of a known source is allowed; everything else is rejected, so that this
     /// path does not become a general reading gate into the file. The value appears in no response of the list.
     /// </summary>
@@ -332,7 +332,7 @@ public static class SourceSettingsView
         bool eingerichtet = settings.IsConfigured;
         if (!settings.IsConfigured)
         {
-            // F-M697 (operator announcement 22.11.2026: "Too much talk in sources gui description."): brief,
+            // ST-30 (operator announcement 22.11.2026: "Too much talk in sources gui description."): brief,
             // english, without lecturing. The page is English; a German sentence in the middle of the card was
             // the most conspicuous remnant of the old implementation.
             hinweis = "Not configured: " + settings.Problem + ".";
@@ -348,10 +348,10 @@ public static class SourceSettingsView
             }
         }
 
-        // F-M708: does this source take part in the run? The file says so (switches ask the file first
+        // ST-32: does this source take part in the run? The file says so (switches ask the file first
         // and fall back to the legacy value) — exactly as the run decides.
         //
-        // F-M899 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
+        // SR-24 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
         // off, the order indicator green anyway): a direction may only count if the source
         // has it AT ALL. The fifth source cannot upload (`CanUpload = false`), so it never
         // writes an `uploadEnabled` into its file — the fallback "file says nothing = on" turned that into
@@ -392,7 +392,7 @@ public static class SourceSettingsView
             capabilities.CanCreateTitle,
             capabilities.CanQuota,
 
-            // F-M696: the kind of the source stands as a variable in the response — the flow can read it
+            // ST-29: the kind of the source stands as a variable in the response — the flow can read it
             // instead of comparing source names, and the card writes its marker from it.
             capabilities.ServesSeries,
             capabilities.ServesMovies,
@@ -431,7 +431,7 @@ public static class SourceSettingsView
         => SourceSettingsFile.FolderName + "/" + key + SourceSettingsFile.Extension;
 
     /// <summary>
-    /// F-M684: a rejection — with a log line and a counter, so that it does not stand only in the endpoint's
+    /// ST-34: a rejection — with a log line and a counter, so that it does not stand only in the endpoint's
     /// response. The line names source and reason, never a value.
     /// </summary>
     /// <param name="grund">The plain-text reason.</param>

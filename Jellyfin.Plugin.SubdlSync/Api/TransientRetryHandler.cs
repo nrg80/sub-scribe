@@ -19,16 +19,16 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M1211: a request that gets no answer within the answer timeout (125 × the API pace) costs one
-/// strike immediately and is not retried. A 429 still walks its 5/25/125 ladder first (F-M1201/F-M1206).
+/// RS-06: a request that gets no answer within the answer timeout (125 × the API pace) costs one
+/// strike immediately and is not retried. A 429 still walks its 5/25/125 ladder first (RS-05/DL-07).
 /// <para>
-/// Before F-M1211 a transport timeout was retried three times (F-M235). That left a slow or dead
+/// Before RS-06 a transport timeout was retried three times (RS-20). That left a slow or dead
 /// source in the run for several minutes: each attempt waited 62.5 s, so three attempts spanned more
 /// than 125 s before the source was finally counted as a fault. The operator confirmed on 28.12.2026
 /// that a silent source should get one strike at once: "1 nur mit 125x timeout".
 /// </para>
 /// <para>
-/// A timeout is still a transient condition, exactly like the 5xx login answer handled in F-M232 — the
+/// A timeout is still a transient condition, exactly like the 5xx login answer handled in TM-04 — the
 /// server may simply be slow. Before this, an expired request threw <c>TaskCanceledException</c>,
 /// which the API clients do not catch (they catch <c>JsonException</c> only), so it travelled up
 /// into the run loop's <c>catch (OperationCanceledException)</c> and was reported as "cancelled —
@@ -44,11 +44,11 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </summary>
 public sealed class TransientRetryHandler : DelegatingHandler
 {
-    /// <summary>Attempts per request, including the first. The login path has used 3 since F-M232; other transport errors keep the retry path.
-    /// Timeouts are not retried since F-M1211.</summary>
+    /// <summary>Attempts per request, including the first. The login path has used 3 since TM-04; other transport errors keep the retry path.
+    /// Timeouts are not retried since RS-06.</summary>
     public const int DefaultMaxAttempts = 3;
 
-    /// <summary>Default per-attempt timeout for API calls — F-M1207: 125× the API pause (62.5 s at 0.5 s pace).</summary>
+    /// <summary>Default per-attempt timeout for API calls — RS-06: 125× the API pause (62.5 s at 0.5 s pace).</summary>
     public static TimeSpan DefaultAttemptTimeout => ExternalApiPacer.AnswerTimeout;
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class TransientRetryHandler : DelegatingHandler
 
     /// <summary>
     /// True when the exception is a timeout of the per-attempt budget rather than a cancellation the
-    /// caller asked for. A timeout is one strike at once and is never repeated (F-M1211).
+    /// caller asked for. A timeout is one strike at once and is never repeated (RS-06).
     /// </summary>
     /// <param name="ex">Exception to classify.</param>
     /// <param name="callerCancelled">Whether the CALLER's token is cancelled.</param>
@@ -194,7 +194,7 @@ public sealed class TransientRetryHandler : DelegatingHandler
         byte[]? body = null;
         if (request.Content != null)
         {
-            // F-M968: an own body (upload) is not foreign, but it is limited as well.
+            // QA-06: an own body (upload) is not foreign, but it is limited as well.
             body = await BodyLimit.ReadAsync(
                        new HttpResponseMessage { Content = request.Content },
                        BodyLimit.RetryBody,
@@ -229,7 +229,7 @@ public sealed class TransientRetryHandler : DelegatingHandler
                 if (IsTimeout(ex, callerCancelled, stopwatch.Elapsed, timeout))
                 {
                     GaveUp++;
-                    _log?.Invoke($"no answer within the answer timeout (125× the API pace) — one strike, no repeat (F-M1211): {request.RequestUri?.AbsolutePath ?? "(unknown)"}");
+                    _log?.Invoke($"no answer within the answer timeout (125× the API pace) — one strike, no repeat (RS-06): {request.RequestUri?.AbsolutePath ?? "(unknown)"}");
                     throw;
                 }
 

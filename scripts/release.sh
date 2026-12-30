@@ -258,7 +258,7 @@ python3 scripts/tests/spec-doc/check.py | tail -3 \
 # every stated count to the suite that carries it (scripts/tests/counts.json) and holds the suite's own
 # total against the sum of its claims.
 say "Metriken"
-# F-M957 (Befund 10.12.2026, Betreiber-Anweisung: „Werde effizinter"): die volle Runde fuhr je Release
+# Befund 10.12.2026, Betreiber-Anweisung: „Werde effizinter“: die volle Runde fuhr je Release
 # alle Suiten, auch die dieser Diff gar nicht beruehrt — sechs Minuten, davon der groesste Teil
 # Wiederholung. Jetzt entscheidet der Diff seit dem letzten Release, welche Suiten laufen.
 # Im Zweifel wird VOLL gefahren: eine unzugeordnete Datei, eine Aenderung an der Pruefmittel selbst
@@ -324,7 +324,7 @@ JFDIR="${JF_TEST_DIR:-/opt/data/jf-test/jellyfin}"
 if [[ $FAST -eq 1 ]]; then
     ok "(fast lane: the code suites are skipped — nothing in the code moved)"
 elif [[ -d "$JFDIR" ]]; then
-    # F-M957: in der verkuerzten Runde nur die Suiten, die der Diff beruehrt.
+    # In der verkuerzten Runde nur die Suiten, die der Diff beruehrt.
     betroffen() {
         [[ -z "$AFFECTED" ]] && return 0
         [[ ",$AFFECTED," == *",$1,"* ]]

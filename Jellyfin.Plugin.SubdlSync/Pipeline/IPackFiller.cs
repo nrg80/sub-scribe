@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M389 (operator order 02.11.2026): supplies the missing episode of a season that is otherwise
+/// UP-22 (operator order 02.11.2026): supplies the missing episode of a season that is otherwise
 /// ready for a pack.
 /// <para>
 /// A complete season used to dissolve into single uploads as soon as one of its episodes was not
@@ -38,13 +38,13 @@ public interface IPackFiller
         string imdbId, int season, int episode, string lang, bool hearingImpaired, CancellationToken ct);
 
     /// <summary>
-    /// F-M659: true when the last fill returned null because the extraction pass itself failed, not
+    /// SR-09: true when the last fill returned null because the extraction pass itself failed, not
     /// because the content is missing. Such a null must not become a stored refusal.
     /// </summary>
     bool LastFillInconclusive { get; }
 
     /// <summary>
-    /// F-M442 (operator 04.11.2026): the source facts of an aired episode — quality and frame rate,
+    /// UP-21 (operator 04.11.2026): the source facts of an aired episode — quality and frame rate,
     /// read WITHOUT extracting anything. The coordinator asks them before the first fill, so a season
     /// of mixed sources is refused without pulling a single text out of a container.
     /// </summary>
@@ -55,7 +55,7 @@ public interface IPackFiller
     (string? Quality, string? Framerate, string? ReleaseGroup) SourceFacts(string imdbId, int season, int episode);
 
     /// <summary>
-    /// F-M433 (operator order 03.11.2026, "wieso geht Tracker einzeln hoch?"): says whether the episode's
+    /// UP-21 (operator order 03.11.2026, "wieso geht Tracker einzeln hoch?"): says whether the episode's
     /// FILE carries an embedded track of this language and variant.
     /// <para>
     /// The store only knows what was already uploaded or observed, so a season whose texts are going up
@@ -73,7 +73,7 @@ public interface IPackFiller
     bool FileCarriesLanguage(string imdbId, int season, int episode, string lang, bool hearingImpaired);
 
     /// <summary>
-    /// F-M1175: the same question for a WHOLE season, answered from the written census instead of from
+    /// UP-49: the same question for a WHOLE season, answered from the written census instead of from
     /// a live look at every file. The census is read once (ffprobe on the container's header, no text
     /// decoded), stays valid until a file changes and is the only file witness the pack decision uses.
     /// </summary>
@@ -88,7 +88,7 @@ public interface IPackFiller
     bool SeasonCensusCarries(string imdbId, int season, IReadOnlyList<int> aired, string lang, bool hearingImpaired, out int carried, out string missing);
 
     /// <summary>
-    /// F-M433: the language pairs the files of a season carry. The pack plan starts from the store's
+    /// UP-21: the language pairs the files of a season carry. The pack plan starts from the store's
     /// languages; this adds the ones only the files know, so a first-time season can still be a pack.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>

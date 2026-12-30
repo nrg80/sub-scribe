@@ -54,11 +54,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// </list>
 /// </para>
 /// <para>
-/// THE BRAKE IS A SPECIAL RULE OF THIS SOURCE (F-M830): a 429 is sat out ONCE — until the
+/// THE BRAKE IS A SPECIAL RULE OF THIS SOURCE (SR-41): a 429 is sat out ONCE — until the
 /// reset from the response plus a freshly rolled extra per window
 /// (<see cref="SubsourceBackoff"/>) — and then repeated. Only an exhausted DAILY QUOTA of the
 /// fetches is not sat out: it is no window limit but the source for today
-/// (F-M829). The client says so at the exit; what the run makes of it is not its business.
+/// (SR-28). The client says so at the exit; what the run makes of it is not its business.
 /// </para>
 /// </summary>
 public sealed class SubsourceClient
@@ -71,7 +71,7 @@ public sealed class SubsourceClient
 
     /// <summary>
     /// The number of retries this client grants a 429 before it returns the response to the
-    /// run: sit it out ONCE (F-M830) — the same rule as in the text above, as a number, so that
+    /// run: sit it out ONCE (SR-41) — the same rule as in the text above, as a number, so that
     /// it stands in one place.
     /// </summary>
     private const int WaitedRetries = 1;
@@ -106,7 +106,7 @@ public sealed class SubsourceClient
     public DateTime? LastResetUtc { get; private set; }
 
     /// <summary>
-    /// F-M814: the debug channel of this client. Every request writes two lines ("API call", "API
+    /// SR-22: the debug channel of this client. Every request writes two lines ("API call", "API
     /// response → 200") via <see cref="SiteTrace"/>; the query string is dropped in the process, so that
     /// neither key nor search word gets into a log.
     /// </summary>
@@ -122,7 +122,7 @@ public sealed class SubsourceClient
     /// <returns>The entries, or the reason.</returns>
     public async Task<SubsourceLookup> SearchTitlesAsync(string? imdbId, string? name, CancellationToken ct)
     {
-        // F-M866: the search starts without a status — "0 hits" and "no response" remain two statements.
+        // SR-41: the search starts without a status — "0 hits" and "no response" remain two statements.
         LastStatus = 0;
 
         string pfad = string.IsNullOrWhiteSpace(imdbId)
@@ -183,7 +183,7 @@ public sealed class SubsourceClient
     public async Task<SubsourcePage> SubtitlesAsync(
         int movieId, string? siteLanguage, int page, int limit, CancellationToken ct)
     {
-        // F-M866: the page starts without a status; what it does not fetch is no response.
+        // SR-41: the page starts without a status; what it does not fetch is no response.
         LastStatus = 0;
 
         var pfad = new StringBuilder("/subtitles?movieId=")
@@ -276,7 +276,7 @@ public sealed class SubsourceClient
     /// <summary>
     /// The indicator's probe: ONE fetch of the latest arrivals (<c>/subtitles/recent?limit=1</c>) — the
     /// cheapest way to check the key (measured: 200 with a key, 401 without a valid one).
-    /// It remembers NOTHING: every check is a request (F-M828).
+    /// It remembers NOTHING: every check is a request (SR-21).
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The HTTP status; 0 when no response arrived.</returns>
@@ -287,7 +287,7 @@ public sealed class SubsourceClient
     }
 
     /// <summary>
-    /// F-M835: the three buckets as the source names them in its headers — read with the cheapest call
+    /// SR-24: the three buckets as the source names them in its headers — read with the cheapest call
     /// (<c>/subtitles/recent?limit=1</c>, the same way as the indicator). That way the run knows BEFORE
     /// the next call whether the source has to pause; only the minute window is waited for.
     /// </summary>
@@ -309,7 +309,7 @@ public sealed class SubsourceClient
     /// <summary>
     /// The ONE way out: set headers, send, read the window limit from the headers
     /// and — on a 429 that is NOT an exhausted daily quota — sit it out once and
-    /// repeat (F-M830).
+    /// repeat (SR-41).
     /// </summary>
     /// <param name="pfad">Path including query, from <c>/</c>.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -320,11 +320,11 @@ public sealed class SubsourceClient
 
         for (int versuch = 0; versuch < WaitedRetries; versuch++)
         {
-            // F-M835 (operator announcement 30.11.2026: "In the daily or hourly limit subsource then goes into
+            // SR-24 (operator announcement 30.11.2026: "In the daily or hourly limit subsource then goes into
             // pause for the run. Sit out the minute limit but with plus 2 plus 5 seconds jitter then"): only
             // the MINUTE window is sat out. If the hourly or the daily bucket stands at 0, the
             // source gives up — no waiting, no retrying; the run takes it out of the chain for the rest
-            // (F-M829), and the next anchor brings it back.
+            // (SR-28), and the next anchor brings it back.
             if (antwort.Status != 429 || TageskontingentErschoepft(antwort.Body)
                 || AntwortStehtAufNull(antwort) || !SubsourceBackoff.WirdAusgesessen(antwort.WindowSeconds))
             {
@@ -371,7 +371,7 @@ public sealed class SubsourceClient
                 ? body.Length.ToString(CultureInfo.InvariantCulture) + " bytes"
                 : null));
 
-        // F-M835: the source names all three buckets in the same response — hour and day are
+        // SR-24: the source names all three buckets in the same response — hour and day are
         // read along, so that the run knows BEFORE the next call whether the source has to pause.
         return new Raw(
             LastStatus,
@@ -390,8 +390,8 @@ public sealed class SubsourceClient
 
     /// <summary>
     /// Does the response name an exhausted DAILY QUOTA of the fetches? That is the one 429 that is
-    /// NOT waited for (F-M829): it only opens again tomorrow, and a wait of 30 to 300
-    /// minutes (F-M830) ends in the same response.
+    /// NOT waited for (SR-28): it only opens again tomorrow, and a wait of 30 to 300
+    /// minutes (SR-41) ends in the same response.
     /// <para>
     /// It is recognised by the plain text of the response, because the interface keeps no field of its own and
     /// no header of its own for it (measured on all responses of 30.11.2026: there are only the
@@ -474,7 +474,7 @@ public sealed class SubsourceClient
     /// <param name="wert">The value of the header, or null.</param>
     /// <returns>The deadline in UTC, or null.</returns>
     /// <summary>
-    /// F-M835: does the hourly or the daily bucket of this response stand at 0? Then the source is paused for the
+    /// SR-24: does the hourly or the daily bucket of this response stand at 0? Then the source is paused for the
     /// rest of the run — it is not waited for.
     /// </summary>
     /// <param name="antwort">The response together with the headers read.</param>
@@ -595,7 +595,7 @@ public sealed class SubsourceClient
     /// <param name="Reason">The source's plain text.</param>
     /// <param name="FileName">The name from <c>content-disposition</c>.</param>
     /// <summary>
-    /// F-M835: the two large buckets of a response as they stand in the headers
+    /// SR-24: the two large buckets of a response as they stand in the headers
     /// (<c>x-ratelimit-remaining-hour</c>, <c>-day</c>); <c>null</c> means: the response named no number.
     /// </summary>
     /// <param name="Status">The HTTP status of the call with which they were read.</param>
@@ -610,7 +610,7 @@ public sealed class SubsourceClient
     private sealed record Raw(
         int Status, byte[] Body, int WindowSeconds, DateTime? ResetUtc, string? Reason, string? FileName,
         int? HourRemaining = null, int? DayRemaining = null,
-        // F-M839: the LIMITS of the two large buckets — without them no bar can be right. Measured
+        // SR-40: the LIMITS of the two large buckets — without them no bar can be right. Measured
         // 30.11.2026: x-ratelimit-limit-hour = 1800, x-ratelimit-limit-day = 7200.
         int? HourLimit = null, int? DayLimit = null);
 }

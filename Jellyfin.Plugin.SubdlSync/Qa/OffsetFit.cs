@@ -10,7 +10,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M307: the offset fit. The offset is a piecewise-constant function of time,
+// DL-18: the offset fit. The offset is a piecewise-constant function of time,
 // fitted by EXACT dynamic programming. Pure arithmetic — no I/O, no logging, no
 // ffmpeg — so a test can drive it with synthetic cues and a synthetic envelope.
 //
@@ -85,7 +85,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M307: the piecewise-constant offset fit, solved exactly by dynamic programming.
+/// DL-18: the piecewise-constant offset fit, solved exactly by dynamic programming.
 /// </summary>
 public static class OffsetFit
 {
@@ -141,28 +141,28 @@ public static class OffsetFit
     public const int MinSegFloor = 40;
 
     /// <summary>
-    /// F-M930 (operator finding 07.12.2026: "Around minute 53 it is about a second or little more
+    /// UP-51 (operator finding 07.12.2026: "Around minute 53 it is about a second or little more
     /// out of sync"): width of the window in which a LEFTOVER residual offset is searched for.
     /// The main path cannot see such a thing — its smallest segment is a twelfth of the lines
     /// (on BCS S05E10: 81 lines = 6.9 minutes), an error over two minutes stays below that.
     /// </summary>
     public const double LocalWindowSeconds = 120.0;
 
-    /// <summary>F-M930: step size of the windows of the residual pass.</summary>
+    /// <summary>UP-51: step size of the windows of the residual pass.</summary>
     public const double LocalHopSeconds = 60.0;
 
-    /// <summary>F-M930: smallest number of lines a window may judge.</summary>
+    /// <summary>UP-51: smallest number of lines a window may judge.</summary>
     public const int LocalMinCues = 12;
 
     /// <summary>
-    /// F-M930: how far apart two overlapping windows may lie to count as CONFIRMATION
+    /// UP-51: how far apart two overlapping windows may lie to count as CONFIRMATION
     /// for each other. A single window is not enough — in music and dense
     /// dialogue it finds an argument for every offset.
     /// </summary>
     public const double LocalAgreeToleranceSec = 0.5;
 
     /// <summary>
-    /// F-M930: the upper bound of the residual pass. It is the reason why it cannot break
+    /// UP-51: the upper bound of the residual pass. It is the reason why it cannot break
     /// anything: the main path may shift up to 20 s, this path only up to 2 s. What lies
     /// above that was never a leftover residual, but a different cut.
     /// </summary>
@@ -593,7 +593,7 @@ public static class OffsetFit
             segs = [(0, nFit, ZeroState)];
         }
 
-        // F-M364: the veto. The objective is the mean level under a cue, and singing is
+        // LG-11: the veto. The objective is the mean level under a cue, and singing is
         // louder in the voice band than speech, so a segment can buy its gain by landing on
         // a song instead of on the dialogue it belongs to. Mean level cannot tell the two
         // apart, but the ONSET at the cue start can: the level jumps when speech starts and
@@ -705,7 +705,7 @@ public static class OffsetFit
         double measuredLargest = largest;
         double measuredScoreAfter = scoreAfter;
 
-        // F-M930: the main path has nothing to do — then (and ONLY then) the residual pass looks
+        // UP-51: the main path has nothing to do — then (and ONLY then) the residual pass looks
         // for places that prove a small offset individually. Deliberately behind the verdict: what
         // the main path lets through is not touched, and the parity with the reference on the
         // known-good files remains intact.
@@ -751,7 +751,7 @@ public static class OffsetFit
     }
 
     /// <summary>
-    /// F-M930: the residual pass — searches in windows of <see cref="LocalWindowSeconds"/> for a
+    /// UP-51: the residual pass — searches in windows of <see cref="LocalWindowSeconds"/> for a
     /// small offset that the main path could not prove as a whole.
     /// <para>
     /// Measured on Better Call Saul S05E10 (675 lines, audio from the Jellyfin transcode): the
@@ -873,7 +873,7 @@ public static class OffsetFit
             fenster.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
         }
 
-        // F-M930: one window alone does not count. Two OVERLAPPING windows must see the same
+        // UP-51: one window alone does not count. Two OVERLAPPING windows must see the same
         // offset (tolerance LocalAgreeToleranceSec) — otherwise it is a scene that "explains"
         // every offset equally well (music, silence, dense speech). Measured on BCS S05E10:
         // 43.5–46.5 min and 45.0–48.0 min both say -1.00 s (t 3.18 and 2.50), while a
@@ -904,7 +904,7 @@ public static class OffsetFit
                 continue;
             }
 
-            // F-M930: a line inherits the MEAN offset of the stable windows that cover it —
+            // UP-51: a line inherits the MEAN offset of the stable windows that cover it —
             // not that of the one that ran last. Two confirmed windows may differ by 0.5 s;
             // if a line takes one value sometimes and the other at other times, the scatter
             // in the pooled test grows and tears the evidence just below the threshold (measured on
@@ -1011,7 +1011,7 @@ public static class OffsetFit
         }
 
 
-        // F-M930: the evidence of the residual pass is the t PER WINDOW (t >= 2 over its own
+        // UP-51: the evidence of the residual pass is the t PER WINDOW (t >= 2 over its own
         // lines), and two overlapping windows must support it. The pooled t over all moved
         // lines would water down exactly what the main path has already watered down once
         // (BCS S01E04, planted -1.2 s: window t 2.62 and 2.44, pooled t 1.96). It therefore
@@ -1459,7 +1459,7 @@ public static class OffsetFit
     }
 
     /// <summary>
-    /// F-M307 (order 18.10.2026): names WHY a fitted correction was refused. Pure, so the decision table
+    /// DL-18 (order 18.10.2026): names WHY a fitted correction was refused. Pure, so the decision table
     /// is testable without decoding audio — the dry run over the real library caught this table putting a
     /// clearly-worse correction (t = -3.74, score 0.5032 -> 0.4914) into the hunting class.
     /// <para>
@@ -1493,7 +1493,7 @@ public static class OffsetFit
             : tMoved <= DeployZ ? RevertCause.NotSignificant
             : RevertCause.None;
 
-    /// <summary>F-M307: the result of <see cref="Fit"/>.</summary>
+    /// <summary>DL-18: the result of <see cref="Fit"/>.</summary>
     public sealed class FitResult
     {
         /// <summary>Gets a value indicating whether the fit ran at all.</summary>
@@ -1559,11 +1559,11 @@ public static class OffsetFit
         /// <summary>Gets the number of cues the order guard touched.</summary>
         public int GuardedCues { get; init; }
 
-        /// <summary>Gets how many segments the onset veto took back (F-M364).</summary>
+        /// <summary>Gets how many segments the onset veto took back (LG-11).</summary>
         public int VetoedSegments { get; init; }
 
         /// <summary>
-        /// Gets a value indicating whether the correction came from the LOCAL residual pass (F-M930)
+        /// Gets a value indicating whether the correction came from the LOCAL residual pass (UP-51)
         /// rather than from the whole-file fit. Its evidence is a per-window t, so the gain hurdle of
         /// the deploy rule does not apply to it — the shift cannot exceed 2 s by construction.
         /// </summary>

@@ -23,12 +23,12 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M483: the tvsubtitles.net download endpoint. The source has no id index, so the series is resolved
+/// TM-11: the tvsubtitles.net download endpoint. The source has no id index, so the series is resolved
 /// by NAME out of its show list, then the season's episode pages are walked until one states the wanted
 /// season and episode. That walk is the price of a source without an API — it is bounded by the season
 /// (at most 22 pages) and stops at the first match.
 /// <para>
-/// WIRED = false (F-M484): the endpoint exists and is tested, but the pipeline's run loop still calls
+/// WIRED = false (TM-11): the endpoint exists and is tested, but the pipeline's run loop still calls
 /// SubDL only. Nothing is gained by claiming otherwise in the GUI.
 /// </para>
 /// </summary>
@@ -44,11 +44,11 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         _client = client ?? throw new ArgumentNullException(nameof(client));
 
     /// <summary>
-    /// F-M533: how many entries of the LAST search were dropped because a field contradicted the
+    /// QA-15: how many entries of the LAST search were dropped because a field contradicted the
     /// site's own vocabulary — the operator's rule (17.11.2026): report it, drop the entry, keep the
     /// run going.
     /// <para>
-    /// F-M686: the counter lives on the CLIENT (<see cref="TvSubtitlesClient.LastRejectedByFormat"/>), because
+    /// ST-26: the counter lives on the CLIENT (<see cref="TvSubtitlesClient.LastRejectedByFormat"/>), because
     /// the search now sits behind the engine and the run only has the client in hand. This
     /// property is the old read site and counts the same value.
     /// </para>
@@ -66,10 +66,10 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
     public bool Wired => true;
 
     /// <summary>
-    /// F-M483: the site's language code for a two-letter language. SubDL speaks ISO-ish codes, the site
-    /// has its own set (F-M480).
+    /// TM-11: the site's language code for a two-letter language. SubDL speaks ISO-ish codes, the site
+    /// has its own set (TM-10).
     /// <para>
-    /// F-M502: the mapping itself has stood since the operator instruction of 15.11.2026 ("But keep it tvst
+    /// TM-15: the mapping itself has stood since the operator instruction of 15.11.2026 ("But keep it tvst
     /// specific. The other mapping is subdl specific.") in
     /// <see cref="TvSubtitlesClient.SiteLanguage"/> and is only passed through here — a second
     /// table at this place would be exactly the shared assignment that must not exist.
@@ -94,7 +94,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // F-M523: what this search resolves is valid for it alone. The old value must never survive.
+        // QA-12: what this search resolves is valid for it alone. The old value must never survive.
         _client.LastResolvedShowId = null;
         LastRejectedByFormat = 0;
 
@@ -105,13 +105,13 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // F-M523: pass the number on to the caller — the download writes it into the store,
-        // so that the next run does not have to fetch the show list at all (F-M501).
+        // QA-12: pass the number on to the caller — the download writes it into the store,
+        // so that the next run does not have to fetch the show list at all (TM-15).
         _client.LastResolvedShowId = showId.Value;
 
 
 
-        // F-M664 (operator instruction 21.11.2026: "Within tvst first the season zip, then single, then
+        // SR-08 (operator instruction 21.11.2026: "Within tvst first the season zip, then single, then
         // hi."): two lists, because it is two pages and three stages. `hits` carries the REGULAR page
         // (stage 1 and 2), `hiTreffer` the HI page (stage 3). The HI hits are appended only at the end —
         // they are collected where they arise (ZIP names, ear image), but passed on only after
@@ -119,15 +119,15 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         var hits = new List<SubtitleHit>();
         var hiTreffer = new List<SubtitleHit>();
 
-        // F-M663 (operator instruction 21.11.2026): STAGE 1 is the season ZIP. Measured on a show S02:
+        // SR-08 (operator instruction 21.11.2026): STAGE 1 is the season ZIP. Measured on a show S02:
         // 27 files for 9 episodes in ONE ZIP per language (610.807 B), Regular and HI separated by `.HI.`.
-        // The ZIP lies in the disk cache (F-M665); the client's memo holds only the names
-        // (F-M766) — so the season costs ONE fetch instead of one per episode, and without holding the bytes
+        // The ZIP lies in the disk cache (SR-10); the client's memo holds only the names
+        // (CF-22) — so the season costs ONE fetch instead of one per episode, and without holding the bytes
         // for the whole run.
         bool regulaerGedeckt = false;
         bool hiGedeckt = false;
 
-        // F-M693: this source's switch decides whether stage 1 is taken at all. Off means
+        // ST-29: this source's switch decides whether stage 1 is taken at all. Off means
         // NOT "no containers" but "the single path first" — the ZIP remains an offer of the run,
         // it is just not fetched first.
         if (query.Season > 0 && query.PreferSeasonZip)
@@ -151,7 +151,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                     ? datei.Name[..^4]
                     : datei.Name;
 
-                // F-M663: the same gates as an entry of the episode page — language and rip against the
+                // SR-08: the same gates as an entry of the episode page — language and rip against the
                 // site's vocabulary. Only the REPORT path drops out here: a ZIP entry has no sid,
                 // and a "Report bad" request with an invented number would be worse than no report.
                 var pruefung = TvstMetadataChecks.CheckEntry(
@@ -170,11 +170,11 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                     release,
                     false,
                     datei.HearingImpaired,
-                    // F-M760: the number of files in this season ZIP — it is already read
+                    // CF-17: the number of files in this season ZIP — it is already read
                     // here anyway, so it is passed on instead of guessed later.
                     pack.Count);
 
-                // F-M664: the mark decides the PAGE, not the stage. The regular version of the
+                // SR-08: the mark decides the PAGE, not the stage. The regular version of the
                 // ZIP is stage 1 and goes on immediately; the HI version moves into the stage 3 basket and
                 // is appended only after the single path.
                 if (datei.HearingImpaired)
@@ -190,14 +190,14 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             }
         }
 
-        // F-M663/F-M664: STAGE 2 is the single path of the episode page, and STAGE 3 is HI. Both need
+        // SR-08/SR-08: STAGE 2 is the single path of the episode page, and STAGE 3 is HI. Both need
         // the same page; it is read ONCE, but each page takes only what its stage covers:
         //   * regular entries only as long as stage 1 (ZIP) has not covered the regular slot,
         //   * HI entries only as long as the HI page is open — and they move into `hiTreffer`.
         // If both are covered, the episode page is not queried at all.
         if (!regulaerGedeckt || !hiGedeckt)
         {
-            // F-M943 (operator instruction 09.12.2026: "If it isn't even listed on tvst in
+            // RS-17 (operator instruction 09.12.2026: "If it isn't even listed on tvst in
             // the overview"): the season page lists PER EPISODE the languages that exist. If it does not name the
             // wanted one, the single path is as hopeless as the package — and the page
             // is not fetched for it. Measured on "The Middle" season 8: en and fr, no de.
@@ -207,9 +207,9 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 return hits;
             }
 
-            // F-M995: the season page names, per episode, the episode page AND the languages that exist.
+            // : the season page names, per episode, the episode page AND the languages that exist.
             // That removes the paging through all episode pages just to read their heading
-            // (F-M543) — and an episode that does not carry the wanted language is not fetched
+            // (QA-12) — and an episode that does not carry the wanted language is not fetched
             // at all.
             var zeilen = await _client.SeasonRowsAsync(showId.Value, query.Season, cancellationToken)
                 .ConfigureAwait(false);
@@ -226,7 +226,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 {
                     Pipeline.LogUtil.Detail(
                         _client.Logger,
-                        "[Sub Scribe-Page] skip {Show}-{Season} episode {Episode}: the season page lists {Have}, not {Want} (F-M995)",
+                        "[Sub Scribe-Page] skip {Show}-{Season} episode {Episode}: the season page lists {Have}, not {Want} ()",
                         showId.Value, query.Season, query.Episode, string.Join(",", zeile.Languages), language);
                     continue;
                 }
@@ -241,7 +241,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                         continue;
                     }
 
-                    // F-M663/F-M664: a page whose stage is already covered is not filled a
+                    // SR-08/SR-08: a page whose stage is already covered is not filled a
                     // second time here — and an HI file never lands on the regular page.
                     if (e.HearingImpaired ? hiGedeckt : regulaerGedeckt)
                     {
@@ -279,7 +279,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             }
         }
 
-        // F-M664: STAGE 3 — only NOW do the HI hits go on, after the season ZIP and after the
+        // SR-08: STAGE 3 — only NOW do the HI hits go on, after the season ZIP and after the
         // single entry. They therefore stand behind every regular row: whoever reads the response sees
         // the order of the stages, not the order of the fetches.
         hits.AddRange(hiTreffer);
@@ -287,7 +287,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
     }
 
     /// <summary>
-    /// F-M663: the handle of a hit from the season ZIP. The site knows no individual ids
+    /// SR-08: the handle of a hit from the season ZIP. The site knows no individual ids
     /// for a season ZIP (unlike for every file of the episode page) — the handle therefore names what the
     /// memo in the client needs: show, season, language and the number of the entry in the archive.
     /// </summary>
@@ -304,7 +304,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         + index.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// F-M663: reads <see cref="SeasonPackId"/> back. False for every other handle — a
+    /// SR-08: reads <see cref="SeasonPackId"/> back. False for every other handle — a
     /// subtitle id of the site is a number and must never be read as an archive entry.
     /// </summary>
     /// <param name="id">The handle a hit carries.</param>
@@ -344,7 +344,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return null;
         }
 
-        // F-M663: a hit from the season ZIP is read from the memo — NO second request.
+        // SR-08: a hit from the season ZIP is read from the memo — NO second request.
         if (TryParseSeasonPackId(hit.Id, out int showId, out int season, out string packLanguage, out int index))
         {
             var (packName, packData) = await _client
@@ -359,8 +359,8 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
 }
 
 /// <summary>
-/// F-M483: the tvsubtitles.net upload endpoint. The site is written by a form, so the ticket is turned
-/// into the form's fields (F-M481) and sent as multipart. A dry run builds the same body and sends
+/// TM-11: the tvsubtitles.net upload endpoint. The site is written by a form, so the ticket is turned
+/// into the form's fields (TM-10) and sent as multipart. A dry run builds the same body and sends
 /// nothing — which is also the default, so a mis-wired caller cannot upload by accident.
 /// </summary>
 public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
@@ -378,7 +378,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
     /// DryRun switch is passed in here — it is not read inside, so the endpoint stays testable.</param>
     /// <param name="logger">Optional logger — it only ever says why an id could not be read back.</param>
     /// <param name="registry">
-    /// F-M642: the store into which a successful pack writes its row. Optional, because a
+    /// SR-05: the store into which a successful pack writes its row. Optional, because a
     /// dry run and every suite must run without a store; without one nothing is booked.
     /// </param>
     public TvSubtitlesUploadEndpoint(
@@ -407,15 +407,15 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
 
         if (ticket.SeasonPack)
         {
-            // F-M641 (operator specification 20.11.2026): a season pack goes to the
+            // SR-05 (operator specification 20.11.2026): a season pack goes to the
             // season slot of the site as ONE zip (episode=0) — not as an episode without a number. The file must be a zip
             // (otherwise the site would place an .srt in the season slot).
             //
-            // F-M765 (operator 26.11.2026: "Yes, take it out"): the global
+            // CF-24 (operator 26.11.2026: "Yes, take it out"): the global
             // pack switch formerly read here is gone. It had already been replaced on 23.11.2026 by the source's
-            // "Packs" switch (F-M719), but lived on as a parameter of this endpoint and rejected packs
+            // "Packs" switch (ST-29), but lived on as a parameter of this endpoint and rejected packs
             // with a reason that no longer exists. Who may pack is decided by the source alone
-            // (PackSlot, F-M682) — the endpoint knows no switch any more.
+            // (PackSlot, ST-26) — the endpoint knows no switch any more.
             if (!ticket.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 return new EndpointAnswer(
@@ -437,7 +437,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 Provider, false, "a show name is needed — this source has no id index", 0, null, _dryRun);
         }
 
-        // F-M501: the number from the store leads. If it is in the ticket, the show list is neither
+        // TM-15: the number from the store leads. If it is in the ticket, the show list is neither
         // fetched nor searched — the resolution has already checked and written it. Only without a
         // number (direct call, older row) is the name searched, and then with the same tight
         // comparison as there (no "contains").
@@ -462,7 +462,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 : (long?)null;
             if (ticket.SeasonPack)
             {
-                // F-M641: season slot (episode=0), zip, pack name in the release field, season row in the
+                // SR-05: season slot (episode=0), zip, pack name in the release field, season row in the
                 // comment. `hi` only comes along when the WHOLE pack is HI — the caller builds one
                 // package per (language, variant), which is why the ticket describes the pack.
                 upload = TvSubtitlesClient.BuildSeasonPack(
@@ -492,7 +492,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                     ticket.Release,
                     tmdb,
                     ticket.ImdbId,
-                    // F-M572 (operator instruction 17.11.2026: "Then put it into the comments in future"):
+                    // UP-35 (operator instruction 17.11.2026: "Then put it into the comments in future"):
                     // the episode title stands in the comment. The site builds the FILE NAME from its own
                     // episode entry — visible on "Mo" S01E05: Jellyfin lists "Tombstone", the site shows
                     // "Episode 5", and the name is not a field we send. The comment is the place where
@@ -513,9 +513,9 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
         var result = await _client.UploadAsync(upload, _dryRun, cancellationToken).ConfigureAwait(false);
         var ok = !_dryRun && result.Status is >= 200 and < 300;
 
-        // F-M612 (operator decision 18.11.2026: "Do we need the identifier anywhere? If not
+        // TM-19 (operator decision 18.11.2026: "Do we need the identifier anywhere? If not
         // it can go, we write none or our own"): reading the identifier back is GONE.
-        // F-M488 had built it in because the site returns no id on upload; it was read back
+        // TM-12 had built it in because the site returns no id on upload; it was read back
         // from the episode page, with a 60 s deadline. Measured on 18.11.2026: **88 attempts, 0
         // readable identifiers, ~15 s waiting each** — with a file of ~24 tracks that is six minutes
         // of runtime for nothing. The number is needed nowhere: it only stands as a mark in the store
@@ -523,11 +523,11 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
         // `own:tvsubtitles:<Zeit>:<hex>`. The site is never addressed with this number.
         string? id = null;
 
-        // F-M642: a successful pack writes its row — in ITS source, not in SubDL's.
+        // SR-05: a successful pack writes its row — in ITS source, not in SubDL's.
         // The key names the source, which is why the tvst pack cannot overwrite the SubDL pack of the same
         // season. Only what really went out is booked: in a dry run and
         // without a store the row stays away. The episodes come from the zip that was just sent —
-        // what the file names do not name is not guessed (F-M466: a row without evidence is
+        // what the file names do not name is not guessed (DL-12: a row without evidence is
         // worse than none).
         if (ticket.SeasonPack && ok && _registry is not null && !string.IsNullOrWhiteSpace(ticket.ImdbId))
         {
@@ -539,14 +539,14 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 ticket.Language,
                 ticket.HearingImpaired,
                 ticket.Release,
-                // F-M612: the site returns no identifier on upload.
+                // TM-19: the site returns no identifier on upload.
                 packId: null,
                 episodes,
                 absorbedIds: null,
                 fingerprint: null,
                 source: PackEntity.TvSubtitlesSource));
 
-            // F-M681: the TMDb id stands on the pack, not only on the ticket (it was missing on every pack).
+            // ST-36: the TMDb id stands on the pack, not only on the ticket (it was missing on every pack).
             _registry.MarkAndFlush(() => _registry.SetPackTmdbId(
                 imdb, ticket.Season, ticket.Language, ticket.HearingImpaired,
                 PackEntity.TvSubtitlesSource, ticket.TmdbId));
@@ -560,7 +560,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
             result.Response,
             !result.Sent,
             id,
-            // F-M609: the status travels along — 429/5xx are not a rejection but a missing answer.
+            // TM-18: the status travels along — 429/5xx are not a rejection but a missing answer.
             result.Sent ? result.Status : null);
     }
 }

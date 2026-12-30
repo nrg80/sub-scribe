@@ -14,12 +14,12 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- F-M223: the namespace says Sub Scribe (ScribeScribe); the ASSEMBLY name stays Jellyfin.Plugin.SubdlSync. -->
+    <!-- UP-30: the namespace says Sub Scribe (ScribeScribe); the ASSEMBLY name stays Jellyfin.Plugin.SubdlSync. -->
     <RootNamespace>Jellyfin.Plugin.SubScribe</RootNamespace>
     <AssemblyName>Jellyfin.Plugin.SubdlSync</AssemblyName>
-    <Version>12.4.4.28</Version>
-    <AssemblyVersion>12.4.4.28</AssemblyVersion>
-    <FileVersion>12.4.4.28</FileVersion>
+    <Version>12.4.4.36</Version>
+    <AssemblyVersion>12.4.4.36</AssemblyVersion>
+    <FileVersion>12.4.4.36</FileVersion>
     <Authors>Hermes Agent</Authors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -36,13 +36,13 @@
     <PackageReference Include="Jellyfin.Model" Version="12.1.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- F-M325: the store is SQLite through Entity Framework Core. ExcludeAssets=runtime keeps the
+    <!-- ST-13: the store is SQLite through Entity Framework Core. ExcludeAssets=runtime keeps the
          assemblies OUT of the ZIP: Jellyfin ships EF Core 10.0.11 and Microsoft.Data.Sqlite itself,
          and PluginLoadContext resolves what the plugin does not carry from the host. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.11">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- Kept ONLY for the one-time import of the previous document store (F-M327). It is the only
+    <!-- ST-14: kept ONLY for the one-time import of the previous document store. It is the only
          remaining use, and it is why this version still ships the engine. -->
     <PackageReference Include="LanguageDetection" Version="1.2.0" />
       <None Remove="logo.png" />

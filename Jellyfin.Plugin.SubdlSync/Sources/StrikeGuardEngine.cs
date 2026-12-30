@@ -8,19 +8,19 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M1177 (operator order 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
+/// SR-41 (operator order 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
 /// answer three times within the strike window is put aside for the rest of the run.
-/// F-M1197 (operator order 28.12.2026): the client timeout is 30 s and the window is two minutes —
+///  (operator order 28.12.2026): the client timeout is 30 s and the window is two minutes —
 /// with a 90 s timeout the three strikes could never fall inside a one-minute window, so a dead
 /// source was asked again for every item (measured: 91 s per episode).
-/// F-M1207 (operator order 28.12.2026): the strike window is 500× the API pace, because the 5/25/125
+/// RS-06 (operator order 28.12.2026): the strike window is 500× the API pace, because the 5/25/125
 /// retry ladder (62.5 s at the third retry) does not fit into a fixed 120 s window. With the default
 /// 0.5 s pace the window is 250 s.
-/// F-M1208 (operator order 28.12.2026, verbatim: "Ok. 1000xtakt"): the strike window is 1000× the
+/// RS-06 (operator order 28.12.2026, verbatim: "Ok. 1000xtakt"): the strike window is 1000× the
 /// API pace. With the default 0.5 s pace the window is 500 s; three strikes span about 405 s because
 /// each fault is spread by two attempts plus the retry ladder.
-/// F-M1211: a timeout is one fault immediately; a 429 still walks its ladder first.
-/// F-M1212: a thrown network failure (timeout, socket error, HttpRequestException — anything
+/// RS-06: a timeout is one fault immediately; a 429 still walks its ladder first.
+/// RS-06: a thrown network failure (timeout, socket error, HttpRequestException — anything
 /// <see cref="TransientRetryHandler.IsTransient"/> classifies as transient) counts as a strike just
 /// like a returned Transient fault. Caller cancellation is rethrown and is not a strike.
 /// <para>
@@ -81,12 +81,12 @@ public sealed class StrikeGuardEngine : ISourceEngine
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // F-M1212: an explicit caller stop is not a verdict about the source and not a strike.
+            // RS-06: an explicit caller stop is not a verdict about the source and not a strike.
             throw;
         }
         catch (Exception ex) when (TransientRetryHandler.IsTransient(ex, ct.IsCancellationRequested))
         {
-            // F-M1212: a thrown transient network failure counts exactly like a returned Transient fault.
+            // RS-06: a thrown transient network failure counts exactly like a returned Transient fault.
             antwort = SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
@@ -112,7 +112,7 @@ public sealed class StrikeGuardEngine : ISourceEngine
         if (SetAside)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(
-                "the source stands aside for the rest of this run (three faults within the strike window, F-M1177)"));
+                "the source stands aside for the rest of this run (three faults within the strike window, SR-41)"));
         }
 
         SourceSearchAnswer antwort;
@@ -122,12 +122,12 @@ public sealed class StrikeGuardEngine : ISourceEngine
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // F-M1212: an explicit caller stop is not a verdict about the source and not a strike.
+            // RS-06: an explicit caller stop is not a verdict about the source and not a strike.
             throw;
         }
         catch (Exception ex) when (TransientRetryHandler.IsTransient(ex, ct.IsCancellationRequested))
         {
-            // F-M1212: a thrown transient network failure counts exactly like a returned Transient fault,
+            // RS-06: a thrown transient network failure counts exactly like a returned Transient fault,
             // so the existing strike path (log line, SetAside, hour-fire in the download path) takes over.
             antwort = SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
@@ -167,7 +167,7 @@ public sealed class StrikeGuardEngine : ISourceEngine
         if (abgelegt)
         {
             _logger?.LogWarning(
-                "[Sub Scribe] source \"{Key}\" stands aside for the rest of this run — {Strikes} faults within {Seconds} s (F-M1177).",
+                "[Sub Scribe] source \"{Key}\" stands aside for the rest of this run — {Strikes} faults within {Seconds} s (SR-41).",
                 _inner.Capabilities.Key, Strikes, (int)Window.TotalSeconds);
         }
     }

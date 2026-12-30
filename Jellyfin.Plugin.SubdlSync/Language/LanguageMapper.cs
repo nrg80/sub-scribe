@@ -16,20 +16,20 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Language;
 
 /// <summary>
-/// The client's language bridge (F-M10, F-M790). It cleanly separates three tasks: forming the canon
+/// The client's language bridge (UP-10, UP-08). It cleanly separates three tasks: forming the canon
 /// (<see cref="Canonical"/>, ISO 639-2/T in upper case), translating at the seam
 /// (<see cref="MapToSubdl"/>, <see cref="ToIso6392"/>) and saying whether a code is
 /// known at all (<see cref="KnowsTwoLetter"/>, <see cref="KnowsThreeLetter"/>).
 /// </summary>
 /// <remarks>
 /// <para>
-/// F-M797: the lists are not typed in but generated from the official ISO 639-2 list of the
+/// UP-09: the lists are not typed in but generated from the official ISO 639-2 list of the
 /// registration authority (<see cref="LanguageTable"/>, generator
 /// <c>scripts/tools/gen-language-table.py</c>). That way the client knows 183 two-letter and 486
 /// three-letter codes instead of the 73 and 106 that had been collected by hand.
 /// </para>
 /// <para>
-/// F-M798: an unknown code is no longer guessed. Until 12.3.8.86 <see cref="MapToSubdl"/>
+/// UP-09: an unknown code is no longer guessed. Until 12.3.8.86 <see cref="MapToSubdl"/>
 /// cut off the first two letters — <c>FIJ</c> (Fijian) became <c>FI</c>
 /// (Finnish), <c>und</c> became <c>UN</c>. A valid code for the wrong language is
 /// worse than none: the search runs, finds nothing and reports nothing.
@@ -39,7 +39,7 @@ public static class LanguageMapper
 {
     /// <summary>
     /// The four codes that name no language but its absence: undetermined, multiple
-    /// languages, no linguistic content, not applicable (F-M798).
+    /// languages, no linguistic content, not applicable (UP-09).
     /// </summary>
     private static readonly HashSet<string> NoLanguageCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -63,7 +63,7 @@ public static class LanguageMapper
     private static readonly Dictionary<string, string> ByEnglishName = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M797: what the source itself carries differently from the standard. SubDL has its own language list,
+    /// UP-09: what the source itself carries differently from the standard. SubDL has its own language list,
     /// and at this seam that list applies. Every entry names the reason.
     /// </summary>
     private static readonly Dictionary<string, string> SeamOverrides = new(StringComparer.OrdinalIgnoreCase)
@@ -72,7 +72,7 @@ public static class LanguageMapper
         // Tagalog code TL, and speakers of both search the same subtitles.
         ["fil"] = "TL",
 
-        // Norwegian is ONE language (F-M371): Bokmål and Nynorsk are not separated, the standard
+        // Norwegian is ONE language (ST-07): Bokmål and Nynorsk are not separated, the standard
         // would give NB resp. NN — the source carries only NO.
         ["nob"] = "NO",
         ["nno"] = "NO",
@@ -82,7 +82,7 @@ public static class LanguageMapper
     };
 
     /// <summary>
-    /// F-M797: language pairs that the official list no longer carries but that stand in inventories.
+    /// UP-09: language pairs that the official list no longer carries but that stand in inventories.
     /// </summary>
     private static readonly Dictionary<string, string> LegacyBtoT = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -91,7 +91,7 @@ public static class LanguageMapper
     };
 
     /// <summary>
-    /// F-M797: language names that the source carries and that the official list does not know in that form.
+    /// UP-09: language names that the source carries and that the official list does not know in that form.
     /// </summary>
     private static readonly Dictionary<string, string> SeamNameOverrides = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -117,7 +117,7 @@ public static class LanguageMapper
         }
 
         // The official list carries Bokmål and Nynorsk as separate rows; for the canon they stay
-        // Norwegian, because the store carries Norwegian as one language (F-M371).
+        // Norwegian, because the store carries Norwegian as one language (ST-07).
         if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegisch))
         {
             foreach (string form in new[] { "nob", "nno" })
@@ -132,10 +132,10 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M790: the ONE spelling in which the store carries a language — ISO 639-2/T in
+    /// UP-08: the ONE spelling in which the store carries a language — ISO 639-2/T in
     /// upper case (<c>ENG</c>, <c>DEU</c>). The bibliographic form is input and is translated
     /// here; an unknown code is not invented but returned upper-cased
-    /// unchanged and named by the start-up run (F-M791, F-M798).
+    /// unchanged and named by the start-up run (UP-09, UP-09).
     /// </summary>
     /// <param name="code">A language code, in any spelling.</param>
     /// <returns>The ISO-639-2/T code in upper case, or null for empty input.</returns>
@@ -148,10 +148,10 @@ public static class LanguageMapper
 
         string trimmed = code.Trim();
 
-        // F-M908: "pob" is not an ISO-639-2 code but the spelling several sites use for
+        // SR-15: "pob" is not an ISO-639-2 code but the spelling several sites use for
         // Brazilian Portuguese (tvsubtitles and subsource carry it that way). The canon knows
         // only "por" for it; an inventory with POB next to POR would be the same double track that
-        // F-M790 removed (F-M798: a valid code for the wrong language area is worse
+        // UP-08 removed (UP-09: a valid code for the wrong language area is worse
         // than the general one).
         if (string.Equals(trimmed, "pob", StringComparison.OrdinalIgnoreCase))
         {
@@ -167,7 +167,7 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M791: does the table know this two-letter code?
+    /// UP-09: does the table know this two-letter code?
     /// </summary>
     /// <param name="code">Two-letter code, e.g. <c>de</c>.</param>
     /// <returns>True when the official list carries it.</returns>
@@ -175,7 +175,7 @@ public static class LanguageMapper
         => !string.IsNullOrWhiteSpace(code) && code.Trim().Length == 2 && ByTwoLetter.ContainsKey(code.Trim());
 
     /// <summary>
-    /// F-M797: does the table know this three-letter code, in bibliographic or
+    /// UP-09: does the table know this three-letter code, in bibliographic or
     /// terminological form?
     /// </summary>
     /// <param name="code">Three-letter code, e.g. <c>deu</c> or <c>ger</c>.</param>
@@ -186,7 +186,7 @@ public static class LanguageMapper
            && ByThreeLetter.ContainsKey(code.Trim());
 
     /// <summary>
-    /// F-M798: does this code name a language — or precisely its absence?
+    /// UP-09: does this code name a language — or precisely its absence?
     /// </summary>
     /// <param name="code">A language code.</param>
     /// <returns>True for <c>und</c>, <c>mul</c>, <c>mis</c> and <c>zxx</c>.</returns>
@@ -194,7 +194,7 @@ public static class LanguageMapper
         => !string.IsNullOrWhiteSpace(code) && NoLanguageCodes.Contains(code.Trim());
 
     /// <summary>
-    /// F-M790: bring a stored language list ("AR, EN, DE") into the one form — each member
+    /// UP-08: bring a stored language list ("AR, EN, DE") into the one form — each member
     /// individually, duplicates drop out, the order is the old one (OrdinalIgnoreCase).
     /// </summary>
     /// <param name="list">Comma-separated list, may be empty or null.</param>
@@ -216,7 +216,7 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M261: translates a code into the form a Matroska tag carries — the
+    /// QA-02: translates a code into the form a Matroska tag carries — the
     /// bibliographic one (<c>ger</c>), because ffprobe returns it that way.
     /// </summary>
     /// <param name="code">Two-letter code or a three-letter form.</param>
@@ -243,10 +243,10 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// Translates a language code into the source's two-letter code (F-M10).
+    /// Translates a language code into the source's two-letter code (UP-10).
     /// </summary>
     /// <remarks>
-    /// F-M798: unknown means unknown. A code that the official list does not carry, a
+    /// UP-09: unknown means unknown. A code that the official list does not carry, a
     /// language without a two-letter code and the four "no language" codes yield null — the
     /// caller decides what to do with that (SubDL rejects the job with "language unknown to
     /// SubDL", the search leaves the language out). Nothing is guessed any more.
@@ -283,8 +283,8 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M17y: the reverse way — from the source's English language name to its two-letter
-    /// code. Unknown names yield null (F-M798).
+    /// UP-27: the reverse way — from the source's English language name to its two-letter
+    /// code. Unknown names yield null (UP-09).
     /// </summary>
     /// <param name="languageName">The name the source states, e.g. <c>English</c>.</param>
     /// <returns>The two-letter code, or null.</returns>

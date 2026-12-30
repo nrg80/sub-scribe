@@ -13,7 +13,7 @@ four cases:
 - **marker unreadable** → the check logs a warning and lets the plugin start. A broken compatibility
   check must not keep the plugin from running.
 
-**The ascent itself** (F-M668, F-M670):
+**The ascent itself** (ST-19, ST-19):
 
 1. **The ascent takes a timestamped copy of the file first** — that copy is the only place material
    survives that cannot be placed (see below).
@@ -27,7 +27,7 @@ four cases:
    value is guessed into a row.
 5. **Rows without an anchor**, meaning no media hash and no owner row, cannot be placed in the current
    model. They live on **in the backup only**, and the ascent says so openly rather than patching them
-   into a row (F-M670).
+   into a row (ST-19).
 
 **A new build creates the tables it adds** on a file that predates them, once, on its first start
 (the caches are the example) — a missing table is not an ascent, it is a creation.
@@ -37,7 +37,7 @@ four cases:
 - **Downgrade.** A file written by a newer build is read-only for this session. The log carries an
   error naming both numbers; the build writes no row and touches no table.
 - **A build without a takeover path creates an empty plugin database** and reads the predecessor
-  neither whole nor in part (F-M639). That is a deliberate trade: an empty database is honest, a
+  neither whole nor in part (SR-04). That is a deliberate trade: an empty database is honest, a
   half-read one is not.
 - **Backups** carry their timestamp in the name and live in the files area; a migration never deletes
   the copy it took.
@@ -67,5 +67,5 @@ is not an internal detail: it is the address at which a decision was filed.
 
 The suites that hold this shape: `storex` (the tables and their keys), `statefile` (the file and its
 takeover), `coverage` (what a reader may conclude from the rows), `matrix` (`source_matrix`) and
-`hipool`. The normative rules are `F-M194`…`F-M207`, `F-M282`…`F-M285` and `F-M639`…`F-M680` in
+`hipool`. The normative rules are `ST-13`…`LG-03`, `ST-06`…`ST-06` and `SR-04`…`ST-36` in
 `SPECIFICATION.md` §14.

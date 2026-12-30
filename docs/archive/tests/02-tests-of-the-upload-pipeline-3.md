@@ -34,11 +34,11 @@
 
 **T290:** A stored verdict closes the pair (F-M580): `PairIsDecided` asks for a `duplicate-content` verdict on the embedded **or** the loose subtitle row of the pair. The pair question asks this question **before** the source gate, and a stored ruling does not count the counter again. **2 checks** in `endpoints` (250 → 252).
 
-**T291:** The pair question checks only the evidence (F-M581): between `AnyUploadSourceStillWants` and the next member stands neither `QueuedForSource(` nor `SiteLanguage(`. `IrgendeineQuelleHat` exists as its own check piece, and the self-echo branch writes only with evidence: without evidence the line there reads "no source asks for this pair right now, no verdict written". **2 checks** in `endpoints` (252 → 254).
+**T291:** The pair question checks only the evidence (F-M581): between `AnyUploadSourceStillWants` and the next member stands neither `QueuedForSource(` nor `SiteLanguage(`. `IrgendeineQuelleHat` exists as its own check piece, and the self-echo branch closes the position as `uploaded` with the holding source's receipt (F-M1225): without evidence the line there reads "no source asks for this pair right now, no verdict written". **2 checks** in `endpoints` (252 → 254).
 
 **T292:** "Duplicate" applies per source (F-M582): `SettleDuplicateContent` sends the candidate without evidence to the chain (`DueForAnotherSource`) as long as one source may take it, and `PairIsDecided` closes only on known origin. **2 checks** in `endpoints` (254 → 256).
 
-**T294:** "Duplicate" applies per source in the pack builder (F-M584): `SpurIstGesperrt` asks the pair question per source on `duplicate-self-echo`, and the pack filler uses it instead of the source-neutral rejection. The header exit F-M541 applies only without an open pair. **2 checks** in `endpoints` (258 → 260).
+**T294:** "Duplicate" applies per source in the pack builder (F-M584): `SpurIstGesperrt` asks the pair question per source on `duplicate-self-echo`, and the pack filler uses it instead of the source-neutral rejection. The header exit F-M541 applies only without an open pair. Since F-M1225 the self-echo position is closed as `uploaded` with the holding source's receipt, so it is terminal by evidence. **2 checks** in `endpoints` (258 → 260).
 
 **T295:** Pack and single no longer exclude each other (F-M585): no `deletePublishedSubtitle` in the pack path, the member rows no longer get a pack id, and the single path skips no pack position. `CoveredByPack` reads the episode list of the `packs` row. **3 checks** in `endpoints` (260 → 263).
 
@@ -163,3 +163,25 @@
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
 
 **T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.
+
+**T776:** Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; die Pipeline wiederverwendet ihn im Loop (F-M1218). **2 Pruefungen** in `endpoints`: der Upload-Seeder liest `allSubs` aus `_mediaSourceManager.GetMediaStreams`, nicht aus dem scan-weiten `probe`, und `UploadPipeline` setzt im Loop `allSubs = kopfAlleSubs`.
+
+**T777:** Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle, andere Quellen bleiben offen (F-M1215). **2 Pruefungen** in `endpoints`: `OpenPositionsFor` ist fuer moviesubtitles leer, fuer tvsubtitles steht die Position noch offen; der Check nutzt den Titel-Lock (F-M608/F-M771) und fasst den Absage-Key (subPos=-1) nicht an.
+
+**T784:** Ein Text, der bei dieser Quelle schon hochgeladen ist, schliesst die Spur fuer diese Quelle — unabhaengig von Etikett und Position (F-M1215). **1 Pruefung** in `endpoints`: Spur 0 wird als EST fuer moviesubtitles hochgeladen, Spur 1 traegt denselben Content unter HYE; `IsEmbedTerminalFor` fuer Spur 1 ist fuer moviesubtitles true, fuer Subdl weiter false.
+
+**T785:** Wenn der Titel-Ladder aufgibt, landet die Sperre im `TitleFailureStore` und schliesst jede Position der Quelle (F-M1215). **1 Pruefung** in `endpoints`: analog T777, aber die Sperre wird mit dem Grund des letzten Ladder-Zustands geschrieben; `IsClosed("moviesubtitles", titelId)` ist true und `OpenPositionsFor` ist fuer moviesubtitles leer, fuer tvsubtitles offen.
+
+**T786:** Eine gemerkte Absage mit beliebigem Grund an Position 0 gilt fuer alle Spuren der Datei bei dieser Quelle; der Grundwortlaut interessiert nicht (F-M1215). **4 Pruefungen** in `endpoints`: die Absage wird mit `SourceRefusalStore.Put` fuer Spur 0 und Grund `"irgendein neuer Text"` geschrieben; `IsEmbedTerminalFor` ist true fuer Position 1 und 2 derselben Datei und Quelle, false fuer eine andere Quelle. Eine Titel-Pause/NoVerdict-Absage wird nicht gespeichert und schliesst nicht.
+
+**T778:** Die Quittung ist gefuellt, sobald irgendein Nicht-Ablehnungs-Wert eingetragen ist (F-M1220). **10 Pruefungen** in `endpoints`: Zeitstempel, SourceId, UploadId, Fingerprint und MtimeUnix schliessen die Quittung jeweils; eine leere existierende Zeile und eine Ablehnung schliessen nicht. Zusaetzlich: eine gefuellte Episode-Quittung wird von der ersten und von einer zweiten Spur derselben Sprache in derselben Folge gesehen; eine leere Quittung laesst die Spur offen.
+
+**T779:** Die Quittung wird geschrieben wie bei den anderen Quellen — Zeitpunkt und/oder Kennung (F-M1221). **3 Pruefungen** in `endpoints`: Erfolgszweig schreibt Zeitpunkt oder Kennung; ohne Quellenkennung wird `own:` mit Zeitpunkt gepraegt; leerer Aufruf bleibt aus.
+
+**T780:** Die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar (F-M1222). **9 Pruefungen** in `endpoints`: SubDL liest `subtitle_id`/`sd_id` bzw. `PackIdOf` und traegt eine echte Kennung, wenn die Antwort sie nennt; tvsubtitles.net, moviesubtitles.org und opensubtitles.com liefern im Erfolgsfall keine Upload-Kennung und bekommen `own:` plus Zeitstempel; fuer keine der vier Quellen bleibt die Quittung leer. Zusaetzlich: die Quittung wird fuer jede der vier Quellen relaxed gelesen (`Mark.IsClosed`), eine gefuellte Episode-Quittung schliesst jede Spur derselben Sprache in derselben Folge.
+
+**T781:** Die Quittung entsteht im Moment des Uploads, nicht am Laufende (F-M1223). **1 Pruefung** in `endpoints`: im Erfolgszweig der Kandidaten-Schleife steht nach dem Markieren `Registry.Flush()`, so dass die Quittung fuer die naechste Spur derselben Sprache in derselben Folge sofort lesbar ist; die echte SubDL-Id wird weiterhin einmal am Laufende nachgetragen (F-M588).
+
+**T782:** Lauf-Gedaechtnis je Item — gleicher Text innerhalb eines Mediums wird nur einmal hochgeladen (F-M1224). **4 Pruefungen** in `endpoints`: das Item-Gedaechtnis wird am Anfang jedes Items geleert. Vor dem Senden wird der Content-Hash geprüft; bei Treffer wird die Spur mit eigener SKIP-Zeile uebersprungen. In beiden Annahmepfaeden — echter Upload und „accepted ohne Kennung" — wird der Hash gemerkt. Der Schluessel ist nur der Content-Hash, so bleiben HI-Varianten getrennt.
+
+**T783:** SelfEcho wird zur geschlossenen Spur — die Quittung der haltenden Quelle wird auf die Position kopiert (F-M1225). **6 Pruefungen** in `endpoints`: `UploadPipeline` enthaelt eine Hilfsmethode, die `HoldingSourceAndMark` aufruft und die Quittung als `Uploaded` ueber `MarkEmbed`/`MarkSidecar` schreibt; die drei frueheren `Rejected/SelfEcho`-Schreibstellen rufen sie auf. `ContentHashRegistry.HoldingSourceAndMark` liest fuer jede Upload-Quelle zuerst die Positions- und dann die Paar-Quittung. Eine alte `SelfEcho`-Zeile wird von `ClearVerdictsWithoutEvidence` nicht geloescht, solange eine Quelle das Paar haelt; `DuplicateContent` ohne Herkunft wird weiter entfernt. Das Kopieren der Quittung schliesst die SelfEcho-Position terminal.

@@ -14,7 +14,7 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M735: this source's languages — and the one case where there is NO closed list.
+/// SR-15: this source's languages — and the one case where there is NO closed list.
 /// <para>
 /// tvsubtitles and moviesubtitles each carry a fixed form with their codes; what is not in it
 /// they cannot accept, and they say so. SubDL carries no such form: the site takes
@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 /// </para>
 /// <para>
 /// The conversion itself stays in <see cref="LanguageMapper"/>: that is the one neutral place where
-/// the spellings of the library and of the sources are kept apart (F-M557). To repeat it
+/// the spellings of the library and of the sources are kept apart (UP-36). To repeat it
 /// here would mean maintaining it twice.
 /// </para>
 /// </summary>
@@ -43,7 +43,7 @@ public static class SubdlLanguages
     public static string? ToSite(string? iso) => LanguageMapper.MapToSubdl(iso);
 
     /// <summary>
-    /// Gets the reverse direction — from the site's code to the library's spelling (F-M557).
+    /// Gets the reverse direction — from the site's code to the library's spelling (UP-36).
     /// </summary>
     /// <param name="siteCode">A code as the site carries it.</param>
     /// <returns>The ISO-639-2 code in upper case, or null.</returns>

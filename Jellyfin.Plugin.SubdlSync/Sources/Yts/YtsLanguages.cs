@@ -26,7 +26,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 /// (<see cref="LanguageTable.Rows"/>), and only the spellings that differ from the house name need a
 /// row of their own. Four slugs carry several languages at once (<c>english-german</c>,
 /// <c>bulgarian-english</c>, <c>dutch-english</c>, <c>hungarian-english</c>) or name no language at all
-/// (<c>big-5-code</c>, <c>none</c>) — they are a deliberate skip and count for the stamp (F-M561).
+/// (<c>big-5-code</c>, <c>none</c>) — they are a deliberate skip and count for the stamp (UP-37).
 /// </para>
 /// </summary>
 public static class YtsLanguages

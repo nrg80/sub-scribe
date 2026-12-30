@@ -10,11 +10,11 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M296/F-M300: the download auto-sync. It SHIFTS a downloaded subtitle by the offset
+// DL-18/DL-18: the download auto-sync. It SHIFTS a downloaded subtitle by the offset
 // measured against the audio — a single constant while the offset really is constant, and a
 // STAIRCASE, one offset per segment, once the offset moves.
 //
-// THE METHOD: ONE FIT, NOT TWO CASES (F-M307)
+// THE METHOD: ONE FIT, NOT TWO CASES (DL-18)
 //
 // The offset is not a number, it is a FUNCTION of time, and it is fitted as one:
 // a piecewise-constant function, found by exact dynamic programming (OffsetFit).
@@ -54,7 +54,7 @@
 // THE ORIGINAL IS KEPT, ALWAYS - AS A ONE-ENTRY ARCHIVE
 //
 // The unmodified bytes are written beside the corrected file as
-// `<base>.<lang>.srt.unsynced.zip` (F-M306), holding one entry named
+// `<base>.<lang>.srt.unsynced.zip` (DL-20), holding one entry named
 // `<base>.<lang>.srt.unsynced`, before the corrected file lands. The loose
 // copy is NOT written: exactly one artefact is kept, so unpacking is the
 // operator's step. The name sits AFTER `.srt` on purpose: this plugin finds
@@ -89,7 +89,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M307: corrects a downloaded subtitle by the piecewise-constant offset fitted
+/// DL-18: corrects a downloaded subtitle by the piecewise-constant offset fitted
 /// against the audio. The fit is the only correction route (OffsetFit).
 /// </summary>
 public static class SubtitleSync
@@ -123,7 +123,7 @@ public static class SubtitleSync
     public const double MinShiftSec = 0.7;
 
     /// <summary>
-    /// F-M913: the threshold for a fit AGAINST TEXT. Taken back to 2.0 on 07.12.2026.
+    /// DL-19: the threshold for a fit AGAINST TEXT. Taken back to 2.0 on 07.12.2026.
     /// </summary>
     /// <remarks>
     /// Operator decision 06.12.2026, verbatim: "textfit with t greater than 3". Why back then: on
@@ -155,7 +155,7 @@ public static class SubtitleSync
         bool ViaSubtitleReference = false);
 
     /// <summary>
-    /// F-M318 (operator order 08.10.2026): whether a refusal says something about THE CANDIDATE or
+    /// DL-21 (operator order 08.10.2026): whether a refusal says something about THE CANDIDATE or
     /// about the AUDIO/tooling.
     /// <para>
     /// This is what separates a hunt worth continuing from quota spent for nothing. The fit refuses
@@ -192,7 +192,7 @@ public static class SubtitleSync
     }
 
     /// <summary>
-    /// F-M321 (operator order 08.10.2026): whether a refusal means the file needs NO correction.
+    /// DL-21 (operator order 08.10.2026): whether a refusal means the file needs NO correction.
     /// <para>
     /// "no proven gain" is the deploy rule DECLINING to move the file: nothing had to move, the
     /// correction would make the file worse, or the needed shift sits below the measurement floor. In
@@ -202,7 +202,7 @@ public static class SubtitleSync
     /// file takes the corrected range.
     /// </para>
     /// <para>
-    /// Every OTHER refusal keeps the F-M318 hunt alive: a file that is WRONG (a shift beyond the limit,
+    /// Every OTHER refusal keeps the DL-21 hunt alive: a file that is WRONG (a shift beyond the limit,
     /// too few cues, a first cue that would go negative) and — order 18.10.2026 — a correction that is
     /// <c>gain not statistically proven</c>, where the evidence is missing rather than the file being
     /// good or bad. Matched by exact prefix, like <see cref="RefusalIsCandidateSpecific"/>:
@@ -216,7 +216,7 @@ public static class SubtitleSync
         => reason != null && reason.StartsWith("no proven gain", StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M307 (order 18.10.2026): names the condition that refused the correction and carries the
+    /// DL-18 (order 18.10.2026): names the condition that refused the correction and carries the
     /// numbers the decision was made on — the measured segments, the moved cues, the significance and
     /// the score the measurement reached.
     /// <para>
@@ -292,7 +292,7 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, "ffmpeg not available");
         }
 
-        // F-M307: the fit REPLACES the gate's verdict plus the staircase. One route: the
+        // DL-18: the fit REPLACES the gate's verdict plus the staircase. One route: the
         // offset is a piecewise-constant function of time, fitted by exact DP, and the
         // per-cue shift it produces is applied directly. There is no separate "does it
         // drift?" question any more — a constant offset is the same fit with one segment,
@@ -303,7 +303,7 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, $"not measured: only {fst.Length} cues");
         }
 
-        // F-M913 (operator instruction 05.12.2026: "Thought we first do the first subtitle external
+        // DL-19 (operator instruction 05.12.2026: "Thought we first do the first subtitle external
         // subtitle fit without non speech cues with significance rating again as a segment model. Only
         // when that is no good does it become an audio fit"): the FIRST question concerns the embedded subtitle
         // of the same file. It is the same witness as the candidate — time stamps for spoken lines — and
@@ -315,7 +315,7 @@ public static class SubtitleSync
             .ConfigureAwait(false);
         if (referenz is not null)
         {
-            // F-M913: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the
+            // DL-19: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the
             // route that was already discarded once (see AnchorFit and DriftVerdict).
             double[] anker = EmbeddedSubtitleReference.BuildAnchors(referenz);
             if (anker.Length > 0)
@@ -377,7 +377,7 @@ public static class SubtitleSync
                         Pipeline.LogUtil.Detail(
                             Configuration.LogLevelMode.Debug,
                             logger,
-                            "[Sub Scribe-D] {File} — fit against the first embedded subtitle (F-M913)",
+                            "[Sub Scribe-D] {File} — fit against the first embedded subtitle (DL-19)",
                             dateiName);
 
                         string wie = refFit.SegmentOffsetsSec.Count == 1
@@ -401,13 +401,13 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // F-M928 (operator decision 07.12.2026, verbatim: "The fit's job is not to
+                    // UP-51 (operator decision 07.12.2026, verbatim: "The fit's job is not to
                     // sort out wrong subtitles"): if the reference moves NO
                     // line, there is nothing to correct — the subtitle sits where it is meant
                     // to sit. Before, this case fell into "proves nothing" and landed among the
                     // stored files without significance (measured 07.12.2026: four cases with
                     // t = 0.00 and 0 moved lines). The reason begins with "no proven gain" so that
-                    // the existing rule from F-M321 applies: the file IS the good version.
+                    // the existing rule from DL-21 applies: the file IS the good version.
                     if (refFit.Ran && refFit.MovedCues == 0)
                     {
                         return new Result(
@@ -421,7 +421,7 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // F-M913: the text reference is THERE and it proves NOTHING. That means the candidate
+                    // DL-19: the text reference is THERE and it proves NOTHING. That means the candidate
                     // is not evidenced for this file, and the audio may not outvote that.
                     // Operator decision 06.12.2026, verbatim: "textfit with t greater 3. Audio
                     // only when no text track is there for the alignment."
@@ -481,7 +481,7 @@ public static class SubtitleSync
 
 
     /// <summary>
-    /// F-M913: the application of a successful fit — refusals, limit, shift per line and
+    /// DL-19: the application of a successful fit — refusals, limit, shift per line and
     /// the answer. Used by both references (embedded subtitle and audio) so they
     /// cannot drift apart.
     /// </summary>
@@ -520,12 +520,12 @@ public static class SubtitleSync
             + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
     }
 
-    // F-M916 (operator instruction 06.12.2026, verbatim: "threshold on the audio route too"): the gain threshold applies
+    // DL-19 (operator instruction 06.12.2026, verbatim: "threshold on the audio route too"): the gain threshold applies
     // to BOTH measurement routes. It was missing on the audio route, and so on 06.12.2026 in prod a
     // shift of −20.00 s got through (t = +12.90, fit 0.4875 → 0.5701) — the search limit itself,
     // carried by 1203 lines. The text route would have rejected it. Measured the same way: a
     // shift above GainGateFromSec needs a gain of MinGainForLongShift.
-    // F-M930: the residual alignment evidences its offset per window (t >= 2 over its own lines)
+    // UP-51: the residual alignment evidences its offset per window (t >= 2 over its own lines)
     // and by construction can only shift up to 2 s — the gain threshold of the WHOLE file would
     // always reject it, because an error over two minutes barely moves the episode's score.
     double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
@@ -547,14 +547,14 @@ public static class SubtitleSync
         return new Result(false, 0, srtText, null, "not applied: " + awhy);
     }
 
-    // F-M341 (operator order 09.10.2026): every NUMBER in this message is formatted with
+    // LG-07 (operator order 09.10.2026): every NUMBER in this message is formatted with
     // InvariantCulture. The interpolated forms were not, so they followed the HOST culture
     // and the same line came out as "t = +8,62" on one day and "t = +8.62" on another —
     // measured in prod, log_20261008 (comma) against log_20261009 (dot), from unchanged
     // code. The operator parses these lines and the mixed form cost him a parser error, so
     // the decimals are an interface now, not decoration. Only the formatting changes; the
     // procedure that produces the numbers is untouched.
-    // F-M930: a SINGLE segment names its own offset. Before, the offset of the
+    // UP-51: a SINGLE segment names its own offset. Before, the offset of the
     // FIRST line stood here — in the residual alignment that is the 0 before the corrected section, and the message
     // read "corrected constant +0.00s, 39 cue(s) moved" next to a real second.
     string how = fit.Segments == 1
@@ -563,7 +563,7 @@ public static class SubtitleSync
           + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")";
     if (fit.Residual)
     {
-        how += " (local residual, F-M930)";
+        how += " (local residual, UP-51)";
     }
 
     return new Result(
@@ -582,7 +582,7 @@ public static class SubtitleSync
     /// <summary>
     /// Applies a PER-CUE shift list: cue <c>k</c> moves by <paramref name="shiftsSec"/>[k].
     /// <para>
-    /// F-M307 produces the shift per cue rather than per segment, because the order guard
+    /// DL-18 produces the shift per cue rather than per segment, because the order guard
     /// pulls individual cues away from their segment's value at a step. Applying the guarded
     /// values directly is what makes the written file identical to the one the deploy rule
     /// scored — recomputing a staircase from segment offsets here would silently re-introduce
@@ -648,7 +648,7 @@ public static class SubtitleSync
 
     /// <summary>
     /// Applies a STAIRCASE shift: each cue is moved by the offset of its OWN segment
-    /// (F-M300). This is what repairs a drifting file, where one constant offset cannot.
+    /// (DL-18). This is what repairs a drifting file, where one constant offset cannot.
     /// <para>
     /// Segment <c>k</c> covers the cues from <paramref name="segmentStartTimesSec"/>[k] up to
     /// the next entry, so a cue belongs to the last segment that starts at or before it.
@@ -890,7 +890,7 @@ public static class SubtitleSync
     /// <param name="correctedPath">The corrected sidecar's path.</param>
     /// <returns>The copy's path with <c>.zip</c> appended.</returns>
     /// <remarks>
-    /// F-M306 (development): the preserved original is archived as well, and the name sits after
+    /// DL-20 (development): the preserved original is archived as well, and the name sits after
     /// <c>.srt</c> for the same reason the plain copy's does — both listing patterns in this
     /// plugin match on the <c>.srt</c> ENDING, so a name ending in <c>.zip</c> matches neither and
     /// can never be read as a subtitle.
@@ -902,7 +902,7 @@ public static class SubtitleSync
     /// <param name="payload">The original's bytes, written in verbatim.</param>
     /// <returns>The archive's bytes.</returns>
     /// <remarks>
-    /// F-M306: one entry, and its payload is byte-identical to the plain copy because the SAME
+    /// DL-20: one entry, and its payload is byte-identical to the plain copy because the SAME
     /// bytes are passed to both halves. The fixed timestamp and the deliberate absence of a
     /// directory entry make the archive deterministic — the same input yields the same bytes on
     /// every run, which is what lets T118 compare byte for byte instead of comparing sizes.

@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M295 test driver: drives the drift detector with SYNTHETIC data so the
+// DL-18 test driver: drives the drift detector with SYNTHETIC data so the
 // decision is checked without a media file. Three cases, mirroring the
 // validation that the Python prototype had to pass before it was ported:
 //
@@ -41,7 +41,7 @@ public static class DriftRun
             return RealRun.RunAsync(args).GetAwaiter().GetResult();
         }
 
-        Console.WriteLine("=== F-M295 drift detector — synthetic validation ===");
+        Console.WriteLine("=== DL-18 drift detector — synthetic validation ===");
         Console.WriteLine($"    offset grid {DriftDetector.OffsetGridMin}..{DriftDetector.OffsetGridMax}s "
             + $"step {DriftDetector.OffsetGridStep}, log-BF>={DriftDetector.BayesFactorThreshold}");
         Console.WriteLine();
@@ -143,7 +143,7 @@ public static class DriftRun
         Console.WriteLine($"    {v3.Describe()}");
         failures += ok3 ? 0 : 1;
 
-        // --- Case 4: the STAIRCASE repair (F-M300) ---
+        // --- Case 4: the STAIRCASE repair (DL-18) ---
         Console.WriteLine();
         failures += StaircaseRepair(bursts, dur, on, off);
 
@@ -155,7 +155,7 @@ public static class DriftRun
     }
 
     /// <summary>
-    /// F-M300: the staircase correction is driven on the same synthetic episode with KNOWN
+    /// DL-18: the staircase correction is driven on the same synthetic episode with KNOWN
     /// steps, and judged against the BURST LIST — the ground truth that took no part in the
     /// measurement. That is the whole point: a correction scored with the detector that produced
     /// it is the exact inverse of its own measurement and always reports success, so the check

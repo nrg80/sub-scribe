@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Test harness for the filename fallback (F-M346 to F-M349).
+    Test harness for the filename fallback (TM-23 to TM-25).
     Store-free and network-free: it parses real names through the plugin's own parser (internal, so
     reached by reflection) and asserts the wiring of the fallback in the source.
   -->

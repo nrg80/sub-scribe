@@ -8,7 +8,7 @@
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 // PARTICULAR PURPOSE. See the GNU General Public License for more details.
 //
-// T201 / F-M476: the hearing-impaired pool is walked, and it carries the main
+// UP-41_T4 / UP-41: the hearing-impaired pool is walked, and it carries the main
 // track when the regular pool runs dry.
 //
 // WHY THE WIRING IS ASSERTED. The two defects this repairs were both invisible to
@@ -121,7 +121,7 @@ internal static class HiPoolRun
             src.Contains("RunHiPoolAsync(asMainTrack: true)", StringComparison.Ordinal));
         Check("the fallback runs before the language is declared unavailable",
             src.IndexOf("RunHiPoolAsync(asMainTrack: true)", StringComparison.Ordinal)
-            < src.IndexOf("no candidate passed checks (F-M46), language marked not-available", StringComparison.Ordinal));
+            < src.IndexOf("no candidate passed checks (DL-03), language marked not-available", StringComparison.Ordinal));
         Check("the fallback only exists while nothing was saved",
             Regex.IsMatch(src, @"if \(!savedAny && _config\.DownloadHearingImpaired\)\s*\n\s*\{", RegexOptions.Singleline));
         Check("the fallback's save counts as a save for the language",
@@ -140,7 +140,7 @@ internal static class HiPoolRun
             Regex.IsMatch(fn, @"MarkDownloaded\([\s\S]{0,120}?lang, true,", RegexOptions.Singleline));
         Check("the SDH lines are NOT stripped on the way in",
             !Regex.IsMatch(fn, @"Strip(?!SiteBanner)|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
-        // F-M882: der HI-Abruf laesst seine Bytes an der einen Stelle vorbereiten (unsichtbare
+        // SR-25: der HI-Abruf laesst seine Bytes an der einen Stelle vorbereiten (unsichtbare
         // Cues weg, Bannerzeile der Sammelseiten weg) — SDH-Zeilen bleiben unangetastet.
         Check("the fetch prepares its bytes at the one place (correction + banner line)",
             fn.Contains("PrepareFetchedBytes(hiBytes, lang", StringComparison.Ordinal));
@@ -152,7 +152,7 @@ internal static class HiPoolRun
             && fn.Contains("asMainTrack", StringComparison.Ordinal));
 
         // 6. THE ORDER OF THE POOL. Rank first, score second — a different order would decide the
-        //    fallback by something other than the operator's price/breadth rule (F-M474).
+        //    fallback by something other than the operator's price/breadth rule (DL-04).
         Check("the walk ranks price and breadth before the text score",
             Regex.IsMatch(fn, @"OrderByDescending\(c => CandidateRank\(c, season, episode\)\)\s*\n\s*\.ThenByDescending\(c => Score\(c, videoBase\)\)", RegexOptions.Singleline));
 

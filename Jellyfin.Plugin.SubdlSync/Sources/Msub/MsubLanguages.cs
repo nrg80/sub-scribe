@@ -16,11 +16,11 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 
 /// <summary>
-/// F-M735: the languages of THIS site — thirteen values as they stand in its form, with ISO code
+/// SR-15: the languages of THIS site — thirteen values as they stand in its form, with ISO code
 /// and file extension, plus the conversion in both directions.
 /// <para>
 /// The place is the source, not the fetch: the table is a data value of the site. The fetch receives it
-/// via <see cref="MovieSubtitlesClient.SiteLanguage"/> (F-M735, bridge).
+/// via <see cref="MovieSubtitlesClient.SiteLanguage"/> (SR-15, bridge).
 /// </para>
 /// </summary>
 public static class MsubLanguages
@@ -29,7 +29,7 @@ public static class MsubLanguages
     public static IReadOnlyList<string> Supported => Site.Keys.ToList();
 
     /// <summary>
-    /// F-M506: the language table of THIS site — thirteen values, taken verbatim from
+    /// TM-14: the language table of THIS site — thirteen values, taken verbatim from
     /// <c>&lt;select name="lang"&gt;</c> on <c>add.php</c> (measured 15.11.2026). It is NOT the
     /// tvsubtitles.net table: that one carries 24 codes, this one 13, and the two disagree in the parts
     /// that matter (no <c>cz</c>, no <c>cn</c>, no <c>jp</c>, no European Portuguese, no Dutch, no
@@ -61,8 +61,8 @@ public static class MsubLanguages
         };
 
     /// <summary>
-    /// F-M506: the bridge from ISO to the codes of THIS site — and only here (the same separation as
-    /// F-M502 for tvsubtitles.net: no shared mapping with SubDL, none with the sister site).
+    /// TM-14: the bridge from ISO to the codes of THIS site — and only here (the same separation as
+    /// TM-15 for tvsubtitles.net: no shared mapping with SubDL, none with the sister site).
     /// <para>
     /// The list is deliberately SHORT. Included is only what the 13-item list really knows:
     /// <c>eng spa fra/fre deu/ger pob rus uk/ukr ita el/ell/gre ara hun pol tur</c> and the region that
@@ -97,7 +97,7 @@ public static class MsubLanguages
         };
 
     /// <summary>
-    /// F-M506: the language code the site understands — from an ISO code, a site code or
+    /// TM-14: the language code the site understands — from an ISO code, a site code or
     /// a specification with region/script (<c>pt-BR</c>, <c>zh-Hans</c>).
     /// <para>
     /// Case does not count. The region only decides where the site separates the language
@@ -137,8 +137,8 @@ public static class MsubLanguages
     }
 
     /// <summary>
-    /// F-M735: the opposite direction — from the site's code to the ISO 639-2 code that the inventory
-    /// carries (F-M557). Unknown means null; nothing is guessed.
+    /// SR-15: the opposite direction — from the site's code to the ISO 639-2 code that the inventory
+    /// carries (UP-36). Unknown means null; nothing is guessed.
     /// </summary>
     /// <param name="siteCode">A code of the site, as it stands in its entries.</param>
     /// <returns>The ISO code in upper case, or null.</returns>
@@ -156,7 +156,7 @@ public static class MsubLanguages
         }
 
         // The ISO code stands in the aliases that point to this code — the three-letter form is the
-        // inventory's (F-M557), the two-letter form only the site's spelling.
+        // inventory's (UP-36), the two-letter form only the site's spelling.
         foreach (var pair in LanguageAliases)
         {
             if (pair.Value == code && pair.Key.Length == 3)

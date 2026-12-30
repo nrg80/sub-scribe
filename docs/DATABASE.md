@@ -2,7 +2,7 @@
 
 §14 of `SPECIFICATION.md` states the rules; this paper describes the shape they produce — the tables, their keys,
 what each one carries and what it never carries. The words are those of `TERMS.md`. Where a table name and a level
-name are the same word, that is the rule and not a coincidence (F-M671).
+name are the same word, that is the rule and not a coincidence (ST-21).
 
 ## Chapters
 

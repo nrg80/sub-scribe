@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M919 (operator request 06.12.2026, verbatim: "I want the upload and download run in jellyfin, the
+/// UP-33 (operator request 06.12.2026, verbatim: "I want the upload and download run in jellyfin, the
 /// bar, run the correct percentage. Ie current seeding in upload and download as a ratio of the total
 /// queue"): the progress of a run, measured against the WHOLE queue of the direction.
 /// <para>
@@ -36,7 +36,7 @@ public static class LiveRunProgress
         {
             slot.Running = total > 0;
             slot.Total = Math.Max(total, 0);
-            // F-M922: the queue's denominator stays fixed, even when a lookahead phase
+            // UP-33: the queue's denominator stays fixed, even when a lookahead phase
             // (season packs) temporarily counts against its own amount.
             slot.QueueTotal = Math.Max(total, 0);
             slot.Done = 0;
@@ -49,10 +49,10 @@ public static class LiveRunProgress
             slot.RejectedUpload = 0;
             slot.SeasonPacksUploaded = 0;
             slot.SeasonPacksDownloaded = 0;
-            slot.DownloadedSubs = 0; // F-M980
-            slot.SeasonPackSubs = 0; // F-M980
-            slot.SeasonPackSubsUploaded = 0; // F-M985
-            slot.UploadedSubs = 0; // F-M999
+            slot.DownloadedSubs = 0; // SR-34
+            slot.SeasonPackSubs = 0; // SR-34
+            slot.SeasonPackSubsUploaded = 0; // LG-05
+            slot.UploadedSubs = 0; //
             slot.FittedToAudio = 0;
         }
     }
@@ -84,7 +84,7 @@ public static class LiveRunProgress
     }
 
     /// <summary>
-    /// F-M920: the counter value of THIS run, so statistics do not jump only after the run.
+    /// UP-33: the counter value of THIS run, so statistics do not jump only after the run.
     /// Negative values are clamped to zero; a run can only add.
     /// </summary>
     /// <param name="upload">True for upload, false for download.</param>
@@ -97,7 +97,7 @@ public static class LiveRunProgress
     /// <param name="seasonPacksUploaded">Packs in the upload.</param>
     /// <param name="fittedToAudio">Fits to the audio.</param>
     /// <param name="total">
-    /// F-M922: the denominator the <paramref name="done"/> counts against in THIS phase — the lookahead of the
+    /// UP-33: the denominator the <paramref name="done"/> counts against in THIS phase — the lookahead of the
     /// season packs reports its pairs, the single-item loop the queue. Without an argument
     /// the most recently set denominator stays.
     /// </param>
@@ -132,13 +132,13 @@ public static class LiveRunProgress
             slot.RejectedDownload = Math.Max(0, rejectedDownload);
             slot.RejectedUpload = Math.Max(0, rejectedUpload);
             slot.SeasonPacksDownloaded = Math.Max(0, seasonPacksDownloaded);
-            slot.DownloadedSubs = Math.Max(0, downloadedSubs); // F-M980
-            slot.SeasonPackSubs = Math.Max(0, seasonPackSubs); // F-M980
-            slot.SeasonPackSubsUploaded = Math.Max(0, seasonPackSubsUploaded); // F-M985
-            slot.UploadedSubs = Math.Max(0, uploadedSubs); // F-M999
+            slot.DownloadedSubs = Math.Max(0, downloadedSubs); // SR-34
+            slot.SeasonPackSubs = Math.Max(0, seasonPackSubs); // SR-34
+            slot.SeasonPackSubsUploaded = Math.Max(0, seasonPackSubsUploaded); // LG-05
+            slot.UploadedSubs = Math.Max(0, uploadedSubs); //
             slot.SeasonPacksUploaded = Math.Max(0, seasonPacksUploaded);
             slot.FittedToAudio = Math.Max(0, fittedToAudio);
-            slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle); // F-M928
+            slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle); // UP-51
             slot.UpdatedUtc = DateTime.UtcNow;
         }
     }
@@ -178,16 +178,16 @@ public static class LiveRunProgress
                 RejectedDownload = slot.RejectedDownload,
                 RejectedUpload = slot.RejectedUpload,
                 SeasonPacksDownloaded = slot.SeasonPacksDownloaded,
-                DownloadedSubs = slot.DownloadedSubs, // F-M980
-                SeasonPackSubs = slot.SeasonPackSubs, // F-M980
-            SeasonPackSubsUploaded = slot.SeasonPackSubsUploaded, // F-M985
-                // F-M1005: F-M999 wired the field in the slot and in the statistics, but forgot it here
+                DownloadedSubs = slot.DownloadedSubs, // SR-34
+                SeasonPackSubs = slot.SeasonPackSubs, // SR-34
+            SeasonPackSubsUploaded = slot.SeasonPackSubsUploaded, // LG-05
+                // CF-17:  wired the field in the slot and in the statistics, but forgot it here
                 // in the snapshot — the page added a live "0" to the upload line, while during the
                 // run it showed "2/0" there. Every field of the snapshot must come from the slot.
                 UploadedSubs = slot.UploadedSubs,
                 SeasonPacksUploaded = slot.SeasonPacksUploaded,
                 FittedToAudio = slot.FittedToAudio,
-                FittedToSubtitle = slot.FittedToSubtitle // F-M928
+                FittedToSubtitle = slot.FittedToSubtitle // UP-51
             };
         }
     }
@@ -211,10 +211,10 @@ public static class LiveRunProgress
         public long DownloadedSubs;
         public long SeasonPackSubs;
 
-        /// <summary>F-M985: the subtitles in the uploaded containers.</summary>
+        /// <summary>LG-05: the subtitles in the uploaded containers.</summary>
         public long SeasonPackSubsUploaded;
 
-        /// <summary>F-M999: the subtitles in the individual uploads.</summary>
+        /// <summary>: the subtitles in the individual uploads.</summary>
         public long UploadedSubs;
         public long SeasonPacksUploaded;
         public long FittedToAudio;
@@ -222,7 +222,7 @@ public static class LiveRunProgress
     }
 }
 
-/// <summary>F-M919: a snapshot of the run of one direction.</summary>
+/// <summary>UP-33: a snapshot of the run of one direction.</summary>
 public sealed class LiveRunSnapshot
 {
     /// <summary>True while the run is working.</summary>
@@ -232,7 +232,7 @@ public sealed class LiveRunSnapshot
     public int Total { get; init; }
 
     /// <summary>
-    /// F-M922: the size of this run's queue — fixed, even when <see cref="Total"/> in a
+    /// UP-33: the size of this run's queue — fixed, even when <see cref="Total"/> in a
     /// lookahead phase (season packs) counts against its own amount.
     /// </summary>
     public int QueueTotal { get; init; }
@@ -249,40 +249,40 @@ public sealed class LiveRunSnapshot
     /// <summary>Last report of the run (UTC).</summary>
     public DateTime UpdatedUtc { get; init; }
 
-    /// <summary>F-M920: what this run has stored so far.</summary>
+    /// <summary>UP-33: what this run has stored so far.</summary>
     public long Downloaded { get; init; }
 
-    /// <summary>F-M920: what this run has uploaded so far.</summary>
+    /// <summary>UP-33: what this run has uploaded so far.</summary>
     public long Uploaded { get; init; }
 
-    /// <summary>F-M920: rejected candidates in the download.</summary>
+    /// <summary>UP-33: rejected candidates in the download.</summary>
     public long RejectedDownload { get; init; }
 
-    /// <summary>F-M920: rejected candidates in the upload.</summary>
+    /// <summary>UP-33: rejected candidates in the upload.</summary>
     public long RejectedUpload { get; init; }
 
-    /// <summary>F-M920: packs in the download.</summary>
+    /// <summary>UP-33: packs in the download.</summary>
     public long SeasonPacksDownloaded { get; init; }
 
-    /// <summary>Gets F-M980: subtitles in the single files stored by this run.</summary>
+    /// <summary>Gets SR-34: subtitles in the single files stored by this run.</summary>
     public long DownloadedSubs { get; init; }
 
-    /// <summary>Gets F-M980: subtitles in the season packs stored by this run.</summary>
+    /// <summary>Gets SR-34: subtitles in the season packs stored by this run.</summary>
     public long SeasonPackSubs { get; init; }
 
-    /// <summary>Gets F-M985: subtitles in the season packs uploaded by this run.</summary>
+    /// <summary>Gets LG-05: subtitles in the season packs uploaded by this run.</summary>
     public long SeasonPackSubsUploaded { get; init; }
 
-    /// <summary>F-M999: the subtitles in the individual uploads.</summary>
+    /// <summary>: the subtitles in the individual uploads.</summary>
     public long UploadedSubs { get; init; }
 
-    /// <summary>F-M920: packs in the upload.</summary>
+    /// <summary>UP-33: packs in the upload.</summary>
     public long SeasonPacksUploaded { get; init; }
 
-    /// <summary>F-M920: fits to the audio.</summary>
+    /// <summary>UP-33: fits to the audio.</summary>
     public long FittedToAudio { get; init; }
 
-    /// <summary>F-M928: how many subtitles of this run were aligned to the embedded text track.</summary>
+    /// <summary>UP-51: how many subtitles of this run were aligned to the embedded text track.</summary>
     public long FittedToSubtitle { get; init; }
 
     /// <summary>The share of completed points in the queue, 0 to 100.</summary>

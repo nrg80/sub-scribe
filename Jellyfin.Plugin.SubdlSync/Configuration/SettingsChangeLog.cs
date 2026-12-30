@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Configuration;
 
 /// <summary>
-/// F-M750: every setting that is written names itself — which file, which field,
+/// CF-15: every setting that is written names itself — which file, which field,
 /// which value before and after.
 /// <para>
 /// Operator request 25.11.2026: "Maybe that should go into debug. Which config is changed when". The occasion
@@ -33,7 +33,7 @@ namespace Jellyfin.Plugin.SubScribe.Configuration;
 /// decided afterwards whether a switch was read wrongly or the operator had just changed it.
 /// </para>
 /// <para>
-/// F-M751 (operator instruction 25.11.2026: "Passwords and api keys maybe not into the log
+/// CF-15 (operator instruction 25.11.2026: "Passwords and api keys maybe not into the log
 /// now, not even as debug"): the line contains ONLY the value of switches, numbers and
 /// selections. Every string — password, key, address, path, library name — appears as
 /// "set" or "empty", without length and without an excerpt. Changed means changed: if a different value
@@ -44,7 +44,7 @@ namespace Jellyfin.Plugin.SubScribe.Configuration;
 public static class SettingsChangeLog
 {
     /// <summary>
-    /// F-M750: one line for a changed field of the source file. Unchanged fields stay silent, so that
+    /// CF-15: one line for a changed field of the source file. Unchanged fields stay silent, so that
     /// a save without a change costs no line.
     /// </summary>
     /// <param name="logger">The plugin's logger.</param>
@@ -75,14 +75,14 @@ public static class SettingsChangeLog
             neu += " (neu)";
         }
 
-        // F-M226/F-M751: a detail line — it stands at Information, so that the server level never
+        // LG-01/CF-15: a detail line — it stands at Information, so that the server level never
         // has to be raised, and it appears as soon as the plugin mode is Debug. The marker "[D]"
         // is set by LogUtil.
         Zeile(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, alt, neu);
     }
 
     /// <summary>
-    /// F-M750: the lines for a written plugin settings object — one per changed
+    /// CF-15: the lines for a written plugin settings object — one per changed
     /// property value, comparisons in the order of the properties.
     /// </summary>
     /// <param name="logger">The plugin's logger.</param>
@@ -166,7 +166,7 @@ public static class SettingsChangeLog
     }
 
     /// <summary>
-    /// F-M862: the plugin settings whose VALUE may stand in the log.
+    /// SR-44: the plugin settings whose VALUE may stand in the log.
     /// <para>
     /// Operator finding 01.12.2026: "Why is the endpoint order different again from how I
     /// set it" — the answer could not be given, because every string was logged as "set".

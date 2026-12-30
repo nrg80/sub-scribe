@@ -101,9 +101,9 @@ public sealed class YtsClient
     /// <summary>
     /// Initializes a new instance of the <see cref="YtsClient"/> class.
     /// </summary>
-    /// <param name="http">The run's HttpClient — passed in, never built here (F-M547).</param>
+    /// <param name="http">The run's HttpClient — passed in, never built here (QA-11).</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    /// <param name="logger">For the page shelf's read and write lines (SR-34).</param>
     public YtsClient(HttpClient http, Action<string>? trace = null,
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
@@ -116,7 +116,7 @@ public sealed class YtsClient
     public int LastStatus { get; private set; }
 
     /// <summary>
-    /// F-M769: sets the status back to null — a search that sends no request must not inherit the
+    /// CF-23: sets the status back to null — a search that sends no request must not inherit the
     /// status of the previous one.
     /// </summary>
     public void ResetStatus() => LastStatus = 0;
@@ -132,7 +132,7 @@ public sealed class YtsClient
         ResetStatus();
         string adresse = BaseUrl + "/movie-imdb/" + Uri.EscapeDataString(imdbId.Trim());
 
-        // F-M1162: the film page goes through the one shelf — the same page is otherwise read again
+        // SR-34: the film page goes through the one shelf — the same page is otherwise read again
         // on every run, although nothing about it changed within the hour.
         HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
             "yts",

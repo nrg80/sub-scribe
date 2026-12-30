@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M295 end-to-end check against REAL material. The synthetic test proves the
+// DL-18 end-to-end check against REAL material. The synthetic test proves the
 // arithmetic; this proves the whole chain on the files the gate will actually
 // meet: decode a real episode, derive islands from the real audio, read the real
 // SRT, and print the verdict. It is also the check that the C# port reproduces
@@ -37,7 +37,7 @@ public static class RealRun
             .FirstOrDefault(File.Exists)
             ?? throw new FileNotFoundException($"no media for {mediaBase} in {dir}");
 
-        Console.WriteLine($"=== F-M295 end-to-end on real material ===");
+        Console.WriteLine($"=== DL-18 end-to-end on real material ===");
         Console.WriteLine($"    {Path.GetFileName(vid)}");
         Console.WriteLine();
 

@@ -1,11 +1,11 @@
 # moviesubtitles.org — the film source
 
 moviesubtitles.org carries subtitles for films only, and whether a medium of ours is a film or a series is
-decided by TMDb, not by its name (F-M507).
+decided by TMDb, not by its name (TM-14).
 
 ## What it is
 
-The site has **no API** (F-M506): `/api.php`, `/sitemap.xml` and `/rss.xml` answer with 302 to `/`,
+The site has **no API** (TM-14): `/api.php`, `/sitemap.xml` and `/rss.xml` answer with 302 to `/`,
 `/admin.php` is an operator login in Ukrainian (cp1251), and `/login.php`, `/panel.php` and `/upload.php`
 answer 302 to `/`. Everything runs over HTML and the forms of the site, so the client reads a page and writes
 a form. Layout and form wording are those of tvsubtitles.net, and the header carries the reference „TV Show
@@ -15,7 +15,7 @@ login, no panel, no page of our own submissions.
 ## Which media reach it
 
 **TMDb decides which source is asked — not the file name, not the folder name, not the library name**
-(F-M507). There are two sources, SubDL and the **tvst family**, and the family has two addresses:
+(TM-14). There are two sources, SubDL and the **tvst family**, and the family has two addresses:
 tvsubtitles.net for series, moviesubtitles.org for films. The order setting ranks the family against SubDL
 (`tvst first` / `SubDL first`), not the addresses against each other.
 
@@ -29,7 +29,7 @@ The resolution runs through TMDb and not through the name, because **the same na
 the two sites**. One word names a film from 1984 here (`movie-607.html`). There it names a television
 miniseries from 2000, next to two sequels built on the same word.
 
-**A hit is known to be a film by five signs** (F-M506).
+**A hit is known to be a film by five signs** (TM-14).
 
 - **The series addresses are dead.** `/tvshow-512.html` and `/episode-31911.html` answer with **302 to `/`**.
 - **No series stands in the list.** `add.php?filter=` returns 0 hits for four series names, and one of their words
@@ -55,7 +55,7 @@ the name is not.
 | file | `GET /download-<id>.html` | **302** → `Location: files/<…>.zip` (relative) |
 | bytes | `GET /files/<…>.zip` | `application/zip`, 1–3 `.srt` inside |
 
-**Ten defects and what follows from them** (F-M506).
+**Ten defects and what follows from them** (TM-14).
 
 - **`search.php` answers 500** on all seven checked fetches, with and without hits. The body is still the
   correct hit list and only breaks off where the secondary list begins, so the status code is no error sign
@@ -82,15 +82,15 @@ the name is not.
 one filter word gives five films: three adaptations of the same work (1984, 2021, 2024), a
 documentary about it (2013) and a film whose title carries the same word (1964). The decision falls in the client —
 collect candidates, compare the year next to the link, compare the title narrowly when two carry the same
-year, and otherwise **not** guess (F-M506).
+year, and otherwise **not** guess (TM-14).
 
 The film address is asked next to SubDL, never instead of it, and a film is never handed to the series
-address (F-M507).
+address (TM-14).
 
 ## The path (upload) and creating a film
 
 `GET /add.php?tvid=<id>` shows the form for exactly this film; `POST /add.php`,
-`enctype="multipart/form-data"`, carries the fields of the form (F-M506):
+`enctype="multipart/form-data"`, carries the fields of the form (TM-14):
 
 | Field | Type | Content |
 |---|---|---|
@@ -110,7 +110,7 @@ three file fields are declared as „CD" parts, so the site thinks in parts, as 
 Whether `UFile` alone suffices and whether `author`/`comments` are mandatory can be settled only by a real
 upload (see *What is not proven*).
 
-### How the upload payload is built (F-M508)
+### How the upload payload is built (TM-14)
 
 The payload carries the fields in the order of the form: `tvid lang rip release`, author **only when set**,
 `UFile` (`UFile2`/`UFile3` only for a multi-part film), comments, `go=1`. `release` carries the release
@@ -120,14 +120,16 @@ not empty and ending `.srt` or `.zip`. Anything else is a refusal with **one** l
 run is decided by the caller: it builds the same body, byte for byte, and puts nothing on the wire.
 
 **The quality reaches the form as a rip value of this site, once, in the endpoint and before the form**
-(F-M511): `web` → `WEB`, `1080p BluRay x264` → `BluRay`, `WEB-DL` → `WEB-DL`, `HDTV` → empty, `x265` → empty,
+(TM-16): `web` → `WEB`, `1080p BluRay x264` → `BluRay`, `WEB-DL` → `WEB-DL`, `HDTV` → empty, `x265` → empty,
 empty → empty. These mappings stay separate from tvsubtitles.net, which writes `WEB` where this page keeps
-`WEB-DL` (F-M506, F-M511).
+`WEB-DL` (TM-14, TM-16).
 
-### The answer without an identifier (F-M488)
+### The answer without an identifier (TM-12)
 
 The client invents neither an identifier nor a moderation. HTTP 2xx reads as accepted with the identifier
-unknown, the answer text passes unchanged, and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>`. No
+unknown, the answer text passes unchanged, and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>`. The
+common rule for all four upload sources and the relaxed read-back are in `docs/QUITTUNG.md` (UP-42): the
+receipt is read back relaxed, any non-refusal value counts. No
 2xx reads as failed with `HTTP <status>` and the site's text along. A dry run reads as accepted with nothing
 sent and the size of the body that would have gone out.
 
@@ -141,23 +143,23 @@ The upload switch is unset by default, and unset means **off**, which the run sa
 
 The lock is the operator's switch and opens only on proven language mapping (see *What is not proven*). While
 it is closed the client makes no POST, and the suite exercises the upload path against recorded pages and a
-counting handler alone (F-M508).
+counting handler alone (TM-14).
 
 ### Creating a film
 
 `GET /add-movie.php` delivers a form to `/add-movie.php` (POST, multipart) with `name`, `year` (`maxlength=4`),
-`go=1` and the submit `Send` (F-M515). The payload is name, year, `go=1` in that order, checked before
+`go=1` and the submit `Send` (TM-16). The payload is name, year, `go=1` in that order, checked before
 sending: an empty name or a year outside 1888..current year+3 is a refusal **without a request** (1887 stands
-just outside), while a one-letter title is permitted (F-M513). The site warns itself „Before adding new Movie please check if it
+just outside), while a one-letter title is permitted (TM-16). The site warns itself „Before adding new Movie please check if it
 already exist" — a hint, no technical protection. So the order is resolve first, then create, and only if the
 search answered cleanly.
 
-**The answer is read at exactly two markers** (F-M515): `Movie has been added. Thank you.` reads as created,
+**The answer is read at exactly two markers** (TM-16): `Movie has been added. Thank you.` reads as created,
 `This Movie already exist` (the site writes „exist") as already there. Everything else — including the
 unchanged form returned to a POST without `go=1` — is a rejection with the text excerpt as reason. A 2xx alone
 is **no** creation, and the answer carries no `Location`, no identifier and no link.
 
-### How the duplicate guard decides (F-M513)
+### How the duplicate guard decides (TM-16)
 
 Three cases, checked once, before creating. A title with the same year in exactly one row → take that number
 and create nothing. A title with another year, an unknown year or more than one row → create nothing and
@@ -169,21 +171,21 @@ created`). No hit with at least one readable answer → create. If the search an
 
 After a 2xx the same narrow search runs once more, over title, title without the article and the inverted
 form. If it names no film, the result reads **created, identifier not readable**, without a number and
-without an upload, since without tvid there is no form (F-M513, F-M515); an HTTP error is a failure with the
+without an upload, since without tvid there is no form (TM-16, TM-16); an HTTP error is a failure with the
 status as reason.
 
 ```
 [moviesubtitles] 'Sample Film' (2026) newly created — id 4711
-[moviesubtitles] 'Another Film' (2026): the site already carries this title — found year 2021, 1 hit; nothing created (F-M513)
-[moviesubtitles] 'X' (2026) was created, but the follow-up search named no id — nothing stored (F-M513)
+[moviesubtitles] 'Another Film' (2026): the site already carries this title — found year 2021, 1 hit; nothing created (TM-16)
+[moviesubtitles] 'X' (2026) was created, but the follow-up search named no id — nothing stored (TM-16)
 ```
 
-**And the site does not carry the created film afterwards** (F-M515): the search stays at 0 hits, the letter
+**And the site does not carry the created film afterwards** (TM-16): the search stays at 0 hits, the letter
 list is unchanged, `add.php?filter=` delivers 0 rows, the `Movies` counter does not move, and the newest film
 page carries the year `(1994)` with an **empty** name. Creation succeeds and the subtitle cannot follow; the
 client says that and a second attempt never falls.
 
-### How the `tvid` of a film is found (F-M506)
+### How the `tvid` of a film is found (TM-14)
 
 ```
 GET /add.php?filter=oppenheimer   →  add.php?tvid=24811   (exactly one hit)
@@ -193,7 +195,7 @@ GET /add.php?tvid=24811           →  <b>Movie:</b> Sample Film (2023)   … fo
 `filter=The Matrix` (1999) → 0 hits, `filter=Matrix` → 5 hits, of which `Sample Film, The (1999)` = `tvid=4`. The
 path leads over the **core** of the title and then over the year comparison, not over the full TMDb title.
 
-### The pre-check asks the form itself (corrected 19.12.2026, F-M1112)
+### The pre-check asks the form itself (corrected 19.12.2026, TM-17)
 
 Before a send, the upload path asks whether the site offers a form for this film. Measured on 19.12.2026 this
 question went to `add.php?let=<number>` — and `let` is the site's **letter filter** (`add.php?let=B` lists the
@@ -208,7 +210,7 @@ GET /add.php?tvid=26262   → <b>Movie:</b> Kill Code (2026);  1 × name="lang",
 On top of that the check demanded the `movie-` marker, which the form page no longer carries. A film whose
 number the run already had was therefore refused as a matter of principle — and the refusal was remembered.
 
-Since F-M1112 the check asks `add.php?tvid=<number>` and reads the language picker and the film id as a form.
+Since TM-17 the check asks `add.php?tvid=<number>` and reads the language picker and the film id as a form.
 That leaves two paths:
 
 - **With an entry:** the number stands in the request, is only checked, and the subtitle goes out.
@@ -221,7 +223,7 @@ That leaves two paths:
 
 A source's no is remembered per content, keyed on the subtitle's content hash with position, language and
 source, and it carries **no deadline**: the same text is skipped in every run until the text itself changes.
-Only a success at that source forgets the entry. The five-day title pause of F-M771 is a different lock — it
+Only a success at that source forgets the entry. The five-day title pause of ST-46 is a different lock — it
 holds the title, not the text, and it comes back by itself.
 
 ### How the two paths behave in a run (test bench 19.12.2026)
@@ -262,11 +264,11 @@ so one language per upload. The number in the last column is the site's own self
 | `pl` | polish | `pl.gif` | 3.320 |
 | `tr` | turkish | `tr.gif` | 7.082 |
 
-**These 13 codes stand in the tvsubtitles list in identical spelling**, which has **24** (F-M502). The
+**These 13 codes stand in the tvsubtitles list in identical spelling**, which has **24** (TM-15). The
 mapping therefore covers them completely, deviations included: `gr` instead of `el`, `ua` instead of `uk`,
 `br` for Brazilian Portuguese.
 
-**A deliberately closed list** (F-M506, F-M735). What is missing here and exists there — `nl pt sv da fi ko cn
+**A deliberately closed list** (TM-14, SR-15). What is missing here and exists there — `nl pt sv da fi ko cn
 jp bg cz ro` — is **not** offered, so a language outside these 13 has no language on this site. It is a
 **language refusal**: nothing sent in its place, no fallback to English, no guess. `pt`/`por` falls under
 that, because the site carries only the Brazilian version. Case does not count, and a region only counts
@@ -276,7 +278,7 @@ The section headings of the film page are the display names of the same list. Th
 languages in which the film has entries**: `movie-4.html` has 12 sections (no Ukrainian), `movie-239.html`
 all 13.
 
-### The values of `<select name="rip">` (F-M506)
+### The values of `<select name="rip">` (TM-14)
 
 `(leer)` stands in the form **twice**, as first and as last entry, next to `DVDRip`, `BluRay`, `BrRip`,
 `BDRip`, `HDRip`, `WEB`, `WEBRip` and `WEB-DL`: nine different values with the empty one included. **This is
@@ -288,9 +290,9 @@ sticks to the nine.
 
 ### Season and episode
 
-There is none. The site knows **only** `tvid`, with no field, no column and no address (F-M506).
+There is none. The site knows **only** `tvid`, with no field, no column and no address (TM-14).
 
-### Columns of an entry on the film page (F-M506)
+### Columns of an entry on the film page (TM-14)
 
 Per entry (`<div class="subtitle">`): flag (`images/flags/<code>.gif`, `alt` = code), link
 `/subtitle-<id>.html`, title `<Titel> <Jahr> <sprache> subtitles (<Rip>.<Release>)`, rating, and a table with
@@ -301,23 +303,23 @@ tvsubtitles.net does not offer.
 ## The four jobs and what this source can do
 
 The source answers three of the four jobs — search, fetch and send — and never pretends that the fourth one
-exists: there is no report path, so a broken entry cannot be reported here (F-M682, F-M685). A fetch needs the
+exists: there is no report path, so a broken entry cannot be reported here (ST-26, ST-35). A fetch needs the
 film record first, because the site's own identifier leads to the form and to the entries. A send answers
-with an HTTP status whose identifier may stay unreadable (F-M685). Upload is yes, report is no, season packs
+with an HTTP status whose identifier may stay unreadable (ST-35). Upload is yes, report is no, season packs
 are neither offered nor accepted, there is no hearing-impaired marker and no quota, title creation is yes
-(F-M734), and no short name is set, so the key `moviesubtitles` stands in (F-M731). The source is absent from
+(SR-14), and no short name is set, so the key `moviesubtitles` stands in (SR-01). The source is absent from
 the ledger list rather than answering „cannot", because an absent source is never asked while an answer
-„cannot" would have to be remembered as a refusal (F-M729).
+„cannot" would have to be remembered as a refusal (SR-12).
 
 ## What it costs, and where it fails
 
-It answers the inquiry contract with one light, the address itself, and no quota (F-M730): the cost is page
+It answers the inquiry contract with one light, the address itself, and no quota (SR-13): the cost is page
 reads, one per film, and a letter list of 200–570 KB arrives uncompressed. The site does not document
 throttling and none was observed, so the general pause of the plugin applies (`MinCallPauseSec`). A film cut
 into several parts is recognised on the site's side and handled as its own case instead of being mistaken for
-a broken entry (F-M506). A missing or unreadable film record (`not-found`) skips the candidate and the run
-keeps going with the other sources (F-M507), as it does on a timeout, and a language the site does not carry
-is refused before anything is read (F-M735).
+a broken entry (TM-14). A missing or unreadable film record (`not-found`) skips the candidate and the run
+keeps going with the other sources (TM-14), as it does on a timeout, and a language the site does not carry
+is refused before anything is read (SR-15).
 
 ## Site peculiarities
 
@@ -326,7 +328,7 @@ LiveInternet counter and `/admin.php`. Since the HTTP header sets no `charset`, 
 strictly as UTF-8 fails on exactly these bytes, while whoever takes cp1252 breaks all titles. The subtitle
 files are untouched: **UTF-8, CRLF**, with BOM only in the newer one. `http://` answers 301 to `https://www.`,
 `/movies.html` is no redirect but the film list (569 KB for A), `robots.txt` answers 200 with 0 bytes, and
-there is no login, so an upload is read back from `movie-<id>.html` or `/new.html` alone (F-M506). The
+there is no login, so an upload is read back from `movie-<id>.html` or `/new.html` alone (TM-14). The
 `User-Agent` is not checked, yet the client sends a browser agent on every fetch, and several third-party
 scripts stand in the middle of the content — so a parser may rely on **no** position in the document, only on
 classes and the table structure.
@@ -353,21 +355,21 @@ Everything here is unchecked, because a write access would have been necessary.
 
 ## The boundary
 
-**What this source does not answer** (F-M507, F-M508). It keeps no account, so nothing of ours can be listed or
+**What this source does not answer** (TM-14, TM-14). It keeps no account, so nothing of ours can be listed or
 withdrawn, and there is no ledger and no inquiry about one. There is no report path, no pack, no quota, no
 hearing-impaired marker and no short name of its own. A series never reaches this source, and the client
-refuses a pack with a reason instead of attempting it (F-M682).
+refuses a pack with a reason instead of attempting it (ST-26).
 
 **What the client never asserts.** Not an identifier from an answer: where the site names none, the text passes
-through and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>` (F-M488). Not an upload without a film
-identifier: without `tvid` the candidate is skipped with `no film id (not-found)` (F-M507). Not a film the site
+through and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>` (TM-12). Not an upload without a film
+identifier: without `tvid` the candidate is skipped with `no film id (not-found)` (TM-14). Not a film the site
 does not carry: creation happens only in the upload path, with the switch on and after a clean search, while
-the download path never creates (F-M513). Not a second entry, and not a moderation, since no state between sent
-and accepted is claimed (F-M508). A known origin is not uploaded elsewhere (F-M507).
+the download path never creates (TM-16). Not a second entry, and not a moderation, since no state between sent
+and accepted is claimed (TM-14). A known origin is not uploaded elsewhere (TM-14).
 
 **What is kept of the identifier.** One column of the plugin database carries the film identifier, addressed by
 the media hash or, when no hash is known, by the path of the media file. No hash and no path row, or several
-rows with the same path, means **nothing is written** (F-M517):
+rows with the same path, means **nothing is written** (TM-16):
 
 ```
 [moviesubtitles] ?: 'Sample Film' (2015) is film 13392 — not stored: no media hash known — the number applies only for this run.
@@ -375,9 +377,9 @@ rows with the same path, means **nothing is written** (F-M517):
 
 The note names the address it took, `stored (via the media hash).` or `stored via the path (no media hash
 known).`, and a number without one is read back over the path as well, otherwise it would be invisible to
-every later run (F-M517).
+every later run (TM-16).
 
-**Where the engine stops** (F-M682): it opens no connection of its own, receives connection, archive cache,
+**Where the engine stops** (ST-26): it opens no connection of its own, receives connection, archive cache,
 logger and settings from outside and writes nothing itself. It knows no plugin database and no row of our
 storage, and its film resolution uses the media identifiers the pipeline hands in.
 
@@ -388,12 +390,12 @@ really delivered, and `--live` only reads. It counts **123** checks:
 
 | Rule | Bound as | Checks |
 |---|---|---|
-| F-M506 — the client against the recorded pages, and F-M508 — the upload endpoint against a counting handler | T228 | 85 |
-| F-M510 — the bracketed year separated off before the TMDb title comparison | T232 | 9 |
-| F-M511 — the raw quality mapped onto the site's rip value in the endpoint | T233 | 5 |
-| F-M513 — creating a film, the duplicate guard, the identifier looked up | T235 | 15 |
-| F-M515 — the two answer markers of `add-movie.php` | T237 | 6 |
-| F-M517 — the film number written over the path without a media hash | T239 | 4 |
+| TM-14 — the client against the recorded pages, and TM-14 — the upload endpoint against a counting handler | T228 | 85 |
+| TM-16 — the bracketed year separated off before the TMDb title comparison | T232 | 9 |
+| TM-16 — the raw quality mapped onto the site's rip value in the endpoint | T233 | 5 |
+| TM-16 — creating a film, the duplicate guard, the identifier looked up | T235 | 15 |
+| TM-16 — the two answer markers of `add-movie.php` | T237 | 6 |
+| TM-16 — the film number written over the path without a media hash | T239 | 4 |
 
 Walked in full are the two tables, and neither 13 language code nor one of the nine rip values silently
 becomes something else. Read as pages are the film list with 487 rows, the upload list with 492, the search
@@ -408,11 +410,11 @@ created via its hash receives the number, and without a hash and without a path 
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M488, F-M502, F-M506, F-M507, F-M508, F-M510, F-M511, F-M513,
-F-M515, F-M517, F-M682, F-M685, F-M729, F-M730, F-M731, F-M734 and F-M735. Guarded by `moviesubtitles`,
+[SPECIFICATION.md](SPECIFICATION.md), mainly TM-12, TM-15, TM-14, TM-14, TM-14, TM-16, TM-16, TM-16,
+TM-16, TM-16, ST-26, ST-35, SR-12, SR-13, SR-01, SR-14 and SR-15. Guarded by `moviesubtitles`,
 `endpoints` and `sources`.
 
-## What is kept of this source (F-M989)
+## What is kept of this source (SR-35)
 
 Three different things, three homes, and the word *download* means only the first of them: a subtitle or a pack
 coming from moviesubtitles.org to us, counted as the container and the subtitles inside it.
@@ -432,24 +434,24 @@ The search itself (/search.php?q=…, then the film page and the subtitle list) 
 does not appear in the source's light either — those count what went out.
 
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
+Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
-hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
-tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
 
-F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+RS-06 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
 
-F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+RS-06 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
 anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
 returned Transient fault; caller cancellation is rethrown and not counted.

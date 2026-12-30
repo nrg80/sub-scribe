@@ -79,5 +79,5 @@ only reads. None of these belongs to a zoom because all of them are used by ever
 | a worker row that stays yellow | the row and its deferral | [GUI.md](GUI.md) |
 | a name that cannot be parsed back | `SidecarNaming` and its writers | [NAMING.md](NAMING.md) |
 
-[SPECIFICATION.md](SPECIFICATION.md), §2, §3, §4, §14, §21; F-M233, F-M624, F-M668, F-M669, F-M682, F-M683, F-M801.
+[SPECIFICATION.md](SPECIFICATION.md), §2, §3, §4, §14, §21; RT-02, SR-01, ST-19, ST-19, ST-26, ST-27, UP-20.
 Guarded by `coverage`, `storex`, `endpoints` and `gui-structure`.

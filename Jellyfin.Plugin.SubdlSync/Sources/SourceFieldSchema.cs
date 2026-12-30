@@ -15,7 +15,7 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: the kind of a settings field. The kind decides how the field is shown and how its
+/// ST-27: the kind of a settings field. The kind decides how the field is shown and how its
 /// value is validated — and whether the value may ever be returned (<see cref="SourceFieldKind.Secret"/>
 /// never).
 /// </summary>
@@ -44,7 +44,7 @@ public enum SourceFieldKind
 }
 
 /// <summary>
-/// F-M683: "show this field only when that field has this value" — the reason why an engine
+/// ST-27: "show this field only when that field has this value" — the reason why an engine
 /// can reveal its fields FLEXIBLY instead of showing them all at once.
 /// <para>
 /// Compared is the EFFECTIVE value of the named field as text (stored value, otherwise the
@@ -57,7 +57,7 @@ public enum SourceFieldKind
 public sealed record SourceFieldVisibility(string Field, string Value);
 
 /// <summary>
-/// F-M683: ONE field of a source, as the engine declares it — stable key (the storage name),
+/// ST-27: ONE field of a source, as the engine declares it — stable key (the storage name),
 /// German label, kind, default, required, help text, bounds, choices and the
 /// condition under which it is visible at all.
 /// <para>
@@ -81,12 +81,12 @@ public sealed record SourceFieldVisibility(string Field, string Value);
 /// <param name="Options">The possibilities for <see cref="SourceFieldKind.Choice"/>.</param>
 /// <param name="VisibleWhen">Show only when another field has a certain value — or null.</param>
 /// <param name="HelpUrl">
-/// F-M745: the address that the help text may carry as a link — or null. The engine still
+/// CF-10: the address that the help text may carry as a link — or null. The engine still
 /// delivers no markup; it names only the address and the word that becomes a link in the text.
 /// </param>
 /// <param name="HelpLink">The word in the help text that appears as a link (empty = no link).</param>
 /// <param name="Group">
-/// F-M693: where the field belongs when it does not stand as a row among others. <c>badges</c> is the
+/// ST-29: where the field belongs when it does not stand as a row among others. <c>badges</c> is the
 /// row at the very top of the card: the four possibilities of a source — upload, download, packs,
 /// report —, each with its own switch (operator statement 22.11.2026: "Badges upload /download
 /// /packs / report. Each with it's own toogle"). Empty means: an ordinary row.
@@ -106,17 +106,17 @@ public sealed record SourceField(
     string? HelpUrl = null,
     string? HelpLink = null)
 {
-    /// <summary>F-M693: the name of the group for the row of possibilities at the top of the card.</summary>
+    /// <summary>ST-29: the name of the group for the row of possibilities at the top of the card.</summary>
     public const string Badges = "badges";
 
     /// <summary>Gets a value indicating whether this is a secret — its value never leaves the plugin.</summary>
     public bool IsSecret => Kind == SourceFieldKind.Secret;
 
-    /// <summary>Gets F-M693: does this field stand in the row of possibilities at the top of the card?</summary>
+    /// <summary>Gets ST-29: does this field stand in the row of possibilities at the top of the card?</summary>
     public bool IsBadge => string.Equals(Group, Badges, StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M683: the name of the kind as it stands in the endpoint's answer (<c>text</c>, <c>secret</c>,
+    /// ST-27: the name of the kind as it stands in the endpoint's answer (<c>text</c>, <c>secret</c>,
     /// <c>number</c>, <c>switch</c>, <c>choice</c>, <c>url</c>).
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -132,7 +132,7 @@ public sealed record SourceField(
     };
 
     /// <summary>
-    /// F-M683: validates ONE value supplied by the caller against the declaration of this field.
+    /// ST-27: validates ONE value supplied by the caller against the declaration of this field.
     /// <para>
     /// What is validated is what the declaration allows: required (not empty), the bounds of a number, the
     /// possibilities of a choice, the scheme of an address. An empty text is a valid value

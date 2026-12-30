@@ -132,643 +132,823 @@
   }
  },
  "tests": {
-  "T154": {
+  "CF-24_T3": {
    "suite": "followup",
-   "checks": 25
+   "checks": 25,
+   "requirement": "CF-24"
   },
-  "T163": {
+  "ST-22_T": {
    "suite": "seasonpack",
-   "checks": 84
+   "checks": 84,
+   "requirement": "ST-22"
   },
-  "T165": {
+  "UP-10_T3": {
    "suite": "langcorrect",
-   "checks": 19
+   "checks": 19,
+   "requirement": "UP-10"
   },
-  "T176": {
+  "DL-16_T": {
    "suite": "reporting",
-   "checks": 4
+   "checks": 4,
+   "requirement": "DL-16"
   },
-  "T177": {
+  "DL-21_T": {
    "suite": "coverage",
-   "checks": 12
+   "checks": 12,
+   "requirement": "DL-21"
   },
   "T178": {
    "suite": "retired",
    "checks": 3,
    "title": "stillgelegt mit der Suite storex"
   },
-  "T179": {
+  "DL-17_T": {
    "suite": "packretry",
-   "checks": 6
+   "checks": 6,
+   "requirement": "DL-17"
   },
-  "T180": {
+  "DL-16_T2": {
    "suite": "reporting",
-   "checks": 6
+   "checks": 6,
+   "requirement": "DL-16"
   },
-  "T181": {
+  "DL-17_T2": {
    "suite": "packretry",
-   "checks": 7
+   "checks": 7,
+   "requirement": "DL-17"
   },
-  "T182": {
+  "LG-14_T": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "LG-14"
   },
-  "T183": {
+  "CF-07_T2": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "CF-07"
   },
-  "T184": {
+  "DL-16_T3": {
    "suite": "reporting",
-   "checks": 6
+   "checks": 6,
+   "requirement": "DL-16"
   },
-  "T185": {
+  "DL-16_T4": {
    "suite": "reporting",
-   "checks": 1
+   "checks": 1,
+   "requirement": "DL-16"
   },
-  "T186": {
+  "DL-16_T5": {
    "suite": "reporting",
-   "checks": 1
+   "checks": 1,
+   "requirement": "DL-16"
   },
-  "T187": {
+  "DL-17_T3": {
    "suite": "packretry",
-   "checks": 7
+   "checks": 7,
+   "requirement": "DL-17"
   },
-  "T188": {
+  "ST-04_T2": {
    "suite": "archivecache",
-   "checks": 9
+   "checks": 9,
+   "requirement": "ST-04"
   },
-  "T189": {
+  "DL-17_T4": {
    "suite": "packretry",
-   "checks": 9
+   "checks": 9,
+   "requirement": "DL-17"
   },
-  "T190": {
+  "ST-23_T2": {
    "suite": "seasonpack",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-23"
   },
-  "T191": {
+  "ST-23_T3": {
    "suite": "seasonpack",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-23"
   },
-  "T192": {
+  "ST-23_T4": {
    "suite": "seasonpack",
-   "checks": 5
+   "checks": 5,
+   "requirement": "ST-23"
   },
-  "T193": {
+  "LG-17_T": {
    "suite": "offstate",
-   "checks": 3
+   "checks": 3,
+   "requirement": "LG-17"
   },
-  "T194": {
+  "ST-04_T3": {
    "suite": "archivecache",
-   "checks": 8
+   "checks": 8,
+   "requirement": "ST-04"
   },
-  "T195": {
+  "ST-23_T5": {
    "suite": "seasonpack",
-   "checks": 7
+   "checks": 7,
+   "requirement": "ST-23"
   },
-  "T196": {
+  "LG-15_T3": {
    "suite": "gui-structure",
-   "checks": 8
+   "checks": 8,
+   "requirement": "LG-15"
   },
-  "T197": {
+  "ST-29_T": {
    "suite": "seasonpack",
-   "checks": 6
+   "checks": 6,
+   "requirement": "ST-29"
   },
-  "T198": {
+  "RS-15_T": {
    "suite": "stopfire",
-   "checks": 64
+   "checks": 64,
+   "requirement": "RS-15"
   },
-  "T201": {
+  "UP-41_T4": {
    "suite": "hipool",
-   "checks": 20
+   "checks": 20,
+   "requirement": "UP-41"
   },
-  "T202": {
+  "CF-13_T": {
    "suite": "offstate",
-   "checks": 10
+   "checks": 10,
+   "requirement": "CF-13"
   },
-  "T203": {
+  "TM-10_T": {
    "suite": "tvsubtitles",
-   "checks": 42
+   "checks": 42,
+   "requirement": "TM-10"
   },
-  "T205": {
+  "TM-11_T": {
    "suite": "endpoints",
-   "checks": 38
+   "checks": 38,
+   "requirement": "TM-11"
   },
-  "T206": {
+  "SR-05_T2": {
    "suite": "endpoints",
-   "checks": 8
+   "checks": 8,
+   "requirement": "SR-05"
   },
-  "T207": {
+  "TM-14_T": {
    "suite": "endpoints",
-   "checks": 9
+   "checks": 9,
+   "requirement": "TM-14"
   },
-  "T208": {
+  "TM-12_T": {
    "suite": "endpoints",
-   "checks": 8
+   "checks": 8,
+   "requirement": "TM-12"
   },
-  "T209": {
+  "TM-12_T2": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-12"
   },
-  "T210": {
+  "TM-14_T2": {
    "suite": "endpoints",
-   "checks": 6
+   "checks": 6,
+   "requirement": "TM-14"
   },
-  "T211": {
+  "SR-07_T": {
    "suite": "endpoints",
-   "checks": 6
+   "checks": 6,
+   "requirement": "SR-07"
   },
-  "T212": {
+  "TM-13_T": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-13"
   },
-  "T213": {
+  "TM-13_T2": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-13"
   },
-  "T214": {
+  "TM-14_T3": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-14"
   },
-  "T215": {
+  "TM-13_T3": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-13"
   },
-  "T216": {
+  "TM-14_T4": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-14"
   },
-  "T217": {
+  "CF-07_T3": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "CF-07"
   },
-  "T218": {
+  "CF-08_T2": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "CF-08"
   },
-  "T219": {
+  "TM-14_T5": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-14"
   },
-  "T220": {
+  "TM-14_T6": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-14"
   },
-  "T221": {
+  "DL-21_T2": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "DL-21"
   },
-  "T222": {
+  "SR-24_T15": {
    "suite": "endpoints",
-   "checks": 10
+   "checks": 10,
+   "requirement": "SR-24"
   },
-  "T223": {
+  "SR-24_T16": {
    "suite": "endpoints",
-   "checks": 16
+   "checks": 16,
+   "requirement": "SR-24"
   },
-  "T224": {
+  "TM-10_T2": {
    "suite": "tvsubtitles",
-   "checks": 9
+   "checks": 9,
+   "requirement": "TM-10"
   },
-  "T225": {
+  "CF-13_T2": {
    "suite": "offstate",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-13"
   },
-  "T226": {
+  "SR-27_T3": {
    "suite": "endpoints",
-   "checks": 10
+   "checks": 10,
+   "requirement": "SR-27"
   },
-  "T227": {
+  "ST-29_T2": {
    "suite": "seasonpack",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-29"
   },
-  "T228": {
+  "TM-14_T7": {
    "suite": "moviesubtitles",
-   "checks": 85
+   "checks": 85,
+   "requirement": "TM-14"
   },
-  "T229": {
+  "TM-14_T8": {
    "suite": "endpoints",
-   "checks": 14
+   "checks": 14,
+   "requirement": "TM-14"
   },
-  "T230": {
+  "UP-36_T2": {
    "suite": "endpoints",
-   "checks": 8
+   "checks": 8,
+   "requirement": "UP-36"
   },
-  "T231": {
+  "UP-36_T3": {
    "suite": "endpoints",
-   "checks": 8
+   "checks": 8,
+   "requirement": "UP-36"
   },
-  "T232": {
+  "TM-14_T9": {
    "suite": "moviesubtitles",
-   "checks": 9
+   "checks": 9,
+   "requirement": "TM-14"
   },
-  "T233": {
+  "TM-14_T10": {
    "suite": "moviesubtitles",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-14"
   },
-  "T234": {
+  "RS-01_T": {
    "suite": "endpoints",
-   "checks": 7
+   "checks": 7,
+   "requirement": "RS-01"
   },
-  "T235": {
+  "TM-14_T11": {
    "suite": "moviesubtitles",
-   "checks": 15
+   "checks": 15,
+   "requirement": "TM-14"
   },
-  "T236": {
+  "ST-17_T": {
    "suite": "endpoints",
-   "checks": 10
+   "checks": 10,
+   "requirement": "ST-17"
   },
-  "T237": {
+  "TM-14_T12": {
    "suite": "moviesubtitles",
-   "checks": 6
+   "checks": 6,
+   "requirement": "TM-14"
   },
-  "T238": {
+  "SR-46_T6": {
    "suite": "tvsubtitles",
-   "checks": 16
+   "checks": 16,
+   "requirement": "SR-46"
   },
-  "T239": {
+  "TM-14_T13": {
    "suite": "moviesubtitles",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-14"
   },
-  "T240": {
+  "TM-10_T3": {
    "suite": "tvsubtitles",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-10"
   },
-  "T241": {
+  "TM-10_T4": {
    "suite": "tvsubtitles",
-   "checks": 8
+   "checks": 8,
+   "requirement": "TM-10"
   },
-  "T242": {
+  "UP-03_T": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "UP-03"
   },
-  "T243": {
+  "CF-08_T3": {
    "suite": "gui-structure",
-   "checks": 8
+   "checks": 8,
+   "requirement": "CF-08"
   },
-  "T244": {
+  "TM-19_T2": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-19"
   },
-  "T245": {
+  "TM-10_T5": {
    "suite": "tvsubtitles",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-10"
   },
-  "T246": {
+  "TM-10_T6": {
    "suite": "tvsubtitles",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-10"
   },
-  "T247": {
+  "SR-45_T6": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "SR-45"
   },
-  "T248": {
+  "CF-10_T2": {
    "suite": "gui-structure",
-   "checks": 7
+   "checks": 7,
+   "requirement": "CF-10"
   },
-  "T249": {
+  "CF-11_T": {
    "suite": "gui-structure",
-   "checks": 10
+   "checks": 10,
+   "requirement": "CF-11"
   },
-  "T250": {
+  "CF-14_T": {
    "suite": "gui-structure",
-   "checks": 7
+   "checks": 7,
+   "requirement": "CF-14"
   },
-  "T251": {
+  "ST-23_T6": {
    "suite": "seasonpack",
-   "checks": 12
+   "checks": 12,
+   "requirement": "ST-23"
   },
-  "T252": {
+  "ST-23_T7": {
    "suite": "seasonpack",
-   "checks": 9
+   "checks": 9,
+   "requirement": "ST-23"
   },
-  "T253": {
+  "UP-17_T4": {
    "suite": "seasonpack",
-   "checks": 5
+   "checks": 5,
+   "requirement": "UP-17"
   },
-  "T254": {
+  "UP-17_T5": {
    "suite": "seasonpack",
-   "checks": 5
+   "checks": 5,
+   "requirement": "UP-17"
   },
-  "T255": {
+  "TM-10_T7": {
    "suite": "tvsubtitles",
-   "checks": 7
+   "checks": 7,
+   "requirement": "TM-10"
   },
-  "T256": {
+  "DL-16_T6": {
    "suite": "reporting",
-   "checks": 1
+   "checks": 1,
+   "requirement": "DL-16"
   },
-  "T257": {
+  "DL-17_T5": {
    "suite": "packretry",
-   "checks": 5
+   "checks": 5,
+   "requirement": "DL-17"
   },
-  "T258": {
+  "TM-10_T8": {
    "suite": "tvsubtitles",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-10"
   },
-  "T259": {
+  "SR-09_T": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "SR-09"
   },
-  "T260": {
+  "RS-17_T4": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "RS-17"
   },
-  "T261": {
+  "RS-16_T6": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "RS-16"
   },
-  "T262": {
+  "RS-16_T7": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "RS-16"
   },
   "T263": {
    "suite": "retired",
    "checks": 8,
    "title": "stillgelegt mit der Suite storex"
   },
-  "T264": {
+  "TM-10_T9": {
    "suite": "tvsubtitles",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-10"
   },
-  "T265": {
+  "SR-28_T8": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "SR-28"
   },
-  "T266": {
+  "SR-28_T9": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "SR-28"
   },
-  "T267": {
+  "RS-17_T5": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "RS-17"
   },
-  "T268": {
+  "LG-06_T9": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "LG-06"
   },
-  "T269": {
+  "LG-06_T10": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "LG-06"
   },
-  "T270": {
+  "CF-16_T2": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-16"
   },
-  "T271": {
+  "LG-06_T11": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "LG-06"
   },
-  "T272": {
+  "CF-17_T4": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "CF-17"
   },
-  "T273": {
+  "CF-21_T": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "CF-21"
   },
-  "T274": {
+  "CF-20_T": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "CF-20"
   },
-  "T275": {
+  "CF-20_T2": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-20"
   },
-  "T276": {
+  "CF-20_T3": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "CF-20"
   },
-  "T277": {
+  "CF-21_T2": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "CF-21"
   },
-  "T278": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T279": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T280": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T281": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T282": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T283": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T285": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T286": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T287": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T288": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T289": {
-   "suite": "endpoints",
-   "checks": 1
-  },
-  "T290": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T291": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T292": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T293": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T294": {
-   "suite": "endpoints",
-   "checks": 2
-  },
-  "T295": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T296": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T297": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T298": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T299": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T300": {
-  "suite": "endpoints",
-  "checks": 3,
-  "requirement": "F-M1200",
-  "title": "Notierung und Timeout je Quelle; kein frueher Abbruch nach drei stillen Tracks"
-  },
-  "T301": {
-  "suite": "endpoints",
-  "checks": 3,
-  "requirement": "F-M1200",
-  "title": "Timeout je Quelle auch im Download; kein frueher Abbruch nach drei stillen Items"
-  },
-  "T302": {
-   "suite": "endpoints",
-   "checks": 3
-  },
-  "T303": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T304": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T305": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T306": {
-   "suite": "endpoints",
-   "checks": 6
-  },
-  "T307": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T308": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T309": {
-   "suite": "endpoints",
-   "checks": 4
-  },
-  "T310": {
+  "CF-16_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M600",
+   "requirement": "CF-16"
+  },
+  "CF-18_T": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "CF-18"
+  },
+  "CF-18_T2": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "CF-18"
+  },
+  "CF-18_T3": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "CF-18"
+  },
+  "CF-19_T": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "CF-19"
+  },
+  "CF-18_T4": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "CF-18"
+  },
+  "CF-18_T5": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "CF-18"
+  },
+  "UP-36_T4": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-36"
+  },
+  "UP-40_T5": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40"
+  },
+  "DL-01_T": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "DL-01"
+  },
+  "DL-02_T": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "DL-02"
+  },
+  "UP-40_T6": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40"
+  },
+  "UP-40_T7": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40"
+  },
+  "UP-40_T8": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40"
+  },
+  "ST-02_T": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "ST-02"
+  },
+  "UP-40_T9": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40"
+  },
+  "UP-40_T10": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T11": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T12": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T13": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T14": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T15": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-20_T3": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-20"
+  },
+  "UP-37_T": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-37"
+  },
+  "UP-39_T3": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-39"
+  },
+  "UP-14_T": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-14"
+  },
+  "QA-11_T": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "QA-11"
+  },
+  "UP-39_T": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-39",
+   "title": "Notierung und Timeout je Quelle; kein frueher Abbruch nach drei stillen Tracks"
+  },
+  "UP-39_T2": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-39",
+   "title": "Timeout je Quelle auch im Download; kein frueher Abbruch nach drei stillen Items"
+  },
+  "ST-35_T2": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "ST-35"
+  },
+  "RS-01_T2": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "RS-01"
+  },
+  "RS-02_T2": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "RS-02"
+  },
+  "LG-04_T": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "LG-04"
+  },
+  "UP-03_T2": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "UP-03"
+  },
+  "LG-07_T2": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "LG-07"
+  },
+  "LG-07_T3": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "LG-07"
+  },
+  "LG-07_T4": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "LG-07"
+  },
+  "SR-05_T": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "SR-05",
    "title": "Die Vorpruefung der Pack-Phase ist entfallen"
   },
-  "T311": {
+  "UP-23_T": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "UP-23"
   },
-  "T312": {
+  "TM-18_T": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-18"
   },
-  "T313": {
+  "ST-16_T": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-16"
   },
-  "T314": {
+  "UP-23_T2": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "UP-23"
   },
-  "T315": {
+  "TM-19_T3": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-19"
   },
-  "T316": {
+  "TM-17_T3": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-17"
   },
-  "T317": {
+  "TM-18_T2": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "TM-18"
   },
-  "T318": {
+  "TM-18_T3": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-18"
   },
-  "T319": {
+  "TM-18_T4": {
    "suite": "endpoints",
-   "checks": 6
+   "checks": 6,
+   "requirement": "TM-18"
   },
-  "T320": {
+  "TM-18_T5": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "TM-18"
   },
-  "T321": {
+  "UP-23_T3": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "UP-23"
   },
-  "T322": {
+  "TM-19_T4": {
    "suite": "endpoints",
-   "checks": 2
+   "checks": 2,
+   "requirement": "TM-19"
   },
-  "T323": {
+  "UP-03_T3": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "UP-03"
   },
-  "T324": {
+  "ST-16_T2": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-16"
   },
-  "T325": {
+  "TM-19_T5": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-19"
   },
-  "T326": {
+  "TM-19_T6": {
    "suite": "endpoints",
-   "checks": 3
+   "checks": 3,
+   "requirement": "TM-19"
   },
-  "T327": {
+  "ST-17_T2": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-17"
   },
-  "T328": {
+  "SR-05_T3": {
    "suite": "tvsubtitles",
-   "checks": 8
+   "checks": 8,
+   "requirement": "SR-05"
   },
   "T329": {
    "suite": "retired",
    "checks": 6,
    "title": "stillgelegt mit der Suite storex"
   },
-  "T330": {
+  "ST-24_T2": {
    "suite": "seasonpack",
-   "checks": 12
+   "checks": 12,
+   "requirement": "ST-24"
   },
   "T331": {
    "suite": "retired",
    "checks": 13,
    "title": "stillgelegt mit der Suite storex"
   },
-  "T332": {
+  "ST-36_T": {
    "suite": "seasonpack",
-   "checks": 7
+   "checks": 7,
+   "requirement": "ST-36"
   },
-  "T333": {
+  "ST-29_T3": {
    "suite": "seasonpack",
-   "checks": 9
+   "checks": 9,
+   "requirement": "ST-29"
   },
   "T334": {
    "suite": "retired",
@@ -790,1032 +970,1114 @@
    "checks": 15,
    "title": "stillgelegt mit der Suite storex"
   },
-  "T338": {
+  "ST-36_T2": {
    "suite": "matrix",
-   "checks": 678
+   "checks": 678,
+   "requirement": "ST-36"
   },
-  "T339": {
+  "ST-26_T": {
    "suite": "sources",
-   "checks": 27
+   "checks": 27,
+   "requirement": "ST-26"
   },
-  "T340": {
+  "ST-26_T2": {
    "suite": "sources",
-   "checks": 20
+   "checks": 20,
+   "requirement": "ST-26"
   },
-  "T341": {
+  "ST-26_T3": {
    "suite": "sources",
-   "checks": 20
+   "checks": 20,
+   "requirement": "ST-26"
   },
-  "T342": {
+  "ST-35_T3": {
    "suite": "sources",
-   "checks": 21
+   "checks": 21,
+   "requirement": "ST-35"
   },
-  "T343": {
+  "ST-26_T4": {
    "suite": "sources",
-   "checks": 11
+   "checks": 11,
+   "requirement": "ST-26"
   },
-  "T344": {
+  "ST-26_T5": {
    "suite": "sources",
-   "checks": 53
+   "checks": 53,
+   "requirement": "ST-26"
   },
-  "T345": {
+  "ST-27_T": {
    "suite": "gui-structure",
-   "checks": 25
+   "checks": 25,
+   "requirement": "ST-27"
   },
-  "T346": {
+  "ST-27_T2": {
    "suite": "gui-structure",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-27"
   },
-  "T347": {
+  "ST-27_T3": {
    "suite": "gui-structure",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-27"
   },
-  "T348": {
+  "ST-28_T": {
    "suite": "sources",
-   "checks": 19
+   "checks": 19,
+   "requirement": "ST-28"
   },
-  "T349": {
+  "ST-28_T2": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-28"
   },
-  "T350": {
+  "ST-30_T": {
    "suite": "sources",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-30"
   },
-  "T351": {
+  "ST-30_T2": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-30"
   },
-  "T352": {
+  "ST-29_T4": {
    "suite": "sources",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-29"
   },
-  "T353": {
+  "ST-29_T5": {
    "suite": "tvsubtitles",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-29"
   },
-  "T354": {
+  "ST-29_T6": {
    "suite": "gui-structure",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-29"
   },
-  "T355": {
+  "ST-28_T3": {
    "suite": "sources",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-28"
   },
-  "T356": {
+  "ST-28_T4": {
    "suite": "gui-structure",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-28"
   },
-  "T357": {
+  "ST-30_T3": {
    "suite": "sources",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-30"
   },
-  "T358": {
+  "ST-30_T4": {
    "suite": "gui-structure",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-30"
   },
-  "T359": {
+  "ST-29_T7": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-29"
   },
-  "T360": {
+  "ST-30_T5": {
    "suite": "sources",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-30"
   },
-  "T361": {
+  "ST-31_T": {
    "suite": "sources",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-31"
   },
-  "T362": {
+  "ST-30_T6": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-30"
   },
-  "T363": {
+  "ST-32_T": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-32"
   },
-  "T364": {
+  "ST-31_T2": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-31"
   },
-  "T365": {
+  "ST-30_T7": {
    "suite": "sources",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-30"
   },
-  "T366": {
+  "ST-31_T3": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-31"
   },
-  "T367": {
+  "ST-30_T8": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-30"
   },
-  "T368": {
+  "ST-29_T8": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-29"
   },
-  "T369": {
+  "ST-33_T": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-33"
   },
-  "T370": {
+  "ST-32_T2": {
    "suite": "gui-structure",
-   "checks": 5
+   "checks": 5,
+   "requirement": "ST-32"
   },
-  "T371": {
+  "ST-31_T4": {
    "suite": "gui-structure",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-31"
   },
-  "T372": {
+  "ST-32_T3": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-32"
   },
-  "T373": {
+  "ST-33_T2": {
    "suite": "sources",
-   "checks": 9
+   "checks": 9,
+   "requirement": "ST-33"
   },
-  "T374": {
+  "ST-31_T5": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-31"
   },
-  "T375": {
+  "ST-28_T5": {
    "suite": "gui-structure",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-28"
   },
-  "T376": {
+  "ST-29_T9": {
    "suite": "sources",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-29"
   },
-  "T377": {
+  "ST-35_T4": {
    "suite": "sources",
-   "checks": 5
+   "checks": 5,
+   "requirement": "ST-35"
   },
-  "T378": {
+  "ST-35_T5": {
    "suite": "sources",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-35"
   },
-  "T379": {
+  "ST-35_T6": {
    "suite": "sources",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-35"
   },
-  "T380": {
+  "ST-44_T": {
    "suite": "seasonpack",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-44"
   },
-  "T381": {
+  "ST-44_T2": {
    "suite": "seasonpack",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-44"
   },
-  "T382": {
+  "ST-34_T": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-34"
   },
-  "T383": {
+  "ST-29_T10": {
    "suite": "seasonpack",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-29"
   },
-  "T384": {
+  "ST-45_T": {
    "suite": "sources",
-   "checks": 3
+   "checks": 3,
+   "requirement": "ST-45"
   },
-  "T385": {
+  "ST-43_T": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-43"
   },
-  "T386": {
+  "ST-43_T2": {
    "suite": "gui-structure",
-   "checks": 2
+   "checks": 2,
+   "requirement": "ST-43"
   },
-  "T387": {
+  "ST-41_T": {
    "suite": "textfold",
-   "checks": 31
+   "checks": 31,
+   "requirement": "ST-41"
   },
-  "T388": {
+  "ST-42_T": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-42"
   },
-  "T389": {
+  "ST-43_T3": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-43"
   },
-  "T390": {
+  "ST-43_T4": {
    "suite": "endpoints",
-   "checks": 1
+   "checks": 1,
+   "requirement": "ST-43"
   },
-  "T391": {
+  "ST-40_T": {
    "suite": "dupskip",
-   "checks": 11
+   "checks": 11,
+   "requirement": "ST-40"
   },
-  "T392": {
+  "SR-12_T": {
    "suite": "sources",
-   "checks": 7
+   "checks": 7,
+   "requirement": "SR-12"
   },
-  "T393": {
+  "SR-13_T": {
    "suite": "sources",
-   "checks": 7
+   "checks": 7,
+   "requirement": "SR-13"
   },
-  "T394": {
+  "SR-01_T": {
    "suite": "sources",
-   "checks": 6
+   "checks": 6,
+   "requirement": "SR-01"
   },
-  "T395": {
+  "SR-14_T": {
    "suite": "sources",
-   "checks": 5
+   "checks": 5,
+   "requirement": "SR-14"
   },
-  "T396": {
+  "SR-15_T4": {
    "suite": "sources",
-   "checks": 5
+   "checks": 5,
+   "requirement": "SR-15"
   },
-  "T397": {
+  "ST-37_T": {
    "suite": "seasonpack",
-   "checks": 6
+   "checks": 6,
+   "requirement": "ST-37"
   },
-  "T398": {
+  "TM-07_T": {
    "suite": "endpoints",
-   "checks": 5
+   "checks": 5,
+   "requirement": "TM-07"
   },
-  "T399": {
+  "ST-38_T": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-38"
   },
-  "T400": {
+  "ST-38_T2": {
    "suite": "endpoints",
-   "checks": 6
+   "checks": 6,
+   "requirement": "ST-38"
   },
-  "T401": {
+  "ST-39_T": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "ST-39"
   },
-  "T402": {
+  "LG-19_T2": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 4,
+   "requirement": "LG-19"
   },
   "T403": {
    "suite": "spec-doc",
    "checks": 1
   },
-  "T404": {
+  "CF-14_T2": {
    "suite": "gui-structure",
-   "checks": 4
+   "checks": 4,
+   "requirement": "CF-14"
   },
-  "T405": {
+  "CF-09_T": {
    "suite": "gui-structure",
-   "checks": 1
+   "checks": 1,
+   "requirement": "CF-09"
   },
-  "T406": {
+  "CF-14_T3": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-14"
   },
-  "T407": {
+  "CF-14_T4": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-14"
   },
-  "T408": {
+  "CF-10_T3": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-10"
   },
-  "T409": {
+  "DL-03_T": {
    "suite": "reporting",
-   "checks": 12
+   "checks": 12,
+   "requirement": "DL-03"
   },
-  "T410": {
+  "CF-14_T5": {
    "suite": "reporting",
-   "checks": 10
+   "checks": 10,
+   "requirement": "CF-14"
   },
-  "T411": {
+  "CF-15_T": {
    "suite": "sources",
-   "checks": 4
+   "checks": 4,
+   "requirement": "CF-15"
   },
-  "T412": {
+  "CF-15_T2": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-15"
   },
-  "T413": {
+  "CF-08_T4": {
    "suite": "gui-structure",
-   "checks": 3
+   "checks": 3,
+   "requirement": "CF-08"
   },
-  "T414": {
+  "CF-15_T3": {
    "suite": "sources",
-   "checks": 4
+   "checks": 4,
+   "requirement": "CF-15"
   },
-  "T415": {
-   "suite": "gui-structure",
-   "checks": 2
-  },
-  "T416": {
-   "suite": "gui-structure",
-   "checks": 4
-  },
-  "T417": {
-   "suite": "sources",
-   "checks": 2
-  },
-  "T418": {
-   "suite": "gui-structure",
-   "checks": 1
-  },
-  "T419": {
-   "suite": "gui-structure",
-   "checks": 1
-  },
-  "T420": {
+  "CF-08_T5": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M757",
+   "requirement": "CF-08"
+  },
+  "CF-15_T4": {
+   "suite": "gui-structure",
+   "checks": 4,
+   "requirement": "CF-15"
+  },
+  "CF-11_T2": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "CF-11"
+  },
+  "CF-11_T3": {
+   "suite": "gui-structure",
+   "checks": 1,
+   "requirement": "CF-11"
+  },
+  "CF-11_T4": {
+   "suite": "gui-structure",
+   "checks": 1,
+   "requirement": "CF-11"
+  },
+  "CF-08_T": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "CF-08",
    "title": "Statistics ist der letzte Block des General-Reiters, unter dem Auffrischknopf"
   },
-  "T421": {
+  "CF-07_T": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M758",
+   "requirement": "CF-07",
    "title": "Der Reset-statistics-Knopf traegt den Fussabdruck des Auffrischknopfs"
   },
-  "T422": {
+  "CF-17_T": {
    "suite": "seasonpack",
    "checks": 5,
-   "requirement": "F-M759",
+   "requirement": "CF-17",
    "title": "Season-Pack-Zaehler laufen durch StatusCounterDelta, Behaelter getrennt vom Einzel-Upload"
   },
-  "T423": {
+  "CF-17_T2": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M759",
+   "requirement": "CF-17",
    "title": "Season packs stehen je Richtung direkt unter den Untertiteln und lesen den eigenen Zaehler"
   },
-  "T424": {
+  "CF-17_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M760",
+   "requirement": "CF-17",
    "title": "Die Zahl der Dateien im Behaelter kommt aus dem Behaelter selbst, bei jeder Quelle"
   },
-  "T425": {
+  "CF-24_T": {
    "suite": "seasonpack",
    "checks": 3,
-   "requirement": "F-M761",
+   "requirement": "CF-24",
    "title": "Eine Release-Gruppe steht nur hinter einem technischen Wort, nie hinter einem Folgentitel"
   },
-  "T426": {
+  "CF-16_T": {
    "suite": "seasonpack",
    "checks": 3,
-   "requirement": "F-M763",
+   "requirement": "CF-16",
    "title": "Die Statistik zählt je Quelle — ein Untertitel mit zwei annehmenden Quellen ist zwei Zustellungen"
   },
-  "T427": {
+  "CF-24_T2": {
    "suite": "packretry",
    "checks": 2,
-   "requirement": "F-M764",
+   "requirement": "CF-24",
    "title": "Ein Ankunftslauf stellt die Vollständigkeitsfrage gar nicht erst — der Wächter steht vor der Prüfung"
   },
-  "T428": {
+  "CF-22_T": {
    "suite": "tvsubtitles",
    "checks": 2,
-   "requirement": "F-M766",
+   "requirement": "CF-22",
    "title": "Der Merker der Staffel-ZIP trägt Namen und Nummern, keine Bytes — der Inhalt kommt bei Bedarf von der Platte"
   },
-  "T429": {
+  "CF-22_T2": {
    "suite": "archivecache",
    "checks": 8,
-   "requirement": "F-M767",
+   "requirement": "CF-22",
    "title": "Jede Cache-Operation sagt eine Zeile — Treffer, Fehltreffer mit Grund, Ablage, Aufräumen, Purge"
   },
-  "T430": {
+  "CF-23_T": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M769",
+   "requirement": "CF-23",
    "title": "Der Diagnose-Endpunkt nennt den eigenen Speicher: GC-Heap, Arbeitsseite, private Bytes, GC-Zähler und die Zeilen des geteilten Kontexts"
   },
-  "T431": {
+  "CF-23_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M770",
+   "requirement": "CF-23",
    "title": "Der Diagnose-Endpunkt liest ohne Verfolgung: eine Lese-Sicht ohne Identity Map, eine Zahl ohne Zeilen, und eine Debug-Zeile je Abruf"
   },
-  "T432": {
+  "ST-46_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M771",
+   "requirement": "ST-46",
    "title": "Eine geschlossene Sperre ist eine Pause: sieben Tage, dann genau eine Probe mit gestreutem Versatz, danach wieder geschlossen"
   },
-  "T433": {
+  "TM-20_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M772",
+   "requirement": "TM-20",
    "title": "Die eine TMDb-Ablage: eigene Datei, Tatsachen und Rohantworten, Fristen nach Art, Decken, Selbstauskunft — und sie schliesst keinen Titel"
   },
-  "T434": {
+  "TM-21_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M779",
+   "requirement": "TM-21",
    "title": "Jede TMDb-Frage haengt an der Ablage ausser der Erreichbarkeitsprobe — und eine Antwort wird einmal geschrieben"
   },
-  "T435": {
+  "TM-21_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M783",
+   "requirement": "TM-21",
    "title": "Der Takt haengt an der echten Anfrage: ein Treffer kostet keine Pause, ein Fehltreffer genau eine"
   },
-  "T436": {
+  "CF-22_T3": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M784",
+   "requirement": "CF-22",
    "title": "Der Extraktions-Speicher: eine Spur ueberlebt den Lauf, ein ZIP mit einem Mitglied, deterministisch, ersetzte Datei = Fehltreffer, kaputter Eintrag faellt raus, Laufcache geloescht"
   },
-  "T437": {
+  "UP-08_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M789",
+   "requirement": "UP-08",
    "title": "Ein Sprachcode im Client: en/eng/EN fallen auf ENG zusammen, Datei-Sprachen per Kennung und in ISO, Plan ISO gegen ISO, Vergleich streng"
   },
-  "T438": {
+  "UP-08_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M790",
+   "requirement": "UP-08",
    "title": "Eine Form ueberall: Seitendatei traegt T klein, Leser antwortet in T fuer deu/de/ger, alte Form wird beim Lesen uebersetzt, Abdeckung haengt am Kanon"
   },
-  "T439": {
+  "UP-08_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M790",
+   "requirement": "UP-08",
    "title": "Staffelurteile wandern in die eine Sprachform: Schluessel GER non-HI wird DEU non-HI mit Signatur/Urteil/Datum, alte Zeile weg, ENG und Staffelebene unberuehrt, bei Kollision gilt die juengere Aussage"
   },
-  "T440": {
+  "UP-08_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M790",
+   "requirement": "UP-08",
    "title": "Keine halbe Wanderung: alle sechs Stellen im Kanon (Spur, Seitendatei, Pack, Bad Apple, Abdeckungs- und Stempelliste, Urteilsschluessel), zweiter Start aendert nichts, Liste gliedweise mit Dublettenfall"
   },
-  "T441": {
+  "UP-09_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M791",
+   "requirement": "UP-09",
    "title": "Was die Tabelle nicht kennt, wird benannt statt erfunden: de bekannt, zz nicht; zweistellig nie Kanon; eu/gl/mn erreichen ihre Form; eine nur unsortierte Liste gilt als Form"
   },
-  "T442": {
+  "UP-09_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M794",
+   "requirement": "UP-09",
    "title": "Auch ein zweistelliger Urteils-Tag wandert: EN non-HI wird ENG non-HI, DE HI wird DEU HI, die Staffelebene bleibt"
   },
-  "T443": {
+  "UP-09_T3": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M797",
+   "requirement": "UP-09",
    "title": "Die Bruecke kommt aus der amtlichen Liste (Fidschi erreicht FJ statt FI), beide dreistelligen Formen treffen sich im Kanon, und geraten wird nichts: unbekannt, ohne Zweisteller und und ergeben null"
   },
-  "T444": {
+  "UP-10_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M799",
+   "requirement": "UP-10",
    "title": "Jede Quelle liest im Dateinamen ihren eigenen Code: CS gegen cz, ELL gegen gr, ZHO gegen cn, JPN gegen jp, und br statt PT bei moviesubtitles.org"
   },
-  "T445": {
+  "UP-40_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M585",
+   "requirement": "UP-40",
    "title": "Ein bereits hochgeladener Einzel darf zusaetzlich in den Pack: beide Pack-Aufrufstellen fragen die Sperre fuer den Pack, und die Ausnahme deckt nur die beiden schon-da-Gruende"
   },
-  "T446": {
+  "UP-20_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M800",
-   "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und F-M397 fragt jede Quelle"
+   "requirement": "UP-20",
+   "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und UP-19 fragt jede Quelle"
   },
-  "T447": {
+  "UP-20_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M801",
+   "requirement": "UP-20",
    "title": "Die vier Wege (Einzelupload, Staffelpack-Upload, Staffelpack-Download, Einzeldownload) stehen je als geschlossenes Papier, im README verlinkt und im Spezifikationseintrag genannt"
   },
-  "T448": {
+  "UP-10_T2": {
    "suite": "langcorrect",
    "checks": 6,
-   "requirement": "F-M802",
+   "requirement": "UP-10",
    "title": "Der Spracherkenner gibt die Hausform: DetectLanguage liefert DEU statt DE, die Familientabelle spricht T, und DEU gegen deutschen Text korrigiert nichts mehr"
   },
-  "T449": {
+  "SR-17_T": {
    "suite": "endpoints",
    "checks": 15,
-   "requirement": "F-M805",
+   "requirement": "SR-17",
    "title": "Jede Route der Plugin-API verlangt eine Anmeldung: Lesen ein angemeldeter Nutzer, Schreiben und Loeschen RequiresElevation, keine AllowAnonymous-Route mehr"
   },
-  "T450": {
+  "UP-19_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M806",
+   "requirement": "UP-19",
    "title": "Die Herkunft wird mitvererbt: eine Kopie neben einem behaltenen Original erbt dessen Marke fuer ihren eigenen Hash, damit die Sperre sie ueber den Inhalt faengt"
   },
-  "T451": {
+  "CF-12_T": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M807",
+   "requirement": "CF-12",
    "title": "Jede Anfrage der Einstellungsseite traegt das Sitzungstoken: ein Helfer baut den Kopf, kein fetch() schickt nur Accept"
   },
-  "T452": {
+  "SR-18_T": {
    "suite": "sources",
    "checks": 10,
-   "requirement": "F-M808",
+   "requirement": "SR-18",
    "title": "Der Abruf nimmt den Griff, nicht die Adresse: der Kandidat traegt seinen Griff als eigenes Feld, jede Abrufstelle nimmt ihn, die Adresse ist nur Rueckfall fuer Alt-Clients, OpenSubtitles verweist auf die Seite des Eintrags"
   },
-  "T453": {
+  "SR-19_T": {
    "suite": "sources",
    "checks": 8,
-   "requirement": "F-M809",
+   "requirement": "SR-19",
    "title": "Die Bildraten-Umrechnung ist eine Faehigkeit: CanConvertFramerate im Vertrag, InFps/OutFps im Auftrag, in_fps/out_fps im Abruf, Vorpruefung fragt die Faehigkeit statt den Quellennamen"
   },
-  "T454": {
+  "SR-22_T": {
    "suite": "sources",
    "checks": 10,
-   "requirement": "F-M811",
+   "requirement": "SR-22",
    "title": "Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt: Plan am Kontingent-Vertrag, gefuellt aus /api/v2/me (subdl.com) und /infos/user (opensubtitles.com); der Endpunkt fragt jede Quelle der Registrierung in beiden Richtungen und laesst Zeilen ohne Kontingent weg; die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif."
   },
-  "T455": {
+  "SR-22_T2": {
    "suite": "sources",
    "checks": 16,
-   "requirement": "F-M812, F-M1198",
+   "requirement": "SR-22",
    "title": "Zwei Grenzen, zwei Stellen: der API-Takt gilt je echtem Aufruf je Host (PacingHandler in NewHttpClient mit Cache aussen, halbe Sekunde aus MinCallPauseSec); das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, der Lauf drosselt nicht selbst und setzt den Takt nicht fuer die Engine-Schleife aus."
   },
-  "T456": {
+  "SR-22_T3": {
    "suite": "sources",
    "checks": 10,
-   "requirement": "F-M813",
+   "requirement": "SR-22",
    "title": "Das Kontingent gilt je Quelle fuer alle ihre Endpunkte: die Reaktion auf eine 429 fragt die Quelle, die sie schickte (Abruf: Herkunft des Kandidaten, Suche und Abgabe: Hauptsuchquelle), keine schluessellose Kontingentfrage mehr im Code, Protokoll nennt die Zahlen der gefragten Quelle."
   },
-  "T457": {
+  "SR-22_T4": {
    "suite": "sources",
    "checks": 11,
-   "requirement": "F-M814",
+   "requirement": "SR-22",
    "title": "Debug-Kanal der vierten Quelle: DebugTrace im Client, zwei Zeilen je Anfrage ueber SiteTrace (Anmeldung, Suche/Abruf/Abgabe/Selbstauskunft, Dateiabruf mit Bytes), Kanal ueber SourceEngineContext.Trace von OnApiTrace beider Ablaeufe, und SiteTrace.Short schneidet die Abfrage vor dem Auswerten."
   },
-  "T458": {
+  "SR-20_T": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M815",
+   "requirement": "SR-20",
    "title": "Die Abgabe-Antwort wird gelesen: uploads_not_enabled (403) ist eine Absage mit dem Satz der Quelle, andere 401/403 bleiben Fehlschlag, 409 ist ein Ja, 406/429 bleiben beschaeftigt."
   },
-  "T459": {
+  "SR-20_T2": {
    "suite": "sources",
    "checks": 9,
-   "requirement": "F-M816",
+   "requirement": "SR-20",
    "title": "Abgabe-Erlaubnis erfragen und als Zusatz an die Ampel haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz \"API key not allowed for upload\" an der Ampel, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen, Balken ohne Notiz."
   },
-  "T460": {
+  "SR-24_T": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M817",
+   "requirement": "SR-24",
    "title": "Recovery-Feuer aus dem Reset der gefragten Quelle: kontingent.ResetAtUtc vor der SubDL-Kopfzeile vor dem Notanker, Feuer mit genau diesem Reset, Jitter beim Koordinator, Protokoll nennt Quelle und Reset."
   },
-  "T461": {
+  "SR-20_T3": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M818",
+   "requirement": "SR-20",
    "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
   },
-  "T462": {
+  "SR-20_T4": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M819",
+   "requirement": "SR-20",
    "title": "Geheimfelder loeschen: null = unveraendert, ausdruecklich leer = Eintrag entfernen (steht in written), alte Regel fort."
   },
-  "T463": {
+  "SR-28_T": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M820",
+   "requirement": "SR-28",
    "title": "Zwei Ampel-Zeilen fuer die vierte Quelle: os/osLogin, API fragt Erreichbarkeit, Login ohne Zugangsdaten gruen mit 'No key, 5 free downloads daily', mit Konto 'OK', Seite zeichnet die zweite Zeile."
   },
-  "T464": {
+  "SR-22_T5": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M821",
+   "requirement": "SR-22",
    "title": "406/429 eines Abrufs wird ausgesessen und ans Recovery-Feuer delegiert: reset_time_utc als Wurzel-Zeichenkette, Klartext-Frist, Antwort-Frist vor Kontingent/Kopfzeile/Notanker, beide Abrufstellen."
   },
-  "T465": {
+  "SR-24_T2": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M822",
+   "requirement": "SR-24",
    "title": "Der spaetere Termin gewinnt (LaterFire): subdl 01:00 vs os 00:30 bleibt 01:00, umgekehrte Reihenfolge verschiebt auf 01:00, ohne Termin gilt der neue, Protokoll nennt es, 'first-wins' ist fort."
   },
-  "T466": {
+  "SR-21_T": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M823",
+   "requirement": "SR-21",
    "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
   },
-  "T467": {
+  "SR-21_T2": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M824",
+   "requirement": "SR-21",
    "title": "Die vierte Quelle schreibt ihre Upload-Marke: MarkEmbed/MarkSidecar mit osUploadId, MarkColumns vier Schalter aus dem Sitz, beide Schreiber reichen durch, 'hat irgendeine Quelle das Paar' zaehlt sie mit."
   },
-  "T468": {
+  "SR-21_T3": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M825",
+   "requirement": "SR-21",
    "title": "TMDb-Rueckfall im Serienweg: tmdb_id statt Name, zweiter Schritt auch aus dem TMDb-Weg, Eintraege anderer Folgen fallen heraus."
   },
-  "T469": {
+  "SR-21_T4": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M826",
+   "requirement": "SR-21",
    "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
   },
-  "T470": {
+  "SR-21_T5": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M827",
+   "requirement": "SR-21",
    "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
   },
-  "T471": {
+  "SR-21_T6": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M828",
+   "requirement": "SR-21",
    "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
   },
-  "T472": {
+  "SR-28_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M829",
+   "requirement": "SR-28",
    "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
   },
-  "T473": {
+  "SR-41_T": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M830, F-M835",
+   "requirement": "SR-41",
    "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
   },
-  "T474": {
+  "SR-32_T": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M831",
+   "requirement": "SR-32",
    "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
   },
-  "T475": {
+  "SR-35_T": {
    "suite": "seasonpack",
    "checks": 3,
-   "requirement": "F-M832",
+   "requirement": "SR-35",
    "title": "Wie ein gespeicherter Fund zaehlt: ein Behaelter ist einer, wenn die Engine es sagt (FullSeason) oder die Quelle zwei Mitglieder nennt; die Signifikanz wird vor dem Behaelter-Zweig geprueft, jeder gespeicherte Fund landet in genau einem Topf; der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht."
   },
-  "T476": {
+  "SR-29_T": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M833",
+   "requirement": "SR-29",
    "title": "Sitz und Hilfetext der fuenften Quelle: die Sitzreihe fuehrt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst."
   },
-  "T477": {
+  "SR-29_T2": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M834",
+   "requirement": "SR-29",
    "title": "Beschriftungen der fuenften Quelle: Reiter der vierten Quelle ausgeschrieben (opensubtitles), Reiter der fuenften kurz (subsource, ohne .net), Karte der fuenften mit vollem Namen subsource.net."
   },
-  "T478": {
+  "SR-24_T3": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M835",
+   "requirement": "SR-24",
    "title": "Sonderlocke der fuenften Quelle neu gefasst: nur das Minutenfenster wird ausgesessen (Zugabe 2 bis 5 s), Stunden- und Tagesfenster tragen keine Zugabe mehr und pausieren die Quelle; die Quelle fuehrt ein lesbares Kontingent (CanQuota) und der Client liest beide grossen Toepfe."
   },
-  "T479": {
+  "SR-30_T": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M836",
+   "requirement": "SR-30",
    "title": "Standardreihenfolge: subsource, subdl, tvsubtitles, moviesubtitles, os — die fuenfte Quelle fuehrt."
   },
-  "T480": {
+  "SR-29_T3": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M837",
+   "requirement": "SR-29",
    "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
   },
-  "T481": {
+  "SR-40_T": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M838",
+   "requirement": "SR-40",
    "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
   },
-  "T482": {
+  "SR-40_T2": {
    "suite": "sources",
    "checks": 7,
-   "requirement": "F-M839",
+   "requirement": "SR-40",
    "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
   },
-  "T483": {
+  "SR-40_T3": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M840",
+   "requirement": "SR-40",
    "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
   },
-  "T484": {
+  "SR-30_T2": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M841",
+   "requirement": "SR-30",
    "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
   },
-  "T485": {
+  "SR-41_T2": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M842",
+   "requirement": "SR-41",
    "title": "API-Pause und Uebertragungs-Takt wirken auch fuer die fuenfte Quelle und opensubtitles.com (gemessen 86 -> 594 ms bzw. 43 -> 546 ms)."
   },
-  "T486": {
+  "SR-43_T": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M843",
+   "requirement": "SR-43",
    "title": "Der Verbindungsblock bekommt Luft: Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums."
   },
-  "T487": {
+  "SR-41_T3": {
    "suite": "sources",
    "checks": 7,
-   "requirement": "F-M844, F-M845",
+   "requirement": "SR-41",
    "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
   },
-  "T488": {
+  "SR-42_T": {
    "suite": "gui-structure",
    "checks": 5,
-   "requirement": "F-M846",
-   "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
+   "requirement": "SR-42",
+   "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte SR-43 unsichtbar gemacht)."
   },
-  "T489": {
+  "SR-41_T4": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M847",
+   "requirement": "SR-41",
    "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
   },
-  "T490": {
+  "SR-34_T": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M849",
+   "requirement": "SR-34",
    "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
   },
-  "T491": {
+  "SR-43_T2": {
    "suite": "gui-structure",
    "checks": 5,
-   "requirement": "F-M850",
+   "requirement": "SR-43",
    "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
   },
-  "T492": {
+  "SR-43_T3": {
    "suite": "gui-structure",
    "checks": 5,
-   "requirement": "F-M851",
+   "requirement": "SR-43",
    "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
   },
-  "T493": {
+  "SR-43_T4": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M852",
+   "requirement": "SR-43",
    "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
   },
-  "T494": {
+  "SR-43_T5": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M851",
+   "requirement": "SR-43",
    "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
   },
-  "T495": {
+  "SR-43_T6": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M853",
+   "requirement": "SR-43",
    "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
   },
-  "T496": {
+  "SR-43_T7": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M854, F-M855",
+   "requirement": "SR-43",
    "title": "Ampel-Zeilen ohne eigenen Rand, Essential ueber die volle Reiterbreite mit vier Reitern darunter, mehr Luft vor jeder Hauptueberschrift."
   },
-  "T497": {
+  "SR-43_T8": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M856",
+   "requirement": "SR-43",
    "title": "Endpoint configuration vor Endpoint order; Essential spannt alle vier Rasterspalten (gleiche Kanten wie Status/Expert) und ist zentriert."
   },
-  "T498": {
+  "SR-43_T9": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M857",
+   "requirement": "SR-43",
    "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
   },
-  "T499": {
+  "SR-44_T": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M858, F-M859",
+   "requirement": "SR-44",
    "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
   },
-  "T500": {
+  "SR-44_T2": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M860",
+   "requirement": "SR-44",
    "title": "Setup (required) buendelt die drei Pflichtfelder als h4, eine Erklaerzeile fuer beide Felder, Quellkarte ohne Namenselement."
   },
-  "T501": {
+  "SR-30_T3": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M861",
+   "requirement": "SR-30",
    "title": "Die Reihenfolge liest die gespeicherte Liste; gezeichnet wird erst nach der Konfiguration; Pfeilklick gehoert dem Betreiber."
   },
-  "T502": {
+  "SR-44_T3": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M862",
+   "requirement": "SR-44",
    "title": "Geaenderte Einstellungen stehen mit ihrem Wert im Protokoll (SourceOrderList, DownloadOrder, Zeiten); Geheimnisse bleiben verdeckt."
   },
-  "T503": {
+  "SR-44_T4": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M863",
+   "requirement": "SR-44",
    "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
   },
-  "T504": {
+  "SR-44_T5": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M864",
+   "requirement": "SR-44",
    "title": "Die Laufknoepfe tragen in der Kopfzeile keinen Rand; die Reihe schliesst mit den Reitern ab."
   },
-  "T505": {
+  "SR-44_T6": {
    "suite": "gui-structure",
    "checks": 1,
-   "requirement": "F-M865",
+   "requirement": "SR-44",
    "title": "Der Zeitstempel des Auffrischknopfs steht unter dem Knopf."
   },
-  "T506": {
+  "SR-41_T5": {
    "suite": "sources",
    "checks": 13,
-   "requirement": "F-M866",
+   "requirement": "SR-41",
    "title": "Null Treffer sind eine Antwort, keine Stoerung: jede Engine meldet den Status ihres Weges."
   },
-  "T507": {
+  "SR-30_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M867",
+   "requirement": "SR-30",
    "title": "Die Kontingent-Balken stehen in der Anzeigereihenfolge der Seite."
   },
-  "T508": {
+  "DL-22_T": {
    "suite": "gui-structure",
    "checks": 7,
-   "requirement": "F-M340/F-M870",
+   "requirement": "DL-22",
    "title": "Die Auto-Sync-Zeile gehoert dem Aufruf; ein Stopp ist kein deferred."
   },
-  "T509": {
+  "SR-23_T": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M871",
+   "requirement": "SR-23",
    "title": "Nicht gefunden, Fehler und nicht verfuegbar sind drei verschiedene Dinge."
   },
-  "T510": {
+  "SR-23_T2": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M872",
+   "requirement": "SR-23",
    "title": "Die Zaehler einer Quelle werden vor ihrem Statuscode gelesen."
   },
-  "T511": {
+  "SR-23_T3": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M873",
+   "requirement": "SR-23",
    "title": "Die Leiter laeuft auch fuer die Varianten."
   },
-  "T512": {
+  "SR-24_T4": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M874",
+   "requirement": "SR-24",
    "title": "Jedes Tageslimit bekommt die Zugabe von 30 bis 300 Minuten."
   },
-  "T513": {
+  "SR-23_T4": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M875",
+   "requirement": "SR-23",
    "title": "Der Tages-Termin von subsource kommt aus ihrer eigenen Auskunft."
   },
-  "T514": {
+  "SR-25_T": {
    "suite": "sources",
    "checks": 13,
-   "requirement": "F-M877",
+   "requirement": "SR-25",
    "title": "Werbezeilen der Sammelseiten sind kein Dialog und brechen die Zeitfolge nicht."
   },
-  "T515": {
+  "SR-33_T": {
    "suite": "reporting",
    "checks": 6,
-   "requirement": "F-M878",
+   "requirement": "SR-33",
    "title": "Der Ausgang einer Meldung traegt ihren Grund."
   },
-  "T516": {
+  "SR-42_T2": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M879",
+   "requirement": "SR-42",
    "title": "Der Balken ist netto, der Wiederanlauf steht als eine Zeile darunter."
   },
-  "T517": {
+  "SR-24_T5": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M880",
+   "requirement": "SR-24",
    "title": "Zwei Jitter-Fenster: ss 15..45 min, os und subdl 30..300 min."
   },
-  "T518": {
+  "SR-42_T3": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M881",
+   "requirement": "SR-42",
    "title": "Der Wiederanlauf steht unter der Workers-Liste, nicht im Quota-Kasten, und nur wenn er ansteht."
   },
-  "T519": {
+  "SR-26_T": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M884",
+   "requirement": "SR-26",
    "title": "Ein Lauf nennt seine eigenen Kosten: Allokation, lebender Heap, Arbeitssatz."
   },
-  "T520": {
+  "RS-22_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M886",
+   "requirement": "RS-22",
    "title": "Der Anker wartet auf das Feuer seiner Richtung."
   },
-  "T521": {
+  "CF-10_T": {
    "suite": "gui-structure",
    "checks": 1,
-   "requirement": "F-M887",
+   "requirement": "CF-10",
    "title": "Jedes Textfeld traegt emby-input, damit Ueberschrift, Feld und Beschreibung in dieser Reihenfolge stehen."
   },
-  "T522": {
+  "RT-07_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M888",
+   "requirement": "RT-07",
    "title": "Ein Ankunfts-Lauf startet bei freiem Lock, ohne Kontingent oder anstehendes Feuer zu fragen."
   },
-  "T523": {
+  "SR-24_T6": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M889",
+   "requirement": "SR-24",
    "title": "Eine Ankunft stellt kein Wiederanlauf-Feuer und wartet JobSpacing."
   },
-  "T524": {
+  "SR-24_T7": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M890",
-   "title": "Der dritte Strich nimmt jede Quelle aus dem Lauf; Zwangspause und Kontingent-Trennung sind gefallen (F-M1197)."
+   "requirement": "SR-24",
+   "title": "Der dritte Strich nimmt jede Quelle aus dem Lauf; Zwangspause und Kontingent-Trennung sind gefallen (SR-24)."
   },
-  "T525": {
+  "SR-28_T3": {
    "suite": "sources",
    "checks": 12,
-   "requirement": "F-M891",
+   "requirement": "SR-28",
    "title": "Ein gemessener Befund ueberlebt den Lauf: eigene Meldedatenbank, 65 Tage, Finding je Datei."
   },
-  "T526": {
+  "SR-46_T7": {
    "suite": "sources",
-   "checks": 10
+   "checks": 10,
+   "requirement": "SR-46"
   },
-  "T527": {
+  "SR-27_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M893",
+   "requirement": "SR-27",
    "title": "Ein verbranntes Kandidat traegt seine eigene Quelle; nur Quellen mit Meldeweg bekommen einen Auftrag."
   },
-  "T528": {
+  "SR-28_T4": {
    "suite": "sources",
    "checks": 8,
-   "requirement": "F-M894",
+   "requirement": "SR-28",
    "title": "Eine gelesene Zeit ist ein Befund, keine Rechnung — sie darf den Lauf nicht toeten."
   },
-  "T529": {
+  "SR-28_T5": {
    "suite": "packretry",
    "checks": 7,
-   "requirement": "F-M895",
+   "requirement": "SR-28",
    "title": "Der Zettel fuehrt und traegt die Fassung; der Aufraeumer entfaellt."
   },
-  "T530": {
+  "SR-28_T6": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M896",
+   "requirement": "SR-28",
    "title": "Die Plugin-Seite steht als eigener Punkt im Administrationsmenue."
   },
-  "T531": {
+  "SR-24_T8": {
    "suite": "endpoints",
    "checks": 11,
-   "requirement": "F-M897",
+   "requirement": "SR-24",
    "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
   },
-  "T532": {
+  "SR-24_T9": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M898",
+   "requirement": "SR-24",
    "title": "Das Stundenbudget der fuenften Quelle stellt ein Feuer: naechste volle Stunde plus 5..15 min."
   },
-  "T533": {
+  "SR-24_T10": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M899",
+   "requirement": "SR-24",
    "title": "Die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat."
   },
-  "T534": {
+  "SR-24_T11": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M900",
+   "requirement": "SR-24",
    "title": "Ein erschoepftes API-Request-Kontingent stellt ein Recovery-Feuer (Termin der Quelle + 30..300 min)."
   },
-  "T535": {
+  "SR-15_T": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M901",
+   "requirement": "SR-15",
    "title": "Eine Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)."
   },
-  "T536": {
+  "SR-24_T12": {
    "suite": "sources",
    "checks": 7,
-   "requirement": "F-M902",
+   "requirement": "SR-24",
    "title": "Tageslimits stimmen ohne Jitter ab, erst danach ein Wurf; die leere Stunde trägt ein eigenes Feuer."
   },
   "T537": {
@@ -1823,287 +2085,287 @@
    "checks": 33,
    "requirement": "NF-11"
   },
-  "T538": {
+  "SR-27_T2": {
    "suite": "shutdown",
    "checks": 16,
-   "requirement": "F-M903"
+   "requirement": "SR-27"
   },
-  "T539": {
+  "UP-40_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M905",
+   "requirement": "UP-40",
    "title": "Der Platzhalter UN geht ungefragt an der Paar-Frage vorbei; gefragt wird nach der Erkennung mit der gefundenen Sprache."
   },
-  "T540": {
+  "SR-23_T5": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M906",
+   "requirement": "SR-23",
    "title": "Ein 429 mit dem Rumpfnamen daily_limit wird als Quota gelesen: das Konto wird einmal gefragt, die Suche meldet RateLimited mit Topf und Frist statt eines Netzfehlers."
   },
-  "T541": {
+  "SR-15_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M907",
+   "requirement": "SR-15",
    "title": "Ein SubDL-Kandidat traegt seine Sprache in ISO; der kurze API-Code wird an der Grenze uebersetzt, damit der Lauf ihn mit der gefragten Sprache zusammenbringt."
   },
-  "T542": {
+  "SR-15_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M908",
+   "requirement": "SR-15",
    "title": "Die Sprachbruecke einer Quelle wird kanonisiert; moviesubtitles reicht die seine mit, und Brasilianisch wird POR statt POB oder BRE."
   },
-  "T543": {
+  "SR-23_T6": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M909",
+   "requirement": "SR-23",
    "title": "Ein daily_limit bei leerem Suchtopf ist eine Quittung: der 429-Zweig entscheidet am gelesenen Stand, nicht am Etikett der Abfrage."
   },
-  "T544": {
+  "SR-23_T7": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M910",
+   "requirement": "SR-23",
    "title": "Ein gespeicherter Staffelpack zaehlt als gespeichert: die Schlusszeile nennt ihn, und der Bibliotheks-Refresh zaehlt ihn mit."
   },
-  "T545": {
+  "SR-28_T7": {
    "suite": "gui-structure",
    "checks": 4,
-   "requirement": "F-M911",
+   "requirement": "SR-28",
    "title": "Der Handlauf meldet den Grund der Antwort: Status und Text der Antwort, reason/error/HTTP-Status, kein Ersatzgrund unknown."
   },
-  "T546": {
+  "DL-19_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M912",
+   "requirement": "DL-19",
    "title": "Fit an der ersten gesprochenen Spur (Tonbeschreibungen uebersprungen), Kandidatenfilter, Huellkurve in eigener DB mit 3 Tagen und 128 MB."
   },
-  "T547": {
+  "DL-19_T2": {
    "suite": "endpoints",
    "checks": 13,
-   "requirement": "F-M913",
+   "requirement": "DL-19",
    "title": "Erst der eingebettete Untertitel als Referenz (ohne Geraeuschzeilen), dann der Ton; beide Wege im Protokoll.",
    "note": "Erst der eingebettete Untertitel als Referenz: Fit ueber Zeilenanfaenge (Anker), kein Rueckgriff auf eine laut/leise-Maske, begrenzte Stueckzahl mit Mindestgewinn, Ablehnung statt Tonbefragung, Referenzspur aus dem Extraktions-Cache (ExtractedTrackStore)."
   },
-  "T548": {
+  "DL-19_T3": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M915",
+   "requirement": "DL-19",
    "title": "Hüllkurve gepackt abgelegt, alte Form lesbar, Database Refresh räumt alle Ablagen auf.",
    "note": "Packing, Rückwärtslesbarkeit, Aufräumen ohne Schreiben, Aufräumen aller drei Ablagen im Refresh."
   },
-  "T549": {
+  "DL-19_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M916",
+   "requirement": "DL-19",
    "title": "Die Gewinn-Huerde gilt auch auf dem Tonweg; beide Wege sagen ihre Ablehnung gleich.",
    "note": "Huerde hinter der Grenzpruefung des Tonwegs, gemessen als ScoreAfter-ScoreBefore; derselbe Satz auf beiden Wegen."
   },
-  "T550": {
+  "UP-32_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M917",
+   "requirement": "UP-32",
    "title": "Der Grund der Statuszeile nennt die Ursache; den Termin nennt die Zeile einmal.",
    "note": "Kein \"rescheduled\"/\"retry in\" im Grund; die Seite haengt \"next attempt\" genau einmal an."
   },
-  "T551": {
+  "UP-32_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M918",
+   "requirement": "UP-32",
    "title": "Beide Toepfe einer Richtung stehen einzeln in der Zeile, der naechste Lauf bleibt der fruehere.",
    "note": "TryDirectionFires trennt Tag und Stunde; die Zeile haengt den zweiten Termin mit seiner Art an."
   },
-  "T552": {
+  "UP-33_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M919, F-M925",
+   "requirement": "UP-33",
    "title": "Der Balken misst gegen die Warteschlange dieses Laufs und wandert.",
    "note": "Nenner queue.Count, Meldung je Punkt, Aufgabe meldet an Jellyfin, Seite liest den Endpunkt."
   },
-  "T553": {
+  "UP-33_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M920",
+   "requirement": "UP-33",
    "title": "Die Statistik zaehlt den laufenden Lauf mit, nur solange er laeuft.",
    "note": "Stats addiert Live-Zaehler je Richtung; laufendX = Running ? 1 : 0 verhindert Doppelzaehlung."
   },
-  "T554": {
+  "UP-41_T": {
    "suite": "reporting",
    "checks": 10,
-   "requirement": "F-M921",
+   "requirement": "UP-41",
    "title": "Ein bekannter Kandidat bleibt 65 Tage gesperrt."
   },
-  "T555": {
+  "UP-33_T3": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M922",
+   "requirement": "UP-33",
    "title": "Der Pack-Vorlauf meldet gegen seine eigenen Paare."
   },
-  "T556": {
+  "UP-30_T": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M924",
+   "requirement": "UP-30",
    "title": "Der OpenSubtitles-Agent nennt Produkt und laufende Version.",
    "note": "DefaultUserAgent aus dem Assembly; der feste Wert SubScribe v0.1 ist weg."
   },
-  "T557": {
+  "RS-10_T": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M926",
+   "requirement": "RS-10",
    "title": "Die Such-Wache votet auch die Tagesfrist mit."
   },
-  "T558": {
+  "RS-06_T": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M927",
+   "requirement": "RS-06",
    "title": "Nicht-Antwort kostet einen von drei Streichen."
   },
-  "T559": {
+  "UP-51_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M928",
+   "requirement": "UP-51",
    "title": "Der Fit sortiert keine falschen Untertitel aus; die Statistik zaehlt Text und Ton."
   },
-  "T560": {
+  "UP-51_T2": {
    "suite": "reporting",
    "checks": 5,
-   "requirement": "F-M929",
+   "requirement": "UP-51",
    "title": "Die Meldung nennt die betroffene Folge und die Toleranz."
   },
-  "T561": {
+  "UP-51_T3": {
    "suite": "fit",
    "checks": 9,
-   "requirement": "F-M930",
+   "requirement": "UP-51",
    "title": "Der stehengebliebene Rest wird lokal gefunden, ohne falsche Fenster."
   },
-  "T562": {
+  "DL-09_T": {
    "suite": "fit",
    "checks": 11,
-   "requirement": "F-M931",
+   "requirement": "DL-09",
    "title": "Altkodierungen werden gelesen, nicht zu Ersatzzeichen."
   },
-  "T563": {
+  "DL-27_T": {
    "suite": "fit",
    "checks": 6,
-   "requirement": "F-M932",
+   "requirement": "DL-27",
    "title": "Die Großbuchstaben-Regel gilt nur in Dateien mit Kleinbuchstaben."
   },
-  "T564": {
+  "SR-29_T4": {
    "suite": "subf2m",
    "checks": 47,
-   "requirement": "F-M933",
+   "requirement": "SR-29",
    "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
   },
-  "T565": {
+  "SR-26_T2": {
    "suite": "formats",
    "checks": 17,
-   "requirement": "F-M935",
+   "requirement": "SR-26",
    "title": "Ein fremder Behälter wird zu SRT, bevor ein Gate ihn sieht."
   },
-  "T566": {
+  "SR-26_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M939",
+   "requirement": "SR-26",
    "title": "Die Statistik nennt die Gruende der verworfenen Kandidaten; eine Quelle schreibt in den einen Kanal."
   },
-  "T567": {
+  "RS-16_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M941",
+   "requirement": "RS-16",
    "title": "Vor dem Stricheverteilen wird das Kontingent der stummen Quelle gelesen."
   },
-  "T568": {
+  "RS-18_T": {
    "suite": "tvsubtitles",
    "checks": 6,
-   "requirement": "F-M942",
+   "requirement": "RS-18",
    "title": "Ein Staffel-Fehlschlag, der die Auskunft der Seite ist, wird gemerkt — im Lauf und, mit Frist, auch für den nächsten"
   },
-  "T569": {
+  "RS-17_T": {
    "suite": "tvsubtitles",
    "checks": 5,
-   "requirement": "F-M943",
+   "requirement": "RS-17",
    "title": "Die Übersicht einer Staffel sagt, welche Sprachen sie führt — fehlt die gewünschte, bleibt der Einzelweg ungefragt"
   },
-  "T570": {
+  "RS-18_T2": {
    "suite": "tvsubtitles",
    "checks": 1,
-   "requirement": "F-M942",
+   "requirement": "RS-18",
    "title": "Der Vermerk einer Staffel trägt eine Frist und steht auf der Platte — die zweite Folge fragt nicht"
   },
-  "T571": {
+  "RS-16_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M945",
+   "requirement": "RS-16",
    "title": "Der Lauf endet erst, wenn keine Quelle mehr lebt — „bereit\" fragt nach dem, was die Quelle braucht"
   },
-  "T572": {
+  "RS-16_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M946",
+   "requirement": "RS-16",
    "title": "Der Lauf endet erst bei 6 von 6 — abgeschaltete Quellen zählen als raus"
   },
-  "T573": {
+  "RS-16_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M947",
+   "requirement": "RS-16",
    "title": "Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus"
   },
-  "T574": {
+  "RS-19_T": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M951",
+   "requirement": "RS-19",
    "title": "Der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln"
   },
-  "T575": {
+  "RS-17_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M949",
+   "requirement": "RS-17",
    "title": "Toleranz und Quellen-Merker: die Frist gilt drei Stunden frueher, jede Quelle fuehrt ihren eigenen Zeitpunkt"
   },
-  "T576": {
+  "RS-19_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M952",
+   "requirement": "RS-19",
    "title": "Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss"
   },
-  "T577": {
+  "RS-03_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1198",
+   "requirement": "RS-03",
    "title": "Der Download-Lauf bezahlt keine Pause pro Eintrag"
   },
-  "T578": {
+  "RS-02_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M954",
+   "requirement": "RS-02",
    "title": "Der Transferslot wartet den Rest mit der eingestellten Rate"
   },
-  "T579": {
+  "RS-03_T2": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1198",
+   "requirement": "RS-03",
    "title": "Der API-Abstand wird vor jedem echten Aufruf je Host gehalten"
   },
-  "T580": {
+  "RS-03_T3": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1198",
+   "requirement": "RS-03",
    "title": "Der API-Takt gilt je echtem Aufruf je Host, nicht pro Eintrag"
   },
-  "T581": {
+  "LG-06_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M958",
+   "requirement": "LG-06",
    "title": "Download heisst Abruf"
   },
-  "T582": {
+  "RS-17_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M959",
+   "requirement": "RS-17",
    "title": "Es gibt keinen Lang-Stempel: der Takt ist der Takt, auch nach einer leeren Antwort"
   },
-  "T583": {
+  "RS-16_T5": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M960",
+   "requirement": "RS-16",
    "title": "Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf"
   },
   "T584": {
@@ -2112,1119 +2374,1166 @@
    "requirement": "NF-12",
    "title": "Die Pruefrunde eines Releases faehrt nur die betroffenen Suiten"
   },
-  "T585": {
+  "ST-23_T": {
    "suite": "reporting",
    "checks": 3,
-   "requirement": "F-M961",
+   "requirement": "ST-23",
    "title": "Der Mitgliedsname eines Packs reist als eigenes Feld mit"
   },
-  "T586": {
+  "TM-20_T2": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M963",
+   "requirement": "TM-20",
    "title": "Die eine Antwortablage fuer alle Schnittstellen"
   },
-  "T587": {
+  "ST-04_T": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M964",
+   "requirement": "ST-04",
    "title": "Aufraeumen je Download-Lauf"
   },
-  "T588": {
+  "TM-21_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M965",
+   "requirement": "TM-21",
    "title": "Beobachtung des Speichers"
   },
-  "T589": {
+  "SR-24_T13": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M966",
+   "requirement": "SR-24",
    "title": "Strich-Fenster 1200 x API-Takt (600 s)"
   },
-  "T590": {
+  "QA-05_T": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M967",
+   "requirement": "QA-05",
    "title": "Speicher-Retainer geschlossen"
   },
-  "T591": {
+  "QA-06_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M968/F-M969",
+   "requirement": "QA-06",
    "title": "Rumpf-Grenzen und Protokollzeile"
   },
-  "T592": {
+  "QA-06_T2": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M970",
+   "requirement": "QA-06",
    "title": "Gemeinsames Tor und lueckenlose Freigabe"
   },
-  "T593": {
+  "ST-08_T": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M971",
+   "requirement": "ST-08",
    "title": "Ein Verzeichnis-Blick je Item"
   },
-  "T594": {
+  "UP-40_T3": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M972",
+   "requirement": "UP-40",
    "title": "Pack-Urteil nennt den Grund seiner Ungueltigkeit"
   },
-  "T595": {
+  "UP-34_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M973",
+   "requirement": "UP-34",
    "title": "Ankunftslauf behaelt seine Kennungen"
   },
-  "T596": {
+  "UP-44_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M975",
+   "requirement": "UP-44",
    "title": "Pack-Marke ohne Kennung schliesst keine Staffel"
   },
-  "T597": {
+  "ST-24_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M974",
+   "requirement": "ST-24",
    "title": "Titelsperre steigt in Stufen 5/30/90 und schliesst dann endgueltig"
   },
-  "T598": {
+  "UP-44_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M976",
+   "requirement": "UP-44",
    "title": "Pack-Marke ohne Name-als-Kennung"
   },
-  "T599": {
+  "UP-42_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M977",
+   "requirement": "UP-42",
    "title": "Quittung je Folge statt ueber den Medien-Hash"
   },
-  "T600": {
+  "SR-34_T2": {
    "suite": "archivecache",
    "checks": 9,
-   "requirement": "F-M980"
+   "requirement": "SR-34"
   },
-  "T601": {
+  "SR-35_T2": {
    "suite": "archivecache",
    "checks": 7,
-   "requirement": "F-M981"
+   "requirement": "SR-35"
   },
-  "T602": {
+  "SR-34_T3": {
    "suite": "sources",
    "checks": 3,
-   "requirement": "F-M980"
+   "requirement": "SR-34"
   },
-  "T603": {
+  "LG-05_T": {
    "suite": "statefile",
    "checks": 4,
-   "requirement": "F-M982"
+   "requirement": "LG-05"
   },
-  "T604": {
+  "LG-03_T": {
    "suite": "statefile",
    "checks": 3,
-   "requirement": "F-M983"
+   "requirement": "LG-03"
   },
-  "T605": {
+  "LG-16_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M984"
+   "requirement": "LG-16"
   },
-  "T606": {
+  "LG-05_T2": {
    "suite": "statefile",
    "checks": 2,
-   "requirement": "F-M985"
+   "requirement": "LG-05"
   },
-  "T607": {
+  "LG-03_T2": {
    "suite": "statefile",
    "checks": 3,
-   "requirement": "F-M986"
+   "requirement": "LG-03"
   },
-  "T608": {
+  "LG-06_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M987"
+   "requirement": "LG-06"
   },
-  "T609": {
+  "LG-06_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M988"
+   "requirement": "LG-06"
   },
-  "T610": {
+  "SR-35_T3": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M989"
+   "requirement": "SR-35"
   },
-  "T611": {
+  "LG-09_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M990"
+   "requirement": "LG-09"
   },
-  "T612": {
+  "SR-35_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M991"
+   "requirement": "SR-35"
   },
-  "T613": {
+  "SR-34_T4": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M993"
+   "requirement": "SR-34"
   },
-  "T614": {
+  "LG-06_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1029",
+   "requirement": "LG-06",
    "title": "Der Koerper jedes Abrufs wird geoeffnet und gezaehlt"
   },
-  "T615": {
+  "LG-06_T5": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1030",
+   "requirement": "LG-06",
    "title": "Was abgegeben wird, entscheidet die Zahl"
   },
-  "T616": {
+  "LG-05_T3": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M1031",
+   "requirement": "LG-05",
    "title": "Eine Volumen-Zeile je Richtung"
   },
-  "T617": {
+  "LG-06_T6": {
    "suite": "subf2m",
    "checks": 2,
-   "requirement": "F-M1032",
+   "requirement": "LG-06",
    "title": "Eine entpackende Quelle nennt die Eintraege ihres Behaelters"
   },
-  "T618": {
+  "LG-06_T7": {
    "suite": "subf2m",
    "checks": 2,
-   "requirement": "F-M1033",
+   "requirement": "LG-06",
    "title": "Ein geholter Behaelter ohne passende Folge zaehlt"
   },
-  "T619": {
+  "LG-06_T8": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1034",
+   "requirement": "LG-06",
    "title": "Jede Zaehlzeile nennt den Absender"
   },
-  "T620": {
+  "LG-15_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1036",
+   "requirement": "LG-15",
    "title": "Ein Abbruch von innen ist kein Nutzer-Stopp"
   },
-  "T621": {
+  "LG-09_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1037",
+   "requirement": "LG-09",
    "title": "Der oshash-Aufraeumer nennt seinen Bestand"
   },
-  "T622": {
+  "SR-47_T": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M1041",
+   "requirement": "SR-47",
    "title": "Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot"
   },
-  "T623": {
+  "LG-15_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1042",
+   "requirement": "LG-15",
    "title": "Das Ende einer geschlossenen Zeile steht in der Datei"
   },
-  "T624": {
+  "QA-05_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1043",
+   "requirement": "QA-05",
    "title": "Tracker und Zeilenlisten fallen am Laufende; /Memory liest keine Tabelle"
   },
-  "T625": {
+  "LG-22_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1044",
+   "requirement": "LG-22",
    "title": "Der Speicherbericht ist ein Schalter, Default off"
   },
-  "T626": {
+  "LG-22_T2": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M1044",
+   "requirement": "LG-22",
    "title": "Der Speicherbericht steht im Expert-Reiter unter General"
   },
-  "T627": {
+  "SR-40_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1045",
+   "requirement": "SR-40",
    "title": "Kontingent-Zeilen nennen das Fenster der Quelle"
   },
-  "T628": {
+  "ST-47_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1046",
+   "requirement": "ST-47",
    "title": "Der Store deckelt Cache und Mapping und gibt den Cache am Laufende frei"
   },
-  "T629": {
+  "UP-44_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1047",
+   "requirement": "UP-44",
    "title": "Die Pack-Phase hält Kennungen statt Jellyfin-Objekte"
   },
-  "T630": {
+  "DL-14_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1048",
+   "requirement": "DL-14",
    "title": "Die Download-Warteschlange hält Plätze statt Jellyfin-Objekte"
   },
-  "T631": {
+  "QA-06_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1049",
+   "requirement": "QA-06",
    "title": "Die Bibliothek wird blockweise gelesen statt am Stück"
   },
-  "T632": {
+  "LG-22_T3": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1050",
+   "requirement": "LG-22",
    "title": "Der Speicherbericht nennt die Zeilen je Area"
   },
-  "T633": {
+  "ST-48_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1051",
+   "requirement": "ST-48",
    "title": "Große Areas werden als Auskunft gelesen, nicht als Objekte"
   },
-  "T634": {
+  "ST-49_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1052",
+   "requirement": "ST-49",
    "title": "Eine Marke zu lesen lädt keine Area"
   },
-  "T635": {
+  "ST-49_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1053",
+   "requirement": "ST-49",
    "title": "Die Spurensuche fragt die Datenbank"
   },
-  "T636": {
+  "ST-51_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1054",
+   "requirement": "ST-51",
    "title": "Die Sprachpflege lädt keine Tabelle"
   },
-  "T637": {
+  "ST-51_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1055",
+   "requirement": "ST-51",
    "title": "Eine Wanderung, die nichts ändert, ist keine"
   },
-  "T638": {
+  "ST-52_T": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1056",
+   "requirement": "ST-52",
    "title": "Die Hash-Wanderung lädt keine Spur-Tabelle"
   },
-  "T639": {
+  "ST-52_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1057",
+   "requirement": "ST-52",
    "title": "Die Beleg-Prüfung liest eine Auskunft"
   },
-  "T640": {
+  "ST-51_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1058",
+   "requirement": "ST-51",
    "title": "Schreiben und Wandern benutzen dieselbe Schreibweise"
   },
-  "T641": {
+  "ST-48_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1059",
+   "requirement": "ST-48",
    "title": "Die Datenbank-Auffrischung liest Auskünfte"
   },
-  "T642": {
+  "ST-48_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1060",
+   "requirement": "ST-48",
    "title": "Staffelfrage und Aufräumarbeit lesen Auskünfte"
   },
-  "T643": {
+  "ST-52_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1061",
+   "requirement": "ST-52",
    "title": "Die Kennungsbildung fragt die Datenbank"
   },
-  "T644": {
+  "ST-49_T3": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1062",
+   "requirement": "ST-49",
    "title": "Leser verfolgen nicht"
   },
-  "T645": {
+  "SR-47_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1063",
+   "requirement": "SR-47",
    "title": "Jede Ampel hat ihr eigenes Zeitlimit"
   },
-  "T646": {
+  "ST-47_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1064",
+   "requirement": "ST-47",
    "title": "Subjektsuche ohne Tabellenlast, Speicher zurueck"
   },
-  "T647": {
+  "ST-53_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1065",
+   "requirement": "ST-53",
    "title": "Der Seeder fragt, ohne zu behalten"
   },
-  "T648": {
+  "ST-53_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1066",
+   "requirement": "ST-53",
    "title": "Die Sprachfrage der Staffel ist eine Auskunft"
   },
-  "T649": {
+  "ST-53_T3": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1067",
+   "requirement": "ST-53",
    "title": "Die Inhaltsfrage liest eine Auskunft"
   },
-  "T650": {
+  "ST-49_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1068",
+   "requirement": "ST-49",
    "title": "Eine Ja/Nein-Frage laedt keine Area"
   },
-  "T651": {
+  "ST-52_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1069",
+   "requirement": "ST-52",
    "title": "Die Kennungs-Wanderung sucht in der Datenbank"
   },
-  "T652": {
+  "ST-47_T3": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1070",
+   "requirement": "ST-47",
    "title": "Der Seeder gibt seinen Speicher zurueck"
   },
-  "T653": {
+  "ST-47_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1071",
+   "requirement": "ST-47",
    "title": "Schreiben und vergessen"
   },
-  "T654": {
+  "ST-47_T5": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1072",
+   "requirement": "ST-47",
    "title": "Eine auslaufende Generation laesst ihren Kontext los"
   },
-  "T655": {
+  "ST-47_T6": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1073",
+   "requirement": "ST-47",
    "title": "Der Index eines Scans lebt einen Lauf"
   },
-  "T656": {
+  "UP-04_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1074",
+   "requirement": "UP-04",
    "title": "Der Upload loest nur die Warteschlange auf"
   },
-  "T657": {
+  "RT-10_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1075",
+   "requirement": "RT-10",
    "title": "Ein Registry-Zugriff je Scan"
   },
-  "T658": {
+  "DL-05_T": {
    "suite": "aifilter",
    "checks": 7,
-   "requirement": "F-M1076",
+   "requirement": "DL-05",
    "title": "Die Liste der automatischen Konten"
   },
-  "T659": {
+  "UP-45_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1077",
+   "requirement": "UP-45",
    "title": "Vier Marken je Upload-Gegenstand"
   },
-  "T660": {
+  "UP-45_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1078",
+   "requirement": "UP-45",
    "title": "Heap vor und nach dem Senden"
   },
-  "T661": {
+  "UP-45_T3": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1079",
+   "requirement": "UP-45",
    "title": "Zugeteilte Bytes je Abschnitt"
   },
-  "T662": {
+  "UP-45_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1080",
+   "requirement": "UP-45",
    "title": "Zuordnung je Abschnitt einer Spur"
   },
-  "T663": {
+  "UP-45_T5": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1081",
+   "requirement": "UP-45",
    "title": "Zuordnung der Vorbereitung je Paar"
   },
-  "T664": {
+  "UP-45_T6": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1082",
+   "requirement": "UP-45",
    "title": "Zuordnung zwischen zwei Spuren"
   },
-  "T665": {
+  "UP-45_T7": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1083",
+   "requirement": "UP-45",
    "title": "Zuordnung im Mitgliedspfad"
   },
-  "T666": {
+  "UP-45_T8": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1084",
+   "requirement": "UP-45",
    "title": "Kostenschritte der Pruefung"
   },
-  "T667": {
+  "UP-46_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1085",
+   "requirement": "UP-46",
    "title": "Ein Spracherkenner je Prozess"
   },
-  "T668": {
+  "UP-46_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1086",
+   "requirement": "UP-46",
    "title": "Spracherkenner am Laufende freigeben"
   },
-  "T669": {
+  "UP-46_T3": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M1087",
+   "requirement": "UP-46",
    "title": "Teure Hilfsmittel einmal bauen; Scan nennt Zuordnung"
   },
-  "T670": {
+  "UP-45_T9": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1089",
+   "requirement": "UP-45",
    "title": "Download nennt Such- und Abrufkosten"
   },
-  "T671": {
+  "UP-47_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1090",
+   "requirement": "UP-47",
    "title": "Staffel-Index einmal lesen"
   },
-  "T675": {
+  "UP-47_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1094",
+   "requirement": "UP-47",
    "title": "ZIP-Bytes einmal halten"
   },
-  "T676": {
+  "UP-41_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1095",
+   "requirement": "UP-41",
    "title": "One candidate per content inside an item"
   },
-  "T677": {
+  "UP-42_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1096",
+   "requirement": "UP-42",
    "title": "A submission row is a submission, not a published entry"
   },
-  "T678": {
+  "UP-52_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1097",
+   "requirement": "UP-52",
    "title": "No runtime cap on postprocessing"
   },
-  "T679": {
+  "LG-20_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1098",
+   "requirement": "LG-20",
    "title": "Each lamp asks for itself"
   },
-  "T680": {
+  "LG-20_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1099",
+   "requirement": "LG-20",
    "title": "The lamps arrive as one stream"
   },
-  "T681": {
+  "LG-05_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1100",
+   "requirement": "LG-05",
    "title": "Single files and packs named apart"
   },
-  "T682": {
+  "UP-43_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1101",
+   "requirement": "UP-43",
    "title": "Upload-Beleg ohne Trackposition"
   },
-  "T683": {
+  "LG-20_T3": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M1102",
+   "requirement": "LG-20",
    "title": "Ampel liest beide Schreibweisen"
   },
-  "T684": {
+  "UP-44_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1104",
+   "requirement": "UP-44",
    "title": "Neue Spurzeile traegt ihre Kennung"
   },
-  "T685": {
+  "LG-20_T4": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M1105",
+   "requirement": "LG-20",
    "title": "Statuszeile malt aus eigenem Abruf"
   },
-  "T686": {
+  "UP-52_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1106",
+   "requirement": "UP-52",
    "title": "Nachlauf loescht ohne Gegenprobe"
   },
-  "T687": {
+  "UP-44_T5": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1107",
+   "requirement": "UP-44",
    "title": "Kennung einer Spurzeile bleibt unveraendert"
   },
-  "T688": {
+  "UP-42_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1108",
+   "requirement": "UP-42",
    "title": "Quittung als Paar schreiben und lesen"
   },
-  "T689": {
+  "UP-44_T6": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1109",
+   "requirement": "UP-44",
    "title": "Quittung am reinen Schlüssel"
   },
-  "T690": {
+  "UP-44_T7": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1110",
+   "requirement": "UP-44",
    "title": "Ersetzte Spurzeile nur einmal verfolgt"
   },
-  "T691": {
+  "UP-42_T4": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1111",
+   "requirement": "UP-42",
    "title": "Quittung je Folge und Sprache"
   },
-  "T692": {
+  "TM-17_T": {
    "suite": "moviesubtitles",
    "checks": 2,
-   "requirement": "F-M606",
+   "requirement": "TM-17",
    "title": "Die Vorpruefung fragt die falsche Adresse"
   },
-  "T693": {
+  "TM-17_T2": {
    "suite": "moviesubtitles",
    "checks": 2,
-   "requirement": "F-M1112",
+   "requirement": "TM-17",
    "title": "Die Vorpruefung fragt das Formular (tvid)"
   },
   "T694": {
    "suite": "archivecache",
    "checks": 5,
-   "requirement": "F-M1113",
    "title": "Untere und obere Grenze fuer den Datei-Cache"
   },
-  "T695": {
+  "SR-32_T2": {
    "suite": "sources",
    "checks": 6,
-   "requirement": "F-M1114",
+   "requirement": "SR-32",
    "title": "Der Meldeweg von moviesubtitles (report_bad.php)"
   },
-  "T696": {
+  "SR-46_T": {
    "suite": "moviesubtitles",
    "checks": 1,
-   "requirement": "F-M1115",
+   "requirement": "SR-46",
    "title": "Ein Namensvetter mit anderem Jahr ist kein Doppelgaenger"
   },
-  "T697": {
+  "SR-33_T2": {
    "suite": "reporting",
    "checks": 1,
-   "requirement": "F-M1116",
+   "requirement": "SR-33",
    "title": "Keine Kontozeile in Meldungen ohne Konto"
   },
-  "T698": {
+  "SR-32_T3": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M1117",
+   "requirement": "SR-32",
    "title": "mst traegt den Report-Schalter wie die anderen meldenden Quellen"
   },
-  "T699": {
+  "SR-32_T4": {
    "suite": "sources",
    "checks": 5,
-   "requirement": "F-M1118",
+   "requirement": "SR-32",
    "title": "wyzie.io steht als Quelle im Vertrag"
   },
-  "T700": {
+  "SR-32_T5": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M1118",
+   "requirement": "SR-32",
    "title": "wyzie.io liegt in der gemeinsamen Ablage"
   },
-  "T701": {
+  "SR-36_T": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M1119",
+   "requirement": "SR-36",
    "title": "dieselbe Frage laeuft einmal — der zweite Aufrufer wartet"
   },
-  "T702": {
+  "SR-29_T5": {
    "suite": "sources",
    "checks": 13,
-   "requirement": "F-M1120",
+   "requirement": "SR-29",
    "title": "yts-subs.com als achte Quelle — Filme, IMDb-Kennung, kein Behaelter"
   },
-  "T703": {
+  "SR-44_T7": {
    "suite": "sources",
    "checks": 2,
-   "requirement": "F-M1121",
+   "requirement": "SR-44",
    "title": "free libraries und pro libraries als zwei Reihen auf der Karte"
   },
-  "T704": {
+  "SR-42_T4": {
    "suite": "gui-structure",
    "checks": 3,
-   "requirement": "F-M1122",
+   "requirement": "SR-42",
    "title": "Kontingent-Balken je Quelle geholt und Stueck fuer Stueck gezeichnet"
   },
-  "T705": {
+  "SR-44_T8": {
    "suite": "gui-structure",
    "checks": 2,
-   "requirement": "F-M1123",
+   "requirement": "SR-44",
    "title": "Bibliotheksstreifen in zwei Zeilen, Quelle-Karte englisch"
   },
-  "T706": {
+  "SR-29_T6": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1125",
+   "requirement": "SR-29",
    "title": "SubDL holt ueber seine Engine wie jede andere Quelle"
   },
-  "T707": {
+  "SR-29_T7": {
    "suite": "sources",
    "checks": 16,
-   "requirement": "F-M1126",
+   "requirement": "SR-29",
    "title": "addic7ed.com als neunte Quelle — Namenssuche, numerische Sprachen, Sprachpruefung je Zeile"
   },
-  "T708": {
+  "SR-30_T5": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M1127",
+   "requirement": "SR-30",
    "title": "Vorgabe der Frage-Reihenfolge: subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie"
   },
-  "T709": {
+  "SR-29_T8": {
    "suite": "sources",
    "checks": 1,
-   "requirement": "F-M1128",
+   "requirement": "SR-29",
    "title": "Ampel der neunten Quelle addic7ed.com im Statusblock"
   },
-  "T710": {
+  "SR-24_T14": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1130",
-   "title": "Dritter Strich setzt ein Stundenfeuer, fuer jede Quelle gleich (F-M1130, aufgehoben durch F-M1197)"
+   "requirement": "SR-24",
+   "title": "Dritter Strich setzt ein Stundenfeuer, fuer jede Quelle gleich (SR-24)"
   },
-  "T711": {
+  "UP-48_T": {
    "suite": "endpoints",
    "checks": 12,
-   "requirement": "F-M1131",
+   "requirement": "UP-48",
    "title": "Cache-Index zurueckgenommen: Bestand kommt aus dem Verzeichnis"
   },
-  "T712": {
+  "SR-31_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1133",
+   "requirement": "SR-31",
    "title": "wyzie prueft den Schluessel vor dem Aufruf"
   },
-  "T713": {
+  "UP-33_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1135",
+   "requirement": "UP-33",
    "title": "die Ampel zeigt waehrend des Laufs den Lauf"
   },
-  "T714": {
+  "SR-40_T5": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1165",
+   "requirement": "SR-40",
    "title": "Reset-Zeile traegt Datum und Uhrzeit wie der Rest der Seite"
   },
-  "T715": {
+  "SR-38_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1137",
+   "requirement": "SR-38",
    "title": "genau eine Probe je Reset-Fenster"
   },
-  "T716": {
+  "LG-19_T": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1138",
+   "requirement": "LG-19",
    "title": "Bibliotheksname in beiden Schreibweisen"
   },
-  "T717": {
+  "SR-39_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1139",
+   "requirement": "SR-39",
    "title": "wyzie fragt eine Sprachliste je Aufruf"
   },
-  "T718": {
+  "SR-40_T6": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1140",
+   "requirement": "SR-40",
    "title": "Reset-Datum im Seitenformat"
   },
-  "T719": {
+  "SR-39_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1141",
+   "requirement": "SR-39",
    "title": "wyzie fragt beide HI-Seiten in einer Anfrage"
   },
-  "T720": {
+  "SR-37_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M1142",
+   "requirement": "SR-37",
    "title": "Seriennummer je Serie gemerkt statt je Datei"
   },
-  "T721": {
+  "SR-39_T3": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1143",
+   "requirement": "SR-39",
    "title": "Staffelfrage bei wyzie und kein Pro-Kennzeichen"
   },
-  "T722": {
+  "SR-37_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1145",
+   "requirement": "SR-37",
    "title": "addic7ed-Staffelseite im Regal"
   },
-  "T723": {
+  "SR-38_T2": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1146",
+   "requirement": "SR-38",
    "title": "Ein Fehlschlag wird nicht sofort neu gefragt"
   },
-  "T724": {
+  "SR-46_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1147",
+   "requirement": "SR-46",
    "title": "Die Upload-Pruefung liest den gemerkten Film"
   },
-  "T725": {
+  "SR-37_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1148",
+   "requirement": "SR-37",
    "title": "Die Serienliste von tvst liegt eine Stunde im Regal"
   },
-  "T726": {
+  "SR-37_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1149",
+   "requirement": "SR-37",
    "title": "Die Filmlisten von mst liegen eine Stunde im Regal"
   },
-  "T727": {
+  "SR-37_T5": {
    "suite": "endpoints",
    "checks": 2,
-   "requirement": "F-M1150",
+   "requirement": "SR-37",
    "title": "Die Buchstabenliste geht der Suche voran"
   },
-  "T728": {
+  "SR-37_T6": {
    "suite": "tvsubtitles",
    "checks": 4,
-   "requirement": "F-M1151",
+   "requirement": "SR-37",
    "title": "Die Jahresliste der Serien wird gelesen"
   },
-  "T729": {
+  "SR-36_T2": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1152",
+   "requirement": "SR-36",
    "title": "Gleicher Inhalt wird nicht ein zweites Mal geschrieben"
   },
-  "T730": {
+  "SR-36_T3": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1153",
+   "requirement": "SR-36",
    "title": "Kein reserviertes Original, das die Korrektur nur wiederholt"
   },
-  "T731": {
+  "SR-34_T5": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1157",
+   "requirement": "SR-34",
    "title": "Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt"
   },
-  "T732": {
+  "SR-39_T4": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1158",
+   "requirement": "SR-39",
    "title": "Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel"
   },
-  "T733": {
+  "SR-31_T2": {
    "suite": "sources",
    "checks": 4,
-   "requirement": "F-M1159",
+   "requirement": "SR-31",
    "title": "Kein anonymer Zugriff auf opensubtitles.com"
   },
-  "T735": {
+  "SR-38_T3": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1161",
+   "requirement": "SR-38",
    "title": "wyzie-Reset-Ping zum Fensterbeginn plus 5 bis 20 Minuten"
   },
-  "T736": {
+  "SR-34_T6": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1162",
+   "requirement": "SR-34",
    "title": "Ein Tor fuer jede HTML-Seite"
   },
-  "T737": {
+  "SR-37_T7": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1163",
+   "requirement": "SR-37",
    "title": "Ist-Stand je Bereich in jedem Lauf"
   },
-  "T738": {
+  "SR-40_T7": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1164",
+   "requirement": "SR-40",
    "title": "Der Balken zeigt die Wahrheit seines eigenen Topfes"
   },
-  "T739": {
+  "SR-45_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1167",
+   "requirement": "SR-45",
    "title": "Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt"
   },
-  "T740": {
+  "ST-35_T": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1170",
+   "requirement": "ST-35",
    "title": "A silent source ends only its own part of the run"
   },
-  "T741": {
+  "ST-50_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1171",
+   "requirement": "ST-50",
    "title": "A composed key is searched as two columns"
   },
-  "T742": {
+  "LG-07_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1172",
+   "requirement": "LG-07",
    "title": "Der Scan zaehlt nach, was der Speicher getan hat"
   },
-  "T743": {
+  "ST-50_T2": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1173",
+   "requirement": "ST-50",
    "title": "Die Marken eines Titels kommen aus einer Abfrage"
   },
-  "T744": {
+  "UP-49_T": {
    "suite": "endpoints",
    "checks": 6,
-   "requirement": "F-M1175",
+   "requirement": "UP-49",
    "title": "Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin"
   },
-  "T745": {
+  "RS-06_T2": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M1208",
+   "requirement": "RS-06",
    "title": "Drei Aussetzer im API-Takt-Fenster legen eine Quelle still; Strike-Fenster 1000x API-Takt"
   },
-  "T746": {
+  "SR-46_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1178",
+   "requirement": "SR-46",
    "title": "Jede Folge eines Paares misst ihren eigenen Verbrauch"
   },
-  "T747": {
+  "SR-45_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1179",
+   "requirement": "SR-45",
    "title": "Alte Pack-Urteile werden einmal neu geprueft"
   },
-  "T748": {
+  "SR-45_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1180",
+   "requirement": "SR-45",
    "title": "Staffel-Urteile tragen eine eigene Fassung"
   },
-  "T749": {
+  "SR-45_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1182",
+   "requirement": "SR-45",
    "title": "Pack und Sprache entscheiden, nicht eine Spur"
   },
-  "T750": {
+  "UP-49_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1183",
+   "requirement": "UP-49",
    "title": "Ein Marken-Index je Scan statt je Datei"
   },
-  "T751": {
+  "UP-49_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1184",
+   "requirement": "UP-49",
    "title": "Absagen einmal je Scan statt Praefix-Suche je Spur"
   },
-  "T752": {
+  "UP-50_T": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1185",
+   "requirement": "UP-50",
    "title": "Die Zeile nennt die gefragten Sprachen"
   },
-  "T753": {
+  "UP-50_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1186",
+   "requirement": "UP-50",
    "title": "wyzie-Aufruf mit maskiertem Schluessel im Log"
   },
-  "T754": {
+  "UP-50_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1187",
+   "requirement": "UP-50",
    "title": "wyzie-Adresse als reine Funktion (Trockenlauf)"
   },
-  "T755": {
+  "UP-50_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1188",
+   "requirement": "UP-50",
    "title": "Eine Anfrage je Seite und Quelle"
   },
-  "T756": {
+  "UP-50_T5": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1189",
+   "requirement": "UP-50",
    "title": "subsource fragt die Sprachliste in einer Anfrage"
   },
-  "T757": {
+  "UP-49_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1191",
+   "requirement": "UP-49",
    "title": "Kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit"
   },
-  "T758": {
+  "TM-19_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1192",
+   "requirement": "TM-19",
    "title": "Ohne Kennung 1, 7, 30 Tage warten, dann nie hochgeladen"
   },
-  "T759": {
+  "UP-16_T": {
    "suite": "endpoints",
    "checks": 3,
-   "requirement": "F-M1193",
+   "requirement": "UP-16",
    "title": "Upload-Name im Release-Stil mit Kennung und Sprache"
   },
-  "T760": {
+  "UP-16_T2": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1194",
+   "requirement": "UP-16",
    "title": "Serienname beginnt mit dem Serientitel"
   },
-  "T761": {
+  "UP-16_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1195",
+   "requirement": "UP-16",
    "title": "Release-Gruppe schliesst den Seriennamen ab"
   },
-  "T765": {
+  "UP-17_T": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1204",
+   "requirement": "UP-17",
    "title": "Pack-ZIP kurz, Pack-Mitglied und Laengenschutz"
   },
-  "T762": {
+  "LG-20_T5": {
    "suite": "gui-structure",
    "checks": 1,
-   "requirement": "F-M1196",
+   "requirement": "LG-20",
    "title": "addic7ed und wyzie im Einzelabruf der Statusseite"
   },
-  "T763": {
+  "RS-05_T": {
    "suite": "endpoints",
    "checks": 16,
-   "requirement": "F-M1201 / F-M1210",
+   "requirement": "RS-05",
    "title": "429 wird dreimal im API-Takt wiederholt (5x/25x/125x), erst dann ein Strich; daily_limit überspringt die Leiter"
   },
-  "T764": {
+  "SR-45_T5": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1202",
+   "requirement": "SR-45",
    "title": "Regel-Zuschlag am Pack-Urteil ist wieder weg"
   },
-  "T766": {
+  "UP-17_T2": {
    "suite": "seasonpack",
    "checks": 11,
-   "requirement": "F-M1204",
+   "requirement": "UP-17",
    "title": "Pack-ZIP kurz, Pack-Mitglied traegt Release-Form, IMDb-ID, Haus-Sprache, SDH und Laengenschutz"
   },
-  "T767": {
+  "UP-17_T3": {
    "suite": "tvsubtitles",
    "checks": 3,
-   "requirement": "F-M1205",
+   "requirement": "UP-17",
    "title": "Upload-Kommentar nennt den vollen Release als letztes Stueck"
   },
-  "T768": {
+  "RS-06_T3": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1212",
+   "requirement": "RS-06",
    "title": "Geworfener Netzfehler zaehlt wie zurueckgegebener Transient-Fault"
   },
-  "T769": {
+  "RS-11_T2": {
    "suite": "endpoints",
    "checks": 10,
-   "requirement": "F-M1213",
+   "requirement": "RS-11",
    "title": "Deckel je Richtung und Topf fuer Wiederanlauf-Feuer, Zaehler in der Worker-Zeile"
   },
-  "T770": {
+  "RS-11_T3": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1213",
+   "requirement": "RS-11",
    "title": "Ankunftslauf resettet die Recovery-Fire-Zaehler nicht"
   },
-  "T771": {
+  "RS-11_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1213",
+   "requirement": "RS-11",
    "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
   },
-  "T772": {
+  "SR-46_T4": {
    "suite": "endpoints",
    "checks": 1,
-   "requirement": "F-M1214",
+   "requirement": "SR-46",
    "title": "Serien tragen ihr Jahr in den SubDL-Suchweg"
   },
-  "T773": {
+  "SR-46_T5": {
    "suite": "endpoints",
    "checks": 5,
-   "requirement": "F-M1214",
+   "requirement": "SR-46",
    "title": "Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht"
   },
-  "T774": {
+  "RS-11_T5": {
    "suite": "endpoints",
    "checks": 16,
-   "requirement": "F-M1216",
+   "requirement": "RS-11",
    "title": "Worker-Zeile zaehlt nur anstehende Recovery-Fires und Ankunftsfeuer; alles auf Debug geloggt"
   },
-  "T775": {
+  "RS-08_T": {
    "suite": "offstate",
    "checks": 3,
-   "requirement": "F-M1217",
+   "requirement": "RS-08",
    "title": "Defer only when a recovery fire is pending; otherwise the quota stop ends ok"
   },
-  "T734": {
+  "RS-11_T": {
    "suite": "endpoints",
    "checks": 8,
-   "requirement": "F-M1213",
+   "requirement": "RS-11",
    "title": "Recovery-Fire-Schalter entfallen; Deckel 0 bedeutet kein Feuer des Topfes"
+  },
+  "UP-36_T": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-36",
+   "title": "Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; Pipeline-Loop wiederverwendet kopfAlleSubs"
+  },
+  "UP-40_T4": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-40",
+   "title": "Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle; andere Quelle bleibt offen"
+  },
+  "UP-42_T5": {
+   "suite": "endpoints",
+   "checks": 10,
+   "requirement": "UP-42",
+   "title": "Quittung mit irgendeinem Nicht-Ablehnungs-Wert ist gefuellt; zweite Spur derselben Sprache findet dieselbe Quittung"
+  },
+  "UP-42_T6": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "UP-42",
+   "title": "Quittung wird wie bei den anderen Quellen geschrieben — Zeitpunkt und/oder Kennung"
+  },
+  "UP-42_T7": {
+   "suite": "endpoints",
+   "checks": 9,
+   "requirement": "UP-42",
+   "title": "Quittungsbildung je Upload-Quelle nachweisbar; Quellen ohne Kennung bekommen own: + Zeitstempel; Lesefall relaxed je Quelle"
+  },
+  "UP-42_T8": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-42",
+   "title": "Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar"
+  },
+  "UP-41_T3": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "UP-41",
+   "title": "Lauf-Gedaechtnis je Item: gleicher Text innerhalb eines Mediums wird nur einmal hochgeladen"
+  },
+  "UP-43_T2": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "UP-43",
+   "title": "SelfEcho wird zur geschlossenen Spur: Quittung der haltenden Quelle kopieren; ClearVerdictsWithoutEvidence laesst sie stehen, DuplicateContent ohne Herkunft faellt"
   }
  }
 }

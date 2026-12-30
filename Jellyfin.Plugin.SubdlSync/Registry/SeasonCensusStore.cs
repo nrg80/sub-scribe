@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M1175: the season census — one row per (series, season, episode) that states which subtitle
+/// UP-49: the season census — one row per (series, season, episode) that states which subtitle
 /// languages the FILE carries, together with the size and write time it was read for.
 /// <para>
 /// Why it exists: the pack plan used to ask Jellyfin for each episode's stream list on every run,
@@ -26,7 +26,7 @@ public static class SeasonCensusStore
     public const string KeyPrefix = "census|";
 
     /// <summary>
-    /// F-M1175: version of the reading rules, stored inside the row. A row written by an older rule is
+    /// UP-49: version of the reading rules, stored inside the row. A row written by an older rule is
     /// no finding any more — it is read again instead of being trusted (measured 25.12.2026: the first
     /// version tested the whole stream title against the SDH marker instead of its single words, so
     /// every track of „12 12 12" stood as plain although its title ends in „(SDH)").
@@ -79,7 +79,7 @@ public static class SeasonCensusStore
             return ergebnis;
         }
 
-        // F-M1175: a row of an older reading rule is no finding — it is read again.
+        // UP-49: a row of an older reading rule is no finding — it is read again.
         if (!stored.StartsWith(FormatMark + "|", StringComparison.Ordinal))
         {
             return ergebnis;
@@ -234,7 +234,7 @@ public static class SeasonCensusStore
 }
 
 /// <summary>
-/// F-M1175: one line of the season census — which subtitle languages one file carries, and the file
+/// UP-49: one line of the season census — which subtitle languages one file carries, and the file
 /// state those languages were read for.
 /// </summary>
 public class SeasonCensusEntity

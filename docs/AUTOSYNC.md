@@ -1,8 +1,8 @@
 # Auto-Sync — the file's own subtitle first, the audio only when there is none
 
-A downloaded subtitle is aligned to the file it belongs to (F-M296). The first reference is the
-file's **own embedded subtitle** (F-M913); the audio is read only when the file carries no usable
-text track (F-M912). Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
+A downloaded subtitle is aligned to the file it belongs to (DL-18). The first reference is the
+file's **own embedded subtitle** (DL-19); the audio is read only when the file carries no usable
+text track (DL-19). Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
 picks the way, both return the same shift per section, and the same code writes the cues. The words
 are those of `TERMS.md`, and §4.3 of `SPECIFICATION.md` states the rules normatively.
 
@@ -10,7 +10,7 @@ are those of `TERMS.md`, and §4.3 of `SPECIFICATION.md` states the rules normat
 
 The reference is the first embedded subtitle track (`0:s:0`), read as text. Its music and sound
 lines carry weight 0 and do not vote on where an offset goes. Which line counts as a sound line
-depends on the file's writing system (F-M932): `♪`/`♫` and pure bracket groups always do, while
+depends on the file's writing system (DL-27): `♪`/`♫` and pure bracket groups always do, while
 "only capitals is a sound word" applies only in files that use lowercase at all. A candidate is
 measured against that text, line start against line start.
 
@@ -25,7 +25,7 @@ message says so in one sentence: `no audio fit while a text reference exists`.
 ## 2. The text fit
 
 Both sides are read with the file's own character set — byte order mark first, then strict UTF-8,
-then the code page of the language (F-M931). A cp1251 or cp932 file therefore keeps its dialogue:
+then the code page of the language (DL-09). A cp1251 or cp932 file therefore keeps its dialogue:
 read as UTF-8, every line would be a replacement character and the sound rule would throw all of it
 away. On a Russian file of 1,547 lines the count of usable speech lines fell from 1,539 to 31 that
 way.
@@ -44,8 +44,8 @@ next to the truth, which is why there is none.
 | `SplitGain = 0.03` | a section is only cut where it gains at least this much |
 | `MaxSegments = 8` | at most eight sections, so a file with several ad breaks still fits |
 | `MinCuesPerSegment = 20` | a section must carry this many cues |
-| `TextFitZ = 2.0` | below this the text reference proves nothing and the file is refused; back from 3.0 on 07.12.2026, because ad breaks produce offsets and sections too (F-M928) |
-| `GainGateFromSec = 1.0`, `MinGainForLongShift = 0.15` | a shift above one second must raise the score by at least this; lowered from 0.30 on 07.12.2026 (F-M928) |
+| `TextFitZ = 2.0` | below this the text reference proves nothing and the file is refused; back from 3.0 on 07.12.2026, because ad breaks produce offsets and sections too (UP-51) |
+| `GainGateFromSec = 1.0`, `MinGainForLongShift = 0.15` | a shift above one second must raise the score by at least this; lowered from 0.30 on 07.12.2026 (UP-51) |
 
 The shift is a staircase: the file is split recursively, and every section is measured again. A
 constant offset is the same fit with one section, so the two cases cannot disagree. Measured on the
@@ -56,7 +56,7 @@ A shift above one second carries a second question: does the fit really earn it?
 is refused with `the shift of 19.90s is not backed by the fit (gain 0.11 < 0.15)`.
 
 The hurdle stood at 0.30 until 07.12.2026 and turned out to be a wrong-subtitle filter in disguise
-(F-M928). Measured in the run 10:50–11:58 that day: 29 files were refused at it, their shifts lay
+(UP-51). Measured in the run 10:50–11:58 that day: 29 files were refused at it, their shifts lay
 between 4.1 and 16.7 s and their gains between 0.01 and 0.30, median 0.20. An ad break explains an
 offset of five to thirteen seconds and still leaves the score below 0.30, so the hurdle refused
 files the fit itself had no doubt about.
@@ -64,7 +64,7 @@ files the fit itself had no doubt about.
 ## 3. The audio fit
 
 Only when the file has no text track. The audio is decoded to a mono signal at `SampleRate = 16 000`
-Hz, band-passed 300–3400 Hz and cut into frames of `FrameSec = 0.020` s (F-M307). The level of a
+Hz, band-passed 300–3400 Hz and cut into frames of `FrameSec = 0.020` s (DL-18). The level of a
 frame is `20·log10(sqrt(mean(v²)))`; the levels are clipped at the 10th and 90th percentiles, so one
 loud effect cannot set the scale. The offset is a piecewise-constant function fitted by exact
 dynamic programming over `BlockCues = 40` cues, with `StateSec = 0.25` and `SlackSec = 0.30`, and a
@@ -77,13 +77,13 @@ The audio way keeps its own proof: a correction is written only when the moved c
 belong to writing, not to measuring.
 
 The envelope is a consumable, so it is cached: one value per 20 ms frame, packed with GZip and kept
-in `audio-fit.sqlite` under a key of path, size, modification time and track (F-M912, F-M915).
+in `audio-fit.sqlite` under a key of path, size, modification time and track (DL-19, DL-19).
 Validity is three days and the ceiling is 128 MB, measured on the packed size. The cache is
 fail-open — any read or write error is a miss — and it never touches the state database.
 
 ## 4. Where the reference track comes from
 
-Both references come out of the house caches, so a candidate does not pay for them twice (F-M913).
+Both references come out of the house caches, so a candidate does not pay for them twice (DL-19).
 The subtitle track is read through `ExtractedTrackStore`; on a miss, **all** subtitle tracks are
 read in one ffmpeg pass and every one is stored. A single extraction used to cost 14.9 to 30.2 s. In
 a measured run of eleven titles the fit fell from 268.9 s to 120.5 s, and the whole run from 424.9 s
@@ -92,30 +92,30 @@ to 286.4 s.
 ## 5. Gap, order and slots
 
 The correction may not push cues through each other and may not close a gap a player would render as
-stacked text. The guard runs against the previous cue's end (F-M296) with `MinGapSec = 0.04` s; a gap
+stacked text. The guard runs against the previous cue's end (DL-18) with `MinGapSec = 0.04` s; a gap
 already below the floor carries the previous shift forward unchanged, because demanding the floor
 everywhere would flatten the staircase into one constant shift. Times move, text stays byte for
 byte, and cue count and order stay as they were.
 
-Slots 51–99 are reserved for kept originals, and corrected files stop at 49 (F-M315). The slot
-encodes the kind (F-M317): `01` upward for an aligned file, `51` upward for an unprocessed one. A
+Slots 51–99 are reserved for kept originals, and corrected files stop at 49 (DL-20). The slot
+encodes the kind (DL-20): `01` upward for an aligned file, `51` upward for an unprocessed one. A
 refused file with `no proven gain` is neither, so it keeps `01` and a byte-identical copy at `51`
-(F-M321). Originals in the reserved block are locked against upload (F-M452).
+(DL-21). Originals in the reserved block are locked against upload (DL-21).
 
 ## 6. The worker and its six statuses
 
 The auto-sync is a worker of its own: it is handed the subtitle and hands back a status and its
-output, while the download run keeps writing the files and counting (F-M323). Six per-file statuses
-replace the per-run vocabulary of F-M268. `ok` means moved. `already-good` means measured and
-declined, so the file as downloaded is the best version of that language (F-M321). `disabled` means
+output, while the download run keeps writing the files and counting (DL-22). Six per-file statuses
+replace the per-run vocabulary of LG-17. `ok` means moved. `already-good` means measured and
+declined, so the file as downloaded is the best version of that language (DL-21). `disabled` means
 the switch is off, and `failed` means the worker was unable to measure. `refused-file` is a verdict
 on this file, so another candidate may align. `refused-audio` is a verdict on the audio or the
 tooling, so every candidate would be refused identically. The worker makes that split itself through
 `RefusalMeansAlreadyGood`, `RefusalIsCandidateSpecific` and `IsMeasurementFailure`.
 
 Its status is its own row in the Workers list, `Auto-Sync` (`AutoSyncWorker.Name`), and it reports
-only its own result (F-M322, F-M328). The statistics count only alignments that really happened, and
-every number in an Auto-Sync log line is written culture-invariantly with a point (F-M339). The
+only its own result (DL-25, DL-22). The statistics count only alignments that really happened, and
+every number in an Auto-Sync log line is written culture-invariantly with a point (LG-07). The
 closing line of a run separates the two ways: `N fitted (X against the embedded subtitle, Y to
 audio)`.
 
@@ -123,19 +123,19 @@ audio)`.
 
 Each refusal names its cause, and no refusal replaces a fitted value. A text reference with
 `t < 2.00` refuses the file and never asks the audio. A reference that moves NOT a single cue is the
-other way round: nothing is to correct, so the file counts as the good version (`no proven gain`, F-M321). A shift beyond `MaxShiftSec` or too few cues
+other way round: nothing is to correct, so the file counts as the good version (`no proven gain`, DL-21). A shift beyond `MaxShiftSec` or too few cues
 gives `refused-file`. No ffmpeg, unreadable audio, no speech or an empty frame set gives
 `refused-audio`. On the audio way, a largest shift below `MinShiftSec` gives `already-good` with `no
-proven gain (below floor)` and the file stays as it is (F-M321). A cue below zero is not a refusal:
-the shift is applied and the cue clamped (F-M296).
+proven gain (below floor)` and the file stays as it is (DL-21). A cue below zero is not a refusal:
+the shift is applied and the cue clamped (DL-18).
 
 ## 8. Where the rules live
 
-§4.3 of `SPECIFICATION.md` carries the normative text. 4.3.1 is the text fit (F-M913), 4.3.2 the
-audio fit and its cache (F-M912, F-M915), and 4.3.5 how the text is read and which lines count as
-sound (F-M931, F-M932). Older rules stay in force: F-M185, F-M251, F-M296, F-M297, F-M300, F-M303,
-F-M304, F-M307, F-M315, F-M316, F-M317, F-M321, F-M322, F-M323, F-M328, F-M329, F-M339, F-M360,
-F-M361, F-M452, and the per-run vocabulary of F-M268.
+§4.3 of `SPECIFICATION.md` carries the normative text. 4.3.1 is the text fit (DL-19), 4.3.2 the
+audio fit and its cache (DL-19, DL-19), and 4.3.5 how the text is read and which lines count as
+sound (DL-09, DL-27). Older rules stay in force: ST-09, DL-09, DL-18, DL-19, DL-18, DL-24,
+DL-24, DL-18, DL-20, DL-20, DL-20, DL-21, DL-25, DL-22, DL-22, DL-24, LG-07, LG-11,
+LG-11, DL-21, and the per-run vocabulary of LG-17.
 
 Guarded by `fit`, `speechfit`, `aifilter`, `staircase`, `framerate`, `autosync` and `culture`. Tests
 of the older rules: T111 the sign, T114 the staircase, T131 the QA retry limit, T148 the Auto-Sync
@@ -144,6 +144,6 @@ audio track and its database, T547 the reference order and the text fit, T548 th
 the refresh that prunes every cache. Tests of the reading: T562 the character set fallback and its
 code pages per language, T563 the writing profile of the sound rule.
 
-## The local residual pass (F-M930)
+## The local residual pass (UP-51)
 
 A whole-file fit cannot see an error that lasts a couple of minutes: its smallest segment is a twelfth of the cues, which is six minutes in a 675-cue episode. So when the fit refuses the file, a second, bounded pass looks for one. It walks windows of 120 s with a 60 s step and tries shifts between 0.7 s and 2.0 s. A window counts only with a paired t of at least 2.0, and only where a second, overlapping window agrees within 0.5 s. It runs after the verdict, never before it — a file the main path corrects is left exactly as the reference has it — and its 2 s ceiling is what keeps it from producing the runaway shifts the gain hurdle exists for. Measured on Better Call Saul S05E10: 28 cues from 42:19 by −1.00 s, t = +2.84, score 0.5286 -> 0.5303.

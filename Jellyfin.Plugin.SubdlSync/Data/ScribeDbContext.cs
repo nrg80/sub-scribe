@@ -24,17 +24,17 @@ using Jellyfin.Plugin.SubScribe.Registry;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M236: what a compaction attempt left behind. Three states, because two of them need different
+/// ST-03: what a compaction attempt left behind. Three states, because two of them need different
 /// log lines and only one of them means the file actually got smaller.
 /// </summary>
-/// F-M214: compacted / recovered / broken, so a failed rebuild is visible instead of silent.
+/// ST-03: compacted / recovered / broken, so a failed rebuild is visible instead of silent.
 public enum CompactOutcome
 {
     /// <summary>The rebuild finished; the file was released and shrunk.</summary>
     Compacted,
 
     /// <summary>
-    /// The rebuild failed, but the file was rebuilt from its own rows into a fresh one (F-M237) —
+    /// The rebuild failed, but the file was rebuilt from its own rows into a fresh one (ST-03) —
     /// usable AND smaller. Distinct from <see cref="Compacted"/>: the rows were rewritten, not the
     /// pages merely released.
     /// </summary>
@@ -59,7 +59,7 @@ public enum CompactOutcome
 /// </list>
 /// <para>
 /// Every area is keyed by a business key carried in the document's own Id field, never by an
-/// auto-assigned id. That is the correction of F-M194: with an auto id, an upsert of a "new" row
+/// auto-assigned id. That is the correction of ST-13: with an auto id, an upsert of a "new" row
 /// can never find the row it means to update, which is what silently produced duplicates. It cannot
 /// happen now because the key is computed, not assigned.
 /// </para>
@@ -83,50 +83,50 @@ public sealed class ScribeDbContext : IDisposable
     /// Structure version of the data file. Increase whenever the stored shape changes in a way an
     /// older build could not survive.
     /// </summary>
-    // F-M195: the schema marker the compatibility row carries.
-    // F-M282/F-M283/F-M284 (02.10.2026): raised to 2. The stored shape changed — a subtitle row now
+    // ST-14: the schema marker the compatibility row carries.
+    // ST-06/ST-06/ST-06 (02.10.2026): raised to 2. The stored shape changed — a subtitle row now
     // carries `Forced` beside `HearingImpaired`, and the media record no longer carries the download
-    // mark (`SubtitlesDownloadedAt` / `SubtitlesDownloadedLanguages`). Per F-M195b there is no
+    // mark (`SubtitlesDownloadedAt` / `SubtitlesDownloadedLanguages`). Per ST-14 there is no
     // migration: the marker makes the change visible, the older records are ignored rather than
-    // rewritten, and a reset (F-M90) is the intended path.
-    // F-M286 (02.10.2026): raised to 3. The status row's two quality counters were renamed
+    // rewritten, and a reset (CF-04) is the intended path.
+    // LG-04 (02.10.2026): raised to 3. The status row's two quality counters were renamed
     // (`QaRejectedDownload`/`QaRejectedUpload` -> `RejectedDownload`/`RejectedUpload`) because they
     // now count every fetched-and-discarded candidate, not the QA gates alone. An older build reading
     // this file finds neither field and reports 0, which is why the marker moves with the rename.
-    // F-M308 (07.10.2026): raised to 4. The status row gained `FittedToAudio` — the count of
+    // LG-03 (07.10.2026): raised to 4. The status row gained `FittedToAudio` — the count of
     // downloaded subtitles the run fitted to their audio track. An older build reading this file
     // finds no such field and reports 0, which is why the marker moves with the addition.
-    // F-M325 (08.10.2026): raised to 5. The FILE CHANGED FORMAT — a SQLite database replacing the
-    // document store, named subdl-scribe.sqlite (F-M326). An older build opening this file finds no
+    // ST-13 (08.10.2026): raised to 5. The FILE CHANGED FORMAT — a SQLite database replacing the
+    // document store, named subdl-scribe.sqlite (ST-13). An older build opening this file finds no
     // document header and reports a broken store; the marker is what makes that loud instead of
-    // silent. The old file is imported once on first start and kept as a .bak (F-M327).
-    // F-M501 (15.11.2026): raised to 13. The MEDIA record gained `TvstShowId` — the number of the series
+    // silent. The old file is imported once on first start and kept as a .bak (ST-14).
+    // TM-15 (15.11.2026): raised to 13. The MEDIA record gained `TvstShowId` — the number of the series
     // at tvsubtitles.net, on the same level as TmdbId and ImdbId. The column is pulled along at start
     // (the identifier model), so an existing data set stays valid and readable; the marker moves
     // along because an older build does not know the field and would silently
     // lose it when writing.
-    // F-M507 (15.11.2026): raised to 14. The third source gets its own columns — one per source and
+    // TM-14 (15.11.2026): raised to 14. The third source gets its own columns — one per source and
     // direction (MoviesubtitlesDownloadId, MoviesubtitlesUploadId) plus the upload time
     // (MoviesubtitlesUploadedAt) on `sidecars` AND `embeds`, and the MEDIA record the film number of the
     // other side (`MsubMovieId`, the same level as TvstShowId). Pulled along at start
     // (the identifier model), existing rows stay untouched and read the new
     // fields as null.
-    // F-M637 (draft): the marker stays at 17. The store does switch its file (sub-scribe.sqlite) and
+    // SR-04 (draft): the marker stays at 17. The store does switch its file (sub-scribe.sqlite) and
     // gets the table of source proofs (source_marks), but that is additive — the old data set stays
     // fully readable, and a marker jump would pull the data checks of the test harnesses onto a
     // state that has not been built yet.
-    // F-M668 (21.11.2026): raised to 19. The mark matrix (`source_matrix`) is the ONLY truth for
+    // ST-19 (21.11.2026): raised to 19. The mark matrix (`source_matrix`) is the ONLY truth for
     // source verdicts; the wide source columns on `embeds`, `sidecars`, `media` and `packs` are REMOVED
     // from the file (no duplicate data set) — the import at start fills the matrix from
     // them and then drops them in the same transaction (see SourceMatrixMigration). The marker
     // rises because the file afterwards carries a table and no longer has columns that an older build
     // expects. The import itself does NOT hang on the marker: it runs as long as legacy columns stand
     // in the file, so that an aborted run is caught up on the next start.
-    // F-M669 (21.11.2026): raised to 20. The track position belongs in the key of the track kinds — one
+    // ST-19 (21.11.2026): raised to 20. The track position belongs in the key of the track kinds — one
     // row per (medium, source, language, HI, position) instead of one per pair. The column `SubPos` is
     // additive (null for `file`/`pack`, -1 for a sidecar); a file from schema 19 keeps its
     // pair-wide rows as a bridge (SubPos null) until the next mark adds the position.
-    // F-M670 (21.11.2026): raised to 21. The last two remnants of a second legacy set fall — the
+    // ST-19 (21.11.2026): raised to 21. The last two remnants of a second legacy set fall — the
     // legacy table `source_marks` (one proof per pair of track and source, without reader or writer) and
     // the id column `SubdlId` on `embeds`/`sidecars` ("SubDL upload or download id this verdict refers
     // to"). Both are imported into the matrix in the SAME transaction and removed afterwards: every
@@ -134,13 +134,13 @@ public sealed class ScribeDbContext : IDisposable
     // submission). The marker rises because the file afterwards no longer has a table and two columns
     // that an older build reads or writes.
     /// <summary>
-    /// F-M671/F-M672 (22.11.2026): raised to 23 with step B. The rise has two halves, and both
+    /// ST-21/ST-19 (22.11.2026): raised to 23 with step B. The rise has two halves, and both
     /// are ONE state: (a) the three source tables `upload`/`reference`/`badapple` replace the
     /// mark matrix `source_matrix` and the table `rejected_candidates`, and the last foreign
     /// id column `OriginId` falls from `track`/`sidecar` (it then stands in `reference`); (b) the
     /// operator corrections to the identifier model — the pack hangs on the TRACK instead of the file
-    /// (F-M677: `pack_track`), the id itself is the readable text with its mark (F-M676), and the
-    /// sidecar carries an `&amp;` in the third field (F-M674). The marker rises because the
+    /// (ST-19: `pack_track`), the id itself is the readable text with its mark (ST-20), and the
+    /// sidecar carries an `&amp;` in the third field (ST-21). The marker rises because the
     /// file afterwards no longer has tables and columns that an older build reads or writes.
     /// Both halves run in the same run (`IdModel`), but hang on the CONTENT, not on the marker — an
     /// intermediate state in a file is caught up on the next start.
@@ -148,7 +148,7 @@ public sealed class ScribeDbContext : IDisposable
     public const int CurrentSchemaVersion = 25;
 
     /// <summary>
-    /// F-M671/F-M672: the DDL of the four entity tables. It stands here, where the other tables
+    /// ST-21/ST-19: the DDL of the four entity tables. It stands here, where the other tables
     /// are created, and is executed by <see cref="IdModel.EnsureTables"/> — the migration run needs
     /// it already BEFORE the store is opened, i.e. before there is a context that could create them.
     /// <para>
@@ -159,9 +159,9 @@ public sealed class ScribeDbContext : IDisposable
     /// </summary>
     public const string FileTableDdl =
         "CREATE TABLE IF NOT EXISTS file ("
-        // F-M676: the id IS the text — `#yyyyy`.
+        // ST-20: the id IS the text — `#yyyyy`.
         + "FileId TEXT NOT NULL PRIMARY KEY, "
-        // F-M673/F-M677: NO PackId — membership is held by the container (`pack_track`).
+        // ST-20/ST-19: NO PackId — membership is held by the container (`pack_track`).
 
         + "OsHash TEXT NULL, "
         + "FileName TEXT NULL, "
@@ -182,19 +182,19 @@ public sealed class ScribeDbContext : IDisposable
         + "LastSearchUtc TEXT NULL, "
         + "LastSearchLanguages TEXT NULL, "
         + "LastSearchEmptyUtc TEXT NULL, "
-        // F-M829: the source situation with which the search stamp was written.
+        // SR-28: the source situation with which the search stamp was written.
         + "LastSearchSources TEXT NULL, "
         + "LastSearchPerSource TEXT NULL, "
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
     /// <summary>
-    /// F-M671/F-M673: the DDL of the track table — identifier, file, pack of the TRACK, track number, content,
-    /// origin. The foreign id (<c>OriginId</c>) has stood in <c>reference</c> since F-M672.
+    /// ST-21/ST-20: the DDL of the track table — identifier, file, pack of the TRACK, track number, content,
+    /// origin. The foreign id (<c>OriginId</c>) has stood in <c>reference</c> since ST-19.
     /// </summary>
     public const string TrackTableDdl =
         "CREATE TABLE IF NOT EXISTS track ("
-        // F-M676: `#yyyyy#zzz` — the file stands IN the id. F-M677: no PackId, no Display.
+        // ST-20: `#yyyyy#zzz` — the file stands IN the id. ST-19: no PackId, no Display.
         + "TrackId TEXT NOT NULL PRIMARY KEY, "
         + "TrackNumber INTEGER NOT NULL DEFAULT 0, "
         + "MediaHash TEXT NOT NULL DEFAULT '', "
@@ -212,10 +212,10 @@ public sealed class ScribeDbContext : IDisposable
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M671/F-M676: the DDL of the sidecar table — the same levels, but without a pack.</summary>
+    /// <summary>ST-21/ST-20: the DDL of the sidecar table — the same levels, but without a pack.</summary>
     public const string SidecarTableDdl =
         "CREATE TABLE IF NOT EXISTS sidecar ("
-        // F-M676: `#yyyyy&zzz` — the file stands IN the id. F-M671: no pack, hence no PackId.
+        // ST-20: `#yyyyy&zzz` — the file stands IN the id. ST-21: no pack, hence no PackId.
         + "TrackId TEXT NOT NULL PRIMARY KEY, "
         + "TrackNumber INTEGER NOT NULL DEFAULT 0, "
         + "MediaHash TEXT NOT NULL DEFAULT '', "
@@ -237,10 +237,10 @@ public sealed class ScribeDbContext : IDisposable
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M671/F-M676: the DDL of the pack table — identifier, season key, members, signature.</summary>
+    /// <summary>ST-21/ST-20: the DDL of the pack table — identifier, season key, members, signature.</summary>
     public const string PackTableDdl =
         "CREATE TABLE IF NOT EXISTS pack ("
-        // F-M676: `[xxxx]`.
+        // ST-20: `[xxxx]`.
         + "PackId TEXT NOT NULL PRIMARY KEY, "
         + "SeasonKey TEXT NOT NULL DEFAULT '', "
         + "Source TEXT NOT NULL DEFAULT 'subdl', "
@@ -259,7 +259,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Updated TEXT NOT NULL DEFAULT '');";
 
     /// <summary>
-    /// F-M677: the DDL of the mapping table <c>pack_track</c> — the members of a container. Both
+    /// ST-19: the DDL of the mapping table <c>pack_track</c> — the members of a container. Both
     /// columns are real identifiers and real foreign keys: a membership without a container or without a
     /// track is none, and SQLite enforces that (foreign keys are enabled, see
     /// <c>ConfigurePragmas</c>).
@@ -273,14 +273,14 @@ public sealed class ScribeDbContext : IDisposable
         + "FOREIGN KEY (PackId) REFERENCES pack (PackId) ON DELETE CASCADE, "
         + "FOREIGN KEY (TrackId) REFERENCES track (TrackId) ON DELETE CASCADE);";
 
-    /// <summary>F-M671: the indexes of the four entity tables (addresses, not identities).</summary>
+    /// <summary>ST-21: the indexes of the four entity tables (addresses, not identities).</summary>
     public static readonly string[] IdModelIndexDdl =
     {
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_file_OsHash ON file (OsHash);",
         "CREATE INDEX IF NOT EXISTS IX_file_ImdbId ON file (ImdbId);",
         "CREATE INDEX IF NOT EXISTS IX_file_Path ON file (Path);",
         "CREATE INDEX IF NOT EXISTS IX_file_JellyfinItemId ON file (JellyfinItemId);",
-        // F-M677: the foreign key of `pack_track` points to `track (TrackId)`. SQLite requires a
+        // ST-19: the foreign key of `pack_track` points to `track (TrackId)`. SQLite requires a
         // UNIQUE index on the target column for that — with a file from schema 22, `track` still carries
         // the composed key (TrackId, FileId), and without this index the membership
         // could not be created ("foreign key mismatch").
@@ -293,7 +293,7 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M677: the indexes of the membership. They do NOT stand in <see cref="IdModelIndexDdl"/> because the
+    /// ST-19: the indexes of the membership. They do NOT stand in <see cref="IdModelIndexDdl"/> because the
     /// table only comes into being once the four entity tables have their final form — before that its
     /// foreign key points to an intermediate name.
     /// </summary>
@@ -304,7 +304,7 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M672: the DDL of the three source tables. They stand here, where the other tables are created,
+    /// ST-19: the DDL of the three source tables. They stand here, where the other tables are created,
     /// and are created by <see cref="SourceStore.EnsureTables"/> — the migration run needs them
     /// already BEFORE the store is opened.
     /// <para>
@@ -325,7 +325,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source));";
 
-    /// <summary>F-M672: the DDL of the references — the only place for a foreign identifier.</summary>
+    /// <summary>ST-19: the DDL of the references — the only place for a foreign identifier.</summary>
     public const string ReferenceTableDdl =
         "CREATE TABLE IF NOT EXISTS reference ("
         + "SubjectId TEXT NOT NULL, "
@@ -338,9 +338,9 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source));";
 
-    /// <summary>F-M672: the DDL of the bad downloads — the foreign identifier that a report needs.</summary>
+    /// <summary>ST-19: the DDL of the bad downloads — the foreign identifier that a report needs.</summary>
     /// <remarks>
-    /// F-M679: <c>Member</c> stands in the key, not only in the row — a bad subtitle is a
+    /// ST-36: <c>Member</c> stands in the key, not only in the row — a bad subtitle is a
     /// single sub, even when it came from a season pack. The key therefore reads
     /// (SubjectId, Source, SourceId, Member), and <c>Member</c> is empty for a single download.
     /// </remarks>
@@ -361,7 +361,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source, SourceId, Member));";
 
-    /// <summary>F-M672: the indexes of the three source tables.</summary>
+    /// <summary>ST-19: the indexes of the three source tables.</summary>
     public static readonly string[] SourceTableIndexDdl =
     {
         "CREATE INDEX IF NOT EXISTS IX_upload_Source ON upload (Source);",
@@ -373,11 +373,11 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M667: the DDL of the mark matrix. It stands here, where the other tables are created, and is
+    /// ST-19: the DDL of the mark matrix. It stands here, where the other tables are created, and is
     /// executed by <see cref="SourceMatrixMigration"/> — the migration run needs it already
     /// BEFORE the store is opened, i.e. before there is a context that could create it.
     /// <para>
-    /// F-M672: THIS TABLE HAS BECOME AN INTERMEDIATE STEP. It exists only for the one
+    /// ST-19: THIS TABLE HAS BECOME AN INTERMEDIATE STEP. It exists only for the one
     /// moment in which a file from schema 17 still carries its marks in wide columns: the
     /// import run writes them there and <see cref="IdModel"/> resolves them in the same start into
     /// <c>upload</c>/<c>reference</c> and drops them. A store that this build writes
@@ -385,7 +385,7 @@ public sealed class ScribeDbContext : IDisposable
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M1006: the journal of the counted operations. One row per (operation, column) — the summary row
+    /// CF-16: the journal of the counted operations. One row per (operation, column) — the summary row
     /// can be rebuilt from it at any time, a twice-reported run counts exactly once
     /// thanks to the primary key.
     /// </summary>
@@ -420,22 +420,22 @@ public sealed class ScribeDbContext : IDisposable
         + "Language TEXT NOT NULL DEFAULT '', "
         + "Season INTEGER NULL, "
         + "Episode INTEGER NULL, "
-        // F-M669: the track position in the video — part of the key of the track kinds, null for file/pack.
+        // ST-19: the track position in the video — part of the key of the track kinds, null for file/pack.
         + "SubPos INTEGER NULL, "
         + "HearingImpaired INTEGER NULL, "
         + "ClosedAt TEXT NULL, "
         + "Fingerprint TEXT NULL, "
         + "MtimeUnix INTEGER NULL, "
         + "SourceId TEXT NULL, "
-        // F-M668: the submission id lies NEXT TO the entry id (the two number ranges are different).
+        // ST-19: the submission id lies NEXT TO the entry id (the two number ranges are different).
         + "UploadId TEXT NULL, "
         + "RefusalReason TEXT NULL, "
         + "RefusedAt TEXT NULL, "
-        // F-M650/F-M668: the season signature on which a refusal is based.
+        // SR-06/ST-19: the season signature on which a refusal is based.
         + "RefusalSignature TEXT NULL, "
         + "Written TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M667: the indexes of the mark matrix — the same reasoning as <see cref="SourceMatrixDdl"/>.</summary>
+    /// <summary>ST-19: the indexes of the mark matrix — the same reasoning as <see cref="SourceMatrixDdl"/>.</summary>
     public static readonly string[] SourceMatrixIndexDdl =
     {
         "CREATE INDEX IF NOT EXISTS IX_source_matrix_MediaHash ON source_matrix (MediaHash);",
@@ -447,7 +447,7 @@ public sealed class ScribeDbContext : IDisposable
     private readonly string _dbPath;
     private readonly ILogger? _logger;
 
-    /// <summary>F-M1054: the language finding is a diagnosis and runs once per process.</summary>
+    /// <summary>ST-51: the language finding is a diagnosis and runs once per process.</summary>
     private static bool _sprachbefundGelaufen;
     private readonly ScribeSqliteContext _db;
 
@@ -462,7 +462,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M637: the same construction, but on an explicitly named file and WITHOUT the format switch.
+    /// SR-04: the same construction, but on an explicitly named file and WITHOUT the format switch.
     /// Only the switch itself takes this path — it opens the file it is currently checking.
     /// </summary>
     /// <param name="dataDir">Plugin data directory.</param>
@@ -480,26 +480,26 @@ public sealed class ScribeDbContext : IDisposable
         }
         else
         {
-            // F-M327/F-M637: the format switch runs BEFORE the store is opened. It is the only path
-            // that reads the predecessor file. If it is missing, the store starts empty (F-M639); if the
+            // ST-14/SR-04: the format switch runs BEFORE the store is opened. It is the only path
+            // that reads the predecessor file. If it is missing, the store starts empty (SR-04); if the
             // checksum does not match or the write aborts, the predecessor file stays the live file and
-            // nothing was touched (F-M637). The predecessor file is never deleted (F-M638).
+            // nothing was touched (SR-04). The predecessor file is never deleted (SR-04).
             var wechsel = StoreFileSwitch.Run(dataDir, logger);
             _dbPath = wechsel.LivePath;
         }
 
-        // F-M667/F-M668: the import into the mark matrix runs BEFORE the store is opened — it first backs up
+        // ST-19/ST-19: the import into the mark matrix runs BEFORE the store is opened — it first backs up
         // the old file (timestamp in the name), then fills the matrix from the wide columns and
         // drops these in the SAME transaction. Afterwards there is exactly one truth. The outcome
-        // is recorded so that the format switch (F-M637) can check it without repeating the
+        // is recorded so that the format switch (SR-04) can check it without repeating the
         // work.
         //
         // It runs on BOTH paths: the file that the format switch has just built needs the
         // same fill. Only the backup is omitted there — the file it was created from stays
-        // after F-M638 and is the backup itself.
+        // after SR-04 and is the backup itself.
         MatrixOutcome = SourceMatrixMigration.Run(_dbPath, logger, backup: explicitPath == null);
 
-        // F-M671: the import into the identifier model (schema 22) runs immediately afterwards — and, like the
+        // ST-21: the import into the identifier model (schema 22) runs immediately afterwards — and, like the
         // mark import, BEFORE the store is opened, because it reads the legacy tables that the new model
         // no longer knows. ONE backup for the whole rise: if the mark import has just created
         // one, it is this start's backup (the content in it is the state BEFORE both
@@ -508,7 +508,7 @@ public sealed class ScribeDbContext : IDisposable
         IdOutcome = IdModel.Run(_dbPath, logger, backup: explicitPath == null && MatrixOutcome?.BackupPath == null);
         _db = new ScribeSqliteContext(_dbPath);
 
-        // F-M514: the context itself warns now (a rejected row, a rebuilt tracker), so it needs the
+        // ST-17: the context itself warns now (a rejected row, a rebuilt tracker), so it needs the
         // same logger the registries log to — one line, one place.
         _db.Logger = logger;
         _db.Database.EnsureCreated();
@@ -520,7 +520,7 @@ public sealed class ScribeDbContext : IDisposable
         EnsureSourceRefusalsTable();
         EnsureTitleFailuresTable();
         EnsureCountEventTable();
-        // F-M672: the three source tables (upload, reference, badapple) have stood since schema 23 where
+        // ST-19: the three source tables (upload, reference, badapple) have stood since schema 23 where
         // the mark matrix stood. They are created BEFORE the model because the context reads them.
         SourceStore.EnsureTables(_db, logger);
         EnsureReportColumns();
@@ -549,7 +549,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: gives a new FILE its identifier. The hash is the address under which the row
+    /// ST-21: gives a new FILE its identifier. The hash is the address under which the row
     /// is found; the identifier is the identity and is never touched again.
     /// </summary>
     /// <param name="file">The new row, its <c>OsHash</c> already set by the caller.</param>
@@ -557,8 +557,8 @@ public sealed class ScribeDbContext : IDisposable
     {
         if (string.IsNullOrEmpty(file.FileId))
         {
-            // F-M676: the id IS the text — `#yyyyy`, checked against the data set.
-            // F-M1061: the database asks the question — before, every new file pulled the whole table.
+            // ST-20: the id IS the text — `#yyyyy`, checked against the data set.
+            // ST-52: the database asks the question — before, every new file pulled the whole table.
             file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0));
         }
 
@@ -574,14 +574,14 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: gives a new embedded TRACK identifier, file, pack and track number. The number range
+    /// ST-21: gives a new embedded TRACK identifier, file, pack and track number. The number range
     /// is the FILE's and covers embedded tracks AND sidecars — which is why both
     /// areas are counted here. A number that has once been assigned is never reused.
     /// </summary>
     /// <param name="track">The new row, its <c>MediaHash</c> and <c>SubPos</c> already set.</param>
     private void AssignNewTrack(TrackEntity track)
     {
-        // F-M676: the file stands IN the track id. The address under which the caller keeps the track is
+        // ST-20: the file stands IN the track id. The address under which the caller keeps the track is
         // (media hash, position) — from that comes the file and from it the id.
         string? fileId = string.IsNullOrEmpty(track.MediaHash)
             ? ScribeIds.FileOf(track.TrackId)
@@ -620,7 +620,7 @@ public sealed class ScribeDbContext : IDisposable
 
         track.LastSeen = DateTime.UtcNow;
 
-        // F-M677: the MEMBERSHIP is held by the container. If a pack matches (series, season, language,
+        // ST-19: the MEMBERSHIP is held by the container. If a pack matches (series, season, language,
         // variant) of this track, it gets a row in `pack_track`.
         string? packId = SourceStore.PackForTrack(datei, track.Language, track.HearingImpaired == true);
         if (!string.IsNullOrEmpty(packId))
@@ -630,7 +630,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: gives a new SIDECAR identifier, file and track number from the same range as the
+    /// ST-21: gives a new SIDECAR identifier, file and track number from the same range as the
     /// embedded tracks of its file. The pack stays empty — a sidecar's display is
     /// <c>0000-yyyyy-zzz</c>.
     /// </summary>
@@ -673,13 +673,13 @@ public sealed class ScribeDbContext : IDisposable
         sidecar.LastSeen = DateTime.UtcNow;
     }
 
-    /// <summary>F-M671: gives a new PACK its identifier; the season key stays the address.</summary>
+    /// <summary>ST-21: gives a new PACK its identifier; the season key stays the address.</summary>
     /// <param name="pack">The new row, its <c>SeasonKey</c> already set.</param>
     private void AssignNewPack(PackEntity pack)
     {
         if (string.IsNullOrEmpty(pack.PackId))
         {
-            // F-M676: `[xxxx]`, checked against the data set.
+            // ST-20: `[xxxx]`, checked against the data set.
             pack.PackId = ScribeIds.PackIdOf(ScribeIds.NewPackId(
                 id => Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0));
         }
@@ -741,34 +741,34 @@ public sealed class ScribeDbContext : IDisposable
     public ScribeSet<PackEntity> Packs { get; }
 
     /// <summary>
-    /// F-M677: the members of the containers — one row per (pack, track). The way "which tracks belong to
+    /// ST-19: the members of the containers — one row per (pack, track). The way "which tracks belong to
     /// this pack" and its inverse; no row is built from a sidecar.
     /// </summary>
     public ScribeSet<PackTrackEntity> PackTracks { get; }
 
     /// <summary>
-    /// F-M672: the three source tables. <c>Uploads</c> carries the VERDICTS (one row per subject and
+    /// ST-19: the three source tables. <c>Uploads</c> carries the VERDICTS (one row per subject and
     /// source), <c>References</c> the PROOFS (the foreign identifiers) and <c>BadApples</c> the bad
     /// downloads together with the number that a report to the source needs. Reading and writing happens
     /// via <see cref="SourceStore"/> — only the areas stand here.
     /// </summary>
     public ScribeSet<UploadEntity> Uploads { get; }
 
-    /// <summary>F-M672: the proofs per subject and source — the only place for a foreign identifier.</summary>
+    /// <summary>ST-19: the proofs per subject and source — the only place for a foreign identifier.</summary>
     public ScribeSet<ReferenceEntity> References { get; }
 
-    /// <summary>F-M672: the bad downloads (formerly <c>rejected_candidates</c>).</summary>
+    /// <summary>ST-19: the bad downloads (formerly <c>rejected_candidates</c>).</summary>
     public ScribeSet<BadAppleEntity> BadApples { get; }
 
     /// <summary>
-    /// F-M668: what the import into the mark matrix did on THIS open — rows read,
+    /// ST-19: what the import into the mark matrix did on THIS open — rows read,
     /// marks written, backup created. Null when there was nothing to import. The format switch
-    /// (F-M637) thereby checks that the new file really carries the predecessor's marks.
+    /// (SR-04) thereby checks that the new file really carries the predecessor's marks.
     /// </summary>
     public SourceMatrixMigration.Outcome? MatrixOutcome { get; private set; }
 
     /// <summary>
-    /// F-M671: what the import into the identifier model (schema 22) did on THIS open — rows per
+    /// ST-21: what the import into the identifier model (schema 22) did on THIS open — rows per
     /// level read and written, identifiers assigned, track numbers distributed, backup created. Null
     /// when there was nothing to import (the file already carries the model).
     /// </summary>
@@ -781,14 +781,14 @@ public sealed class ScribeDbContext : IDisposable
     public bool IsWrittenByNewerVersion { get; private set; }
 
     /// <summary>
-    /// F-M542: the EF context itself, for a store that owns its own table (the TMDb answers). The
+    /// QA-09: the EF context itself, for a store that owns its own table (the TMDb answers). The
     /// wrapper's other members stay the normal way in; this is the one door for a new table that has no
     /// wrapper API yet.
     /// </summary>
     public ScribeSqliteContext Context => _db;
 
     /// <summary>
-    /// F-M967/F-M1043: releases the ChangeTracker AND the row lists of the areas — the facade passes
+    /// QA-05/QA-05: releases the ChangeTracker AND the row lists of the areas — the facade passes
     /// the tracker on to the shared context and then empties the lists.
     /// <para>
     /// The tracker alone releases almost nothing: every row additionally stands in the list of its area
@@ -875,7 +875,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M601: creates the <c>aired_seasons</c> table on a data file that predates it. Same shape and
+    /// UP-23: creates the <c>aired_seasons</c> table on a data file that predates it. Same shape and
     /// same reason as the other ensured tables: <c>EnsureCreated</c> builds a schema only
     /// when the FILE is new, and a missing table would throw on the first stored answer instead of at
     /// startup. Name and mapping are identical on purpose (<c>aired_seasons</c> both here and in
@@ -883,14 +883,14 @@ public sealed class ScribeDbContext : IDisposable
     /// dead weight that looks like a working cache.
     /// </summary>
     /// <summary>
-    /// F-M604: the stored pack verdicts. Same reasoning as <see cref="EnsureAiredSeasonsTable"/> — the
+    /// UP-23: the stored pack verdicts. Same reasoning as <see cref="EnsureAiredSeasonsTable"/> — the
     /// table is created here and read under the very same name in <c>OnModelCreating</c>.
     /// </summary>
     /// <summary>
-    /// F-M605: the remembered source refusals. Same reasoning as <see cref="EnsurePackSeasonsTable"/>.
+    /// TM-19: the remembered source refusals. Same reasoning as <see cref="EnsurePackSeasonsTable"/>.
     /// </summary>
     /// <summary>
-    /// F-M450: adds the report columns to <c>rejected_candidates</c> on a data file that predates them.
+    /// DL-16: adds the report columns to <c>rejected_candidates</c> on a data file that predates them.
     /// <para>
     /// <c>EnsureCreated</c> builds a schema only when the FILE is new and never alters an existing table,
     /// so an upgraded installation would otherwise keep five columns while every write names ten — and
@@ -898,7 +898,7 @@ public sealed class ScribeDbContext : IDisposable
     /// reporting must never stop the plugin from starting.
     /// </para>
     /// <para>
-    /// F-M671/F-M672: the origin columns on <c>embeds</c>/<c>sidecars</c> are NO LONGER pulled along
+    /// ST-21/ST-19: the origin columns on <c>embeds</c>/<c>sidecars</c> are NO LONGER pulled along
     /// here — those tables no longer exist. A track's origin stands as the source NAME on
     /// <c>track</c>/<c>sidecar</c>, the id in <c>reference</c>; the identifier model creates
     /// both from the start.
@@ -906,7 +906,7 @@ public sealed class ScribeDbContext : IDisposable
     /// </summary>
     private void EnsureReportColumns()
     {
-        // F-M672: the report fields (NId, ReleaseName, Finding, Kind, ReportedUtc) stood on
+        // ST-19: the report fields (NId, ReleaseName, Finding, Kind, ReportedUtc) stood on
         // `rejected_candidates`. That table no longer exists — they are columns of `badapple` and
         // come into being with its DDL. The pull-along for a file from schema 20/21 is still needed,
         // because it still carries the table WITH these columns and drops it right afterwards.
@@ -921,7 +921,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M608: how often creating and finding a title failed, and whether the title is paused.
+    /// TM-18: how often creating and finding a title failed, and whether the title is paused.
     /// </summary>
     private void EnsureTitleFailuresTable()
     {
@@ -935,7 +935,7 @@ public sealed class ScribeDbContext : IDisposable
                 + "Closings INTEGER NOT NULL DEFAULT 0, "
                 + "Reason TEXT NOT NULL DEFAULT '', "
                 + "Written TEXT NOT NULL DEFAULT '');");
-            // F-M974: an existing file does not know the column yet — EnsureCreated does not change a table.
+            // ST-24: an existing file does not know the column yet — EnsureCreated does not change a table.
             try
             {
                 _db.Database.ExecuteSqlRaw(
@@ -953,7 +953,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M667: creates the mark matrix on a file that does not know it yet. The same reasoning
+    /// ST-19: creates the mark matrix on a file that does not know it yet. The same reasoning
     /// as with <see cref="IdModel.EnsureTables"/> — <c>EnsureCreated</c> builds a schema only for a NEW
     /// file. The migration run already creates the table BEFORE the open; this step is thus
     /// the second, harmless way for a store that was opened without migration (explicit
@@ -995,7 +995,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M1175: the season census — which subtitle languages one FILE carries, read once and kept
+    /// UP-49: the season census — which subtitle languages one FILE carries, read once and kept
     /// until the file changes. Same reasoning as <see cref="EnsurePackSeasonsTable"/>.
     /// </summary>
     private void EnsureSeasonCensusTable()
@@ -1020,11 +1020,11 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M790: does this stored value already stand in the canon? Empty counts as fine (the row says
+    /// UP-08: does this stored value already stand in the canon? Empty counts as fine (the row says
     /// nothing about a language).
     /// </summary>
     /// <summary>
-    /// F-M797: the second, independent count — tags that look like the canon but that the
+    /// UP-09: the second, independent count — tags that look like the canon but that the
     /// official list does not carry. They are not migrated (the migration cannot invent them)
     /// but named: <c>unbekannt: XYZ ×4</c>.
     /// </summary>
@@ -1084,20 +1084,20 @@ public sealed class ScribeDbContext : IDisposable
 
             if (gesamt == 0)
             {
-                LogUtil.Debug(_logger, "[Sub Scribe-DB] every stored language value names a code the table knows (F-M797)");
+                LogUtil.Debug(_logger, "[Sub Scribe-DB] every stored language value names a code the table knows (UP-09)");
                 return;
             }
 
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] data file: {Count} stored value(s) name a code the ISO 639-2 list does not carry, in {Shapes} shape(s) (F-M797).",
+                "[Sub Scribe] data file: {Count} stored value(s) name a code the ISO 639-2 list does not carry, in {Shapes} shape(s) (UP-09).",
                 gesamt,
                 befund.Count);
             foreach (var eintrag in befund.OrderByDescending(x => x.Value).Take(24))
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] data file:   {Shape} (F-M797).",
+                    "[Sub Scribe] data file:   {Shape} (UP-09).",
                     eintrag.Key + " \u00d7" + eintrag.Value.ToString(CultureInfo.InvariantCulture));
             }
         }
@@ -1108,7 +1108,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M797: does this value name a tag that the official list does not carry? Such a
+    /// UP-09: does this value name a tag that the official list does not carry? Such a
     /// value looks like the canon (three letters, uppercase) and yet is none — until 12.3.8.86
     /// the counter-check could not distinguish it from a real tag.
     /// </summary>
@@ -1126,7 +1126,7 @@ public sealed class ScribeDbContext : IDisposable
             return false;
         }
 
-        // F-M791: a two-letter value is NEVER the canon — not even when the table cannot
+        // UP-09: a two-letter value is NEVER the canon — not even when the table cannot
         // translate it (such as eu, gl). It is not invented but reported.
         if (wert.Trim().Length == 2)
         {
@@ -1137,7 +1137,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M790: the same for a stored list.
+    /// UP-08: the same for a stored list.
     /// </summary>
     public static bool ListeAusserKanon(string? liste)
     {
@@ -1151,7 +1151,7 @@ public sealed class ScribeDbContext : IDisposable
             return true;
         }
 
-        // F-M791: a list, too, can carry a member that the table does not know.
+        // UP-09: a list, too, can carry a member that the table does not know.
         return liste.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Any(glied => glied.Length == 2);
     }
@@ -1173,7 +1173,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M557 (operator instruction 17.11.2026: "I would take iso and always convert to the respective sources.
+    /// UP-36 (operator instruction 17.11.2026: "I would take iso and always convert to the respective sources.
     /// By software routine"): schema 16 writes the language ONCE in ISO 639-2
     /// (<c>ENG</c>, <c>DEU</c>) into the store; every source gets its spelling only at the edge.
     /// <para>
@@ -1183,7 +1183,7 @@ public sealed class ScribeDbContext : IDisposable
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M1054: the language finding runs ONCE per process.
+    /// ST-51: the language finding runs ONCE per process.
     /// <para>
     /// It is a diagnosis for the log, not control. Before, it ran on every construction
     /// of the shared context and read all tracks, sidecars, packs, files and verdicts for it —
@@ -1203,7 +1203,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M1054: does any language value stand outside the canon?
+    /// ST-51: does any language value stand outside the canon?
     /// <para>
     /// The question is answered in the database: only the DISTINCT values come back
     /// (a few dozen), not the rows. Only if one of them has to migrate does the heavy path pay off.
@@ -1292,7 +1292,7 @@ public sealed class ScribeDbContext : IDisposable
     {
         try
         {
-            // F-M1054: first ask whether there is anything to do at all. The block below loads EVERY row
+            // ST-51: first ask whether there is anything to do at all. The block below loads EVERY row
             // into the context — 13,431 tracks, 1,833 sidecars, 1,697 files — and the shared
             // context keeps them as long as the process lives (18,742 rows idle on 15.12.2026).
             // If all values already stand in the canon, no row is loaded; after the first start of
@@ -1326,7 +1326,7 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: since 12.3.8.78 the canon targets ISO 639-2/T (deu, ces, nld) instead of the
+            // UP-08: since 12.3.8.78 the canon targets ISO 639-2/T (deu, ces, nld) instead of the
             // bibliographic form (ger, cze, dut). Tracks and sidecars are pulled along by the block above; the
             // three remaining columns need the same move, otherwise a data set would hold two spellings.
             foreach (var row in _db.PackRows.ToList())
@@ -1351,7 +1351,7 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: two text columns carry languages too — the file's coverage
+            // UP-08: two text columns carry languages too — the file's coverage
             // (`LanguagesAvailable`, formed from the tracks) and the search stamp (`LastSearchLanguages`,
             // the wish list of the last run). Both are pulled into the canon member by member, otherwise
             // a file row would read "EN,DE" next to tracks that say DEU.
@@ -1385,7 +1385,7 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: the verdicts of the pack phase carry the language in the KEY ("imdb|season|GER
+            // UP-08: the verdicts of the pack phase carry the language in the KEY ("imdb|season|GER
             // non-HI"). They are TAKEN ALONG, not forgotten: the key is text that carries the tag with
             // language and variant and nothing else, so it can be rewritten cleanly. The season
             // thereby stays in view. If a row already stands under the new key, the younger
@@ -1406,7 +1406,7 @@ public sealed class ScribeDbContext : IDisposable
                 int leer = tag.IndexOf(' ', StringComparison.Ordinal);
                 string sprache = leer < 0 ? tag : tag[..leer];
                 string variante = leer < 0 ? string.Empty : tag[leer..];
-                // F-M794: the old verdicts carry the tag with TWO LETTERS ("EN non-HI") — written before
+                // UP-09: the old verdicts carry the tag with TWO LETTERS ("EN non-HI") — written before
                 // the client was switched to one code. The migration pulls them along; only a tag without
                 // a language (season level) is left behind.
                 if (sprache.Length < 2)
@@ -1415,7 +1415,7 @@ public sealed class ScribeDbContext : IDisposable
                 }
 
                 string? kanon = Language.LanguageMapper.Canonical(sprache);
-                // F-M796: OrdinalIgnoreCase stood here — which made "spa" equal to "SPA" and left the row
+                // UP-09: OrdinalIgnoreCase stood here — which made "spa" equal to "SPA" and left the row
                 // standing. The migration now compares like the finding does: Ordinal, i.e. character by
                 // character. Exactly on that the last 349 verdicts hung.
                 if (kanon == null || string.Equals(kanon, sprache, StringComparison.Ordinal))
@@ -1423,13 +1423,13 @@ public sealed class ScribeDbContext : IDisposable
                     continue;
                 }
 
-                // F-M1058: the key stands in ONE spelling — uppercase, as the migration
+                // ST-51: the key stands in ONE spelling — uppercase, as the migration
                 // and the checks keep it. Before, PackSeasonStore.KeyOf lowered the tag when writing
                 // ("ger non-hi"), the migration raised it at start ("DEU non-HI") — and every run created it
                 // lowercase again. That game ran 869 rows per start.
                 string neuerSchluessel = kopf + kanon.ToUpperInvariant() + variante;
 
-                // F-M1055: if the key already stands like that, there is nothing to migrate. Before, every
+                // ST-51: if the key already stands like that, there is nothing to migrate. Before, every
                 // start rewrote the same 869 verdicts (remove, insert again right away) and reported them as
                 // a change — the finding saw work where there was none.
                 if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))
@@ -1466,7 +1466,7 @@ public sealed class ScribeDbContext : IDisposable
                 urteile++;
             }
 
-            // F-M790: the counter-check. After all steps, what does NOT stand in the canon is counted — in all
+            // UP-08: the counter-check. After all steps, what does NOT stand in the canon is counted — in all
             // six places where the store holds a language. The number belongs in the log, because
             // a half-migrated data set is worse than an old one: the one half no longer finds
             // the other.
@@ -1474,14 +1474,14 @@ public sealed class ScribeDbContext : IDisposable
             {
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] data file: {Count} stored season verdict(s) moved to the one language form (F-M790).",
+                    "[Sub Scribe] data file: {Count} stored season verdict(s) moved to the one language form (UP-08).",
                     urteile);
             }
 
             int n = _db.SaveChanges();
             if (geaendert > 0)
             {
-                LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (F-M790).", geaendert);
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (UP-08).", geaendert);
             }
 
             SprachbefundEinmal();
@@ -1493,7 +1493,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M795: the counter-check AFTER writing. It reads from the file with <c>AsNoTracking</c>; before,
+    /// UP-23: the counter-check AFTER writing. It reads from the file with <c>AsNoTracking</c>; before,
     /// it ran before the commit and thus reported yesterday's state — the numbers were not wrong,
     /// they came too early, and a finding that does not see its own work is no proof.
     /// </summary>
@@ -1538,7 +1538,7 @@ public sealed class ScribeDbContext : IDisposable
 
             if (ausserKanon > 0)
             {
-                // F-M791: the number alone helps nobody — the finding names place, value and frequency,
+                // UP-09: the number alone helps nobody — the finding names place, value and frequency,
                 // so that a remnant that cannot migrate is named instead of guessed.
                 var befund = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 void Merke(string ort, string? wert)
@@ -1584,7 +1584,7 @@ public sealed class ScribeDbContext : IDisposable
                     }
                 }
 
-                // F-M794: the verdicts were missing from the finding — 1249 counted values therefore stayed without a name.
+                // UP-09: the verdicts were missing from the finding — 1249 counted values therefore stayed without a name.
                 foreach (var row in _db.Set<Registry.PackSeasonEntity>().AsNoTracking().ToList())
                 {
                     int zweiter = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
@@ -1598,11 +1598,11 @@ public sealed class ScribeDbContext : IDisposable
 
                 foreach (var row in _db.Set<FileEntity>().AsNoTracking().ToList())
                 {
-                    // F-M792: in a list, counting happens MEMBER BY MEMBER. A whole list as one finding
+                    // UP-09: in a list, counting happens MEMBER BY MEMBER. A whole list as one finding
                     // only says that something is missing; the member says WHAT is missing.
                     if (ListeAusserKanon(row.LanguagesAvailable))
                     {
-                        // F-M793: first name the members; if no member is at fault, it is the SHAPE of the
+                        // UP-09: first name the members; if no member is at fault, it is the SHAPE of the
                         // list itself (order, duplicate, spaces) — then the list is named, so that
                         // no finding stays without a name.
                         bool gliedSchuld = false;
@@ -1644,24 +1644,24 @@ public sealed class ScribeDbContext : IDisposable
 
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] data file: {Count} stored language value(s) still outside the canon, in {Places} value(s) — the migration is incomplete (F-M790).",
+                    "[Sub Scribe] data file: {Count} stored language value(s) still outside the canon, in {Places} value(s) — the migration is incomplete (UP-08).",
                     ausserKanon,
                     befund.Count);
                 foreach (var eintrag in befund.OrderByDescending(x => x.Value).Take(24))
                 {
                     LogUtil.Normal(
                         _logger,
-                        "[Sub Scribe] data file:   {Place} (F-M791).",
+                        "[Sub Scribe] data file:   {Place} (UP-09).",
                         eintrag.Key + " ×" + eintrag.Value.ToString(CultureInfo.InvariantCulture));
                 }
             }
             else
             {
-                LogUtil.Debug(_logger, "[Sub Scribe-DB] language values: all inside the canon (F-M790)");
+                LogUtil.Debug(_logger, "[Sub Scribe-DB] language values: all inside the canon (UP-08)");
             }
 
 
-            // F-M668: the block that cleared the media row's attachment stamps (schema 16 migration) has
+            // ST-19: the block that cleared the media row's attachment stamps (schema 16 migration) has
             // fallen away with the columns themselves — the stamps now stand as `file` rows in the
             // mark matrix. The language conversion itself stays untouched (known behaviour).
 
@@ -1673,7 +1673,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M455: adds the status row's own late column — the count of broken subtitles reported to
+    /// DL-16: adds the status row's own late column — the count of broken subtitles reported to
     /// SubDL. A table that already carries it is left alone, so the pass runs on every start and
     /// costs one PRAGMA.
     /// </summary>
@@ -1703,9 +1703,9 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column BrokenReported added to status_stats.");
             }
 
-            // F-M759: the two season-pack counters reach an existing data file the same way — additively,
+            // CF-17: the two season-pack counters reach an existing data file the same way — additively,
             // one PRAGMA per start, no schema bump. A fresh file has them from the model.
-            // F-M939: the breakdown of the rejected candidates reaches an existing file
+            // SR-26: the breakdown of the rejected candidates reaches an existing file
             // the same way — additively, one PRAGMA per start, no marker jump.
             if (!existing.Contains("RejectedReasons"))
             {
@@ -1729,7 +1729,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPacksDownloaded added to status_stats.");
             }
 
-            // F-M928: the text-fit counter reaches an existing file additively, like the two
+            // UP-51: the text-fit counter reaches an existing file additively, like the two
             // pack counters — one PRAGMA per start, NO schema bump. Measured on 07.12.2026: the
             // first version raised the marker to 25 and forgot the column; the fresh file had it
             // from the model, the existing one did not, and `GET /Plugins/SubdlSync/Stats` answered
@@ -1740,9 +1740,9 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
 
-            // F-M982 (operator instruction 12.12.2026: "Single subtitles downloaded (files/subs)"): the
+            // LG-05 (operator instruction 12.12.2026: "Single subtitles downloaded (files/subs)"): the
             // two sub numbers next to the file numbers. They reach an existing file additively,
-            // like the counters of F-M759 — and exactly this case was the defect on 12.12.2026: the
+            // like the counters of CF-17 — and exactly this case was the defect on 12.12.2026: the
             // first version raised the marker and forgot the columns, the fresh file had them from the
             // model, the existing one did not, and the statistics answered empty, because every SELECT through
             // the model failed on "no such column: DownloadedSubs".
@@ -1758,14 +1758,14 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubs added to status_stats.");
             }
 
-            // F-M985: the same second number for the upload direction ("Season packs uploaded (files/subs)").
+            // LG-05: the same second number for the upload direction ("Season packs uploaded (files/subs)").
             if (!existing.Contains("SeasonPackSubsUploaded"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubsUploaded INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubsUploaded added to status_stats.");
             }
 
-            // F-M999: the subs of the SINGLE submissions — the same second number as in the download direction.
+            // : the subs of the SINGLE submissions — the same second number as in the download direction.
             if (!existing.Contains("UploadedSubs"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN UploadedSubs INTEGER NOT NULL DEFAULT 0;");
@@ -1779,8 +1779,8 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M829: the column that extends the search stamp by the source situation reaches an existing
-    /// file additively — one PRAGMA per start, no schema bump, as with the counters of F-M759. A
+    /// SR-28: the column that extends the search stamp by the source situation reaches an existing
+    /// file additively — one PRAGMA per start, no schema bump, as with the counters of CF-17. A
     /// fresh file has it from <see cref="FileTableDdl"/>. If it is missing in an old file and nobody
     /// creates it, every SELECT through the model fails as soon as the stamp is written.
     /// </summary>
@@ -1810,7 +1810,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchSources added to file.");
             }
 
-            // F-M949: the same pull-along for the source marker — the column was added later.
+            // RS-17: the same pull-along for the source marker — the column was added later.
             if (existing.Count > 0 && !existing.Contains("LastSearchPerSource"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;");
@@ -1932,7 +1932,7 @@ public sealed class ScribeDbContext : IDisposable
     /// </summary>
     /// <returns>Compaction result: sizes before/after, collections rebuilt, and what became of the
     /// rebuild.</returns>
-    /// F-M214: a database refresh compacts in the same run; measured over the database file plus its
+    /// ST-03: a database refresh compacts in the same run; measured over the database file plus its
     /// write-ahead log, because reporting the main file alone understates the starting size.
     public (long Before, long After, long Rebuilt, CompactOutcome Outcome) Compact()
     {
@@ -1951,7 +1951,7 @@ public sealed class ScribeDbContext : IDisposable
 
             _db.Database.ExecuteSqlRaw("VACUUM;");
 
-            // F-M342 (operator order 10.10.2026): refresh the query statistics in the SAME pass.
+            // ST-03 (operator order 10.10.2026): refresh the query statistics in the SAME pass.
             // VACUUM shrinks the file; ANALYZE is what fills sqlite_stat1 — the row count and the
             // rows-per-key average of every index — and sqlite_stat1 is what the query planner reads
             // to pick an index. Without it the planner only guesses, and the guess is measurably
@@ -1981,7 +1981,7 @@ public sealed class ScribeDbContext : IDisposable
             // holding the whole rebuilt database rather than the settled file — measured in the
             // store harness: main 159 744 B plus wal 164 856 B gave the 324 600 B the line reported,
             // against a 155 648 B "before", which reads as a file that doubled while it shrank.
-            // F-M214 wants the footprint of the settled store, and the file is meant to be
+            // ST-03 wants the footprint of the settled store, and the file is meant to be
             // self-contained afterwards (a plain copy is a backup) — one fold serves both.
             _db.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
 
@@ -2069,13 +2069,13 @@ public sealed class ScribeDbContext : IDisposable
     public void FlushPending() => _db.FlushPending();
 
     /// <summary>
-    /// F-M1003: writes immediately, even when the batch writer counts nothing open — the way for
+    /// CF-16: writes immediately, even when the batch writer counts nothing open — the way for
     /// every caller that wants to read its row back after writing.
     /// </summary>
     public void SaveNow() => _db.SaveNow();
 
     /// <summary>
-    /// F-M1004: executes a statement immediately and without entity tracking. Measured on 13.12.2026:
+    /// CF-16: executes a statement immediately and without entity tracking. Measured on 13.12.2026:
     /// the path via <c>Upsert</c> + <c>SaveChanges</c> reported success while the row in the file
     /// stayed unchanged — with direct SQL the write is what was executed.
     /// </summary>
@@ -2085,7 +2085,7 @@ public sealed class ScribeDbContext : IDisposable
     public int ExecuteSql(string sql, params object?[] args) => _db.ExecuteSql(sql, args);
 
     /// <summary>
-    /// F-M1006: read a number directly from the file (sum of the journal). The same lock as every
+    /// CF-16: read a number directly from the file (sum of the journal). The same lock as every
     /// other write, so that the query does not fall between two statements of a run.
     /// </summary>
     /// <param name="sql">Query with {0} placeholders that returns a number.</param>
@@ -2093,7 +2093,7 @@ public sealed class ScribeDbContext : IDisposable
     /// <returns>The number, 0 if the query returns nothing.</returns>
     public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
 
-    /// <summary>F-M1006: several text values of one query (column list of the check run).</summary>
+    /// <summary>CF-16: several text values of one query (column list of the check run).</summary>
     /// <param name="sql">Query with {0} placeholders.</param>
     /// <param name="args">Values for the placeholders.</param>
     /// <returns>The first column of all rows as text.</returns>
@@ -2101,9 +2101,9 @@ public sealed class ScribeDbContext : IDisposable
         => _db.ExecuteStringList(sql, args);
 
     /// <summary>
-    /// F-M1006: several statements as ONE booking. No crash may happen between the journal entry and the summary row —
+    /// CF-16: several statements as ONE booking. No crash may happen between the journal entry and the summary row —
     /// otherwise the event stands there and the number is missing (the second
-    /// opinion on F-M1006 named exactly this gap).
+    /// opinion on CF-16 named exactly this gap).
     /// </summary>
     /// <param name="schritte">Statements with their values, in this order.</param>
     /// <returns>The number of affected rows per statement.</returns>
@@ -2132,7 +2132,7 @@ public sealed class ScribeDbContext : IDisposable
     /// <returns>The stored record.</returns>
     public FileEntity EnsureFile(string? osHash, string? jellyfinItemId, string? path, Action<FileEntity>? patch = null)
     {
-        // F-M514 (incident 16.11.2026, jf-test 02:51): WITHOUT A KEY THERE IS NO ROW.
+        // ST-17 (incident 16.11.2026, jf-test 02:51): WITHOUT A KEY THERE IS NO ROW.
         // An empty media hash means "this file has no identity yet" — not "a row
         // without an id". But exactly that was built here: `new FileEntity { Id = null }`, and Entity
         // Framework refuses to attach it ("Unable to track an entity of type 'FileEntity'
@@ -2147,7 +2147,7 @@ public sealed class ScribeDbContext : IDisposable
         // instance (its copies of the identifiers then stay empty, as without a row).
         if (string.IsNullOrEmpty(osHash))
         {
-            LogUtil.Detail(_logger, "[Sub Scribe-DB] media row NOT written: no media hash known (F-M514)");
+            LogUtil.Detail(_logger, "[Sub Scribe-DB] media row NOT written: no media hash known (ST-17)");
             return new FileEntity();
         }
 
@@ -2173,7 +2173,7 @@ public sealed class ScribeDbContext : IDisposable
 
         patch?.Invoke(entity);
         Files.Upsert(entity);
-        // F-M684: bulk line — one per file and run, hence at true debug level.
+        // ST-34: bulk line — one per file and run, hence at true debug level.
         LogUtil.Debug(_logger, "[Sub Scribe-DB] file upsert {Hash} -> {FileId}", osHash, entity.FileId);
         return entity;
     }
@@ -2188,7 +2188,7 @@ public sealed class ScribeDbContext : IDisposable
     public static string EmbedKey(string mediaHash, int subPos) => mediaHash + "|" + subPos;
 
     /// <summary>
-    /// F-M390/F-M642: builds the primary key of a season pack — one pack per season, language, variant
+    /// ST-22/SR-05: builds the primary key of a season pack — one pack per season, language, variant
     /// and source.
     /// <para>
     /// The variant is part of the key because a plain pack and an SDH pack of the same season are two
@@ -2197,7 +2197,7 @@ public sealed class ScribeDbContext : IDisposable
     /// something it never sent.
     /// </para>
     /// <para>
-    /// F-M642: the SOURCE has been the fifth part since 20.11.2026. It was missing as long as only SubDL
+    /// SR-05: the SOURCE has been the fifth part since 20.11.2026. It was missing as long as only SubDL
     /// built containers; as soon as a second source knows packs, a shared key would be a
     /// shared row — and a pack of one source would overwrite the other's. The
     /// default <c>subdl</c> keeps every caller that does not name the source on the old behaviour.
@@ -2207,7 +2207,7 @@ public sealed class ScribeDbContext : IDisposable
     /// <param name="season">Season number.</param>
     /// <param name="language">Language code of the pack at its source.</param>
     /// <param name="hearingImpaired">HI/SDH variant flag.</param>
-    /// <param name="source">Source that carries the pack — must be named explicitly (F-M656); a default would
+    /// <param name="source">Source that carries the pack — must be named explicitly (SR-07); a default would
     /// build the SubDL key for every forgotten call and silently hit the wrong row.</param>
     /// <returns>The composite key.</returns>
     public static string PackKey(
@@ -2239,7 +2239,7 @@ public sealed class ScribeDbContext : IDisposable
 /// The Entity Framework Core model over the plugin's own SQLite file.
 /// <para>
 /// One <see cref="DbSet{TEntity}"/> per area, with the business key as the primary key — never an
-/// auto-assigned id (F-M194). The indexes are declared here so they exist in the schema rather than
+/// auto-assigned id (ST-13). The indexes are declared here so they exist in the schema rather than
 /// being created at runtime on every open.
 /// </para>
 /// </summary>
@@ -2279,13 +2279,13 @@ public sealed class ScribeSqliteContext : DbContext
     public object Gate { get; } = new();
 
     /// <summary>
-    /// F-M514: the plugin's logger, handed down by <see cref="ScribeDbContext"/> so a store-side guard
+    /// ST-17: the plugin's logger, handed down by <see cref="ScribeDbContext"/> so a store-side guard
     /// can warn without a second wiring path. Null in a host-free probe, so every use is optional.
     /// </summary>
     public ILogger? Logger { get; set; }
 
     /// <summary>
-    /// F-M514: a rejected attach must not poison this context for the rest of the process.
+    /// ST-17: a rejected attach must not poison this context for the rest of the process.
     /// <para>
     /// Entity Framework Core 10 leaves the instance behind as a <c>Detached</c> entry when it refuses
     /// to track it (measured 16.11.2026 on 10.0.11: "Unable to track an entity … primary key property
@@ -2303,10 +2303,10 @@ public sealed class ScribeSqliteContext : DbContext
     /// </para>
     /// </summary>
     /// <inheritdoc />
-    /// <summary>F-M1071: hooks that run after a successful write (to forget rows).</summary>
+    /// <summary>ST-47: hooks that run after a successful write (to forget rows).</summary>
     private readonly List<Action> _afterSave = new();
 
-    /// <summary>F-M1071: registers a hook for the next successful write.</summary>
+    /// <summary>ST-47: registers a hook for the next successful write.</summary>
     /// <param name="hook">The hook.</param>
     internal void OnAfterSave(Action hook)
     {
@@ -2318,7 +2318,7 @@ public sealed class ScribeSqliteContext : DbContext
 
     public override int SaveChanges()
     {
-        // F-M1012 (finding 13.12.2026, 18:00): the message "A second operation was started on this context
+        // CF-06 (finding 13.12.2026, 18:00): the message "A second operation was started on this context
         // instance" came about 11x on /Plugins/SubdlSync/Stats — the display was reading while a run
         // was writing. The cause was not the display: several registries call db.SaveChanges() without the
         // context's gate. A DbContext is single-threaded; that is why NOW every write holds the
@@ -2356,7 +2356,7 @@ public sealed class ScribeSqliteContext : DbContext
     }
 
     /// <summary>
-    /// F-M716/F-M717 (finding 23.11.2026, 19:46 and 20:11): a row that is already gone when writing
+    /// ST-44/ST-44 (finding 23.11.2026, 19:46 and 20:11): a row that is already gone when writing
         /// is no error for a DELETE — the goal is reached; for an UPDATE there is nothing left to
         /// write. The cause is the delete propagation in the schema (<c>pack_track</c> hangs with
         /// <c>ON DELETE CASCADE</c> on <c>pack</c> and <c>track</c>): the cascade clears away rows that the
@@ -2382,7 +2382,7 @@ public sealed class ScribeSqliteContext : DbContext
             }
 
             Logger?.LogWarning(
-                "[Sub Scribe-DB] {Count} row(s) were already gone when the write ran — dropped as done, retry {Round} (F-M716/F-M717).",
+                "[Sub Scribe-DB] {Count} row(s) were already gone when the write ran — dropped as done, retry {Round} (ST-44/ST-44).",
                 verschwunden.Count,
                 runde);
 
@@ -2399,14 +2399,14 @@ public sealed class ScribeSqliteContext : DbContext
         throw offen;
     }
 
-    /// <summary>F-M514: the one exception shape the tracker repair answers to.</summary>
+    /// <summary>ST-17: the one exception shape the tracker repair answers to.</summary>
     /// <param name="ex">The thrown exception.</param>
     /// <returns>True when this is the Detached-ghost failure of the command batch preparer.</returns>
     private static bool IsDetachedGhost(Exception ex)
         => ex.Message.Contains("Unexpected entry.EntityState", StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M514: rebuilds the change tracker without the entries Entity Framework left as
+    /// ST-17: rebuilds the change tracker without the entries Entity Framework left as
     /// <c>Detached</c>, keeping every other row tracked with the state it had.
     /// <para>
     /// Setting <c>Entry.State = Detached</c> on the ghost does NOT remove it — measured against
@@ -2420,7 +2420,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     /// <returns>True when the tracker was rebuilt, false when even that failed.</returns>
     /// <summary>
-    /// F-M967: releases the ChangeTracker. The shared context lives as long as the plugin, and
+    /// QA-05: releases the ChangeTracker. The shared context lives as long as the plugin, and
     /// every row read stays tracked in it: measured on 11.12.2026 that was 41,362 rows.
     /// That costs object, state and key mapping per entry — and the GC cannot collect any of it
     /// as long as the context holds them. At the end of a run no write work is left
@@ -2445,7 +2445,7 @@ public sealed class ScribeSqliteContext : DbContext
 
             try
             {
-                // F-M1046: the page cache is released instead of waiting for the next GC.
+                // ST-47: the page cache is released instead of waiting for the next GC.
                 // It hangs on this connection; pooled siblings keep their own, small
                 // cache (cap 8 MB from ConfigurePragmas).
                 Database.ExecuteSqlRaw("PRAGMA shrink_memory;");
@@ -2457,7 +2457,7 @@ public sealed class ScribeSqliteContext : DbContext
 
             try
             {
-                // F-M1064: the rows are released, but the memory has not been given back yet —
+                // ST-47: the rows are released, but the memory has not been given back yet —
                 // measured on 16.12.2026 the heap stayed at 194–199 MB after a run, although only
                 // 8 rows stood in the context. A compacting GC at the end of the run gives it back;
                 // it costs a short pause, and afterwards no run is open any more.
@@ -2569,7 +2569,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void RequestSave()
     {
-        // F-M952 (measurement 09.12.2026, 23:00:46): the batch write bypassed the shared lock.
+        // RS-19 (measurement 09.12.2026, 23:00:46): the batch write bypassed the shared lock.
         // A run died with "A second operation was started on this context instance", while the
         // status page was reading the database — the same context, two threads. Now it counts and writes
         // under the same lock as every other access.
@@ -2589,7 +2589,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// compaction and disposal.
     /// </summary>
     /// <summary>
-    /// F-M1003: writes IMMEDIATELY, even when the batch writer counts nothing open.
+    /// CF-16: writes IMMEDIATELY, even when the batch writer counts nothing open.
     /// <see cref="FlushPending"/> returns at <c>_pendingWrites == 0</c> — whoever wants to read the row
     /// back after a write attempt needs a way that does not hang on that counter.
     /// </summary>
@@ -2601,7 +2601,7 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: the first column of all rows as text.</summary>
+    /// <summary>CF-16: the first column of all rows as text.</summary>
     /// <param name="sql">Query with {0} placeholders.</param>
     /// <param name="args">Values for the placeholders.</param>
     /// <returns>List of the text values.</returns>
@@ -2613,7 +2613,7 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: several statements in ONE transaction — journal and summary row together.</summary>
+    /// <summary>CF-16: several statements in ONE transaction — journal and summary row together.</summary>
     /// <param name="schritte">Statements with their values.</param>
     /// <returns>Affected rows per statement.</returns>
     public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
@@ -2632,7 +2632,7 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: read a number — the sum of the counter journal.</summary>
+    /// <summary>CF-16: read a number — the sum of the counter journal.</summary>
     /// <param name="sql">Query with {0} placeholders.</param>
     /// <param name="args">Values for the placeholders.</param>
     /// <returns>The first number of the first row, 0 when there is none.</returns>
@@ -2649,7 +2649,7 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1003: writes immediately, even when the batch writer counts nothing open.</summary>
+    /// <summary>CF-16: writes immediately, even when the batch writer counts nothing open.</summary>
     public void SaveNow()
     {
         lock (Gate)
@@ -2662,7 +2662,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>Commits accumulated writes now.</summary>
     public void FlushPending()
     {
-        // F-M952: SaveChanges belongs under the same lock as reading and writing. Without that, a
+        // RS-19: SaveChanges belongs under the same lock as reading and writing. Without that, a
         // concurrent request (status page, diagnostics) could use the context in the middle of the batch write —
         // the run then aborted with an InvalidOperationException. The lock is
         // re-entrant, so nested calls from locked blocks stay allowed.
@@ -2700,7 +2700,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>Pipeline run bookkeeping.</summary>
     public DbSet<PipelineRunEntity> RunRows => Set<PipelineRunEntity>();
 
-    /// <summary>F-M542: TMDb answers, so a restart does not re-ask the same questions.</summary>
+    /// <summary>QA-09: TMDb answers, so a restart does not re-ask the same questions.</summary>
 
     /// <summary>Area 5: cumulative GUI counters.</summary>
     public DbSet<StatusStatsEntity> StatusRows => Set<StatusStatsEntity>();
@@ -2708,22 +2708,22 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>Area 6: the last run of each worker.</summary>
     public DbSet<WorkerRunEntity> WorkerRunRows => Set<WorkerRunEntity>();
 
-    /// <summary>The published season packs — one row per season, language and variant (F-M390).</summary>
+    /// <summary>The published season packs — one row per season, language and variant (ST-22).</summary>
     public DbSet<PackEntity> PackRows => Set<PackEntity>();
 
-    /// <summary>F-M601: the aired episode numbers per season, so a restart does not re-ask IMDb/TMDb.</summary>
+    /// <summary>UP-23: the aired episode numbers per season, so a restart does not re-ask IMDb/TMDb.</summary>
     public DbSet<AiredSeasonEntity> AiredSeasonRows => Set<AiredSeasonEntity>();
 
-    /// <summary>F-M604: the stored pack verdicts with the signature of the members they were made for.</summary>
+    /// <summary>UP-23: the stored pack verdicts with the signature of the members they were made for.</summary>
     public DbSet<PackSeasonEntity> PackSeasonRows => Set<PackSeasonEntity>();
 
-    /// <summary>F-M1175: the season census — one row per episode and its file languages.</summary>
+    /// <summary>UP-49: the season census — one row per episode and its file languages.</summary>
     public DbSet<SeasonCensusEntity> SeasonCensusRows => Set<SeasonCensusEntity>();
 
-    /// <summary>F-M605: the remembered refusals of the sources, per track and content hash.</summary>
+    /// <summary>TM-19: the remembered refusals of the sources, per track and content hash.</summary>
     public DbSet<SourceRefusalEntity> SourceRefusalRows => Set<SourceRefusalEntity>();
 
-    /// <summary>F-M608: the titles whose creation keeps failing, and the ones paused right now.</summary>
+    /// <summary>TM-18: the titles whose creation keeps failing, and the ones paused right now.</summary>
     public DbSet<TitleFailureEntity> TitleFailureRows => Set<TitleFailureEntity>();
 
     /// <summary>
@@ -2755,7 +2755,7 @@ public sealed class ScribeSqliteContext : DbContext
         Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
         Database.ExecuteSqlRaw("PRAGMA synchronous=NORMAL;");
 
-        // F-M1046 (operator question 15.12.2026: "Are there generell recommendations how to handle a
+        // ST-47 (operator question 15.12.2026: "Are there generell recommendations how to handle a
         // sqllite db to optimise pace and ram at the same time?"): the page cache is explicitly
         // set to the default of 2 MB per connection (-2000 counts KiB; a positive value counted
         // pages). Measured on 15.12.2026 on a file with 50,000 rows / 14.9 MB: cache_size
@@ -2790,7 +2790,7 @@ public sealed class ScribeSqliteContext : DbContext
             ("file", FileRows.LongCount()),
             ("track", TrackRows.LongCount()),
             ("sidecar", SidecarRows.LongCount()),
-            // F-M672: the three source tables stand in place of the matrix and the rejected
+            // ST-19: the three source tables stand in place of the matrix and the rejected
             // candidates — the diagnostics count them individually, because their rows are different things.
             ("upload", UploadRows.LongCount()),
             ("reference", ReferenceRows.LongCount()),
@@ -2830,13 +2830,13 @@ public sealed class ScribeSqliteContext : DbContext
         optionsBuilder.EnableSensitiveDataLogging(false);
     }
 
-    /// <summary>F-M672: the model of the three source tables.</summary>
+    /// <summary>ST-19: the model of the three source tables.</summary>
     public DbSet<UploadEntity> UploadRows => Set<UploadEntity>();
 
-    /// <summary>F-M672: the model of the references.</summary>
+    /// <summary>ST-19: the model of the references.</summary>
     public DbSet<ReferenceEntity> ReferenceRows => Set<ReferenceEntity>();
 
-    /// <summary>F-M672: the model of the bad downloads.</summary>
+    /// <summary>ST-19: the model of the bad downloads.</summary>
     public DbSet<BadAppleEntity> BadAppleRows => Set<BadAppleEntity>();
 
     /// <inheritdoc />
@@ -2858,7 +2858,7 @@ public sealed class ScribeSqliteContext : DbContext
         {
             e.ToTable("file");
             e.HasKey(x => x.FileId);
-            // F-M671: the hash is the ADDRESS under which the file is found again — unique, but
+            // ST-21: the hash is the ADDRESS under which the file is found again — unique, but
             // not the identity. A second record with the same hash would be the same file.
             e.HasIndex(x => x.OsHash).IsUnique();
             e.HasIndex(x => x.ImdbId);
@@ -2870,7 +2870,7 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<TrackEntity>(e =>
         {
             e.ToTable("track");
-            // F-M676: the key is the ID ITSELF (`#yyyyy#zzz`); the file stands in it. The derived
+            // ST-20: the key is the ID ITSELF (`#yyyyy#zzz`); the file stands in it. The derived
             // `FileId` does not belong in the table — a second column would be the same statement twice.
             e.HasKey(x => x.TrackId);
             e.Ignore(x => x.FileId);
@@ -2890,7 +2890,7 @@ public sealed class ScribeSqliteContext : DbContext
             e.HasIndex(x => x.Language);
         });
 
-        // F-M677: a container's membership — the array, row by row.
+        // ST-19: a container's membership — the array, row by row.
         modelBuilder.Entity<PackTrackEntity>(e =>
         {
             e.ToTable("pack_track");
@@ -2905,7 +2905,7 @@ public sealed class ScribeSqliteContext : DbContext
         {
             e.ToTable("counters");
             // Key, not the numeric Id: the previous engine's auto id is what made an upsert unable
-            // to find the row it meant to update (F-M194). The business key is the identity.
+            // to find the row it meant to update (ST-13). The business key is the identity.
             e.HasKey(x => x.Key);
             e.HasIndex(x => x.Expires);
         });
@@ -2933,7 +2933,7 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<PackEntity>(e =>
         {
             e.ToTable("pack");
-            // F-M671: the pack carries its own identifier; the season key stays the address under
+            // ST-21: the pack carries its own identifier; the season key stays the address under
             // which the callers ask for it — unique, so that "one container per season/language/variant/
             // source" still holds.
             e.HasKey(x => x.PackId);
@@ -2942,28 +2942,28 @@ public sealed class ScribeSqliteContext : DbContext
             e.HasIndex(x => x.Season);
         });
 
-        // F-M601: explicit name, so the table created by EnsureAiredSeasonsTable is the one EF reads.
+        // UP-23: explicit name, so the table created by EnsureAiredSeasonsTable is the one EF reads.
         modelBuilder.Entity<AiredSeasonEntity>(e =>
         {
             e.ToTable("aired_seasons");
             e.HasKey(x => x.Id);
         });
 
-        // F-M608: and for the title ladder.
+        // TM-18: and for the title ladder.
         modelBuilder.Entity<TitleFailureEntity>(e =>
         {
             e.ToTable("title_failures");
             e.HasKey(x => x.Id);
         });
 
-        // F-M605: and for the remembered source refusals.
+        // TM-19: and for the remembered source refusals.
         modelBuilder.Entity<SourceRefusalEntity>(e =>
         {
             e.ToTable("source_refusals");
             e.HasKey(x => x.Id);
         });
 
-        // F-M672: the three source tables. The table names are the same ones that
+        // ST-19: the three source tables. The table names are the same ones that
         // SourceStore.EnsureTables (and the migration run before it) create — otherwise one part would write
         // into a table that the other never reads.
         modelBuilder.Entity<UploadEntity>(e =>
@@ -2985,20 +2985,20 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<BadAppleEntity>(e =>
         {
             e.ToTable("badapple");
-            // F-M679: the Member belongs to the key — two broken subs of a pack are two rows.
+            // ST-36: the Member belongs to the key — two broken subs of a pack are two rows.
             e.HasKey(x => new { x.SubjectId, x.Source, x.SourceId, x.Member });
             e.HasIndex(x => x.Source);
             e.HasIndex(x => new { x.SubjectId, x.Language });
         });
 
-        // F-M604: same contract for the pack verdicts.
+        // UP-23: same contract for the pack verdicts.
         modelBuilder.Entity<PackSeasonEntity>(e =>
         {
             e.ToTable("pack_seasons");
             e.HasKey(x => x.Id);
         });
 
-        // F-M1175: the season census of the files. The table name is spelled out for the same
+        // UP-49: the season census of the files. The table name is spelled out for the same
         // reason as the neighbours: the raw CREATE above and the model must agree.
         modelBuilder.Entity<SeasonCensusEntity>(e =>
         {
@@ -3035,11 +3035,11 @@ public sealed class ScribeSet<TEntity>
     private readonly ScribeSqliteContext _db;
     private readonly Func<TEntity, string> _keyText;
 
-    /// <summary>F-M1052: the same key as an expression, so that the database can read it.</summary>
+    /// <summary>ST-49: the same key as an expression, so that the database can read it.</summary>
     private readonly Expression<Func<TEntity, string>>? _keySql;
 
     /// <summary>
-    /// F-M1171: the same key, but split into its two columns — and therefore readable through the
+    /// ST-50: the same key, but split into its two columns — and therefore readable through the
     /// index that the primary key already carries. The concatenated form
     /// (<c>SubjectId || '|' || Source</c>) cannot use that index: SQLite has to build the text for
     /// every row before it can compare. Measured 25.12.2026: 7,156 mark reads per upload scan,
@@ -3069,7 +3069,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1171: the WHERE clause for one business key — as two equalities on the two columns when the
+    /// ST-50: the WHERE clause for one business key — as two equalities on the two columns when the
     /// key is composed of exactly two, otherwise over the one translated expression. Returns null when
     /// the key cannot be read from the database at all.
     /// </summary>
@@ -3102,7 +3102,7 @@ public sealed class ScribeSet<TEntity>
         return null;
     }
 
-    /// <summary>F-M1171: puts the two key parts in place of the two value parameters; the entity stays.</summary>
+    /// <summary>ST-50: puts the two key parts in place of the two value parameters; the entity stays.</summary>
     private sealed class ZweiFeldBinder : ExpressionVisitor
     {
         private readonly ParameterExpression _a;
@@ -3129,13 +3129,13 @@ public sealed class ScribeSet<TEntity>
         }
     }
 
-    /// <summary>F-M1071: rows that nobody needs any more after writing.</summary>
+    /// <summary>ST-47: rows that nobody needs any more after writing.</summary>
     private readonly List<TEntity> _forget = new();
 
     /// <summary>
-    /// F-M1071: write and forget. After the next successful write the row is taken out of the
+    /// ST-47: write and forget. After the next successful write the row is taken out of the
     /// context and the row store — it is written, and whoever only created it does not
-    /// hold it. The next upsert finds it via the database (F-M1071b).
+    /// hold it. The next upsert finds it via the database ().
     /// </summary>
     /// <param name="entity">The row just written.</param>
     public void ForgetAfterSave(TEntity entity)
@@ -3168,7 +3168,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M671: what a NEW row gets before it is attached — the identifier and, for a track,
+    /// ST-21: what a NEW row gets before it is attached — the identifier and, for a track,
     /// file, pack and track number. The hook only runs on creation; an existing row keeps its
     /// identifier, because an identifier is immutable.
     /// </summary>
@@ -3185,14 +3185,14 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M770: the area's rows for a reader that does not want to write — without memory.
+    /// CF-23: the area's rows for a reader that does not want to write — without memory.
     /// <para>
     /// WHY THIS METHOD EXISTS: <see cref="FindAll"/> is the write path. It pulls the whole table into
     /// the identity map, so that a row changed afterwards is exactly the instance that gets saved,
     /// and it keeps it for the lifetime of the shared context. For an endpoint that only reports,
     /// both are wrong: it needs the rows for a moment, and nobody will ever change them.
     /// Measured on 26.11.2026, the diagnostics endpoint thereby permanently hung some 13,000 rows in the context
-    /// (F-M769 showed 31,117 tracked rows), i.e. 10 to 30 MB that only a restart released.
+    /// (CF-23 showed 31,117 tracked rows), i.e. 10 to 30 MB that only a restart released.
     /// </para>
     /// <para>
     /// This method reads the same rows without tracking and does not touch the area's row store:
@@ -3211,7 +3211,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: a projection over the area, without pulling the area.
+    /// ST-48: a projection over the area, without pulling the area.
     /// <para>
     /// WHY THIS METHOD EXISTS: <see cref="FindAll"/> pulls the whole table into the identity map and
     /// keeps it for the lifetime of the shared context. For a count, a set of identifiers
@@ -3230,7 +3230,7 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The projection, one row per record.</returns>
     public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
     {
-        // F-M1172: counted, so a scan can tell database work from everything else.
+        // LG-07: counted, so a scan can tell database work from everything else.
         long uhr = StoreProbe.Start();
         List<TResult> zeilen;
         lock (_db.Gate)
@@ -3243,7 +3243,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: the same projection, but already filtered in the database.
+    /// ST-48: the same projection, but already filtered in the database.
     /// <para>
     /// WHY THE CONDITION GOES ALONG: the search for the tracks of ONE file previously pulled the whole table
     /// (13,431 rows) and filtered in memory. The filter belongs in the query — then what comes back is
@@ -3258,7 +3258,7 @@ public sealed class ScribeSet<TEntity>
         Expression<Func<TEntity, bool>> where,
         Expression<Func<TEntity, TResult>> selector)
     {
-        // F-M1172: counted, so a scan can tell database work from everything else.
+        // LG-07: counted, so a scan can tell database work from everything else.
         long uhr = StoreProbe.Start();
         List<TResult> zeilen;
         lock (_db.Gate)
@@ -3271,7 +3271,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1053: the hits of a condition, searched in the database.
+    /// ST-49: the hits of a condition, searched in the database.
     /// <para>
     /// WHY THIS METHOD EXISTS: <see cref="Find"/> and <see cref="FindAll"/> go via
     /// <see cref="Rows"/> and pull the WHOLE area into the context. The track search for ONE hash
@@ -3290,7 +3290,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1053: the first hit of a condition, searched in the database.
+    /// ST-49: the first hit of a condition, searched in the database.
     /// </summary>
     /// <param name="where">The condition.</param>
     /// <returns>The hit, or null.</returns>
@@ -3303,7 +3303,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1062: the first hit of a condition, without tracking the row.
+    /// ST-49: the first hit of a condition, without tracking the row.
     /// <para>
     /// WHY THIS METHOD EXISTS: <see cref="FindOneWhere"/> delivers a TRACKED row — right for
     /// the write path, wrong for a reader. Because the context lives as long as the process, every reader
@@ -3323,7 +3323,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1062: all hits of a condition, without tracking them.
+    /// ST-49: all hits of a condition, without tracking them.
     /// </summary>
     /// <param name="where">The condition.</param>
     /// <returns>The hits, without tracking.</returns>
@@ -3336,7 +3336,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: a number, counted in the database.
+    /// ST-48: a number, counted in the database.
     /// </summary>
     /// <param name="where">The condition.</param>
     /// <returns>The number of hits.</returns>
@@ -3349,7 +3349,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M770: the number of rows, without pulling the rows themselves into the context.
+    /// CF-23: the number of rows, without pulling the rows themselves into the context.
     /// </summary>
     /// <returns>The number of rows.</returns>
     public int CountReadOnly()
@@ -3373,16 +3373,16 @@ public sealed class ScribeSet<TEntity>
             treffer = Rows().Where(compiled).ToList();
         }
 
-        // F-M1172: an in-memory find over a whole table is the expensive kind — it gets counted.
+        // LG-07: an in-memory find over a whole table is the expensive kind — it gets counted.
         StoreProbe.FindCall(StoreProbe.Stop(uhr), treffer.Count);
         return treffer;
     }
 
     /// <summary>
-    /// F-M1173: many rows by one condition, read from the database in ONE query.
+    /// ST-50: many rows by one condition, read from the database in ONE query.
     /// <para>
     /// WHY: reading the marks of one item cost 26,028 single lookups per scan — 12.3 ms each,
-    /// 320 s of the 464 s that the source check took (measured 25.12.2026, F-M1172). The index was
+    /// 320 s of the 464 s that the source check took (measured 25.12.2026, LG-07). The index was
     /// already right; the number of calls was not. One query per item turns 14 lookups into one.
     /// </para>
     /// </summary>
@@ -3402,7 +3402,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1173: the rows of ONE subject prefix, as an index RANGE query.
+    /// ST-50: the rows of ONE subject prefix, as an index RANGE query.
     /// <para>
     /// Deliberately not <c>StartsWith</c>: that becomes <c>LIKE</c>, and SQLite can only use the index
     /// for LIKE when the case-insensitive comparison is switched off — without it every item costs a
@@ -3435,11 +3435,11 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row, or null.</returns>
     public TEntity? FindById(string id)
     {
-        // F-M1052: where the key is translatable, the database is asked for the ONE row. The
+        // ST-49: where the key is translatable, the database is asked for the ONE row. The
         // old path went via Rows() and thereby pulled the whole table into the context — for one row.
         // The row stays tracked nonetheless: the write path needs the instance that gets saved,
         // and for a tracked query EF returns the instance already tracked.
-        // F-M1171: two-part keys go over their two columns so the primary-key index answers them.
+        // ST-50: two-part keys go over their two columns so the primary-key index answers them.
         var where = WhereById(id);
         if (where != null)
         {
@@ -3456,7 +3456,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1052: read ONE row without loading the area.
+    /// ST-49: read ONE row without loading the area.
     /// <para>
     /// WHY THIS METHOD EXISTS: <see cref="FindById"/> goes via <see cref="Rows"/> and thereby pulls
     /// the WHOLE table into the context — on the first hit, for a single row. Measured on
@@ -3473,7 +3473,7 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row or null; without a translatable key the old path.</returns>
     public TEntity? FindByIdDetached(string id)
     {
-        // F-M1171: two-part keys are read through their two columns — the primary-key index answers
+        // ST-50: two-part keys are read through their two columns — the primary-key index answers
         // them, instead of building the concatenated text for every row of the table.
         var where = WhereById(id);
         if (where == null)
@@ -3488,7 +3488,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M986: reads ONE row straight from the file, without the area's row cache.
+    /// LG-03: reads ONE row straight from the file, without the area's row cache.
     /// <para>
     /// Measured on 12.12.2026: the statistics row had stood still since 11.12. 14:31, although a reset at
     /// 20:40 and a run at 03:20 with 19 stored subtitles followed. The reason lay in the reading:
@@ -3530,7 +3530,7 @@ public sealed class ScribeSet<TEntity>
     /// <returns>True when at least one row matches.</returns>
     public bool Exists(Expression<Func<TEntity, bool>> predicate)
     {
-        // F-M1068: a yes/no question loads no area. `Rows()` pulls the WHOLE table into the
+        // ST-49: a yes/no question loads no area. `Rows()` pulls the WHOLE table into the
         // context — via `Exists` the content check asked for a text and afterwards held
         // every track and every sidecar. First what already stands in the context (also rows not yet
         // written), then the database without tracking.
@@ -3582,7 +3582,7 @@ public sealed class ScribeSet<TEntity>
     {
         var key = _keyText(entity);
 
-        // F-M514: WITHOUT A KEY THERE IS NO ROW — and a write attempt must not
+        // ST-17: WITHOUT A KEY THERE IS NO ROW — and a write attempt must not
         // poison the store. Entity Framework cannot track a row without a business key; since
         // EF Core 10 it then stays in the Change Tracker as Detached, and EVERY later
         // SaveChanges of this context throws "Unexpected entry.EntityState: Detached". It is therefore
@@ -3591,14 +3591,14 @@ public sealed class ScribeSet<TEntity>
         if (string.IsNullOrEmpty(key))
         {
             _db.Logger?.LogWarning(
-                "[Sub Scribe-DB] {Area}: a row without a business key was not written (F-M514)",
+                "[Sub Scribe-DB] {Area}: a row without a business key was not written (ST-17)",
                 typeof(TEntity).Name);
             return;
         }
 
         var existing = Rows().FirstOrDefault(r => string.Equals(_keyText(r), key, StringComparison.Ordinal));
 
-        // F-M1071b: a row that was written and forgotten is no longer known to the row store —
+        // : a row that was written and forgotten is no longer known to the row store —
         // the database knows it. Without this look, the next run would create an INSERT
         // on an existing key.
         if (existing == null)
@@ -3618,7 +3618,7 @@ public sealed class ScribeSet<TEntity>
 
         if (existing == null)
         {
-            // F-M671: the identifier is assigned BEFORE attaching — a row without an identifier is no
+            // ST-21: the identifier is assigned BEFORE attaching — a row without an identifier is no
             // row, and a pull-along after attaching would be a second truth about the same row.
             _onNew?.Invoke(entity);
 
@@ -3629,7 +3629,7 @@ public sealed class ScribeSet<TEntity>
         }
         else if (!ReferenceEquals(existing, entity))
         {
-            // F-M671: the IDENTIFIER of the existing row survives the write. A caller that
+            // ST-21: the IDENTIFIER of the existing row survives the write. A caller that
             // builds a fresh instance without an identifier (the normal case) must not clear it — otherwise
             // "immutable" would only be an assertion.
             string? gehalten = null;
@@ -3694,10 +3694,10 @@ public sealed class ScribeSet<TEntity>
                 var key = _keyText(e);
                 if (string.IsNullOrEmpty(key))
                 {
-                    // F-M514: see UpsertCore — a keyless row is not a row, and attaching it would
+                    // ST-17: see UpsertCore — a keyless row is not a row, and attaching it would
                     // leave a Detached entry that breaks every later write of this context.
                     _db.Logger?.LogWarning(
-                        "[Sub Scribe-DB] {Area}: a row without a business key was not written (F-M514)",
+                        "[Sub Scribe-DB] {Area}: a row without a business key was not written (ST-17)",
                         typeof(TEntity).Name);
                     continue;
                 }
@@ -3717,7 +3717,7 @@ public sealed class ScribeSet<TEntity>
                 // When the caller passed the SAME instance the cache handed out, it mutated that
                 // tracked instance in place and there is nothing to copy — the change is visible to
                 // Entity Framework's change tracker, and SaveChanges is what persists it. Skipping
-                // the save in that case is exactly the F-M192 defect: the reset reported success
+                // the save in that case is exactly the CF-05 defect: the reset reported success
                 // while the rows kept their markers, because the marked list was never written.
             }
 
@@ -3736,11 +3736,11 @@ public sealed class ScribeSet<TEntity>
         {
             foreach (var e in entities)
             {
-                // F-M514: a keyless row is not a row — see UpsertCore.
+                // ST-17: a keyless row is not a row — see UpsertCore.
                 if (string.IsNullOrEmpty(_keyText(e)))
                 {
                     _db.Logger?.LogWarning(
-                        "[Sub Scribe-DB] {Area}: a row without a business key was not written (F-M514)",
+                        "[Sub Scribe-DB] {Area}: a row without a business key was not written (ST-17)",
                         typeof(TEntity).Name);
                     continue;
                 }
@@ -3754,7 +3754,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M671: removes exactly the passed row. Needed because the track and sidecar areas are addressed via their
+    /// ST-21: removes exactly the passed row. Needed because the track and sidecar areas are addressed via their
     /// ADDRESS (hash, position or content), but the row that has to be deleted is the one the
     /// caller holds — its identifier is not the address.
     /// </summary>
@@ -3806,7 +3806,7 @@ public sealed class ScribeSet<TEntity>
         var compiled = predicate.Compile();
         lock (_db.Gate)
         {
-            // F-M716 (finding 23.11.2026, 19:46): whoever registers the same row for deletion twice in the same context
+            // ST-44 (finding 23.11.2026, 19:46): whoever registers the same row for deletion twice in the same context
             // has their second DELETE hit 0 rows — and EF throws a
             // DbUpdateConcurrencyException for that, which aborted the whole cleanup run (PruneOrphanedPacks →
             // ForgetSubject, four delete calls in a row). Rows already marked as deleted
@@ -3851,7 +3851,7 @@ public sealed class ScribeSet<TEntity>
             // a second read returns that same instance rather than a detached copy that would be
             // re-attached and throw. These areas are small by construction (117 rows measured), so
             // holding them for the context's lifetime is the cheap side of the trade.
-            // F-M1172: a full load is the one thing a scan must not do per item — it gets counted.
+            // LG-07: a full load is the one thing a scan must not do per item — it gets counted.
             long uhr = StoreProbe.Start();
             _rowCache = _db.Set<TEntity>().ToList();
             StoreProbe.RowLoad(StoreProbe.Stop(uhr), _rowCache.Count);
@@ -3862,7 +3862,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1043: releases the cached row list and lets it reload on the next access.
+    /// QA-05: releases the cached row list and lets it reload on the next access.
     /// <para>
     /// The list is deliberately an identity map (see <c>Rows</c>): the write path presupposes
     /// that the row a caller holds is the SAME instance that the context tracks. Keeping it

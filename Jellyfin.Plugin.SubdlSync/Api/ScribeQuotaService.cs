@@ -23,7 +23,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M70 (user decision 09.09.2026 "show API-key usage in the general menu"):
+/// RS-09 (user decision 09.09.2026 "show API-key usage in the general menu"):
 /// plugin API endpoint that reports the live SubDL account quota
 /// (requestUsage / downloadUsage) to the config page. The endpoint proxies
 /// the SubDL /api/v1/me call SERVER-SIDE so the API key never travels to the
@@ -39,22 +39,22 @@ public class ScribeQuota : ControllerBase
 {
     private readonly ILogger<ScribeQuota> _logger;
 
-    // F-M343: /me is a SubDL call like any other, so it identifies the plugin too.
+    // TM-03: /me is a SubDL call like any other, so it identifies the plugin too.
     private static readonly Lazy<HttpClient> SharedHttp = new(() => ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(20)));
 
-    // F-M70: 5-minute cache — repeated page loads/reloads don't hit SubDL at all.
+    // RS-09: 5-minute cache — repeated page loads/reloads don't hit SubDL at all.
     // Key + fetch time travel WITH the cache so (a) a changed API key never shows
     // the old key's numbers (cache bypass on key change, user decision 09.09.2026)
     // and (b) the UI can display when the data was last fetched.
     private static (DateTime ExpiresUtc, DateTime FetchedUtc, string Key, JsonElement Body)? _cached;
     private static readonly object CacheLock = new();
 
-    // F-M811: the rows per source carry the numbers that the sources name THEMSELVES (SubDL two
+    // SR-22: the rows per source carry the numbers that the sources name THEMSELVES (SubDL two
     // counters, opensubtitles.com one). They are cached separately because they take a
     // different path (quota query per source instead of one /me call) — and with the same
     // five-minute deadline, so that reloading the page triggers no third-party calls.
     //
-    // F-M1122 (operator order 20.12.2026: "es wird anscheinend gewartet bis antworten von allen apis
+    // SR-42 (operator order 20.12.2026: "es wird anscheinend gewartet bis antworten von allen apis
     // vorliegen und dann gezeichnet. das einfach pro source pollen und dann einzeln zeichnen"):
     // the cache is per SOURCE, not one list for everything. A page that asks one source at a time
     // draws each bar as soon as that source answers, instead of waiting for the slowest one.
@@ -79,7 +79,7 @@ public class ScribeQuota : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        // F-M730: the key comes from the source's file (`sources/subdl.json`), no longer from the
+        // SR-13: the key comes from the source's file (`sources/subdl.json`), no longer from the
         // plugin configuration — the same single store as for the four jobs and the account maintenance.
         var plugin = Plugin.Instance;
         string? key = Jellyfin.Plugin.SubScribe.Sources.SourceSettingsFile
@@ -95,7 +95,7 @@ public class ScribeQuota : ControllerBase
             return Ok(new { error = "no-api-key", sources = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false) });
         }
 
-        // F-M811: the rows of all sources stand beside the old answer. They are fetched BEFORE the lock
+        // SR-22: the rows of all sources stand beside the old answer. They are fetched BEFORE the lock
         // — an await in a lock body is not allowed in C# (CS1996), and the lock should
         // anyway protect only the cache, not wrap a network call.
         var zeilen = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false);
@@ -149,7 +149,7 @@ public class ScribeQuota : ControllerBase
     // errors. All strings resolved server-side; UI only formats numbers.
     /// <summary>
     /// The LOCAL deferral state for the answer: every worker that has a deferred fire pending, with
-    /// the moment it is due (F-M288/F-M294, reworked 03.10.2026).
+    /// the moment it is due (RS-09/LG-18, reworked 03.10.2026).
     /// <para>
     /// The server counters cannot express this. They can read 3/1000 while a worker is already
     /// deferred, so a box built from them alone shows blue bars and no hint that nothing will run
@@ -171,9 +171,9 @@ public class ScribeQuota : ControllerBase
     /// <returns>The deferred workers, each with its short name, cause and due moment; empty when nothing is deferred.</returns>
 
     /// <summary>
-    /// F-M475: the reason of the PENDING attempt that belongs to this worker, or null when the worker
+    /// UP-29: the reason of the PENDING attempt that belongs to this worker, or null when the worker
     /// has no pending fire (or is not one of the two directions). Kept out of the note loop so the loop
-    /// itself stays direction-blind — every worker runs through the same pass (F-M436).
+    /// itself stays direction-blind — every worker runs through the same pass (UP-24).
     /// </summary>
     /// <param name="coord">The scheduler, or null while the plugin is still starting.</param>
     /// <param name="workerKey">The worker's key.</param>
@@ -195,7 +195,7 @@ public class ScribeQuota : ControllerBase
             return coord.PendingFireReason(upload: true);
         }
 
-        // F-M475 (operator order 15.11.2026, "that should have been the case long ago"): the maintenance slots carry
+        // UP-29 (operator order 15.11.2026, "that should have been the case long ago"): the maintenance slots carry
         // their reason the same way. They deferred for one cause only — a busy run lock — but they used
         // to print the previous run's text beside a fresh moment, exactly like the direction rows did.
         if (string.Equals(workerKey, "SubdlSyncDatabaseRefreshTask", StringComparison.Ordinal))
@@ -220,7 +220,7 @@ public class ScribeQuota : ControllerBase
     {
         var entries = new System.Collections.Generic.List<object>();
 
-        // F-M352 (operator order 19.10.2026): the switched-off directions belong on the SAME line as the
+        // LG-17 (operator order 19.10.2026): the switched-off directions belong on the SAME line as the
         // deferral ("as status text where the deferred fire at x pm also stands"), so they travel in the
         // same payload. Read before any early return — a page with nothing deferred still has to state
         // that a direction is off.
@@ -235,7 +235,7 @@ public class ScribeQuota : ControllerBase
 
             var fires = coord.GetPendingFires();
 
-            // F-M436: an empty fire list no longer ends the pass — a worker whose last run failed keeps
+            // UP-24: an empty fire list no longer ends the pass — a worker whose last run failed keeps
             // its note until it runs ok again, fire or no fire. The loop below simply finds nothing to
             // say for a healthy worker, so the old early return is gone on purpose.
 
@@ -253,7 +253,7 @@ public class ScribeQuota : ControllerBase
                     Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
                     StringComparison.Ordinal);
 
-                // F-M436 (operator decision 04.11.2026): a failure keeps its voice until the worker's
+                // UP-24 (operator decision 04.11.2026): a failure keeps its voice until the worker's
                 // NEXT run succeeds — not only while a retry happens to be pending. The row's own red
                 // lamp says "failed" (or yellow "defer" while a fire waits) but it never carries the
                 // cause, so without this the reason vanishes the moment the fire is consumed.
@@ -263,13 +263,13 @@ public class ScribeQuota : ControllerBase
                     continue;
                 }
 
-                // F-M475 (operator finding 15.11.2026, "defer by 15 min appears nowhere,
+                // UP-29 (operator finding 15.11.2026, "defer by 15 min appears nowhere,
                 // instead defer to the old anchor"): the reason is taken from the PENDING FIRE,
-                // not from the worker row. The row is the last run's verdict and — by design, F-M436 —
+                // not from the worker row. The row is the last run's verdict and — by design, UP-24 —
                 // keeps its text until the next successful run; pairing it with a fresh moment printed
                 // "download quota/rate limit — rescheduled — next attempt 4:24 AM" while the real wait
                 // was the library scan that had just deferred the seed by 15 minutes. The direction
-                // mapping lives in the helper, so this loop stays direction-blind (F-M436).
+                // mapping lives in the helper, so this loop stays direction-blind (UP-24).
                 var fireReason = PendingReasonForWorker(coord, worker.Key);
 
                 var reason = string.Empty;
@@ -285,34 +285,34 @@ public class ScribeQuota : ControllerBase
                              Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Deferred,
                              StringComparison.Ordinal))
                 {
-                    // The pending attempt's own reason wins over the row's stored text (F-M475).
+                    // The pending attempt's own reason wins over the row's stored text (UP-29).
                     reason = fireReason ?? row!.Detail ?? string.Empty;
                 }
                 else if (hasFire)
                 {
-                    // No direction row was written (F-M365: nothing ran, so nothing to record), but an
-                    // attempt is pending — it still has to say why (F-M475).
+                    // No direction row was written (LG-16: nothing ran, so nothing to record), but an
+                    // attempt is pending — it still has to say why (UP-29).
                     reason = fireReason ?? string.Empty;
                 }
 
-                // F-M470 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
-                // postprocessing order has its OWN line on the page ("Postprocessing due <when>", F-M445),
+                // DL-23 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
+                // postprocessing order has its OWN line on the page ("Postprocessing due <when>", UP-27),
                 // so it must not be repeated here — the same moment stood twice, once as "Postprocessing
                 // due 9:04 PM" and once as "Upl. Postproc.: schedule — next attempt Wed 9:04 PM".
-                // F-M447 had given it the word "schedule" on this line; that turned a duplicate into a
+                // UP-32 had given it the word "schedule" on this line; that turned a duplicate into a
                 // duplicate with a nicer word. The schedule is the other line's job. What stays is the one
                 // thing this line alone can say: a FAILED postprocessing run, whose cause would otherwise
-                // vanish (F-M436).
+                // vanish (UP-24).
                 if (string.Equals(worker.Key, Jellyfin.Plugin.SubScribe.Registry.WorkerOffState.PostprocessWorkerKey, StringComparison.Ordinal)
                     && !isFailed)
                 {
                     continue;
                 }
 
-                // F-M918: if BOTH pots are pending for the direction, the line names the second as well. Until now
-                // it showed only the earlier one (F-M902) — the daily fire was thereby invisible, although it stood
+                // UP-32: if BOTH pots are pending for the direction, the line names the second as well. Until now
+                // it showed only the earlier one (SR-24) — the daily fire was thereby invisible, although it stood
                 // in the file and the worker line carried it. The direction assignment lives in the helper,
-                // so that this loop stays direction-blind (F-M436, F-M470).
+                // so that this loop stays direction-blind (UP-24, DL-23).
                 var zweites = SecondFireForWorker(coord, worker.Key);
 
                 entries.Add(new
@@ -338,9 +338,9 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M918: the SECOND pending appointment of a direction — the one that <see cref="Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.TryDirectionFires"/>
+    /// UP-32: the SECOND pending appointment of a direction — the one that <see cref="Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.TryDirectionFires"/>
     /// knows in addition. Empty when only one pot is pending or the worker is no direction. The
-    /// direction assignment belongs here and not in the loop that runs over ALL workers (F-M436).
+    /// direction assignment belongs here and not in the loop that runs over ALL workers (UP-24).
     /// </summary>
     /// <param name="coord">The schedule, or null during a restart.</param>
     /// <param name="workerKey">The key of the worker.</param>
@@ -378,16 +378,16 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M879 (operator instruction 02.12.2026: "Recovery fire (latest of the single daily recovery fires
+    /// SR-42 (operator instruction 02.12.2026: "Recovery fire (latest of the single daily recovery fires
     /// including jitter from ss, os, subdl)"): the ONE restart fire of the fetch, as the
-    /// schedule keeps it — the collector keeps the latest of all pending appointments (F-M822),
-    /// and every source brings its rolled extra along (30..300 min, F-M874). The bars show
+    /// schedule keeps it — the collector keeps the latest of all pending appointments (SR-24),
+    /// and every source brings its rolled extra along (30..300 min, SR-24). The bars show
     /// by contrast only what the source reports itself: its counter and its own deadline.
     /// </summary>
     /// <returns>The point in time in UTC, or null when no fire is pending.</returns>
 
     /// <summary>
-    /// F-M352: what the status line says about directions and maintenance workers that do not run on
+    /// LG-17: what the status line says about directions and maintenance workers that do not run on
     /// their own — "off" for a direction that cannot start at all, "manual" for a worker whose cadence
     /// is Manual (its dashboard button still runs it).
     /// </summary>
@@ -430,7 +430,7 @@ public class ScribeQuota : ControllerBase
                 notes.Add("upload manual");
             }
 
-            // F-M352 (operator order 19.10.2026, "Upload Postprocessing off please replace completely with manual
+            // LG-17 (operator order 19.10.2026, "Upload Postprocessing off please replace completely with manual
             // setting"): the postprocessing has exactly ONE wording
             // is off or the cadence sits on Manual, the fact is the same: it does not run by itself, and
             // its button does. No "off" for this worker.
@@ -467,7 +467,7 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M811 (operator order 29.11.2026: "We have a bar chart in the GUI there … must now
+    /// SR-22 (operator order 29.11.2026: "We have a bar chart in the GUI there … must now
     /// SubDL plan: free, Opensubtitles plan: XXX"): the bars PER SOURCE.
     /// <para>
     /// The path is source-blind: the registry is built, every source is asked for its quota,
@@ -485,7 +485,7 @@ public class ScribeQuota : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <returns>One row per counter and source; empty as long as the registry does not stand.</returns>
     /// <summary>
-    /// F-M1122 (operator order 20.12.2026: „das einfach pro source pollen und dann einzeln
+    /// SR-42 (operator order 20.12.2026: „das einfach pro source pollen und dann einzeln
     /// zeichnen"): the rows of ONE source. The page asks source by source and draws each bar the
     /// moment its answer is there — before, one answer carried every source and the page waited
     /// for the slowest one before it drew anything.
@@ -508,7 +508,7 @@ public class ScribeQuota : ControllerBase
 
     /// <summary>
     /// Every row of every source, in the page's order. Kept for callers of the old answer; the page
-    /// itself no longer uses it (F-M1122 — it polls <see cref="Source"/> per source instead).
+    /// itself no longer uses it (SR-42 — it polls <see cref="Source"/> per source instead).
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The rows of all sources.</returns>
@@ -523,12 +523,12 @@ public class ScribeQuota : ControllerBase
         return rows;
     }
 
-    // F-M867 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
+    // SR-30 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
     // the order subsouce, subdl, os"): the bars follow the same order as cards, tabs and runs — the
     // operator's stored list, otherwise the seats. The order of the self-report is NOT authoritative
     // for that: it leads with SubDL, because that is where the account sits, and the bars would
     // thereby lag behind the page.
-    // F-M1122: wyzie.io stands BEFORE opensubtitles.com, exactly like its light on the page.
+    // SR-42: wyzie.io stands BEFORE opensubtitles.com, exactly like its light on the page.
     private static System.Collections.Generic.List<string> QuotaOrder()
     {
         var plugin = Plugin.Instance;
@@ -588,7 +588,7 @@ public class ScribeQuota : ControllerBase
                     catch (Exception ex)
                     {
                         _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", quelle.Key, richtung ? "downloads" : "requests", ex.Message);
-                        // F-M839: an error while reading is no statement about the quota — the
+                        // SR-40: an error while reading is no statement about the quota — the
                         // row stays and names it. Before, the whole block of the source disappeared
                         // together with the exception.
                         rows.Add(new
@@ -607,7 +607,7 @@ public class ScribeQuota : ControllerBase
                         continue;
                     }
 
-                    // F-M839: only a source WITHOUT a quota gets no row. One that keeps one and just
+                    // SR-40: only a source WITHOUT a quota gets no row. One that keeps one and just
                     // cannot read it at the moment keeps its row — otherwise a failed login
                     // (HTTP 503, measured 30.11.2026) takes the bar with it.
                     if (!antwort.KeepsQuota)
@@ -615,7 +615,7 @@ public class ScribeQuota : ControllerBase
                         continue;
                     }
 
-                    // F-M1164: the row shows the truth of ITS pot. When the verdict belongs to the
+                    // SR-40: the row shows the truth of ITS pot. When the verdict belongs to the
                     // other pot, the answer carries the row's own numbers in `BarRow` — the run
                     // keeps reading the verdict above.
                     var reihe = antwort.BarRow ?? antwort;
@@ -623,10 +623,10 @@ public class ScribeQuota : ControllerBase
                     {
                         key = quelle.Key,
                         name = quelle.Name,
-                        // F-M839: a source without its own fetch quota names its row after the
+                        // SR-40: a source without its own fetch quota names its row after the
                         // window of its rate ("requests (hour)"), not after a direction that does
                         // not exist there.
-                        // F-M1045: a real quota keeps its direction and gets the window
+                        // SR-40: a real quota keeps its direction and gets the window
                         // behind it ("downloads (day)") — the earlier form put the window IN PLACE OF
                         // the direction, which at subdl.com would have turned "downloads" into "requests".
                         direction = antwort.Window is { Length: > 0 } fenster839
@@ -634,7 +634,7 @@ public class ScribeQuota : ControllerBase
                             : (richtung ? "downloads" : "requests")
                                 + (antwort.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
                         plan = antwort.Plan,
-                        // F-M1164: the row shows the truth of ITS pot. When the verdict belongs to
+                        // SR-40: the row shows the truth of ITS pot. When the verdict belongs to
                         // the other pot, the answer carries the row's own numbers in `BarRow` —
                         // the run keeps reading the verdict above.
                         state = reihe.State.ToString(),
@@ -705,7 +705,7 @@ public class ScribeQuota : ControllerBase
         return key;
     }
 
-    // F-M811: the old answer (plan/search/fetches from SubDL) plus the rows of all sources. The old
+    // SR-22: the old answer (plan/search/fetches from SubDL) plus the rows of all sources. The old
     // fields stay unchanged, because the page already reads them and removing them would be its own
     // step — the new rows stand beside them.
     private static object WrapWithSources(JsonElement me, DateTime fetchedUtc, bool cached, System.Collections.Generic.List<object> rows)
@@ -749,7 +749,7 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M867: the place of a source in the display order; what the order does not name
+    /// SR-30: the place of a source in the display order; what the order does not name
     /// stands at the back.
     /// </summary>
     /// <param name="reihe">The display order as keys.</param>

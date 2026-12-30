@@ -15,20 +15,20 @@ those of `TERMS.md`.
 The rules stand in the chapter files beside this one, one topic per file. This page names them and
 keeps the entry point stable; a rule has exactly one home.
 
-## 2026-12-12 — every download goes through the store (F-M980, F-M981)
+## 2026-12-12 — every download goes through the store (SR-34, SR-35)
 
 Until 12.12.2026 only containers were written, and two sources (opensubtitles.com, moviesubtitles.org) never
 touched the store at all. Now every fetched body is stored: a body that is not a ZIP is wrapped into a one-entry
 container first (`PutBody`/`WrapSingle`) and unwrapped again on the way out (`TryGetBody`). The key names the FILE
 (`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`, `wyzie-<id>.srt`, `yts-<slug>.srt`), never a shared page — the
 archive keys of SubDL/tvsubtitles stay as they are. A hit costs neither a request nor a quota unit; the response
-carries `ServedFromCache` (F-M845).
+carries `ServedFromCache` (SR-34).
 
-File names are made portable (F-M981): only letters, digits, `-`, `_` and `.` survive, everything else becomes `_`,
+File names are made portable (SR-35): only letters, digits, `-`, `_` and `.` survive, everything else becomes `_`,
 and a short hash of the original key is appended when anything was replaced. A colon — Windows drive separator and
 alternate data stream, refused by many SMB shares — therefore never reaches the disk.
 
-## 2026-12-12 — the parsed answer is what is kept (F-M989)
+## 2026-12-12 — the parsed answer is what is kept (SR-35)
 
 The shelf used to hold raw responses only, which meant a page with menus, graphics, scripts and a session marker
 had to be stored whole if a source had no interface — and its charset had to survive the round trip. That question
@@ -40,7 +40,7 @@ One lifetime per kind instead of one per source: search 60 minutes, page or deta
 30 minutes, stated identifier 30 days, guessed identifier 7 days. Quota and rate limits are never stored — they
 change with every request (see `caching/01-the-answer-shelf.md`).
 
-## 2026-12-12 — one rule for HTML and JSON (F-M991)
+## 2026-12-12 — one rule for HTML and JSON (SR-35)
 
 The shelf kept raw responses for SubDL, OpenSubtitles and subsource.net beside the parsed answers, which was the
 same fact twice: two lifetimes, two keys, two ages that could disagree. Since 12.12.2026 the raw body of a subtitle

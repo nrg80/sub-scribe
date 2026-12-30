@@ -17,20 +17,20 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M489 (operator order 15.11.2026: "Reup and cross-contamination shall be prevented. So also
+/// TM-13 (operator order 15.11.2026: "Reup and cross-contamination shall be prevented. So also
 /// purely reup from tvst to tvst. No reup from subdl to subdl"): which sources may still take THIS
 /// subtitle, decided in ONE place.
 /// <para>
 /// Two independent reasons can block a source, and both are answered PER SOURCE:
 /// </para>
 /// <list type="bullet">
-/// <item><description>its switch is off, or the provenance is KNOWN (F-M487 tightened: a
+/// <item><description>its switch is off, or the provenance is KNOWN (TM-12 tightened: a
 /// download goes up nowhere — neither back to its own source nor to the other);</description></item>
 /// <item><description>this source ALREADY has the subtitle — its own mark sits in the inventory
-/// (F-M488). A reup to the same source is as unwanted as cross-contamination.</description></item>
+/// (TM-12). A reup to the same source is as unwanted as cross-contamination.</description></item>
 /// </list>
 /// <para>
-/// F-M721 (statement 23.11.2026: "One rule instead of 3 is better. It is more about formulating the code
+/// ST-45 (statement 23.11.2026: "One rule instead of 3 is better. It is more about formulating the code
 /// so that it also works with a fourth, fifth, etc... endpoint"): the gate no longer
 /// enumerates sources. It gets a list of <see cref="UploadTarget"/> and walks it; the one rule stands
 /// in <see cref="Provenance.MayUpload"/> and applies to every target alike. Whoever builds the list
@@ -41,7 +41,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 public static class UploadGate
 {
     /// <summary>
-    /// F-M721: the decision over an arbitrarily long source list. Per target the same two questions
+    /// ST-45: the decision over an arbitrarily long source list. Per target the same two questions
     /// (switch on? mark already there?) and the same one provenance rule.
     /// </summary>
     /// <param name="origin">The provenance as it stands in the inventory (null/empty = unknown).</param>
@@ -49,7 +49,7 @@ public static class UploadGate
     /// <returns>Which sources may, and why none may.</returns>
     public static UploadGateResult Decide(string? origin, IReadOnlyList<UploadTarget> targets)
     {
-        // F-M722: the provenance is asked ONCE, not per target — it does not depend on the target.
+        // ST-45: the provenance is asked ONCE, not per target — it does not depend on the target.
         // After that only its switch and its mark decide per source.
         var herkunftErlaubt = Provenance.MayUpload(origin);
 
@@ -74,7 +74,7 @@ public static class UploadGate
             return new UploadGateResult(darf, null);
         }
 
-        // No source may: the provenance names the reason when it knows it (F-M500 — a known
+        // No source may: the provenance names the reason when it knows it (TM-13 — a known
         // provenance blocks ALL sources, not only the foreign one).
         if (!herkunftErlaubt)
         {
@@ -94,10 +94,10 @@ public static class UploadGate
     }
 
     /// <summary>
-    /// F-M508/F-M721: the targets of this run — from the REGISTRY, not from an enumeration in the gate.
+    /// TM-14/ST-45: the targets of this run — from the REGISTRY, not from an enumeration in the gate.
     /// <para>
     /// Per engine: can it upload at all, does it carry this media kind (the source says so
-    /// itself, F-M696), is its switch open, does it already have the text. A fourth engine that
+    /// itself, ST-29), is its switch open, does it already have the text. A fourth engine that
     /// builds the registry appears here automatically.
     /// </para>
     /// </summary>
@@ -123,7 +123,7 @@ public static class UploadGate
                 continue;
             }
 
-            // F-M696: the media kind is a report of the source, not a name comparison.
+            // ST-29: the media kind is a report of the source, not a name comparison.
             if (isSeries ? !faehig.ServesSeries : !faehig.ServesMovies)
             {
                 continue;
@@ -138,7 +138,7 @@ public static class UploadGate
     }
 
     /// <summary>
-    /// F-M489/F-M508: the old form with the three fixed sources. It translates itself into the generic
+    /// TM-13/TM-14: the old form with the three fixed sources. It translates itself into the generic
     /// list and contains no rule itself; new callers build their targets with <see cref="TargetsFrom"/>.
     /// </summary>
     /// <param name="subdlSwitch">Is the upload switch of SubDL open?</param>
@@ -162,7 +162,7 @@ public static class UploadGate
             });
 
     /// <summary>
-    /// F-M508: may THIS source take part in this run? The chain reads its answer here instead of asking
+    /// TM-14: may THIS source take part in this run? The chain reads its answer here instead of asking
     /// three fields — a fourth provider thereby needs no line in the chain.
     /// </summary>
     /// <param name="result">The verdict of <see cref="Decide(string?, IReadOnlyList{UploadTarget})"/>.</param>
@@ -172,7 +172,7 @@ public static class UploadGate
         => result.May(Provenance.Name(provider));
 
     /// <summary>
-    /// F-M721: the same question with the source key — that is the form that works without
+    /// ST-45: the same question with the source key — that is the form that works without
     /// an enumeration.
     /// </summary>
     /// <param name="result">The verdict.</param>
@@ -183,7 +183,7 @@ public static class UploadGate
 }
 
 /// <summary>
-/// F-M721: a source as the gate asks it — key, switch, mark. The gate knows no more,
+/// ST-45: a source as the gate asks it — key, switch, mark. The gate knows no more,
 /// and it needs no more so that another source runs along without a change.
 /// </summary>
 /// <param name="Key">The source key (for instance <c>subdl</c>).</param>
@@ -192,21 +192,21 @@ public static class UploadGate
 public readonly record struct UploadTarget(string Key, bool SwitchedOn, bool AlreadyThere);
 
 /// <summary>
-/// F-M489/F-M721: the result of <see cref="UploadGate.Decide(string?, IReadOnlyList{UploadTarget})"/>.
+/// TM-13/ST-45: the result of <see cref="UploadGate.Decide(string?, IReadOnlyList{UploadTarget})"/>.
 /// </summary>
 /// <param name="Allowed">The sources that may take the text — empty means: none.</param>
 /// <param name="SkipReason">Why no source may, or null when at least one may.</param>
 public readonly record struct UploadGateResult(IReadOnlyList<string> Allowed, string? SkipReason)
 {
-    /// <summary>Gets F-M508: how many sources may take it — 0 means "nothing runs".</summary>
+    /// <summary>Gets TM-14: how many sources may take it — 0 means "nothing runs".</summary>
     public int AllowedCount => Allowed.Count;
 
-    /// <summary>Gets F-M489: may it go to SubDL?</summary>
+    /// <summary>Gets TM-13: may it go to SubDL?</summary>
     public bool Subdl => Allowed.Contains("subdl", StringComparer.Ordinal);
 
-    /// <summary>Gets F-M489: may it go to tvsubtitles.net?</summary>
+    /// <summary>Gets TM-13: may it go to tvsubtitles.net?</summary>
     public bool TvSubtitles => Allowed.Contains("tvsubtitles", StringComparer.Ordinal);
 
-    /// <summary>Gets F-M508: may it go to moviesubtitles.org?</summary>
+    /// <summary>Gets TM-14: may it go to moviesubtitles.org?</summary>
     public bool MovieSubtitles => Allowed.Contains("moviesubtitles", StringComparer.Ordinal);
 }

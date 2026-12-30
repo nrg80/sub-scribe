@@ -13,7 +13,7 @@ are typed two-letter in the settings page and translated to the one internal for
 The run collects the candidate files, asks each switched-on site, picks one candidate, writes the
 file and books the result. A file whose pairs are all settled is skipped with one line, and when
 nothing is open any more the entry ends. A candidate is fetched by the **handle its own site handed
-out** in the search, never by the address it lies under (F-M808): the two are different values. A
+out** in the search, never by the address it lies under (SR-18): the two are different values. A
 fetch addressed with the address of OpenSubtitles.com's record delivered another film (647 cues,
 Croatian, for a German request whose correct fetch has 1861 cues).
 
@@ -24,7 +24,7 @@ counts; and a site that answered with a quota error is not asked again in that r
 
 A candidate whose stated frame rate misses the file's by more than the tolerance is normally dropped
 before any request. Where the site can convert, it is not dropped but marked: the two rates travel with
-the fetch and the site delivers the subtitle already stretched onto the file's rate (F-M809, measured on
+the fetch and the site delivers the subtitle already stretched onto the file's rate (SR-19, measured on
 OpenSubtitles.com at a factor of exactly 25/23.976).
 
 ## Checks after the fetch
@@ -60,9 +60,9 @@ the fetch — the two rates travel with it and the site stretches the subtitle).
 
 The run closes with `download: finished — lock released.`, which names the singles saved and, in
 parentheses, the archives counted. A run that wrote only episodes out of packs reports `0 saved` there
-and its archive count, and that count still earns the library refresh (F-M910).
+and its archive count, and that count still earns the library refresh (SR-23).
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M15, F-M16, F-M43, F-M44, F-M282, F-M316, F-M375,
-F-M476, F-M504, F-M790, F-M808 and F-M809. Guarded by `endpoints`, `sources` and `statefile`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly UP-11, UP-12, DL-03, DL-03, ST-06, DL-20, UP-11,
+UP-41, TM-14, UP-08, SR-18 and SR-19. Guarded by `endpoints`, `sources` and `statefile`.

@@ -72,7 +72,7 @@ public class ScribeStopController : ControllerBase
 
             LogUtil.Normal(_logger, "[Sub Scribe] Stop marker created for {Direction}.", direction);
 
-            // F-M351 (order 18.10.2026): a stop also cancels the pending fire of the direction it names.
+            // RS-15 (order 18.10.2026): a stop also cancels the pending fire of the direction it names.
             // RequestUserStop only aborts the cycle that is RUNNING; without this the armed fire brought
             // the direction back on its own minutes later, which is the opposite of what the button says.
             bool cancelled = false;

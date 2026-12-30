@@ -19,7 +19,7 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
 /// <summary>
-/// F-M1126: addic7ed.com as the NINTH source — series and films, one file per row, and no upload.
+/// SR-29: addic7ed.com as the NINTH source — series and films, one file per row, and no upload.
 /// <para>
 /// WHY IT SITS WHERE IT SITS. The operator instruction of 20.12.2026 placed it directly in front of
 /// tvsubtitles.net: the site carries both media types, holds German (measured: 16 German versions for
@@ -42,7 +42,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 /// reconstruct.
 /// <para>
 /// ONE REQUEST PER LANGUAGE, because the site takes ONLY THE FIRST language of a list
-/// (F-M1188, measured 27.12.2026): <c>langs=|1|</c> answered 78 rows, <c>langs=|11|</c> 183, and
+/// (UP-50, measured 27.12.2026): <c>langs=|1|</c> answered 78 rows, <c>langs=|11|</c> 183, and
 /// <c>langs=|1|11|</c> fell back to 78 — a list would silently drop the second language. The engine
 /// therefore loops over the requested languages and asks each one on its own.
 /// </para>
@@ -79,12 +79,12 @@ public sealed class Addic7edEngine : ISourceEngine
         // The row carries an "Hearing Impaired" image and the page of a file repeats it.
         CanHearingImpaired = true,
 
-        // F-M996: the site cannot be ASKED for the HI side — the filter field knows hd and hi, but one
+        // : the site cannot be ASKED for the HI side — the filter field knows hd and hi, but one
         // answer carries both variants marked. The answer therefore serves both sides and the run sieves
         // the one it wants after reading.
         SearchSweepsBothHiSides = true,
 
-        // F-M997: the season table is per season, the episode is filtered while reading — but the
+        // : the season table is per season, the episode is filtered while reading — but the
         // handle and the candidate carry the episode, and the episode page of the fallback needs it in
         // the ADDRESS. The source is therefore asked per episode, like tvsubtitles.
         SearchTakesSeasonAlone = false,
@@ -94,7 +94,7 @@ public sealed class Addic7edEngine : ISourceEngine
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
 
-        // WITHOUT this line the run never asks the source (F-M933 k).
+        // WITHOUT this line the run never asks the source (SR-29 k).
         UsesEngineEndpoint = true,
 
         // The site is searched by NAME only. An IMDb id answers "0 results found", and the series page
@@ -166,7 +166,7 @@ public sealed class Addic7edEngine : ISourceEngine
     public SourceSettings Settings => _settings;
 
     /// <summary>
-    /// F-M1155: two empty answers and the title is done for THIS run. Measured on 24.12.2026:
+    /// SR-38: two empty answers and the title is done for THIS run. Measured on 24.12.2026:
     /// addic7ed answered 398 questions with a 4 % hit rate and ate 87 % of the run time, because the
     /// same title was asked again for every single episode. The memory lives exactly as long as the
     /// engine, and the engine lives exactly one run.
@@ -228,7 +228,7 @@ public sealed class Addic7edEngine : ISourceEngine
                 "addic7ed.com is addressed per language; the request names none"));
         }
 
-        // F-M1155: a title that stayed empty twice in this run is not asked a third time. The site's
+        // SR-38: a title that stayed empty twice in this run is not asked a third time. The site's
         // own "nothing here" is not a fault of ours — it is an answer that holds for this run.
         string merkKey = SiteNumberCache.Fold(request.Name) + "|" + (request.IsSeries
             ? "S" + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture)
@@ -236,7 +236,7 @@ public sealed class Addic7edEngine : ISourceEngine
         if (_ohneFund.TryGetValue(merkKey, out int leer) && leer >= OhneFundGrenze)
         {
             _context.Trace?.Invoke(
-                $"addic7ed \"{request.Name}\" — zweimal leer, für diesen Lauf nicht mehr gefragt (F-M1155)");
+                $"addic7ed \"{request.Name}\" — zweimal leer, für diesen Lauf nicht mehr gefragt (SR-38)");
             return SourceSearchAnswer.Empty;
         }
 
@@ -369,7 +369,7 @@ public sealed class Addic7edEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M980: a row IS one file, so the shared archive serves it too — the same file asked twice
+        // SR-34: a row IS one file, so the shared archive serves it too — the same file asked twice
         // must not cost a second request.
         string cacheSchluessel = "addic7ed-" + Addic7edClient.SubIdOf(datei) + "-"
             + (datei.Split('/').LastOrDefault() ?? "0") + ".srt";
@@ -452,7 +452,7 @@ public sealed class Addic7edEngine : ISourceEngine
         => Task.FromResult(SourceReportAnswer.Failed("addic7ed.com has no reporting channel"));
 
     /// <summary>
-    /// F-M1126: the candidates of ONE answer. Two sieves stand here and both are load-bearing: the row
+    /// SR-29: the candidates of ONE answer. Two sieves stand here and both are load-bearing: the row
     /// must name the requested season and episode (a season table carries the whole season) and — the
     /// reason this method exists — the row must name the REQUESTED LANGUAGE. Measured 20.12.2026: the
     /// site answers an unknown or absent language with HTTP 200 and its whole list, so a filter that

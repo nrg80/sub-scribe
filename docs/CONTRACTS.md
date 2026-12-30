@@ -19,9 +19,9 @@ The job contract covers search, fetch, send and report. The account-ledger contr
 
 The fetch is addressed by the handle the search returned and by nothing else: an address, a page url
 or an id rebuilt from a neighbour field is not a handle. A site may answer such a fetch with a
-perfectly valid file of a different record (F-M808). A source that can convert the frame rate says
+perfectly valid file of a different record (SR-18). A source that can convert the frame rate says
 so as a capability, and the two rates then ride along in the fetch job as optional fields; a source
-without that capability never reads them (F-M809).
+without that capability never reads them (SR-19).
 | Send | Take this subtitle (single or as a pack). | accepted · rejected · busy · failed |
 | Report | This entry is broken. | accepted · rejected · busy · failed |
 
@@ -85,7 +85,7 @@ A stored rejection with the same season signature ends the pair before collectin
 
 ## 14. Download: one source after the other
 
-The download asks the sources one after another. `DownloadPipeline` runs `foreach (var quelle in quellenReihenfolge)` and searches a source before the next one is asked; there is no `Task.WhenAll` and no `Parallel.ForEach` here. The order is the only control, and it decides the inquiry order, not just the rank of the hits: a source with a switched-off switch is not searched at all. A source that stayed silent earlier in the run is not asked again, because every further item would cost the answer timeout (125 × API-Takt, ca. 62,5 s bei 0,5 s Takt, F-M1207) with no prospect of an answer. When the main search hits the timeout, the next source is asked instead of ending the run. The results and the candidates per source are merged, not replaced: tvst displaces no SubDL hit, the ranking begins with the source order, then pack and score. A rejection from one source does not end the search of the other. An early exit after "first source empty" is the classic mistake: the log then says `no candidates on SubDL for [DE]` although tvst was never asked, and the evidence is the per-source line `[tvsubtitles-D] … — N candidate(s)`, not the summary line.
+The download asks the sources one after another. `DownloadPipeline` runs `foreach (var quelle in quellenReihenfolge)` and searches a source before the next one is asked; there is no `Task.WhenAll` and no `Parallel.ForEach` here. The order is the only control, and it decides the inquiry order, not just the rank of the hits: a source with a switched-off switch is not searched at all. A source that stayed silent earlier in the run is not asked again, because every further item would cost the answer timeout (125 × API-Takt, ca. 62,5 s bei 0,5 s Takt, RS-06) with no prospect of an answer. When the main search hits the timeout, the next source is asked instead of ending the run. The results and the candidates per source are merged, not replaced: tvst displaces no SubDL hit, the ranking begins with the source order, then pack and score. A rejection from one source does not end the search of the other. An early exit after "first source empty" is the classic mistake: the log then says `no candidates on SubDL for [DE]` although tvst was never asked, and the evidence is the per-source line `[tvsubtitles-D] … — N candidate(s)`, not the summary line.
 
 ## 15. What is still open
 
@@ -103,7 +103,7 @@ A run packs first and sends singles afterwards. The pack phase takes complete se
 
 | Check | What it holds |
 | --- | --- |
-| F-M682 | no file of a source names the plugin database or the pipeline, no file of the pipeline names a source, every source is built explicitly and not looked up |
+| ST-26 | no file of a source names the plugin database or the pipeline, no file of the pipeline names a source, every source is built explicitly and not looked up |
 | T392 | the account-ledger contract carries exactly its three tasks, stands next to the four jobs, and only the source with an account fulfils it |
 | T393 | the inquiry contract carries exactly its tasks and every source fulfils it; outside the source no file reads an access datum from the general configuration |
 | T394 | the pipeline names no source: short name from the capabilities, lists from the account ledger, quota from the inquiry answer |
@@ -117,4 +117,4 @@ A run packs first and sends singles afterwards. The pack phase takes complete se
 
 ## 19. Where the rules live
 
-The rules live in [SPECIFICATION.md](SPECIFICATION.md), §22 with §§3, 4 and 10. The numbers are F-M238, F-M424, F-M429, F-M435, F-M477, F-M482, F-M487, F-M488, F-M489, F-M495, F-M496, F-M504, F-M508, F-M557, F-M570, F-M571, F-M573, F-M582, F-M584, F-M587, F-M591, F-M592, F-M608, F-M612, F-M642, F-M647, F-M648, F-M649, F-M650, F-M651, F-M654, F-M682, F-M685, F-M729, F-M730, F-M731, F-M733, F-M734, F-M735. F-M771 closes the list. Guarded by the checks above and by `endpoints`, `seasonpack` and `packretry`.
+The rules live in [SPECIFICATION.md](SPECIFICATION.md), §22 with §§3, 4 and 10. The numbers are RS-04, UP-20, UP-20, UP-14, CF-13, TM-10, TM-12, TM-12, TM-13, TM-14, UP-25, TM-14, TM-14, UP-36, DL-26, UP-38, UP-38, UP-40, UP-40, UP-39, UP-39, UP-39, TM-18, TM-19, SR-05, SR-05, SR-06, SR-23, SR-06, SR-06, SR-05, ST-26, ST-35, SR-12, SR-13, SR-01, SR-13, SR-14, SR-15. ST-46 closes the list. Guarded by the checks above and by `endpoints`, `seasonpack` and `packretry`.

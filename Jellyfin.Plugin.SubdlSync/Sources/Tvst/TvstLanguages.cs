@@ -15,12 +15,12 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 /// <summary>
-/// F-M735: the languages of THIS site — which abbreviations it uses, what they are called, which ISO code
+/// SR-15: the languages of THIS site — which abbreviations it uses, what they are called, which ISO code
 /// stands behind them and how an incoming code is mapped onto them.
 /// <para>
 /// The place is the source, not the fetch: the table is a data value of the site and changes when
 /// the site changes — it is no affair of the HTTP code. The fetch receives it through
-/// <see cref="TvSubtitlesClient.SiteLanguage"/> (F-M735, bridge), the computation happens here.
+/// <see cref="TvSubtitlesClient.SiteLanguage"/> (SR-15, bridge), the computation happens here.
 /// </para>
 /// </summary>
 public static class TvstLanguages
@@ -29,7 +29,7 @@ public static class TvstLanguages
     public static IReadOnlyList<string> Supported => Site.Keys.ToList();
 
     /// <summary>
-    /// F-M480: the language codes are the SITE's abbreviations, not ISO 639-1 — Portuguese is <c>pt</c>,
+    /// TM-10: the language codes are the SITE's abbreviations, not ISO 639-1 — Portuguese is <c>pt</c>,
     /// Brazilian Portuguese is <c>br</c>, Chinese is <c>cn</c>, Japanese is <c>jp</c>, Greek is <c>gr</c>,
     /// Czech is <c>cz</c>. Sending an ISO code the select does not offer makes the form fall back to its
     /// first entry (the upload lands as English), so the codes are kept verbatim from the page.
@@ -65,7 +65,7 @@ public static class TvstLanguages
         };
 
     /// <summary>
-    /// F-M502 (operator instruction 15.11.2026: "But keep it tvst-specific. The other mapping is subdl
+    /// TM-15 (operator instruction 15.11.2026: "But keep it tvst-specific. The other mapping is subdl
     /// specific."): the bridge from ISO to the site's abbreviations, and that EXCLUSIVELY here.
     /// <para>
     /// Measured on 15.11.2026: the table above is complete — the site knows exactly these 24
@@ -130,7 +130,7 @@ public static class TvstLanguages
         };
 
     /// <summary>
-    /// F-M502: the language code the site understands — from an ISO code, a site abbreviation or
+    /// TM-15: the language code the site understands — from an ISO code, a site abbreviation or
     /// a value with region/script (<c>pt-BR</c>, <c>zh-Hans</c>).
     /// <para>
     /// Case does not matter. The region only decides where the site separates the language
@@ -172,8 +172,8 @@ public static class TvstLanguages
     }
 
     /// <summary>
-    /// F-M735: the reverse direction — from the site's abbreviation to the ISO 639-2 code that the store
-    /// keeps (F-M557). Unknown means null; nothing is guessed.
+    /// SR-15: the reverse direction — from the site's abbreviation to the ISO 639-2 code that the store
+    /// keeps (UP-36). Unknown means null; nothing is guessed.
     /// </summary>
     /// <param name="siteCode">An abbreviation of the site, as it appears in its entries.</param>
     /// <returns>The ISO code in upper case, or null.</returns>

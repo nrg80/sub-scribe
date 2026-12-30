@@ -49,7 +49,7 @@ public sealed class OsDownloadEndpoint : IDownloadEndpoint
     /// — then the endpoint is not wired and the run does not ask it.
     /// </param>
     /// <param name="provider">
-    /// F-M769: the enum value that the catalog keeps for this endpoint — it comes from the engine's
+    /// CF-23: the enum value that the catalog keeps for this endpoint — it comes from the engine's
     /// key and no longer from a constant of this class. The class itself is a legacy adapter;
     /// its name falls in step B.
     /// </param>

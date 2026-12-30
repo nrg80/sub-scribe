@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// 28.09.2026 (the name kept the plugin's working title), and <c>subdl-scribe.db</c> until
 /// 08.10.2026, when the store became SQLite and the extension stopped being decorative: the file is
 /// now a real SQLite database, so it says so — <c>subdl-scribe.sqlite</c>. The old name is not
-/// reused as a second live file: it is the IMPORT source, read once and renamed aside (F-M327).
+/// reused as a second live file: it is the IMPORT source, read once and renamed aside (ST-14).
 /// </para>
 /// </summary>
 public static class DbFiles
@@ -33,8 +33,8 @@ public static class DbFiles
     public const string Name = "sub-scribe.sqlite";
 
     /// <summary>
-    /// F-M637: the name the live store carried before the source marks became a table of their own. It is
-    /// the IMPORT source — read once, verified, and then left where it is as the fallback (F-M638).
+    /// SR-04: the name the live store carried before the source marks became a table of their own. It is
+    /// the IMPORT source — read once, verified, and then left where it is as the fallback (SR-04).
     /// </summary>
     public const string PreviousName = "subdl-scribe.sqlite";
 
@@ -43,7 +43,7 @@ public static class DbFiles
 
     /// <summary>
     /// The name the data file carried before it became SQLite. Kept ONLY as the import source
-    /// (F-M327) — nothing reads or writes it as a live store any more.
+    /// (ST-14) — nothing reads or writes it as a live store any more.
     /// </summary>
     public const string LegacyName = "subdl-scribe.db";
 
@@ -69,7 +69,7 @@ public static class DbFiles
 
     /// <summary>
     /// Full path of the PREVIOUS SQLite store — the one-time import source of the format change
-    /// (F-M637). Never the live store once the change has been verified.
+    /// (SR-04). Never the live store once the change has been verified.
     /// </summary>
     /// <param name="dataDir">Plugin data directory.</param>
     /// <returns>Absolute path of the previous store file.</returns>

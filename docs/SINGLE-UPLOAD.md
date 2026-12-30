@@ -45,9 +45,9 @@ id rather than from a shared flag, and it holds for an embedded track and for a 
 A loose subtitle beside the media file is no candidate at all as soon as the store knows it as a find: fetched,
 or refused while fetching. A receipt at one site closes that site only, and the other sites stay open, because
 that text is our own and may travel further. A bare sighting is no verdict, and a file without a single row
-stays allowed — that file is the hand copy (F-M1167, F-M1168).
+stays allowed — that file is the hand copy (SR-45, SR-45).
 
-A corrected copy inherits that lock from the original it was formed from (F-M806). The copy beside
+A corrected copy inherits that lock from the original it was formed from (UP-19). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
 it; the reserved block proves the file was fetched. The origin is carried over to the copy's own
 hash — once written, every later run asks the content and nothing else.
@@ -55,7 +55,7 @@ hash — once written, every later run asks the content and nothing else.
 ## When an item counts as done
 
 A file is finished only when every text track has its verdict for every switched-on site. The gate stands
-before the extraction and asks the tracks, once per site (F-M904). It does not ask in languages: a language
+before the extraction and asks the tracks, once per site (SR-27). It does not ask in languages: a language
 that is settled says nothing about a second track of the same language.
 
 The question is the one the send path asks — uploaded, rejected, origin known, or refused by that site. An
@@ -68,12 +68,41 @@ A mark is the receipt of one send, and the receipt is the field itself: filled m
 means not uploaded. What stands in it is secondary — a minted `own:` marker and a source id count the same.
 A mark without an id is a finished upload, not half an upload, and nothing may read it as missing because
 the id has not come back yet. The id is a handle for later edits; it replaces the minted marker once the
-source hands it over (F-M975, F-M976, F-M977).
+source hands it over (UP-44, UP-44, UP-42).
 
 The mark is kept once per site, language, variant and medium. A subtitle that came from a loose file has no
 track position, so its mark is written as a pair mark, and the skip question asks the same field both ways:
-position first, then the pair (F-M1101). Asking only the position finds no receipt for a loose file and sends
+position first, then the pair (UP-43). Asking only the position finds no receipt for a loose file and sends
 the same bytes again, which the source then refuses as a duplicate.
+
+### Setting the mark
+
+Five rules govern how the receipt is written and read today (UP-42–UP-41):
+
+1. **One receipt per episode, language and source** — not per track, not per position, not per content hash.
+   Two text tracks of the same language in one file share the same receipt, because the source decides on the
+   text, not on where it sits in the container.
+2. **Write normally, read relaxed.** The write path records the acceptance timestamp and/or the source id, just
+   like the other sources; when the source returns no id the plugin mints `own:` plus the timestamp
+   (TM-12/TM-13). The read path (`Mark.IsClosed` in `SourceStore.cs:1837`) treats any non-refusal value as
+   proof of upload; only an empty row or a refusal means "not uploaded" (UP-42/UP-42).
+3. **The timestamp is written at acceptance, the id is filled in later.** The run flushes the receipt to the
+   store immediately after the successful `MarkEmbed` call (`Registry.Flush()` in `UploadPipeline.cs:3069`).
+   Until 12.4.4.30 the receipt was held back in the per-run batch and only written at the end, so a second
+   track of the same language found an empty field and uploaded again.
+4. **Per-item memory for content hashes.** At the start of each item the pipeline clears a small in-memory
+   dictionary (`_itemGedaechtnis` in `UploadPipeline.cs`). After a text is accepted, its content hash is
+   remembered for that item; a later track with identical text reuses the same receipt and is logged as a
+   `SKIP` instead of making another network call (UP-41). Two different translations of the same
+   language remain two separate receipts — the key is the text hash, not the language.
+5. **The receipt path now works end to end.** Bench 12.4.4.32 on `Buddy.2026` produced 6 uploads and 1 `SKIP`
+   (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); on the site side the open submissions were
+   1× French and 2× English — each text exactly once.
+6. **SelfEcho is closed with the holding source's receipt (UP-43).** When the same (language, variant) pair is
+   already uploaded by another position, the run does not write a rejection. It reads the source that holds the
+   pair, copies its timestamp and id to the current position, and records the position as `uploaded`. The
+   position is therefore terminal by evidence, and old `duplicate-self-echo` rows are kept only while a
+   source still holds the pair.
 
 
 ## What the log says
@@ -84,5 +113,5 @@ extraction failure`, `LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOA
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M284, F-M375, F-M429, F-M539, F-M556, F-M576, F-M581,
-F-M585, F-M588, F-M605, F-M799, F-M904, F-M1101, F-M1167 and F-M1168. Guarded by `endpoints`, `sources` and `packretry`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly ST-06, UP-11, UP-20, QA-01, QA-08, UP-36, UP-40,
+UP-40, UP-39, TM-19, UP-10, SR-27, UP-43, SR-45 and SR-45. Guarded by `endpoints`, `sources` and `packretry`.

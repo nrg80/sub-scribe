@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 /// <summary>
-/// F-M830 — the special case of this one source: it names its limit in every answer itself
+/// SR-41 — the special case of this one source: it names its limit in every answer itself
 /// (<c>x-ratelimit-window</c> and <c>x-ratelimit-reset</c>), so it can be waited out instead
 /// of being thrown away. Operator instruction 30.11.2026: "per minute wait plus 0.1 to 0.25
 /// seconds, per hour wait plus 30 to 90 seconds, daily wait plus 30..300 minutes" and
@@ -31,7 +31,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// collector) — it is the buffer against the shared clock of all users, not a second limit.
 /// </para>
 /// <para>
-/// No contradiction to F-M829: an exhausted fetch quota still throws this engine out of
+/// No contradiction to SR-28: an exhausted fetch quota still throws this engine out of
 /// the chain. Waiting happens exclusively on a <i>window limit</i> of the interface.
 /// </para>
 /// </summary>
@@ -56,23 +56,23 @@ public static class SubsourceBackoff
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// F-M898 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -&gt; recovery at 16:05
+    /// SR-24 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -&gt; recovery at 16:05
     /// to 16:35… flat according to this policy, without evaluating the reported time at the hour quota"):
     /// lower extra in the hour window — the fixed 5 minutes, counted from the hour after next.
-    /// The minute window is still waited out (3..5 s, F-M830).
+    /// The minute window is still waited out (3..5 s, SR-41).
     /// </summary>
     public static readonly TimeSpan HourLow = TimeSpan.FromMinutes(5);
 
-    /// <summary>F-M898: upper extra in the hour window — 5 minutes plus up to 30 minutes jitter = 35.</summary>
+    /// <summary>SR-24: upper extra in the hour window — 5 minutes plus up to 30 minutes jitter = 35.</summary>
     public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(35);
 
     /// <summary>
-    /// F-M880 (operator instruction 02.12.2026: "Jitter for ss please sufficiently at 15 to 45 minutes
+    /// SR-24 (operator instruction 02.12.2026: "Jitter for ss please sufficiently at 15 to 45 minutes
     /// choose. Jitter for os and subdl stays at 30..300 minutes"): lower extra of the fifth source.
     /// </summary>
     public static readonly TimeSpan DayLow = TimeSpan.FromMinutes(15);
 
-    /// <summary>F-M880: upper extra of the fifth source (45 min) — os and subdl keep 30..300.</summary>
+    /// <summary>SR-24: upper extra of the fifth source (45 min) — os and subdl keep 30..300.</summary>
     public static readonly TimeSpan DayHigh = TimeSpan.FromMinutes(45);
 
     /// <summary>
@@ -99,13 +99,13 @@ public static class SubsourceBackoff
         return TimeSpan.Zero;
     }
 
-    // Until 04.12.2026 the rule was (F-M835): "Subsource hourly quota exceeded: does not participate in run, no
-    // recovery fire." Since F-M898 the empty hour sets a fire — flat at the hour after next
+    // Until 04.12.2026 the rule was (SR-24): "Subsource hourly quota exceeded: does not participate in run, no
+    // recovery fire." Since SR-24 the empty hour sets a fire — flat at the hour after next
     // plus 5 minutes plus up to 30 minutes of jitter, without reading the reported time. The ban
     // on participation remains: the source is absent for the rest of the run.
 
     /// <summary>
-    /// F-M898: the rolled extra for the fire after an exhausted HOUR budget (5 to 35 min:
+    /// SR-24: the rolled extra for the fire after an exhausted HOUR budget (5 to 35 min:
     /// the fixed 5 minutes plus up to 30 minutes of jitter), counted from the hour after next.
     /// </summary>
     /// <param name="dice">A random number from <c>[0,1)</c>.</param>
@@ -114,7 +114,7 @@ public static class SubsourceBackoff
         => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M898: the anchor of the hour fire — the hour after next in UTC. Operator instruction
+    /// SR-24: the anchor of the hour fire — the hour after next in UTC. Operator instruction
     /// 04.12.2026: "Ran into the hour limit at 14:38 -&gt; recovery at 16:05 to 16:35… flat according to
     /// this policy, without evaluating the reported time at the hour quota" and before that "The next full
     /// hour is too tight". Example: 14:38 → next full hour 15:00 would be too tight, so 16:00 as anchor,
@@ -125,7 +125,7 @@ public static class SubsourceBackoff
     public static DateTime HourRecoveryAnchor(TimeProvider clock) => NextFullHour(clock).AddHours(1);
 
     /// <summary>
-    /// F-M898: the next full hour in UTC — building block of the hour anchor and emergency anchor for every
+    /// SR-24: the next full hour in UTC — building block of the hour anchor and emergency anchor for every
     /// answer that names no time at all.
     /// </summary>
     /// <param name="clock">The clock of the plugin.</param>
@@ -138,9 +138,9 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M898: the extra that belongs to an exhausted pot of this source — 5..35 min for the
-    /// HOUR (5 fixed + up to 30 jitter), 15..45 min for the DAY (F-M880). <c>null</c> means: the general extra of the
-    /// scheduler applies (30..300 min, F-M874) — for every other source and every other window.
+    /// SR-24: the extra that belongs to an exhausted pot of this source — 5..35 min for the
+    /// HOUR (5 fixed + up to 30 jitter), 15..45 min for the DAY (SR-24). <c>null</c> means: the general extra of the
+    /// scheduler applies (30..300 min, SR-24) — for every other source and every other window.
     /// </summary>
     /// <param name="key">The key of the source.</param>
     /// <param name="window">The window from the answer (<c>hour</c>/<c>day</c>).</param>
@@ -158,7 +158,7 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M835/F-M880: the rolled extra for the fire after an exhausted DAY budget of the
+    /// SR-24/SR-24: the rolled extra for the fire after an exhausted DAY budget of the
     /// fifth source — 15 to 45 minutes (operator announcement 02.12.2026: "Jitter for ss please sufficiently
     /// at 15 to 45 minutes choose. Jitter for os and subdl stays at 30..300 minutes").
     /// </summary>
@@ -168,7 +168,7 @@ public static class SubsourceBackoff
         => Zugabe(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M835: the appointment of the fire after an exhausted DAY budget. The source names no
+    /// SR-24: the appointment of the fire after an exhausted DAY budget. The source names no
     /// deadline for the day (only <c>x-ratelimit-reset</c> of the minute window), so the next
     /// UTC midnight plus the rolled extra of 30 to 300 minutes applies.
     /// </summary>
@@ -183,7 +183,7 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M835: is this window waited out? Only the minute window. Nobody waits out an hour or day window
+    /// SR-24: is this window waited out? Only the minute window. Nobody waits out an hour or day window
     /// — the source pauses for the rest of the run, and the next anchor picks it up
     /// again (operator announcement 30.11.2026).
     /// </summary>
@@ -219,7 +219,7 @@ public static class SubsourceBackoff
     /// extra should not be the same for two simultaneous calls.
     /// </summary>
     /// <returns>The random number.</returns>
-    // F-M875 (operator question 01.12.2026: "Why is the hourly counter at zero but recovery at
+    // SR-23 (operator question 01.12.2026: "Why is the hourly counter at zero but recovery at
     // 4am?"): the extra was rolled anew on EVERY answer, so that one and the same source named a
     // different appointment per query (measured: 00:32:08, 01:10:56, 04:26 — all from the same
     // situation). It is now rolled ONCE per installation and kept; the anchor per installation
@@ -227,7 +227,7 @@ public static class SubsourceBackoff
     private static TimeSpan? _dayOffsetOnce;
 
     /// <summary>
-    /// F-M875: the extra of the day fire — rolled once per installation, fixed afterwards.
+    /// SR-23: the extra of the day fire — rolled once per installation, fixed afterwards.
     /// </summary>
     /// <returns>The extra of 30 to 300 minutes.</returns>
     public static TimeSpan DayRecoveryOffsetOnce()
@@ -243,7 +243,7 @@ public static class SubsourceBackoff
 
     /// <summary>
     /// Reads the window from the header <c>x-ratelimit-window</c> — seconds, as the source
-    /// writes them. A missing or unreadable value counts as a day window (F-M830: the longest case).
+    /// writes them. A missing or unreadable value counts as a day window (SR-41: the longest case).
     /// </summary>
     /// <param name="windowHeader">The value of the header, or null.</param>
     /// <returns>The window in seconds.</returns>
@@ -277,7 +277,7 @@ public static class SubsourceBackoff
     {
         TimeSpan wartezeit = DelayFor(windowSeconds, resetUtc, clock, dice ?? Dice());
         logger?.LogWarning(
-            "[Sub Scribe-Q] {Source} — Fenstergrenze {Window} s: {Minutes} min warten (Frist {Reset} UTC, F-M830).",
+            "[Sub Scribe-Q] {Source} — Fenstergrenze {Window} s: {Minutes} min warten (Frist {Reset} UTC, SR-41).",
             quelle,
             windowSeconds.ToString(CultureInfo.InvariantCulture),
             Math.Round(wartezeit.TotalMinutes, 1).ToString("0.0", CultureInfo.InvariantCulture),

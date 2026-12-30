@@ -23,7 +23,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M913: the first reference for the fit is the FIRST EMBEDDED SUBTITLE of the file — the audio is
+/// DL-19: the first reference for the fit is the FIRST EMBEDDED SUBTITLE of the file — the audio is
 /// only asked when that reference carries nothing.
 /// </summary>
 /// <remarks>
@@ -160,7 +160,7 @@ public static class EmbeddedSubtitleReference
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
                 logger,
-                "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (F-M913)",
+                "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (DL-19)",
                 spuren,
                 Path.GetFileName(mediaPath));
 
@@ -248,9 +248,9 @@ public static class EmbeddedSubtitleReference
             return null;
         }
 
-        // F-M913: the house's extraction cache is used here as well. The same task — fetching
+        // DL-19: the house's extraction cache is used here as well. The same task — fetching
         // a subtitle track from a container — is already cached by the upload path
-        // (ExtractedTrackStore, F-M787). Measured on 06.12.2026, one extraction cost 14.9 / 30.2 /
+        // (ExtractedTrackStore, CF-22). Measured on 06.12.2026, one extraction cost 14.9 / 30.2 /
         // 28.2 s per run; without the cache it was repeated for EVERY candidate of the same episode.
         if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0, out string? ausCache)
             && !string.IsNullOrWhiteSpace(ausCache))
@@ -258,7 +258,7 @@ public static class EmbeddedSubtitleReference
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
                 logger,
-                "[Sub Scribe-Cache] reference track hit {File} (F-M913)",
+                "[Sub Scribe-Cache] reference track hit {File} (DL-19)",
                 Path.GetFileName(mediaPath));
             return ausCache;
         }

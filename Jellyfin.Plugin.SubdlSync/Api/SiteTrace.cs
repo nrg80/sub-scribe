@@ -13,7 +13,7 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M521 (operator instruction 17.11.2026: "And logging for uploads?"): the two lines that evidence a
+/// QA-10 (operator instruction 17.11.2026: "And logging for uploads?"): the two lines that evidence a
 /// request to a site of the tvst family, and the short answer that appears in a run's
 /// condensed line.
 /// <para>
@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// search, fetch and upload all go through the same path.
 /// </para>
 /// <para>
-/// The level is <b>Debug</b> and nothing else (rule F-M24a: two lines per request, Debug only;
+/// The level is <b>Debug</b> and nothing else (rule LG-01: two lines per request, Debug only;
 /// Verbose has its own summary lines). In normal operation this costs not a single line.
 /// </para>
 /// </summary>
@@ -48,9 +48,9 @@ public static class SiteTrace
         => $"API response {method} {Short(url)} → {status}";
 
     /// <summary>
-    /// F-M814: the same response line with a suffix only the source knows — how many entries
+    /// SR-22: the same response line with a suffix only the source knows — how many entries
     /// the search yielded, how many bytes a fetch returned, how many fetches remained. The suffix
-    /// sits in parentheses after the status and does not turn two lines per request into a third (F-M24a).
+    /// sits in parentheses after the status and does not turn two lines per request into a third (LG-01).
     /// </summary>
     /// <param name="method">HTTP method as sent.</param>
     /// <param name="url">The request URL.</param>
@@ -77,7 +77,7 @@ public static class SiteTrace
     /// <param name="url">The full URL, or a bare path.</param>
     /// <returns>The short form; a bare path with its query already cut off.</returns>
     /// <remarks>
-    /// F-M814: the query is stripped BEFORE parsing, not after. Measured on 29.11.2026 on the
+    /// SR-22: the query is stripped BEFORE parsing, not after. Measured on 29.11.2026 on the
     /// fourth source: a relative path (<c>/subtitles?imdb_id=…</c>) was read by <see cref="Uri"/> as a
     /// FILE, and the short form then read
     /// <c>file:///subtitles%3Fimdb_id=0101414&amp;type=movie&amp;languages=de</c> — the question mark was

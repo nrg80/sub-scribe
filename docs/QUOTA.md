@@ -2,7 +2,7 @@
 
 Three sources count what a day may spend, and every run has to live inside that count.
 subdl.com counts by its tariff tiers, opensubtitles.com twenty downloads a day on a signed-in account,
-and subsource.net the hour and day window it reports about itself (F-M830). This paper says which source
+and subsource.net the hour and day window it reports about itself (SR-41). This paper says which source
 keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a
 spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the
 questions the plugin cannot answer at all.
@@ -12,16 +12,16 @@ questions the plugin cannot answer at all.
 Three sources keep one, and the registry asks the quota task of whichever source promises it, not of a
 name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a
 day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance —
-twenty a day on a signed-in account (an account is required — F-M1159 removed the anonymous five; a thousand on a
+twenty a day on a signed-in account (an account is required — SR-31 removed the anonymous five; a thousand on a
 VIP plan, reset at midnight UTC. subsource.net answers with its own two windows (1.800 an hour and
-7.200 a day on a free key) and reports them in the headers of every answer (F-M830). wyzie.io answers
+7.200 a day on a free key) and reports them in the headers of every answer (SR-41). wyzie.io answers
 with one day pool of 1.000 requests on a free key, read from a route that costs nothing, so search and
-download share it and only one row is drawn (F-M1118). And the number a
+download share it and only one row is drawn (SR-32). And the number a
 source reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read
 `4 of 20 downloads left`.
 
 **yts-subs.com keeps no quota at all** — no key, no allowance, no counter (`CanQuota` false). That
-statement is the whole quota chapter for this source, and the run never asks it for one (F-M1120).
+statement is the whole quota chapter for this source, and the run never asks it for one (SR-29).
 
 tvsubtitles.net and
 moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
@@ -40,26 +40,26 @@ It does not count; it asks. The plugin keeps no budget of its own, and the per-r
 
 Before a source's first search, and after a refusal. Each source is asked once per run before the ladder
 reaches it, and a source whose download pot is spent or paused is not searched at all: it leaves the run
-and the summary counts it in `QuotaStopped` (F-M847). subsource.net needs no rule of its own here —
-its answer already reports `Spent` or `Paused` from its day and hour window (F-M830, F-M835).
+and the summary counts it in `QuotaStopped` (SR-41). subsource.net needs no rule of its own here —
+its answer already reports `Spent` or `Paused` from its day and hour window (SR-41, SR-24).
 After a refusal the allowance is read for the source that answered, on the search, on the file fetch or on the send.
 A read that fails, or that carries no limit for the direction being asked about, is not a yes. Since
-F-M960 an unknown read costs one strike on the source in the download and search paths (F-M927), and only a
+RS-16 an unknown read costs one strike on the source in the download and search paths (RS-06), and only a
 confirmed `Spent` takes it out for the day; the upload keeps the day-long road below.
 
 ## The shapes of a refusal
 
-A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A body that names the daily limit itself — SubDL's `{"error":"daily_limit"}` — is a spent allowance too: it skips the retry ladder and goes straight to the daily-recovery classification (F-M1210). A named overload or a named short trip is a transient rate limit: the `PacingHandler` retries that case three times in place, first at 5×, then at 25×, then at 125× the API pause before it returns the failure (F-M1201). A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
+A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A body that names the daily limit itself — SubDL's `{"error":"daily_limit"}` — is a spent allowance too: it skips the retry ladder and goes straight to the daily-recovery classification (RS-05). A named overload or a named short trip is a transient rate limit: the `PacingHandler` retries that case three times in place, first at 5×, then at 25×, then at 125× the API pause before it returns the failure (RS-05). A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
 
-**A transport timeout is different from a 429.** Since F-M1211 a request that gets no answer within the answer timeout (125 × the API pace) costs one strike at once and is not retried. Only a 429 walks the ladder first; a silent server is a fault immediately. F-M1212 extends this to thrown network failures that never produce an answer at all: they are converted to a Transient fault and count as a strike; caller cancellation is still rethrown and not counted.
+**A transport timeout is different from a 429.** Since RS-06 a request that gets no answer within the answer timeout (125 × the API pace) costs one strike at once and is not retried. Only a 429 walks the ladder first; a silent server is a fault immediately. RS-06 extends this to thrown network failures that never produce an answer at all: they are converted to a Transient fault and count as a strike; caller cancellation is still rethrown and not counted.
 
 ## The download side
 
-An arrival run stops at once and leaves the waiting to the scheduled run. With the switch on, every other download run reads the download number: with room left the direction is respaced by the job spacing, and only a confirmed `Spent` stops it for the day — an unknown read costs a strike instead (F-M960). A second hit in the same run stops without arming another. The stop takes one source out of the run, not the run out of the work, so the item stays queued and the direction reports a deferral instead of a green run.
+An arrival run stops at once and leaves the waiting to the scheduled run. With the switch on, every other download run reads the download number: with room left the direction is respaced by the job spacing, and only a confirmed `Spent` stops it for the day — an unknown read costs a strike instead (RS-16). A second hit in the same run stops without arming another. The stop takes one source out of the run, not the run out of the work, so the item stays queued and the direction reports a deferral instead of a green run.
 
 ## The upload side
 
-The upload reads the search number, because sending spends requests. An arrival run takes SubDL out of the run and lets the other sources carry on. Otherwise, with the switch on, the same outcomes apply. Room left means a respacing after the job spacing, spent means the day's stop and one fire, unknown still takes that road here (F-M960 leaves the send side unchanged), and a second hit stops without arming another. A spent allowance takes SubDL out of the run and leaves the item due, and the other sources keep sending. The upload also has a ceiling of its own, five hundred subtitles in an hour, and that ceiling is not the allowance: it arrives as 200 with a refusal in the body, and it takes SubDL out the same way.
+The upload reads the search number, because sending spends requests. An arrival run takes SubDL out of the run and lets the other sources carry on. Otherwise, with the switch on, the same outcomes apply. Room left means a respacing after the job spacing, spent means the day's stop and one fire, unknown still takes that road here (RS-16 leaves the send side unchanged), and a second hit stops without arming another. A spent allowance takes SubDL out of the run and leaves the item due, and the other sources keep sending. The upload also has a ceiling of its own, five hundred subtitles in an hour, and that ceiling is not the allowance: it arrives as 200 with a refusal in the body, and it takes SubDL out the same way.
 
 ## Why a fire at all
 
@@ -67,17 +67,17 @@ Because a stop alone retries nothing. A direction that has stopped waits for its
 
 ## How the moment is diced
 
-**The day limits vote first, and the dice come afterwards** (F-M902, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison, and nothing is diced before the vote. The **maximum** wins.
+**The day limits vote first, and the dice come afterwards** (SR-24, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison, and nothing is diced before the vote. The **maximum** wins.
 Only on that winner does the coordinator roll **thirty to two hundred and forty minutes**. The roll belongs to the chosen moment, not to the
 event: the same deadline always draws the same offset, and a later one draws exactly once more. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it.
 
 Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
 
-**The empty hour of subsource.net is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, F-M902).
+**The empty hour of subsource.net is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, SR-24).
 
 ## Two pots per direction
 
-Since F-M902 a direction holds **two** fires, kept apart: the **day** pot, fed by SubDL downloads, SubDL API requests, subsource.net's daily budget and opensubtitles.com's daily budget, and the **hour** pot of subsource.net alone. Each carries its own moment, its own reason, its own scope (the sources that asked) and the bare deadline it was voted from. The tick fires when **either** is due, sends the union of their scopes, and consumes both; the workers line names the earlier of the two. Before F-M902 both shared one slot, so a later day fire made the hour fire disappear. The moment and its reason are written to a file beside the plugin database, so a restart does not lose the retry, and the coordinator reads them back when it starts. The tick that finds the moment passed queues the task of that direction only. When the task is not registered yet the fire stays pending for the next tick, and when the run lock is busy the fire is deferred by the job spacing instead of dropped. A stop cancels **both** pots of the direction it names.
+Since SR-24 a direction holds **two** fires, kept apart: the **day** pot, fed by SubDL downloads, SubDL API requests, subsource.net's daily budget and opensubtitles.com's daily budget, and the **hour** pot of subsource.net alone. Each carries its own moment, its own reason, its own scope (the sources that asked) and the bare deadline it was voted from. The tick fires when **either** is due, sends the union of their scopes, and consumes both; the workers line names the earlier of the two. Before SR-24 both shared one slot, so a later day fire made the hour fire disappear. The moment and its reason are written to a file beside the plugin database, so a restart does not lose the retry, and the coordinator reads them back when it starts. The tick that finds the moment passed queues the task of that direction only. When the task is not registered yet the fire stays pending for the next tick, and when the run lock is busy the fire is deferred by the job spacing instead of dropped. A stop cancels **both** pots of the direction it names.
 
 ## What the switch changes
 
@@ -87,9 +87,9 @@ Each direction has its own switch, and both stand on until somebody turns them o
 
 It does not know the remaining amount before it spends, except on the download side, where each source is read once before its first search. The upload asks only after a refusal, and neither side can tell a spent allowance from one it failed to read. It does not know the plan's numbers at all: neither limit is a constant in the plugin, both arrive in the answer, and a limit that does not arrive is unknown rather than free. It does not know the hourly upload ceiling until the site says so. It does not know what a run will cost either, since one unit is paid per archive and not per subtitle, and an archive already on disk pays nothing. And the numbers are the account's, not the run's: anything else using the same account spends out of the same allowance, and the plugin cannot see who took what.
 
-[SPECIFICATION.md](SPECIFICATION.md), F-M20, F-M49, F-M58, F-M62, F-M65, F-M70, F-M72, F-M116, F-M152, F-M182, F-M206, F-M238, F-M351, F-M369, F-M370, F-M386, F-M625, F-M713, F-M714, F-M733. Guarded by `sources` (F-M733) and `stopfire` (F-M351).
+[SPECIFICATION.md](SPECIFICATION.md), RS-01, RS-07, DL-07, TM-04, RS-10, RS-09, RS-08, RS-13, LG-12, RS-10, TM-04, RS-04, RS-15, ST-04, ST-04, ST-04, SR-01, ST-35, ST-35, SR-13. Guarded by `sources` (SR-13) and `stopfire` (RS-15).
 
-## What the settings page shows (F-M811)
+## What the settings page shows (SR-22)
 
 The bars in the Status tab are drawn per source, and each block carries the tariff that source
 reports about itself: subdl.com answers `plan.name` on `GET /api/v2/me` (`Free`, `Max`, …),
@@ -109,7 +109,7 @@ hash or by name — and costs only the pacer's half second. The key alone fetche
 hours; the account login raises it to twenty a day. Nothing in the quota endpoint or the page
 compares a source key, so a further source with `CanQuota` shows up here without a change in either place.
 
-## Two limits, two places (F-M812)
+## Two limits, two places (SR-22)
 
 Operator order 29.11.2026: „Das api rate limit auf die api calls, das andere limit auf upload/download" —
 and: the sources that already worked this way are the yardstick („wie die anderen auch").
@@ -133,14 +133,14 @@ limit (einstellbar 0.5 sec) einziehen".
 The handler now sits in `NewHttpClient`, and every source built there inherits it. **Nothing else changed:** the
 inner handler stays the one a bare `HttpClient` used (`HttpClientHandler`), so cookies, redirects, compression
 and timeouts behave as before — the pause is the only addition. The three older sources read and set their
-cookies through headers themselves anyway (F-M678) and never depended on the client holding a jar.
+cookies through headers themselves anyway (ST-25) and never depended on the client holding a jar.
 
-## Both limits are global — per source, across all its endpoints (F-M813)
+## Both limits are global — per source, across all its endpoints (SR-22)
 
 Operator order 29.11.2026: „Api und download/upload rate limit gelten global für alle endpoints". Two
 consequences, and one of them was not implemented:
 
-- **The pace** sits once in the HTTP chain (F-M812) and therefore counts for every endpoint of a source —
+- **The pace** sits once in the HTTP chain (SR-22) and therefore counts for every endpoint of a source —
   search, file fetch, send, account read. There is no per-endpoint pause to configure, and none should be
   added: an endpoint that skipped it would be an exception nobody would notice.
 - **The allowance** belongs to the source, not to an endpoint. A download spends the same twenty a day
@@ -156,7 +156,7 @@ pass the source key (the candidate's provenance on a fetch, the run's main searc
 and the log line prints the numbers of the source that was asked instead of `_api.Quota`, which only ever
 reads subdl.com.
 
-## The recovery fire hangs on the reset of the source that said 429 (F-M817)
+## The recovery fire hangs on the reset of the source that said 429 (SR-24)
 
 Operator order 29.11.2026: „Ferner müsste das recovery fire für ost.com auch eingeführt werden". The fire was
 armed from `_api.RateLimitResetUtc` — subdl.com's header — and from the fallback "next UTC midnight". The
@@ -165,5 +165,5 @@ measured), so its fire landed on the fallback instead of on the time it had just
 
 Order now: `kontingent.ResetAtUtc` (the source that sent the 429) → the subdl.com header → UTC midnight as the
 last anchor. That time is the **vote**, not the fire. The day limits' bare deadlines are compared, and the maximum wins.
-Then the coordinator adds its single 30–240 minute throw (F-M902, taking over F-M152's window). The anti-herd
+Then the coordinator adds its single 30–240 minute throw (SR-24, taking over LG-12's window). The anti-herd
 property is unchanged, and all four day limits now share one moment instead of dicing one each.

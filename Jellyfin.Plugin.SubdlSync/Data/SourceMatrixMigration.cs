@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M667/F-M668: the one-time import of the legacy data into the mark matrix — and the dropping of
+/// ST-19/ST-19: the one-time import of the legacy data into the mark matrix — and the dropping of
 /// the wide columns in the same transaction.
 /// <para>
 /// WHAT HAPPENS HERE, AND WHY BEFORE THE STORE IS OPENED: until schema 18 the marks stood as wide
@@ -53,11 +53,11 @@ public static class SourceMatrixMigration
     /// <param name="Read">"source|kind" → number of OLD rows read for that kind.</param>
     /// <param name="Written">"source|kind" → number of matrix rows written for that kind.</param>
     /// <param name="Merged">How many old rows collapsed into an existing key (coarser grain).</param>
-    /// <param name="IdsTaken">F-M670: how many values of the old <c>SubdlId</c> column went into the matrix.</param>
-    /// <param name="MarksTaken">F-M670: how many rows of the old <c>source_marks</c> table went into the matrix.</param>
-    /// <param name="MarksNew">F-M670: how many of those needed a NEW matrix row (the rest were already covered).</param>
-    /// <param name="Unplaced">F-M670: old rows that had no anchor (no media hash / no owner row) — they live on in the backup only.</param>
-    /// <param name="Conflicts">F-M670: values whose cell was already taken by a different id — kept, both reported.</param>
+    /// <param name="IdsTaken">ST-19: how many values of the old <c>SubdlId</c> column went into the matrix.</param>
+    /// <param name="MarksTaken">ST-19: how many rows of the old <c>source_marks</c> table went into the matrix.</param>
+    /// <param name="MarksNew">ST-19: how many of those needed a NEW matrix row (the rest were already covered).</param>
+    /// <param name="Unplaced">ST-19: old rows that had no anchor (no media hash / no owner row) — they live on in the backup only.</param>
+    /// <param name="Conflicts">ST-19: values whose cell was already taken by a different id — kept, both reported.</param>
     public sealed record Outcome(
         bool Ran,
         string? BackupPath,
@@ -72,13 +72,13 @@ public static class SourceMatrixMigration
 
     /// <summary>
     /// Runs the import. Runs BEFORE the store is opened and is the only path that takes over the old
-    /// format in a WRITING way (F-M327).
+    /// format in a WRITING way (ST-14).
     /// </summary>
     /// <param name="dbPath">Path of the live data file.</param>
     /// <param name="logger">Optional logger.</param>
     /// <param name="backup">
     /// True to copy the file aside first. False only for the store a format switch just built: its
-    /// PREVIOUS file is never deleted (F-M638) and is therefore the fallback by itself, so a second
+    /// PREVIOUS file is never deleted (SR-04) and is therefore the fallback by itself, so a second
     /// copy would only litter the data directory.
     /// </param>
     /// <returns>What was done — with the real counts per kind.</returns>
@@ -107,11 +107,11 @@ public static class SourceMatrixMigration
                 return new Outcome(false, null, leer, leer, 0);
             }
 
-            // F-M668: THE CONDITION IS THE CONTENT, NOT THE MARKER. As long as a wide
+            // ST-19: THE CONDITION IS THE CONTENT, NOT THE MARKER. As long as a wide
             // mark column stands anywhere, there is something to import; when all are gone, the run is done and a
             // second start does nothing (idempotent). That way an aborted run is also caught up on the next
             // start instead of counting as "done" forever.
-            // F-M670: the same applies to the last two remnants of a second legacy set — the legacy table
+            // ST-19: the same applies to the last two remnants of a second legacy set — the legacy table
             // `source_marks` and the id column `SubdlId` on `embeds`/`sidecars`. If one of them still stands,
             // there is something to import, even when all wide columns have long fallen (the path 20 → 21).
             var altspalten = LegacyColumns(conn);
@@ -131,7 +131,7 @@ public static class SourceMatrixMigration
             alteZeilen += LeseDateien(conn, zeilen, gelesen);
             alteZeilen += LesePacks(conn, zeilen, gelesen);
 
-            // F-M670: the two remnants that do NOT come from the wide columns. Reading happens BEFORE the
+            // ST-19: the two remnants that do NOT come from the wide columns. Reading happens BEFORE the
             // transaction (like everything else), writing happens inside it — after the fill, so that a
             // target row already stands and only its cell is filled.
             var idWerte = altspalten.Any(a => a.Column == SubdlIdColumn)
@@ -142,7 +142,7 @@ public static class SourceMatrixMigration
             // BACKUP FIRST — before the first change to the file, and with the COMPLETE
             // legacy data in it (operator requirement 21.11.2026: "No duplicate data set … the
             // legacy data may continue to exist only as a safety copy"). A WAL remnant is folded in
-            // beforehand, otherwise the copy lacks everything since the last checkpoint (F-M326).
+            // beforehand, otherwise the copy lacks everything since the last checkpoint (ST-13).
             Checkpoint(conn);
             string? sicherung = null;
             if (backup)
@@ -176,12 +176,12 @@ public static class SourceMatrixMigration
             // add. They are pulled along IN the transaction so that the INSERT below fits.
             EnsureMatrixColumns(conn, tx);
 
-            // F-M669: a file from step A already carries the matrix — there ONE track mark stood per
+            // ST-19: a file from step A already carries the matrix — there ONE track mark stood per
             // pair (SubPos null). The import now derives the same verdicts PER POSITION from the
             // legacy columns; the pair-wide copy has to fall, otherwise every verdict would stand twice
-            // (once wide, once per position) — the duplicate data set that F-M668 forbids.
+            // (once wide, once per position) — the duplicate data set that ST-19 forbids.
             // Only when track legacy columns are there: otherwise there would be nothing from which the positions arise.
-            // F-M670: the condition now names the MARK columns explicitly — `SubdlId` alone says
+            // ST-19: the condition now names the MARK columns explicitly — `SubdlId` alone says
             // nothing about a position and must not clear away a pair-wide bridge from schema 19.
             if (altspalten.Any(a => a.Table is "embeds" or "sidecars" && MarkColumns.Contains(a.Column)))
             {
@@ -194,14 +194,14 @@ public static class SourceMatrixMigration
             int marken = zeilen.Count;
             int geschrieben = Schreibe(conn, tx, zeilen.Values);
 
-            // F-M670: the two remnants of the second legacy set move into the matrix FIRST — the id column
+            // ST-19: the two remnants of the second legacy set move into the matrix FIRST — the id column
             // and the legacy table —, and only then do they fall. Order and transaction are the
             // whole rule: what has not arrived is not deleted.
             var (idsUebernommen, idKonflikte) = UebernimmSubdlIds(conn, tx, idWerte);
             var (markenUebernommen, markenNeu) = UebernimmSourceMarks(conn, tx, altMarken);
             int unplatziert = idWerte.Count(w => w.Unplaced) + altMarken.Count(m => m.Unplaced);
 
-            // F-M668: the legacy columns FALL — in the same transaction that wrote the marks.
+            // ST-19: the legacy columns FALL — in the same transaction that wrote the marks.
             // After that every verdict exists exactly once: in `source_matrix`.
             var gefallen = new List<string>();
             foreach (var (table, column) in altspalten)
@@ -213,7 +213,7 @@ public static class SourceMatrixMigration
                 gefallen.Add(table + "." + column);
             }
 
-            // F-M670: the legacy table falls the same way — a mark table beside the matrix would be the
+            // ST-19: the legacy table falls the same way — a mark table beside the matrix would be the
             // duplicate set that the operator requirement forbids.
             if (markenTabelle)
             {
@@ -239,7 +239,7 @@ public static class SourceMatrixMigration
 
             int zusammengelegt = alteZeilen - marken;
             logger?.LogInformation(
-                "[Sub Scribe] source matrix filled from the wide columns (F-M668): {Rows} mark(s) from {Old} old row(s), "
+                "[Sub Scribe] source matrix filled from the wide columns (ST-19): {Rows} mark(s) from {Old} old row(s), "
                 + "{Merged} merged, {Dropped} wide column(s) dropped, backup {Backup}.",
                 geschrieben,
                 alteZeilen,
@@ -250,7 +250,7 @@ public static class SourceMatrixMigration
             if (idsUebernommen > 0 || markenUebernommen > 0 || unplatziert > 0)
             {
                 logger?.LogInformation(
-                    "[Sub Scribe] second store folded in (F-M670): {Ids} id value(s) of the SubdlId column, "
+                    "[Sub Scribe] second store folded in (ST-19): {Ids} id value(s) of the SubdlId column, "
                     + "{Marks} row(s) of the old source_marks table ({New} of them needed a new mark) — {Unplaced} "
                     + "without an anchor (kept in the backup), {Conflicts} id(s) whose cell was already taken by another.",
                     idsUebernommen,
@@ -337,7 +337,7 @@ public static class SourceMatrixMigration
         {
             ("Id", Select("Id")),
             ("MediaHash", Select("MediaHash")),
-            // F-M669: the track's position stands on the old row (`embeds.SubPos`). A sidecar
+            // ST-19: the track's position stands on the old row (`embeds.SubPos`). A sidecar
             // has none — it gets the fixed `SidecarPosition`, like every sidecar writer.
             ("SubPos", sidecar ? "NULL" : Select("SubPos")),
             ("Language", Select("Language")),
@@ -379,7 +379,7 @@ public static class SourceMatrixMigration
                 string language = werte["Language"] as string ?? string.Empty;
                 bool? hi = werte["HearingImpaired"] is long h ? h != 0 : werte["HearingImpaired"] is bool b ? b : null;
                 string mediaHash = werte["MediaHash"] as string ?? string.Empty;
-                // F-M669: a schema 17 row has NO position — then it stays null and the mark
+                // ST-19: a schema 17 row has NO position — then it stays null and the mark
                 // is the pair-wide bridge that a reader without a position still finds.
                 int? subPos = sidecar
                     ? SourceStore.SidecarPosition
@@ -397,7 +397,7 @@ public static class SourceMatrixMigration
                     string? abrufId = werte[prefix + "DownloadId"] as string;
                     string? einsendeId = werte[prefix + "UploadId"] as string;
 
-                    // F-M668: a row is a mark even when it only carries a submission id
+                    // ST-19: a row is a mark even when it only carries a submission id
                     // (schema 11 knew no upload time). Until now it counted via the column; now
                     // the id itself counts — what stands here would otherwise be lost with the column.
                     if (zeit == null && string.IsNullOrEmpty(abrufId) && string.IsNullOrEmpty(einsendeId))
@@ -432,7 +432,7 @@ public static class SourceMatrixMigration
         return n;
     }
 
-    /// <summary>Reads the attachment stamps of the media rows as <c>file</c> marks (F-M557).</summary>
+    /// <summary>Reads the attachment stamps of the media rows as <c>file</c> marks (UP-36).</summary>
     private static int LeseDateien(
         SqliteConnection conn, Dictionary<string, SourceMatrixEntity> zeilen, Dictionary<string, int> gelesen)
     {
@@ -557,14 +557,14 @@ public static class SourceMatrixMigration
             string imdb = werte["ImdbId"] as string ?? string.Empty;
             if (string.IsNullOrEmpty(imdb))
             {
-                // Without a series no anchor and thus no row — the same rule as F-M514: without a
+                // Without a series no anchor and thus no row — the same rule as ST-17: without a
                 // business key there is no row. The packs row itself stays untouched.
                 continue;
             }
 
             int season = AsInt(werte["Season"]) ?? 0;
             bool? hi = werte["HearingImpaired"] is long h ? h != 0 : (werte["HearingImpaired"] is bool b ? b : null);
-            // F-M642: a row from the time before the source column belonged to SubDL — back then SubDL
+            // SR-05: a row from the time before the source column belonged to SubDL — back then SubDL
             // was the only source with containers.
             string quelle = werte["Source"] as string is { Length: > 0 } s ? s : SourceStore.Subdl;
 
@@ -593,15 +593,15 @@ public static class SourceMatrixMigration
     }
 
     // ---------------------------------------------------------------------------------------------
-    // F-M670: the two remnants of the second legacy set — the id column `SubdlId` and the legacy table
+    // ST-19: the two remnants of the second legacy set — the id column `SubdlId` and the legacy table
     // `source_marks`. Both are read, taken into the matrix and then dropped.
     // ---------------------------------------------------------------------------------------------
 
-    /// <summary>F-M670: the column name of the second legacy set on <c>embeds</c> and <c>sidecars</c>.</summary>
+    /// <summary>ST-19: the column name of the second legacy set on <c>embeds</c> and <c>sidecars</c>.</summary>
     private const string SubdlIdColumn = "SubdlId";
 
     /// <summary>
-    /// F-M670: the mark columns of the track kinds. The pair-wide DELETE (F-M669) hangs on THEM — the
+    /// ST-19: the mark columns of the track kinds. The pair-wide DELETE (ST-19) hangs on THEM — the
     /// id column alone says nothing about a position.
     /// </summary>
     private static readonly string[] MarkColumns =
@@ -610,7 +610,7 @@ public static class SourceMatrixMigration
     };
 
     /// <summary>
-    /// F-M670: a value of the old id column, together with everything its mark needs. <see cref="SubPos"/>
+    /// ST-19: a value of the old id column, together with everything its mark needs. <see cref="SubPos"/>
     /// is the video track position of an embedded row, for a sidecar the fixed −1.
     /// </summary>
     private sealed record LegacyIdValue(
@@ -630,7 +630,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>
-    /// F-M670: a row of the legacy table <c>source_marks</c>, together with the language and position of its owner row.
+    /// ST-19: a row of the legacy table <c>source_marks</c>, together with the language and position of its owner row.
     /// <c>OwnerKey</c> was <c>embeds.Id</c> (media hash|position) or <c>sidecars.Id</c> (content hash).
     /// </summary>
     private sealed record LegacyMark(
@@ -653,7 +653,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>
-    /// F-M670: reads the id column on <c>embeds</c> and <c>sidecars</c> — per row with language, variant,
+    /// ST-19: reads the id column on <c>embeds</c> and <c>sidecars</c> — per row with language, variant,
     /// position and status, because only the status says whether the id is a submission (<c>uploaded</c>) or
     /// a find.
     /// </summary>
@@ -704,7 +704,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>
-    /// F-M670: reads the legacy table <c>source_marks</c> and takes language, variant and position from the
+    /// ST-19: reads the legacy table <c>source_marks</c> and takes language, variant and position from the
     /// row its <c>OwnerKey</c> points to. If the owner row is missing, the anchor stays empty and the
     /// row is counted as "not placeable" — it then lives only in the backup.
     /// </summary>
@@ -800,8 +800,8 @@ public static class SourceMatrixMigration
                 continue;
             }
 
-            // F-M670: the STATUS decides which field carries the id. `uploaded` means: this is the
-            // submission (F-M435/UploadId). Everything else is a FIND (download, rejected candidate)
+            // ST-19: the STATUS decides which field carries the id. `uploaded` means: this is the
+            // submission (UP-14/UploadId). Everything else is a FIND (download, rejected candidate)
             // and belongs into `SourceId` as the entry id — the direction in which the old column
             // was written is thereby preserved.
             bool eingesendet = string.Equals(wert.Status, "uploaded", StringComparison.Ordinal);
@@ -837,7 +837,7 @@ public static class SourceMatrixMigration
             if (string.IsNullOrEmpty(frei))
             {
                 // The other cell of the same mark is free: two identifiers of the same submission are
-                // no contradiction (F-M435: upload and entry id lie in different ranges).
+                // no contradiction (UP-14: upload and entry id lie in different ranges).
                 SetzeZelle(conn, tx, key, sekundaer, wert.Value);
                 genommen++;
                 continue;
@@ -1016,7 +1016,7 @@ public static class SourceMatrixMigration
     private static void Lege(
         Dictionary<string, SourceMatrixEntity> zeilen, SourceMatrixEntity neu, string anchor)
     {
-        // F-M669: the position is part of the key of the track kinds; `file`/`pack` carry none.
+        // ST-19: the position is part of the key of the track kinds; `file`/`pack` carry none.
         string key = LegacyMatrixKeys.KeyOf(
             anchor, neu.Source, neu.Kind, neu.Language, neu.HearingImpaired == true, neu.SubPos);
         if (string.IsNullOrEmpty(key))
@@ -1164,9 +1164,9 @@ public static class SourceMatrixMigration
     // ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// F-M668: the legacy columns that this run imports AND then drops. ONE list, so that
+    /// ST-19: the legacy columns that this run imports AND then drops. ONE list, so that
     /// "what is imported" and "what falls" cannot drift apart — a column that is
-    /// imported but not removed would be the duplicate data set that F-M668 forbids.
+    /// imported but not removed would be the duplicate data set that ST-19 forbids.
     /// </summary>
     private static readonly (string Table, string[] Columns)[] LegacyColumnsByTable =
     {
@@ -1175,7 +1175,7 @@ public static class SourceMatrixMigration
             "SubdlDownloadId", "SubdlUploadId", "SubdlUploadedAt",
             "TvSubtitlesDownloadId", "TvSubtitlesUploadId", "TvSubtitlesUploadedAt",
             "MoviesubtitlesDownloadId", "MoviesubtitlesUploadId", "MoviesubtitlesUploadedAt",
-            // F-M670: the last id column of its own. It carries "the id to which this verdict
+            // ST-19: the last id column of its own. It carries "the id to which this verdict
             // refers" — exactly what the matrix carries as `SourceId`/`UploadId`.
             SubdlIdColumn,
         }),
@@ -1216,7 +1216,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>
-    /// F-M668/F-M669: the fields that the matrix has added since step A/B. An older file carries
+    /// ST-19/ST-19: the fields that the matrix has added since step A/B. An older file carries
     /// the table without them — the insert command would otherwise fail.
     /// </summary>
     private static void EnsureMatrixColumns(SqliteConnection conn, SqliteTransaction tx)
@@ -1225,7 +1225,7 @@ public static class SourceMatrixMigration
                  {
                      ("UploadId", "ALTER TABLE source_matrix ADD COLUMN UploadId TEXT NULL;"),
                      ("RefusalSignature", "ALTER TABLE source_matrix ADD COLUMN RefusalSignature TEXT NULL;"),
-                     // F-M669: the track position (null for file/pack, -1 for a sidecar).
+                     // ST-19: the track position (null for file/pack, -1 for a sidecar).
                      ("SubPos", "ALTER TABLE source_matrix ADD COLUMN SubPos INTEGER NULL;"),
                  })
         {
@@ -1242,11 +1242,11 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>
-    /// F-M668: what stands in a file — per source and kind the number of marks in the matrix and the
-    /// number of remnants still waiting for an import. The format switch (F-M637) thereby checks
+    /// ST-19: what stands in a file — per source and kind the number of marks in the matrix and the
+    /// number of remnants still waiting for an import. The format switch (SR-04) thereby checks
     /// that the new file really carries the predecessor's marks.
     /// <para>
-    /// F-M670: since 21.11.2026, "remnants" also means the legacy table <c>source_marks</c> — a second
+    /// ST-19: since 21.11.2026, "remnants" also means the legacy table <c>source_marks</c> — a second
     /// mark table in the new file would be the same duplicate set as a wide column.
     /// </para>
     /// </summary>
@@ -1363,7 +1363,7 @@ public static class SourceMatrixMigration
 }
 
 /// <summary>
-/// F-M667/F-M672: the two key builders of the OLD mark matrix. They stand here and no longer in
+/// ST-19/ST-19: the two key builders of the OLD mark matrix. They stand here and no longer in
 /// <see cref="SourceStore"/>, because the matrix key <c>&lt;Anker&gt;|&lt;Quelle&gt;|…</c> disappears
 /// with the rise to schema 23: the three source tables address their subject via its
 /// OWN identifier, not via a composed text. Only the import run still needs the old
@@ -1424,8 +1424,8 @@ public static class LegacyMatrixKeys
 }
 
 /// <summary>
-/// F-M667: ONE mark per (medium, source, kind) — the row shape of the OLD mark matrix
-/// <c>source_matrix</c>. Since schema 23 (F-M672) it stands here because only the import run
+/// ST-19: ONE mark per (medium, source, kind) — the row shape of the OLD mark matrix
+/// <c>source_matrix</c>. Since schema 23 (ST-19) it stands here because only the import run
 /// still writes it: it fills the matrix from the wide columns of a v17 file, and <see cref="IdModel"/> resolves
 /// it in the same start into <c>upload</c>/<c>reference</c> and drops the table. A store that
 /// this build writes no longer knows it.
@@ -1438,10 +1438,10 @@ public class SourceMatrixEntity
     /// <summary>Media hash of the medium the mark belongs to (empty for a pack row without a file).</summary>
     public string MediaHash { get; set; } = string.Empty;
 
-    /// <summary>IMDb identifier of the medium (for a series the series identifier, F-M191).</summary>
+    /// <summary>IMDb identifier of the medium (for a series the series identifier, UP-15).</summary>
     public string ImdbId { get; set; } = string.Empty;
 
-    /// <summary>TMDb identifier of the medium (for a series the series identifier, F-M191).</summary>
+    /// <summary>TMDb identifier of the medium (for a series the series identifier, UP-15).</summary>
     public string TmdbId { get; set; } = string.Empty;
 
     /// <summary>The mark's source — <c>subdl</c>, <c>tvsubtitles</c> or <c>moviesubtitles</c>.</summary>
@@ -1459,13 +1459,13 @@ public class SourceMatrixEntity
     /// <summary>Episode (series; for <c>file</c> the file's episode, otherwise null).</summary>
     public int? Episode { get; set; }
 
-    /// <summary>HI variant of the row, three-valued as everywhere in the store (F-M285).</summary>
+    /// <summary>HI variant of the row, three-valued as everywhere in the store (ST-06).</summary>
     public bool? HearingImpaired { get; set; }
 
     /// <summary>The verdict "closed" for this source and kind; null means open.</summary>
     public DateTime? ClosedAt { get; set; }
 
-    /// <summary>Content signature for <c>file</c> and <c>pack</c> (F-M466/F-M562).</summary>
+    /// <summary>Content signature for <c>file</c> and <c>pack</c> (DL-12/UP-36).</summary>
     public string? Fingerprint { get; set; }
 
     /// <summary>Modification time of the file in Unix seconds, to which <see cref="Fingerprint"/> belongs.</summary>
@@ -1474,10 +1474,10 @@ public class SourceMatrixEntity
     /// <summary>The id AT THE SOURCE — the entry from which the subtitle came; for a pack the container.</summary>
     public string? SourceId { get; set; }
 
-    /// <summary>F-M669: the position of the track in the video — set only for <c>track</c>/<c>track-hi</c>.</summary>
+    /// <summary>ST-19: the position of the track in the video — set only for <c>track</c>/<c>track-hi</c>.</summary>
     public int? SubPos { get; set; }
 
-    /// <summary>F-M668: the id of the SUBMISSION at this source (separate number range, F-M435).</summary>
+    /// <summary>ST-19: the id of the SUBMISSION at this source (separate number range, UP-14).</summary>
     public string? UploadId { get; set; }
 
     /// <summary>The reason for which the source refused.</summary>
@@ -1486,7 +1486,7 @@ public class SourceMatrixEntity
     /// <summary>When the refusal happened (UTC).</summary>
     public DateTime? RefusedAt { get; set; }
 
-    /// <summary>F-M650: the season signature on which a refusal is based.</summary>
+    /// <summary>SR-06: the season signature on which a refusal is based.</summary>
     public string? RefusalSignature { get; set; }
 
     /// <summary>When the row was last written (UTC).</summary>

@@ -17,7 +17,7 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M913: the fit of a subtitle against the embedded subtitle of the same file —
+/// DL-19: the fit of a subtitle against the embedded subtitle of the same file —
 /// over LINE STARTS, not over a loud/quiet mask.
 /// </summary>
 /// <remarks>

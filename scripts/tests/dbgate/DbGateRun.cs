@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M1012: zwei Threads auf EINEM Kontext. Der eine schreibt so, wie es die Registries tun —
+// CF-06: zwei Threads auf EINEM Kontext. Der eine schreibt so, wie es die Registries tun —
 // db.SaveChanges() ohne Gate —, der andere liest die Statistikzeile so, wie es /Stats tut.
 // Vor dem Fix warf der Leser "A second operation was started on this context instance"; jetzt muss
 // die Messung null Ausnahmen zeigen.
@@ -136,12 +136,12 @@ public static class Program
             {
                 ctx.SaveChanges();
                 wartezeit = uhr.ElapsedMilliseconds;
-                Check("F-M1012: ein Schreibvorgang wartet, solange ein anderer das Gate haelt",
+                Check("CF-06: ein Schreibvorgang wartet, solange ein anderer das Gate haelt",
                     wartezeit >= 150, "nur " + wartezeit + " ms — das Gate greift nicht");
             }
             catch (Exception ex)
             {
-                Check("F-M1012: ein Schreibvorgang wartet, solange ein anderer das Gate haelt", false, ex.GetType().Name);
+                Check("CF-06: ein Schreibvorgang wartet, solange ein anderer das Gate haelt", false, ex.GetType().Name);
             }
             finally
             {
@@ -149,7 +149,7 @@ public static class Program
                 halter.Join(TimeSpan.FromSeconds(5));
             }
 
-            Check($"F-M1012: {Runden} lange Schreib- und 600 Lesevorgaenge ohne Ausnahme",
+            Check($"CF-06: {Runden} lange Schreib- und 600 Lesevorgaenge ohne Ausnahme",
                 ausnahmen.Count == 0,
                 ausnahmen.Count == 0 ? "" : ausnahmen.Count + "x, erste: " + ausnahmen[0]);
         }

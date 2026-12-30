@@ -40,7 +40,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 /// <para>
 /// ONE PAGE PER LANGUAGE, because the language is a PATH segment
 /// (<c>/subtitles/&lt;slug&gt;/english</c>). A list has no place in that address, so a search with two
-/// languages fetches two pages — measured 27.12.2026 (F-M1188).
+/// languages fetches two pages — measured 27.12.2026 (UP-50).
 /// </para>
 /// </summary>
 public sealed class Subf2mEngine : ISourceEngine
@@ -83,18 +83,18 @@ public sealed class Subf2mEngine : ISourceEngine
         // The site carries no variant of its own for the hearing-impaired; that field does not exist there.
         CanHearingImpaired = false,
 
-        // F-M997: since the site does not know HI at all, its answer is the same for both sides —
+        // : since the site does not know HI at all, its answer is the same for both sides —
         // one question serves both, and the key no longer carries the property.
         SearchSweepsBothHiSides = true,
 
-        // F-M997: `-season-N` lists the whole season; the caller picks the episode when reading.
+        // : `-season-N` lists the whole season; the caller picks the episode when reading.
         SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
-        // F-M654: the season slot of the UPLOAD stays off — this source uploads nothing, and a true
+        // SR-05: the season slot of the UPLOAD stays off — this source uploads nothing, and a true
         // field here would block the other sources permanently.
         CanSeasonPacks = false,
-        // F-M769: the source fetches its containers itself.
-        // F-M933 (k): WITHOUT this line the run NEVER asks the source. The run filters its
+        // CF-23: the source fetches its containers itself.
+        // SR-29 (k): WITHOUT this line the run NEVER asks the source. The run filters its
         // question order to sources with a wired download endpoint
         // (`EndpointFor(...) is { Wired: true }`), and the endpoint catalog only gets the engines
         // that report `UsesEngineEndpoint`. Measured 09.12.2026 in the run on prod: subf2m stood
@@ -107,12 +107,12 @@ public sealed class Subf2mEngine : ISourceEngine
         SearchesByHash = false,
         Pace = new SourcePace(),
 
-        // F-M735: the table of the site stands in the client.
+        // SR-15: the table of the site stands in the client.
         Language = SourceLanguages.Voice(SourceKey) ?? new SourceLanguageVoice(
             Subf2mLanguages.ToSite, Subf2mLanguages.FromSite, Subf2mLanguages.Supported),
     };
 
-    /// <summary>F-M683: the fields this source declares — switches only, no secret.</summary>
+    /// <summary>ST-27: the fields this source declares — switches only, no secret.</summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
@@ -143,10 +143,10 @@ public sealed class Subf2mEngine : ISourceEngine
         _client = client ?? new Subf2mClient(context.Http, context.Trace, context.Logger);
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // F-M719: the "Packs" switch applies to both directions — if it is off, no season archive
+        // ST-29: the "Packs" switch applies to both directions — if it is off, no season archive
         // is requested on fetch either; the preference is additionally its own switch.
-        // F-M933 (i): the fallback is the file's DEFAULT (on), not the passed `seasonPacks`.
-        // That one denotes the upload slot (F-M654) and is always off for this source — read as a
+        // SR-29 (i): the fallback is the file's DEFAULT (on), not the passed `seasonPacks`.
+        // That one denotes the upload slot (SR-05) and is always off for this source — read as a
         // fallback it would have switched off fetching containers permanently, although the switch shows "on".
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks)
             && Settings.Switch(FieldPreferSeasonZip);
@@ -154,8 +154,8 @@ public sealed class Subf2mEngine : ISourceEngine
 
         Capabilities = Seat with
         {
-            // F-M933 (i): here this source's "Packs" switch answers; without an entry the source's
-            // default (on) applies. The upload slot stays untouched — CanSeasonPacks stays off (F-M654).
+            // SR-29 (i): here this source's "Packs" switch answers; without an entry the source's
+            // default (on) applies. The upload slot stays untouched — CanSeasonPacks stays off (SR-05).
             CanOfferSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks,
             Diagnostics = new Subf2mDiagnostics(_client),
         };
@@ -178,7 +178,7 @@ public sealed class Subf2mEngine : ISourceEngine
 
     /// <inheritdoc />
     /// <summary>
-    /// The search terms for subf2m: the IMDb id, nothing else (F-M938). A title search does not
+    /// The search terms for subf2m: the IMDb id, nothing else (SR-26). A title search does not
     /// happen on this site — depending on the spelling it delivers foreign movies of the same series
     /// or even a music video, and a wrong subtitle is worse than none. Measured on
     /// 09.12.2026, the id resolved five of six titles cleanly (series, movie, seasons);
@@ -196,11 +196,11 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // F-M938: the search runs ONLY with the IMDb id, never with the title (operator instruction
+        // SR-26: the search runs ONLY with the IMDb id, never with the title (operator instruction
         // 09.12.2026: "We do no title search at f2m."). "Matrix" names ten foreign titles, and
         // "Matrix 1999" hits, next to the right page, also a sequel with a similar year —
         // the runtime gate does not separate the two. The name only orders the pages that were found
-        // (F-M937 d), it does not filter. For a series the id is the series' id: the site
+        // (SR-26 d), it does not filter. For a series the id is the series' id: the site
         // delivers the season page, `PasstZurFolge` picks the episode locally — one question per
         // season, not per episode.
         IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
@@ -226,10 +226,10 @@ public sealed class Subf2mEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        // F-M937: the term and the number of hits belong in the log — without them "0
+        // SR-26: the term and the number of hits belong in the log — without them "0
         // candidates" cannot be read (measured: the same title delivers 10 hits or 2 per term).
-        // F-M940: via the trace channel of the sources, not via LogInformation. The other sources
-        // write into the same channel (F-M814), and that hangs on the plugin's log mode "Debug".
+        // SR-26: via the trace channel of the sources, not via LogInformation. The other sources
+        // write into the same channel (SR-22), and that hangs on the plugin's log mode "Debug".
         // A direct Information call bypassed that mode and wrote even under "Normal" — measured
         // on 09.12.2026: 59 lines in four run minutes, all below the detail level.
         _context.Trace?.Invoke($"subf2m Suche \"{begriff}\" — {treffer.Count} Treffer");
@@ -270,7 +270,7 @@ public sealed class Subf2mEngine : ISourceEngine
             {
                 eintraege = await _client.EntriesAsync(slug, siteCode, ct).ConfigureAwait(false);
 
-                // F-M937: if the chosen slug carries nothing for this language, the next page
+                // SR-26: if the chosen slug carries nothing for this language, the next page
                 // of the same title is asked — the search lists the empty shell first. Measured:
                 // the-matrix-1999 carried 0 entries, the-matrix 47 Arabic ones. A slug alone would
                 // have booked the movie as "not available" for every language.
@@ -283,7 +283,7 @@ public sealed class Subf2mEngine : ISourceEngine
                         if (zweite.Count > 0)
                         {
                             _context.Trace?.Invoke(
-                                $"{request.Name} [{sprache}] — Seite {weitere}: {zweite.Count} Eintrag/Einträge (F-M937)");
+                                $"{request.Name} [{sprache}] — Seite {weitere}: {zweite.Count} Eintrag/Einträge (SR-26)");
                             slug = weitere;
                             eintraege = zweite;
                             break;
@@ -359,7 +359,7 @@ public sealed class Subf2mEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M845: the shared archive cache applies to every source that offers containers. A
+        // SR-34: the shared archive cache applies to every source that offers containers. A
         // single fetch does NOT belong in it — it applies to exactly one episode.
         string cacheSchluessel = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
         if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
@@ -368,7 +368,7 @@ public sealed class Subf2mEngine : ISourceEngine
             (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
             if (WaehleDatei(gecacht, folge, request.MemberName) is null && imZipGecacht > 1)
             {
-                // F-M1033: the ZIP already lies in the store and does not carry the episode — a new
+                // LG-06: the ZIP already lies in the store and does not carry the episode — a new
                 // request would bring the same archive. The container is fetched (and counted on the
                 // first time), the episode comes from another candidate.
                 return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
@@ -396,7 +396,7 @@ public sealed class Subf2mEngine : ISourceEngine
                 {
                     Status = 200,
                     ServedFromCache = true,
-                    // F-M1032: the container that was read from names its entries — otherwise
+                    // LG-06: the container that was read from names its entries — otherwise
                     // the counter knows nothing of a season ZIP with 23 episodes.
                     ContainerSubtitles = imZipGecacht,
                 };
@@ -407,12 +407,12 @@ public sealed class Subf2mEngine : ISourceEngine
         (IReadOnlyList<Subf2mDatei> dateien, int imZip, int status, byte[]? archiv) =
             await _client.DownloadAsync(eintrag, ct).ConfigureAwait(false);
 
-        // F-M933 (l): the container moves into the shared store — but ONLY a real archive with
+        // SR-29 (l): the container moves into the shared store — but ONLY a real archive with
         // several files. A single fetch applies to exactly one episode and would be put in front of
         // the next episode under the same key (the same limit as in the read part above). Without this
         // line the read part was dead code: measured 09.12.2026 there was not a single `Put` in the
         // whole Subf2m folder, so the season ZIP was loaded again for every episode.
-        // F-M980 (operator instruction 12.12.2026: "we cache everything"): the single fetch is
+        // SR-34 (operator instruction 12.12.2026: "we cache everything"): the single fetch is
         // stored as well. The key names slug, page id and entry number, i.e. exactly this
         // file — the earlier limit (containers only) therefore falls away; the store packs non-ZIPs itself.
         if (archiv is { Length: > 0 } && _context.ArchiveCache is { } ablage)
@@ -431,14 +431,14 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mDatei? gewaehlt = WaehleDatei(dateien, folge, request.MemberName);
         if (gewaehlt is null)
         {
-            // F-M1033 (operator, 14.12.2026: "That is how it was meant from the start"): the container
+            // LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): the container
             // is FETCHED — it cost quota and lies in the store. It counts as one file with
             // its entries, even when the wanted episode was not in it. Until 12.4.2.146 only an
             // error stood here, and the fetch vanished from the statistics without a trace (measured:
             // 46 ZIPs, 515 such lines, SeasonPacks 0).
             _context.Trace?.Invoke(
                 $"[Sub Scribe-Cache] container fetched \"{cacheSchluessel}\" — {imZip} file(s), "
-                + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (F-M1033)");
+                + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (LG-06)");
             return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
             {
                 Status = status,
@@ -454,7 +454,7 @@ public sealed class Subf2mEngine : ISourceEngine
             SourceNeutral.ContentHash(gewaehlt.Bytes))
         {
             Status = status,
-            // F-M1032 (operator, 14.12.2026: "The zip file counting still does not work"):
+            // LG-06 (operator, 14.12.2026: "The zip file counting still does not work"):
             // subf2m opens the season ZIP and delivers ONE episode out of it. The body therefore says
             // nothing about the container — this number is the measurement. Measured 14.12.2026: a
             // season ZIP with 23 entries that was counted as one file with one subtitle.

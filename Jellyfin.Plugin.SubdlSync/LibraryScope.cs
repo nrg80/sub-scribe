@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.SubScribe;
 /// covers, so a selection keeps working when libraries are NESTED.
 /// </summary>
 /// <remarks>
-/// F-M189 (24.09.2026, user decision "this also has to work with subdirectories"):
+/// RT-03 (24.09.2026, user decision "this also has to work with subdirectories"):
 /// a library whose path sits INSIDE another library's path
 /// (e.g. Test_SubDL = /media/films/Testing while Movies = /media/films)
 /// does not own its items in Jellyfin — the scan logs "Found duplicate path",

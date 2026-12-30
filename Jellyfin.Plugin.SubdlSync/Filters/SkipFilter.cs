@@ -15,7 +15,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Filters;
 
 /// <summary>
-/// Skip filters (F-M34, F-M35): configurable directory and filename patterns.
+/// Skip filters (CF-02, CF-02): configurable directory and filename patterns.
 /// Matching is case-insensitive substring (no regex).
 /// </summary>
 public sealed class SkipFilter
@@ -59,7 +59,7 @@ public sealed class SkipFilter
             // EXTENSIONS (".part", ".tmp", ".!qb") and must match as suffix only —
             // substring matching produced false positives like "The.Hunting.Party"
             // (".party" contains ".part"). Bare-word patterns ("sample", "trailer",
-            // "incomplete") stay substring by design (F-M34).
+            // "incomplete") stay substring by design (CF-02).
             string trimmed = pattern.Trim().ToLowerInvariant();
             if (trimmed.StartsWith('.'))
             {

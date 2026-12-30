@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// The format switch at start (F-M637, F-M638): the predecessor file becomes the new file, is verified,
+/// The format switch at start (SR-04, SR-04): the predecessor file becomes the new file, is verified,
 /// and only then becomes the live file.
 /// </summary>
 public static class StoreFileSwitch
@@ -30,7 +30,7 @@ public static class StoreFileSwitch
         /// <summary>There was no predecessor file — the store starts empty.</summary>
         NothingToConvert,
 
-        /// <summary>The new file was already there; the predecessor file stays in place (F-M638).</summary>
+        /// <summary>The new file was already there; the predecessor file stays in place (SR-04).</summary>
         AlreadyCurrent,
 
         /// <summary>Switched: the new file is live, the predecessor file stays as a backup.</summary>
@@ -59,7 +59,7 @@ public static class StoreFileSwitch
 
         if (!File.Exists(alt))
         {
-            // F-M639: no predecessor file, no takeover path — the store starts empty, and an older file
+            // SR-04: no predecessor file, no takeover path — the store starts empty, and an older file
             // lying anywhere is neither read nor touched.
             return (Outcome.NothingToConvert, neu);
         }
@@ -85,7 +85,7 @@ public static class StoreFileSwitch
             // skipped, otherwise it would call itself.
             using (var db = new ScribeDbContext(dataDir, tmp, logger))
             {
-                // F-M668: the predecessor's markers must arrive in the new file — and the
+                // ST-19: the predecessor's markers must arrive in the new file — and the
                 // old columns must be GONE there (no duplicated data). Both are checked on the
                 // built file, not on the run's numbers.
                 var uebernahme = db.MatrixOutcome;
@@ -94,7 +94,7 @@ public static class StoreFileSwitch
                 if (pruefung.LegacyColumns != 0)
                 {
                     logger?.LogWarning(
-                        "[Sub Scribe] format change aborted: {Count} wide column(s) survived the takeover — the previous file stays the live store (F-M637/F-M668).",
+                        "[Sub Scribe] format change aborted: {Count} wide column(s) survived the takeover — the previous file stays the live store (SR-04/ST-19).",
                         pruefung.LegacyColumns);
                     Abandon(tmp);
                     return (Outcome.KeptPrevious, alt);
@@ -108,7 +108,7 @@ public static class StoreFileSwitch
                         if (geschrieben == 0)
                         {
                             logger?.LogWarning(
-                                "[Sub Scribe] format change aborted: source \"{Pair}\" had {Rows} old row(s) but no mark in the new table — the previous file stays the live store (F-M637).",
+                                "[Sub Scribe] format change aborted: source \"{Pair}\" had {Rows} old row(s) but no mark in the new table — the previous file stays the live store (SR-04).",
                                 paar.Key,
                                 paar.Value);
                             Abandon(tmp);
@@ -119,7 +119,7 @@ public static class StoreFileSwitch
 
                 long dateien = db.Files.FindAll().LongCount();
                 logger?.LogInformation(
-                    "[Sub Scribe] format change verified: {Records} record(s), marks per source {Marks} — previous file kept beside it (F-M637/F-M638).",
+                    "[Sub Scribe] format change verified: {Records} record(s), marks per source {Marks} — previous file kept beside it (SR-04/SR-04).",
                     dateien,
                     string.Join(", ", Belege(pruefung.Marks)));
             }
@@ -137,7 +137,7 @@ public static class StoreFileSwitch
 
             File.Move(tmp, neu, overwrite: true);
             logger?.LogInformation(
-                "[Sub Scribe] store file is now {New}; the previous file {Old} stays where it is as the fallback (F-M638).",
+                "[Sub Scribe] store file is now {New}; the previous file {Old} stays where it is as the fallback (SR-04).",
                 Path.GetFileName(neu),
                 Path.GetFileName(alt));
             return (Outcome.Converted, neu);
@@ -145,7 +145,7 @@ public static class StoreFileSwitch
         catch (Exception ex)
         {
             logger?.LogWarning(
-                "[Sub Scribe] format change failed ({Msg}) — the previous file stays the live store (F-M637).",
+                "[Sub Scribe] format change failed ({Msg}) — the previous file stays the live store (SR-04).",
                 ex.Message);
             Abandon(tmp);
             return (Outcome.KeptPrevious, alt);

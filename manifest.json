@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.28",
-        "changelog": "v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen (F-M1216).",
+        "version": "12.4.4.36",
+        "changelog": "v12.4.4.36: documentation and numbering merged into one system — 306 rules, tests named after their rule; behaviour unchanged",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.28/Jellyfin.Plugin.SubdlSync_12.4.4.28.zip",
-        "checksum": "ed4f3375aff883e7bb46973b81da5830",
-        "timestamp": "2026-12-29T14:52:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.36-dev/Jellyfin.Plugin.SubdlSync_12.4.4.36.zip",
+        "checksum": "d220303d64ad7d57104c4bc01e3f6b91",
+        "timestamp": "2026-12-30T09:34:04Z"
       }
     ]
   }

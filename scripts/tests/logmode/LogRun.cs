@@ -19,7 +19,7 @@ using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 
-// F-M262: welche Zeile erscheint bei welchem LogLevelMode?
+// LG-10: welche Zeile erscheint bei welchem LogLevelMode?
 internal static class LogRun
 {
     // Sammelt jede Zeile mit ihrem Textmarker — genau wie Jellyfin sie schreiben wuerde.
@@ -35,7 +35,7 @@ internal static class LogRun
     private static int Main(string[] args)
     {
         string media = args[0], root = args[1], ffmpeg = args[2];
-        // F-M263: die Dry-Run-Faelle mitmessen. Erwartung: erkannt wird, GESCHRIEBEN wird nicht.
+        // RT-09: die Dry-Run-Faelle mitmessen. Erwartung: erkannt wird, GESCHRIEBEN wird nicht.
         var cases = new List<(string Name, LogLevelMode Mode, bool UpDry, bool DownDry, bool ExpectWrite)>
         {
             ("Normal  (kein Dry-Run)", LogLevelMode.Normal,  false, false, true),

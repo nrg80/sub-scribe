@@ -7,7 +7,7 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M969: turns foreign text into a single log line. File names come from the
+/// LG-01: turns foreign text into a single log line. File names come from the
 /// disk and from foreign responses; a line break inside one would create a second, invented
 /// entry (CodeQL <c>cs/log-forging</c>). Control characters become spaces, the length
 /// stays bounded.
@@ -36,7 +36,7 @@ public static class LogSafe
                 break;
             }
 
-            // F-M970: line separators (U+2028/U+2029) and bidi control characters also break
+            // QA-06: line separators (U+2028/U+2029) and bidi control characters also break
             // in some log views or render the text reversed.
             sb.Append(IsUnsafe(c) ? ' ' : c);
         }

@@ -19,14 +19,14 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M667: the four kinds for which there is a verdict per source.
+/// ST-19: the four kinds for which there is a verdict per source.
 /// <para>
-/// Since schema 23 (F-M672) the kind is no longer a FIELD but a property of the SUBJECT: which
+/// Since schema 23 (ST-19) the kind is no longer a FIELD but a property of the SUBJECT: which
 /// table carries the id says the level. The constants stay because reports ("how many verdicts
 /// per kind and source") and checks name them — they are computed from the subject.
 /// </para>
 /// <para>
-/// F-M673: <see cref="TrackHi"/> stays a KIND of its own and not merely a flag. A verdict about the
+/// ST-20: <see cref="TrackHi"/> stays a KIND of its own and not merely a flag. A verdict about the
 /// normal track says nothing about the HI track, and the display should be able to tell the two apart —
 /// the track row carries the variant, the kind says what follows from it.
 /// </para>
@@ -39,10 +39,10 @@ public static class MarkKind
     /// <summary>Spur, hearing-impaired / SDH.</summary>
     public const string TrackHi = "track-hi";
 
-    /// <summary>The file is closed for this source (closure stamp per source, F-M557).</summary>
+    /// <summary>The file is closed for this source (closure stamp per source, UP-36).</summary>
     public const string File = "file";
 
-    /// <summary>The season pack of this source (F-M390/F-M642).</summary>
+    /// <summary>The season pack of this source (ST-22/SR-05).</summary>
     public const string Pack = "pack";
 
     /// <summary>All four kinds in the order in which they are reported.</summary>
@@ -55,7 +55,7 @@ public static class MarkKind
 }
 
 /// <summary>
-/// F-M667/F-M672: access to the source tables <c>upload</c>, <c>reference</c> and
+/// ST-19/ST-19: access to the source tables <c>upload</c>, <c>reference</c> and
 /// <c>badapple</c> — the subject resolution, the read facade and the ONLY write paths.
 /// <para>
 /// ONE TRUTH, NO FALLBACK: since schema 23 there is no mark matrix and no broad
@@ -119,7 +119,7 @@ public static class SourceStore
     /// Like the fifth it has no legacy column of the matrix migration and therefore does NOT stand in
     /// <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch mark.
     /// Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in its
-    /// row (the F-M827 trap).
+    /// row (the SR-21 trap).
     /// </para>
     /// </summary>
     public const string Subf2m = "subf2m";
@@ -130,7 +130,7 @@ public static class SourceStore
     /// Like the fifth and the sixth it has no legacy column of the matrix migration and therefore does
     /// NOT stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch
     /// mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in
-    /// its row (the F-M827 trap).
+    /// its row (the SR-21 trap).
     /// </para>
     /// </summary>
     public const string Wyzie = "wyzie";
@@ -141,19 +141,19 @@ public static class SourceStore
     /// Like the fifth to seventh it has no legacy column of the matrix migration and therefore does
     /// NOT stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a
     /// fetch mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would
-    /// land in its row (the F-M827 trap).
+    /// land in its row (the SR-21 trap).
     /// </para>
     /// </summary>
     public const string Yts = "yts";
 
     /// <summary>
-    /// F-M1126: the ninth source (addic7ed.com). The same value as
+    /// SR-29: the ninth source (addic7ed.com). The same value as
     /// <c>Sources.Addic7ed.Addic7edEngine.SourceKey</c>.
     /// <para>
     /// Like the fifth to eighth it has no legacy column of the matrix migration and therefore does NOT
     /// stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch
     /// mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in
-    /// its row (the F-M827 trap).
+    /// its row (the SR-21 trap).
     /// </para>
     /// </summary>
     public const string Addic7ed = "addic7ed";
@@ -213,7 +213,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M450/F-M672: bring the report fields up to date on <c>badapple</c>. A file from schema 20/21 carries them
+    /// DL-16/ST-19: bring the report fields up to date on <c>badapple</c>. A file from schema 20/21 carries them
     /// already (there the table was called <c>rejected_candidates</c>); the step is additive and repeatable
     /// any number of times, so that a hand-built file does not fail on a missing column.
     /// </summary>
@@ -242,7 +242,7 @@ public static class SourceStore
                      ("Finding", "ALTER TABLE badapple ADD COLUMN Finding TEXT NOT NULL DEFAULT '';"),
                      ("NId", "ALTER TABLE badapple ADD COLUMN NId TEXT NOT NULL DEFAULT '';"),
                      ("ReleaseName", "ALTER TABLE badapple ADD COLUMN ReleaseName TEXT NOT NULL DEFAULT '';"),
-                     // F-M929: the measured media file. It comes in additively like the report fields — no
+                     // UP-51: the measured media file. It comes in additively like the report fields — no
                      // marker jump, one PRAGMA per start.
                      ("MediaFile", "ALTER TABLE badapple ADD COLUMN MediaFile TEXT NOT NULL DEFAULT '';"),
                      ("ReportState", "ALTER TABLE badapple ADD COLUMN ReportState TEXT NOT NULL DEFAULT 'open';"),
@@ -302,14 +302,14 @@ public static class SourceStore
 
         if (subPos == SidecarPosition)
         {
-            // F-M1051: FileId is derived from the TrackId and not a column — the prefix is the query.
+            // ST-48: FileId is derived from the TrackId and not a column — the prefix is the query.
             return db.Sidecars.Project(s => s.TrackId.StartsWith(datei.FileId), s => s.TrackId);
         }
 
         return db.Tracks.Project(t => t.TrackId.StartsWith(datei.FileId) && t.SubPos == subPos, t => t.TrackId);
     }
 
-    /// <summary>F-M676: the first sidecar of a file — the fixed position is its address.</summary>
+    /// <summary>ST-20: the first sidecar of a file — the fixed position is its address.</summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="mediaHash">Media hash of the host file.</param>
     /// <returns>The sidecar id, or null.</returns>
@@ -339,7 +339,7 @@ public static class SourceStore
             return new List<string>();
         }
 
-        // F-M1064: file and variant are searched by the database, the language form is compared in memory on
+        // ST-47: file and variant are searched by the database, the language form is compared in memory on
         // the few hits. Before, every call fetched the WHOLE table as tracked objects
         // (13,431 tracks, 1,833 sidecars) — during the run the context accumulated them to 28,000 rows.
         // FileId is not a column but derived from the TrackId; the prefix IS the query.
@@ -424,7 +424,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M677: the TRACKS of a container — its array, read row by row. Only embedded tracks:
+    /// ST-19: the TRACKS of a container — its array, read row by row. Only embedded tracks:
     /// no packs are built from sidecars, there would be no membership for one.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -439,7 +439,7 @@ public static class SourceStore
                 .ToList();
 
     /// <summary>
-    /// F-M677: the files of a container — via the <c>FileId</c> of its tracks, without a separate
+    /// ST-19: the files of a container — via the <c>FileId</c> of its tracks, without a separate
     /// mapping table. Exactly what the operator calls "members of a pack are to be found via distinct FileId".
     /// zu finden" nennt.
     /// </summary>
@@ -462,7 +462,7 @@ public static class SourceStore
         return dateien.ToList();
     }
 
-    /// <summary>F-M677: the container this track is a member of — or null.</summary>
+    /// <summary>ST-19: the container this track is a member of — or null.</summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="trackId">The id of the track.</param>
     /// <returns>The pack id, or null.</returns>
@@ -473,7 +473,7 @@ public static class SourceStore
                 .FirstOrDefault(m => string.Equals(m.TrackId, trackId, StringComparison.Ordinal))?.PackId;
 
     /// <summary>
-    /// F-M677: enter a track as a member of a container. A row that already exists stays —
+    /// ST-19: enter a track as a member of a container. A row that already exists stays —
     /// a membership is not a history.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -519,7 +519,7 @@ public static class SourceStore
             : db.Files.FindOne(f => string.Equals(f.JellyfinItemId, itemId, StringComparison.Ordinal))?.FileId;
 
     /// <summary>
-    /// F-M929: the media file for a Jellyfin item id — the name a report has to state.
+    /// UP-51: the media file for a Jellyfin item id — the name a report has to state.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="itemId">Jellyfin item id.</param>
@@ -561,12 +561,12 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
-        // F-M1173: while an item's marks are loaded, the answer comes from that one load.
-        // Measured 25.12.2026 (F-M1172): 26,028 single lookups per scan, 12.3 ms each — 320 of the
+        // ST-50: while an item's marks are loaded, the answer comes from that one load.
+        // Measured 25.12.2026 (LG-07): 26,028 single lookups per scan, 12.3 ms each — 320 of the
         // 464 seconds of the source check. The index was right, the CALL COUNT was not.
         string schluessel = subjectId + "|" + source;
 
-        // F-M1183: steht der scan-weite Index, antwortet er — ohne Abfrage, ohne Item-Fenster.
+        // UP-49: steht der scan-weite Index, antwortet er — ohne Abfrage, ohne Item-Fenster.
         var weit = _scanMarks;
         if (weit != null)
         {
@@ -587,11 +587,11 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
-        // F-M1172: the mark read is counted (count and time), because the scan cannot say
+        // LG-07: the mark read is counted (count and time), because the scan cannot say
         // how much of its "sources" phase is marks until somebody counts them.
         long uhr = StoreProbe.Start();
 
-        // F-M1052: reading a mark does not mean loading the area.
+        // ST-49: reading a mark does not mean loading the area.
         var upload = db.Uploads.FindByIdDetached(schluessel);
         var reference = db.References.FindByIdDetached(schluessel);
         StoreProbe.MarkRead(StoreProbe.Stop(uhr));
@@ -599,7 +599,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M1173: loads every mark of ONE item (all its subject keys, all sources) with one query per
+    /// ST-50: loads every mark of ONE item (all its subject keys, all sources) with one query per
     /// source table, and answers the following <see cref="MarkOf"/> calls from it.
     /// <para>
     /// The window is one item: marks are read there, never written, so nothing can go stale. The
@@ -614,7 +614,7 @@ public static class SourceStore
         EndItemMarks();
         if (_scanMarks != null)
         {
-            // F-M1183: der scan-weite Index steht schon — das Fenster je Datei wäre Doppelarbeit.
+            // UP-49: der scan-weite Index steht schon — das Fenster je Datei wäre Doppelarbeit.
             return 0;
         }
 
@@ -665,7 +665,7 @@ public static class SourceStore
             lager.TryGetValue(k, out var bestehend);
             var nurReferenz = Merge(null, r, r.Source);
 
-            // F-M1173: eine Referenz ohne Beleg ist der Normalfall (nur ein Fund, keine Abgabe).
+            // ST-50: eine Referenz ohne Beleg ist der Normalfall (nur ein Fund, keine Abgabe).
             // Der Zugriff auf das fehlende Beleg-Objekt hat den ersten Lauf abgebrochen —
             // gemessen 25.12.2026: "Library scan failed: Object reference not set to an instance of an object"
             // nach zehn Sekunden.
@@ -687,7 +687,7 @@ public static class SourceStore
         return lager.Count;
     }
 
-    /// <summary>F-M1173: does this subject key belong to the loaded item?</summary>
+    /// <summary>ST-50: does this subject key belong to the loaded item?</summary>
     /// <param name="subjectId">The subject key.</param>
     /// <returns>True when one of the loaded prefixes carries it.</returns>
     private static bool GehoertZumFenster(string subjectId)
@@ -709,7 +709,7 @@ public static class SourceStore
         return false;
     }
 
-    /// <summary>F-M1173: closes the window opened by <see cref="BeginItemMarks"/>.</summary>
+    /// <summary>ST-50: closes the window opened by <see cref="BeginItemMarks"/>.</summary>
     public static void EndItemMarks()
     {
         _itemPrefixes = null;
@@ -717,7 +717,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M1183 (Betreiber 26.12.2026: "You build an index to speed things up"): lädt die Marken
+    /// UP-49 (Betreiber 26.12.2026: "You build an index to speed things up"): lädt die Marken
     /// EINMAL für den ganzen Scan statt je Datei.
     /// <para>
     /// Gemessen am 26.12.2026 dauerte eine Upload-Seeding-Runde 236–272 s bei 2.947 Dateien — unabhängig
@@ -726,7 +726,7 @@ public static class SourceStore
     /// aus zwei Tabellen), also rund 11.000 Abfragen für einen Lauf.
     /// </para>
     /// <para>
-    /// Das Fenster aus F-M1173 war der richtige Gedanke, aber nur EINE Datei breit. Hier wird es der
+    /// Das Fenster aus ST-50 war der richtige Gedanke, aber nur EINE Datei breit. Hier wird es der
     /// ganze Lauf: beide Tabellen werden in je einer Bereichsabfrage gelesen und im Speicher
     /// beantwortet. Die Antworten sind dieselben — Marken werden im Seeding nicht geschrieben.
     /// </para>
@@ -774,17 +774,17 @@ public static class SourceStore
         return lager.Count;
     }
 
-    /// <summary>F-M1183: closes the scan-wide index.</summary>
+    /// <summary>UP-49: closes the scan-wide index.</summary>
     public static void EndScanMarks()
     {
         _scanMarks = null;
     }
 
-    /// <summary>F-M1173: the marks of one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
+    /// <summary>ST-50: the marks of one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
     private static List<string>? _itemPrefixes;
     private static Dictionary<string, Mark>? _itemMarks;
 
-    /// <summary>F-M1183: the marks of the WHOLE scan, loaded once.</summary>
+    /// <summary>UP-49: the marks of the WHOLE scan, loaded once.</summary>
     private static Dictionary<string, Mark>? _scanMarks;
 
     /// <summary>
@@ -800,17 +800,17 @@ public static class SourceStore
     /// <param name="subPos">Stream position (see <see cref="PositionOf"/>).</param>
     /// <returns>The mark; a mark without a timestamp is „open" but may carry an id.</returns>
     /// <summary>
-    /// F-M1103: diagnostics of the mark chain — who writes, who reads, with which key and with
+    /// LG-09: diagnostics of the mark chain — who writes, who reads, with which key and with
     /// which result. The hook is deliberately static: the mark arises in a static
     /// store without its own logger, and the caller (the plugin) hooks its log line in here.
     /// </summary>
     public static Action<string>? Trace { get; set; }
 
     /// <summary>
-    /// F-M1103: one line per read — key and verdict.
+    /// LG-09: one line per read — key and verdict.
     /// </summary>
     private static void TraceRead(string source, string? mediaHash, string? language, bool hi, int pos, Mark mark)
-        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.ClosedAt != null ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
+        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.IsClosed ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
 
     private static string Kurz(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
 
@@ -823,7 +823,7 @@ public static class SourceStore
             return PairMark(db, SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true), source, kind);
         }
 
-        // F-M1111: first the receipt of the EPISODE — independent of which release file the
+        // UP-42: first the receipt of the EPISODE — independent of which release file the
         // subtitle comes from. Only then the file level.
         string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);
         if (folge1109 != null)
@@ -876,7 +876,7 @@ public static class SourceStore
             .Concat(SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true))
             .ToList();
 
-        // F-M1109: if there is no row, the mark is read on the bare key — the same place
+        // UP-44: if there is no row, the mark is read on the bare key — the same place
         // where it is also written without a row.
         if (subjects.Count == 0)
         {
@@ -895,15 +895,15 @@ public static class SourceStore
 
         var marks = subjects.Select(s => MarkOf(db, s, source)).ToList();
         var beste = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
-                     ?? marks.FirstOrDefault(m => m.Exists)
+                     ?? marks.FirstOrDefault(m => m.IsClosed)
                      ?? Mark.Empty(source, kind);
         return beste with { Kind = kind };
     }
 
     /// <summary>
     /// The mark of a FILE: closed means "every present dialogue track of this file is decided for this
-    /// source" (the source's closure stamp, F-M557). <c>Fingerprint</c> carries the
-    /// track signature the stamp belongs to (F-M562).
+    /// source" (the source's closure stamp, UP-36). <c>Fingerprint</c> carries the
+    /// track signature the stamp belongs to (UP-36).
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="mediaHash">Media hash of the file.</param>
@@ -919,7 +919,7 @@ public static class SourceStore
 
     /// <summary>
     /// The mark of a PACK: closed means "the source accepted the container"; a refusal
-    /// stands next to it and is not a verdict (F-M644).
+    /// stands next to it and is not a verdict (SR-06).
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="imdbId">Series IMDb id the pack belongs to.</param>
@@ -954,7 +954,7 @@ public static class SourceStore
         }
 
         var packs = db.Packs.FindAll().ToList();
-        // F-M1052: the verdicts are read as information — the area stays outside.
+        // ST-49: the verdicts are read as information — the area stays outside.
         foreach (var upload in db.Uploads.Project(r => new { r.SubjectId, r.Source }))
         {
             if (source != null && !string.Equals(upload.Source, source, StringComparison.Ordinal))
@@ -985,14 +985,14 @@ public static class SourceStore
             return zaehler;
         }
 
-        // F-M1051: sets and mappings as information, not as objects.
+        // ST-48: sets and mappings as information, not as objects.
         var files = db.Files.Project(f => f.FileId).ToHashSet(StringComparer.Ordinal);
         var tracks = db.Tracks.Project(t => new { t.TrackId, t.HearingImpaired })
             .ToDictionary(t => t.TrackId, t => t.HearingImpaired ?? false, StringComparer.Ordinal);
         var sidecars = db.Sidecars.Project(s => s.TrackId).ToHashSet(StringComparer.Ordinal);
         var packs = db.Packs.Project(p => p.PackId).ToHashSet(StringComparer.Ordinal);
 
-        // F-M672: a MARK is a (subject, source) for which some row exists — a verdict
+        // ST-19: a MARK is a (subject, source) for which some row exists — a verdict
         // (`upload`) OR evidence (`reference`) OR a bad download. Whoever counts only `upload`
         // overlooks exactly the marks that carry nothing but an id (the legacy table
         // `source_marks` wrote such), and reports fewer marks after the migration than before.
@@ -1088,7 +1088,7 @@ public static class SourceStore
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
 
-        // F-M1108 (operator 19.12.2026: "adapt the old working state again") —
+        // UP-42 (operator 19.12.2026: "adapt the old working state again") —
         // the pair rule applies again: if the position finds no row, the mark is written on the PAIR
         // (medium, language, HI), exactly as before schema 20. Without this fallback the run wrote
         // `subjects=0 → NOTHING` and the receipt was missing on the next run.
@@ -1097,10 +1097,10 @@ public static class SourceStore
             subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
         }
 
-        // F-M1109 (operator 19.12.2026: "read the old state, understand it, apply it") — before schema 20 the
+        // UP-44 (operator 19.12.2026: "read the old state, understand it, apply it") — before schema 20 the
         // mark was a bare key (medium, kind, language, HI) and needed no row. If there is
         // neither track nor file, it is stored under exactly this key instead of expiring.
-        // F-M1111: the receipt hangs on the EPISODE. It is written in addition to the file subject,
+        // UP-42: the receipt hangs on the EPISODE. It is written in addition to the file subject,
         // so that another release file of the same episode finds it too.
         string? folge = EpisodeKey(db, mediaHash, language, hearingImpaired);
         if (folge != null && !subjects.Contains(folge))
@@ -1113,7 +1113,7 @@ public static class SourceStore
             subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };
         }
 
-        // F-M1103: without this line, "recorded right away" in the log cannot be told from "nothing written"
+        // LG-09: without this line, "recorded right away" in the log cannot be told from "nothing written"
         // — with 0 subjects the loop below writes not a single entry.
         Trace?.Invoke($"write {source} h={Kurz(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");
 
@@ -1148,7 +1148,7 @@ public static class SourceStore
 
     /// <summary>
     /// Writes the mark of a FILE for ONE source: "all tracks decided" plus the track signature
-    /// the verdict belongs to (F-M557/F-M562).
+    /// the verdict belongs to (UP-36/UP-36).
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="media">The media row, or null.</param>
@@ -1168,7 +1168,7 @@ public static class SourceStore
         var upload = db.Uploads.FindById(fileId + "|" + source) ?? NewUpload(fileId, source);
         upload.UploadedAt = closedAt;
         // The signature is the fingerprint against which this verdict applies: if it differs on the next
-        // look, the file is open again for this source (F-M562).
+        // look, the file is open again for this source (UP-36).
         upload.Fingerprint = signature;
 
         // A success clears an earlier refusal of the same row — evidence and refusal exclude each other.
@@ -1233,7 +1233,7 @@ public static class SourceStore
 
         if (refusalReason != null)
         {
-            // Refusal: no verdict, but reason, date and the signature it rests on (F-M650).
+            // Refusal: no verdict, but reason, date and the signature it rests on (SR-06).
             upload.UploadedAt = null;
             upload.RefusedReason = refusalReason;
             upload.RefusedAt = refusedAt ?? DateTime.UtcNow;
@@ -1244,7 +1244,7 @@ public static class SourceStore
         }
         else if (closedAt != null)
         {
-            // Acceptance: the verdict — and the refusal of the same row falls (F-M644).
+            // Acceptance: the verdict — and the refusal of the same row falls (SR-06).
             upload.UploadedAt = closedAt;
             upload.RefusedReason = null;
             upload.RefusedAt = null;
@@ -1256,8 +1256,8 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M435/F-M670: carries a submission id learned later onto the mark of this track.
-    /// The upload sets the mark without an id (the response names none, F-M588); at the end of the run ONE
+    /// UP-14/ST-19: carries a submission id learned later onto the mark of this track.
+    /// The upload sets the mark without an id (the response names none, UP-39); at the end of the run ONE
     /// list fetch gets the ids and writes them here. There is no second place where they could
     /// stand.
     /// </summary>
@@ -1300,7 +1300,7 @@ public static class SourceStore
         return geschrieben;
     }
 
-    /// <summary>Takes back a file's closure stamps for ALL sources (file reset, F-M620).</summary>
+    /// <summary>Takes back a file's closure stamps for ALL sources (file reset, ST-18).</summary>
     /// <param name="db">The plugin's data context.</param>
     /// <param name="mediaHash">The media hash of the file.</param>
     /// <returns>How many stamps fell.</returns>
@@ -1327,7 +1327,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// Takes back a PACK's refusal (file reset of a season, F-M620/F-M644) — the verdict
+    /// Takes back a PACK's refusal (file reset of a season, ST-18/SR-06) — the verdict
     /// "accepted" stays, because evidence is not a verdict that a reset may take away.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -1346,7 +1346,7 @@ public static class SourceStore
             .Select(p => p.PackId)
             .ToHashSet(StringComparer.Ordinal);
 
-        // F-M1052: first the keys of the hits (information), then each row individually — the area stays
+        // ST-49: first the keys of the hits (information), then each row individually — the area stays
         // outside, and writing still happens on the tracked instance.
         var treffer = db.Uploads
             .Project(x => new { x.SubjectId, x.Source, x.RefusedReason })
@@ -1375,7 +1375,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// Rewrites a foreign id: the old submission id becomes the entry id (F-M435). Affected
+    /// Rewrites a foreign id: the old submission id becomes the entry id (UP-14). Affected
     /// are all evidence rows that carry the old id — both cells, because the two number series
     /// of the same submission both move.
     /// </summary>
@@ -1391,7 +1391,7 @@ public static class SourceStore
             return 0;
         }
 
-        // F-M1069: the database searches the id. `FindAll()` pulled the
+        // ST-52: the database searches the id. `FindAll()` pulled the
         // WHOLE evidence table into the context for a few hits — the rows stayed because they are written right after.
         // Now the database delivers the keys of the hits, and only those are fetched.
         int geaendert = 0;
@@ -1432,7 +1432,7 @@ public static class SourceStore
     /// report to the source needs. One row per (subject, source, foreign id, <paramref name="member"/>)
     /// — reporting the same subtitle a second time is an update, not a second row.
     /// <para>
-    /// F-M679 (operator decision 22.11.2026, verbatim: "keep it for subs individually and in the pack"): the
+    /// ST-36 (operator decision 22.11.2026, verbatim: "keep it for subs individually and in the pack"): the
     /// <paramref name="member"/> belongs to the KEY. A bad download is a single
     /// subtitle, not the foreign entry it sat in — otherwise one broken sub from a
     /// season pack burned the whole pack, and two broken subs of the same pack would be one row that loses the
@@ -1451,7 +1451,7 @@ public static class SourceStore
     /// <param name="kind">qa or empty.</param>
     /// <param name="reportedAt">When it was reported, or null.</param>
     /// <param name="member">
-    /// F-M679: the name of the subtitle INSIDE the foreign entry; null/empty for a single download.
+    /// ST-36: the name of the subtitle INSIDE the foreign entry; null/empty for a single download.
     /// </param>
     /// <returns>The written row, or null when no subject is known.</returns>
     public static BadAppleEntity? RecordBadApple(
@@ -1501,7 +1501,7 @@ public static class SourceStore
             row.ReleaseName = releaseName!;
         }
 
-        // F-M929: the file name is only SUPPLEMENTED like the other report fields, never cleared — a
+        // UP-51: the file name is only SUPPLEMENTED like the other report fields, never cleared — a
         // later row without a name must not overwrite the one already measured.
         if (!string.IsNullOrEmpty(mediaFile))
         {
@@ -1510,7 +1510,7 @@ public static class SourceStore
 
         row.Kind = string.IsNullOrEmpty(kind) ? "qa" : kind;
 
-        // F-M450: an entry reported once stays reported — a further failure must not
+        // DL-16: an entry reported once stays reported — a further failure must not
         // delete "already reported", otherwise the same report would go out again and again.
         if (reportedAt.HasValue)
         {
@@ -1597,7 +1597,7 @@ public static class SourceStore
         bekannt.UnionWith(db.Packs.Project(p => p.PackId));
 
         int entfernt = 0;
-        // F-M677: a membership without container or without track is none — the foreign keys of the
+        // ST-19: a membership without container or without track is none — the foreign keys of the
         // table say the same, and the cleanup keeps it true even when a row arose next to them.
         entfernt += db.PackTracks.DeleteMany(x => !bekannt.Contains(x.PackId) || !bekannt.Contains(x.TrackId));
         entfernt += db.Uploads.DeleteMany(x => !bekannt.Contains(x.SubjectId));
@@ -1609,7 +1609,7 @@ public static class SourceStore
     // ------------------------------------------------------------------ Werkzeug
 
     /// <summary>
-    /// F-M672: read the foreign id that stood on the row up to schema 22 (<c>OriginId</c>) from the
+    /// ST-19: read the foreign id that stood on the row up to schema 22 (<c>OriginId</c>) from the
     /// evidence row. It is only reachable via (subject, source) — the source name comes from the field
     /// <c>Origin</c> that states the provenance.
     /// </summary>
@@ -1628,7 +1628,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M672: write the foreign id of a find onto the evidence row of this track — the path the
+    /// ST-19: write the foreign id of a find onto the evidence row of this track — the path the
     /// column <c>OriginId</c> took before. What comes in empty deletes nothing.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -1651,7 +1651,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M672: forget everything that was said about a subject — verdict, evidence and bad
+    /// ST-19: forget everything that was said about a subject — verdict, evidence and bad
     /// download. The path for a subject that no longer exists; "no mark without subject".
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -1675,7 +1675,7 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M895 (operator decision 03.12.2026: "Then we reset the note"): takes back ONE verdict
+    /// SR-28 (operator decision 03.12.2026: "Then we reset the note"): takes back ONE verdict
     /// — only that of the named source. The member row of the container stays, because it
     /// is no statement of a source; the verdict (<c>upload</c>) and the evidence (<c>reference</c>) of this source
     /// fall. The occasion is changed content of the season: the note no longer holds the version
@@ -1707,7 +1707,7 @@ public static class SourceStore
     /// <returns>One of <see cref="Sources"/>.</returns>
     public static string SourceNameOf(string origin)
     {
-        // F-M827 (operator request 30.11.2026: "please also check the download mark for os"): a provenance
+        // SR-21 (operator request 30.11.2026: "please also check the download mark for os"): a provenance
         // that already is a source key stays itself. Up to here everything that did not look like
         // "tvsub" or "movie/msub" fell back to SubDL — so a provenance "os" wrote its
         // fetch id into the row of subdl.com, and SubDL saw a find it never made.
@@ -1727,7 +1727,7 @@ public static class SourceStore
             return MovieSubtitles;
         }
 
-        // F-M827: a hand-written or old provenance that names the site by name belongs
+        // SR-21: a hand-written or old provenance that names the site by name belongs
         // to that source as well — before, it fell back to SubDL.
         if (origin.Contains("opensubtitle", StringComparison.OrdinalIgnoreCase))
         {
@@ -1738,14 +1738,14 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// F-M1109: the bare key of a track mark — medium, variant, language. No row reference.
+    /// UP-44: the bare key of a track mark — medium, variant, language. No row reference.
     /// </summary>
     /// <param name="mediaHash">The media hash.</param>
     /// <param name="language">The language of the track.</param>
     /// <param name="hearingImpaired">True for the HI variant.</param>
     /// <returns>The key as the mark table carries it as SubjectId.</returns>
     /// <summary>
-    /// F-M1111 (operator rule: "one receipt per episode and language", docs/QUITTUNG.md): the key
+    /// UP-42 (operator rule: "one receipt per episode and language", docs/QUITTUNG.md): the key
     /// of the EPISODE — series, season, number, language, variant. The same episode from another
     /// release file has a different file hash but the same episode key; exactly that is where the
     /// duplicate protection failed so far. Movies carry "film" instead of season/number.
@@ -1796,7 +1796,7 @@ public static class SourceStore
 }
 
 /// <summary>
-/// F-M667/F-M672: the result of ONE mark question.
+/// ST-19/ST-19: the result of ONE mark question.
 /// <para>
 /// There is no second answer source: what is empty here stands in none of the three tables — and with that
 /// the source is open. The fields are the same as before schema 23, because the callers ask the same questions:
@@ -1812,7 +1812,7 @@ public static class SourceStore
 /// <param name="MtimeUnix">File mtime the fingerprint belongs to (file/pack only).</param>
 /// <param name="RefusalReason">Why the source refused, when it did.</param>
 /// <param name="RefusedAt">When it refused.</param>
-/// <param name="RefusalSignature">The season signature a pack refusal rests on (F-M650).</param>
+/// <param name="RefusalSignature">The season signature a pack refusal rests on (SR-06).</param>
 public sealed record Mark(
     string Source,
     string Kind,
@@ -1829,10 +1829,19 @@ public sealed record Mark(
     public bool Exists { get; init; }
 
     /// <summary>
-    /// True when the source has closed the pair: a timestamp OR a submission id. A mere
-    /// fetch id (<see cref="SourceId"/>) closes nothing — it evidences a find, not a submission.
+    /// True when the receipt row carries any non-refusal value for this source:
+    /// a timestamp, a source id, an upload id, a fingerprint, or an mtime.
+    /// An empty existing row or a missing row means "not uploaded"; a refusal
+    /// is stored separately and is not a receipt (UP-42).
     /// </summary>
-    public bool IsClosed => ClosedAt != null || !string.IsNullOrEmpty(UploadId);
+    public bool IsClosed => !IsRefusal
+        && (ClosedAt != null
+            || !string.IsNullOrEmpty(SourceId)
+            || !string.IsNullOrEmpty(UploadId)
+            || !string.IsNullOrEmpty(Fingerprint)
+            || MtimeUnix != null);
+
+    private bool IsRefusal => !string.IsNullOrEmpty(RefusalReason) || RefusedAt != null;
 
     /// <summary>An empty mark — the answer "this source is open".</summary>
     /// <param name="source">The source.</param>

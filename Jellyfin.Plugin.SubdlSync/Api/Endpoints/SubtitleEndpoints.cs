@@ -19,7 +19,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M483 (operator order 15.11.2026: "in principle I want to introduce 2 download endpoints and 2 upload
+/// TM-11 (operator order 15.11.2026: "in principle I want to introduce 2 download endpoints and 2 upload
 /// endpoints now and leave the rest of the plugin as it is"): the direction an endpoint serves.
 /// </summary>
 public enum SubtitleDirection
@@ -32,7 +32,7 @@ public enum SubtitleDirection
 }
 
 /// <summary>
-/// F-M483: what to look for — provider-neutral, so a caller does not have to know which source answers.
+/// TM-11: what to look for — provider-neutral, so a caller does not have to know which source answers.
 /// Not every source can use every field: SubDL works on IMDb/TMDb ids, tvsubtitles.net only on names.
 /// </summary>
 /// <param name="ShowName">Series title, needed by sources that have no id index; for a film the film title.</param>
@@ -42,16 +42,16 @@ public enum SubtitleDirection
 /// <param name="Episode">Episode number.</param>
 /// <param name="Language">Target language, site-independent (two-letter, upper or lower case).</param>
 /// <param name="Year">
-/// F-M507: the year a search without an id index needs (the TMDb year, not the one of the file name). 0
+/// TM-14: the year a search without an id index needs (the TMDb year, not the one of the file name). 0
 /// means "not known" — then a source that cannot hit reliably without a year must deliver nothing.
 /// </param>
 /// <param name="MovieId">
-/// F-M507: the number under which the source carries the MOVIE, when the store already knows it
+/// TM-14: the number under which the source carries the MOVIE, when the store already knows it
 /// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>). If it is set, it is
 /// used instead of searching again — the same rule as <c>UploadTicket.TvstShowId</c> for series.
 /// </param>
 /// <param name="PreferSeasonZip">
-/// F-M693: may the search go for the season ZIP as stage 1? Default true, so that every existing
+/// ST-29: may the search go for the season ZIP as stage 1? Default true, so that every existing
 /// caller does the same unchanged; tvsubtitles passes the switch from its own file through here.
 /// </param>
 public sealed record SubtitleQuery(
@@ -66,7 +66,7 @@ public sealed record SubtitleQuery(
     bool PreferSeasonZip = true);
 
 /// <summary>
-/// F-M483: one offer a source has for a query. <paramref name="Id"/> is the source's own handle — a
+/// TM-11: one offer a source has for a query. <paramref name="Id"/> is the source's own handle — a
 /// URL for SubDL, a subtitle id for tvsubtitles.net — and is only meaningful to the endpoint that
 /// produced it.
 /// </summary>
@@ -77,14 +77,14 @@ public sealed record SubtitleQuery(
 /// <param name="Release">Release name, empty when the source has none.</param>
 /// <param name="FullSeason">True when the offer covers a whole season.</param>
 /// <param name="HearingImpaired">
-/// F-M663: the hit is the HI variant (ear icon on the episode page, <c>.HI.</c> in the name of a
+/// SR-08: the hit is the HI variant (ear icon on the episode page, <c>.HI.</c> in the name of a
 /// season ZIP entry). The run therefore files it on the HI side and never on the regular one — and
 /// vice versa. Default false, so that every existing caller unchanged means the regular side.
 /// </param>
 /// <param name="ContainerFileCount">
-/// F-M760: how many subtitle files the container of this source holds — 0 when the source does not
+/// CF-17: how many subtitle files the container of this source holds — 0 when the source does not
 /// say. The number comes from the container ITSELF (SubDL: <c>unpack_files</c>, tvsubtitles: the read
-/// season ZIP), not from the file name. It serves statistics alone (F-M759): from two files on,
+/// season ZIP), not from the file name. It serves statistics alone (CF-17): from two files on,
 /// the delivery is a season pack. The member LIST stays separate from it, because the selection of
 /// the file hangs on it.
 /// </param>
@@ -99,8 +99,8 @@ public sealed record SubtitleHit(
     int ContainerFileCount = 0);
 
 /// <summary>
-/// F-M483: the file an endpoint delivers — name and bytes, nothing decoded. The transport never
-/// touches the encoding (F-M482): the bytes are whatever the source served.
+/// TM-11: the file an endpoint delivers — name and bytes, nothing decoded. The transport never
+/// touches the encoding (TM-10): the bytes are whatever the source served.
 /// </summary>
 /// <param name="FileName">The member name the source (or its archive) carries.</param>
 /// <param name="Data">The subtitle bytes.</param>
@@ -108,7 +108,7 @@ public sealed record SubtitleHit(
 public sealed record SubtitlePayload(string FileName, byte[] Data, string Language)
 {
     /// <summary>
-    /// F-M686: the same bytes under a second name — a SOURCE's path reads them that way, because the
+    /// ST-26: the same bytes under a second name — a SOURCE's path reads them that way, because the
     /// boundary check "no engine file names the store namespace `Data.`" measures on the text and a
     /// `payload.Data` there looks like a namespace. An alias is more honest than a check that
     /// points at a word instead of a thing.
@@ -117,7 +117,7 @@ public sealed record SubtitlePayload(string FileName, byte[] Data, string Langua
 }
 
 /// <summary>
-/// F-M483: what to send. One ticket serves both sources; a field a source cannot use is refused by
+/// TM-11: what to send. One ticket serves both sources; a field a source cannot use is refused by
 /// that source's endpoint with a reason instead of being silently dropped.
 /// </summary>
 /// <param name="ShowName">Series title — tvsubtitles.net resolves its show id from it.</param>
@@ -134,18 +134,18 @@ public sealed record SubtitlePayload(string FileName, byte[] Data, string Langua
 /// <param name="DoubleEpisode">True for a double episode.</param>
 /// <param name="SeasonPack">True when this is a season pack — only the pipeline builds those.</param>
 /// <param name="TvstShowId">
-/// F-M501: the number of the series at tvsubtitles.net, when the store knows it. If it is set, the
+/// TM-15: the number of the series at tvsubtitles.net, when the store knows it. If it is set, the
 /// endpoint uses IT and does not even fetch the series list — the title in the ticket is then only
 /// text for the comment and the log.
 /// </param>
 /// <param name="MsubMovieId">
-/// F-M508: the number of the MOVIE at moviesubtitles.org, when the store knows it
+/// TM-14: the number of the MOVIE at moviesubtitles.org, when the store knows it
 /// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>) — the same rule as
 /// <paramref name="TvstShowId"/>, one level down. If it is missing, the endpoint resolves via title
 /// and year (<paramref name="MovieYear"/>).
 /// </param>
 /// <param name="MovieYear">
-/// F-M508: the movie's year from the TMDb record. Without a year the site's name comparison is not
+/// TM-14: the movie's year from the TMDb record. Without a year the site's name comparison is not
 /// narrow enough ("filter=dune" answers five movies) — then nothing is guessed.
 /// </param>
 public sealed record UploadTicket(
@@ -168,7 +168,7 @@ public sealed record UploadTicket(
     string? EpisodeTitle = null);
 
 /// <summary>
-/// F-M483: what an upload endpoint answers. <paramref name="Ok"/> false plus a
+/// TM-11: what an upload endpoint answers. <paramref name="Ok"/> false plus a
 /// <paramref name="Reason"/> is a refusal the caller can log; it is never an exception for a case the
 /// caller could have known about.
 /// </summary>
@@ -186,20 +186,20 @@ public sealed record EndpointAnswer(
     string? Answer,
     bool DryRun,
     /// <summary>
-    /// F-M488: the source's own id for what this answer is about — the new upload's subtitle id at
+    /// TM-12: the source's own id for what this answer is about — the new upload's subtitle id at
     /// tvsubtitles.net. Null when the source does not hand one back or it could not be read back; a
     /// guessed id is worse than none, because the store would then vouch for it.
     /// </summary>
     string? Id = null,
     /// <summary>
-    /// F-M609: the HTTP status of the answer, when there was one — <c>null</c> when nothing was sent
+    /// TM-18: the HTTP status of the answer, when there was one — <c>null</c> when nothing was sent
     /// at all (own pre-check, dry run). The chain needs it to tell "the site refused"
     /// (4xx) from "no answer" (429, 5xx): only the first closes the pair.
     /// </summary>
     int? Status = null);
 
 /// <summary>
-/// F-M483: ONE download endpoint. Two implementations exist — SubDL and tvsubtitles.net — and the
+/// TM-11: ONE download endpoint. Two implementations exist — SubDL and tvsubtitles.net — and the
 /// pipelines talk to this shape instead of to a concrete client.
 /// </summary>
 public interface IDownloadEndpoint
@@ -208,7 +208,7 @@ public interface IDownloadEndpoint
     SubtitleProvider Provider { get; }
 
     /// <summary>Gets a value indicating whether the endpoint is wired into the pipeline's run loop.
-    /// An endpoint can exist and still not be wired (F-M484) — the switches say so.</summary>
+    /// An endpoint can exist and still not be wired (TM-11) — the switches say so.</summary>
     bool Wired { get; }
 
     /// <summary>Looks for offers for this query.</summary>
@@ -225,7 +225,7 @@ public interface IDownloadEndpoint
 }
 
 /// <summary>
-/// F-M483: ONE upload endpoint. Two implementations exist — SubDL and tvsubtitles.net.
+/// TM-11: ONE upload endpoint. Two implementations exist — SubDL and tvsubtitles.net.
 /// </summary>
 public interface IUploadEndpoint
 {
@@ -243,7 +243,7 @@ public interface IUploadEndpoint
 }
 
 /// <summary>
-/// F-M483/F-M484: the list of endpoints the run may use, decided by the four switches (F-M477) and by
+/// TM-11/TM-11: the list of endpoints the run may use, decided by the four switches (CF-13) and by
 /// what is actually wired. Deliberately a plain object, not a container registration: the pipelines
 /// stay as they are, they only ask which endpoints are available.
 /// </summary>
@@ -271,7 +271,7 @@ public sealed class SubtitleEndpointCatalog
     public IReadOnlyList<IUploadEndpoint> AllUploads => _uploads;
 
     /// <summary>
-    /// F-M484: the download endpoints that may run now — the switch is on AND the endpoint is wired.
+    /// TM-11: the download endpoints that may run now — the switch is on AND the endpoint is wired.
     /// </summary>
     /// <param name="config">The live configuration.</param>
     /// <returns>The usable endpoints.</returns>
@@ -279,7 +279,7 @@ public sealed class SubtitleEndpointCatalog
         _downloads.Where(e => e.Wired && config.IsDownloadEnabled(e.Provider)).ToList();
 
     /// <summary>
-    /// F-M484: the upload endpoints that may run now.
+    /// TM-11: the upload endpoints that may run now.
     /// </summary>
     /// <param name="config">The live configuration.</param>
     /// <returns>The usable endpoints.</returns>
@@ -287,8 +287,8 @@ public sealed class SubtitleEndpointCatalog
         _uploads.Where(e => e.Wired && config.IsUploadEnabled(e.Provider)).ToList();
 
     /// <summary>
-    /// F-M484: the endpoints that are implemented but refused, each with the sentence the page shows.
-    /// This is the same "no silent switch" rule as F-M366/F-M478 in one place, so the GUI, the worker
+    /// TM-11: the endpoints that are implemented but refused, each with the sentence the page shows.
+    /// This is the same "no silent switch" rule as LG-16/CF-13 in one place, so the GUI, the worker
     /// note and a log line cannot tell three different stories.
     /// </summary>
     /// <param name="config">The live configuration.</param>
@@ -332,7 +332,7 @@ public sealed class SubtitleEndpointCatalog
     }
 
     /// <summary>
-    /// F-M484: why an implemented endpoint is not in the run — the wording the page and the worker note share.
+    /// TM-11: why an implemented endpoint is not in the run — the wording the page and the worker note share.
     /// </summary>
     /// <param name="provider">The source.</param>
     /// <param name="direction">The direction asked about.</param>
@@ -341,7 +341,7 @@ public sealed class SubtitleEndpointCatalog
         PluginConfiguration.MissingProviderReason(provider) ?? "switched off";
 
     /// <summary>
-    /// F-M507 (operator requirement 15.11.2026: "Before we upload wrong languages, we upload nothing."):
+    /// TM-14 (operator requirement 15.11.2026: "Before we upload wrong languages, we upload nothing."):
     /// does this source have an upload path in THIS build?
     /// <para>
     /// The question is not "is the switch on" and not "is it configured", but "does the endpoint
@@ -350,9 +350,9 @@ public sealed class SubtitleEndpointCatalog
     /// exist.
     /// </para>
     /// <para>
-    /// F-M508 (stage 2b): moviesubtitles.org has got its upload endpoint, so the answer for it is now
+    /// TM-14 (stage 2b): moviesubtitles.org has got its upload endpoint, so the answer for it is now
     /// <c>true</c> — the path is wired. IT IS NOT LIVE BECAUSE OF THAT: the switch is off by default
-    /// (F-M507: null → off), and the upload stays locked until the language mapping of the site is
+    /// (TM-14: null → off), and the upload stays locked until the language mapping of the site is
     /// proven against the real site. This method says "the path exists", not "it runs" — the switch
     /// decides that.
     /// </para>
@@ -360,13 +360,13 @@ public sealed class SubtitleEndpointCatalog
     /// <param name="provider">The source asked about.</param>
     /// <returns>True when this build has an upload endpoint for it.</returns>
     /// <remarks>
-    /// F-M769: the answer is the source's capability (<see cref="Sources.SourceCapabilities.CanUpload"/>)
+    /// CF-23: the answer is the source's capability (<see cref="Sources.SourceCapabilities.CanUpload"/>)
     /// — until now an enumeration of all four names stood here, which a fifth source would have forgotten.
     /// </remarks>
     public static bool HasUploadPath(SubtitleProvider provider) =>
         Sources.SourceRegistry.Seat(KeyOf(provider))?.CanUpload ?? false;
 
-    /// <summary>F-M769: the same key as in <see cref="Api.Endpoints.SourceOrder.KeyOf"/>.</summary>
+    /// <summary>CF-23: the same key as in <see cref="Api.Endpoints.SourceOrder.KeyOf"/>.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>Its key.</returns>
     private static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);

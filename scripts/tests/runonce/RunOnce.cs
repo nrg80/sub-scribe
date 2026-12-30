@@ -8,7 +8,7 @@
 // Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
-// T82 (F-M264): laeuft das Sprachcode-Gate pro Datei nur EINMAL?
+// T82 (UP-18): laeuft das Sprachcode-Gate pro Datei nur EINMAL?
 //
 // Nachgestellt wird der Prod-Fall vom 30.09.2026: ein Arrival durchlaeuft im selben Zyklus
 // ZWEI Seeds (download, dann upload). Der zweite Seed fragt Jellyfin nach den Streams, und
@@ -103,14 +103,14 @@ internal static class RunOnce
             ? ">>> T82 OK: Datei wurde genau EINMAL geschrieben; der zweite Seed hat nichts mehr getan"
             : ">>> T82 FEHLER: erwartet 1 Schreibvorgang, gesehen " + (r1.Written > 0 ? "2" : r1.Written));
 
-        // ---- F-M266: eine Spur, die die Erkennung NICHT aufloesen kann ----
+        // ---- UP-18: eine Spur, die die Erkennung NICHT aufloesen kann ----
         // Der Fall aus der Bibliothek: ein Track, dessen Sprache der Klassifizierer nicht
         // bestimmen kann. Der Tag fehlt weiter, die billige Vorpruefung im Seeder sagt also bei
         // JEDEM Scan "es gibt eine untagged Spur" — und ohne Marker wird die Datei jedes Mal
         // wieder geoeffnet. Erwartet: Lauf 1 versucht es und merkt es sich, Lauf 2 oeffnet die
         // Datei gar nicht mehr.
         Console.WriteLine();
-        Console.WriteLine("=== F-M266: unaufloesbare Spur ===");
+        Console.WriteLine("=== UP-18: unaufloesbare Spur ===");
         string work2 = Path.Combine(root, "unresolvable.mkv");
         BuildProbe(work2, ffmpeg);
 
@@ -157,8 +157,8 @@ internal static class RunOnce
         bool uOk = uAttempts1 > 0 && marks.Count > 0 && rows.Any(r => r.DetectionAttemptedAt != null)
                    && uSkippedLine && uNoProbe && uUntouched;
         Console.WriteLine(uOk
-            ? ">>> F-M266 OK: Lauf 1 merkt den Versuch mit Datum, Lauf 2 oeffnet die Datei nicht mehr"
-            : ">>> F-M266 FEHLER: der zweite Lauf hat die Datei wieder geoeffnet");
+            ? ">>> UP-18 OK: Lauf 1 merkt den Versuch mit Datum, Lauf 2 oeffnet die Datei nicht mehr"
+            : ">>> UP-18 FEHLER: der zweite Lauf hat die Datei wieder geoeffnet");
 
         // ---- Der Refresh-Eingriff: loescht ForgetStaleEmbeds VERDICT-Zeilen? ----
         // Die Frage dahinter: eine Spur ohne zuordenbare Sprache (untagged) taucht in Jellyfins
@@ -195,14 +195,14 @@ internal static class RunOnce
             ? ">>> OK: Zeilen ohne zuordenbare Sprache ueberstehen den Sweep"
             : ">>> FEHLER: der Refresh hat eine Verdict-Zeile geloescht (before=" + before1 + "/" + before2 + ")");
 
-        // ---- F-M267/F-M268: Ampel-Kriterien fuer den Warte-Task ----
+        // ---- LG-16/LG-17: Ampel-Kriterien fuer den Warte-Task ----
         // Ein einziger Grundsatz (Nutzer-Freigabe 30.09.2026):
         //   gruen  = die Arbeit lief und endete ohne Ausnahme
         //   gelb   = die Arbeit fand nicht statt, nichts ist kaputt (Quota, Lock, User-Stop)
         //   rot    = etwas ist kaputt (Ausnahme, gescheiterter Cycle)
         //   grau   = bewusst nicht gelaufen (disabled), noch nie gelaufen, oder Scan ohne Aenderung
         Console.WriteLine();
-        Console.WriteLine("=== F-M267/F-M268: Ampel-Kriterien ===");
+        Console.WriteLine("=== LG-16/LG-17: Ampel-Kriterien ===");
 
         var cases = new (string Name, bool Finished, string Seed, string SeedDetail,
                          string Dir, string DirDetail, string WantOutcome)[]
@@ -248,18 +248,18 @@ internal static class RunOnce
                 c.Name, got, pass ? "OK " : "FEHLER", det));
         }
         Console.WriteLine(lightsOk
-            ? ">>> F-M268 OK: gruen/gelb/rot/grau nach dem vereinbarten Grundsatz"
-            : ">>> F-M268 FEHLER: mindestens eine Ampel stimmt nicht");
+            ? ">>> LG-17 OK: gruen/gelb/rot/grau nach dem vereinbarten Grundsatz"
+            : ">>> LG-17 FEHLER: mindestens eine Ampel stimmt nicht");
 
         bool seederListed = WorkerRunRegistry.KnownWorkers.Any(w => w.Key == WorkerRunRegistry.SeederKey);
         Console.WriteLine("  Seeder in KnownWorkers: " + seederListed);
 
-        // ---- F-M269: die Detailzeile des Refresh nennt den Rebuild ----
+        // ---- LG-08: die Detailzeile des Refresh nennt den Rebuild ----
         // Nutzer-Entscheidung 30.09.2026: die Kompaktierung wird nicht mehr geloest, der Rebuild ist
         // die akzeptierte Antwort. Die Zeile sagte aber "ok" mit einem Text, der wie ein sauberer
         // Lauf las — der Rueckfall war unsichtbar.
         Console.WriteLine();
-        Console.WriteLine("=== F-M269: Refresh-Detailzeile ===");
+        Console.WriteLine("=== LG-08: Refresh-Detailzeile ===");
 
         string dClean = ScribeDatabaseRefreshTask.BuildRefreshDetail(
             null, 33, 10, 0, 0, 450, null);
@@ -289,8 +289,8 @@ internal static class RunOnce
         Console.WriteLine("  Teilbedingungen: clean=" + c1 + " containsRebuild=" + c2
             + " containsSize=" + c3 + " nothing=" + c4 + " exception=" + c5);
         Console.WriteLine(detailOk
-            ? ">>> F-M269 OK: der Rebuild-Rueckfall steht in der Zeile, die Zahlen bleiben"
-            : ">>> F-M269 FEHLER: die Detailzeile verschweigt den Rebuild oder verliert die Zahlen");
+            ? ">>> LG-08 OK: der Rebuild-Rueckfall steht in der Zeile, die Zahlen bleiben"
+            : ">>> LG-08 FEHLER: die Detailzeile verschweigt den Rebuild oder verliert die Zahlen");
 
         bool allOk = ok && uOk && verdictSurvived && markerSurvived && lightsOk && seederListed && detailOk;
         Console.WriteLine();
@@ -344,7 +344,7 @@ internal static class RunOnce
     /// <list type="number">
     /// <item>s0 — ~9 KB englischer Text (wird erkannt und getaggt: der T82-Fall);</item>
     /// <item>s1 — ~9 KB deutscher Text (dito);</item>
-    /// <item>s2 — ~600 Bytes (unter der 2-KB-Grenze, also NICHT aufloesbar: der F-M266-Fall).</item>
+    /// <item>s2 — ~600 Bytes (unter der 2-KB-Grenze, also NICHT aufloesbar: der UP-18-Fall).</item>
     /// </list>
     /// Der dritte Track ist der Punkt: er bleibt nach jedem Lauf untagged, die billige
     /// Vorpruefung des Seeders meldet ihn also bei JEDEM Scan als Arbeit, und ohne den

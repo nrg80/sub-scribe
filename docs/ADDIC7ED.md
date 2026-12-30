@@ -123,24 +123,24 @@ appear in the log and in the answer lines, so a silent source is still visible t
 2. **The missing referer.** A download without one looks like "no access" (a 302, no body). The handle
    carries the page, the client sets the header, and the test reads both facts out of the code.
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
+Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
-hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
-tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
 
-F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+RS-06 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
 
-F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+RS-06 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
 anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
 returned Transient fault; caller cancellation is rethrown and not counted.

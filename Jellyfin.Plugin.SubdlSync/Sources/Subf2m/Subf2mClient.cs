@@ -71,7 +71,7 @@ public sealed class Subf2mClient
     /// </summary>
     /// <param name="http">The run's HttpClient — passed in, never built here.</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    /// <param name="logger">The logger — F-M1162 needs it for the shelf's read/write lines.</param>
+    /// <param name="logger">The logger — SR-34 needs it for the shelf's read/write lines.</param>
     public Subf2mClient(HttpClient http, Action<string>? trace = null, Microsoft.Extensions.Logging.ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
@@ -83,7 +83,7 @@ public sealed class Subf2mClient
     public int LastStatus { get; private set; }
 
     /// <summary>
-    /// Sets the status to null. F-M769: without this null point, a search that sends no request at all
+    /// Sets the status to null. CF-23: without this null point, a search that sends no request at all
     /// inherits the status of the previous one and claims an answer it never received.
     /// </summary>
     public void ResetStatus() => LastStatus = 0;
@@ -164,7 +164,7 @@ public sealed class Subf2mClient
     /// <c>the-matrix-1999</c>, where one of the two is an empty shell without entries. Measured on
     /// 09.12.2026: <c>the-matrix-1999</c> had 0 entries in every language, <c>the-matrix</c> 47
     /// Arabic, 4 Russian, 100 English and 4 German. The search lists the empty shell first,
-    /// which is why a single slug is not enough (F-M937).
+    /// which is why a single slug is not enough (SR-26).
     /// </summary>
     /// <param name="treffer">The hits of the search.</param>
     /// <param name="staffel">The season, or null for a movie.</param>
@@ -203,7 +203,7 @@ public sealed class Subf2mClient
                 liste.Add(t.Slug);
             }
 
-            // 3. Last the rest in page order (F-M938): the query used the IMDb id,
+            // 3. Last the rest in page order (SR-26): the query used the IMDb id,
             // so the site has already answered. The name only orders now, it discards nothing —
             // otherwise a correct page would drop out merely because its slug is spelled differently from the title.
             foreach (Subf2mTreffer t in treffer.Where(t => !liste.Contains(t.Slug)))
@@ -278,8 +278,8 @@ public sealed class Subf2mClient
     public async Task<IReadOnlyList<Subf2mEintrag>> EntriesAsync(
         string slug, string siteCode, CancellationToken ct)
     {
-        // F-M1162: the language page is served by the one shelf inside GetStringAsync — the private
-        // page scope of F-M1157 is gone with it, so there is exactly ONE place that can ask the site.
+        // SR-34: the language page is served by the one shelf inside GetStringAsync — the private
+        // page scope of SR-34 is gone with it, so there is exactly ONE place that can ask the site.
         string html = await GetStringAsync(
             BaseUrl + "/subtitles/" + slug + "/" + siteCode, ct).ConfigureAwait(false) ?? string.Empty;
 
@@ -293,7 +293,7 @@ public sealed class Subf2mClient
     /// <param name="slug">The slug of the movie or season page.</param>
     /// <param name="siteCode">The language code in the path.</param>
     /// <returns>The entries in the site's order.</returns>
-    /// <summary>F-M1087: the site's three fixed patterns — built once.</summary>
+    /// <summary>UP-46: the site's three fixed patterns — built once.</summary>
     private static readonly Regex NamenMuster = new("<li>([^<]{3,200})</li>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex BewertungMuster = new("class='rate ([a-z ]+)'", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex SpracheMuster = new("class='language[^']*'>([^<]+)<", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -303,7 +303,7 @@ public sealed class Subf2mClient
         var liste = new List<Subf2mEintrag>();
         string kennungsMuster = "/subtitles/" + Regex.Escape(slug) + "/" + Regex.Escape(siteCode) + "/(\\d+)";
         var kennung = new Regex(kennungsMuster, RegexOptions.None, TimeSpan.FromSeconds(1));
-        var namen = NamenMuster; // F-M1087
+        var namen = NamenMuster; // UP-46
         var bewertung = BewertungMuster;
         var sprache = SpracheMuster;
 
@@ -372,7 +372,7 @@ public sealed class Subf2mClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The subtitle files (name, bytes), the number of ZIP entries, the status — and the RAW
-    /// container bytes as soon as it was a real ZIP with more than one file (F-M933 l: only then can the
+    /// container bytes as soon as it was a real ZIP with more than one file (SR-29 l: only then can the
     /// engine place it in the shared store; a single fetch gets <c>null</c> here).
     /// </returns>
     public async Task<(IReadOnlyList<Subf2mDatei> Dateien, int ImZip, int Status, byte[]? Archiv)> DownloadAsync(
@@ -388,7 +388,7 @@ public sealed class Subf2mClient
             return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
         }
 
-        // F-M968: a limit instead of unthrottled reading — a 2 GB body kills the process.
+        // QA-06: a limit instead of unthrottled reading — a 2 GB body kills the process.
         byte[]? roh = await Jellyfin.Plugin.SubScribe.Api.BodyLimit.ReadAsync(
             antwort, Jellyfin.Plugin.SubScribe.Api.BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
         if (roh is null)
@@ -512,7 +512,7 @@ public sealed class Subf2mClient
 
     private async Task<string?> GetStringAsync(string adresse, CancellationToken ct)
     {
-        // F-M1162: every HTML read of this client goes through the one shelf — the search page was
+        // SR-34: every HTML read of this client goes through the one shelf — the search page was
         // the last one that asked the site on every call.
         HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
             "subf2m",
@@ -537,7 +537,7 @@ public sealed class Subf2mClient
 
     private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
     {
-        // F-M967 (CodeQL cs/local-not-disposed): the request was never released. After
+        // QA-05 (CodeQL cs/local-not-disposed): the request was never released. After
         // SendAsync completes it holds only headers and address — exactly then it is
         // dispensable, and `using` releases it.
         using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);

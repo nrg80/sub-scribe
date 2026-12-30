@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M596: keeps up to three files extracted and ready while the current one is still being sent.
+/// UP-03: keeps up to three files extracted and ready while the current one is still being sent.
 /// <para>
 /// Operator instruction 18.11.2026 ("That would be sophisticated, though. Can we handle that reliably?" —
 /// "Yes"), tightened after the first measurement ("Absolutely"). Measurement 1 (26 tracks, setting 500/h):
@@ -30,7 +30,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// no premature row in the store, no change of order. Extraction reads a file
 /// and writes text files into a temporary directory; everything that counts or writes stays
 /// in the run where it belongs. A discarded lookahead is therefore without consequence. Cancelling the run really
-/// ends the ffmpeg process (F-M596 in <see cref="FfmpegTools"/>).
+/// ends the ffmpeg process (UP-03 in <see cref="FfmpegTools"/>).
 /// </para>
 /// </summary>
 public sealed class ExtractionLookahead : IDisposable
@@ -160,7 +160,7 @@ public sealed class ExtractionLookahead : IDisposable
             }
         }
 
-        // F-M613: release the pump first, then extract ourselves — never two ffmpeg at once.
+        // UP-03: release the pump first, then extract ourselves — never two ffmpeg at once.
         Freigeben();
         var frisch = await FfmpegTools.ExtractAllAsync(ffmpegPath, mediaPath, positions, logger, config, ct)
             .ConfigureAwait(false);
@@ -168,7 +168,7 @@ public sealed class ExtractionLookahead : IDisposable
     }
 
     /// <summary>
-    /// F-M613: releases the pump before the run extracts itself — there should never be two ffmpeg
+    /// UP-03: releases the pump before the run extracts itself — there should never be two ffmpeg
     /// at once. A plan still needed afterwards registers again and starts
     /// the pump again.
     /// </summary>
@@ -261,7 +261,7 @@ public sealed class ExtractionLookahead : IDisposable
     }
 
     /// <summary>
-    /// F-M596: the pump — works through the plan in order, always one file at a time, and
+    /// UP-03: the pump — works through the plan in order, always one file at a time, and
     /// stops as soon as nothing is left open. It runs only while candidates are registered.
     /// </summary>
     /// <param name="ffmpegPath">The ffmpeg binary.</param>

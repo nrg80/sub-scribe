@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M734: the SITE side of this question — "does the movie exist, and may I create it?" — without our library.
+/// SR-14: the SITE side of this question — "does the movie exist, and may I create it?" — without our library.
 /// <para>
 /// Up to here exactly this logic sat in <see cref="MsubMovieResolver"/>, together with reading and
 /// writing the stored number. That tied it to two worlds. Here stands only the site: ask,
@@ -27,7 +27,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// (boundary rule a: the engine does not know our store).
 /// </para>
 /// <para>
-/// The rules are those of F-M513/F-M515, unchanged: one search round answers resolution AND
+/// The rules are those of TM-16/TM-16, unchanged: one search round answers resolution AND
 /// duplicate protection; "the site carries the title with a different year" is a substantive no
 /// (create nothing); "not readable" is no no (create nothing, decide nothing); and a 2xx without
 /// a documented marker is no creation.
@@ -50,7 +50,7 @@ public sealed class MsubMovieLookup
     }
 
     /// <summary>
-    /// F-M734: searches for the movie and creates it when it is missing.
+    /// SR-14: searches for the movie and creates it when it is missing.
     /// </summary>
     /// <param name="title">The title from the TMDb record.</param>
     /// <param name="year">The year from the TMDb record.</param>
@@ -67,14 +67,14 @@ public sealed class MsubMovieLookup
         }
 
         // Without a year the site's name comparison is not tight enough (`filter=dune` answers five
-        // movies), and a guessed hit would be a number that means a different movie (F-M508).
-        // F-M1214-Nachtrag 2: a year <= 0 (or null) is unknown — no creation is allowed either.
+        // movies), and a guessed hit would be a number that means a different movie (TM-14).
+        // SR-46-Nachtrag 2: a year <= 0 (or null) is unknown — no creation is allowed either.
         if (year is not > 0)
         {
             return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: "the record names no year");
         }
 
-        // F-M1147 (Betreiber 23.12.2026: "Mst Upload-Pruefung einfuehren"): the download side has
+        // SR-46 (Betreiber 23.12.2026: "Mst Upload-Pruefung einfuehren"): the download side has
         // already answered this question — a film it found stands in the shelf with its number
         // (14 days). Reading it saves the 5,3 s search (measured). Only a HIT is taken here: a miss
         // must still run through the duplicate protection below before anything is created.
@@ -86,7 +86,7 @@ public sealed class MsubMovieLookup
         MovieSubtitlesAddCheck check;
         try
         {
-            // ONE round: resolution and duplicate protection (F-M513).
+            // ONE round: resolution and duplicate protection (TM-16).
             check = await _client.CheckForAddAsync(name, year.Value, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -106,7 +106,7 @@ public sealed class MsubMovieLookup
 
         if (check.Status == MovieSubtitlesAddStatus.Refuse)
         {
-            // F-M1115: only the SAME year twice refuses. A namesake with another year falls through
+            // SR-46: only the SAME year twice refuses. A namesake with another year falls through
             // to the creation below — the site keeps such pairs itself.
             return new SourceTitleAnswer(
                 SourceTitleState.NotFound,
@@ -132,7 +132,7 @@ public sealed class MsubMovieLookup
 
         if (dryRun)
         {
-            // F-M22: the dry run leaves no trace — and it decides nothing either.
+            // UP-25: the dry run leaves no trace — and it decides nothing either.
             return new SourceTitleAnswer(
                 SourceTitleState.NotAskable,
                 Reason: $"dry run: the form body for '{name}' ({year.Value}) was built, nothing sent");
@@ -153,7 +153,7 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.Unclear, Reason: ex.Message);
         }
 
-        // F-M515: "already exists" and the follow-up search names the movie → take this number.
+        // TM-16: "already exists" and the follow-up search names the movie → take this number.
         if (angelegt.Outcome == MovieSubtitlesAddOutcome.Exists)
         {
             return new SourceTitleAnswer(
@@ -162,7 +162,7 @@ public sealed class MsubMovieLookup
                 "the page said it exists already — the id comes from the follow-up search");
         }
 
-        // F-M515 (measured live): "already exists", but the search names no id.
+        // TM-16 (measured live): "already exists", but the search names no id.
         if (angelegt.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId)
         {
             return new SourceTitleAnswer(SourceTitleState.ExistsWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
@@ -179,14 +179,14 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.CreatedWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
         }
 
-        // 2xx without a marker is NO creation (F-M515); no 2xx is a rejection. Both are a no
+        // 2xx without a marker is NO creation (TM-16); no 2xx is a rejection. Both are a no
         // from this address for this medium.
         return new SourceTitleAnswer(
             SourceTitleState.NotFound,
             Reason: angelegt.Response ?? angelegt.Reason ?? angelegt.Outcome);
     }
 
-    /// <summary>F-M734: the identifier as a string — the boundary carries no foreign identifier shape.</summary>
+    /// <summary>SR-14: the identifier as a string — the boundary carries no foreign identifier shape.</summary>
     /// <param name="id">The site's number.</param>
     /// <returns>The identifier, or null.</returns>
     private static string? Id(int? id) => id is > 0 ? id.Value.ToString(CultureInfo.InvariantCulture) : null;

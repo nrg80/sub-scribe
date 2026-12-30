@@ -7,7 +7,7 @@
 // the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
 // Public License for more details.
 //
-// T338 / F-M681 — DIE MATRIX "QUELLE x FORM x SPRACHE x RICHTUNG".
+// ST-36_T2 / ST-36 — DIE MATRIX "QUELLE x FORM x SPRACHE x RICHTUNG".
 //
 // Betreiber-Auftrag 22.11.2026, wortwoertlich: "Für alle Quellen bitte ein Prüfprogramm aufstellen:
 // sub einzeln (non hi), sub einzeln (hi), pack non-hi, pack hi, in verschiedenen Sprachen jeweils,
@@ -84,7 +84,7 @@ internal static class Program
     /// <summary>
     /// Die Sprachen des Auftrags: Quellcode (zwei Buchstaben) und die Form, die der STORE fuehrt.
     /// Die Store-Form kommt aus dem echten Mapper (nicht aus einer zweiten Tabelle): EN→ENG, DE→GER,
-    /// FR→FRE, ES→SPA — die bibliografischen Codes, die der Store seit F-M557 schreibt.
+    /// FR→FRE, ES→SPA — die bibliografischen Codes, die der Store seit UP-36 schreibt.
     /// </summary>
     private static readonly (string Code, string Iso)[] Languages =
     {
@@ -164,7 +164,7 @@ internal static class Program
         Check(Forms.Length == 4, "vier Formen (sub-einzeln-non-hi, sub-einzeln-hi, pack-non-hi, pack-hi)",
             string.Join(",", Forms));
         Check(Languages.Length == 4, "vier Sprachen je Durchlauf", string.Join(",", Languages.Select(l => l.Code)));
-        // F-M790: der Kanon ist ISO 639-2/T, also DEU und FRA. Die alte Form (GER, FRE) ist nur noch
+        // UP-08: der Kanon ist ISO 639-2/T, also DEU und FRA. Die alte Form (GER, FRE) ist nur noch
         // Eingabe und wird beim Lesen uebersetzt — hier wird die Ausgabe geprueft, nicht die Eingabe.
         Check(Languages.Select(l => l.Iso).SequenceEqual(new[] { "ENG", "DEU", "FRA", "SPA" }),
             "der Kanon der vier Sprachen kommt aus dem Mapper (ENG/DEU/FRA/SPA, nicht mehr GER/FRE)",
@@ -263,7 +263,7 @@ internal static class Program
         }
 
         Console.WriteLine();
-        Console.WriteLine("matrix: " + _checks + " Prüfungen (T338, F-M681)");
+        Console.WriteLine("matrix: " + _checks + " Prüfungen (ST-36_T2, ST-36)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> MATRIX OK: " + _checks + " Pruefungen bestanden");
@@ -473,7 +473,7 @@ internal static class Program
                     ? downloadId
                     : ownUploadId;
 
-            // F-M681: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
+            // ST-36: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
             // Matrix es zeigte) — deshalb wird sie hier ausdruecklich mitgegeben.
             registry.RecordPack(
                 imdb, season, lang.Iso, hi, release, containerId,
@@ -481,7 +481,7 @@ internal static class Program
                 absorbedIds: null,
                 fingerprint: "matrix-fp-" + n.ToString(CultureInfo.InvariantCulture));
 
-            // F-M681: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
+            // ST-36: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
             // Matrix es zeigte) — der Nachzug laeuft ueber den eigenen Schreiber.
             registry.SetPackTmdbId(imdb, season, lang.Iso, hi, source, tmdb);
 
@@ -576,7 +576,7 @@ internal static class Program
             {
                 // WritePackMark hat fuer den Pack keinen UploadedId-Parameter: die Behaelter-Kennung
                 // landet in der Id-Spalte des Belegs. tvst gibt auf den Upload GAR KEINE Kennung
-                // zurueck (F-M612), also bleibt der Beleg dort aus.
+                // zurueck (TM-19), also bleibt der Beleg dort aus.
                 bool kennung = Is(source, SourceStore.Subdl)
                     ? reference != null
                       && string.Equals(reference.DownloadSourceId, downloadId, StringComparison.Ordinal)
@@ -621,7 +621,7 @@ internal static class Program
             var after = db.Uploads.FindById(packId + "|" + source);
             var beleg = db.References.FindById(packId + "|" + source);
             // SubDL nennt eine Behaelter-Kennung — der Beleg BLEIBT stehen, wenn die Quelle den
-            // Behälter später ablehnt. tvst gibt auf den Upload keine Kennung zurueck (F-M612),
+            // Behälter später ablehnt. tvst gibt auf den Upload keine Kennung zurueck (TM-19),
             // dort gibt es von Anfang an keinen Beleg; die Absage steht trotzdem offen.
             bool belegBleibt = !Is(source, SourceStore.Subdl) && !string.Equals(direction, "download", StringComparison.Ordinal)
                 ? beleg == null
@@ -771,7 +771,7 @@ internal static class Program
         if (Is(source, SourceStore.TvSubtitles) && pack)
         {
             // Die Seite hat fuer eine Staffel keinen Einzel-Eintrag: ihr Griff nennt Serie, Staffel,
-            // Sprache und die Nummer im Archiv (F-M663).
+            // Sprache und die Nummer im Archiv (SR-08).
             return TvSubtitlesDownloadEndpoint.SeasonPackId(512, 3, siteLang, n % 3);
         }
 
@@ -823,7 +823,7 @@ internal static class Program
 
     private static bool HasLanguageOrHiOnFile()
     {
-        // F-M673: die DATEI traegt keine Sprache und kein HI — die Zugehoerigkeit ist die der Spur.
+        // ST-20: die DATEI traegt keine Sprache und kein HI — die Zugehoerigkeit ist die der Spur.
         return typeof(FileEntity).GetProperty("Language", BindingFlags.Public | BindingFlags.Instance) != null
                || typeof(FileEntity).GetProperty("HearingImpaired", BindingFlags.Public | BindingFlags.Instance) != null
                || typeof(FileEntity).GetProperty("PackId", BindingFlags.Public | BindingFlags.Instance) != null;

@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// F-M296 end-to-end test on REAL material, driving the FEATURE (not a copy of it)
+// DL-18 end-to-end test on REAL material, driving the FEATURE (not a copy of it)
 // and checking its output against a source that took no part in the measurement.
 //
 // WHY THE FIRST VERSION OF THIS TEST WAS WORTHLESS
@@ -83,7 +83,7 @@ public static class RealAutoSync
             new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration(), NullLogger.Instance) ?? "ffmpeg";
         var log = NullLogger.Instance;
 
-        Console.WriteLine("=== F-M296 auto-sync — end-to-end on real audio ===");
+        Console.WriteLine("=== DL-18 auto-sync — end-to-end on real audio ===");
         Console.WriteLine($"    media     {Path.GetFileName(media)}");
         Console.WriteLine($"    reference {Path.GetFileName(plain)}  (independent: it takes no part in the shift)");
         Console.WriteLine($"    threshold MinShiftSec {SubtitleSync.MinShiftSec:0.00}s, limit {SubtitleSync.MaxShiftSec:0}s");

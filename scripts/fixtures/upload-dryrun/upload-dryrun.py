@@ -11,12 +11,12 @@
 # implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # See the GNU General Public License for more details.
 
-"""F-M496: das Upload-Fixture — die Kette ueber BEIDE Endpunkte als Trockenlauf.
+"""UP-25: das Upload-Fixture — die Kette ueber BEIDE Endpunkte als Trockenlauf.
 
 Was hier geprueft wird, und warum jede Zeile beissen wuerde:
 
   A  Die Kette versucht BEIDE Endpunkte, in der konfigurierten Reihenfolge. Der Trockenlauf
-     stand bis F-M496 als EIN Ausstieg vor der Kette und schrieb EINE Zeile — die zweite
+     stand bis UP-25 als EIN Ausstieg vor der Kette und schrieb EINE Zeile — die zweite
      Quelle, ihr Schalter und die Reihenfolge waren im Bericht nicht vorhanden. Zwei Zeilen,
      eine je Quelle, sind der einzige Beleg, dass die Kette wirklich gelaufen ist.
   B  Vor dem Start jeder Quelle wurde ihr Toggle gefragt. Das steht im Quelltext (die Zeile
@@ -24,12 +24,12 @@ Was hier geprueft wird, und warum jede Zeile beissen wuerde:
      Beleg aus dem Code kommt und nicht aus dem Log.
   C  Kein echter Upload: im Store steht fuer das Fixture-Medium KEIN Upload-Zeitstempel und
      keine Upload-Id, und im Log gibt es keine Erfolgszeile einer Quelle. Der Trockenlauf
-     darf nichts schreiben (F-M22) — ein geschriebener Zeitstempel naehme dem naechsten
+     darf nichts schreiben (UP-25) — ein geschriebener Zeitstempel naehme dem naechsten
      echten Lauf die Arbeit weg.
   D  Der Lauf endet regulaer (Abschlusszeile vorhanden).
 
 Das Fixture-Medium ist eine Folge, deren Untertitel-INHALT im Store keine Herkunft hat: ein
-bekannter Inhalt wuerde am Herkunftstor (F-M487) haengen und die zweite Quelle zu Recht
+bekannter Inhalt wuerde am Herkunftstor (TM-12) haengen und die zweite Quelle zu Recht
 auslassen. Gibt es keine solche Datei, wird eine Kopie eines vorhandenen Seitenwagens unter
 neuem Namen angelegt (der Inhalt wird dabei veraendert, sonst haette die Kopie denselben Hash
 wie das Original und damit dessen Herkunft) und am Ende wieder geloescht.
@@ -199,7 +199,7 @@ def make_fixture_copy(source_srt):
     """Kopie unter neuem Namen (<Folge>.de.srt) mit VERAENDERTEM Inhalt.
 
     Unveraendert haette die Kopie denselben Hash wie das Original und damit dessen Herkunft
-    (F-M487) — der ganze Zweck der Kopie waere dahin. Die Aenderung ist eine Textzeile im
+    (TM-12) — der ganze Zweck der Kopie waere dahin. Die Aenderung ist eine Textzeile im
     letzten Cue: Cues, Zeiten und Groesse bleiben, die QA sieht dieselbe Datei.
     """
     media_stem = re.sub(r"\.en\.(\d+)$", "", os.path.splitext(os.path.basename(source_srt))[0])
@@ -216,7 +216,7 @@ def make_fixture_copy(source_srt):
     if last_text is None:
         raise RuntimeError("kein Cue-Text in %s gefunden" % source_srt)
 
-    lines.insert(last_text + 1, "dry-run fixture (F-M496)")
+    lines.insert(last_text + 1, "dry-run fixture (UP-25)")
     with open(target, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     return target
@@ -247,7 +247,7 @@ def file_size(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="F-M496: Upload-Kette als Trockenlauf pruefen")
+    ap = argparse.ArgumentParser(description="UP-25: Upload-Kette als Trockenlauf pruefen")
     ap.add_argument("--url")
     ap.add_argument("--secrets", default=DEFAULTS["secrets"])
     ap.add_argument("--log", default=DEFAULTS["log"])
@@ -266,7 +266,7 @@ def main():
         secret = json.load(fh)["jellyfin_test"]
     url = args.url or secret["url"]
     jf = Jellyfin(url, secret["api_key"])
-    print("F-M496 — Upload-Trockenlauf gegen %s" % url)
+    print("UP-25 — Upload-Trockenlauf gegen %s" % url)
 
     # ---- 0. Vorpruefung: der nachgebaute Hash trifft die Zeilen des Stores -------------------
     rows = sidecar_rows(args.store)

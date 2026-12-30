@@ -7,9 +7,9 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <para>
 /// Measured 11.11.2026, why this type exists: the client carried the verdict in three mutable
 /// properties that every attempt overwrote. Four separate defects came out of that one shape —
-/// a reject quoting the previous candidate's 200 (F-M456), a route that recorded nothing at all
-/// (F-M461), a finding that died because a later candidate succeeded (F-M462), and an empty answer
-/// that was believed twice (F-M455). The verdict belongs to the call that produced it.
+/// a reject quoting the previous candidate's 200 (DL-15), a route that recorded nothing at all
+/// (DL-15), a finding that died because a later candidate succeeded (DL-15), and an empty answer
+/// that was believed twice (DL-16). The verdict belongs to the call that produced it.
 /// </para>
 /// </summary>
 public sealed record DownloadOutcome
@@ -20,7 +20,7 @@ public sealed record DownloadOutcome
     /// <summary>
     /// Bytes the attempt carried (archive size, not the unpacked member).
     /// <para>
-    /// F-M686: the fetch through the engine returns the bytes of the ENTRY (for a container therefore those
+    /// ST-26: the fetch through the engine returns the bytes of the ENTRY (for a container therefore those
     /// of the chosen member) — for the one question this value answers ("did anything arrive at all?",
     /// <see cref="GenuineEmpty"/>), that is the same statement.
     /// </para>
@@ -43,14 +43,14 @@ public sealed record DownloadOutcome
     public string? Member { get; init; }
 
     /// <summary>
-    /// F-M998: how many subtitles sat inside the delivered container (0 = no container, the bytes are
+    /// : how many subtitles sat inside the delivered container (0 = no container, the bytes are
     /// the file itself). The statistics show files/subtitles — a season pack is one file with
     /// many subtitles, and without this number the line read "1 in 1 pack(s)".
     /// </summary>
     public int ContainerSubtitles { get; init; }
 
     /// <summary>
-    /// F-M1033: the container arrived, but no episode came out of it. The fetch is paid for and counts
+    /// LG-06: the container arrived, but no episode came out of it. The fetch is paid for and counts
     /// as one file with its subtitles — the episode itself did not arrive, the next candidate
     /// gets its chance.
     /// </summary>
@@ -71,7 +71,7 @@ public sealed record DownloadOutcome
         : "HTTP " + Status + (string.IsNullOrEmpty(Error) ? string.Empty : " " + Error);
 
     /// <summary>
-    /// F-M844 (operator announcement 30.11.2026: "An exhausted fetch quota is not a reject but a
+    /// SR-41 (operator announcement 30.11.2026: "An exhausted fetch quota is not a reject but a
     /// pass." and, put more precisely, "Not a pass but a skip"): the candidate was not discarded because
     /// something about it is wrong — the SOURCE is not allowed to answer right now. That is an omission, not a reject.
     /// </summary>

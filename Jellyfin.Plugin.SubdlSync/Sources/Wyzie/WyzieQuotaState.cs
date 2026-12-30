@@ -15,7 +15,7 @@ using System.Text.Json;
 namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 
 /// <summary>
-/// F-M1137: the probe after an expired reset window, and the file that remembers it.
+/// SR-38: the probe after an expired reset window, and the file that remembers it.
 /// <para>
 /// THE TRAP: <c>GET /usage</c> does not roll its day counter over at midnight — the counter moves when
 /// the next BILLED request arrives (measured 22.12.2026: hours after the stated reset it still said
@@ -53,7 +53,7 @@ public static class WyzieQuotaState
     {
         /// <summary>
         /// Gets or sets the window the probe belongs to — the first second of the UTC DAY it was made in
-        /// (unix seconds), not the provider's <c>reset_at</c> (F-M1156).
+        /// (unix seconds), not the provider's <c>reset_at</c> (SR-38).
         /// </summary>
         public long Reset { get; set; }
 
@@ -67,7 +67,7 @@ public static class WyzieQuotaState
     /// <summary>
     /// The window a probe belongs to: the first second of the UTC day it was made in, as unix seconds.
     /// <para>
-    /// F-M1156: the window is the DAY, not <c>reset_at</c>. The provider writes <c>reset_at</c> forward to
+    /// SR-38: the window is the DAY, not <c>reset_at</c>. The provider writes <c>reset_at</c> forward to
     /// the NEXT midnight while the counter still shows the exhausted day (measured 24.12.2026 03:39 local:
     /// <c>balance 0</c>, <c>daily_used 1000</c>, <c>reset_at</c> = 25.12. 01:00, newest <c>days[]</c> entry
     /// 23.12.). A probe gated on <c>reset_at</c> never fires and the day is lost.
@@ -112,7 +112,7 @@ public static class WyzieQuotaState
 
         // The counter stands on an older day: the rollover never happened because only /usage was read.
         // Exactly one billed request per day may go out and trigger it.
-        // F-M1156: a marker that is still PENDING is an owed probe, not a spent one — reading the quota
+        // SR-38: a marker that is still PENDING is an owed probe, not a spent one — reading the quota
         // row (admin page, status call) must not burn the day without a request ever leaving.
         if (probeFenster == Fenster(jetzt) && !probePending)
         {

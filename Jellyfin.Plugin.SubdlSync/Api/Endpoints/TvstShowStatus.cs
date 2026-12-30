@@ -11,10 +11,10 @@
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M516: the outcomes of creating a series. They are data values — no code that decides anything;
+/// TM-16: the outcomes of creating a series. They are data values — no code that decides anything;
 /// they are decided upon in <see cref="TvstShowLookup.SettleStatus"/>.
 /// <para>
-/// Up to F-M734 this file held a lookup path that could also create the series and in doing so
+/// Up to SR-14 this file held a lookup path that could also create the series and in doing so
 /// wrote to the library itself. The flow no longer calls it: the title question is a field of the
 /// upload job, and the flow reads and writes the library. The outcomes remain because the
 /// site's response and the self-report name them.

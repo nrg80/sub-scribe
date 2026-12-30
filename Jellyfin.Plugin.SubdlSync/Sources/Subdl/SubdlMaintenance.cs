@@ -21,11 +21,11 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M729: SubDL account maintenance behind the second, narrow contract — a thin adapter on
+/// SR-12: SubDL account maintenance behind the second, narrow contract — a thin adapter on
 /// <see cref="ScribeApiClient"/>, like the four jobs.
 /// <para>
 /// The access data comes from this source's OWN file (<c>sources/subdl.json</c>: <c>apiKey</c>,
-/// <c>account</c>, <c>password</c>, F-M683/F-M694). Until now the follow-up built its client from the
+/// <c>account</c>, <c>password</c>, ST-27/ST-28). Until now the follow-up built its client from the
 /// plugin configuration and thus kept the values in two places — here stands the one place.
 /// </para>
 /// <para>
@@ -55,12 +55,12 @@ public sealed class SubdlMaintenance : ISourceMaintenance
         ArgumentNullException.ThrowIfNull(context);
         _logger = context.Logger;
 
-        // F-M682 (boundary rule b): the client is the plugin's. The passed SubDL client is
+        // ST-26 (boundary rule b): the client is the plugin's. The passed SubDL client is
         // preferred; if it is missing, one is created over the SAME HttpClient — never over a new one.
         _client = context.Subdl ?? new ScribeApiClient(context.Http);
         Settings = settings ?? SourceSettings.Empty(SubdlEngine.SourceKey, SubdlEngine.Declared);
 
-        // F-M729/F-M730: the file answers. The same grip as in the self-report — one place,
+        // SR-12/SR-13: the file answers. The same grip as in the self-report — one place,
         // one truth about the access data.
         SubdlEngine.ApplyCredentials(_client, Settings);
     }
@@ -94,13 +94,13 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             List<OwnSubtitleEntry>? entries;
             if (query.Published)
             {
-                // F-M437: walk up to the watermark, then stop — the list is newest first.
-                // F-M894: the comparison value is read through the guard as well (DateTimeOffset.ToOffset throws outside the range).
+                // UP-26: walk up to the watermark, then stop — the list is newest first.
+                // SR-28: the comparison value is read through the guard as well (DateTimeOffset.ToOffset throws outside the range).
                 var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,
-                        // F-M894: the conversion must not kill the run — an entry near the
+                        // SR-28: the conversion must not kill the run — an entry near the
                         // edge of the range made ToUniversalTime throw and thereby kept the whole
                         // published list unreadable (measured 01.–03.12.2026).
                         shouldStop: e => watermark > DateTimeOffset.MinValue
@@ -111,8 +111,8 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             }
             else if (query.MaxPages == 1)
             {
-                // F-M729: ONE page — the diagnostics path (`CountMySubtitles`). The open list
-                // ignores paging server-side (it always returns the same page, F-M193), which is why
+                // SR-12: ONE page — the diagnostics path (`CountMySubtitles`). The open list
+                // ignores paging server-side (it always returns the same page, LG-05), which is why
                 // there is a dedicated call for exactly one page.
                 entries = await _client
                     .ListMySubtitlesPageAsync(Math.Max(1, query.StartPage), 100, ct)
@@ -246,7 +246,7 @@ public sealed class SubdlMaintenance : ISourceMaintenance
     }
 
     /// <summary>
-    /// F-M682: the language crosses the boundary in OUR spelling. The site's list carries
+    /// ST-26: the language crosses the boundary in OUR spelling. The site's list carries
     /// a name or a code — both are mapped to ISO-639-2 here, so that the caller need not
     /// know two spellings.
     /// </summary>

@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M370: the part of a download URL that names the ARCHIVE, not the entry inside it.
+/// ST-04: the part of a download URL that names the ARCHIVE, not the entry inside it.
 /// <para>
 /// SubDL hands out one URL per archive entry, so a season pack that serves nine episodes
 /// arrives as nine different URLs that share nothing but their first path segment — measured
@@ -63,7 +63,7 @@ public static class ArchiveKey
             return IsUsable(segment) ? segment : null;
         }
 
-        // F-M451: the v2 single-archive route names its archive by subtitle id —
+        // DL-10: the v2 single-archive route names its archive by subtitle id —
         // /api/v2/subtitles/<nId>/download?format=zip. Same archive, same key every time, so a
         // season pack fetched once is free for every further episode of that pack.
         int v2 = path.IndexOf(V2SubtitlePath, StringComparison.OrdinalIgnoreCase);
@@ -93,7 +93,7 @@ public static class ArchiveKey
     public static bool IsCacheable(string? fullUrl) => FromUrl(fullUrl) != null;
 
     /// <summary>
-    /// F-M665 (operator decision 21.11.2026: "prefers season packs from tvst and caches them too"):
+    /// SR-10 (operator decision 21.11.2026: "prefers season packs from tvst and caches them too"):
     /// the key of a season ZIP in the shared archive cache.
     /// <para>
     /// The cache belongs to no source — which source delivered a file is part of the key.

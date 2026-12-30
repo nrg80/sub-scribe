@@ -1,4 +1,4 @@
-// F-M341: does the log line keep a DECIMAL POINT when the host culture wants a comma?
+// LG-07: does the log line keep a DECIMAL POINT when the host culture wants a comma?
 //
 // The defect was culture-dependent, so a check under the machine's default culture proves
 // nothing — it passes on any English host. This machine has no ICU (dotnet only runs with

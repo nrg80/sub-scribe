@@ -29,7 +29,7 @@ using Jellyfin.Plugin.SubScribe.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M480 (operator order 15.11.2026): the tvsubtitles.net client — the second source, and the only
+/// TM-10 (operator order 15.11.2026): the tvsubtitles.net client — the second source, and the only
 /// one that is reached by reading its web pages rather than by an API. The site has NO API: <c>/api*</c>,
 /// <c>/xmlrpc.php</c> and <c>api.tvsubtitles.net</c> all answer 404/DNS (measured 15.11.2026), only
 /// <c>/rss.xml</c> exists and carries no per-episode data.
@@ -43,7 +43,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <para>
 /// WHAT THIS CLASS IS AND IS NOT: it is the source's method surface — resolve, list, fetch, build an
 /// upload, send an upload. It is NOT wired into the pipelines: the switches for this source report
-/// "no provider wired" (F-M478) until a caller exists. Keeping the client separate from the
+/// "no provider wired" (CF-13) until a caller exists. Keeping the client separate from the
 /// wiring is the point: the protocol can be tested against captured pages without a download run.
 /// </para>
 /// <para>
@@ -58,23 +58,23 @@ public sealed class TvSubtitlesClient
 
 
 
-    /// <summary>F-M1151: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
+    /// <summary>SR-37: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
     public const string ShowYearsScope = "page:tvst:shows-years";
 
-    /// <summary>F-M1151: one hour, like the plain series list.</summary>
+    /// <summary>SR-37: one hour, like the plain series list.</summary>
     public static readonly TimeSpan ShowYearsLifetime = TimeSpan.FromHours(1);
 
 
 
     /// <summary>
-    /// F-M678: the browser identifier this module sends along even in a session of its own. Without it the
+    /// ST-25: the browser identifier this module sends along even in a session of its own. Without it the
     /// site does not serve any form pages.
     /// </summary>
     private const string UserAgentString =
         "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
 
     /// <summary>
-    /// F-M516: the form with which a series is created. Read off verbatim on 16.11.2026:
+    /// TM-16: the form with which a series is created. Read off verbatim on 16.11.2026:
     /// <c>&lt;form action="/add-tvshow1.php" method="post" enctype="multipart/form-data"&gt;</c> with
     /// <c>name</c>, <c>year_s</c> (maxlength 4), <c>seasons</c> (maxlength 2), a nameless
     /// submit button and the hidden <c>go=1</c>. It is the same broken nesting as on
@@ -82,17 +82,17 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public const string AddShowFormUrl = BaseUrl + "/add-tvshow.php";
 
-    /// <summary>F-M516: the target of the create form.</summary>
+    /// <summary>TM-16: the target of the create form.</summary>
     public const string AddShowPostUrl = BaseUrl + "/add-tvshow1.php";
 
     /// <summary>
-    /// F-M516: the success proof of the site, measured on 16.11.2026 on a real creation: the answer
+    /// TM-16: the success proof of the site, measured on 16.11.2026 on a real creation: the answer
     /// is <c>HTTP 302</c> with an empty body and <c>Location: /add-tvshow.php?done=yes</c>; that page
     /// prints "TV-Show has been added. Thank you.". The site says no more — **no id**.
     /// </summary>
     public const string AddShowDoneMarker = "done=yes";
 
-    /// <summary>F-M516: the same proof as text, in case the caller follows the redirect.</summary>
+    /// <summary>TM-16: the same proof as text, in case the caller follows the redirect.</summary>
     public const string AddShowThanksText = "TV-Show has been added.";
 
     /// <summary>Maximum season number the upload form accepts (its own select offers 1–22).</summary>
@@ -102,7 +102,7 @@ public sealed class TvSubtitlesClient
     public const int MaxEpisode = 100;
 
     /// <summary>
-    /// F-M735: the language table of the site lives with the source (<c>Sources.Tvst.TvstLanguages</c>). Here
+    /// SR-15: the language table of the site lives with the source (<c>Sources.Tvst.TvstLanguages</c>). Here
     /// only the bridge for the callers remains, which hold the fetch in their hands anyway; the computing
     /// and deciding happens there.
     /// </summary>
@@ -110,7 +110,7 @@ public sealed class TvSubtitlesClient
         Sources.Tvst.TvstLanguages.Site;
 
     /// <summary>
-    /// F-M735: the conversion itself lives with the source — the fetch no longer knows the codes of the site,
+    /// SR-15: the conversion itself lives with the source — the fetch no longer knows the codes of the site,
     /// it only passes them through.
     /// </summary>
     /// <param name="code">A language tag, in any spelling.</param>
@@ -118,7 +118,7 @@ public sealed class TvSubtitlesClient
     public static string? SiteLanguage(string? code) => Sources.Tvst.TvstLanguages.ToSite(code);
 
     /// <summary>
-    /// F-M480: the rip select of the upload form, plus the empty value. Anything else is refused
+    /// TM-10: the rip select of the upload form, plus the empty value. Anything else is refused
     /// before the request is built — the form ignores an unknown value and stores an empty rip.
     /// </summary>
     public static readonly IReadOnlyList<string> Rips =
@@ -145,17 +145,17 @@ public sealed class TvSubtitlesClient
     private static readonly Regex SubtitleAnchor = new(
         "<a href=\"/subtitle-(\\d+)\\.html\">", RegexOptions.CultureInvariant);
 
-    // F-M662 (21.11.2026): the ear icon is the ONLY thing that tells a hearing-impaired entry from a
+    // SR-08 (21.11.2026): the ear icon is the ONLY thing that tells a hearing-impaired entry from a
     // regular one — both carry the same name on the page (measured: Sample Show 2x10, subtitle-330929
     // regular / subtitle-330930 with `images/hi.png`, both "Sample Show 2x10 (WEB.GRP)").
     private static readonly Regex HiMark = new(
         "images/hi\\.png", RegexOptions.CultureInvariant);
 
-    // F-M662: the season pack link on /subtitle-<show>-<season>-<lang>.html.
+    // SR-08: the season pack link on /subtitle-<show>-<season>-<lang>.html.
     private static readonly Regex SeasonDownload = new(
         "href=\"?(?:/)?(download-\\d+-\\d+-([a-z]{2,3})\\.html)", RegexOptions.CultureInvariant);
 
-    // F-M662: "Sample Show - 2x05 - Episode Title.WEB.GRP.HI.en.srt" — episode number, HI marker, language.
+    // SR-08: "Sample Show - 2x05 - Episode Title.WEB.GRP.HI.en.srt" — episode number, HI marker, language.
     private static readonly Regex PackMember = new(
         "(\\d+)x(\\d+)", RegexOptions.CultureInvariant);
     private static readonly Regex PackHi = new(
@@ -164,7 +164,7 @@ public sealed class TvSubtitlesClient
         "\\.([a-z]{2,3})\\.srt$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     // ============================================================
-    // F-M543 (16.11.2026): what was already asked in this run is not asked again.
+    // QA-12 (16.11.2026): what was already asked in this run is not asked again.
     //
     // Measured on 16.11. in the upload cycle 10:33-12:10: 1,988 requests to episode-<id>.html and 350 to
     // tvshow-<show>-<season>.html. The cause is the search for the episode page: FindEpisodePageAsync
@@ -184,7 +184,7 @@ public sealed class TvSubtitlesClient
         "images/flags/([a-z]{1,6})\\.gif", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M516: a hit of the site search (`/search2.php?qs=…`) — a link to `tvshow-4240.html` with
+    /// TM-16: a hit of the site search (`/search2.php?qs=…`) — a link to `tvshow-4240.html` with
     /// the name next to it. The search is the shortest way from a name to an id, and it is the
     /// only way the site offers after a creation (the answer to the POST carries no id).
     /// </summary>
@@ -193,14 +193,14 @@ public sealed class TvSubtitlesClient
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M516: the site search appends the airing period to every hit
+    /// TM-16: the site search appends the airing period to every hit
     /// (`Weissensee (2010-2026)`). The name for the strict comparison is the part before it.
     /// </summary>
     private static readonly Regex YearRangeSuffix = new(
         @"\s*\(\d{4}(?:\s*-\s*\d{4})?\)\s*$", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M498: the site knows exactly seven rip values (WEB, HDTV, HEVC, DVDRip, DVDSCR, BDRip,
+    /// QA-07: the site knows exactly seven rip values (WEB, HDTV, HEVC, DVDRip, DVDSCR, BDRip,
     /// BluRay). Release names spell that differently — "WEB-DL", "WEBRip", "BRRip", "x265",
     /// "Blu-Ray". Measured 15.11.2026 in the live run: every episode was rejected with
     /// "refused: rip must be one of …" because "WEB-DL" was passed through and the
@@ -273,7 +273,7 @@ public sealed class TvSubtitlesClient
 
     private static readonly Regex TagStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
 
-    // F-M501: the two adjustments of the name search — "and" as its own word, and every run of
+    // TM-15: the two adjustments of the name search — "and" as its own word, and every run of
     // whitespace as one space.
     private static readonly Regex WordUnd = new(@"\bund\b", RegexOptions.CultureInvariant);
 
@@ -282,14 +282,14 @@ public sealed class TvSubtitlesClient
     private readonly HttpClient _http;
 
     /// <summary>
-    /// F-M665: the archive cache of the run, or <c>null</c> (then memos only). It is the SAME instance
+    /// SR-10: the archive cache of the run, or <c>null</c> (then memos only). It is the SAME instance
     /// that every other engine uses — the cache separates the sources via the key,
     /// not via the directory.
     /// </summary>
     private readonly ArchiveDiskCache? _archives;
 
     /// <summary>
-    /// F-M521: the debug channel for this site. Two lines per request ("API call", "API response"),
+    /// QA-10: the debug channel for this site. Two lines per request ("API call", "API response"),
     /// Debug only — the same shape SubDL has always used. Both directions go through it, because
     /// searching, fetching and uploading share the same three HTTP call sites.
     /// </summary>
@@ -299,15 +299,15 @@ public sealed class TvSubtitlesClient
     public int LastStatus { get; private set; }
 
     /// <summary>
-    /// F-M686: how many entries of the LAST search were discarded because a field contradicted the
-    /// vocabulary of the site (F-M533). The counter sits on the CLIENT and not on the search endpoint, because the search
-    /// has lain behind the engine since F-M686: the run reads it via the same client it hands
+    /// ST-26: how many entries of the LAST search were discarded because a field contradicted the
+    /// vocabulary of the site (QA-15). The counter sits on the CLIENT and not on the search endpoint, because the search
+    /// has lain behind the engine since ST-26: the run reads it via the same client it hands
     /// to the engine — there would be no second counting site to read.
     /// </summary>
     public int LastRejectedByFormat { get; set; }
 
     /// <summary>
-    /// F-M522: the show list, remembered for as long as this client lives — one fetch per run instead of
+    /// QA-12: the show list, remembered for as long as this client lives — one fetch per run instead of
     /// one per search. Measured on prod, 16.11.2026: a single download run asked <c>/add.html</c> 53 times
     /// for a list that cannot change within a run.
     /// <para>
@@ -325,7 +325,7 @@ public sealed class TvSubtitlesClient
     private IReadOnlyDictionary<int, string>? _showsCache;
 
     /// <summary>
-    /// F-M523 (operator instruction 17.11.2026: "Do we store the series and movieid of tvst?" — yes,
+    /// QA-12 (operator instruction 17.11.2026: "Do we store the series and movieid of tvst?" — yes,
     /// and also on download): the number the last search found in the series list.
     /// <para>
     /// Why it stands here: the endpoint resolves the number while searching and so far needed it only
@@ -333,7 +333,7 @@ public sealed class TvSubtitlesClient
     /// Sample Series 512 from the season upload was in the store, Sample Show and a third series from the
     /// download were not, and every run fetched the series list again. The endpoint stores the number
     /// here, the download pipeline writes it via the same route as the movie number
-    /// (<c>Registry.SetTvstShowId</c>, F-M517).
+    /// (<c>Registry.SetTvstShowId</c>, TM-16).
     /// </para>
     /// <para>
     /// <c>null</c> means "this search resolved no number" — the value is
@@ -354,9 +354,9 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TvSubtitlesClient"/> class with the run's archive
-    /// cache (F-M665).
+    /// cache (SR-10).
     /// <para>
-    /// The cache is the EXISTING one (<see cref="ArchiveDiskCache"/>, F-M370) and it belongs to no
+    /// The cache is the EXISTING one (<see cref="ArchiveDiskCache"/>, ST-04) and it belongs to no
     /// source: one store, one deadline, one size limit, the two existing GUI fields. Every
     /// engine gets the same instance; which source delivered a file is recorded in the key
     /// (<see cref="ArchiveKey.ForTvstSeason"/>). A client without a cache behaves as before:
@@ -377,7 +377,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: the show list of the upload form — id → name. This is the only place the site names its
+    /// TM-10: the show list of the upload form — id → name. This is the only place the site names its
     /// shows, so it answers both "which id is this series" and "does the series exist at all".
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -389,12 +389,12 @@ public sealed class TvSubtitlesClient
             return _showsCache;
         }
 
-        // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): the list is 210 KB and costs
+        // SR-37 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): the list is 210 KB and costs
         // 11,3 s (measured). It only lived in this instance's memory, so every restart and every new
         // client fetched it again — and both directions need it: the download resolves through it,
         // the upload looks the series up in it (TvstShowLookup).
-        // F-M1162: the series list is a page like any other — the one shelf inside GetStringAsync
-        // carries it now, so the private scope of F-M1148 is gone.
+        // SR-34: the series list is a page like any other — the one shelf inside GetStringAsync
+        // carries it now, so the private scope of SR-37 is gone.
         var html = await GetStringAsync(BaseUrl + "/add.html", null, cancellationToken).ConfigureAwait(false);
         var shows = ParseShows(html);
         if (shows.Count > 0)
@@ -406,7 +406,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M1151 (Betreiber 23.12.2026: "Ok"): the series list WITH years — the site's own table at
+    /// SR-37 (Betreiber 23.12.2026: "Ok"): the series list WITH years — the site's own table at
     /// <c>tvshows.html</c>. Measured 23.12.2026: 2.825 series, 600 KB, 12,1 s; it carries every series
     /// of the upload list but two, and every one of them has a year ("2000-2006" or "2024"). One fetch
     /// per hour replaces the per-series year search, which cost 5–10 s each.
@@ -447,7 +447,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M1151: reads the years table — one row per series: rank, link with the name, seasons, episodes,
+    /// SR-37: reads the years table — one row per series: rank, link with the name, seasons, episodes,
     /// entries and the years as the LAST cell ("2000-2006" or "2024"). The last cell is taken and not
     /// "the first four-digit number": episode counts can be four digits as well.
     /// </summary>
@@ -501,7 +501,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: parses the tvshow select out of the upload page.
+    /// TM-10: parses the tvshow select out of the upload page.
     /// </summary>
     /// <param name="html">The page source.</param>
     /// <returns>Show id to name. A page without the select yields an empty map — the caller decides
@@ -535,7 +535,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M516: the site search — the way from a name to an id that the site itself offers.
+    /// TM-16: the site search — the way from a name to an id that the site itself offers.
     /// <para>
     /// Measured on 16.11.2026: the search form of every page posts <c>qs</c> to <c>/search2.php</c>;
     /// the same call as GET (<c>/search2.php?qs=Weissensee</c>) delivers the same hit list. A
@@ -562,12 +562,12 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M516: parses a hit list of the site search. The period in brackets is cut off,
+    /// TM-16: parses a hit list of the site search. The period in brackets is cut off,
     /// otherwise the strict comparison would never find the name again (`Weissensee (2010-2026)`).
     /// </summary>
     /// <param name="html">The page.</param>
     /// <returns>Id → name; empty on "No results found" or an unparseable page.</returns>
-    /// <summary>F-M892: a hit of the site search WITH the period the site writes next to it.</summary>
+    /// <summary>SR-27: a hit of the site search WITH the period the site writes next to it.</summary>
     /// <param name="Id">The series number of the site.</param>
     /// <param name="Name">The name without the period.</param>
     /// <param name="FromYear">First year of the period, or null.</param>
@@ -578,7 +578,7 @@ public sealed class TvSubtitlesClient
         @"\(\s*(\d{4})\s*(?:-\s*(\d{4}))?\s*\)\s*$", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M892: the hit list WITH period. The series list of the site (the selection field on
+    /// SR-27: the hit list WITH period. The series list of the site (the selection field on
     /// <c>/add.html</c>) carries NO year — "Trinity" (2009) and a new "Trinity" (2026)
     /// look the same there. Only the site search writes "Trinity (2009-2009)" next to it, and exactly
     /// that allows checking whether the hit carries our year at all.
@@ -623,7 +623,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M892: the site search with period — the way on which the year can be checked.
+    /// SR-27: the site search with period — the way on which the year can be checked.
     /// </summary>
     /// <param name="query">The search term.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -638,7 +638,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M892/F-M1214 (operator decision 03.12.2026 and 29.12.2026): the number for a name — but only when
+    /// SR-27/SR-46 (operator decision 03.12.2026 and 29.12.2026): the number for a name — but only when
     /// the hit starts in our year. A namesake that spans our year but starts in a different one is a different
     /// series and must lead to a fresh creation instead of being rejected here.
     /// <para>
@@ -714,7 +714,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M501 (operator decision 15.11.2026, sharpened: "Fuzzy search after all. But
+    /// TM-15 (operator decision 15.11.2026, sharpened: "Fuzzy search after all. But
     /// upper/lower case. And = und. Spaces more or less. Keep similarity strict"): the
     /// name on which two series names are compared — and the ONLY three adjustments that
     /// are allowed.
@@ -754,7 +754,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M501: the name of a series, compared as strictly as the site allows — the three
+    /// TM-15: the name of a series, compared as strictly as the site allows — the three
     /// adjustments from <see cref="NormalizeShowName"/> and otherwise equality.
     /// <para>
     /// The former "contains" stage is GONE (operator decision 15.11.2026: "Keep similarity strict",
@@ -787,7 +787,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: the seasons that actually have a page for this show.
+    /// TM-10: the seasons that actually have a page for this show.
     /// </summary>
     /// <param name="showId">The show id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -801,7 +801,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: parses the season numbers out of a show page.
+    /// TM-10: parses the season numbers out of a show page.
     /// </summary>
     /// <param name="html">The page source.</param>
     /// <param name="showId">The show id the page belongs to.</param>
@@ -827,7 +827,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: the page ids of one season's episodes, in page order. They are NOT episode numbers —
+    /// TM-10: the page ids of one season's episodes, in page order. They are NOT episode numbers —
     /// the label comes from the page itself (<see cref="EpisodeLabelAsync"/>), because the season list
     /// runs newest first.
     /// </summary>
@@ -838,7 +838,7 @@ public sealed class TvSubtitlesClient
     public async Task<IReadOnlyList<int>> EpisodePagesAsync(
         int showId, int season, CancellationToken cancellationToken = default)
     {
-        // F-M543: the episode list of a season is fetched once per run.
+        // QA-12: the episode list of a season is fetched once per run.
         lock (_episodeLabels)
         {
             if (_seasonPages.TryGetValue((showId, season), out var gemerkt))
@@ -847,7 +847,7 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        // F-M943: the same page, ONE fetch — the language report reads it along.
+        // RS-17: the same page, ONE fetch — the language report reads it along.
         string html;
         lock (_seasonHtml)
         {
@@ -883,13 +883,13 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M543: discards the remembered episode list of a season. Needed as soon as WE create an episode or a
+    /// QA-12: discards the remembered episode list of a season. Needed as soon as WE create an episode or a
     /// series — then the list we read before is no longer true.
     /// </summary>
     /// <param name="showId">Show id.</param>
     /// <param name="season">Season number.</param>
     /// <summary>
-    /// F-M543: discards all remembered episode lists. Called after a creation, because then we
+    /// QA-12: discards all remembered episode lists. Called after a creation, because then we
     /// do not know which season page is the new one.
     /// </summary>
     public void ClearSeasonMemos()
@@ -926,12 +926,12 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: parses the episode page ids out of a season page.
+    /// TM-10: parses the episode page ids out of a season page.
     /// </summary>
     /// <param name="html">The page source.</param>
     /// <returns>Page ids in page order, deduplicated.</returns>
     /// <summary>
-    /// F-M995: one row of the season page — episode, episode page, count and the languages that exist.
+    /// : one row of the season page — episode, episode page, count and the languages that exist.
     /// </summary>
     /// <param name="PageId">The id of the episode page.</param>
     /// <param name="Season">The season as the site writes it.</param>
@@ -942,7 +942,7 @@ public sealed class TvSubtitlesClient
         int PageId, int Season, int Episode, int Amount, IReadOnlyList<string> Languages);
 
     /// <summary>
-    /// F-M995: reads the season page row by row. Measured on 12.12.2026 on
+    /// : reads the season page row by row. Measured on 12.12.2026 on
     /// <c>/tvshow-4246-1.html</c>: one table row per episode with <c>1x08</c>, a link to
     /// <c>episode-87819.html</c>, a count and one flag per language
     /// (<c>images/flags/en.gif</c>); <c>blank.gif</c> is the empty slot and does not count.
@@ -997,7 +997,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M995: the season page itself — first from the store, otherwise from the site. It is the
+    /// : the season page itself — first from the store, otherwise from the site. It is the
     /// one-pager over all episodes and languages of a season (measured on 12.12.2026 on
     /// <c>/tvshow-4246-1.html</c>) and is therefore stored, not merely remembered.
     /// </summary>
@@ -1007,7 +1007,7 @@ public sealed class TvSubtitlesClient
     /// <returns>The page as text (empty when it does not arrive).</returns>
     public async Task<string> SeasonHtmlAsync(int showId, int season, CancellationToken cancellationToken = default)
     {
-        // F-M943: both readers (language report and episode list) share ONE fetch per run.
+        // RS-17: both readers (language report and episode list) share ONE fetch per run.
         lock (_seasonHtml)
         {
             if (_seasonHtml.TryGetValue((showId, season), out string? erinnert) && !string.IsNullOrEmpty(erinnert))
@@ -1016,8 +1016,8 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        // F-M1162: the season page is a page like any other — the shelf inside GetStringAsync holds
-        // it under its URL, so the private scope of F-M995/F-M1157 is gone.
+        // SR-34: the season page is a page like any other — the shelf inside GetStringAsync holds
+        // it under its URL, so the private scope of /SR-34 is gone.
         string url = string.Format(
             CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
         string html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
@@ -1039,7 +1039,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M995: the rows of the season page — from the store, otherwise from the site.
+    /// : the rows of the season page — from the store, otherwise from the site.
     /// </summary>
     /// <param name="showId">The series.</param>
     /// <param name="season">The season.</param>
@@ -1074,7 +1074,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: (season, episode) as the episode page states it in its heading.
+    /// TM-10: (season, episode) as the episode page states it in its heading.
     /// </summary>
     /// <param name="pageId">The episode page id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -1082,7 +1082,7 @@ public sealed class TvSubtitlesClient
     public async Task<(int Season, int Episode)> EpisodeLabelAsync(
         int pageId, CancellationToken cancellationToken = default)
     {
-        // F-M543: the heading of a page never changes — reading it once suffices for the run.
+        // QA-12: the heading of a page never changes — reading it once suffices for the run.
         lock (_episodeLabels)
         {
             if (_episodeLabels.TryGetValue(pageId, out var gemerkt))
@@ -1112,7 +1112,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: parses the "2x24" out of an episode page heading, falling back to the first such pair
+    /// TM-10: parses the "2x24" out of an episode page heading, falling back to the first such pair
     /// anywhere on the page (the heading markup has changed once already).
     /// </summary>
     /// <param name="html">The page source.</param>
@@ -1145,7 +1145,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: the subtitles offered for one episode page.
+    /// TM-10: the subtitles offered for one episode page.
     /// </summary>
     /// <param name="pageId">The episode page id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -1155,7 +1155,7 @@ public sealed class TvSubtitlesClient
     {
         string url = string.Format(CultureInfo.InvariantCulture, "{0}/episode-{1}.html", BaseUrl, pageId);
 
-        // F-M995: the season page can name an episode page that no longer exists. That is a
+        // : the season page can name an episode page that no longer exists. That is a
         // result ("this episode carries nothing") and not an outage — 404 means empty, everything else throws.
         string html;
         try
@@ -1164,7 +1164,7 @@ public sealed class TvSubtitlesClient
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] gone {Url} — the season page names a page the site no longer has (F-M995)", url);
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] gone {Url} — the season page names a page the site no longer has ()", url);
             return Array.Empty<TvSubtitlesEntry>();
         }
 
@@ -1172,7 +1172,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M488 (operator order 15.11.2026): reads back which subtitle id our own upload got. The site
+    /// TM-12 (operator order 15.11.2026): reads back which subtitle id our own upload got. The site
     /// does not answer the upload with an id, so the only honest way to know it is to look at the
     /// episode page afterwards and pick the entry that matches language and release.
     /// <para>
@@ -1188,7 +1188,7 @@ public sealed class TvSubtitlesClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The subtitle id, or null.</returns>
     /// <summary>
-    /// F-M533: files a "Report bad" for one subtitle on tvsubtitles.net. The form lives on
+    /// QA-15: files a "Report bad" for one subtitle on tvsubtitles.net. The form lives on
     /// <c>report_bad.php</c> (multipart, fields <c>message</c>, <c>go=1</c>, <c>sid</c>) and is the
     /// site's own reporting channel — there is no API and no public comment field.
     /// <para>
@@ -1204,7 +1204,7 @@ public sealed class TvSubtitlesClient
     public async Task<ScribeReportResult> ReportBadAsync(
         string subtitleId, string message, CancellationToken cancellationToken = default)
     {
-        // F-M878: the same reason sentence as with SubDL — a missing parameter is no verdict of the site.
+        // SR-33: the same reason sentence as with SubDL — a missing parameter is no verdict of the site.
         if (string.IsNullOrWhiteSpace(subtitleId))
         {
             return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id — nothing was sent");
@@ -1245,7 +1245,7 @@ public sealed class TvSubtitlesClient
                 ScribeReportOutcome.Failed, $"page without confirmation: {Kurz(body)}");
     }
 
-    /// <summary>F-M878: a page in one line, so that the reason stays readable.</summary>
+    /// <summary>SR-33: a page in one line, so that the reason stays readable.</summary>
     /// <param name="body">The body of the answer.</param>
     /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
     private static string Kurz(string? body)
@@ -1277,7 +1277,7 @@ public sealed class TvSubtitlesClient
 
         var entries = await EntriesAsync(page.Value, cancellationToken).ConfigureAwait(false);
 
-        // F-M502: both sides through the bridge — the code searched for may be ISO, the entry carries
+        // TM-15: both sides through the bridge — the code searched for may be ISO, the entry carries
         // the code of the flag. Only when one side stays unknown does the raw value apply.
         var wanted = SiteLanguage(language) ?? (language ?? string.Empty).Trim().ToLowerInvariant();
         foreach (var entry in entries)
@@ -1297,8 +1297,8 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M488: the episode page id for one episode — the season's pages are walked, because the page ids
-    /// are NOT episode numbers (F-M480).
+    /// TM-12: the episode page id for one episode — the season's pages are walked, because the page ids
+    /// are NOT episode numbers (TM-10).
     /// </summary>
     /// <param name="showId">Show id.</param>
     /// <param name="season">Season number.</param>
@@ -1308,7 +1308,7 @@ public sealed class TvSubtitlesClient
     public async Task<int?> FindEpisodePageAsync(
         int showId, int season, int episode, CancellationToken cancellationToken = default)
     {
-        // F-M543: once found episode pages stay remembered; the headings of the candidates
+        // QA-12: once found episode pages stay remembered; the headings of the candidates
         // previously cost one request per candidate per search.
         lock (_episodeLabels)
         {
@@ -1342,7 +1342,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: parses the entries of an episode page.
+    /// TM-10: parses the entries of an episode page.
     /// <para>
     /// The language is NOT in the text — the only trustworthy carrier is the flag image, and it must be
     /// read per BLOCK (from one subtitle anchor up to the next), because a bare search finds the flag of
@@ -1389,7 +1389,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: the file name behind the download link. It is not in the link — the download page builds
+    /// TM-10: the file name behind the download link. It is not in the link — the download page builds
     /// it in JavaScript from numbered fragments, which are concatenated in order.
     /// </summary>
     /// <param name="html">The source of <c>/download-&lt;id&gt;.html</c>.</param>
@@ -1413,7 +1413,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: is this payload a ZIP already? The site serves the archive straight from the download
+    /// TM-10: is this payload a ZIP already? The site serves the archive straight from the download
     /// URL in one of its two shapes; the local header ("PK\u0003\u0004") is what tells them apart
     /// without trusting a content type the site does not always set.
     /// </summary>
@@ -1424,7 +1424,7 @@ public sealed class TvSubtitlesClient
         && payload[2] == 0x03 && payload[3] == 0x04;
 
     /// <summary>
-    /// F-M480: fetches one subtitle and returns the first <c>.srt</c> out of the ZIP.
+    /// TM-10: fetches one subtitle and returns the first <c>.srt</c> out of the ZIP.
     /// <para>
     /// The bytes are handed over UNTOUCHED: the site serves UTF-8 next to cp1250, cp1251, cp1253,
     /// cp1254 and cp1256 depending on the language, and guessing here would repeat the codepage defect
@@ -1452,7 +1452,7 @@ public sealed class TvSubtitlesClient
         await GetStringAsync(subtitlePage, null, cancellationToken).ConfigureAwait(false);
         var answer = await GetBytesAsync(downloadPage, subtitlePage, cancellationToken).ConfigureAwait(false);
 
-        // F-M480, measured 15.11.2026: the download URL answers in TWO shapes depending on how the
+        // TM-10, measured 15.11.2026: the download URL answers in TWO shapes depending on how the
         // request arrives — sometimes the "wait a second" page whose file name sits in JavaScript,
         // sometimes the ZIP itself. Both are handled from the bytes that actually came back instead of
         // assuming one shape and failing on the other.
@@ -1483,7 +1483,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M662 (operator instruction 21.11.2026: "prefer season packs from tvst and cache them as well",
+    /// SR-08 (operator instruction 21.11.2026: "prefer season packs from tvst and cache them as well",
     /// "Also search tvst regular and hi"): the season archive of ONE language.
     /// <para>
     /// Measured 21.11.2026 on Sample Show S02: <c>/subtitle-3234-2-en.html</c> ("Download subtitles for
@@ -1514,7 +1514,7 @@ public sealed class TvSubtitlesClient
         string page = string.Format(
             CultureInfo.InvariantCulture, "{0}/subtitle-{1}-{2}-{3}.html", BaseUrl, showId, season, lang);
 
-        // F-M678: the download page requires a cookie that the season page sets; without a session
+        // ST-25: the download page requires a cookie that the season page sets; without a session
         // it answers with 171 bytes "Your request could not be served … cookies disabled". The
         // shared HttpClient of this client holds no cookies, which is why stage 1 delivered nothing for EVERY
         // language and the single route of the episode page had to step in. The cookies of the
@@ -1539,7 +1539,7 @@ public sealed class TvSubtitlesClient
 
         if (link == null)
         {
-            // F-M942: THIS is the statement of the site itself — "there is no season ZIP here for this
+            // RS-18: THIS is the statement of the site itself — "there is no season ZIP here for this
             // language". All other null outcomes of this method are translation or
             // network troubles and are NOT remembered.
             LastSeasonArchiveMissingOnSite = true;
@@ -1565,7 +1565,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M662: splits a season archive into its episodes, keeping the two sides apart.
+    /// SR-08: splits a season archive into its episodes, keeping the two sides apart.
     /// <para>
     /// Member names look like <c>Sample Show - 2x05 - Episode Title.WEB.GRP.HI.en.srt</c> — the episode
     /// number sits between the dashes, the language is the last token before <c>.srt</c>, and
@@ -1587,7 +1587,7 @@ public sealed class TvSubtitlesClient
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         foreach (var entry in archive.Entries)
         {
-            // F-M724 (24.11.2026): read the member through the shared fold — a styled episode marker
+            // ST-41 (24.11.2026): read the member through the shared fold — a styled episode marker
             // ("ꜱ01ᴇ05", "Ｓ０１Ｅ０３") would otherwise look like an entry without a number and be
             // dropped from the pack, and a styled extension ("．ｓｒｔ") hid the file altogether.
             // Nothing is stored folded: the name in the record stays the one in the archive.
@@ -1620,7 +1620,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M663 (21.11.2026): ONE fetch per (series, season, language) per run.
+    /// SR-08 (21.11.2026): ONE fetch per (series, season, language) per run.
     /// <para>
     /// The run asks for every episode INDIVIDUALLY (<c>SearchAsync</c> per medium), but the ZIP applies to the
     /// whole season: for Sample Show S02 that is 9 episodes at 610,807 B each for the same 27 files. The
@@ -1633,32 +1633,32 @@ public sealed class TvSubtitlesClient
     /// has already not answered.
     /// </para>
     /// </summary>
-    // F-M768 (operator 26.11.2026: "Drop the memo entirely"): there is NO memo any more. Neither bytes
+    // SR-05 (operator 26.11.2026: "Drop the memo entirely"): there is NO memo any more. Neither bytes
     // nor names are held: every call reads the season ZIP from the store on disk (or
     // fetches it ONCE) and unpacks it. What that costs is one read plus unpacking — no
     // request. A failure is not remembered; it is retried on the next call.
 
     /// <summary>
-    /// F-M663: why the season ZIP of the last requested (series, season, language) was not usable
+    /// SR-08: why the season ZIP of the last requested (series, season, language) was not usable
     /// — null when it was read. Only for the log line of the run; nothing throws here.
     /// </summary>
     public string? LastSeasonPackError { get; private set; }
 
     /// <summary>
-    /// F-M942: whether the last grab at the season ZIP failed because the SITE carries no ZIP for this
+    /// RS-18: whether the last grab at the season ZIP failed because the SITE carries no ZIP for this
     /// language — only then is a marker worthwhile.
     /// </summary>
     public bool LastSeasonArchiveMissingOnSite { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the season ZIP read last came from the store instead of
-    /// a fetch (F-M998). A hit costs neither request nor quota and therefore does not count
+    /// a fetch (). A hit costs neither request nor quota and therefore does not count
     /// as a download — the engine passes the marker on to its result.
     /// </summary>
     public bool LastSeasonArchiveFromCache { get; private set; }
 
     /// <summary>
-    /// F-M943: the language codes the season page carries PER EPISODE as a reference
+    /// RS-17: the language codes the season page carries PER EPISODE as a reference
     /// (<c>episode-77929-en.html</c>, <c>subtitle-512-8-de.html</c>). The overview is thereby the
     /// statement about which languages this season carries at all.
     /// </summary>
@@ -1667,42 +1667,42 @@ public sealed class TvSubtitlesClient
         System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>
-    /// F-M943: per season the languages its overview names — read once per run.
+    /// RS-17: per season the languages its overview names — read once per run.
     /// </summary>
     private readonly Dictionary<(int ShowId, int Season), HashSet<string>> _seasonLanguages = new();
 
     /// <summary>
-    /// F-M943: the season page itself, fetched once per run. Two readers need it — the episode list
-    /// (F-M543) and the language report — and both should get the same answer from ONE fetch.
+    /// RS-17: the season page itself, fetched once per run. Two readers need it — the episode list
+    /// (QA-12) and the language report — and both should get the same answer from ONE fetch.
     /// </summary>
     private readonly Dictionary<(int ShowId, int Season), string> _seasonHtml = new();
 
     /// <summary>
-    /// F-M942: the memo of the run — (series, season, language) → until when the attempt counts as
+    /// RS-18: the memo of the run — (series, season, language) → until when the attempt counts as
     /// hopeless. It lives only as long as this client, i.e. for one run; the deadline
     /// for the next run sits in <see cref="ArchiveDiskCache.TryGetSeasonMiss"/>.
     /// </summary>
     private readonly Dictionary<string, DateTime> _seasonMiss = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M942: how long a season failure is remembered. Null means "only within this run"
+    /// RS-18: how long a season failure is remembered. Null means "only within this run"
     /// — that is the case with Manual/Never, where there is no cadence a deadline could hang on.
     /// </summary>
     public TimeSpan SeasonMissTtl { get; set; }
 
     /// <summary>
-    /// F-M944: the reporter of this source. Without it every request stays invisible; it is set by
+    /// RS-18: the reporter of this source. Without it every request stays invisible; it is set by
     /// the engine, which holds the client anyway.
     /// </summary>
     public Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
 
 
     /// <summary>
-    /// F-M663: the entries of the season ZIP of one language. Empty when the site carries no ZIP for this
+    /// SR-08: the entries of the season ZIP of one language. Empty when the site carries no ZIP for this
     /// language or it is not readable; the reason then sits in
     /// <see cref="LastSeasonPackError"/>.
     /// <para>
-    /// F-M665/F-M768: the ZIP lies in <see cref="ArchiveDiskCache"/> — the store every engine
+    /// SR-10/SR-05: the ZIP lies in <see cref="ArchiveDiskCache"/> — the store every engine
     /// uses —, under its own key space per source (<see cref="ArchiveKey.ForTvstSeason"/>) and
     /// under the deadline and the size limit that apply to the whole store. A hit is
     /// read, not fetched: a run that has already paid for the season does not pay for it again
@@ -1719,7 +1719,7 @@ public sealed class TvSubtitlesClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>One entry per <c>.srt</c> member; empty when there is no usable archive.</returns>
     /// <summary>
-    /// F-M1090: the index of a season ZIP, read once. Measured on 17.12.2026: 2,630 questions
+    /// UP-47: the index of a season ZIP, read once. Measured on 17.12.2026: 2,630 questions
     /// to this source in one run, and EVERY one read the whole ZIP from disk and unpacked it
     /// again — the only item that explains the peak of +340 MB on download. Held is only
     /// the LIST of entries (name, season, episode, language, HI), not the bytes and not the
@@ -1728,16 +1728,16 @@ public sealed class TvSubtitlesClient
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<TvSubtitlesPackEntry>> PackIndex = new();
 
     /// <summary>
-    /// F-M1090: the index applies per client. Two clients (test, rebuild of the source) share no
+    /// UP-47: the index applies per client. Two clients (test, rebuild of the source) share no
     /// entry — otherwise a foreign client would answer the question without ever having seen the page.
     /// </summary>
     private readonly string _indexScope = Guid.NewGuid().ToString("N")[..8];
 
-    /// <summary>F-M1090: how many season indices are held at most.</summary>
+    /// <summary>UP-47: how many season indices are held at most.</summary>
     private const int PackIndexLimit = 128;
 
     /// <summary>
-    /// F-M1094: the bytes of the season ZIP read last. The index (F-M1090) saves the unpacking
+    /// UP-47: the bytes of the season ZIP read last. The index (UP-47) saves the unpacking
     /// during the search, but <see cref="DownloadPackMemberAsync"/> fetches the ZIP from
     /// disk again per episode — measured on 17.12.2026: 26 reads for 3 containers in one run over 10 episodes.
     /// Held are at most four containers up to 4 MB, released at the end of the run.
@@ -1747,16 +1747,16 @@ public sealed class TvSubtitlesClient
     private const int PackBytesCeiling = 4 * 1024 * 1024;
 
     /// <summary>
-    /// F-M1090: releases the held season indices. Called at the end of the run so that nothing
+    /// UP-47: releases the held season indices. Called at the end of the run so that nothing
     /// stays behind between two runs.
     /// </summary>
     public static void ResetPackIndex()
     {
         PackIndex.Clear();
-        PackBytes.Clear(); // F-M1094
+        PackBytes.Clear(); // UP-47
     }
 
-    /// <summary>F-M1094: holds one container in memory, capped and without errors towards the outside.</summary>
+    /// <summary>UP-47: holds one container in memory, capped and without errors towards the outside.</summary>
     private void MerkeBytes(string? schluessel, byte[]? bytes)
     {
         if (schluessel is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
@@ -1777,7 +1777,7 @@ public sealed class TvSubtitlesClient
     {
         string lang = (language ?? string.Empty).Trim().ToLowerInvariant();
 
-        // F-M1090: the same grab is made a hundred times in one run — the index stands after the
+        // UP-47: the same grab is made a hundred times in one run — the index stands after the
         // first time.
         string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", _indexScope, showId, season, lang);
         if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
@@ -1786,13 +1786,13 @@ public sealed class TvSubtitlesClient
             return bekannt;
         }
 
-        // F-M768: no memo, no memory. The bytes come from the store (or from ONE fetch)
+        // SR-05: no memo, no memory. The bytes come from the store (or from ONE fetch)
         // and are released again after unpacking; held is only the list the caller
         // needs right now.
         IReadOnlyList<TvSubtitlesPackEntry> files = Array.Empty<TvSubtitlesPackEntry>();
         string? fehler = null;
 
-        // F-M943: NOT up front. A grab that carries should cost no more fetch than before — the
+        // RS-17: NOT up front. A grab that carries should cost no more fetch than before — the
         // overview is asked only when the grab stayed empty, and then answers whether it is worth
         // carrying on at all.
 
@@ -1819,7 +1819,7 @@ public sealed class TvSubtitlesClient
             }
             catch (Exception ex)
             {
-                // F-M663: broken ZIP, half an answer, whatever — ONE line of reason, no abort.
+                // SR-08: broken ZIP, half an answer, whatever — ONE line of reason, no abort.
                 fehler = ex.GetType().Name + ": " + ex.Message;
             }
         }
@@ -1839,7 +1839,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M766: the bytes of the season ZIP — from the disk cache, otherwise ONE fetch. Nothing is held:
+    /// CF-22: the bytes of the season ZIP — from the disk cache, otherwise ONE fetch. Nothing is held:
     /// the caller reads what it needs, and the bytes are released afterwards.
     /// </summary>
     /// <param name="showId">The site's show id.</param>
@@ -1850,13 +1850,13 @@ public sealed class TvSubtitlesClient
     private async Task<byte[]?> SeasonArchiveAsync(
         int showId, int season, string language, CancellationToken cancellationToken)
     {
-        // F-M665: own key space per source, formed from what determines the fetch — series,
+        // SR-10: own key space per source, formed from what determines the fetch — series,
         // season, language. Which source delivered is recorded in the prefix, not in the directory.
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
         LastSeasonArchiveFromCache = false;
 
-        // F-M1094: the container is already in memory — no disk access, no unpacking.
+        // UP-47: the container is already in memory — no disk access, no unpacking.
         if (schluessel is not null && PackBytes.TryGetValue(_indexScope + "|" + schluessel, out byte[]? gehalten))
         {
             LastSeasonArchiveFromCache = true;
@@ -1870,30 +1870,30 @@ public sealed class TvSubtitlesClient
                 && gespeichert is { Length: > 0 })
             {
                 // Hit: the bytes come from disk, NO request goes out. And an old
-                // marker is thereby settled (F-M942).
+                // marker is thereby settled (RS-18).
                 VergissSeasonMiss(schluessel);
                 LastSeasonArchiveFromCache = true;
-                MerkeBytes(schluessel, gespeichert); // F-M1094
+                MerkeBytes(schluessel, gespeichert); // UP-47
                 return gespeichert;
             }
 
-            // F-M942: then the marker. If it says here "the season carries no ZIP for this language",
+            // RS-18: then the marker. If it says here "the season carries no ZIP for this language",
             // that costs NO request — exactly the 132 page fetches of a run that said the same.
             if (SeasonMissGilt(schluessel, out DateTime gemerktBis))
             {
-                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] Merker trifft \"{Key}\" bis {Bis} (F-M944)",
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] Merker trifft \"{Key}\" bis {Bis} (RS-18)",
                     schluessel, gemerktBis);
                 LastSeasonPackError =
                     "die Staffelseite trug keine ZIP fuer " + language
                     + " (gemerkt bis " + gemerktBis.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
-                    + " Uhr, F-M942)";
+                    + " Uhr, RS-18)";
                 return null;
             }
 
-            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] kein Merker fuer \"{Key}\" — Frist {Ttl} (F-M944)",
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] kein Merker fuer \"{Key}\" — Frist {Ttl} (RS-18)",
                 schluessel, SeasonMissTtl);
 
-            // F-M943 (e) (operator instruction 09.12.2026: "First see what is there, then access it"): the
+            // RS-17 (e) (operator instruction 09.12.2026: "First see what is there, then access it"): the
             // overview first. If it does not name the language, the season ZIP is not even
             // requested — no grab at a button the site itself does not carry.
             if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
@@ -1912,7 +1912,7 @@ public sealed class TvSubtitlesClient
                 return zip;
             }
 
-            // F-M942: "the site carries no ZIP for this language" is a statement and is
+            // RS-18: "the site carries no ZIP for this language" is a statement and is
             // remembered — a network error or an unreadable ZIP is not.
             if (LastSeasonArchiveMissingOnSite)
             {
@@ -1933,14 +1933,14 @@ public sealed class TvSubtitlesClient
         }
         catch (Exception ex)
         {
-            // F-M663: broken ZIP, half an answer, whatever — ONE line of reason, no abort.
+            // SR-08: broken ZIP, half an answer, whatever — ONE line of reason, no abort.
             LastSeasonPackError = ex.GetType().Name + ": " + ex.Message;
             return null;
         }
     }
 
     /// <summary>
-    /// F-M944 (operator instruction 09.12.2026: "Should I build this one diagnostic line"): one line per
+    /// RS-18 (operator instruction 09.12.2026: "Should I build this one diagnostic line"): one line per
     /// request this source makes — with the path and the id. Without it, it cannot be
     /// told whether a season was asked again or only the episode list was read.
     /// </summary>
@@ -1969,11 +1969,11 @@ public sealed class TvSubtitlesClient
             _ => "andere",
         };
 
-        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (F-M944)", art, pfad);
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (RS-18)", art, pfad);
     }
 
     /// <summary>
-    /// F-M943 (operator instruction 09.12.2026: "If it is not even listed at tvst in the
+    /// RS-17 (operator instruction 09.12.2026: "If it is not even listed at tvst in the
     /// overview"): which languages does this season carry at all? The season page carries them PER EPISODE
     /// as its own references (<c>episode-77929-en.html</c>) — ONE look at the page the run fetches for
     /// the episode list anyway answers the question for all episodes and all languages.
@@ -2006,9 +2006,9 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        // F-M1157: the SAME page the episode list reads. Until here this report fetched
+        // SR-34: the SAME page the episode list reads. Until here this report fetched
         // /tvshow-<id>-<season>.html itself and only memoised it in RAM, so the stored page
-        // (F-M995, "page:tvst:season:1") was written or read by nobody: measured on 24.12.2026
+        // (, "page:tvst:season:1") was written or read by nobody: measured on 24.12.2026
         // there were 87 season-page fetches for 52 pages in one day and not one cache line.
         string html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
 
@@ -2035,7 +2035,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M943: does the overview of this season carry the language? If it is not readable, the
+    /// RS-17: does the overview of this season carry the language? If it is not readable, the
     /// answer is "yes" — then the grab itself decides, never a gap in a page.
     /// </summary>
     /// <param name="showId">The site's show id.</param>
@@ -2057,15 +2057,15 @@ public sealed class TvSubtitlesClient
         if (!da)
         {
             // The reason for the line of the run — set in ONE place, so that season ZIP and
-            // episode page carry the same sentence (F-M943).
-            LastSeasonPackError = "die Uebersicht dieser Staffel fuehrt kein " + gesucht + " (F-M943)";
+            // episode page carry the same sentence (RS-17).
+            LastSeasonPackError = "die Uebersicht dieser Staffel fuehrt kein " + gesucht + " (RS-17)";
         }
 
         return da;
     }
 
     /// <summary>
-    /// F-M942: does the note "no ZIP for this language" still apply to this item? Both stores are
+    /// RS-18: does the note "no ZIP for this language" still apply to this item? Both stores are
     /// asked — the memo of the run first (no disk access), then the disk.
     /// </summary>
     /// <param name="schluessel">Archive key of the season ZIP.</param>
@@ -2100,7 +2100,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M942: remembers a failure. The deadline is <see cref="SeasonMissTtl"/> — the cadence of the
+    /// RS-18: remembers a failure. The deadline is <see cref="SeasonMissTtl"/> — the cadence of the
     /// entry minus three hours, which the run sets. If it is null (Manual/Never: there is no
     /// cadence), the note applies only to this run.
     /// </summary>
@@ -2124,7 +2124,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M942: removes the note as soon as a ZIP is present after all.
+    /// RS-18: removes the note as soon as a ZIP is present after all.
     /// </summary>
     /// <param name="schluessel">Archive key of the season ZIP.</param>
     private void VergissSeasonMiss(string? schluessel)
@@ -2139,7 +2139,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M663: ONE member of the remembered season ZIP, without a second request — the hit of stage 1
+    /// SR-08: ONE member of the remembered season ZIP, without a second request — the hit of stage 1
     /// carries only its number in the archive, the bytes lie in the memo.
     /// </summary>
     /// <param name="showId">The site's show id.</param>
@@ -2160,7 +2160,7 @@ public sealed class TvSubtitlesClient
                 + " (" + eintraege.Count.ToString(CultureInfo.InvariantCulture) + " available, tvsubtitles.net)");
         }
 
-        // F-M766: the bytes are NOT in the memo. They come from the disk cache (or from exactly
+        // CF-22: the bytes are NOT in the memo. They come from the disk cache (or from exactly
         // one fetch) and are read here, not held. The lookup is by name, because the
         // memo only knows that; the position serves as fallback when an archive has been re-sorted.
         string gesucht = eintraege[index].Name;
@@ -2178,7 +2178,7 @@ public sealed class TvSubtitlesClient
         }
         catch (Exception ex)
         {
-            // F-M663: broken ZIP — name the reason, do not throw; the single route continues.
+            // SR-08: broken ZIP — name the reason, do not throw; the single route continues.
             throw new InvalidOperationException(
                 "the season archive is not readable (" + ex.GetType().Name + ": " + ex.Message + ", tvsubtitles.net)", ex);
         }
@@ -2195,9 +2195,9 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M481/F-M574: the comment of an upload. Ids and extra, nothing else — the client tag
+    /// TM-10/UP-35: the comment of an upload. Ids and extra, nothing else — the client tag
     /// formerly built here (product name plus running version) was dropped on 20.11.2026: it
-    /// was sent by no site, and F-M641 forbids version and client name in the comment.
+    /// was sent by no site, and SR-05 forbids version and client name in the comment.
     /// </summary>
     /// <param name="tmdbId">The TMDb id, when known.</param>
     /// <param name="imdbId">The IMDb id, when known.</param>
@@ -2206,14 +2206,14 @@ public sealed class TvSubtitlesClient
     /// <returns>The comment line, e.g. <c>TMDb: 1422 / IMDb: tt1442464</c>.</returns>
     public static string Comment(long? tmdbId, string? imdbId, string? extra = null, string? release = null)
     {
-        // F-M574: there is ONE comment builder (Api.Endpoints.UploadComment). This version stays for
+        // UP-35: there is ONE comment builder (Api.Endpoints.UploadComment). This version stays for
         // callers without a title and delivers the same spelling: ids, then the extra, no client tag.
         return Api.Endpoints.UploadComment.Movie(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0, release);
     }
 
     /// <summary>
-    /// F-M480/F-M481: builds the upload form's field list and validates it against what the page
+    /// TM-10/TM-10: builds the upload form's field list and validates it against what the page
     /// accepts. Nothing is sent here.
     /// </summary>
     /// <param name="showId">The show id from <see cref="ShowsAsync"/> — 0 is not accepted (see remarks).</param>
@@ -2257,12 +2257,12 @@ public sealed class TvSubtitlesClient
         var problems = Problems(showId, season, episode, language, fileName, data, rip, tmdbId, imdbId);
         if (problems.Count > 0)
         {
-            // F-M498: the text checks the whole payload, not showId — the parameter name stood
+            // QA-07: the text checks the whole payload, not showId — the parameter name stood
             // wrong and attached itself to every message ("rip must be one of … (Parameter 'showId')").
             throw new ArgumentException(string.Join("; ", problems), "upload");
         }
 
-        // F-M574: three lines — ids, episode with series and episode title, year.
+        // UP-35: three lines — ids, episode with series and episode title, year.
         var comment = Api.Endpoints.UploadComment.Series(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), season, episode,
             showTitle, episodeTitle, year, release);
@@ -2272,7 +2272,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M641 (operator requirement 20.11.2026): the upload of a SEASON PACK to the same address
+    /// SR-05 (operator requirement 20.11.2026): the upload of a SEASON PACK to the same address
     /// (<c>/add1.php</c>). The season slot of the site is <c>episode=0</c> — its pack page is called
     /// <c>episode-&lt;show&gt;-&lt;season&gt;.html</c>, so 0 is the season and not an episode. Sent
     /// is ONE zip with the episode SRTs; <c>release</c> carries the pack name, the comment the
@@ -2313,7 +2313,7 @@ public sealed class TvSubtitlesClient
     {
         var problems = Problems(showId, season, 0, language, fileName, data, rip, tmdbId, imdbId);
 
-        // F-M641: the site puts into the season slot whatever arrives as a file. A single .srt there
+        // SR-05: the site puts into the season slot whatever arrives as a file. A single .srt there
         // would be an episode without an episode number — which is why a non-zip is a refusal here and not a
         // silent mis-store.
         var name = string.IsNullOrWhiteSpace(fileName) ? string.Empty : fileName.Trim();
@@ -2332,7 +2332,7 @@ public sealed class TvSubtitlesClient
             throw new ArgumentException(string.Join("; ", problems), "upload");
         }
 
-        // F-M641: the season line instead of the episode — "IMDb: … / TMDb: … — S02: series — 2025".
+        // SR-05: the season line instead of the episode — "IMDb: … / TMDb: … — S02: series — 2025".
         var comment = Api.Endpoints.UploadComment.Season(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), season, showTitle, year, release);
         return Payload(
@@ -2341,7 +2341,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M641: the episode numbers contained in a pack zip — read from the names of the entries
+    /// SR-05: the episode numbers contained in a pack zip — read from the names of the entries
     /// (<c>…S01E03…</c>), ascending and without duplicates. The pack row in the store writes them along;
     /// what the zip does not name is not guessed (then the list stays empty).
     /// </summary>
@@ -2360,7 +2360,7 @@ public sealed class TvSubtitlesClient
             var numbers = new SortedSet<int>();
             foreach (var entry in archive.Entries)
             {
-                // F-M724 (24.11.2026): same fold as the download side — "Ｓ０１Ｅ０３.srt" is E3.
+                // ST-41 (24.11.2026): same fold as the download side — "Ｓ０１Ｅ０３.srt" is E3.
                 var treffer = EpisodeInName.Match(TextFold.Fold(entry.FullName));
                 if (treffer.Success
                     && int.TryParse(
@@ -2381,12 +2381,12 @@ public sealed class TvSubtitlesClient
         }
     }
 
-    /// <summary>F-M641: the episode in a file name of a pack — <c>S01E03</c>, season unused.</summary>
+    /// <summary>SR-05: the episode in a file name of a pack — <c>S01E03</c>, season unused.</summary>
     private static readonly Regex EpisodeInName = new(
         "[sS][0-9]{1,2}[eE]([0-9]{1,4})", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M480/F-M641: the checks that apply equally to single and pack upload — one
+    /// TM-10/SR-05: the checks that apply equally to single and pack upload — one
     /// place, so that a pack does not get past a check the single episode has to pass.
     /// </summary>
     private static List<string> Problems(
@@ -2409,7 +2409,7 @@ public sealed class TvSubtitlesClient
             problems.Add("episode must be 0.." + MaxEpisode.ToString(CultureInfo.InvariantCulture));
         }
 
-        // F-M502: the check runs via the bridge, not via the table — an ISO code
+        // TM-15: the check runs via the bridge, not via the table — an ISO code
         // (gre, cze, chi, jpn, deu …) or a code with region (pt-BR) is pulled onto the code of the site.
         // What the bridge does not know is unknown and is not guessed.
         if (SiteLanguage(language) is null)
@@ -2445,7 +2445,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480/F-M641: the field list of an upload in the order of the form. Single and pack
+    /// TM-10/SR-05: the field list of an upload in the order of the form. Single and pack
     /// share it — the only difference is the episode number (0 for the pack) and the comment.
     /// </summary>
     private static TvSubtitlesUpload Payload(
@@ -2473,13 +2473,13 @@ public sealed class TvSubtitlesClient
 
         if (hearingImpaired)
         {
-            // F-M498: "hi" is a checkbox with value="1" in the form (read off the
+            // QA-07: "hi" is a checkbox with value="1" in the form (read off the
             // real /add.html on 15.11.2026). An unchecked box is not sent at all —
             // therefore here only on true, and never "hi=0": the site knows no counterpart.
             fields.Add(new KeyValuePair<string, string>("hi", "1"));
         }
 
-        // F-M502: the language of the entry comes from the flag and is already a site code; the
+        // TM-15: the language of the entry comes from the flag and is already a site code; the
         // code searched for, by contrast, may be ISO ("gre"). Both therefore run through the same bridge —
         // otherwise the read-back would not find an entry the upload has just created.
         return new TvSubtitlesUpload(
@@ -2488,18 +2488,18 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: builds the payload that creates a new show (<c>/add-tvshow1.php</c>). The page itself asks
+    /// TM-10: builds the payload that creates a new show (<c>/add-tvshow1.php</c>). The page itself asks
     /// to check first — "Before adding new TV-Show please check if it already exist" — so a caller
     /// resolves the name through <see cref="ResolveShow"/> before it gets here.
     /// <para>
-    /// F-M516 (read off the real <c>/add-tvshow.php</c> on 16.11.2026): the field list is
+    /// TM-16 (read off the real <c>/add-tvshow.php</c> on 16.11.2026): the field list is
     /// <c>name</c>, <c>year_s</c> (maxlength 4), <c>seasons</c> (maxlength 2), <c>go</c> — in this
     /// order, the form has no more fields (no comment, no id, no captcha).
     /// The submit button carries <b>no</b> name and therefore does not go along; sent is
     /// <c>multipart/form-data</c>, because the form declares exactly that as <c>enctype</c>.
     /// </para>
     /// <para>
-    /// F-M501: the season count is limited to <see cref="MaxSeason"/> (1–22), because the site knows exactly that
+    /// TM-15: the season count is limited to <see cref="MaxSeason"/> (1–22), because the site knows exactly that
     /// many — its selection field offers 1..22. The former limit 1..100 was our own check
     /// and let through a value that the form silently pulls to its last entry:
     /// a series with 30 seasons would have been created as a 22-season series.
@@ -2544,7 +2544,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M516: does the confirmation of the creation stand in this page? Measured on 16.11.2026 it reads
+    /// TM-16: does the confirmation of the creation stand in this page? Measured on 16.11.2026 it reads
     /// `<c>&lt;div class="subtitle2"&gt;&lt;b&gt;TV-Show has been added. Thank you.&lt;/b&gt;&lt;/div&gt;</c>`;
     /// the form itself stands on the same page, so the message is the only marker.
     /// </summary>
@@ -2555,7 +2555,7 @@ public sealed class TvSubtitlesClient
         && html.Contains(AddShowThanksText, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M516: what the answer to a create POST means — and what it does NOT mean.
+    /// TM-16: what the answer to a create POST means — and what it does NOT mean.
     /// <para>
     /// Exactly one case is proven: <b>success</b> = <c>HTTP 302</c> with an empty body and
     /// <c>Location: /add-tvshow.php?done=yes</c> (where "TV-Show has been added. Thank you." then stands).
@@ -2597,7 +2597,7 @@ public sealed class TvSubtitlesClient
         !string.IsNullOrEmpty(value) && value.Contains(marker, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M516: sends the "create show" form — the bytes are the form's own fields, in the form's own
+    /// TM-16: sends the "create show" form — the bytes are the form's own fields, in the form's own
     /// order (<c>name</c>, <c>year_s</c>, <c>seasons</c>, <c>go</c>), as <c>multipart/form-data</c>,
     /// because that is the <c>enctype</c> the form declares. A dry run builds the same body and sends
     /// nothing.
@@ -2629,11 +2629,11 @@ public sealed class TvSubtitlesClient
         request.Content.Headers.ContentType =
             System.Net.Http.Headers.MediaTypeHeaderValue.Parse("multipart/form-data; boundary=" + boundary);
 
-        // F-M522: a real add changes the list, so the remembered copy is stale from here on. A dry run
+        // QA-12: a real add changes the list, so the remembered copy is stale from here on. A dry run
         // never gets this far, which keeps the rule "a dry run changes nothing" intact.
         _showsCache = null;
 
-        // F-M543: the same for the episode lists — a created series brings new season pages.
+        // QA-12: the same for the episode lists — a created series brings new season pages.
         ClearSeasonMemos();
 
         DebugTrace?.Invoke(SiteTrace.Call("POST", ziel));
@@ -2651,7 +2651,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M480: sends the upload. Without <paramref name="dryRun"/> false nothing leaves the process —
+    /// TM-10: sends the upload. Without <paramref name="dryRun"/> false nothing leaves the process —
     /// the body is built either way, so a dry run measures exactly what a real one would send.
     /// </summary>
     /// <param name="upload">The payload from <see cref="BuildUpload"/>.</param>
@@ -2667,7 +2667,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M516: builds the multipart body of an upload and hands back the boundary with it. Exposed so a
+    /// TM-16: builds the multipart body of an upload and hands back the boundary with it. Exposed so a
     /// suite can assert the exact bytes without a network call.
     /// </summary>
     /// <param name="upload">The payload.</param>
@@ -2743,10 +2743,10 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// F-M537 (operator order 16.11.2026: "Then let us simply send the client along to tvst.
+    /// TM-26 (operator order 16.11.2026: "Then let us simply send the client along to tvst.
     /// Does not hurt, does it?"): the client identifies itself on EVERY request to the site, as a query
     /// parameter <c>client=sub-scribe-&lt;assembly version&gt;</c> — the same idea as SubDL's
-    /// <c>&amp;client=</c> (F-M343), only here the site has no API and no documented parameter.
+    /// <c>&amp;client=</c> (TM-03), only here the site has no API and no documented parameter.
     /// <para>
     /// Measured live on 16.11.2026 before this went in: the parameter changes nothing that matters.
     /// <c>download-&lt;id&gt;.html</c> answered byte-identical, <c>search2.php</c> and the episode and
@@ -2764,7 +2764,7 @@ public sealed class TvSubtitlesClient
         "sub-scribe-" + (typeof(TvSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0");
 
     /// <summary>
-    /// F-M537: appends <see cref="SiteClientQuery"/> to a request URL. One place, so every call of this
+    /// TM-26: appends <see cref="SiteClientQuery"/> to a request URL. One place, so every call of this
     /// client — page, search, download chain, report, upload — carries the name without a call site
     /// having to remember it.
     /// </summary>
@@ -2783,7 +2783,7 @@ public sealed class TvSubtitlesClient
 
     private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken)
     {
-        // F-M1162 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen
+        // SR-34 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen
         // müsste"): every page of this client goes through the one shelf. Until here six of the ten
         // fetch sites asked the site on every call — the search page, the show page, the episode
         // index, the entry list and the subtitle page had no shelf at all.
@@ -2817,13 +2817,13 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
         response.EnsureSuccessStatusCode();
-        // F-M968: a limit instead of unthrottled reading.
+        // QA-06: a limit instead of unthrottled reading.
         return await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
                ?? throw new IOException("file larger than " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
     }
 
     /// <summary>
-    /// F-M678: the same GET as <see cref="GetBytesAsync"/>, but it returns the cookies the
+    /// ST-25: the same GET as <see cref="GetBytesAsync"/>, but it returns the cookies the
     /// answer has set and sends supplied cookies along — the season ZIP is only available
     /// when the cookies of the season page go along.
     /// </summary>
@@ -2853,7 +2853,7 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
         response.EnsureSuccessStatusCode();
-        // F-M968: a limit instead of unthrottled reading.
+        // QA-06: a limit instead of unthrottled reading.
         var body = await BodyLimit.ReadAsync(response, BodyLimit.Pack, cancellationToken).ConfigureAwait(false)
                    ?? throw new IOException("archive larger than " + BodyLimit.Describe(BodyLimit.Pack));
 
@@ -2875,16 +2875,16 @@ public sealed class TvSubtitlesClient
 }
 
 /// <summary>
-/// F-M480: one subtitle offered on an episode page.
+/// TM-10: one subtitle offered on an episode page.
 /// </summary>
 /// <param name="SubtitleId">The id used by <c>/subtitle-&lt;id&gt;.html</c> and <c>/download-&lt;id&gt;.html</c>.</param>
 /// <param name="Language">The site's language code, taken from the flag image.</param>
 /// <param name="Rip">The rip cell's text, empty when the entry has none.</param>
 /// <param name="Release">The release cell's text, empty when the entry has none.</param>
 /// <param name="Age">The timestamp the page shows, as written.</param>
-/// <param name="HearingImpaired">F-M662: the entry carries the site's ear icon (<c>images/hi.png</c>).</param>
+/// <param name="HearingImpaired">SR-08: the entry carries the site's ear icon (<c>images/hi.png</c>).</param>
 /// <summary>
-/// F-M1151: one row of the site's years table — the series' name and its years.
+/// SR-37: one row of the site's years table — the series' name and its years.
 /// </summary>
 /// <param name="Name">The name as the site writes it.</param>
 /// <param name="First">The first air year (the left number of "2000-2006", or the year itself).</param>
@@ -2892,13 +2892,13 @@ public sealed class TvSubtitlesClient
 public sealed record ShowYears(string Name, int First, int Last);
 
 /// <summary>
-/// F-M1151: one entry of a series page.
+/// SR-37: one entry of a series page.
 /// </summary>
 public sealed record TvSubtitlesEntry(
     string SubtitleId, string Language, string Rip, string Release, string Age, bool HearingImpaired = false);
 
 /// <summary>
-/// F-M662: one member of a tvsubtitles season archive.
+/// SR-08: one member of a tvsubtitles season archive.
 /// </summary>
 /// <param name="Name">The member name as written in the archive.</param>
 /// <param name="Season">Season number read from the member name.</param>
@@ -2910,7 +2910,7 @@ public sealed record TvSubtitlesPackFile(
     string Name, int Season, int Episode, string Language, bool HearingImpaired, byte[] Data);
 
 /// <summary>
-/// F-M766: an entry of the season ZIP as the MEMO carries it — name and numbers, no bytes.
+/// CF-22: an entry of the season ZIP as the MEMO carries it — name and numbers, no bytes.
 /// <see cref="TvSubtitlesPackFile"/> remains the entry with content, but only comes into being for the duration
 /// of one call.
 /// </summary>
@@ -2918,7 +2918,7 @@ public sealed record TvSubtitlesPackEntry(
     string Name, int Season, int Episode, string Language, bool HearingImpaired);
 
 /// <summary>
-/// F-M480: a finished upload payload — the form's fields, the file and the two derived names.
+/// TM-10: a finished upload payload — the form's fields, the file and the two derived names.
 /// </summary>
 /// <param name="Fields">The form fields in the order the page sends them.</param>
 /// <param name="FileName">The file name in the multipart part.</param>
@@ -2929,13 +2929,13 @@ public sealed record TvSubtitlesUpload(
     IReadOnlyList<KeyValuePair<string, string>> Fields, string FileName, byte[] Data, string LanguageName, string Iso3);
 
 /// <summary>
-/// F-M480: the "create show" payload.
+/// TM-10: the "create show" payload.
 /// </summary>
 /// <param name="Fields">The form fields (name, year_s, seasons, go).</param>
 public sealed record TvSubtitlesAddShow(IReadOnlyList<KeyValuePair<string, string>> Fields);
 
 /// <summary>
-/// F-M516: what the site answered to a creation — raw and interpreted.
+/// TM-16: what the site answered to a creation — raw and interpreted.
 /// </summary>
 /// <param name="Sent">False in a dry run; then nothing went out.</param>
 /// <param name="Status">The HTTP status, null in a dry run.</param>
@@ -2948,7 +2948,7 @@ public sealed record TvSubtitlesAddShowResult(
     bool Sent, int? Status, string? Location, string? FinalUrl, string? Response, int BodyBytes, string Outcome);
 
 /// <summary>
-/// F-M516: the three outcomes of a creation that the site can prove — the client claims no more.
+/// TM-16: the three outcomes of a creation that the site can prove — the client claims no more.
 /// </summary>
 public static class TvstAddShowOutcome
 {
@@ -2966,7 +2966,7 @@ public static class TvstAddShowOutcome
 }
 
 /// <summary>
-/// F-M480: what an upload did — or what it would have sent, in a dry run.
+/// TM-10: what an upload did — or what it would have sent, in a dry run.
 /// </summary>
 /// <param name="Sent">False in a dry run; nothing left the process.</param>
 /// <param name="Status">The HTTP status, null in a dry run.</param>

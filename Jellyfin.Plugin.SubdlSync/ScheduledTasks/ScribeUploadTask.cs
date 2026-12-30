@@ -23,7 +23,7 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// Scheduled task for the SubDL upload run (F-M1, F-M2, F-M21).
+/// Scheduled task for the SubDL upload run (RT-01, UP-24, UP-24).
 /// Visible in Dashboard → Scheduled Tasks; interval comes from config.
 /// </summary>
 public class ScribeUploadTask : IScheduledTask
@@ -61,14 +61,14 @@ public class ScribeUploadTask : IScheduledTask
     public string Description => "Uploads embedded text subtitles from the selected libraries to SubDL.";
 
     /// <inheritdoc />
-    // F-M227: every task this plugin schedules reports ONE category, so the dashboard shows one
+    // UP-30: every task this plugin schedules reports ONE category, so the dashboard shows one
     // group instead of splitting the plugin's work.
     public string Category => "Sub Scribe";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        // F-M48 (user decision 08.09.2026): no default triggers — the ScribeSchedulerCoordinator
+        // UP-01 (user decision 08.09.2026): no default triggers — the ScribeSchedulerCoordinator
         // owns all scheduled fires (diced per-installation anchors + jitter).
         return []; // empty — scheduled fires come from ScribeSchedulerCoordinator only
     }
@@ -91,18 +91,18 @@ public class ScribeUploadTask : IScheduledTask
         var config = plugin.Configuration;
         if (!config.AnyUploadEnabled)
         {
-            // F-M366: no row for a direction that ran nothing — the lamps have no "disabled".
-            LogUtil.Normal(_logger, "[Sub Scribe] Upload inactive (UploadEnabled=false) — run skipped, no worker row (F-M366).");
+            // LG-16: no row for a direction that ran nothing — the lamps have no "disabled".
+            LogUtil.Normal(_logger, "[Sub Scribe] Upload inactive (UploadEnabled=false) — run skipped, no worker row (LG-16).");
             return;
         }
 
-        // F-M886 dropped (operator decision 30.11.2026, see ScribeDownloadTask): the anchor no longer
-        // steps back while a firing is pending. F-M897: the scope of the firing is fetched —
+        // RS-22 dropped (operator decision 30.11.2026, see ScribeDownloadTask): the anchor no longer
+        // steps back while a firing is pending. SR-24: the scope of the firing is fetched —
         // on upload it serves the status line, no engine list is cut (the submission chooses
         // its source per subtitle).
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: true);
 
-        // F-M111 (user decision 12.09.2026): the task hands over to the event
+        // RT-05 (user decision 12.09.2026): the task hands over to the event
         // dispatcher (seed → download → upload → reseed). Idempotent: a cycle
         // already running makes this a no-op.
         // The task then WAITS for the cycle to end (30 min cap, user
@@ -114,14 +114,14 @@ public class ScribeUploadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
-        // F-M1027: the start of this task, so that a later completion only closes the row
+        // CF-18: the start of this task, so that a later completion only closes the row
         // that this run created itself.
         DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-upload", scope);
         if (!started)
         {
-            // F-M366: a cycle is already running, but THIS task ran nothing — log only, no row.
-            LogUtil.Normal(_logger, "[Sub Scribe] cycle already active — this task ran nothing, no worker row (F-M366).");
+            // LG-16: a cycle is already running, but THIS task ran nothing — log only, no row.
+            LogUtil.Normal(_logger, "[Sub Scribe] cycle already active — this task ran nothing, no worker row (LG-16).");
             return; // cycle already active — nothing to wait for
         }
         try
@@ -129,7 +129,7 @@ public class ScribeUploadTask : IScheduledTask
             // The cycle's real end. A false return means the wait cap expired while the cycle was
             // still working — the seeder, not this task, is the honest status source then. This task
             // does no work of its own: it starts the cycle and waits.
-            // F-M919 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
+            // UP-33 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
             // total queue"): this task does no work of its own - it waits for the cycle. So that the
             // bar in Jellyfin's task list still moves, the waiting task reports the live state of the
             // direction every three seconds. Previously the bar stayed without a value because the dispatcher gave its
@@ -168,11 +168,11 @@ public class ScribeUploadTask : IScheduledTask
                 return;
             }
 
-            // F-M366: the direction's run never began, so nothing ran — a row here would carry the
+            // LG-16: the direction's run never began, so nothing ran — a row here would carry the
             // SEEDER's sentence on the Upload line. Log only.
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] cycle finished without an upload run (cycleFinished {Done}, seeder {SO}/{SD}, direction {DO}/{DD}) — no worker row (F-M366).",
+                "[Sub Scribe] cycle finished without an upload run (cycleFinished {Done}, seeder {SO}/{SD}, direction {DO}/{DD}) — no worker row (LG-16).",
                 cycleFinished,
                 seedOutcome ?? "-",
                 seedDetail ?? "-",
@@ -181,8 +181,8 @@ public class ScribeUploadTask : IScheduledTask
         }
         catch (OperationCanceledException)
         {
-            // F-M131 (15.09.2026): the stop button aborts the CURRENT run.
-            // F-M293 (user decision 03.10.2026): a restart is not a user stop — see the download
+            // UP-31 (15.09.2026): the stop button aborts the CURRENT run.
+            // LG-15 (user decision 03.10.2026): a restart is not a user stop — see the download
             // twin for the full reasoning. The stop marker decides; without one this is a restart.
             if (Pipeline.PipelineStopSignal.HasMarker(plugin.DataFolderPath, upload: true))
             {
@@ -195,13 +195,13 @@ public class ScribeUploadTask : IScheduledTask
             }
             else
             {
-                // F-M366: restart before any upload run — no row for work that did not happen.
-                LogUtil.Normal(_logger, "[Sub Scribe] jellyfin restart before any upload run — no worker row (F-M366).");
+                // LG-16: restart before any upload run — no row for work that did not happen.
+                LogUtil.Normal(_logger, "[Sub Scribe] jellyfin restart before any upload run — no worker row (LG-16).");
             }
         }
         finally
         {
-            // F-M1027 (operator 14.12.2026: "Now upload and download are broken"): the same assurance
+            // CF-18 (operator 14.12.2026: "Now upload and download are broken"): the same assurance
             // for the upload row. If this task ends while its row still says "run", it is
             // closed with the result of the run — otherwise the next restart paints it red,
             // although the run did finish.
@@ -219,10 +219,10 @@ public class ScribeUploadTask : IScheduledTask
                     RecordWorker(
                         plugin,
                         endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
-                        endeDetail ?? "run ended without an end of its own (F-M1027)");
+                        endeDetail ?? "run ended without an end of its own (CF-18)");
                     LogUtil.Detail(
                         _logger,
-                        "[Sub Scribe] the upload row was still open when this task ended — closed with the run's own result (F-M1027).");
+                        "[Sub Scribe] the upload row was still open when this task ended — closed with the run's own result (CF-18).");
                 }
             }
             catch (Exception ex)

@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M968: reads a response only up to a fixed limit. Before, ten places read the whole
+/// QA-06: reads a response only up to a fixed limit. Before, ten places read the whole
 /// body with <c>ReadAsByteArrayAsync</c> into memory, without a cap: a faulty or
 /// malicious source could kill the process with a single 2 GB body (the container has
 /// 2 GB). Reading happens in chunks; as soon as the sum exceeds the limit, reading ends.
@@ -33,7 +33,7 @@ public static class BodyLimit
     private const int Chunk = 64 * 1024;
 
     /// <summary>
-    /// F-M970: at most two large bodies at the same time. The per-call cap prevents the single
+    /// QA-06: at most two large bodies at the same time. The per-call cap prevents the single
     /// bomb, not the aggregate load: ten parallel 200 MB archives would be 2 GB again. With a
     /// 2 GB container the sum is the size that counts.
     /// </summary>
@@ -87,7 +87,7 @@ public static class BodyLimit
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
 
-        // F-M970: size the buffer up front to the announced size (at most 8 MB), so that
+        // QA-06: size the buffer up front to the announced size (at most 8 MB), so that
         // MemoryStream does not double repeatedly and copy fully one more time at the end.
         int capacity = announced is long known && known > 0
             ? (int)Math.Min(known, LargeThreshold)
