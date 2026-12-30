@@ -9338,6 +9338,84 @@ internal static class Program
             selfEchoDir.Dispose();
         }
 
+        // T784 / F-M1215: ein Text, der bei dieser Quelle schon hochgeladen ist, schliesst die Spur
+        // fuer diese Quelle — egal unter welcher Sprache oder Position der Marker steht.
+        var contentTerminalDir = new TempDir("content-terminal");
+        try
+        {
+            using (var ctDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(contentTerminalDir.Path, null))
+            {
+                var ctReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(ctDb, null, null);
+                const string hashCt = "deadbeefcafebabe";
+                const string contentCt = "same-text-content-hash-42";
+                ctReg.EnsureFile(hashCt, null, "/media/content-terminal.mkv", f =>
+                {
+                    f.ImdbId = "tt27165197";
+                });
+
+                // Spur 0: der Text wurde als EST unter Position 0 fuer moviesubtitles hochgeladen.
+                ctReg.MarkEmbed(hashCt, 0, "EST", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: contentCt,
+                    moviesubtitlesUploadId: "own:moviesubtitles:20261229T140000Z:abcd1234");
+
+                // Spur 1: dieselbe Datei traegt den Text unter HYE (Etikettwechsel); fuer moviesubtitles
+                // muss die Spur trotzdem terminal sein, fuer Subdl aber nicht.
+                ctReg.MarkEmbed(hashCt, 1, "HYE", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: contentCt);
+
+                bool msubTerminal = ctReg.IsEmbedTerminalFor(hashCt, 1, SubtitleProvider.MovieSubtitles);
+                bool subdlStillOpen = !ctReg.IsEmbedTerminalFor(hashCt, 1, SubtitleProvider.Subdl);
+                Check("F-M1215: bei dieser Quelle hochgeladener Content schliesst die Spur unabhaengig von Etikett/Position",
+                    msubTerminal && subdlStillOpen,
+                    $"msubTerminal={msubTerminal}, subdlStillOpen={subdlStillOpen}");
+            }
+        }
+        finally
+        {
+            contentTerminalDir.Dispose();
+        }
+
+        // T785 / F-M1215: wenn der Titel-Ladder aufgibt, landet die Sperre im TitleFailureStore
+        // und schliesst damit jede Position der Quelle — analog T777, aber mit dem Ladder-Grund.
+        var ladderClosedDir = new TempDir("ladder-closed");
+        try
+        {
+            using (var lcDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(ladderClosedDir.Path, null))
+            {
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(lcDb.Context);
+                var lcReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(lcDb, null, null);
+                const string hashLc = "cafebabedeadbeef";
+                const string imdbLc = "tt27165198";
+                lcReg.EnsureFile(hashLc, null, "/media/ladder-closed.mkv", f =>
+                {
+                    f.ImdbId = imdbLc;
+                    f.TmdbId = "438632";
+                });
+                lcReg.MarkEmbed(hashLc, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed);
+
+                // Der Aufgabe-Pfad in UploadPipeline schreibt den Grund des letzten Ladder-Zustands.
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(
+                    Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.Name(SubtitleProvider.MovieSubtitles),
+                    imdbLc,
+                    "NotCreated");
+
+                bool closedInStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed(
+                    "moviesubtitles", imdbLc, out _);
+                var offenMsubLc = lcReg.OpenPositionsFor(hashLc, SubtitleProvider.MovieSubtitles, new[] { 0 });
+                var offenTvstLc = lcReg.OpenPositionsFor(hashLc, SubtitleProvider.TvSubtitles, new[] { 0 });
+                Check("F-M1215: Ladder-Aufgabe schreibt Titel-Sperre in den Store und schliesst jede Position der Quelle",
+                    closedInStore && offenMsubLc.Count == 0 && offenTvstLc.Count == 1,
+                    $"closedInStore={closedInStore}, msub={offenMsubLc.Count}, tvst={offenTvstLc.Count}");
+            }
+        }
+        finally
+        {
+            ladderClosedDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

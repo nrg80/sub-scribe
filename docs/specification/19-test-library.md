@@ -3,7 +3,7 @@
 Every functional requirement (F-M*) carries at least one automated test case: a unit test where possible, an integration test where the behaviour needs one.
 
 **The catalogue itself stands in `docs/TESTS.md`** — every test entry, verbatim, grouped by the chapter
-of this specification it proves. There are **404 tests** in sixteen chapters, the numbering runs from
+of this specification it proves. There are **406 tests** in sixteen chapters, the numbering runs from
 `T1` upward without a gap, and a number is never reused: a test keeps its number when it moves. What a
 test claims as its check count is bound to the suite that carries it in `scripts/tests/counts.json`, and
 that binding is what the metric runner verifies.

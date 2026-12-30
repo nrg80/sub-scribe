@@ -1471,6 +1471,16 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
+        // F-M1215 addendum (operator decision 29.12.2026, measured on "The.Sheep.Detectives…": a HY-tagged
+        // track whose text was already uploaded as EST stayed open because the position check asked HYE
+        // and saw empty). If THIS source already holds this content under any language or position, the
+        // track is terminal for this source; the per-source rule from F-M500/F-M668 stays intact, so the
+        // other source keeps its own attempt.
+        if (!string.IsNullOrEmpty(track.ContentHash) && IsContentUploadedFor(track.ContentHash, provider))
+        {
+            return true;
+        }
+
         // F-M1215 (operator decision 29.12.2026: "A closed title lock must close every position for this source"):
         // the title lock (F-M608/F-M771) and the spent no-id ladder (F-M1192) close the whole film or show
         // for this source, no matter which track is asked. This catches the chain where a sidecar refusal

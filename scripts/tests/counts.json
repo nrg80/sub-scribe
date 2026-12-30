@@ -3273,6 +3273,18 @@
    "checks": 6,
    "requirement": "F-M1225",
    "title": "SelfEcho wird zur geschlossenen Spur: Quittung der haltenden Quelle kopieren; ClearVerdictsWithoutEvidence laesst sie stehen, DuplicateContent ohne Herkunft faellt"
+  },
+  "T784": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1215",
+   "title": "Bei dieser Quelle hochgeladener Content schliesst die Spur unabhaengig von Etikett und Position"
+  },
+  "T785": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1215",
+   "title": "Ladder-Aufgabe schreibt Titel-Sperre in den Store und schliesst jede Position der Quelle"
   }
  }
 }

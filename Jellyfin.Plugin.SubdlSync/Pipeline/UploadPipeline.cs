@@ -8308,6 +8308,8 @@ public sealed class UploadPipeline : IPackFiller
                 "[moviesubtitles] {Name} [{Lang}] — title {Title} could not be created and found after the ladder ({State}), nothing sent (F-M608)",
                 neutralName, lang, msubTitelId, answer.Title.State);
             _titelGeschlossen.Add("moviesubtitles|" + msubTitelId);
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(
+                "moviesubtitles", msubTitelId, answer.Title.State.ToString());
             return UploadResult.Skipped("film-source-title-closed");
         }
 
@@ -8933,6 +8935,8 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             _titelGeschlossen.Add("tvsubtitles|" + tvstTitelId);
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(
+                "tvsubtitles", tvstTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[tvsubtitles] {Name} [{Lang}] — title {Title} could not be created and found after the ladder ({State}), nothing sent (F-M608)",
                 neutralName, lang, tvstTitelId, answer.Title.State);
