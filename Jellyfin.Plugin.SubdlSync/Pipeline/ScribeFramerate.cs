@@ -14,14 +14,14 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M350 (operator order 18.10.2026): the <c>framerate</c> code an upload reports.
+/// TM-09 (operator order 18.10.2026): the <c>framerate</c> code an upload reports.
 /// <para>
 /// Until now the metadata step sent the literal <c>"0"</c>, which SubDL documents as "default /
 /// unknown". That was not a decision, it was a leftover: the value was never wired, although the
-/// frame rate is already read in this codebase for the download-side FPS gate (F-M43 stage 1) and the
+/// frame rate is already read in this codebase for the download-side FPS gate (DL-03 stage 1) and the
 /// item's video stream carries it. SubDL shows the field as the release's frame rate and its own
 /// filters read it, so sending "unknown" for a file whose rate is known makes the upload less findable
-/// than it could be — the same shape as the hardcoded <c>quality</c> that F-M344 replaced.
+/// than it could be — the same shape as the hardcoded <c>quality</c> that TM-09 replaced.
 /// </para>
 /// <para>
 /// THE VALUE LIST IS SUBDL'S, NOT AN INVENTED ONE. Measured on the live search API across 120
@@ -101,7 +101,7 @@ public static class ScribeFramerate
     /// <para>
     /// The average goes first because it is the PLAYBACK rate — frames divided by duration, which is
     /// what SubDL's <c>fps</c> means — while the real rate is only the timing grid (a file with every
-    /// second frame dropped reports avg 12.6 against real 25). The download gate (F-M43 stage 1) reads
+    /// second frame dropped reports avg 12.6 against real 25). The download gate (DL-03 stage 1) reads
     /// the same order, so a file gets the same rate in the gate and in the upload. On the 11 conflicts
     /// the choice is therefore consistency, not truth: both readings are defensible and the difference
     /// only shows on music videos.

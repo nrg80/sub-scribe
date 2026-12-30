@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M601 (operator instruction 18.11.2026: "The imdb/tmdb episode-count queries could also be
+/// UP-23 (operator instruction 18.11.2026: "The imdb/tmdb episode-count queries could also be
 /// saved in the store for the pack after the first time. So first the store, and if it has nothing pull from tmdb and then
 /// store it."): the episode count of a season lives in the store instead of only in memory.
 /// <para>
@@ -152,7 +152,7 @@ public static class AiredSeasonStore
     }
 
     /// <summary>
-    /// F-M601: covers a stored answer every episode that is on disk? A season that grew (new episodes
+    /// UP-23: covers a stored answer every episode that is on disk? A season that grew (new episodes
     /// arrived) is asked again instead of being judged by a stale list.
     /// </summary>
     /// <param name="stored">The episode numbers the store knows as aired.</param>
@@ -170,8 +170,8 @@ public static class AiredSeasonStore
     }
 
     /// <summary>
-    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
-    /// self-help that the TMDb store has had since F-M545. Attaching via
+    /// ST-17: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help that the TMDb store has had since QA-09. Attaching via
     /// <c>Plugin.AttachStores</c> remains the regular way; this here is the net below it.
     /// </summary>
     /// <returns>The data context, or null when there is none.</returns>
@@ -216,7 +216,7 @@ public static class AiredSeasonStore
 }
 
 /// <summary>
-/// F-M601: the aired episode numbers of one season, as the pack planning needs them.
+/// UP-23: the aired episode numbers of one season, as the pack planning needs them.
 /// </summary>
 public class AiredSeasonEntity
 {

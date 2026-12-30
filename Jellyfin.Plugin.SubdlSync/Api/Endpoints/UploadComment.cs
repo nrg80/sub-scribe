@@ -6,7 +6,7 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M574 (operator requirement 17.11.2026, sharpened twice: "Imdb/tmdb please in the official
+/// UP-35 (operator requirement 17.11.2026, sharpened twice: "Imdb/tmdb please in the official
 /// upper/lower case"):
 /// <code>
 /// IMDb: tt15875168 / TMDb: 201124 — S01E05: Mo / Tombstone — 2022

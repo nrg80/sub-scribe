@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T159 / F-M367: a forced track whose FLAG is unset but whose TITLE says "Forced"
+// T159 / ST-07: a forced track whose FLAG is unset but whose TITLE says "Forced"
 // must not make its language present.
 //
 // FOUR THINGS ARE ASSERTED, all executed against the shipped code:
@@ -92,7 +92,7 @@ internal static class Program
         Check(!SidecarNaming.IsForcedStream(Sub("eng", null, forced: false)), "no title, flag false → not forced");
         Check(SidecarNaming.IsForcedStream(Sub("eng", null, forced: true)), "flag true, no title → forced");
         Check(!SidecarNaming.IsForcedStream(null!), "null stream → not forced");
-        Check(!SidecarNaming.IsDialogueStream(Sub("eng", null, text: false)), "bitmap track is no dialogue either (F-M257)");
+        Check(!SidecarNaming.IsDialogueStream(Sub("eng", null, text: false)), "bitmap track is no dialogue either (ST-08)");
 
         // ── 3. The chain follows ────────────────────────────────────────────────
         Console.WriteLine("3. Language presence and coverage");
@@ -103,7 +103,7 @@ internal static class Program
 
         var coverage = SubtitleCoverage.Read(null, "/kein/solcher/pfad/The.Deputy.mkv", present);
         var open = coverage.Open(SubtitleRef.Required(new[] { "EN", "DE" }, false));
-        // F-M790: gefragt wird zweistellig ("EN"), geantwortet wird im Kanon ("ENG").
+        // UP-08: gefragt wird zweistellig ("EN"), geantwortet wird im Kanon ("ENG").
         Check(open.Any(r => r.Language == "ENG"), "ENG is OPEN — the download pipeline will search for it");
         Check(!open.Any(r => r.Language == "DE"), "DE is closed — nothing to fetch");
 
@@ -119,7 +119,7 @@ internal static class Program
         }
 
         var forcedObservation = SubtitleCoverage.FromPairs(new[] { new SubtitleRef("EN", false, true) });
-        Check(!forcedObservation.Covers(new SubtitleRef("EN", false)), "a forced datum never covers the regular (F-M284)");
+        Check(!forcedObservation.Covers(new SubtitleRef("EN", false)), "a forced datum never covers the regular (ST-06)");
 
         // ── 4. Wiring on the source ──────────────────────────────────────────────
         Console.WriteLine("4. Source contract");

@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Converts existing subtitle files to the F-M307 fit.
+// Converts existing subtitle files to the DL-18 fit.
 //
 // THE ORDER, AND WHY IT IS THAT ORDER
 //
@@ -83,7 +83,7 @@ internal static class ConvertRun
             // before the rename are the ONLY copy of the download state for those files,
             // and ignoring them would make the old algorithm's shift look like the
             // download state and get inherited instead of removed. New archives are
-            // written under the current name (F-M306).
+            // written under the current name (DL-20).
             string archive = Jellyfin.Plugin.SubScribe.Qa.SubtitleSync.UnsyncZipPathFor(j.Srt);
             string legacyArchive = j.Srt + ".unsynchronized.zip";
             if (!File.Exists(archive) && File.Exists(legacyArchive)) archive = legacyArchive;

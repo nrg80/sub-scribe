@@ -20,8 +20,8 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
 /// Resolves an IMDb ID from a TMDB id via the TMDB REST API (user decision 08.09.2026).
-/// REQUIRED component (F-M203, 01.10.2026): with no key configured a run does not start
-/// at all — both pipelines refuse it up front and name the missing field (F-M19). The
+/// REQUIRED component (TM-01, 01.10.2026): with no key configured a run does not start
+/// at all — both pipelines refuse it up front and name the missing field (TM-03). The
 /// reason it is not optional: id resolution is TMDb-authoritative in both directions, so
 /// without it an episode id could reach SubDL where a show id belongs.
 /// Results are cached per (tmdbId, isSeries, year, season, episode) for the process
@@ -33,11 +33,11 @@ public sealed class TmdbImdbResolver
     private readonly string? _apiKey;
     private static readonly System.Collections.Generic.Dictionary<(string, bool), string?> _cache = new();
 
-    /// <summary>F-M967: cap for the title search — beyond it the store is emptied, not discarded.</summary>
+    /// <summary>QA-05: cap for the title search — beyond it the store is emptied, not discarded.</summary>
     private const int CacheCeiling = 20000;
 
     /// <summary>
-    /// F-M510: a TRAILING bracketed year on the title — <c>(2023)</c>, <c>(2019–2023)</c>,
+    /// TM-16: a TRAILING bracketed year on the title — <c>(2023)</c>, <c>(2019–2023)</c>,
     /// <c>[2023]</c>. It is the spelling in which a file or folder name carries its year
     /// (<c>Sample Film (2023).mkv</c>), and it does NOT belong to the title: TMDb searches it as
     /// "Sample Film" and for "Sample Film (2023)" returns no hit with the year 2023 — measured
@@ -55,7 +55,7 @@ public sealed class TmdbImdbResolver
         RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M510: the title TMDb should COMPARE — without a trailing bracketed year.
+    /// TM-16: the title TMDb should COMPARE — without a trailing bracketed year.
     /// <para>
     /// This form exists ONLY for the comparison (search query, year match, cache key). The
     /// display name, the file name, the sidecar name and every pack formation still read the raw name
@@ -79,14 +79,14 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M24a (user decision 09.09.2026): per-call trace for TMDB requests — the
+    /// LG-01 (user decision 09.09.2026): per-call trace for TMDB requests — the
     /// pipelines forward these at VERBOSE level (SubDL API calls are Debug, TMDB
     /// is Verbose per user decision). api_key redacted before logging.
     /// </summary>
     public event Action<string>? Trace;
 
     /// <summary>
-    /// F-M54 (user decision 09.09.2026): set when TMDB answers 401 — the API key
+    /// RS-04 (user decision 09.09.2026): set when TMDB answers 401 — the API key
     /// is wrong. Reported ONCE via <see cref="AuthError"/> (Normal level); further
     /// calls are suppressed until restart (no pointless retry hammering).
     /// </summary>
@@ -139,7 +139,7 @@ public sealed class TmdbImdbResolver
     }
 
 
-    /// <summary>Traces one TMDB round-trip with the api_key redacted (F-M24b).</summary>
+    /// <summary>Traces one TMDB round-trip with the api_key redacted (TM-02).</summary>
     private void TraceCall(string method, string url, int status)
     {
         var clean = url;
@@ -158,7 +158,7 @@ public sealed class TmdbImdbResolver
 
 
     /// <summary>
-    /// F-M190 (24.09.2026): resolves a title WITHOUT assuming the media type —
+    /// TM-05 (24.09.2026): resolves a title WITHOUT assuming the media type —
     /// TMDB's own answer decides whether it is a film or a series, and the
     /// season/episode numbers come from the file name. This is the watchdog's
     /// proven approach and the only one that works when an episode sits in a
@@ -174,7 +174,7 @@ public sealed class TmdbImdbResolver
         => ResolveByMultiSearchInternalAsync(title, year, preferSeries, strictYear: false, ct);
 
     /// <summary>
-    /// F-M231 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): the STRICT
+    /// TM-05 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): the STRICT
     /// twin of <see cref="ResolveByMultiSearchAsync"/> — it answers only when a hit's OWN
     /// year equals the year asked for. No year match means NOT FOUND, never a fallback to
     /// the most popular hit.
@@ -198,7 +198,7 @@ public sealed class TmdbImdbResolver
             return (null, null, false, preferSeries);
         }
 
-        // F-M510 (measurement 15.11.2026, first movie run on jf-test): the comparison gets the title
+        // TM-16 (measurement 15.11.2026, first movie run on jf-test): the comparison gets the title
         // WITHOUT a trailing bracketed year. "Sample Film (2023)" + 2023 found nothing, because both
         // the search query and the year match carry the name with the year attached — TMDb
         // carries the movie as "Sample Film". It is stripped ONLY for this question: the item's display
@@ -240,7 +240,7 @@ public sealed class TmdbImdbResolver
 
         try
         {
-            // F-M219 (27.09.2026): NO year parameter here. Measured against TMDB on
+            // TM-05 (27.09.2026): NO year parameter here. Measured against TMDB on
             // 27.09.2026, search/multi IGNORES it completely — `year`, `first_air_date_year`
             // and `primary_release_year` all return the byte-identical list ("The Office"
             // with year=1996 still leads with the 2005 US show). The typed endpoints do
@@ -262,11 +262,11 @@ public sealed class TmdbImdbResolver
                 using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
                 if (doc.RootElement.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
                 {
-                    // F-M219: pick the hit whose OWN date agrees with the year we were given
+                    // TM-05: pick the hit whose OWN date agrees with the year we were given
                     // when one does, and fall back to the first film/series hit otherwise.
                     // Taking hits[0] blindly picks by popularity, not identity — "The Office"
                     // resolves to the 2005 US show even when the item is the 2001 UK one.
-                    // A year is a Jellyfin value and may be the IMPORT year (F-M217), so a
+                    // A year is a Jellyfin value and may be the IMPORT year (TM-07), so a
                     // hit list with no year match is still used — that keeps the old
                     // behaviour for genuinely wrong years.
                     (string? Imdb, string? Tmdb, bool Found, bool IsSeries) first = (null, null, false, preferSeries);
@@ -322,7 +322,7 @@ public sealed class TmdbImdbResolver
 
                     var chosen = yearMatch.Found ? yearMatch : first;
 
-                    // F-M231: the strict twin refuses the fallback. Without a hit whose OWN
+                    // TM-05: the strict twin refuses the fallback. Without a hit whose OWN
                     // year matches, the honest answer is "TMDb does not confirm this title at
                     // this year" — NOT the most popular hit of the same name. Returning the
                     // fallback here is what let a wrongly pinned item pass the id test.
@@ -371,7 +371,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M231 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): tests
+    /// TM-05 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): tests
     /// Jellyfin's ids against TMDb by TITLE and YEAR, and corrects them only when TMDb
     /// answers with a hit whose own year matches exactly.
     /// <para>
@@ -402,7 +402,7 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // The file name's year is the caller's job to prefer (F-M190: the name states what
+        // The file name's year is the caller's job to prefer (TM-05: the name states what
         // a file IS); this step only needs the year it is handed.
         var strict = await ResolveByTitleYearAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
         if (!strict.Found || string.IsNullOrWhiteSpace(strict.Tmdb))
@@ -414,7 +414,7 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // F-M738: the PAIR decides, not the individual id. Before, "Corrected"
+        // TM-07: the PAIR decides, not the individual id. Before, "Corrected"
         // merely meant "TMDb id differs", and the return mixed the OLD IMDb with the NEW TMDb id
         // when the hit had no IMDb — a pair made of two series.
         var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, strict.Imdb, strict.Tmdb, strict.IsSeries, isSeries);
@@ -433,7 +433,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M738: what becomes of Jellyfin's ids and TMDb's counter-answer — as pure arithmetic, so
+    /// TM-07: what becomes of Jellyfin's ids and TMDb's counter-answer — as pure arithmetic, so
     /// the rule is testable. Three sentences: (1) TMDb wins. (2) **A pair stays a pair:** if the
     /// hit has no IMDb id, Jellyfin's IMDb is not carried over but **discarded** —
     /// otherwise the series of one title would stand next to the id of another. (3) `Corrected` means
@@ -506,7 +506,7 @@ public sealed class TmdbImdbResolver
                 }
             }
 
-            // F-M190b (24.09.2026): the DETAIL endpoint reports imdb_id as null
+            // TM-05 (24.09.2026): the DETAIL endpoint reports imdb_id as null
             // for series (verified: tv/291084 and tv/95480 both null) while
             // /external_ids returns the real tt… for the same id — so a series
             // never got an IMDb id and every upload was skipped as "no-imdb".
@@ -630,7 +630,7 @@ public sealed class TmdbImdbResolver
             return (null, null);
         }
 
-        // F-M510: the same stripping for the typed search — it too asks TMDb for a TITLE,
+        // TM-16: the same stripping for the typed search — it too asks TMDb for a TITLE,
         // and "Sample Film (2023)" is not one. The display name stays untouched by this.
         var lookupTitle = ComparisonTitle(title);
 
@@ -655,7 +655,7 @@ public sealed class TmdbImdbResolver
                 pathAndQuery += $"&{yearParam}={y}";
             }
 
-            // F-M217 (27.09.2026): the year is a JELLYFIN value and it is often the
+            // TM-07 (27.09.2026): the year is a JELLYFIN value and it is often the
             // IMPORT year, not the production year — measured 27.09.2026 on the test
             // library: Reacher carried ProductionYear 2025 (the show started 2022),
             // Three such titles (started 2015, 2022, 2026). A
@@ -679,7 +679,7 @@ public sealed class TmdbImdbResolver
                 var hits = ReadTitleSearchHits(doc);
                 if (hits.Count == 0 && year is not null)
                 {
-                    // F-M217: the year came from Jellyfin and may be the import year
+                    // TM-07: the year came from Jellyfin and may be the import year
                     // (see the note above) — the same query WITHOUT it is the retry
                     // that recovers such a title. One extra call, only on a miss.
                     string retryUrl = TmdbUrl($"search/{kind}?query={Uri.EscapeDataString(lookupTitle)}");
@@ -693,7 +693,7 @@ public sealed class TmdbImdbResolver
                         if (hits.Count > 0)
                         {
                             // The year was wrong; the title alone was enough. The RETRY stays
-                            // (F-M217); the counter that used to report it here was withdrawn
+                            // (TM-07); the counter that used to report it here was withdrawn
                             // (operator order 08.10.2026), so nothing is raised — the log line
                             // below the search is what names the recovery now.
                         }
@@ -722,7 +722,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// Reads the numeric tmdb ids out of a title-search response (F-M217).
+    /// Reads the numeric tmdb ids out of a title-search response (TM-07).
     /// </summary>
     /// <param name="doc">The parsed search payload.</param>
     /// <returns>Ids in response order; empty when the payload carries none.</returns>
@@ -746,7 +746,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M347 (11.10.2026, operator decision): resolves a SERIES from its title plus the season and
+    /// TM-24 (11.10.2026, operator decision): resolves a SERIES from its title plus the season and
     /// episode its file name states — by asking the episode itself instead of trusting a title hit.
     /// </summary>
     /// <remarks>
@@ -841,7 +841,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M191 (24.09.2026): what is this IMDb id — an episode or the show itself?
+    /// UP-15 (24.09.2026): what is this IMDb id — an episode or the show itself?
     /// TMDB's /find answers tv_episode_results for an episode (its "show_id" IS the
     /// series TMDB id) and tv_results for the show. Verified live: tt38949652 →
     /// episode S1E10 of show 291084 (Best Medicine), tt21289596 → S3E3 of 95480
@@ -905,7 +905,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M202 (25.09.2026, user decision): Jellyfin carries an EPISODE TMDB id and the
+    /// UP-15 (25.09.2026, user decision): Jellyfin carries an EPISODE TMDB id and the
     /// file name carries season/episode — together they prove which SHOW the file belongs
     /// to. /find cannot walk an episode id up (verified: find?external_source=tmdb_id
     /// returns EMPTY), but the episode id can be CONFIRMED from the other side: search the
@@ -913,7 +913,7 @@ public sealed class TmdbImdbResolver
     /// episode id there equals Jellyfin's id. Measured on the test library: 9/9 exact
     /// matches (Best Medicine S1E1 → 6676484, … S2E1 → 7530224, Last Seen S1E1 → 7321029).
     ///
-    /// This closes the gap F-M191 left open: with no IMDb id and only an episode TMDB id,
+    /// This closes the gap UP-15 left open: with no IMDb id and only an episode TMDB id,
     /// the 10 affected files had no path to a show id at all.
     ///
     /// SAFETY — this is NEVER a guess. Title search can return several shows ("Last Seen"
@@ -1086,7 +1086,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M191 (24.09.2026, user decision): a SERIES item must carry SHOW-level ids —
+    /// UP-15 (24.09.2026, user decision): a SERIES item must carry SHOW-level ids —
     /// TMDB and SubDL expect the tvshow id together with season and episode, never an
     /// episode id. Jellyfin's provider ids for a mis-typed episode (an "S01E05" file
     /// in a library typed "movies") are EPISODE ids in BOTH fields — measured live:
@@ -1099,9 +1099,9 @@ public sealed class TmdbImdbResolver
     /// <param name="jfImdb">Jellyfin's IMDb id (may be null/empty).</param>
     /// <param name="jfTmdb">Jellyfin's TMDB id (may be null/empty).</param>
     /// <param name="title">Series name for the report line.</param>
-    /// <param name="year">First-air year or null (F-M202 title-search hint).</param>
-    /// <param name="season">Season from the FILE NAME (-1 when unknown, F-M202).</param>
-    /// <param name="episode">Episode from the FILE NAME (-1 when unknown, F-M202).</param>
+    /// <param name="year">First-air year or null (UP-15 title-search hint).</param>
+    /// <param name="season">Season from the FILE NAME (-1 when unknown, UP-15).</param>
+    /// <param name="episode">Episode from the FILE NAME (-1 when unknown, UP-15).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>(imdb, tmdb) at SHOW level — individually null when unresolvable.</returns>
     public async Task<(string? Imdb, string? Tmdb)> NormalizeSeriesLevelIdsAsync(
@@ -1147,7 +1147,7 @@ public sealed class TmdbImdbResolver
             }
             else
             {
-                // F-M191b (24.09.2026): TMDB does not know this IMDb id AT ALL
+                // TM-05 (24.09.2026): TMDB does not know this IMDb id AT ALL
                 // (/find returns every result array empty) and the TMDB id — if
                 // present — is not a show id either. For a SERIES item the IMDb id
                 // cannot be trusted then: it is typically an episode id TMDB does
@@ -1169,8 +1169,8 @@ public sealed class TmdbImdbResolver
         }
         else if (tmdb != null && !await IsShowIdAsync(tmdb, ct).ConfigureAwait(false))
         {
-            // Episode-level TMDB id WITHOUT an IMDb id. F-M191 dropped it here, which
-            // left the item with no ids at all. F-M202 (25.09.2026): the episode id
+            // Episode-level TMDB id WITHOUT an IMDb id. UP-15 dropped it here, which
+            // left the item with no ids at all. UP-15 (25.09.2026): the episode id
             // plus the file name's S/E can PROVE the show — try that first, and only
             // drop the id when the proof fails.
             var (byEpImdb, byEpTmdb) = await ResolveShowByEpisodeIdAsync(tmdb, title, year, season, episode, ct).ConfigureAwait(false);
@@ -1201,7 +1201,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M151 (20.09.2026): upload ID quality gate. Validates and/or corrects the IMDb/TMDB
+    /// TM-06 (20.09.2026): upload ID quality gate. Validates and/or corrects the IMDb/TMDB
     /// IDs that Jellyfin reports for a media item. Missing IDs are filled via TMDB,
     /// conflicting IDs are corrected towards the TMDB source of truth, and items that
     /// cannot be resolved at all return nulls so the caller can skip them.
@@ -1216,7 +1216,7 @@ public sealed class TmdbImdbResolver
     /// <param name="isSeries">True for tv series (episode), false for movie.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>(imdbId, tmdbId) — corrected/filled or (null,null) when unresolvable.</returns>
-    /// F-M28a: cross-checks and corrects Jellyfin's ids via TMDb whenever a key is configured.
+    /// TM-06: cross-checks and corrects Jellyfin's ids via TMDb whenever a key is configured.
     public async Task<(string? Imdb, string? Tmdb)> ResolveAndValidateIdsAsync(string? jfImdb, string? jfTmdb, string title, int? year, bool isSeries, CancellationToken ct)
     {
         if (!IsConfigured || AuthBroken)
@@ -1238,7 +1238,7 @@ public sealed class TmdbImdbResolver
             var imdbFromTmdb = await ResolveImdbAsync(jfTmdb, isSeries, ct).ConfigureAwait(false);
             if (imdbFromTmdb != null && !imdbFromTmdb.Equals(jfImdb, StringComparison.OrdinalIgnoreCase))
             {
-                // F-M190 (24.09.2026, user decision): report the disagreement at
+                // TM-05 (24.09.2026, user decision): report the disagreement at
                 // NORMAL level (not only in the debug trace) and let TMDB win.
                 IdMismatch?.Invoke($"ID conflict for \"{title}\": Jellyfin says {jfImdb}, TMDB says {imdbFromTmdb} (tmdb={jfTmdb}) — using the TMDB id.");
                 Trace?.Invoke($"[TMDB] ID mismatch: JF imdb={jfImdb}, TMDB says {imdbFromTmdb} for tmdb={jfTmdb} — correcting to TMDB");
@@ -1268,7 +1268,7 @@ public sealed class TmdbImdbResolver
         }
         else
         {
-            // Case 4 (F-M190, user decision 24.09.2026): NEITHER id present. The
+            // Case 4 (TM-05, user decision 24.09.2026): NEITHER id present. The
             // standard path is now a TYPE-FREE TMDB query: TMDB decides whether
             // the title is a film or a series (Jellyfin's library typing is not
             // trusted for this — an episode in a "movies" library is imported as
@@ -1287,7 +1287,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M501 (operator instruction 15.11.2026: "Tmdb title leads."): the TMDb series record on which
+    /// TM-15 (operator instruction 15.11.2026: "Tmdb title leads."): the TMDb series record on which
     /// the tvst resolution rests — title, first-air year and season count, all from ONE answer
     /// of <c>/tv/{id}</c>.
     /// <para>
@@ -1408,7 +1408,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M507 (user request 15.11.2026: "What is what, resolution via tmdb"): the TMDb MOVIE record on
+    /// TM-14 (user request 15.11.2026: "What is what, resolution via tmdb"): the TMDb MOVIE record on
     /// which the search at moviesubtitles.org rests — title and release year, from ONE answer of
     /// <c>/movie/{id}</c>.
     /// <para>
@@ -1521,7 +1521,7 @@ public sealed class TmdbImdbResolver
 
 
     /// <summary>
-    /// F-M542: reads an answer — memory first, then the store. The store makes the answer survive a
+    /// QA-09: reads an answer — memory first, then the store. The store makes the answer survive a
     /// plugin restart; measured 16.11.2026 were 283 of 555 daily TMDb requests repeats caused by the 31
     /// restarts of that day.
     /// </summary>
@@ -1554,7 +1554,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M542: writes an answer to both tiers. The store write is best effort — a run must never fail
+    /// QA-09: writes an answer to both tiers. The store write is best effort — a run must never fail
     /// because the cache could not be written.
     /// </summary>
     /// <param name="key">Question key.</param>
@@ -1565,7 +1565,7 @@ public sealed class TmdbImdbResolver
         {
             if (_cache.Count >= CacheCeiling)
             {
-                // F-M967: the persistent store stays complete; only the process copy starts over.
+                // QA-05: the persistent store stays complete; only the process copy starts over.
                 _cache.Clear();
             }
 
@@ -1577,7 +1577,7 @@ public sealed class TmdbImdbResolver
 }
 
 /// <summary>
-/// F-M501: the TMDb series record the tvst resolution works with — name, original title,
+/// TM-15: the TMDb series record the tvst resolution works with — name, original title,
 /// first-air year and season count.
 /// <para>
 /// Deliberately a small record of its own instead of a reference to the JSON: the resolution needs
@@ -1591,7 +1591,7 @@ public sealed class TmdbImdbResolver
 public sealed record TmdbSeriesInfo(string Name, string? OriginalName, int? FirstAirYear, int? Seasons);
 
 /// <summary>
-/// F-M507: the TMDb movie record the search at moviesubtitles.org works with — title,
+/// TM-14: the TMDb movie record the search at moviesubtitles.org works with — title,
 /// original title and release year.
 /// <para>
 /// Deliberately a small record of its own instead of a reference to the JSON: the search needs exactly

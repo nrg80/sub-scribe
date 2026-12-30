@@ -15,10 +15,10 @@ using System.IO;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M344 (operator order 10.10.2026): the SOURCE QUALITY an upload reports.
+/// TM-09 (operator order 10.10.2026): the SOURCE QUALITY an upload reports.
 /// <para>
 /// Until 10.10.2026 the metadata step sent the literal <c>"web"</c>, with no reason recorded and no
-/// requirement asking for it — a leftover of the first upload implementation (F-M8). It was wrong
+/// requirement asking for it — a leftover of the first upload implementation (UP-14). It was wrong
 /// for every file that is not a streaming source: the Dinosaurs episodes in the operator's library
 /// are <c>480p DVD x265 Panda</c> rips and went to SubDL as WEB, and so does every BluRay or HDTV
 /// file. The field is what SubDL shows as the release's quality tag and what its own filters read,

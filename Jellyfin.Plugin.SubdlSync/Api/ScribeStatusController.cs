@@ -36,16 +36,16 @@ public class ScribeStatusController : ControllerBase
 {
     private readonly ILogger<ScribeStatusController> _logger;
     private readonly ILibraryManager _libraryManager;
-    // F-M343: this one client serves two probes — the SubDL search probe (a SubDL call like any
+    // TM-03: this one client serves two probes — the SubDL search probe (a SubDL call like any
     // other, see below) and the TMDb configuration probe at the bottom of this file — so both
     // identify the plugin. TMDb seeing it is intended; see ScribeApiClient.DefaultUserAgent.
-    // F-M783: the probe really asks — it bypasses the shelf (F-M779) and pays the pacing for that,
+    // TM-21: the probe really asks — it bypasses the shelf (TM-21) and pays the pacing for that,
     // like every other external request.
     private static readonly HttpClient _httpClient = BuildProbeClient();
 
     /// <summary>
-    /// F-M547/F-M1198: the status probe's client — its own pacing, its own handler, no shelf. The probe asks
-    /// "is TMDb reachable", so it must really ask (F-M779) and pay the pacing for it (F-M547).
+    /// QA-11/RS-03: the status probe's client — its own pacing, its own handler, no shelf. The probe asks
+    /// "is TMDb reachable", so it must really ask (TM-21) and pay the pacing for it (QA-11).
     /// </summary>
     /// <returns>The one client the status probes use.</returns>
     private static HttpClient BuildProbeClient()
@@ -65,17 +65,17 @@ public class ScribeStatusController : ControllerBase
     {
         _logger = logger;
         _libraryManager = libraryManager;
-        // F-M914: the traffic light reads the fire from recovery-fires.json — the durable copy that survives a
-        // restart. The coordinator's store hides expired appointments (F-M368)
+        // : the traffic light reads the fire from recovery-fires.json — the durable copy that survives a
+        // restart. The coordinator's store hides expired appointments (ST-01)
         // and on 06.12.2026 left a yellow dot standing without a visible reason.
         _fireFile = Path.Combine(applicationPaths.ConfigurationDirectoryPath, "recovery-fires.json");
     }
 
-    /// <summary>F-M914: the path of the durable fire copy.</summary>
+    /// <summary>: the path of the durable fire copy.</summary>
     private readonly string _fireFile;
 
     /// <summary>
-    /// F-M914: reads a direction's pending fire from recovery-fires.json.
+    /// : reads a direction's pending fire from recovery-fires.json.
     /// </summary>
     /// <param name="richtung">"download" or "upload".</param>
     /// <param name="bis">The appointment, if one stands.</param>
@@ -117,7 +117,7 @@ public class ScribeStatusController : ControllerBase
         catch (Exception ex)
         {
             // An unreadable file is no reason to let the traffic light fail.
-            _logger.LogDebug(ex, "[Sub Scribe] recovery-fires.json unreadable — lamps fall back to their rows (F-M914).");
+            _logger.LogDebug(ex, "[Sub Scribe] recovery-fires.json unreadable — lamps fall back to their rows ().");
             return false;
         }
     }
@@ -133,19 +133,19 @@ public class ScribeStatusController : ControllerBase
         var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var plugin = Plugin.Instance;
 
-        // F-M1098 (operator instruction 18.12.2026: "draw the lamps as soon as they are there please"): one source per
-        // call. Before, the whole response waited for the slowest — tvst takes 40 s (F-M1063), and
+        // LG-20 (operator instruction 18.12.2026: "draw the lamps as soon as they are there please"): one source per
+        // call. Before, the whole response waited for the slowest — tvst takes 40 s (SR-47), and
         // the whole block stood on "Checking…" that long (measured 40.3 s on 18.12.2026).
         if (!string.IsNullOrWhiteSpace(only))
         {
             return await GetSingleStatusAsync(cfg, plugin, only!.Trim(), ct).ConfigureAwait(false);
         }
 
-        // F-M730 (operator decision 24.11.2026: "That could also be brought into the maintenance/status
+        // SR-13 (operator decision 24.11.2026: "That could also be brought into the maintenance/status
         // engine."): The page no longer builds source clients or reads credentials
         // from the plugin configuration. It asks each source for its self-report and only
         // paints tiles — which lights a source sets is decided by the source.
-        // F-M1041 (operator decision 15.12.2026: "Ok" on the finding that one sluggish tvst paints seven
+        // SR-47 (operator decision 15.12.2026: "Ok" on the finding that one sluggish tvst paints seven
         // lights red): the sources are asked IN PARALLEL, each with its own time limit.
         // Before, a foreach ran over ONE HttpClient with a 15 s timeout, and the
         // `catch (OperationCanceledException) { throw; }` tore down the whole
@@ -167,7 +167,7 @@ public class ScribeStatusController : ControllerBase
             var abfragen = registry.Status.Select(async quelle =>
             {
                 using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(quelle.StatusTimeout); // F-M1063: every lamp gets its own limit
+                eigenes.CancelAfter(quelle.StatusTimeout); // SR-47: every lamp gets its own limit
                 try
                 {
                     return (
@@ -231,7 +231,7 @@ public class ScribeStatusController : ControllerBase
             Mst = Kachel("mst", "mst (moviesubtitles.org)"),
 
             // The fourth source reports for itself (OsStatus) — the same tile shape, no probe of its own in
-            // this controller. F-M820: it keeps TWO rows like subdl.com (address and login); both
+            // this controller. SR-28: it keeps TWO rows like subdl.com (address and login); both
             // have to get through here, otherwise the second is missing from the response and the page shows "—".
             Os = Kachel("os", "OpenSubtitles.com API"),
             OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
@@ -244,7 +244,7 @@ public class ScribeStatusController : ControllerBase
             // of the site.
             Subf2m = Kachel("subf2m", "subf2m.co Seite"),
 
-            // F-M1128: addic7ed.com sits right below subf2m.co in the row (F-M1127). It has neither
+            // SR-29: addic7ed.com sits right below subf2m.co in the row (SR-30). It has neither
             // account nor key on the search path; the tile is the reachability of the site.
             Addic7ed = Kachel("addic7ed", "addic7ed (addic7ed.com)"),
 
@@ -261,7 +261,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1099: the lamps as a stream — every row goes out as soon as its source has answered.
+    /// LG-20: the lamps as a stream — every row goes out as soon as its source has answered.
     /// <para>
     /// The browser allows six connections per host; eight individual calls (seven lamps and the
     /// directories) therefore arrived in two waves. A stream needs one connection, and the
@@ -370,7 +370,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1098: one source per call — the page paints every row as soon as its answer is there.
+    /// LG-20: one source per call — the page paints every row as soon as its answer is there.
     /// </summary>
     /// <param name="cfg">The configuration.</param>
     /// <param name="plugin">The plugin instance (data folder).</param>
@@ -406,7 +406,7 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            // F-M1098: the lamp is named differently from the source (lamp "tvst", source "tvsubtitles").
+            // LG-20: the lamp is named differently from the source (lamp "tvst", source "tvsubtitles").
             // Without this translation the single call answered 404 and the page painted exactly
             // those rows red that take longest (measured 18.12.2026 on 12.4.2.215).
             var quellenSchluessel = key;
@@ -452,14 +452,14 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M851: a traffic light from a source's self-report — in one place, so that the
-    /// full call and the single call (F-M1098) deliver the same shape.
+    /// SR-43: a traffic light from a source's self-report — in one place, so that the
+    /// full call and the single call (LG-20) deliver the same shape.
     /// </summary>
     /// <param name="licht">The source's light.</param>
     /// <returns>The page's tile.</returns>
     private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
     {
-        // F-M851 (operator correction 01.12.2026: "please do not omit com net org api"): the
+        // SR-43 (operator correction 01.12.2026: "please do not omit com net org api"): the
         // label stays COMPLETE — address and " API" belong to the source's name.
         Label = licht.Label,
         Configured = licht.Configured,
@@ -493,7 +493,7 @@ public class ScribeStatusController : ControllerBase
 
         var row = plugin.GetStatusStats();
 
-        // F-M920 (operator order 06.12.2026, verbatim: "i want the statistics to become live, e.g.
+        // UP-33 (operator order 06.12.2026, verbatim: "i want the statistics to become live, e.g.
         // being updated every page intervall"): the stored counters get the state of the
         // RUNNING run added. `AddStatusCounters` only writes at the end of a run — without this addition
         // the statistics jumped in one go instead of working along. Counting happens only while the run
@@ -504,26 +504,26 @@ public class ScribeStatusController : ControllerBase
         long laufendAbruf = laufAbruf.Running ? 1 : 0;
         long laufendAbgabe = laufAbgabe.Running ? 1 : 0;
 
-        // F-M218: the quality counters ride along with the volume counters.
+        // LG-03: the quality counters ride along with the volume counters.
         return Ok(new
         {
             Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
             Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
-            // F-M980: files/subs — the live running run already carries its sub count.
+            // SR-34: files/subs — the live running run already carries its sub count.
             DownloadedSubs = row.DownloadedSubs + (laufendAbruf * laufAbruf.DownloadedSubs),
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
-            // F-M939: the sum alone left the question "what were the two?" open — here the
+            // SR-26: the sum alone left the question "what were the two?" open — here the
             // reasons stand alongside. Read from the row; a running run only enters its reasons at the end.
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
             RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
             FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
-            FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // F-M928
-            BrokenReported = row.BrokenReported, // F-M455
-            SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // F-M759
-            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // F-M759
-            SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // F-M980
-            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (laufendAbgabe * laufAbgabe.SeasonPackSubsUploaded), // F-M985
-            UploadedSubs = row.UploadedSubs + (laufendAbgabe * laufAbgabe.UploadedSubs), // F-M999
+            FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // UP-51
+            BrokenReported = row.BrokenReported, // DL-16
+            SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // CF-17
+            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // CF-17
+            SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // SR-34
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (laufendAbgabe * laufAbgabe.SeasonPackSubsUploaded), // LG-05
+            UploadedSubs = row.UploadedSubs + (laufendAbgabe * laufAbgabe.UploadedSubs), //
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -531,7 +531,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M919 (operator order 06.12.2026, verbatim: "I want the upload and download run in jellyfin,
+    /// UP-33 (operator order 06.12.2026, verbatim: "I want the upload and download run in jellyfin,
     /// the bar, run the correct percentage. Ie current seeding in upload and download as a ratio of the
     /// total queue"): the live state of both directions — completed items against the whole queue.
     /// <para>
@@ -551,7 +551,7 @@ public class ScribeStatusController : ControllerBase
         });
     }
 
-    /// <summary>F-M919: a snapshot for the page.</summary>
+    /// <summary>UP-33: a snapshot for the page.</summary>
     /// <param name="stand">The state of one direction.</param>
     /// <returns>The state as a flat object with percentage and text.</returns>
     private static object ShapeRun(Jellyfin.Plugin.SubScribe.Registry.LiveRunSnapshot stand)
@@ -560,14 +560,14 @@ public class ScribeStatusController : ControllerBase
         {
             running = stand.Running,
             total = stand.Total,
-            // F-M922: the size of the queue stays visible, even when the advance run of the
+            // UP-33: the size of the queue stays visible, even when the advance run of the
             // season packs is currently counting against its own quantity.
             queueTotal = stand.QueueTotal,
             done = stand.Done,
             percent = stand.Percent,
             phase = stand.Phase,
             text = stand.Text(),
-            // F-M920: the same state that the statistics add — visible, so that a run that
+            // UP-33: the same state that the statistics add — visible, so that a run that
             // finds nothing does not look like a run without numbers.
             downloaded = stand.Downloaded,
             uploaded = stand.Uploaded,
@@ -588,9 +588,9 @@ public class ScribeStatusController : ControllerBase
     /// </para>
     /// </summary>
     /// <returns>One entry per worker with its last run.</returns>
-    /// <summary>F-M401: true when this row describes a run that is in flight right now.</summary>
+    /// <summary>UP-25: true when this row describes a run that is in flight right now.</summary>
     /// <summary>
-    /// F-M1135: the outcome of a worker for the moment it is asked. A direction that is working
+    /// UP-33: the outcome of a worker for the moment it is asked. A direction that is working
     /// now answers "run", whatever the stored row says — the two displays then read from one source.
     /// </summary>
     /// <param name="id">The worker key.</param>
@@ -614,7 +614,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1135: the line beside the lamp while the direction works — the progress text of that run.
+    /// UP-33: the line beside the lamp while the direction works — the progress text of that run.
     /// Without it the row would read "run" and still carry the reason of the last finished run.
     /// </summary>
     /// <param name="id">The worker key.</param>
@@ -641,7 +641,7 @@ public class ScribeStatusController : ControllerBase
         => string.Equals(row.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M401: the dry flag of the run that is in flight for this worker, from live configuration.
+    /// UP-25: the dry flag of the run that is in flight for this worker, from live configuration.
     /// Falls back to the stored flag for every worker that has no dry mode of its own.
     /// </summary>
     private static bool LiveDryFlag(Data.WorkerRunEntity row)
@@ -666,7 +666,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1216-Nachtrag 7 (operator instruction 29.12.2026): compute the retry counters for a single
+    /// RS-11-Nachtrag 7 (operator instruction 29.12.2026): compute the retry counters for a single
     /// FireNext row. Respaced rows read the slot's reschedule count from the coordinator; day/hour
     /// rows read the recovery-fire counter; everything else reports 0/0 (empty Retry cell).
     /// </summary>
@@ -725,7 +725,7 @@ public class ScribeStatusController : ControllerBase
 
         var rows = plugin.WorkerRuns.List();
 
-        // F-M292/F-M294 (user decision 03.10.2026): a worker whose deferred fire is still pending is
+        // LG-17/LG-18 (user decision 03.10.2026): a worker whose deferred fire is still pending is
         // painted YELLOW, whichever worker it is — not just the two directions. A fire exists only
         // because a run could not do its work (quota, run lock, a restart mid-run), so the stored row
         // describes the past while the fire describes what is still owed.
@@ -736,9 +736,9 @@ public class ScribeStatusController : ControllerBase
         //
         // Read from the coordinator rather than the stored row: the fire is live state, the row is a
         // record. Keys are the worker keys, so every worker can hold one.
-        // F-M914 (operator instruction 06.12.2026, verbatim: "Only the lamp. From recovery-fires.json"):
+        //  (operator instruction 06.12.2026, verbatim: "Only the lamp. From recovery-fires.json"):
         // The fire comes from the durable copy, not from the coordinator's store. The
-        // store hides expired appointments (F-M368), the file does not — it says whether something
+        // store hides expired appointments (ST-01), the file does not — it says whether something
         // is pending, even when the appointment has passed and nobody has picked it up. Without a fire the
         // state of the run applies.
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
@@ -752,16 +752,16 @@ public class ScribeStatusController : ControllerBase
             pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = feuerUpload;
         }
 
-        // F-M352 (operator order 19.10.2026): the off state is NOT painted onto the lamps, and this
+        // LG-17 (operator order 19.10.2026): the off state is NOT painted onto the lamps, and this
         // endpoint does not carry it either — it rides on the deferral status line, which the quota
         // answer feeds (ScribeQuotaService.LocalRateLimitState → `local.off`). The outcome, the detail and
         // a pending fire here stay exactly as they are, so a run never disappears behind a switch.
-        // F-M445 (operator order 02.11.2026, "write a log line under the workers when a
+        // UP-27 (operator order 02.11.2026, "write a log line under the workers when a
         // postprocessing is due. Line is dropped when started"): the armed moment is reported on its
         // OWN field. It deliberately does NOT ride on the worker row: every finished upload run arms it,
         // so the row would sit on yellow "defer" permanently and the light would stop meaning anything.
-        // F-M623 (operator instruction 19.11.2026): the deferred cycle has no worker row on
-        // which its report could hang — hence its own fields, as with postprocessing (F-M445).
+        // LG-18 (operator instruction 19.11.2026): the deferred cycle has no worker row on
+        // which its report could hang — hence its own fields, as with postprocessing (UP-27).
         DateTime? cycleDue = null;
         string? cycleWhy = null;
         int cycleAttempt = 0;
@@ -794,12 +794,12 @@ public class ScribeStatusController : ControllerBase
             // Plugin not fully started — no line then, the workers keep their own colours.
         }
 
-        // F-M445: the postprocessing keeps its own line, so its worker row must NOT be repainted as
+        // UP-27: the postprocessing keeps its own line, so its worker row must NOT be repainted as
         // "defer" — every upload run arms the order, and a permanently yellow light says nothing.
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
-        // F-M1135 (operator 21.12.2026, verbatim: "beides sollte reflektieren was gerade passiert"):
+        // UP-33 (operator 21.12.2026, verbatim: "beides sollte reflektieren was gerade passiert"):
         // while a direction works, its lamp IS the live state. The stored row is written when the run
         // ends — and a deferral can be stored while the queue is still being worked through — so the
         // page showed "defer" beside a moving bar on 21.12. The live progress is the truth for the
@@ -807,10 +807,10 @@ public class ScribeStatusController : ControllerBase
         var liveDownload = Registry.LiveRunProgress.Get(upload: false);
         var liveUpload = Registry.LiveRunProgress.Get(upload: true);
 
-        // F-M881 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
+        // SR-42 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
         // line and only when it is due. Nobody gave the order to write that in there"): the
         // restart belongs to the workers list, not in the quota box. Only a
-        // PENDING fire is reported — GetPendingFires already omits expired appointments (F-M368), and the
+        // PENDING fire is reported — GetPendingFires already omits expired appointments (ST-01), and the
         // fetch is the direction in question (ss, os, subdl).
         DateTime? recoveryFire = null;
         if (workerFires.TryGetValue(
@@ -820,7 +820,7 @@ public class ScribeStatusController : ControllerBase
             recoveryFire = recoveryDue;
         }
 
-        // F-M1213: the recovery-fire counters of both directions — how many fires ran since the
+        // RS-11: the recovery-fire counters of both directions — how many fires ran since the
         // last regular run (on arrival, manual, refetch) and the configured cap of each pot.
         int fireDayDownload = 0, fireHourDownload = 0, fireDayUpload = 0, fireHourUpload = 0;
         int fireDayDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DefaultFireCap;
@@ -845,7 +845,7 @@ public class ScribeStatusController : ControllerBase
             // Plugin not fully started — the line then reads 0 of 6.
         }
 
-        // F-M1216: pending recovery fires by direction and pot — what the coordinator still has to fire.
+        // RS-11: pending recovery fires by direction and pot — what the coordinator still has to fire.
         int pendingDownloadDay = 0, pendingDownloadHour = 0, pendingUploadDay = 0, pendingUploadHour = 0;
         DateTime pendingDownloadDayUtc = default, pendingDownloadHourUtc = default;
         DateTime pendingUploadDayUtc = default, pendingUploadHourUtc = default;
@@ -872,7 +872,7 @@ public class ScribeStatusController : ControllerBase
             // Plugin not fully started — the line reads all pending 0.
         }
 
-        // F-M1216-Nachtrag: the on-arrival debounce of the dispatcher is itself a pending fire.
+        // RS-11-Nachtrag: the on-arrival debounce of the dispatcher is itself a pending fire.
         DateTime? arrivalDown = null;
         DateTime? arrivalUp = null;
         try
@@ -896,7 +896,7 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-        // F-M1216-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
+        // RS-11-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
         // oshash/postprocess/refetch); ein bool Respaced sagt, dass der Termin wegen Lock-Spacing
         // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
         // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
@@ -945,7 +945,7 @@ public class ScribeStatusController : ControllerBase
                     }
                 }
 
-                // F-M1216-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
+                // RS-11-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
                 // switches. Both on → both; only download → download; only upload → upload; neither →
                 // the refetch row is omitted entirely.
                 string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
@@ -953,7 +953,7 @@ public class ScribeStatusController : ControllerBase
                     : cfg.AnyUploadEnabled ? "upload"
                     : null;
 
-                // F-M1216-Nachtrag 2: the regular refetch anchor (from the configured interval).
+                // RS-11-Nachtrag 2: the regular refetch anchor (from the configured interval).
                 var refetchFire = coordNext.GetNextRefetchFire();
                 if (refetchDirection != null && refetchFire.HasValue)
                 {
@@ -961,7 +961,7 @@ public class ScribeStatusController : ControllerBase
                     fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit));
                 }
 
-                // F-M1216-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
+                // RS-11-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
                 // are part of the unified next-fire list. The postprocessing only appears when upload
                 // is enabled and an armed moment exists.
                 var dbFire = coordNext.GetNextDatabaseRefreshFire();
@@ -992,7 +992,7 @@ public class ScribeStatusController : ControllerBase
                     fireNextItems.Add(("upload", "postprocess", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit));
                 }
 
-                // F-M623/F-M1216-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
+                // LG-18/RS-11-Nachtrag 5: the deferred cycle anchor is the refetch anchor pushed
                 // back by the lock — report it as refetch with Respaced=true.
                 var cycleDeferral = coordNext.GetCycleDeferral();
                 if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)
@@ -1022,14 +1022,14 @@ public class ScribeStatusController : ControllerBase
             ? "next []"
             : "next [" + string.Join(", ", fireNextItems.Select(x => $"{x.Direction} {x.Kind}{(x.Respaced ? " (respaced)" : "")} {x.At:yyyy-MM-dd HH:mm}Z")) + "]";
 
-        // F-M1216: one debug line with everything the worker line calculated. No warning/info.
+        // RS-11: one debug line with everything the worker line calculated. No warning/info.
         _logger.LogDebug(
             "[Sub Scribe] recovery fires: counts download {DD}/{DH} upload {UD}/{UH}, "
             + "caps download {DDC}/{DHC} upload {UDC}/{UHC}, "
             + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH}, "
             + "arrival download {ADT} upload {AUT} "
             + "{FireNextDebug} "
-            + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (F-M1216).",
+            + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (RS-11).",
             fireDayDownload, fireHourDownload, fireDayUpload, fireHourUpload,
             fireDayDownloadMax, fireHourDownloadMax, fireDayUploadMax, fireHourUploadMax,
             pendingDownloadDayUtc == default ? "-" : pendingDownloadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
@@ -1044,9 +1044,9 @@ public class ScribeStatusController : ControllerBase
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-            // F-M881: empty as long as nothing is due — the page then writes no row.
+            // SR-42: empty as long as nothing is due — the page then writes no row.
             RecoveryFire = recoveryFire?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-            // F-M1213: "x of y" of both pots and directions for the workers line.
+            // RS-11: "x of y" of both pots and directions for the workers line.
             FireCounts = new
             {
                 DownloadDay = fireDayDownload,
@@ -1058,7 +1058,7 @@ public class ScribeStatusController : ControllerBase
                 UploadDayMax = fireDayUploadMax,
                 UploadHourMax = fireHourUploadMax
             },
-            // F-M1216: which pots are still pending, shown in the worker line.
+            // RS-11: which pots are still pending, shown in the worker line.
             FirePending = new
             {
                 DownloadDay = pendingDownloadDay,
@@ -1066,15 +1066,15 @@ public class ScribeStatusController : ControllerBase
                 UploadDay = pendingUploadDay,
                 UploadHour = pendingUploadHour
             },
-            // F-M1216-Nachtrag: the on-arrival debounce fire, per direction, shown in the worker line.
+            // RS-11-Nachtrag: the on-arrival debounce fire, per direction, shown in the worker line.
             FireArrival = new
             {
                 Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
-            // F-M1216-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
+            // RS-11-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
             // Empty directions are omitted by the page, not by the endpoint.
-            // F-M1216-Nachtrag 7 (operator instruction 29.12.2026): RetryCount is the already-consumed
+            // RS-11-Nachtrag 7 (operator instruction 29.12.2026): RetryCount is the already-consumed
             // counter (0 = none); RetryLimit is 16 for respaced rows or the configured fire cap for
             // day/hour rows (0 = no counter). The page computes the displayed x as min(count + 1, limit).
             FireNext = fireNextItems.Select(x => new
@@ -1098,13 +1098,13 @@ public class ScribeStatusController : ControllerBase
                 Ended = r.Ended?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload),
                 Detail = LiveDetail(r.Id, r.Detail, liveDownload, liveUpload),
-                // F-M401 (operator order 02.11.2026): while a worker runs, the dry flag is the LIVE one.
+                // UP-25 (operator order 02.11.2026): while a worker runs, the dry flag is the LIVE one.
                 // The stored row is written when the run ENDS ("run" can also be written by the wait cap
                 // of a cycle that is still working), so reading the row alone left "run" without the
                 // marker exactly when the operator was watching. The live configuration is the truth
                 // during a run; the stored flag stays the truth for a finished one.
                 DryRun = IsLive(r) ? LiveDryFlag(r) : r.DryRun,
-                // F-M294: per worker, plus the moment the fire is due so the page can name it.
+                // LG-18: per worker, plus the moment the fire is due so the page can name it.
                 Deferred = workerFires.ContainsKey(r.Id),
                 DeferUntil = workerFires.TryGetValue(r.Id, out var due)
                     ? due.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -1137,28 +1137,28 @@ public class ScribeStatusController : ControllerBase
         var row = plugin.ResetStatusStats();
         LogUtil.Normal(_logger, "[Sub Scribe] statistics reset: counters zeroed, period restarted.");
 
-        // F-M218/F-M219: the response is fed straight back into the renderer by the GUI
+        // LG-03/TM-05: the response is fed straight back into the renderer by the GUI
         // (window.subdlRenderStats(res)), so it must carry the SAME fields the Stats GET
         // returns. Returning only the volume counters left the quality line reading
         // "undefined typed by file name, undefined TMDb year-filter misses…" right after a
-        // reset — the F-M216 class of bug, one endpoint over.
+        // reset — the CF-12 class of bug, one endpoint over.
         return Ok(new
         {
             ok = true,
             Uploaded = row.Uploaded,
             Downloaded = row.Downloaded,
-            SeasonPacksUploaded = row.SeasonPacksUploaded, // F-M759
-            SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
-            DownloadedSubs = row.DownloadedSubs, // F-M980: files/subs
-            SeasonPackSubs = row.SeasonPackSubs, // F-M980: files/subs
-            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded, // F-M985: files/subs (upload)
-            UploadedSubs = row.UploadedSubs, // F-M999: files/subs (upload)
+            SeasonPacksUploaded = row.SeasonPacksUploaded, // CF-17
+            SeasonPacksDownloaded = row.SeasonPacksDownloaded, // CF-17
+            DownloadedSubs = row.DownloadedSubs, // SR-34: files/subs
+            SeasonPackSubs = row.SeasonPackSubs, // SR-34: files/subs
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded, // LG-05: files/subs (upload)
+            UploadedSubs = row.UploadedSubs, // : files/subs (upload)
             RejectedDownload = row.RejectedDownload,
-            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // F-M939
+            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // SR-26
             RejectedUpload = row.RejectedUpload,
             FittedToAudio = row.FittedToAudio,
-            FittedToSubtitle = row.FittedToSubtitle, // F-M928
-            BrokenReported = row.BrokenReported, // F-M455
+            FittedToSubtitle = row.FittedToSubtitle, // UP-51
+            BrokenReported = row.BrokenReported, // DL-16
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -1166,7 +1166,7 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M939: reads the stored reject breakdown. A broken or missing value reads as an empty map —
+    /// SR-26: reads the stored reject breakdown. A broken or missing value reads as an empty map —
     /// the statistics must not fail because one column cannot be parsed.
     /// </summary>
     /// <param name="gespeichert">The stored JSON.</param>
@@ -1207,7 +1207,7 @@ public class ScribeStatusController : ControllerBase
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(15));
-            // F-M779: this request DELIBERATELY bypasses the shelf. It is not a question for
+            // TM-21: this request DELIBERATELY bypasses the shelf. It is not a question for
             // information but the question "is TMDb reachable right now" — a probe answered from the shelf
             // would be green for days, even when the key has long been invalid. The separate
             // HttpClient thus stays right here; it is the only place that skips the shelf.
@@ -1262,9 +1262,9 @@ public class ScribeStatusController : ControllerBase
         var folders = _libraryManager.GetVirtualFolders();
         foreach (var folder in folders)
         {
-            // F-M213 (26.09.2026, user decision): the report is about the
+            // CF-01 (26.09.2026, user decision): the report is about the
             // SELECTION, never about the walk scope. A nested selection's items
-            // do live in the outer library (F-M189) and the walk must keep
+            // do live in the outer library (RT-03) and the walk must keep
             // enumerating it — but listing that outer library here showed a
             // directory the user never picked (/media/films next to the
             // selected /media/films/Testing), which reads as "all of this is
@@ -1342,7 +1342,7 @@ public class ScribeStatusController : ControllerBase
         /// </summary>
         public ApiStatusDto Os { get; set; } = new();
 
-        /// <summary>Gets or sets the login row of the fourth source (F-M820, like <c>SubdlLogin</c>).</summary>
+        /// <summary>Gets or sets the login row of the fourth source (SR-28, like <c>SubdlLogin</c>).</summary>
         public ApiStatusDto OsLogin { get; set; } = new();
 
         /// <summary>
@@ -1358,7 +1358,7 @@ public class ScribeStatusController : ControllerBase
         public ApiStatusDto Subf2m { get; set; } = new();
 
         /// <summary>
-        /// addic7ed.com (F-M1128). It keeps ONE light — the site is asked for its start page; the
+        /// addic7ed.com (SR-29). It keeps ONE light — the site is asked for its start page; the
         /// source has no account and no key on the search path.
         /// </summary>
         public ApiStatusDto Addic7ed { get; set; } = new();
@@ -1398,7 +1398,7 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
-        // F-M851 (operator instruction 01.12.2026: "cut the lamp texts so short that everything fits in one phone line
+        // SR-43 (operator instruction 01.12.2026: "cut the lamp texts so short that everything fits in one phone line
         // inclucive system messages like the ssl connect...."): a system message is a state,
         // not a stack trace. Known cases get one word, everything else is truncated; the full text
         // still stands in the log, where one needs it.

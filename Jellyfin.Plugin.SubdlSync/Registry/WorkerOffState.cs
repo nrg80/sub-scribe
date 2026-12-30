@@ -6,7 +6,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M352 (operator order 19.10.2026): decides whether a worker is switched OFF — the note under the
+/// LG-17 (operator order 19.10.2026): decides whether a worker is switched OFF — the note under the
 /// Workers list says "off" for it (operator: the lamps stay as they are, the off state is noted in the
 /// worker section as the last entry).
 /// <para>
@@ -15,12 +15,12 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// </para>
 /// <list type="bullet">
 /// <item>Download: <c>DownloadEnabled</c> false (ScribeDownloadTask), empty <c>SelectedLibraries</c>
-/// (F-M213, hard stop for both directions), an empty target-language list (DownloadPipeline
+/// (CF-01, hard stop for both directions), an empty target-language list (DownloadPipeline
 /// "No target languages configured"), or a missing credential (DownloadPipeline/MissingCredentials).</item>
 /// <item>Upload: <c>UploadEnabled</c> false (ScribeUploadTask), empty <c>SelectedLibraries</c>, or a
 /// missing credential. The upload has no language list, so it has no language condition.</item>
 /// <item>Upload postprocessing: <c>UploadEnabled</c> false or the cadence on Never/Manual/OnArrival —
-/// exactly the gate the scheduler uses before it arms the anchor (F-M291). The library selection is
+/// exactly the gate the scheduler uses before it arms the anchor (UP-27). The library selection is
 /// deliberately NOT a condition: the postprocessing reads <c>/user/mySubtitles</c> and never touches
 /// the library, so libraries do not stop it.</item>
 /// </list>
@@ -63,10 +63,10 @@ public static class WorkerOffState
 
         if (string.Equals(workerKey, PostprocessWorkerKey, StringComparison.Ordinal))
         {
-            // F-M445 (operator decision 02.11.2026): the postprocessing has no cadence of its own any
+            // UP-27 (operator decision 02.11.2026): the postprocessing has no cadence of its own any
             // more — it is armed by every finished upload run. It is therefore exactly as far "off" as
             // the upload direction is: no uploads means nothing to resolve.
-            // F-M769: "is the upload off" is the question about the switch of the MAIN SEARCH — it is
+            // CF-23: "is the upload off" is the question about the switch of the MAIN SEARCH — it is
             // chosen by its capability (IsMainSearch), not by its name.
             return !Sources.SourceRegistry.MainSearchUploadOn(config);
         }
@@ -75,9 +75,9 @@ public static class WorkerOffState
     }
 
     /// <summary>
-    /// F-M352 (operator order 19.10.2026): the maintenance workers set to MANUAL instead of a cadence are
+    /// LG-17 (operator order 19.10.2026): the maintenance workers set to MANUAL instead of a cadence are
     /// named on the status line too — as "manual", not as "off", because their dashboard button always
-    /// runs (the postprocessing one is explicit about it, F-M291; the two refresh tasks are ordinary
+    /// runs (the postprocessing one is explicit about it, UP-27; the two refresh tasks are ordinary
     /// tasks and are started the same way).
     /// </summary>
     /// <param name="workerKey">The worker's row key.</param>
@@ -90,7 +90,7 @@ public static class WorkerOffState
             return false;
         }
 
-        // F-M352 (operator order 19.10.2026): a direction that CAN run but whose refetch rhythm stands on
+        // LG-17 (operator order 19.10.2026): a direction that CAN run but whose refetch rhythm stands on
         // Manual does not cycle on its own — the pipeline only runs when someone presses the button. That is
         // "manual", not "off": the task would start. Only Manual counts (and the legacy Never, which is read
         // as Manual); OnArrival is a different statement — arrivals do start it, so it is not manual.
@@ -100,8 +100,8 @@ public static class WorkerOffState
             return config.RefetchInterval is UpdateInterval.Never or UpdateInterval.Manual;
         }
 
-        // F-M445: the postprocessing has no cadence left to be "manual" — it fires when an upload run
-        // arms it, and the dashboard button always works (F-M291).
+        // UP-27: the postprocessing has no cadence left to be "manual" — it fires when an upload run
+        // arms it, and the dashboard button always works (UP-27).
 
         if (string.Equals(workerKey, DatabaseWorkerKey, StringComparison.Ordinal))
         {
@@ -125,7 +125,7 @@ public static class WorkerOffState
     /// <summary>The postprocessing task's worker key (ScribePostprocessTask.Key).</summary>
     public const string PostprocessWorkerKey = "SubDLPostprocessTask";
 
-    /// <summary>An empty library selection is a hard stop for both pipelines (F-M213).</summary>
+    /// <summary>An empty library selection is a hard stop for both pipelines (CF-01).</summary>
     private static bool NoLibraries(PluginConfiguration config)
         => config.SelectedLibraries == null || config.SelectedLibraries.Count == 0;
 
@@ -147,7 +147,7 @@ public static class WorkerOffState
             .Distinct()
             .ToList();
 
-    /// <summary>A missing credential refuses both pipelines up front (F-M19/F-M203).</summary>
+    /// <summary>A missing credential refuses both pipelines up front (TM-03/TM-01).</summary>
     private static bool MissingCredential(PluginConfiguration config)
         => config.MissingCredentials().Count > 0;
 }

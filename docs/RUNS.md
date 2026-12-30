@@ -36,7 +36,7 @@ by pressing the button. A recovery fire carries a reason (`quota`, `respaced`, `
 
 ## The bounds of an arrival
 
-The ids travel with the cycle and bound it: the dispatcher passes them to the seeder (F-M233), which
+The ids travel with the cycle and bound it: the dispatcher passes them to the seeder (RT-02), which
 skips every item outside the set (`SkipForArrivalScope`), and the libraries of the changed items are
 the second bound. An empty collector does not run at all and logs `no arrivals collected — no run`.
 The seeder feeds both pipelines: one pass over the selected libraries turns every movie and episode
@@ -113,7 +113,7 @@ The seeder is the producer in front of both pipelines. One pass over the selecte
 episode with a media file on disk into a queue candidate, and the dispatcher merges that snapshot into the persisted
 queues, where retry counters and tombstones survive. A pass that is still running when the plugin is taken down ends
 after the item it is on: it asks the brake before every item, and nothing it did not reach is stamped as done
-(F-M903). On the event path the seeder is handed the libraries of the
+(SR-27). On the event path the seeder is handed the libraries of the
 changed items and scans only those, growing back to all of them above the targeted-set limit. Ordering is last in,
 first out by item creation time.
 
@@ -134,6 +134,6 @@ measurable.
 
 ## Where the rules live
 
-The requirements are F-M25, F-M47, F-M48, F-M65, F-M94h, F-M111, F-M116, F-M119, F-M152, F-M156,
-F-M189, F-M233, F-M311, F-M331 and F-M445; the catalogue is [SPECIFICATION.md](SPECIFICATION.md).
+The requirements are RS-21, DL-28, UP-01, RS-10, UP-28, RT-05, RS-13, ST-05, LG-12, DL-28,
+RT-03, RT-02, LG-05, DL-07 and UP-27; the catalogue is [SPECIFICATION.md](SPECIFICATION.md).
 Guarded by `endpoints` (T436 runs and triggers) and by the dashboard structure test.

@@ -32,12 +32,12 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// gated and need no marker — Jellyfin's own level column already labels them.
 /// </para>
 /// </summary>
-/// F-M224: the plugin's own log mode is the only authority, and every line is written at a level
+/// LG-01: the plugin's own log mode is the only authority, and every line is written at a level
 /// Jellyfin always passes.
 public static class LogUtil
 {
     /// <summary>Marker for a line shown at every level.</summary>
-    // F-M226: the level marker sits in front of the message, because the server column cannot carry it.
+    // LG-01: the level marker sits in front of the message, because the server column cannot carry it.
     public const string NormalTag = "[N] ";
 
     /// <summary>Marker for a line shown from Verbose on.</summary>
@@ -56,7 +56,7 @@ public static class LogUtil
         ?? LogLevelMode.Normal;
 
     /// <summary>
-    /// F-M1038: tells the caller whether a detail line is written at all. That way nobody gathers
+    /// LG-09: tells the caller whether a detail line is written at all. That way nobody gathers
     /// expensive evidence (directory listing, formatting) for a line that is then
     /// discarded.
     /// </summary>
@@ -67,7 +67,7 @@ public static class LogUtil
     /// <param name="message">Message template.</param>
     /// <param name="args">Template arguments.</param>
 #pragma warning disable CA2254 // template comes from the call site by design
-    // F-M225: every line belongs to exactly ONE level, and the statistics never depend on
+    // LG-01: every line belongs to exactly ONE level, and the statistics never depend on
     // logging; internals and diagnostics go to Detail, per-item work to PerItem.
     public static void Normal(ILogger? logger, string message, params object?[] args)
         => logger?.LogInformation(NormalTag + message, args);
@@ -147,12 +147,12 @@ public static class LogUtil
         => Detail(Mode, logger, ex, message, args);
 
     /// <summary>
-    /// F-M684: the BULK LINE — one line per record, written at a REAL debug level
+    /// ST-34: the BULK LINE — one line per record, written at a REAL debug level
     /// (<c>LogDebug</c>) and still only when the plugin's own LogMode is Debug. The text stays
     /// unchanged (same <c>[D]</c> marker, same message), only the level is now honest:
     /// Jellyfin's Serilog filters a line BEFORE the sink, which is why a bulk line disappears at
     /// server level Information — and that is exactly intended, because 32 608 lines in one day were
-    /// predominantly bulk lines (F-M684). To see them, raise the server level to Debug.
+    /// predominantly bulk lines (ST-34). To see them, raise the server level to Debug.
     /// </summary>
     /// <param name="mode">The effective LogMode of the plugin.</param>
     /// <param name="logger">The target logger.</param>
@@ -166,7 +166,7 @@ public static class LogUtil
         }
     }
 
-    /// <summary>F-M684: the bulk line, resolving the LogMode itself.</summary>
+    /// <summary>ST-34: the bulk line, resolving the LogMode itself.</summary>
     /// <param name="logger">The target logger.</param>
     /// <param name="message">The template.</param>
     /// <param name="args">The arguments.</param>

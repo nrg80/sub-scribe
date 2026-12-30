@@ -10,7 +10,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M295: the ffmpeg-facing half of the drift gate. Decodes the audio to a mono
+// DL-18: the ffmpeg-facing half of the drift gate. Decodes the audio to a mono
 // envelope, derives speech islands, converts the SRT to cue times and hands both
 // to <see cref="DriftDetector"/>. Split from the detector so the model stays
 // testable without a media file.
@@ -46,7 +46,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M295: runs the drift gate against a media file and an SRT. Owns the ffmpeg
+/// DL-18: runs the drift gate against a media file and an SRT. Owns the ffmpeg
 /// call and the envelope maths; the decision itself is in <see cref="DriftDetector"/>.
 /// </summary>
 public static class DriftGate
@@ -54,7 +54,7 @@ public static class DriftGate
     /// <summary>
     /// Sample rate for the mono envelope decode.
     /// <para>
-    /// F-M307: 16 kHz, not 8 kHz. At 8 kHz the Nyquist limit is 4 kHz, so the 300–3400 Hz
+    /// DL-18: 16 kHz, not 8 kHz. At 8 kHz the Nyquist limit is 4 kHz, so the 300–3400 Hz
     /// voice band-pass keeps almost the whole spectrum and filters nothing — measured, the
     /// probability curve then came out FLATTER (correlation 0.996 against the validated
     /// reference, mean |difference| 0.010) and the flattening is what decides whether a
@@ -73,7 +73,7 @@ public static class DriftGate
     public const double MinGapSec = 0.25;
 
     /// <summary>
-    /// F-M932: share of lines with lower-case letters above which a file counts as mixed case.
+    /// DL-27: share of lines with lower-case letters above which a file counts as mixed case.
     /// Below it the all-caps rule is dropped, because in this file it distinguishes
     /// nothing. Measured across the test bank: French, English, Polish, Spanish,
     /// Hungarian, Turkish, Italian and German 96 to 100 percent, Russian 100, Arabic 0.
@@ -215,7 +215,7 @@ public static class DriftGate
             return ([], [], []);
         }
 
-        // F-M932: the all-caps rule applies only when the FILE uses lower-case letters at
+        // DL-27: the all-caps rule applies only when the FILE uses lower-case letters at
         // all. Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
         // lower case; there the rule would discard every dialogue line as noise.
         bool grossRegel = BenutztKleinbuchstaben(texte);
@@ -233,7 +233,7 @@ public static class DriftGate
     }
 
     /// <summary>
-    /// F-M932: does the file use lower-case letters at all? Decides whether the
+    /// DL-27: does the file use lower-case letters at all? Decides whether the
     /// all-caps rule can distinguish anything in this file.
     /// </summary>
     /// <param name="texte">Cue texts of the file.</param>
@@ -249,7 +249,7 @@ public static class DriftGate
         int mitKlein = 0;
         foreach (string text in texte)
         {
-            // F-M932: markup and credit lines do not count. Measured on an Arabic file
+            // DL-27: markup and credit lines do not count. Measured on an Arabic file
             // with <font> attributes and Latin translator names: raw 27 percent of the lines
             // had lower case, 0 percent after subtracting the markup. Without that subtraction the
             // profile flipped to "mixed case" and the rule discarded every Arabic dialogue line.
@@ -264,7 +264,7 @@ public static class DriftGate
     }
 
     /// <summary>
-    /// F-M360: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted along.
+    /// LG-11: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted along.
     /// Whether a subtitle line carries spoken dialogue, i.e. whether the offset fit
     /// may score on it. Music lines (<c>♪</c>/<c>♫</c>), bracketed sound labels
     /// (<c>[door slams]</c>, <c>{phone rings}</c>) and bare capitalised sound words
@@ -282,7 +282,7 @@ public static class DriftGate
     /// <param name="text">Cue text.</param>
     /// <param name="grossRegel">
     /// False when the file uses no lower-case letters; then "capitals only" is not a
-    /// property of a sound word but the spelling of the whole file (F-M932).
+    /// property of a sound word but the spelling of the whole file (DL-27).
     /// </param>
     /// <returns><c>true</c> when the line is dialogue.</returns>
     public static bool IsSpeechCue(string text, bool grossRegel)
@@ -304,7 +304,7 @@ public static class DriftGate
             return false;
         }
 
-        // F-M361: a cue that is NOTHING BUT bracket groups — "(gunshot)", "(crowd shouting)",
+        // LG-11: a cue that is NOTHING BUT bracket groups — "(gunshot)", "(crowd shouting)",
         // "[door slams]". Embedded SDH writes these in lower case, where the capitals rule below
         // cannot see them (measured over 30 embedded HI tracks, 22 992 cues: 2 630 such cues,
         // 336 of them counted as speech until now). Any letter left OUTSIDE the groups means the
@@ -316,7 +316,7 @@ public static class DriftGate
             return false;
         }
 
-        // A bare sound word: all capitals, no lower case letter at all. F-M932: only when the file
+        // A bare sound word: all capitals, no lower case letter at all. DL-27: only when the file
         // uses lower-case letters at all — otherwise that is the spelling, not a sound word.
         if (grossRegel && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
         {
@@ -358,7 +358,7 @@ public static class DriftGate
         string audioMap = "0:a:0",
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
-        // F-M912 (operator request 05.12.2026: "cache the audiosync preparation for 3 days 128mb
+        // DL-19 (operator request 05.12.2026: "cache the audiosync preparation for 3 days 128mb
         // ceiling"): the envelope depends on file and track, not on the subtitle. It is therefore
         // stored ONCE per episode and read for the following candidates of the same episode — the
         // audio comparison cost 22 s median on 05.12.2026, and an episode has several candidates.
@@ -367,7 +367,7 @@ public static class DriftGate
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
                 logger,
-                "[Sub Scribe-Cache] audio fit hit {File} ({Track}) — {N} frame(s), F-M912",
+                "[Sub Scribe-Cache] audio fit hit {File} ({Track}) — {N} frame(s), DL-19",
                 Path.GetFileName(mediaPath),
                 audioMap,
                 zwischengespeichert.Length);
@@ -440,13 +440,13 @@ public static class DriftGate
             double[] fertig = levels.ToArray();
             if (fertig.Length > 0)
             {
-                // F-M912: only a complete envelope is stored — an aborted decode run
+                // DL-19: only a complete envelope is stored — an aborted decode run
                 // (cancellation, ffmpeg error) leaves no half file under the right key.
                 bool abgelegt = AudioFitCache.Store(mediaPath, audioMap, fertig);
                 Pipeline.LogUtil.Detail(
                     Configuration.LogLevelMode.Debug,
                     logger,
-                    "[Sub Scribe-Cache] audio fit {Gespeichert} {File} ({Track}) — {N} frame(s), F-M912",
+                    "[Sub Scribe-Cache] audio fit {Gespeichert} {File} ({Track}) — {N} frame(s), DL-19",
                     abgelegt ? "stored" : "not stored",
                     Path.GetFileName(mediaPath),
                     audioMap,
@@ -519,7 +519,7 @@ public static class DriftGate
         psi.ArgumentList.Add(audioMap);
         psi.ArgumentList.Add("-ac");
         psi.ArgumentList.Add("1");
-        // F-M307: the fitted score reads the VOICE BAND. Without this filter the envelope
+        // DL-18: the fitted score reads the VOICE BAND. Without this filter the envelope
         // carries music and effects, and the cue table is no longer the quantity the fit was
         // validated on. The reference implementation passes the same two corners; combined
         // with the 16 kHz rate above, the filter actually has spectrum to work with.

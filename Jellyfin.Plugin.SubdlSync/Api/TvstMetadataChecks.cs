@@ -15,7 +15,7 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M533: the same robustness for tvsubtitles.net that the search answer of SubDL gets — a field
+/// QA-15: the same robustness for tvsubtitles.net that the search answer of SubDL gets — a field
 /// that contradicts the site's own vocabulary is named, the entry is dropped, the run continues.
 /// <para>
 /// tvsubtitles.net answers in HTML, so there is no JSON kind to compare. What the site does state is
@@ -29,7 +29,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 public static class TvstMetadataChecks
 {
     /// <summary>
-    /// F-M533: names the finding, drops the entry — and reports it through the site's own "Report bad"
+    /// QA-15: names the finding, drops the entry — and reports it through the site's own "Report bad"
     /// form when the operator's report switch stands. Nothing here throws and nothing aborts the run.
     /// </summary>
     /// <param name="client">The site's client (its reporting channel).</param>

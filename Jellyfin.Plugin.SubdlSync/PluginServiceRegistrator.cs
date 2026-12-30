@@ -29,7 +29,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe;
 
 /// <summary>
-/// DI registration of shared services (F-M40): API client, registry, resolver.
+/// DI registration of shared services (): API client, registry, resolver.
 /// The download pipeline (B3) consumes the same services via constructor injection.
 /// </summary>
 public class PluginServiceRegistrator : IPluginServiceRegistrator
@@ -39,7 +39,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     /// <para>
     /// ONE construction site for all three users (upload pipeline, download pipeline, and the
     /// dispatcher's pre-run quota probe). The probe reads the SAME counters the pipeline's own 429
-    /// decision reads (F-M238) instead of inventing a second quota source: two sources for one
+    /// decision reads (RS-04) instead of inventing a second quota source: two sources for one
     /// statement can drift, and the second is invisible to check.
     /// </para>
     /// </summary>
@@ -47,18 +47,18 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     /// <returns>The client and the HttpClient it owns; the caller disposes the client.</returns>
     public static (ScribeApiClient Api, HttpClient Http) BuildApiClient(PluginConfiguration config)
     {
-        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // RS-06: the timeout lives in the handler now, per attempt, and a slow server costs one
         // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
         // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
-        // F-M547/F-M1198: the API pause sits INSIDE (every attempt counts), the retry outside.
-        // F-M1199: the pacing handler logs its own 429 retries, so keep the instance reachable.
+        // QA-11/RS-03: the API pause sits INSIDE (every attempt counts), the retry outside.
+        // RS-05: the pacing handler logs its own 429 retries, so keep the instance reachable.
         var pacing = new Api.PacingHandler(new SocketsHttpHandler());
         var retry = new TransientRetryHandler(pacing);
         var chain = new Api.ApiSearchCacheHandler(retry);
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         Api.ExternalApiPacer.Configure(config.MinCallPauseSec);
 
-        // F-M343: the client identity travels with EVERY call this client makes — and it is not
+        // TM-03: the client identity travels with EVERY call this client makes — and it is not
         // only a SubDL caller: the registrator hands this very HttpClient to TmdbImdbResolver, so
         // the TMDb id lookups carry the same agent. Intended, per the operator decision recorded on
         // DefaultUserAgent. The per-request header inside ScribeApiClient covers search, download
@@ -67,7 +67,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // the identity is set once here as the client's own default rather than at a fourth site.
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ScribeApiClient.DefaultUserAgent);
 
-        // F-M729/F-M730: the credential does NOT live here any more. Each engine sets it from its own file
+        // SR-12/SR-13: the credential does NOT live here any more. Each engine sets it from its own file
         // (`sources/<key>.json`) as soon as it uses the client — the plugin configuration is no
         // second store for the sources any more.
         var api = new ScribeApiClient(http);
@@ -91,12 +91,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         string dataDir = Plugin.Instance!.DataFolderPath;
         var db = Plugin.Instance.SharedDbContext;
         var registry = new ContentHashRegistry(db, null, loggerFactory.CreateLogger<ContentHashRegistry>());
-        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // RS-06: the timeout lives in the handler now, per attempt, and a slow server costs one
         // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
         // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
         var (api, http) = BuildApiClient(config);
         var tmdb = new TmdbImdbResolver(http, config.TmdbApiKey);
-        // F-M20/F-M26: ONE pacing rhythm shared by upload + download (same SubDL account).
+        // RS-01/RS-03: ONE pacing rhythm shared by upload + download (same SubDL account).
         // It spaces calls and jitters transfers — it holds no budget and refuses nothing.
         var limiter = new GlobalRateLimiter(config.UploadsPerHour, config.MinCallPauseSec);
         var logger = loggerFactory.CreateLogger<UploadPipeline>();
@@ -115,7 +115,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     }
 
     /// <summary>
-    /// Builds a ready-to-use download pipeline outside JF DI ([D] F-M41).
+    /// Builds a ready-to-use download pipeline outside JF DI ([D] DL-29).
     /// </summary>
     /// <param name="loggerFactory">Logger factory.</param>
     /// <param name="libraryManager">Library manager.</param>
@@ -127,17 +127,17 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         string dataDir = Plugin.Instance!.DataFolderPath;
         var db = Plugin.Instance.SharedDbContext;
         var registry = new ContentHashRegistry(db, null, loggerFactory.CreateLogger<ContentHashRegistry>());
-        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // RS-06: the timeout lives in the handler now, per attempt, and a slow server costs one
         // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
         // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
         var (api, http) = BuildApiClient(config);
         var tmdb = new TmdbImdbResolver(http, config.TmdbApiKey);
-        // F-M20/F-M26: same pacing semantics as the upload bundle — no shared budget, because
-        // there is none left to share (F-M20, 03.10.2026).
+        // RS-01/RS-03: same pacing semantics as the upload bundle — no shared budget, because
+        // there is none left to share (RS-01, 03.10.2026).
         var limiter = new GlobalRateLimiter(config.UploadsPerHour, config.MinCallPauseSec);
         var searchTracker = new DownloadSearchTracker(db, loggerFactory.CreateLogger<DownloadSearchTracker>());
         var qaFails = new QaFailTracker(db, loggerFactory.CreateLogger<QaFailTracker>());
-        // F-M891: separate report database (sub-scribe-reports.sqlite) — 65-day retention, its own
+        // SR-28: separate report database (sub-scribe-reports.sqlite) — 65-day retention, its own
         // reset scope, its own cleanup run in the refresh task.
         var reports = new Data.ReportStore(
             Plugin.Instance?.DataFolderPath ?? string.Empty,
@@ -162,7 +162,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         // Shared services registered for future consumers (download pipeline B3).
-        // F-M111 (user decision 12.09.2026): event dispatcher singleton — owns the
+        // RT-05 (user decision 12.09.2026): event dispatcher singleton — owns the
         // ItemAdded subscription, the refetch/recovery cycle triggers and the
         // persisted queues. Seeder + workers are plain objects (no DI). The
         // scheduler coordinator stays for recovery fires and refetch ticks; both
@@ -176,9 +176,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ContentHashRegistry>(sp => new ContentHashRegistry(sp.GetRequiredService<ScribeDbContext>()));
         serviceCollection.AddSingleton<TmdbImdbResolver>(sp =>
         {
-            // F-M235: same retry discipline for the DI-resolved resolver.
-            // F-M547/F-M1198: the same chain as in BuildApiClient — one rule, two sites.
-            // F-M1199: keep the pacing instance reachable so its retry lines can be logged.
+            // RS-20: same retry discipline for the DI-resolved resolver.
+            // QA-11/RS-03: the same chain as in BuildApiClient — one rule, two sites.
+            // RS-05: keep the pacing instance reachable so its retry lines can be logged.
             var pacing = new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler());
             var retry = new TransientRetryHandler(pacing);
             var chain = new Api.ApiSearchCacheHandler(retry);
@@ -190,7 +190,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             pacing.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Pacing] {Msg}", msg);
             return new TmdbImdbResolver(http, Plugin.Instance!.Configuration.TmdbApiKey);
         });
-        // F-M1073: on shutdown the registries detach their context.
+        // ST-47: on shutdown the registries detach their context.
         serviceCollection.AddHostedService<ScribeRegistryUnbinder>();
         serviceCollection.AddSingleton<ScribeEventDispatcher>();
         serviceCollection.AddSingleton<ScribeSchedulerCoordinator>();
@@ -224,7 +224,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         /// <summary>Gets the HTTP client.</summary>
         public HttpClient Http { get; }
 
-        /// <summary>Gets the per-item search tracker (F-M47).</summary>
+        /// <summary>Gets the per-item search tracker (DL-28).</summary>
         public DownloadSearchTracker SearchTracker { get; }
 
         /// <summary>Gets the per-(item, language) QA-failure tracker.</summary>

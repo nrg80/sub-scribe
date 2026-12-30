@@ -7,7 +7,7 @@ using Jellyfin.Plugin.SubScribe.Data;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1006: the counter is a journal, not a maintained number.
+/// CF-16: the counter is a journal, not a maintained number.
 /// <para>
 /// Every counted event is a row in <c>count_event</c>. The sum of a column is the answer — there is
 /// no second copy any more that would have to be advanced, cross-checked or repaired.
@@ -60,7 +60,7 @@ public static class StatisticsLedger
 
     /// <summary>
     /// Books ALL deltas of one operation in a single transaction. Without that, a crash in the middle of
-    /// the operation could book half of them and lose the other half (second-opinion objection to F-M1006).
+    /// the operation could book half of them and lose the other half (second-opinion objection to CF-16).
     /// </summary>
     /// <param name="db">The store.</param>
     /// <param name="operationId">Key of the operation.</param>
@@ -129,7 +129,7 @@ public static class StatisticsLedger
             return false;
         }
 
-        // F-M1006: read the old state DIRECTLY from the file. The route through the row cache returned
+        // CF-16: read the old state DIRECTLY from the file. The route through the row cache returned
         // nothing in the probe run (ReadFresh did not see the row that had just been written), and a
         // takeover depending on it would lose the whole history at the switch.
         bool etwas = false;

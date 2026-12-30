@@ -18,7 +18,7 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M234: what subtitle files are actually present on disk for a media file.
+/// ST-02: what subtitle files are actually present on disk for a media file.
 /// <para>
 /// This exists because two different questions were being answered by one flag. "Is this item
 /// finished?" is a stored verdict; "is this subtitle still there?" is a fact about the filesystem.
@@ -26,7 +26,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// wrong — a deleted sidecar leaves the verdict intact and the item silently done forever.
 /// </para>
 /// <para>
-/// F-M239: the NAME rules moved to <see cref="SidecarNaming"/> — the copy that used to live here did
+/// DL-30: the NAME rules moved to <see cref="SidecarNaming"/> — the copy that used to live here did
 /// not know the "sdh" marker and read <c>Movie.de.sdh.srt</c> as the phantom language "SD", which
 /// made the refresh declare valid download marks stale. What stays in this class is the ROOT gate:
 /// <see cref="RootsUsable"/> answers "may I trust a verdict of absent at all?", which is a question
@@ -36,7 +36,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 public static class SubtitlePresence
 {
     /// <summary>
-    /// F-M234 (C), fail-safe: true when every root exists and lists cleanly.
+    /// ST-02 (C), fail-safe: true when every root exists and lists cleanly.
     /// <para>
     /// The same two-tier rule the oshash cache uses. An unmounted volume reports every path as
     /// missing; forgetting verdicts on that basis would destroy valid state, so a single unusable

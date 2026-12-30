@@ -22,7 +22,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M682: the SubDL source behind the boundary. Thin adapter on <see cref="ScribeApiClient"/> —
+/// ST-26: the SubDL source behind the boundary. Thin adapter on <see cref="ScribeApiClient"/> —
 /// it translates the neutral tasks into the calls that already exist, and their answers back.
 /// No network call of its own, no HttpClient of its own, no id format of its own towards the outside.
 /// <para>
@@ -31,10 +31,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 /// <see cref="SourceFault.NoSearchBase"/> instead of a guessed search.
 /// </para>
 /// <para>
-/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (F-M1188). A search costs one request per source,
+/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (UP-50). A search costs one request per source,
 /// however many languages the list names — measured on 27.12.2026: <c>languages=EN,DE</c> answered
 /// with rows of both languages in a single call. Every row names its own language and is sorted by
-/// that; the HI side stays a second call because this source keys <c>hi</c> (F-M996).
+/// that; the HI side stays a second call because this source keys <c>hi</c> ().
 /// </para>
 /// </summary>
 public sealed class SubdlEngine : ISourceEngine
@@ -43,7 +43,7 @@ public sealed class SubdlEngine : ISourceEngine
     public const string SourceKey = "subdl";
 
     /// <summary>
-    /// F-M729/F-M730: puts the access from the OWN file of this source (<c>sources/subdl.json</c>) onto
+    /// SR-12/SR-13: puts the access from the OWN file of this source (<c>sources/subdl.json</c>) onto
     /// the client — in exactly ONE place, so that the four tasks, the account maintenance and the
     /// self-report do not get three truths about the same access. If the file says nothing,
     /// what the client already carries stays in place.
@@ -74,54 +74,54 @@ public sealed class SubdlEngine : ISourceEngine
     /// <summary>The handle carries its origin: <c>n:</c> + entry id.</summary>
     private const string HandlePrefix = "n:";
 
-    /// <summary>F-M686: the second handle — <c>u:</c> + address of the entry (archive route, F-M471).</summary>
+    /// <summary>ST-26: the second handle — <c>u:</c> + address of the entry (archive route, DL-10).</summary>
     private const string AddressPrefix = "u:";
 
-    /// <summary>F-M450: the page-count ceiling of the search (a safety limit, not pacing).</summary>
+    /// <summary>DL-16: the page-count ceiling of the search (a safety limit, not pacing).</summary>
     private const int MaxSearchPages = 20;
 
-    /// <summary>F-M691: the upload switch in the own file of this source.</summary>
+    /// <summary>ST-28: the upload switch in the own file of this source.</summary>
     public const string FieldUploadEnabled = SourceSwitches.UploadField;
 
-    /// <summary>F-M691: the download switch in the own file of this source.</summary>
+    /// <summary>ST-28: the download switch in the own file of this source.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M693: the season pack switch in the own file of this source.</summary>
+    /// <summary>ST-29: the season pack switch in the own file of this source.</summary>
     public const string FieldPacksEnabled = SourceSwitches.PacksField;
 
-    /// <summary>F-M693: the report switch in the own file of this source.</summary>
+    /// <summary>ST-29: the report switch in the own file of this source.</summary>
     public const string FieldReportEnabled = SourceSwitches.ReportField;
 
     /// <summary>
-    /// F-M711 (operator announcement 22.11.2026: "The 2 remaining subdl only settings can then also
+    /// ST-28 (operator announcement 22.11.2026: "The 2 remaining subdl only settings can then also
     /// go into the endpoint box and the badge subdl only can be dropped"): the three settings that in
     /// the UI carried the marker "SubDL only" belong into the card of THIS source.
     /// </summary>
     public const string FieldUploadContinueAfterLimit = "uploadContinueAfterLimit";
 
-    /// <summary>F-M711: resuming after the daily boundary — download direction.</summary>
+    /// <summary>ST-28: resuming after the daily boundary — download direction.</summary>
     public const string FieldDownloadContinueAfterLimit = "downloadContinueAfterLimit";
 
-    /// <summary>F-M711: allow machine-translated submissions (SUBDL AI).</summary>
+    /// <summary>ST-28: allow machine-translated submissions (SUBDL AI).</summary>
     public const string FieldAllowAiTranslatedSubs = "allowAiTranslatedSubs";
 
-    /// <summary>F-M683: the key of the API key in the own file of this source.</summary>
+    /// <summary>ST-27: the key of the API key in the own file of this source.</summary>
     public const string FieldApiKey = "apiKey";
 
-    /// <summary>F-M683: the key of the account name in the own file of this source.</summary>
+    /// <summary>ST-27: the key of the account name in the own file of this source.</summary>
     public const string FieldAccount = "account";
 
-    /// <summary>F-M694: the key of the account password in the own file of this source.</summary>
+    /// <summary>ST-28: the key of the account password in the own file of this source.</summary>
     public const string FieldPassword = "password";
 
-    /// <summary>F-M683: the key of the address in the own file of this source.</summary>
+    /// <summary>ST-27: the key of the address in the own file of this source.</summary>
     public const string FieldBaseUrl = "baseUrl";
 
-    /// <summary>F-M683: the key of the season ZIP switch in the own file of this source.</summary>
+    /// <summary>ST-27: the key of the season ZIP switch in the own file of this source.</summary>
     public const string FieldPreferSeasonZip = "preferSeasonZip";
 
     /// <summary>
-    /// F-M683: the fields THIS source declares — in the order in which they appear.
+    /// ST-27: the fields THIS source declares — in the order in which they appear.
     /// <para>
     /// Four fields, and each has a reason: the key is mandatory, because without it neither search nor
     /// fetch works; the account name belongs to the login; the address is the one this build really
@@ -137,9 +137,9 @@ public sealed class SubdlEngine : ISourceEngine
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // F-M693: the four capabilities of this source form a row at the top of the card, each with
+        // ST-29: the four capabilities of this source form a row at the top of the card, each with
         // its own switch (operator announcement 22.11.2026: "Badges upload /download /packs / report.
-        // Each with it's own toogle"). F-M691 had already brought the two directions here; now
+        // Each with it's own toogle"). ST-28 had already brought the two directions here; now
         // packs and reporting join them, because they are properties of THIS source as well.
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false", Group: SourceField.Badges,
             Help: null),
@@ -152,11 +152,11 @@ public sealed class SubdlEngine : ISourceEngine
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
             Help: "Free API key after registration at subdl.com.",
             HelpUrl: "https://subdl.com", HelpLink: "subdl.com"),
-        // F-M694 (operator announcement 22.11.2026: "Subdl... Api key, email, password."): the three credentials
+        // ST-28 (operator announcement 22.11.2026: "Subdl... Api key, email, password."): the three credentials
         // a human enters at SubDL. Until now this said "Account"; that did not tell the page
         // what belongs in it (namely the e-mail address of the account). The key in the file
         // stays `account` — it is the stable name the inventory hangs on.
-        // F-M748 (operator finding 25.11.2026: "2 api keys one pw at a time"): the secrets are the two
+        // CF-15 (operator finding 25.11.2026: "2 api keys one pw at a time"): the secrets are the two
         // keys and the password — the address stays ordinary text and carries no eye.
         new(FieldAccount, "Email", SourceFieldKind.Text,
             Help: "Login credentials at subdl.com.",
@@ -165,14 +165,14 @@ public sealed class SubdlEngine : ISourceEngine
         new(FieldPassword, "Password", SourceFieldKind.Secret,
             Help: null,
             VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set")),
-        // F-M692: the address is NO field any more (operator announcement 22.11.2026: "Well address is not
+        // ST-30: the address is NO field any more (operator announcement 22.11.2026: "Well address is not
         // needed … Url is fixed, no gui need"). It stands as a constant in the client of this build; a
         // setting for it would be a question nobody has to answer.
         // Operator instruction 25.11.2026: "And wording in both to prefer season pack change" — the
         // switch is named the same everywhere; the key in the file stays preferSeasonZip.
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
-        // F-M711: the three former "SubDL only" settings of the web UI. The defaults are
+        // ST-28: the three former "SubDL only" settings of the web UI. The defaults are
         // exactly the legacy values of the configuration (on/on/off) — the addition changes no behaviour.
         new(FieldUploadContinueAfterLimit, "Continue after limit (upload)", SourceFieldKind.Switch,
             Default: "true", Help: "Waits for the daily quota reset, then carries on."),
@@ -187,7 +187,7 @@ public sealed class SubdlEngine : ISourceEngine
     private readonly SourceEngineContext _context;
 
     /// <summary>
-    /// F-M1125: the run's shared file cache — the SAME store the other seven engines get through
+    /// SR-29: the run's shared file cache — the SAME store the other seven engines get through
     /// their context. SubDL stopped being the exception: it hands the store to its own fetch
     /// instead of letting the client keep one of its own.
     /// </summary>
@@ -200,7 +200,7 @@ public sealed class SubdlEngine : ISourceEngine
     /// <param name="context">What the plugin supplies (logger, timer, archive cache).</param>
     /// <param name="seasonPacks">Does this source occupy the pack slot in this run?</param>
     /// <param name="settings">
-    /// F-M683: the settings from the OWN file of this source. If the parameter is missing, the
+    /// ST-27: the settings from the OWN file of this source. If the parameter is missing, the
     /// defaults apply (no data folder known) — then the access of the supplied client stays authoritative.
     /// </param>
     public SubdlEngine(
@@ -211,7 +211,7 @@ public sealed class SubdlEngine : ISourceEngine
         _ablage = context.ArchiveCache;
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // F-M683: the file is the source of truth as soon as it carries a key. The
+        // ST-27: the file is the source of truth as soon as it carries a key. The
         // configuration wrote it in ONCE at first start (SourceSettingsSeed); after that
         // the engine reads here. If the file is broken, NOTHING is taken over — the source then counts as
         // not configured and says so (SearchAsync), instead of running with half an access.
@@ -221,12 +221,12 @@ public sealed class SubdlEngine : ISourceEngine
         }
 
         Account = Settings.Text(FieldAccount);
-        // F-M719: the "Packs" switch applies to both directions — if it is off, no season archive is
+        // ST-29: the "Packs" switch applies to both directions — if it is off, no season archive is
         // requested on fetch either (the preference additionally remains its own switch).
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks)
             && Settings.Switch(FieldPreferSeasonZip);
 
-        // F-M694: e-mail and password from the file onto THE SAME client the run uses (the
+        // ST-28: e-mail and password from the file onto THE SAME client the run uses (the
         // registry passes one instance to all layers). The file answers first; if it says nothing,
         // the access stays that the client already carries (legacy value from the plugin configuration).
         if (Account.Length > 0)
@@ -239,26 +239,26 @@ public sealed class SubdlEngine : ISourceEngine
             _client.Password = passwort;
         }
 
-        // F-M692: no address comparison any more. Since the address is not a field, `Settings.Url` reads the
+        // ST-30: no address comparison any more. Since the address is not a field, `Settings.Url` reads the
         // default of an undeclared field — that is "" — and reported on EVERY call that the file
         // named an empty address. A report about a field that does not exist is not a warning but
         // noise (as seen on prod, 22.11.2026).
 
         Capabilities = Seat with
         {
-            // F-M693: reporting and season pack are switches of THIS source. The file answers first,
+            // ST-29: reporting and season pack are switches of THIS source. The file answers first,
             // the legacy value (or the run's slot) only as long as it says nothing.
             CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? Seat.CanReport,
             CanSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
 
-            // F-M866: the self-report of the main search — status of the last search answer and the
+            // SR-41: the self-report of the main search — status of the last search answer and the
             // hits it discarded because of a wrong field specification.
             Diagnostics = new SubdlDiagnostics(_client),
         };
     }
 
     /// <summary>
-    /// F-M866: the self-report of the main search. It reads the client it holds anyway; the run
+    /// SR-41: the self-report of the main search. It reads the client it holds anyway; the run
     /// sees only the interface.
     /// </summary>
     private sealed class SubdlDiagnostics : ISourceDiagnostics
@@ -279,30 +279,30 @@ public sealed class SubdlEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: what SubDL IS — the seat in the question order and everything that does not depend on the run.
+    /// SR-05: what SubDL IS — the seat in the question order and everything that does not depend on the run.
     /// The registry holds this row (one per source); the instance takes it over unchanged.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
         Key = SourceKey,
         DisplayName = "SubDL.com",
-        TabName = "SubDL",   // F-M746: label of the tab
+        TabName = "SubDL",   // CF-14: label of the tab
 
-        // F-M769: SubDL runs the main search (id test, backfill, HI pool, quota). That used to be
+        // CF-23: SubDL runs the main search (id test, backfill, HI pool, quota). That used to be
         // a name comparison in the run; `IsMainSearch` says it now. Its FETCH is no special case:
         // like every other source it fetches through its engine and uses the shared archive cache.
         IsMainSearch = true,
 
         CanUpload = true,
-        // F-M762: SubDL appends a follow-up to every upload — only that fetches the final
+        // CF-24: SubDL appends a follow-up to every upload — only that fetches the final
         // entry number for the handle number. That is why a run WITH SubDL demands the appointment.
         CanPostprocess = true,
-        // F-M696: SubDL carries series AND movies.
+        // ST-29: SubDL carries series AND movies.
         ServesSeries = true,
         ServesMovies = true,
         CanReport = true,
         CanHearingImpaired = true,
-        // F-M997: the API accepts `season_number` without `episode_number` — one question per season.
+        // : the API accepts `season_number` without `episode_number` — one question per season.
         SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
         CanCreateTitle = false,
@@ -312,11 +312,11 @@ public sealed class SubdlEngine : ISourceEngine
         SearchesByName = false,
         SearchesByHash = false,
 
-        // F-M72/F-M649: the site names its limit itself — 500 subtitles per hour. It names no
+        // RS-08/SR-23: the site names its limit itself — 500 subtitles per hour. It names no
         // minimum interval; the pacing of the run keeps that (GlobalRateLimiter).
         Pace = new SourcePace(UploadsPerHour: 500, MinCallPauseSeconds: 0),
 
-        // F-M10/F-M557: the language bridge of this source lives in LanguageMapper, not here.
+        // UP-10/UP-36: the language bridge of this source lives in LanguageMapper, not here.
         Language = SourceLanguages.Voice(SourceKey),
     };
 
@@ -326,16 +326,16 @@ public sealed class SubdlEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: the settings this engine read from its file (defaults where nothing is set).</summary>
+    /// <summary>Gets ST-27: the settings this engine read from its file (defaults where nothing is set).</summary>
     public SourceSettings Settings { get; }
 
-    /// <summary>Gets F-M683: the account name from the own file (empty when none is entered).</summary>
+    /// <summary>Gets ST-27: the account name from the own file (empty when none is entered).</summary>
     public string Account { get; }
 
-    /// <summary>Gets F-M683: the address from the own file.</summary>
+    /// <summary>Gets ST-27: the address from the own file.</summary>
     public string BaseUrl { get; }
 
-    /// <summary>Gets F-M683: prefer season ZIPs (default on).</summary>
+    /// <summary>Gets ST-27: prefer season ZIPs (default on).</summary>
     public bool PreferSeasonZip { get; }
 
     /// <inheritdoc />
@@ -345,7 +345,7 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (!Settings.IsConfigured)
         {
-            // F-M683: the own file does not apply — this source is not configured. The reason
+            // ST-27: the own file does not apply — this source is not configured. The reason
             // is in plain text, without any value from the file.
             return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(Settings.Problem));
         }
@@ -362,7 +362,7 @@ public sealed class SubdlEngine : ISourceEngine
         }
 
         var sprachen = SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl);
-        // F-M996 (operator rule 12.12.2026): the HI side is fetched ONLY when the request
+        //  (operator rule 12.12.2026): the HI side is fetched ONLY when the request
         // names it explicitly. Without the marker one fetch with the mixture the source
         // offers stays as it is; `hi=1` and `hi=0` each go out separately. That is why subdl
         // keeps the marker in the key — `SearchSweepsBothHiSides` stays off here.
@@ -378,7 +378,7 @@ public sealed class SubdlEngine : ISourceEngine
                 MaxSearchPages,
                 ct,
 
-                // F-M686: the search width comes from the request (F-M95) — it is the one setting
+                // ST-26: the search width comes from the request (DL-01) — it is the one setting
                 // that limits BOTH search and selection.
                 request.EarlyStop,
                 request.HearingImpaired).ConfigureAwait(false);
@@ -399,7 +399,7 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (gefunden is null)
         {
-            // F-M906 (operator finding 05.12.2026, "SubDL also hit the api limit yesterday"): a 429
+            // SR-23 (operator finding 05.12.2026, "SubDL also hit the api limit yesterday"): a 429
             // with {"error":"daily_limit"} carries no numbers — no x-ratelimit-*, no
             // retry-after. Until now that became "the search answered nothing usable", i.e. a
             // network error with strikes; the source disappeared without a receipt, the recovery fire did not know
@@ -414,7 +414,7 @@ public sealed class SubdlEngine : ISourceEngine
                 var gelesen = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
                 var zahlen = _client.Quota;
 
-                // F-M909: `ReadQuotaAsync(forDownload: true)` answers `Spent` only when the
+                // SR-23: `ReadQuotaAsync(forDownload: true)` answers `Spent` only when the
                 // DOWNLOAD pot is empty. The operator has however decided that one of the two
                 // suffices to switch the source off completely ("Search without download makes no sense").
                 // Therefore the state that was read decides here, not the label of the query: if
@@ -438,7 +438,7 @@ public sealed class SubdlEngine : ISourceEngine
         var kandidaten = new List<SourceCandidate>(gefunden.Count);
         foreach (SubtitleCandidate c in gefunden)
         {
-            // F-M686: no candidate is dropped here. There are two handles: the entry handle
+            // ST-26: no candidate is dropped here. There are two handles: the entry handle
             // (<c>n:</c> + id, the v2 route) and the address handle (<c>u:</c> + address, the
             // archive route via the old address). An entry without an id is NOT gone —
             // it is offered and fetched at its address, exactly as before.
@@ -449,7 +449,7 @@ public sealed class SubdlEngine : ISourceEngine
             kandidaten.Add(new SourceCandidate(
                 griff,
 
-                // F-M907 (measurement 05.12.2026 on jf-test): the boundary passes the language on in ISO 639-2
+                // SR-15 (measurement 05.12.2026 on jf-test): the boundary passes the language on in ISO 639-2
                 // — like every other source (Subsource, OS, TVST, MST all call
                 // SourceNeutral.CandidateLanguage). Here stood the short code of the API ("DE", "EN"),
                 // and the run compares candidates with the requested ISO language ("DEU", "ENG"):
@@ -461,7 +461,7 @@ public sealed class SubdlEngine : ISourceEngine
                 c.ReleaseName,
                 c.FullSeason || c.UnpackFiles.Count > 0)
             {
-                // F-M686: what the run needs for ranking, reporting and booking — filled by the
+                // ST-26: what the run needs for ranking, reporting and booking — filled by the
                 // source, neutrally named. EntryId is the mark of the inventory, Address the address
                 // of the entry, ReportId the id of the report route.
                 Season = c.Season,
@@ -475,14 +475,14 @@ public sealed class SubdlEngine : ISourceEngine
                 EntryId = c.SubdlId,
                 Address = c.Url,
                 ReportId = c.NId,
-                ContainerFileCount = c.UnpackFiles.Count, // F-M760: the count is in the container itself
+                ContainerFileCount = c.UnpackFiles.Count, // CF-17: the count is in the container itself
                 Members = c.UnpackFiles
                     .Select(m => new SourceMember(m.Name, m.Season, m.Episode, m.HearingImpaired))
                     .ToList(),
             });
         }
 
-        // F-M683: "prefer season zips" is a property of THIS source. A container is requested,
+        // ST-27: "prefer season zips" is a property of THIS source. A container is requested,
         // the switch is on and the source has offered season ZIPs: they come first,
         // the order of the others stays the order of the source (stable sort).
         if (PreferSeasonZip && request.WantsPack && kandidaten.Any(k => k.IsPack))
@@ -503,7 +503,7 @@ public sealed class SubdlEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M686: the address handle fetches from the archive that lies behind ITS address (F-M386/F-M471)
+        // ST-26: the address handle fetches from the archive that lies behind ITS address (ST-04/DL-10)
         // — the same cache, the same route as the entry handle.
         if (request.Handle.StartsWith(AddressPrefix, StringComparison.Ordinal))
         {
@@ -557,21 +557,21 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (!outcome.HasContent || outcome.Content is not { Length: > 0 } inhalt)
         {
-            // F-M686: the status of the source travels along — a genuine 200 without content (GenuineEmpty) is
-            // something else than a refusal, and the run repeats exactly that case (F-M455).
+            // ST-26: the status of the source travels along — a genuine 200 without content (GenuineEmpty) is
+            // something else than a refusal, and the run repeats exactly that case (DL-16).
             return SourceFetchAnswer.Because(
                 SourceNeutral.FaultForStatus(outcome.Status, _client.RateLimitResetUtc, _context.Clock)
                 ?? SourceFaultInfo.NotFound(outcome.Label)) with { Status = outcome.Status };
         }
 
-        // F-M686: the name the source states — and NO invented one when it states none. A
+        // ST-26: the name the source states — and NO invented one when it states none. A
         // "<id>.srt" from our hand would otherwise end up as a file name in a report to the source.
         string name = outcome.Member ?? string.Empty;
 
         return new SourceFetchAnswer(inhalt, name, nId, SourceNeutral.ContentHash(inhalt))
         {
             Status = outcome.Status,
-            // F-M998: if the archive was already on disk ("v2-…", written 0.0 h ago), that was no
+            // : if the archive was already on disk ("v2-…", written 0.0 h ago), that was no
             // fetch. The marker arises in the client and was lost here — one and the same
             // season pack then appeared five times as a download in the statistics.
             ServedFromCache = outcome.ServedFromCache,
@@ -583,7 +583,7 @@ public sealed class SubdlEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // F-M734: this source finds its title via IMDb/TMDb (F-M501/F-M508) — there is nothing
+        // SR-14: this source finds its title via IMDb/TMDb (TM-15/TM-14) — there is nothing
         // to create. The title question is answered without holding up the sending: `CanCreateTitle`
         // is false for it, so whoever asks it with EnsureTitle gets an honest no.
         SourceTitleAnswer titel = request.EnsureTitle
@@ -620,8 +620,8 @@ public sealed class SubdlEngine : ISourceEngine
                     sprache,
                     request.ReleaseName,
 
-                    // F-M687: the quality and the frame rate are statements of the RUN — it read them from the
-                    // release name (F-M344/F-M350) and passes them over with the task. One guessed
+                    // ST-26: the quality and the frame rate are statements of the RUN — it read them from the
+                    // release name (TM-09/TM-09) and passes them over with the task. One guessed
                     // here would be worse than none.
                     request.Quality,
                     request.Target.ImdbId,
@@ -641,7 +641,7 @@ public sealed class SubdlEngine : ISourceEngine
         }
         catch (Exception ex)
         {
-            // Network: no verdict of the source, but not "busy" either — Failed (F-M685).
+            // Network: no verdict of the source, but not "busy" either — Failed (ST-35).
             return SourceSendAnswer.Failed(ex.Message);
         }
     }
@@ -675,7 +675,7 @@ public sealed class SubdlEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M450: the four categories of the site, from the neutral kind of the defect. The site knows the
+    /// DL-16: the four categories of the site, from the neutral kind of the defect. The site knows the
     /// words <c>not_a_subtitle</c>, <c>wrong_release_info</c>, <c>other</c> (and <c>stolen</c>, which
     /// this run never uses).
     /// </summary>
@@ -704,7 +704,7 @@ public sealed class SubdlEngine : ISourceEngine
         int von = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Min(m => m.Episode);
         int bis = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Max(m => m.Episode);
 
-        // F-M687: the release names of ALL episodes travel along (the field is a list) — the run
+        // ST-26: the release names of ALL episodes travel along (the field is a list) — the run
         // assembled them from its members. If the list is missing, the single name of the container applies.
         IReadOnlyList<string> releases = request.Releases.Count > 0
             ? request.Releases
@@ -727,8 +727,8 @@ public sealed class SubdlEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M687: the frame-rate code of the task, or SubDL's documented default <c>0</c>
-    /// ("unknown", F-M350), when the run knows none — the same value the run previously passed
+    /// ST-26: the frame-rate code of the task, or SubDL's documented default <c>0</c>
+    /// ("unknown", TM-09), when the run knows none — the same value the run previously passed
     /// in itself.
     /// </summary>
     /// <param name="request">The submission.</param>
@@ -737,7 +737,7 @@ public sealed class SubdlEngine : ISourceEngine
         => string.IsNullOrEmpty(request.Framerate) ? "0" : request.Framerate;
 
     /// <summary>
-    /// F-M685: the verdict of the client into the ONE outcome of the boundary — measured on the real
+    /// ST-35: the verdict of the client into the ONE outcome of the boundary — measured on the real
     /// behaviour of the source: <c>{"success": true}</c> means accepted, <c>already-uploaded</c> and
     /// "duplicate upload: identical file already published" mean rejected (in the wording of the source),
     /// a 429 or the hourly cap means busy (with the reset time, when the client knows it),
@@ -749,7 +749,7 @@ public sealed class SubdlEngine : ISourceEngine
         => Translate(ergebnis, _client.RateLimitResetUtc, _context.Clock);
 
     /// <summary>
-    /// F-M685: the translation itself — as a pure function, so that it is checkable without a network. It is
+    /// ST-35: the translation itself — as a pure function, so that it is checkable without a network. It is
     /// the ONLY place where the answer of the SubDL client becomes an outcome of the boundary.
     /// </summary>
     /// <param name="ergebnis">The result of the upload.</param>
@@ -783,16 +783,16 @@ public sealed class SubdlEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M685: the same for the report — the client knows three outcomes, the boundary four, and
+    /// ST-35: the same for the report — the client knows three outcomes, the boundary four, and
     /// "busy" means the same here and there.
     /// </summary>
-    /// <param name="ergebnis">The result of the report including reason (F-M878).</param>
+    /// <param name="ergebnis">The result of the report including reason (SR-33).</param>
     /// <returns>The answer of the boundary.</returns>
     private SourceReportAnswer ReportVerdict(ScribeReportResult ergebnis)
         => TranslateReport(ergebnis, _client.RateLimitResetUtc, _context.Clock);
 
     /// <summary>
-    /// F-M685: the translation of a report, as a pure function (checkable without a network).
+    /// ST-35: the translation of a report, as a pure function (checkable without a network).
     /// </summary>
     /// <param name="ergebnis">The result of the report.</param>
     /// <param name="resetUtc">The reset time of the source, when it named one.</param>
@@ -805,7 +805,7 @@ public sealed class SubdlEngine : ISourceEngine
             ScribeReportOutcome.Busy => SourceReportAnswer.Busy(
                 SourceNeutral.SecondsUntil(resetUtc, clock), ergebnis.Detail ?? "HTTP 429"),
 
-            // F-M878: the reason comes from the attempt itself — status, body or the hint that
+            // SR-33: the reason comes from the attempt itself — status, body or the hint that
             // nothing was sent at all. The blanket sentence "the source did not confirm" claimed
             // a refusal even when the call never went out.
             _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the source did not confirm the report"),

@@ -8,7 +8,7 @@
 // the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T175 / F-M449: machine-translated uploads are kept out of the candidate pool
+// T175 / DL-05: machine-translated uploads are kept out of the candidate pool
 // unless the download switch allows them.
 //
 // WHY THE WIRING IS ASSERTED AND NOT JUST THE PREDICATE. A matcher that answers
@@ -92,7 +92,7 @@ internal static class AiFilterRun
             "the other uploaders survive the filter");
         Check(AiTranslatedSubs.Remove(null) == 0, "an absent pool drops nothing");
 
-        // --- 3b. the list (F-M1076) -------------------------------------------
+        // --- 3b. the list (DL-05) -------------------------------------------
         // Die Liste enthaelt die beiden gemessenen automatischen Konten; beide Schluessel sind echte
         // Namen, keine erfundenen Testschluessel.
         var zweiKonten = new[] { "subdlai", "crunchyroll" };
@@ -119,7 +119,7 @@ internal static class AiFilterRun
 
         // --- 4. the switch ----------------------------------------------------
         string config = Read(plugin, "Configuration/PluginConfiguration.cs");
-        // F-M711: die Eigenschaft liest jetzt die Datei der Quelle zuerst und faellt auf den Alt-Wert
+        // ST-28: die Eigenschaft liest jetzt die Datei der Quelle zuerst und faellt auf den Alt-Wert
         // zurueck; die Vorgabe "aus" steht als Default am Feld der Engine.
         Check(config.Contains("public bool AllowAiTranslatedSubs", StringComparison.Ordinal)
               && config.Contains("FieldAllowAiTranslatedSubs", StringComparison.Ordinal)
@@ -151,7 +151,7 @@ internal static class AiFilterRun
         Check(pipeline.Contains("{Ai} AI uploader filtered", StringComparison.Ordinal),
             "the run summary names the count");
 
-        // --- 7. the page (F-M711: der Kasten ist in die Karte der Quelle gewandert) ------------
+        // --- 7. the page (ST-28: der Kasten ist in die Karte der Quelle gewandert) ------------
         string page = Read(plugin, "Configuration/configPage.html");
         Check(!page.Contains("id=\"AllowAiTranslatedSubs\"", StringComparison.Ordinal),
             "the old checkbox is gone from the page");

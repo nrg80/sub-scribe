@@ -8,7 +8,7 @@ using Jellyfin.Plugin.SubScribe.Registry;
 namespace WorkerRunsRun;
 
 /// <summary>
-/// F-M1008: die Worker-Zeile muss in der DATEI landen, nicht nur im Kontext.
+/// CF-18: die Worker-Zeile muss in der DATEI landen, nicht nur im Kontext.
 /// Befund 13.12.2026: der Upload-Lauf war um 15:02 fertig, die Zeile stand aber weiter auf „run",
 /// und der naechste Start schrieb „failed — process ended mid-run" darueber. Ursache: Start und
 /// Finish riefen nur Upsert, ohne zu schreiben — dieselbe Fehlerklasse wie bei der Statistik.
@@ -45,15 +45,15 @@ public static class Program
                 registry.Start("SubdlSyncUploadTask", "Upload", "running");
                 var startVorher = db.WorkerRuns.FindById("SubdlSyncUploadTask")?.Started;
 
-                // F-M1013: der Fortschritt schreibt IN die laufende Zeile und laesst Start/Ende in Ruhe.
+                // CF-18: der Fortschritt schreibt IN die laufende Zeile und laesst Start/Ende in Ruhe.
                 registry.NoteProgress("SubdlSyncUploadTask", "scanning 750 of 2649");
                 using (var zwischen = new ScribeDbContext(dir, null))
                 {
                     var laufend = zwischen.WorkerRuns.FindById("SubdlSyncUploadTask");
-                    Check("F-M1013: der Fortschritt steht in der laufenden Zeile",
+                    Check("CF-18: der Fortschritt steht in der laufenden Zeile",
                         laufend != null && string.Equals(laufend.Detail, "scanning 750 of 2649", StringComparison.Ordinal),
                         "Detail: " + (laufend?.Detail ?? "keine Zeile"));
-                    Check("F-M1013: der Fortschritt laesst den Startzeitpunkt unberuehrt",
+                    Check("CF-18: der Fortschritt laesst den Startzeitpunkt unberuehrt",
                         laufend?.Started == startVorher,
                         "vorher " + startVorher?.ToString("O") + ", nachher " + laufend?.Started?.ToString("O"));
                 }
@@ -63,19 +63,19 @@ public static class Program
                 // ZWEITE Sitzung auf derselben Datei, waehrend die erste noch offen ist.
                 using var db2 = new ScribeDbContext(dir, null);
                 var zeile = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
-                Check("F-M1008: das Laufende steht in der Datei",
+                Check("CF-18: das Laufende steht in der Datei",
                     zeile != null && string.Equals(zeile.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal),
                     "gelesen: " + (zeile?.Outcome ?? "keine Zeile"));
                 // Eine abgeschlossene Zeile darf der Fortschritt NICHT wiederbeleben.
                 registry.NoteProgress("SubdlSyncUploadTask", "scanning 1000 of 2649");
                 var nachher = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
-                Check("F-M1013: ein Fortschritt weckt keine abgeschlossene Zeile",
+                Check("CF-18: ein Fortschritt weckt keine abgeschlossene Zeile",
                     nachher != null
                     && string.Equals(nachher.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal)
                     && string.Equals(nachher.Detail, "2 upload queued", StringComparison.Ordinal),
                     "Outcome " + (nachher?.Outcome ?? "-") + ", Detail " + (nachher?.Detail ?? "-"));
 
-                Check("F-M1008: der Endzeitpunkt steht in der Datei",
+                Check("CF-18: der Endzeitpunkt steht in der Datei",
                     zeile?.Ended != null, "Ended: " + (zeile?.Ended?.ToString("O") ?? "leer"));
             }
         }

@@ -65,12 +65,12 @@ already published is `duplicate-remote`, a hash the store knows at all is `dupli
 A refusal in the download direction can leave the plugin, as a report to the site that delivered the text.
 The report needs two things and stays home without either: the foreign identifier of the candidate and a
 finding — the bare measured defect. It is filed once, in the run that observed it, and the stamp on the row
-is what keeps a second sighting from happening (`F-M687`).
+is what keeps a second sighting from happening (`ST-26`).
 
 The switch belongs to the source card, not to the download section, and a source without its own value
-falls back to the global one (`F-M747`). Our own text is never reported, because it never has a foreign
+falls back to the global one (`CF-14`). Our own text is never reported, because it never has a foreign
 identifier to report against. The findings are queued and flushed at the end of the run; an answer that
-never comes puts the report back for the next run instead of ending the run (`F-M592`, `F-M450`).
+never comes puts the report back for the next run instead of ending the run (`UP-39`, `DL-16`).
 
 That is the one switch that must be off in a test bench: a false report reaches a stranger's entry and
 cannot be taken back. The count of them sits under the Auto-Sync row of the page, because the fit is what
@@ -106,6 +106,6 @@ remembered against that content, so the next run does not ask again while the te
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), §3.1 and §3.3: F-M13, F-M14, F-M15, F-M16, F-M17c, F-M17x,
-F-M185, F-M298, F-M375, F-M416, F-M433, F-M442, F-M487, F-M488, F-M500, F-M539, F-M577, F-M595, F-M904,
-F-M600, F-M611, F-M647, F-M650, F-M659, F-M687, F-M741, F-M747, F-M450 and F-M592.
+[SPECIFICATION.md](SPECIFICATION.md), §3.1 and §3.3: UP-12, UP-12, UP-11, UP-12, UP-13, UP-13,
+ST-09, ST-11, UP-11, UP-21, UP-21, UP-21, TM-12, TM-12, TM-13, QA-01, UP-40, LG-04, SR-27,
+SR-05, UP-23, SR-05, SR-06, SR-09, ST-26, ST-39, CF-14, DL-16 and UP-39.

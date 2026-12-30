@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M683: read and write the settings PER SOURCE — one field descriptor to display, one way
+/// ST-27: read and write the settings PER SOURCE — one field descriptor to display, one way
 /// to save. The parent settings (languages, pacing, directions, packs, HI) stay in
 /// the plugin configuration and are not touched here; the UI stays
 /// unchanged in this step.
@@ -36,13 +36,13 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// ACCESS: like the plugin's other endpoints under <c>Plugins/SubdlSync</c>, but NOT anonymous —
 /// credentials live here. The <c>RequiresElevation</c> policy only lets a logged-in
 /// administrator in. A rule on the CONNECTION IP would be worthless here: behind a
-/// reverse proxy every request comes from a local address (F-M805, measured 28.11.2026).
+/// reverse proxy every request comes from a local address (SR-17, measured 28.11.2026).
 /// </para>
 /// </summary>
 [ApiController]
 [Route("Plugins/SubdlSync")]
 [Authorize(Policy = "RequiresElevation")]
-// F-M805 (finding 28.11.2026): the old policy checks the CONNECTION IP — behind a reverse proxy
+// SR-17 (finding 28.11.2026): the old policy checks the CONNECTION IP — behind a reverse proxy
 // every request is local, so this route was reachable from outside without login (measured live:
 // GET Plugins/SubdlSync/Sources answered 200 without a key). The role decides, not the address.
 public class SourceSettingsController : ControllerBase
@@ -51,7 +51,7 @@ public class SourceSettingsController : ControllerBase
     /// The HttpClient with which the registry is built for this response. The engines need one
     /// to exist at all (boundary rule b: it is passed in, never built itself) — NO
     /// request is made here. One for all responses, so that not every page view creates a new one.
-    /// F-M1207: the timeout follows the API pace (125×, default 62.5 s).
+    /// RS-06: the timeout follows the API pace (125×, default 62.5 s).
     /// </summary>
     private static readonly System.Net.Http.HttpClient CatalogHttp =
         ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout);
@@ -68,7 +68,7 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M683: per source the key, display name, capabilities, the declared fields in order and the
+    /// ST-27: per source the key, display name, capabilities, the declared fields in order and the
     /// current values. For a secret field the response NEVER carries the value, only <c>gesetzt</c>.
     /// </summary>
     /// <returns>The sources with their settings.</returns>
@@ -98,7 +98,7 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M748: deliver the stored value of a secret field so that the page can show it for the duration of
+    /// CF-15: deliver the stored value of a secret field so that the page can show it for the duration of
     /// a press. The response is <c>{"value": "…"}</c>; every access is logged, without the value.
     /// </summary>
     /// <param name="key">The source key.</param>
@@ -142,7 +142,7 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M683: saves the settings of EXACTLY ONE source. Submitted fields are written,
+    /// ST-27: saves the settings of EXACTLY ONE source. Submitted fields are written,
     /// empty secret fields mean "leave unchanged", unknown fields are rejected.
     /// <para>
     /// The body is a flat object of field name → value (<c>{"account": "…", "preferSeasonZip": false}</c>).
@@ -207,7 +207,7 @@ public class SourceSettingsController : ControllerBase
                 key,
                 written = ergebnis.Written,
 
-                // F-M683: the state after the write — with the same rule for secret fields: no value.
+                // ST-27: the state after the write — with the same rule for secret fields: no value.
                 source = ergebnis.Entry,
             });
         }
@@ -221,7 +221,7 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M683: this call's registry — from the configuration and with the data folder, so that the
+    /// ST-27: this call's registry — from the configuration and with the data folder, so that the
     /// import on first start runs even when this endpoint is the first access.
     /// </summary>
     /// <param name="plugin">The plugin instance.</param>

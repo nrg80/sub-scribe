@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M691: the two direction switches of a source — <c>uploadEnabled</c> and
+/// ST-28: the two direction switches of a source — <c>uploadEnabled</c> and
 /// <c>downloadEnabled</c> —, read from this source's OWN file.
 /// <para>
 /// Operator statement 22.11.2026: "Enable upload/download per source then please also into the source field".
@@ -33,7 +33,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// <para>
 /// THIS CLASS ONLY ANSWERS WHAT STANDS IN THE FILE: <c>null</c> means "the file says nothing", not
 /// "off". What then applies is decided by <see cref="PluginConfiguration.IsUploadEnabled"/> — there the
-/// legacy value stands as a fallback, so that a file without these fields (inventory from before F-M691) keeps doing exactly
+/// legacy value stands as a fallback, so that a file without these fields (inventory from before ST-28) keeps doing exactly
 /// what it did before.
 /// </para>
 /// </summary>
@@ -45,10 +45,10 @@ public static class SourceSwitches
     /// <summary>The field name of the download switch in a source's file.</summary>
     public const string DownloadField = "downloadEnabled";
 
-    /// <summary>F-M693: the field name of the season pack switch in a source's file.</summary>
+    /// <summary>ST-29: the field name of the season pack switch in a source's file.</summary>
     public const string PacksField = "packsEnabled";
 
-    /// <summary>F-M693: the field name of the report switch in a source's file.</summary>
+    /// <summary>ST-29: the field name of the report switch in a source's file.</summary>
     public const string ReportField = "reportEnabled";
 
     /// <summary>
@@ -58,10 +58,10 @@ public static class SourceSwitches
     public static Func<string?> DataFolder { get; set; } = () => Plugin.Instance?.DataFolderPath;
 
     /// <summary>
-    /// F-M768: is the DOWNLOAD direction of this source on? It is asked with the source key, not
+    /// SR-05: is the DOWNLOAD direction of this source on? It is asked with the source key, not
     /// with the enum value: the flow knows the key from the registry and does not have to name a source.
     /// Order of the answers: the own file (<c>downloadEnabled</c>), then the
-    /// legacy value from the plugin configuration (F-M477/F-M503/F-M507), then the source's default.
+    /// legacy value from the plugin configuration (CF-13/CF-13/TM-14), then the source's default.
     /// <para>
     /// The legacy value stands in <see cref="Legacy"/> — ONE table for all four sources. Until here the
     /// same precedence stood as a <c>switch</c> over <c>SubtitleProvider</c> in
@@ -74,25 +74,25 @@ public static class SourceSwitches
     public static bool DownloadOn(string key, PluginConfiguration? config)
         => Flag(key, DownloadField) ?? Legacy(config, key).Download ?? true;
 
-    /// <summary>F-M768: is the UPLOAD direction of this source on? The same precedence as <see cref="DownloadOn"/>.</summary>
+    /// <summary>SR-05: is the UPLOAD direction of this source on? The same precedence as <see cref="DownloadOn"/>.</summary>
     /// <param name="key">The source key.</param>
     /// <param name="config">The configuration with the legacy values, or null.</param>
     /// <returns>True when this source may work in this direction.</returns>
     public static bool UploadOn(string key, PluginConfiguration? config)
         => Flag(key, UploadField) ?? Legacy(config, key).Upload ?? false;
 
-    /// <summary>F-M768: the same question without a configuration — for callers that know only the running instance.</summary>
+    /// <summary>SR-05: the same question without a configuration — for callers that know only the running instance.</summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when the running instance releases this source in that direction.</returns>
     public static bool DownloadOn(string key) => DownloadOn(key, Plugin.Instance?.Configuration);
 
-    /// <summary>F-M768: the same question without a configuration.</summary>
+    /// <summary>SR-05: the same question without a configuration.</summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when the running instance releases this source in that direction.</returns>
     public static bool UploadOn(string key) => UploadOn(key, Plugin.Instance?.Configuration);
 
     /// <summary>
-    /// F-M768: the LEGACY VALUES of the plugin configuration per source — the one table in which the formerly
+    /// SR-05: the LEGACY VALUES of the plugin configuration per source — the one table in which the formerly
     /// separate fields (<c>SubdlDownloadEnabled</c>, <c>TvSubtitlesUploadEnabled</c>, …) are mapped onto the
     /// source switch. <c>null</c> means "this source never had a legacy value".
     /// </summary>
@@ -127,7 +127,7 @@ public static class SourceSwitches
             // yts-subs.com never had a legacy value either — it has a download switch and nothing else.
             Yts.YtsEngine.SourceKey => (false, true),
 
-            // F-M1126: addic7ed.com never had a legacy value either — its download switch stands in its
+            // SR-29: addic7ed.com never had a legacy value either — its download switch stands in its
             // own file from the start, and it has no upload route at all.
             Addic7ed.Addic7edEngine.SourceKey => (false, true),
             _ => (null, null),
@@ -135,7 +135,7 @@ public static class SourceSwitches
     }
 
     /// <summary>
-    /// F-M768: does what this source needs exist for the DOWNLOAD? It is asked with the source key;
+    /// SR-05: does what this source needs exist for the DOWNLOAD? It is asked with the source key;
     /// the one exception is the main search, whose search carries the API key of the plugin configuration.
     /// Every other source of this build reads publicly or keeps its access in its own file —
     /// there it checks it itself and answers with a failure of ITS source, not of the run.
@@ -150,7 +150,7 @@ public static class SourceSwitches
     };
 
     /// <summary>
-    /// F-M768: the same question for the UPLOAD. Only the main search requires a login pair; all other
+    /// SR-05: the same question for the UPLOAD. Only the main search requires a login pair; all other
     /// sources accept without access or check their own in their own file.
     /// </summary>
     /// <param name="key">The source key.</param>
@@ -165,7 +165,7 @@ public static class SourceSwitches
     };
 
     /// <summary>
-    /// F-M691: the key under which the engine of this source keeps its file. The mapping stands
+    /// ST-28: the key under which the engine of this source keeps its file. The mapping stands
     /// here and not at the caller, so that the configuration does not have to pronounce a source name.
     /// </summary>
     /// <param name="provider">The source.</param>
@@ -180,37 +180,37 @@ public static class SourceSwitches
         SubtitleProvider.Wyzie => Wyzie.WyzieEngine.SourceKey,
         SubtitleProvider.Yts => Yts.YtsEngine.SourceKey,
 
-        // F-M1126: the ninth source.
+        // SR-29: the ninth source.
         SubtitleProvider.Addic7ed => Addic7ed.Addic7edEngine.SourceKey,
         SubtitleProvider.Subdl => SubdlEngine.SourceKey,
 
-        // F-M769: a value that this build does not know gets NO foreign key lent to it —
+        // CF-23: a value that this build does not know gets NO foreign key lent to it —
         // otherwise it would look like SubDL and HasProvider would take it for a real source.
         _ => provider.ToString(),
     };
 
-    /// <summary>F-M691: the upload switch from this source's file, or null.</summary>
+    /// <summary>ST-28: the upload switch from this source's file, or null.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The stored value, or null when the file says nothing.</returns>
     public static bool? Upload(SubtitleProvider provider) => Read(provider, UploadField);
 
-    /// <summary>F-M691: the download switch from this source's file, or null.</summary>
+    /// <summary>ST-28: the download switch from this source's file, or null.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The stored value, or null when the file says nothing.</returns>
     public static bool? Download(SubtitleProvider provider) => Read(provider, DownloadField);
 
-    /// <summary>F-M693: the season pack switch from this source's file, or null.</summary>
+    /// <summary>ST-29: the season pack switch from this source's file, or null.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The stored value, or null when the file says nothing.</returns>
     public static bool? Packs(SubtitleProvider provider) => Read(provider, PacksField);
 
-    /// <summary>F-M693: the report switch from this source's file, or null.</summary>
+    /// <summary>ST-29: the report switch from this source's file, or null.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The stored value, or null when the file says nothing.</returns>
     public static bool? Report(SubtitleProvider provider) => Read(provider, ReportField);
 
     /// <summary>
-    /// F-M693: a boolean field from the file of ONE source, asked by its key — for the
+    /// ST-29: a boolean field from the file of ONE source, asked by its key — for the
     /// engines that read their own capability from their own file. <c>null</c> means "the file
     /// says nothing"; what then applies the engine decides with its legacy value.
     /// </summary>
@@ -223,8 +223,8 @@ public static class SourceSwitches
             : SourceSettingsFile.ReadFlag(DataFolder(), providerKey, fieldKey);
 
     /// <summary>
-    /// F-M747: whether this source may receive a report. The source's file answers; if it says
-    /// nothing (inventory from before F-M693), the old switch from the configuration applies.
+    /// CF-14: whether this source may receive a report. The source's file answers; if it says
+    /// nothing (inventory from before ST-29), the old switch from the configuration applies.
     /// </summary>
     /// <param name="provider">The source.</param>
     /// <param name="config">The configuration with the legacy value.</param>
@@ -233,7 +233,7 @@ public static class SourceSwitches
         => Report(provider) ?? config.ReportBrokenSubtitles;
 
     /// <summary>
-    /// F-M747: the same for a source key as a row in the store carries it (<c>subdl</c>,
+    /// CF-14: the same for a source key as a row in the store carries it (<c>subdl</c>,
     /// <c>tvsubtitles</c>, …). An empty key falls back to the legacy value.
     /// </summary>
     /// <param name="providerKey">The source key.</param>

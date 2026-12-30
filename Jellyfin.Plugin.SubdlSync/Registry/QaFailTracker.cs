@@ -19,15 +19,15 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M320 (operator order 08.10.2026): the FAIL COUNTER is GONE. It counted saveless runs of a
+/// DL-21 (operator order 08.10.2026): the FAIL COUNTER is GONE. It counted saveless runs of a
 /// (item, language) pair and closed the pair once it reached the limit, and both readers of that
 /// verdict — the queue gate and the pipeline's work list — were removed with it. The operator's rule
-/// is that <c>DownloadQaRetryLimit</c> bounds the FIT (F-M318), not the other gates, so the value is
+/// is that <c>DownloadQaRetryLimit</c> bounds the FIT (DL-21), not the other gates, so the value is
 /// read from the configuration where the fit needs it and nothing counts rejections here any more.
 /// <para>
 /// What remains is the ONLY thing this class was ever asked to remember: which specific SubDL
 /// releases were already fetched and discarded, so the next run walks fresh candidates instead of
-/// paying for the same mistake twice (F-M200).
+/// paying for the same mistake twice (ST-12).
 /// </para>
 /// </summary>
 public sealed class QaFailTracker
@@ -52,7 +52,7 @@ public sealed class QaFailTracker
     /// <returns>Discarded release ids.</returns>
     public List<string> GetSkippedCandidates(string itemId, string language)
     {
-        // F-M672: the subject is the item's FILE — the spent candidates hang off it
+        // ST-19: the subject is the item's FILE — the spent candidates hang off it
         // (table `badapple`), not off an item id. When the file is unknown, nothing is spent.
         var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
         if (subjekt == null)
@@ -63,11 +63,11 @@ public sealed class QaFailTracker
         // The language comparison runs in LINQ-to-objects, NOT pushed down as SQL.
         // No provider can translate string.Equals(..., StringComparison.OrdinalIgnoreCase) and
         // emitted `(($.ItemId = @p0) AND (( = $.Language) = true))`, which failed the entire
-        // F-M193a: no construct the database cannot translate may cross into a query.
+        // ST-15: no construct the database cannot translate may cross into a query.
         // download cycle with "Invalid BsonExpression when converted from Linq expression".
         // Same pattern as ContentHashRegistry.GetRejectedCandidates; the ItemId index still
         // does the heavy lifting.
-        // F-M450 (operator order 09.11.2026): a reported candidate is SPENT. Once a defect is on
+        // DL-16 (operator order 09.11.2026): a reported candidate is SPENT. Once a defect is on
         // file with SubDL there is nothing left to learn from the same package, and every further
         // fetch costs a quota unit — so a row blocks as soon as it carries a report. An "empty"
         // row without a report still blocks nothing: that is the case where the switch was off,
@@ -80,7 +80,7 @@ public sealed class QaFailTracker
     }
 
     /// <summary>
-    /// F-M893: the same spent candidates, but separated by SOURCE. A number alone does not say
+    /// SR-27: the same spent candidates, but separated by SOURCE. A number alone does not say
     /// who it belongs to: subsource, SubDL and OpenSubtitles all count numerically, tvsubtitles
     /// delivers keys like <c>seasonpack:512:9:en:22</c>. A comparison on the number alone let a
     /// tvst row block a SubDL candidate with the same number.
@@ -121,7 +121,7 @@ public sealed class QaFailTracker
     }
 
     /// <summary>
-    /// F-M450: the stored rows of this file and language — what a report needs (report id, finding,
+    /// DL-16: the stored rows of this file and language — what a report needs (report id, finding,
     /// kind, report timestamp). Read once per walk instead of once per candidate.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
@@ -131,7 +131,7 @@ public sealed class QaFailTracker
         => SourceStore.BadApplesOf(_db, SourceStore.FileSubjectOfItem(_db, itemId), language);
 
     /// <summary>
-    /// F-M450: marks one row as reported, so no second report is ever sent for it.
+    /// DL-16: marks one row as reported, so no second report is ever sent for it.
     /// </summary>
     /// <param name="row">The row that was accepted by SubDL.</param>
     public void MarkReported(BadAppleEntity row)
@@ -151,7 +151,7 @@ public sealed class QaFailTracker
     /// <param name="details">What a report needs (report id, finding, release name).</param>
     /// <param name="kind">qa or empty.</param>
     /// <param name="sources">
-    /// F-M893: source PER IDENTIFIER. One run can burn candidates of several sources; the list
+    /// SR-27: source PER IDENTIFIER. One run can burn candidates of several sources; the list
     /// <paramref name="entryIds"/> then names only numbers, and a number alone does not say who it
     /// belongs to. If the entry is missing and <paramref name="source"/> is empty, the row is NOT
     /// written — better no row than one that claims a foreign source.
@@ -163,7 +163,7 @@ public sealed class QaFailTracker
                                         string kind = "qa",
                                         IReadOnlyDictionary<string, string>? sources = null)
     {
-        // F-M672: without a file there is no subject. The path always runs through an item whose file the
+        // ST-19: without a file there is no subject. The path always runs through an item whose file the
         // store knows; if it is missing, nothing is claimed (and nothing burned) — that is logged.
         var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
         if (subjekt == null)
@@ -173,14 +173,14 @@ public sealed class QaFailTracker
         }
 
         int recorded = 0;
-        // F-M672: the table is source-neutral, so no shape of a single source may decide here.
+        // ST-19: the table is source-neutral, so no shape of a single source may decide here.
         // The old filter `IsUploadId` let only purely numeric identifiers through — that is
         // the shape of a SubDL entry; tvsubtitles delivers keys like `download-3234-2-en` and would
         // therefore silently never have been recorded. What an entry is, the engine that fetched it
         // knows; here the only thing that counts is that an identifier is present.
         foreach (var id in entryIds.Where(IsEntryId).Distinct())
         {
-            // F-M893: the source belongs to the identifier, not to the run. Before, every row carried the
+            // SR-27: the source belongs to the identifier, not to the run. Before, every row carried the
             // default value "subdl" — a tvst pack or a subsource number was thereby booked as SubDL
             // and later sent through the SubDL report path, which does not exist for them.
             string quelle = source;
@@ -192,12 +192,12 @@ public sealed class QaFailTracker
             if (string.IsNullOrWhiteSpace(quelle))
             {
                 // No source, no claim. A guessed row later blocks foreign candidates
-                // with the same number — exactly the fault that F-M893 abolishes.
+                // with the same number — exactly the fault that SR-27 abolishes.
                 LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidate {Id}|{Lang}: no source, nothing recorded", id, language);
                 continue;
             }
 
-            // F-M450: keep what a report needs — the subtitle's report id and the bare finding.
+            // DL-16: keep what a report needs — the subtitle's report id and the bare finding.
             // The verdict itself is unchanged; the row simply remembers more than the skip memo.
             string nId = string.Empty;
             string finding = string.Empty;
@@ -211,12 +211,12 @@ public sealed class QaFailTracker
                 member = detail.Member ?? string.Empty;
             }
 
-            // F-M450: the row may already carry a report timestamp. Upsert replaces the whole row,
+            // DL-16: the row may already carry a report timestamp. Upsert replaces the whole row,
             // so it is read first — otherwise every further failure would erase "already reported"
             // and the same broken package would be reported again and again.
-            // F-M672: the row is read from and written to `badapple`, addressed by
+            // ST-19: the row is read from and written to `badapple`, addressed by
             // (file, source, candidate id).
-            // F-M893: the source belongs in the comparison — otherwise a tvst row inherits the report note
+            // SR-27: the source belongs in the comparison — otherwise a tvst row inherits the report note
             // of a SubDL row with the same number.
             var previous = SourceStore.BadApplesOf(_db, subjekt, language)
                 .FirstOrDefault(x => string.Equals(x.Source, quelle, StringComparison.Ordinal)
@@ -237,16 +237,16 @@ public sealed class QaFailTracker
                 release = previous?.ReleaseName ?? string.Empty;
             }
 
-            // F-M961: the member name, like NId/finding/release, is only ever added, never cleared — a
+            // ST-23: the member name, like NId/finding/release, is only ever added, never cleared — a
             // later call without a name must not delete the measured one.
             if (string.IsNullOrEmpty(member))
             {
                 member = previous?.Member ?? string.Empty;
             }
 
-            // F-M200: the verdict is burned here, keyed by file + source + candidate id.
-            // F-M893: "source" is the source of THIS identifier (see above), not the run default.
-            // F-M929: the measured file comes along — `FileName` is the name in Jellyfin, `Path` the
+            // ST-12: the verdict is burned here, keyed by file + source + candidate id.
+            // SR-27: "source" is the source of THIS identifier (see above), not the run default.
+            // UP-51: the measured file comes along — `FileName` is the name in Jellyfin, `Path` the
             // fallback in case an older row does not carry it.
             string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
@@ -274,7 +274,7 @@ public sealed class QaFailTracker
         // The stored language is the UPPER-CASE form the key builder wrote, so the comparison is
         // ordinal and exact. It must not become a case-insensitive one: OrdinalIgnoreCase would also
         // match a row stored in another case, which the previous engine's exact EQ never did.
-        // F-M672: the evidence hangs off the file; without it there is nothing to take back.
+        // ST-19: the evidence hangs off the file; without it there is nothing to take back.
         SourceStore.ClearBadApples(_db, SourceStore.FileSubjectOfItem(_db, itemId), language);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidates reset {Item}|{Lang}", itemId, language);
     }
@@ -284,7 +284,7 @@ public sealed class QaFailTracker
     /// <returns>Number of removed rows.</returns>
     public int PruneDeadItems(Func<string, bool> itemExists)
     {
-        // F-M672: "dead" means: the subject (the file) is gone or its Jellyfin item no longer
+        // ST-19: "dead" means: the subject (the file) is gone or its Jellyfin item no longer
         // exists. The row falls with its subject — otherwise it names a file nobody knows any more.
         int removed = 0;
         foreach (var subjekt in _db.BadApples.FindAll().Select(c => c.SubjectId).Distinct(StringComparer.Ordinal).ToList())
@@ -345,7 +345,7 @@ public sealed class QaFailTracker
     /// <param name="s">Candidate id.</param>
     /// <returns>True when it looks like an id.</returns>
     /// <summary>
-    /// F-M672: it suffices that an identifier is present — the source checks the shape, not this place. A
+    /// ST-19: it suffices that an identifier is present — the source checks the shape, not this place. A
     /// shape test here would be a statement about ONE source (the old numeric test was SubDL) and would
     /// have silently excluded every other engine.
     /// </summary>

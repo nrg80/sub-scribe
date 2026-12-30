@@ -16,7 +16,7 @@ using System.Text.Json;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M238: the two SubDL allowances, read from <c>GET /api/v2/me</c> — the same
+/// RS-04: the two SubDL allowances, read from <c>GET /api/v2/me</c> — the same
 /// numbers the settings page shows, so GUI and pipeline can never disagree.
 /// <para>
 /// Search and download are SEPARATE allowances with separate limits. A run can be
@@ -50,12 +50,12 @@ public sealed class ScribeQuotaSnapshot
     public int DownloadsRemaining { get; set; }
 
     /// <summary>
-    /// F-M1045: the window in which the fetch quota opens, verbatim from the response (`period`, e.g. `day`).
+    /// SR-40: the window in which the fetch quota opens, verbatim from the response (`period`, e.g. `day`).
     /// Empty when the response names none — then it is left off the page as well.
     /// </summary>
     public string? DownloadsPeriod { get; set; }
 
-    /// <summary>F-M1045: the same for the search quota (`search.period`).</summary>
+    /// <summary>SR-40: the same for the search quota (`search.period`).</summary>
     public string? SearchPeriod { get; set; }
 
     /// <summary>Gets or sets the server-reported reset of both allowances, in UTC.</summary>
@@ -64,7 +64,7 @@ public sealed class ScribeQuotaSnapshot
     /// <summary>
     /// Gets or sets the tariff the account runs on, as the source names it (`plan.name` on
     /// <c>GET /api/v2/me</c>, e.g. `Free` or `Max`). Empty when the answer carried no plan —
-    /// then the page shows no tariff rather than an invented one (F-M811).
+    /// then the page shows no tariff rather than an invented one (SR-22).
     /// </summary>
     public string? PlanName { get; set; }
 
@@ -116,7 +116,7 @@ public sealed class ScribeQuotaSnapshot
 
             var snap = new ScribeQuotaSnapshot();
 
-            // F-M811: the plan sits next to the counters, not inside them.
+            // SR-22: the plan sits next to the counters, not inside them.
             if (root.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.Object
                 && plan.TryGetProperty("name", out var planName) && planName.ValueKind == JsonValueKind.String)
             {
@@ -156,7 +156,7 @@ public sealed class ScribeQuotaSnapshot
         }
     }
 
-    // F-M1045: the window is named in the source's response (`"period": "day"`). If it is missing or
+    // SR-40: the window is named in the source's response (`"period": "day"`). If it is missing or
     // is not text, the field stays empty — the line then names no window instead of inventing one.
     private static string? Text(JsonElement el, string name)
     {

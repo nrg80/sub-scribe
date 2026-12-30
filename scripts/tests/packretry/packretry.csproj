@@ -10,7 +10,7 @@
   See the GNU General Public License for more details.
 
   Store-free like the langcorrect harness: this exercises the member selection of
-  F-M387 (retry inside an already fetched archive, SDH only with SDH) and the
+  DL-17 (retry inside an already fetched archive, SDH only with SDH) and the
   source contract that keeps it wired, never a database or a network call.
 -->
 <Project Sdk="Microsoft.NET.Sdk">

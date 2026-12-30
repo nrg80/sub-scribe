@@ -25,14 +25,14 @@ without the credential — SubDL and TMDb pass it as a parameter, subsource and 
 
 A fact lives by the kind of question: an identifier TMDb stated lives 365 days, one guessed from a title and a year
 30 days, anything else 180 days. An answer that found nothing lives 30 minutes, because a title or a subtitle that
-does not exist yet may exist soon. A lifetime follows the KIND of question, not the source (F-M989): a search answer lives **60 minutes**, a page
+does not exist yet may exist soon. A lifetime follows the KIND of question, not the source (SR-35): a search answer lives **60 minutes**, a page
 or detail answer **120 minutes**, an empty answer **30 minutes**, an identifier the source stated **30 days**, one
 we guessed **7 days**. The earlier values were grown rather than measured. A subsource lookup lived
 30 minutes, SubDL and OpenSubtitles one hour, TMDb one and three days. The shortest of them forced a second run
 in the same hour to pay for the same question twice. The one exception that stays uneven is the empty answer: it
 must expire sooner than a hit, or "nothing found" outlives the upload it hides.
 
-### The parsed answer, and the page that carried it (F-M989)
+### The parsed answer, and the page that carried it (SR-35)
 
 Two layers keep two different things. The handler keeps **raw answers** for addresses it knows; above it, a
 decorator around the download endpoints keeps the **parsed** answer — the offer list a search produced, for API
@@ -42,15 +42,15 @@ session marker, and its charset depends on the language, while the answer is a f
 Keeping the parse removes the charset question, the session question and the size question at once, and a
 corrected parser reaches every entry immediately because its version is part of the key.
 
-### The key is as wide as the source can answer (F-M994, F-M1118)
+### The key is as wide as the source can answer (SR-32)
 
 The key names the question, but not every part of it: the language is asked **once** for all target
 languages of the run and narrowed afterwards, and a source that offers no season pack asks pack and
-single under one key (F-M1118). What a source cannot answer differently must not split the stored
+single under one key (SR-32). What a source cannot answer differently must not split the stored
 answer. The episode stays in the key unless the source takes the season alone (`SearchTakesSeasonAlone`);
 wyzie.io cannot, because `season` without an episode answers `400` (measured 20.12.2026).
 
-### One key, one question at a time (F-M1119)
+### One key, one question at a time (SR-36)
 
 A miss is not a licence to ask again. Measured on production on 20.12.2026: two workers read a miss for
 the same key within 1,7 s and both spent a request, because the row is only written once the source has
@@ -64,7 +64,7 @@ Quota, remaining requests and rate limits are never stored. They change with eve
 a number from yesterday that a run would then decide on. This is the same rule that the statistics row needed on
 12.12.2026: read the row, never a copy of it.
 
-### One rule since 12.12.2026: the parsed answer, not the response (F-M991)
+### One rule since 12.12.2026: the parsed answer, not the response (SR-35)
 
 The shelf holds one kind of entry for the subtitle sources: the PARSED answer. A raw JSON body next to it was a
 second copy of the same fact, with its own lifetime, its own key and its own age, and the two could disagree.
@@ -98,7 +98,7 @@ the title, because an old answer is not a verdict about today.
 
 A download run writes into three stores: packs into the archive, audio signatures into the quality store,
 and answers into the shelf. All three are trimmed in the run's `finally`, so a run that dies still leaves
-its stores in order (F-M964). The weekly database refresh does the same three and folds the shelf with
+its stores in order (ST-04). The weekly database refresh does the same three and folds the shelf with
 `VACUUM`, which is the only step that returns space to the file system. A store that nobody writes into
 does not grow, so the missing trim in that week costs nothing.
 
@@ -107,7 +107,7 @@ does not grow, so the missing trim in that week costs nothing.
 Every question leaves one line at debug level: `hit` with scope, shortened key, age in minutes and bytes, `miss`
 with its reason, `stored` with bytes and lifetime. A run writes hundreds of these, so they stay off the info level.
 At the end of a download or upload run one info line sums hits, misses and writes per scope, with rows and megabytes;
-the counters start again with every run (F-M965).
+the counters start again with every run (TM-21).
 
 ### Who joins
 

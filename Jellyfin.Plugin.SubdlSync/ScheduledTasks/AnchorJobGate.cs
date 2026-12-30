@@ -14,7 +14,7 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M368 (28.10.2026): the two decisions every diced-anchor job needs, as PURE functions — testable
+/// ST-01 (28.10.2026): the two decisions every diced-anchor job needs, as PURE functions — testable
 /// without a server, a clock or a task manager.
 /// <para>
 /// Why this exists: the anchor blocks spelled both decisions inline, and the second one inside the
@@ -35,7 +35,7 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 public static class AnchorJobGate
 {
     /// <summary>
-    /// F-M368: due while the day marker is unconsumed OR a deferral is pending. The pending deferral has
+    /// ST-01: due while the day marker is unconsumed OR a deferral is pending. The pending deferral has
     /// to keep the job due — the earlier fire must not bury the retry it scheduled itself.
     /// </summary>
     /// <param name="nowLocal">Local wall-clock time — anchors are diced in local time.</param>
@@ -58,7 +58,7 @@ public static class AnchorJobGate
            && (lastMarker != marker || deferPending);
 
     /// <summary>
-    /// F-M368: the deadline gate, evaluated SEPARATELY from <see cref="IsDue"/>. No deferral, or one that
+    /// ST-01: the deadline gate, evaluated SEPARATELY from <see cref="IsDue"/>. No deferral, or one that
     /// has arrived, lets the job through; a deadline in the future holds it back for another tick.
     /// </summary>
     /// <param name="nowUtc">The current instant — deadlines are UTC.</param>
@@ -68,14 +68,14 @@ public static class AnchorJobGate
         => deferredUntil == DateTime.MinValue || nowUtc >= deferredUntil;
 
     /// <summary>
-    /// F-M666 (operator order 21.11.2026, "Retetch also counts the postprocessing"): the upload
+    /// SR-11 (operator order 21.11.2026, "Retetch also counts the postprocessing"): the upload
     /// postprocessing holds the refetch back like a held run lock — same deferral, same deadline, same
     /// budget, and the slot stays claimable because the marker is not consumed.
     /// <para>
     /// It is a pure reason, not a second mechanism: the caller does with the string exactly what it does
     /// with "run holds the lock". Three ways the answer can be "no hold", each of them deliberate:
     /// the upload direction is off (nothing can fire the postprocessing, so an old moment must not block
-    /// the refetch for ever), the delay is 0 (the operator switched the postprocessing off — F-M445 — and
+    /// the refetch for ever), the delay is 0 (the operator switched the postprocessing off — UP-27 — and
     /// no anchor exists), and the armed moment has already arrived (the postprocessing block ran first in
     /// this tick and either fired it or could not, in which case holding the refetch would be a loop).
     /// </para>
@@ -83,8 +83,8 @@ public static class AnchorJobGate
     /// <param name="nowUtc">The current instant — moments are UTC.</param>
     /// <param name="postprocessDueUtc">The armed postprocessing moment, or null when none is armed.</param>
     /// <param name="postprocessingRunning">True while an upload postprocessing run is working.</param>
-    /// <param name="uploadEnabled">The upload direction of the source — the postprocessing only exists with it (F-M291).</param>
-    /// <param name="postprocessDelayMinutes">The configured delay; 0 means the postprocessing is inactive (F-M445).</param>
+    /// <param name="uploadEnabled">The upload direction of the source — the postprocessing only exists with it (UP-27).</param>
+    /// <param name="postprocessDelayMinutes">The configured delay; 0 means the postprocessing is inactive (UP-27).</param>
     /// <returns>The reason for the status line and the log, or null when the refetch may fire.</returns>
     public static string? UploadPostprocessHold(
         DateTime nowUtc,
@@ -116,7 +116,7 @@ public static class AnchorJobGate
     }
 
     /// <summary>
-    /// F-M368: deadlines are stored in UTC. A state file written before this change can carry a LOCAL
+    /// ST-01: deadlines are stored in UTC. A state file written before this change can carry a LOCAL
     /// value, and <see cref="DateTime"/> comparisons ignore <see cref="DateTime.Kind"/> — so it has to be
     /// converted on the way in, or the mixed clock survives the upgrade.
     /// </summary>

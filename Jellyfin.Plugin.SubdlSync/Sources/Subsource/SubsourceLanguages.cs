@@ -68,7 +68,7 @@ public static class SubsourceLanguages
     /// The region only decides where the site separates the language by it: Brazilian
     /// Portuguese (<c>brazilian_portuguese</c>) versus European (<c>portuguese</c>),
     /// traditional Chinese (<c>big_5_code</c>) versus simplified (<c>chinese_bg_code</c>).
-    /// Unknown means unknown: null, not the first letter (F-M798).
+    /// Unknown means unknown: null, not the first letter (UP-09).
     /// </para>
     /// </summary>
     /// <param name="code">The incoming code, in any spelling.</param>

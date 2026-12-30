@@ -13,7 +13,7 @@ using Jellyfin.Plugin.SubScribe.Registry;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M517: what a log line may say about storing a counterpart-site number.
+/// TM-16: what a log line may say about storing a counterpart-site number.
 /// <para>
 /// It says HOW (via the media hash or via the path) — or honestly that nothing was written
 /// and why. Before, with a missing hash it said "stored" resp. "not stored: no

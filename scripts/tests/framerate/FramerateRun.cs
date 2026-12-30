@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T156 / F-M350: the upload reports the FRAME RATE CODE of the item's video.
+// T156 / TM-09: the upload reports the FRAME RATE CODE of the item's video.
 //
 // THREE THINGS ARE ASSERTED, and the first two are executed rather than read:
 //
@@ -26,10 +26,10 @@
 //      carry a broken average (1000) with a correct real rate, 18 a good average with a real rate 0.05+
 //      off, 11 have both mapping to different codes. CodeFor(average, real) must take the average when it
 //      maps, fall back to the real rate when it does not, and prefer the average on the 11 conflicts
-//      (consistency with the download gate, F-M43). Both fields are handed over once per ITEM, not per
+//      (consistency with the download gate, DL-03). Both fields are handed over once per ITEM, not per
 //      uploadable track.
 //   4. THE WIRING IS ON THE SOURCE. A green table with the upload still sending "0" is exactly the
-//      bug this replaced (the hardcoded quality of F-M344). So the client must send the PARAMETER,
+//      bug this replaced (the hardcoded quality of TM-09). So the client must send the PARAMETER,
 //      the pipeline must compute it from the item's video stream, and the phase-3 call must hand
 //      that value over. `production_type` is asserted to remain the literal "0": SubDL documents no
 //      value list for it, and guessing an enum is worse than an explicit default.
@@ -129,7 +129,7 @@ Check(client.Contains("string framerate = Pipeline.ScribeFramerate.Unknown"),
       "the parameter defaults to SubDL's unknown code, not to a guessed rate");
 Check(pipeline.Contains("ScribeFramerate.CodeFor(video.AverageFrameRate, video.RealFrameRate)"),
       "the pipeline hands BOTH rates to ScribeFramerate (average first, real as fallback)");
-// F-M769: der Auftrag der Quelle traegt die Bildrate als Feld — der erkannte Code geht denselben Weg.
+// CF-23: der Auftrag der Quelle traegt die Bildrate als Feld — der erkannte Code geht denselben Weg.
 Check(pipeline.Contains("Framerate = framerate ?? string.Empty,"),
       "the computed code reaches the API call");
 Check(pipeline.Contains("framerate: itemFramerate"),

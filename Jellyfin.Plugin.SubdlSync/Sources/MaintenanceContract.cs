@@ -36,16 +36,16 @@ public enum SubmissionState
 }
 
 /// <summary>
-/// F-M729: a submission, described neutrally — what the follow-up needs and nothing beyond that.
+/// SR-12: a submission, described neutrally — what the follow-up needs and nothing beyond that.
 /// <para>
 /// There are TWO identifiers, because the sites carry two: <see cref="Handle"/> is the handle with
 /// which it is withdrawn, <see cref="EntryHandle"/> the id of the published entry as soon as there
-/// is one. They lie in different number ranges (F-M435), which is why they are two fields and
+/// is one. They lie in different number ranges (UP-14), which is why they are two fields and
 /// not one.
 /// </para>
 /// <para>
 /// Languages cross the boundary in our ISO 639-2 spelling (the same rule as with the four
-/// requests, F-M682) — the engine translates the spelling of its own site itself.
+/// requests, ST-26) — the engine translates the spelling of its own site itself.
 /// </para>
 /// </summary>
 /// <param name="Handle">The handle with which this submission is withdrawn.</param>
@@ -77,13 +77,13 @@ public sealed record SourceSubmission(
     int Episode = 0);
 
 /// <summary>
-/// F-M729: the question for one's own submissions.
+/// SR-12: the question for one's own submissions.
 /// </summary>
 /// <param name="Published">True asks for the published entries, false for the still open submissions.</param>
 /// <param name="MaxPages">Upper bound of the pages that are walked (safety, not cadence).</param>
 /// <param name="NewerThan">
 /// The water mark: the list is newest first, and the engine stops as soon as it sees entries
-/// that are older (F-M437). Null means "from the beginning".
+/// that are older (UP-26). Null means "from the beginning".
 /// </param>
 /// <param name="StartPage">First page — 1 for the follow-up, a higher number only for diagnostics.</param>
 public sealed record SourceSubmissionQuery(
@@ -93,7 +93,7 @@ public sealed record SourceSubmissionQuery(
     int StartPage = 1);
 
 /// <summary>
-/// F-M729: the answer to <see cref="ISourceMaintenance.ListAsync"/>.
+/// SR-12: the answer to <see cref="ISourceMaintenance.ListAsync"/>.
 /// </summary>
 /// <param name="Submissions">The entries, in the source's order.</param>
 /// <param name="Fault">The normalized fault, or <see cref="SourceFault.None"/>.</param>
@@ -117,8 +117,8 @@ public sealed record SourceSubmissionAnswer(
 }
 
 /// <summary>
-/// F-M729: the answer to <see cref="ISourceMaintenance.WithdrawAsync"/> — the same outcome as when
-/// sending (F-M685), so that the caller does not have to learn two vocabularies.
+/// SR-12: the answer to <see cref="ISourceMaintenance.WithdrawAsync"/> — the same outcome as when
+/// sending (ST-35), so that the caller does not have to learn two vocabularies.
 /// </summary>
 /// <param name="Outcome">Accepted, refused, busy or failed.</param>
 /// <param name="Reason">The source's plain text, when it gives one.</param>
@@ -145,14 +145,14 @@ public sealed record SourceWithdrawAnswer(SourceOutcome Outcome, string? Reason 
 }
 
 /// <summary>
-/// F-M729 (operator decision 24.11.2026: "Second narrow contract as maintenance engine. With
+/// SR-12 (operator decision 24.11.2026: "Second narrow contract as maintenance engine. With
 /// credentials from the source config file"): the account maintenance of a source — a SECOND,
 /// optional contract next to the four requests, not a fifth request.
 /// <para>
 /// Occasion: the upload follow-up needs "list own submissions" and "withdraw entry".
 /// Neither is work on a subtitle but bookkeeping of the uploader account, and only one
 /// source can do it at all (SubDL keeps a submission list; tvsubtitles does not, moviesubtitles has
-/// no upload). F-M682 fixed the contract expressly at four requests — this one here does
+/// no upload). ST-26 fixed the contract expressly at four requests — this one here does
 /// not extend it: <see cref="ISourceEngine"/> stays at four methods, and whoever has no account
 /// maintenance simply does not implement this interface.
 /// </para>
@@ -160,7 +160,7 @@ public sealed record SourceWithdrawAnswer(SourceOutcome Outcome, string? Reason 
 /// The boundary rules apply unchanged: the engine does not create an HttpClient for itself (it is
 /// passed in), it knows neither the store nor our id forms, and only neutral data crosses the
 /// boundary. The credentials it reads from its OWN settings file (<c>sources/&lt;key&gt;.json</c>,
-/// F-M683/F-M694), not from the plugin configuration.
+/// ST-27/ST-28), not from the plugin configuration.
 /// </para>
 /// </summary>
 public interface ISourceMaintenance
@@ -186,7 +186,7 @@ public interface ISourceMaintenance
 }
 
 /// <summary>
-/// F-M730: how a source stands — green, yellow or red. The same traffic light the status page shows,
+/// SR-13: how a source stands — green, yellow or red. The same traffic light the status page shows,
 /// only without the page knowing the source.
 /// </summary>
 public enum SourceHealth
@@ -202,7 +202,7 @@ public enum SourceHealth
 }
 
 /// <summary>
-/// F-M730: ONE light on the status page, as the source itself describes it. The key is a
+/// SR-13: ONE light on the status page, as the source itself describes it. The key is a
 /// data value (the page hangs its tile on it), the label is plain text, and the plain text of the
 /// message comes from the source — it names none of our ids and no credentials.
 /// </summary>
@@ -219,7 +219,7 @@ public sealed record SourceStatusLight(
     string Message);
 
 /// <summary>
-/// F-M730: a source's answer to "how do you stand". It carries its lights and, when it keeps an
+/// SR-13: a source's answer to "how do you stand". It carries its lights and, when it keeps an
 /// account, the numbers of its quota — more the page does not know and more it does not need.
 /// </summary>
 /// <param name="Source">The key of the source.</param>
@@ -241,7 +241,7 @@ public sealed record SourceStatusAnswer(
     long LatencyMs = 0);
 
 /// <summary>
-/// F-M733: what a source's quota says right now, in neutral words.
+/// SR-13: what a source's quota says right now, in neutral words.
 /// </summary>
 public enum SourceQuotaState
 {
@@ -252,7 +252,7 @@ public enum SourceQuotaState
     Spent,
 
     /// <summary>
-    /// F-M835 (operator announcement 30.11.2026: "With an hourly limit ss pause/remove it for the
+    /// SR-24 (operator announcement 30.11.2026: "With an hourly limit ss pause/remove it for the
     /// current run"): the HOURLY budget is used up. The source drops out of the chain for the rest of
     /// the run — but WITHOUT recovery fire: in an hour it is back by itself.
     /// </summary>
@@ -263,8 +263,8 @@ public enum SourceQuotaState
 }
 
 /// <summary>
-/// F-M733: the answer to "how much is still free today". It carries what the run needs to tell
-/// short-term throttling from a daily limit (F-M238): the outcome and, when known, the
+/// SR-13: the answer to "how much is still free today". It carries what the run needs to tell
+/// short-term throttling from a daily limit (RS-04): the outcome and, when known, the
 /// numbers and the time of the reset.
 /// </summary>
 /// <param name="State">The outcome.</param>
@@ -278,7 +278,7 @@ public sealed record SourceQuotaAnswer(
     int Remaining = -1,
     DateTimeOffset? ResetAtUtc = null,
     string? Reason = null,
-    // F-M811 (operator task 29.11.2026: "now SubDL needs plan: free, Opensubtitles plan: XXX"):
+    // SR-22 (operator task 29.11.2026: "now SubDL needs plan: free, Opensubtitles plan: XXX"):
     // Every source names its plan ITSELF — "Sub leecher" at opensubtitles.com, "Free" at subdl.com.
     // The name is not invented in the UI and not looked up from a list in the plugin:
     // it is what the source says about the account that delivered the numbers. null means "this
@@ -286,7 +286,7 @@ public sealed record SourceQuotaAnswer(
     string? Plan = null)
 {
     /// <summary>
-    /// F-M839: Does this source keep a quota at all? Only then does its row belong on the page —
+    /// SR-40: Does this source keep a quota at all? Only then does its row belong on the page —
     /// even when the number cannot be read at the moment (for instance because the login fails with
     /// HTTP 503). Before, "unreadable and no limit" alone decided about omitting, and with that the
     /// whole bar block of opensubtitles.com disappeared along with the failed login (measured
@@ -295,7 +295,7 @@ public sealed record SourceQuotaAnswer(
     public bool KeepsQuota { get; init; }
 
     /// <summary>
-    /// F-M1164 (operator 25.12.2026, on the subsource bars: "Nur für subsource ist das so",
+    /// SR-40 (operator 25.12.2026, on the subsource bars: "Nur für subsource ist das so",
     /// after the day row had reported "state Spent, 5186/7200 left, next 2026-12-25 06:00"):
     /// what the BAR of this direction shows when the verdict belongs to the OTHER pot. The
     /// answer keeps its own state — the run must still leave the source alone for this cycle —
@@ -305,7 +305,7 @@ public sealed record SourceQuotaAnswer(
     public SourceQuotaAnswer? BarRow { get; init; }
 
     /// <summary>
-    /// F-M839: Does the report name a WINDOW instead of a direction? The fifth source knows no
+    /// SR-40: Does the report name a WINDOW instead of a direction? The fifth source knows no
     /// quota of its own — its limits are pure rates per window (operator question 30.11.2026:
     /// "Do we even have ss api limits or only rate limits"; the site's instructions name only
     /// "60 requests per minute, 1.800 per hour, 7.200 per day"). Its two rows are therefore called
@@ -314,7 +314,7 @@ public sealed record SourceQuotaAnswer(
     public string? Window { get; init; }
 
     /// <summary>
-    /// F-M1045: the window in which a real quota expires — in the wording of the answer
+    /// SR-40: the window in which a real quota expires — in the wording of the answer
     /// (`"period": "day"` at subdl.com). It is appended to the direction ("downloads (day)"),
     /// not put in its place: unlike <see cref="Window"/>, "downloads" therefore stays
     /// and the row still says what the number refers to. Empty means: the answer
@@ -324,7 +324,7 @@ public sealed record SourceQuotaAnswer(
 }
 
 /// <summary>
-/// F-M730: the THIRD, narrow contract — the self-report of a source. Operator decision
+/// SR-13: the THIRD, narrow contract — the self-report of a source. Operator decision
 /// 24.11.2026: "That could also be brought into the maintenance/status engine." Until then the
 /// status page built its clients itself and read the credentials from the plugin configuration; now
 /// it asks every source how it stands and only paints tiles.
@@ -342,7 +342,7 @@ public interface ISourceStatus
 
     /// <summary>
     /// Gets the name under which the source stands in the UI (`OpenSubtitles.com`,
-    /// `tvst (tvsubtitles.net)`). F-M811: the bars per source need it, and it belongs to the
+    /// `tvst (tvsubtitles.net)`). SR-22: the bars per source need it, and it belongs to the
     /// self-report — the UI should not have to look it up in a second list
     /// that then reads differently from the tile next to it.
     /// </summary>
@@ -350,7 +350,7 @@ public interface ISourceStatus
 
 
     /// <summary>
-    /// Gets this light's own timeout (F-M1063).
+    /// Gets this light's own timeout (SR-47).
     /// <para>
     /// WHY EVERY SOURCE ITSELF: the status page used to ask all sources with the same limit (20 s).
     /// Measured on 15.12.2026, tvsubtitles.net needed 11.9 s, while SubDL and OpenSubtitles answered
@@ -368,8 +368,8 @@ public interface ISourceStatus
     Task<SourceStatusAnswer> StatusAsync(CancellationToken ct);
 
     /// <summary>
-    /// F-M733: the quota, read LIVE — the run control decides with it whether a 429 is
-    /// short-term throttling or the daily limit (F-M238), and must not fall back on a
+    /// SR-13: the quota, read LIVE — the run control decides with it whether a 429 is
+    /// short-term throttling or the daily limit (RS-04), and must not fall back on a
     /// cached number from the self-report for that.
     /// </summary>
     /// <param name="forDownload">True for the download counter, false for search/upload.</param>

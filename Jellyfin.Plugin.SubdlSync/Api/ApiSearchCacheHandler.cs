@@ -21,7 +21,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M963: the one door to the response store. It sits in the HTTP chain and answers GET responses
+/// TM-20: the one door to the response store. It sits in the HTTP chain and answers GET responses
 /// of the four interfaces from <see cref="ApiSearchCache"/> — TMDb, SubDL, OpenSubtitles and
 /// subsource.net.
 /// <para>
@@ -72,9 +72,9 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
                 : ("tmdb:detail", TimeSpan.FromDays(3));
         }
 
-        // F-M991 (operator decision 12.12.2026: "What is cached is the parsed fetch — html/api(json...)",
+        // SR-35 (operator decision 12.12.2026: "What is cached is the parsed fetch — html/api(json...)",
         // "then it is uniform"): the three subtitle interfaces are no longer stored HERE.
-        // Their result already lies parsed in the same store (CachedDownloadEndpoint, F-M989) — a
+        // Their result already lies parsed in the same store (CachedDownloadEndpoint, SR-35) — a
         // raw JSON response next to it was a second copy of the same information, with its own lifetime, own
         // key and own age. One rule for all: parsed is stored, raw is not.
         // Only TMDb's id responses stay raw: they are not read as a hit list
@@ -149,7 +149,7 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
     }
 
     /// <summary>
-    /// F-M963: "found nothing" lives shorter than a hit — new entries appear over
+    /// TM-20: "found nothing" lives shorter than a hit — new entries appear over
     /// time, and an empty response must not hide them for an hour.
     /// </summary>
     /// <param name="ttl">The rule's lifetime.</param>

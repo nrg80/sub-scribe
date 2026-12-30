@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M604 (operator instruction 18.11.2026: "Stored version with signature. On a new signature, try
+/// UP-23 (operator instruction 18.11.2026: "Stored version with signature. On a new signature, try
 /// a new pack formation." and the question before it: "what if the pack members have changed?
 /// … a checksum over the file sizes and file storage dates … or are there simpler/more efficient
 /// ways? Storage date of the last pack member e.g.?"): the verdict "for this season no pack can be
@@ -44,7 +44,7 @@ public static class PackSeasonStore
     public const string PackPossible = "pack";
 
     /// <summary>
-    /// F-M657/F-M658: namespace of the FILLING. The collector writes its verdict ("no pack, because episode N cannot
+    /// SR-06/SR-09: namespace of the FILLING. The collector writes its verdict ("no pack, because episode N cannot
     /// join") under this suffix, because it only knows the season signature; the plan previously
     /// asked exclusively its own namespace and never saw the verdict. Both sides now
     /// ask via <see cref="StillImpossibleAny"/>.
@@ -52,7 +52,7 @@ public static class PackSeasonStore
     public const string FillTagSuffix = "|fill";
 
     /// <summary>
-    /// F-M1202: removes an appended rule version suffix from a stored signature. Between 26.12.2026
+    /// SR-45: removes an appended rule version suffix from a stored signature. Between 26.12.2026
     /// and 28.12.2026 the season verdicts carried <c>|plan=N</c> and the fill verdicts <c>|fill=N</c>;
     /// those rows stay in the store and are not migrated. The comparison ignores the suffix on both
     /// sides, so that an old row with a suffix still matches a new plain signature. Nothing is deleted.
@@ -93,7 +93,7 @@ public static class PackSeasonStore
 
     private static ScribeSqliteContext? _db;
 
-    /// <summary>F-M1023: the log output for the read-back line; set while appending.</summary>
+    /// <summary>CF-19: the log output for the read-back line; set while appending.</summary>
     public static Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
 
     /// <summary>
@@ -121,7 +121,7 @@ public static class PackSeasonStore
            + "|" + KanonischerTag(langTag);
 
     /// <summary>
-    /// F-M1058: the language part of a key is canonical and upper case.
+    /// ST-51: the language part of a key is canonical and upper case.
     /// <para>
     /// Before that <see cref="KeyOf"/> only lowered the spelling: "GER non-HI" became "ger non-hi", the
     /// language migration at start raised it to "DEU non-HI" — and the next run lowered it again. Now
@@ -237,7 +237,7 @@ public static class PackSeasonStore
             return false;
         }
 
-        // F-M1175: verdicts of the OLD file question are not binding any more. They were written from a
+        // UP-49: verdicts of the OLD file question are not binding any more. They were written from a
         // live stream list that answers "nothing" right after a file arrives, and they refused whole
         // seasons for good (measured 25.12.2026: 70 of 71 variants for tt32375763 while the files carry
         // 36 languages). The census replaces that question, so these rows count as not present — even
@@ -254,13 +254,13 @@ public static class PackSeasonStore
 
         if (!string.Equals(PlainSignature(signature), PlainSignature(currentSignature), StringComparison.Ordinal))
         {
-            // F-M1026/F-M1202: THE line that has been missing for weeks. The verdict is there, but its signature no
+            // CF-19/SR-45: THE line that has been missing for weeks. The verdict is there, but its signature no
             // longer matches — here both versions stand side by side so that the difference can be
             // named instead of guessed. Old rows with a rule suffix (|plan=N or |fill=N) are compared
             // without that suffix; nothing is deleted.
             Pipeline.LogUtil.Detail(
                 Logger,
-                "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (F-M1026)",
+                "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (CF-19)",
                 KeyOf(imdbId, season, langTag), signature, currentSignature);
             return false;
         }
@@ -270,7 +270,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M657/F-M1202: asks BOTH namespaces — the plan's (language tag, signature with store count) and
+    /// SR-06/SR-45: asks BOTH namespaces — the plan's (language tag, signature with store count) and
     /// the filling's (language tag + <see cref="FillTagSuffix"/>, pure season signature). A verdict that
     /// arose during collection previously applied only to the collector; the plan checked the same pair
     /// against the files again in the next run. Old fill rows with a <c>|fill=N</c> suffix still match
@@ -306,7 +306,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972 (operator approval 11.12.2026: "Ok"): why a stored verdict no longer applies.
+    /// UP-40 (operator approval 11.12.2026: "Ok"): why a stored verdict no longer applies.
     /// <para>
     /// Measured on the upload run of 11.12.2026: 502 verdicts written, 8 reused, 614
     /// fill attempts in 403 s. So the verdicts were all there — only their signature no longer matched.
@@ -337,7 +337,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: the fingerprint of a signature — eight characters, enough to compare, too little to
+    /// UP-40: the fingerprint of a signature — eight characters, enough to compare, too little to
     /// fill a log line.
     /// </summary>
     /// <param name="signature">The signature.</param>
@@ -350,7 +350,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: compares a stored verdict with today's signature and names the difference.
+    /// UP-40: compares a stored verdict with today's signature and names the difference.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
@@ -374,7 +374,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: which part of the signature differs — the episode list or the files.
+    /// UP-40: which part of the signature differs — the episode list or the files.
     /// </summary>
     private static string DescribeDifference(string stored, string current)
     {
@@ -437,7 +437,7 @@ public static class PackSeasonStore
 
                 db.SaveChanges();
 
-                // F-M1023: the verdict is read back. To this day not a single line in the log said
+                // CF-19: the verdict is read back. To this day not a single line in the log said
                 // whether a "no pack" arrived at all — and without this line a state store cannot be
                 // distinguished from a silent failure.
                 var zurueck = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
@@ -460,11 +460,11 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M660 (operator 20.11.2026: "Please lift the track lock via the GUI" and then "Yes, but
+    /// ST-18 (operator 20.11.2026: "Please lift the track lock via the GUI" and then "Yes, but
     /// selectable in the drop down menu"): withdraws ALL season verdicts of a series/season — the
     /// plan namespace (<see cref="SeasonTag"/>) and every fill namespace (<c>tag|fill</c>).
     /// <para>
-    /// The file reset (F-M620/F-M644) clears stamps, track verdicts and the refusal in the
+    /// The file reset (ST-18/SR-06) clears stamps, track verdicts and the refusal in the
     /// <c>packs</c> row; but the verdicts of the pack phase live HERE, keyed by the signature of
     /// the files. As long as the files are unchanged, the signature still matches — despite a
     /// lifted track lock the season would stay locked (measured on 20.11.2026 on
@@ -476,7 +476,7 @@ public static class PackSeasonStore
     /// <param name="season">Season number.</param>
     /// <returns>Number of verdicts removed.</returns>
     /// <summary>
-    /// F-M1175: takes back the verdicts of the OLD file question — the rows that say „neither the
+    /// UP-49: takes back the verdicts of the OLD file question — the rows that say „neither the
     /// store nor the files carry this language". They were written when the pack phase asked Jellyfin
     /// for a stream list that was still empty, and they refused whole seasons for good (measured
     /// 25.12.2026: 70 of 71 variants for tt32375763). The census replaces that question with a written
@@ -522,7 +522,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M1175: is this stored reason one of the old file question? Two wordings exist — the plan's and
+    /// UP-49: is this stored reason one of the old file question? Two wordings exist — the plan's and
     /// the collector's — and both were written from a live stream list that answers "nothing" right
     /// after a file arrives.
     /// </summary>
@@ -542,7 +542,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M739: forgets ALL stored season verdicts. Needed when a series was judged under a wrong
+    /// ST-38: forgets ALL stored season verdicts. Needed when a series was judged under a wrong
     /// id and the operator wants it judged again — the old rows are no longer reachable via
     /// their key, but they take up space and make the table
     /// unreadable.
@@ -623,8 +623,8 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
-    /// self-help the TMDb store has had since F-M545. Attaching via
+    /// ST-17: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help the TMDb store has had since QA-09. Attaching via
     /// <c>Plugin.AttachStores</c> remains the regular route; this here is the net below it.
     /// </summary>
     /// <returns>The data context, or null when there is none.</returns>
@@ -650,7 +650,7 @@ public static class PackSeasonStore
 }
 
 /// <summary>
-/// F-M604: one stored pack verdict — season (or one language of it), the signature it was made for, and
+/// UP-23: one stored pack verdict — season (or one language of it), the signature it was made for, and
 /// why. The signature is what keeps an old verdict from suppressing a new attempt.
 /// </summary>
 public class PackSeasonEntity

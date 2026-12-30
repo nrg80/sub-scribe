@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M998: a test bench for the statistics counting, directly on a running server.
+/// : a test bench for the statistics counting, directly on a running server.
 /// <para>
 /// Operator instruction 12.12.2026: "I thought this would be easy to count, but it obviously
 /// is not. Please set up a test setup on jf prod for the statistics counting." That is why this bench
@@ -125,7 +125,7 @@ public class StatsProbe : ControllerBase
                 Encoding.UTF8.GetBytes(Subtitle("episode"))),
             "a source that returns the unpacked episode says one; the search knows ten, and ten wins");
 
-        // F-M1002: the upload side in the same call. Until then the bench proved only the
+        // CF-16: the upload side in the same call. Until then the bench proved only the
         // download lines, and the submission side only showed up in the panel ("21/0").
         void RowPaar(string name, (int Files, int Subs) erwartet, (int Files, int Subs) gezaehlt, string note)
         {
@@ -139,7 +139,7 @@ public class StatsProbe : ControllerBase
 
         RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
         RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
-        // F-M1030 (operator, 14.12.2026: "take zip file, count contents"): what is counted is the
+        // LG-06 (operator, 14.12.2026: "take zip file, count contents"): what is counted is the
         // submitted body. A single body with HI and plain text is TWO subtitles, not one.
         RowPaar(
             "upload-single-hi-and-plain",

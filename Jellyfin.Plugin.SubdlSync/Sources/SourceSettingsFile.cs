@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: the ONE small shared helper for the settings files of the sources. It knows the
+/// ST-27: the ONE small shared helper for the settings files of the sources. It knows the
 /// path, the reading (missing file = empty values), the atomic write (temporary file + move),
 /// the permissions (0600) and the defaults of a declaration — nothing else.
 /// <para>
@@ -41,19 +41,19 @@ public static class SourceSettingsFile
     /// <summary>The shape of the file. Stands in the file as <c>schema</c>; another number does not count.</summary>
     public const int SchemaVersion = 1;
 
-    /// <summary>F-M683: the same number as text — it stands in the name of the takeover mark (<c>.seed-1</c>).</summary>
+    /// <summary>ST-27: the same number as text — it stands in the name of the takeover mark (<c>.seed-1</c>).</summary>
     public const string SchemaNumber = "1";
 
     /// <summary>The extension of the files.</summary>
     public const string Extension = ".json";
 
-    /// <summary>F-M683: the folder of the source settings in a data folder.</summary>
+    /// <summary>ST-27: the folder of the source settings in a data folder.</summary>
     /// <param name="dataDir">The data folder of the plugin.</param>
     /// <returns>The folder <c>&lt;data folder&gt;/sources</c>.</returns>
     public static string DirIn(string dataDir) => Path.Combine(dataDir, FolderName);
 
     /// <summary>
-    /// F-M683: the file of ONE source — <c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>. The key
+    /// ST-27: the file of ONE source — <c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>. The key
     /// is checked so that no path can lead out of it and two sources never get the same file.
     /// bekommen.
     /// </summary>
@@ -71,7 +71,7 @@ public static class SourceSettingsFile
         return Path.Combine(DirIn(dataDir), key + Extension);
     }
 
-    /// <summary>F-M683: is the key usable as a file name (letters, digits, <c>-</c>, <c>_</c>)?</summary>
+    /// <summary>ST-27: is the key usable as a file name (letters, digits, <c>-</c>, <c>_</c>)?</summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when it is admissible as a file name.</returns>
     public static bool IsSafeKey(string? key)
@@ -93,7 +93,7 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: reads the file of a source. If it is missing, the values are empty and the defaults apply; if
+    /// ST-27: reads the file of a source. If it is missing, the values are empty and the defaults apply; if
     /// it is unreadable, broken or belongs to another source, the reason stands in plain text in
     /// <see cref="SourceSettings.Problem"/> — nothing is ever thrown.
     /// </summary>
@@ -101,7 +101,7 @@ public static class SourceSettingsFile
     /// <param name="key">The source key.</param>
     /// <param name="schema">The declared fields of this source.</param>
     /// <param name="logger">
-    /// F-M684: the logger that reports a READ ERROR. Until F-M683 an unreadable file was silent — the
+    /// ST-34: the logger that reports a READ ERROR. Until ST-27 an unreadable file was silent — the
     /// note stood only in the endpoint's answer, and in the log a broken source file looked like an
     /// unconfigured source.
     /// </param>
@@ -183,7 +183,7 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: writes the values of ONE source — atomically (temporary file in the same folder, then
+    /// ST-27: writes the values of ONE source — atomically (temporary file in the same folder, then
     /// a move) and with 0600 permissions. Other files are not touched.
     /// </summary>
     /// <param name="dataDir">The data folder of the plugin.</param>
@@ -246,7 +246,7 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: the defaults of a declaration as a value map — the basis of the takeover on the first
+    /// ST-27: the defaults of a declaration as a value map — the basis of the takeover on the first
     /// start. A secret carries no default and therefore does not stand in it.
     /// </summary>
     /// <param name="schema">The declared fields.</param>
@@ -266,7 +266,7 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M691: reads ONE boolean field (a switch) from the file of a source, WITHOUT knowing its declaration.
+    /// ST-28: reads ONE boolean field (a switch) from the file of a source, WITHOUT knowing its declaration.
     /// Needed because the direction switches of a source are asked at places that do not have the
     /// schema of that source at hand (tasks, endpoint filters, flow control).
     /// <para>
@@ -329,7 +329,7 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: sets the permissions of the folder to 0700 — only the owner enters it. 0600 would be
+    /// ST-27: sets the permissions of the folder to 0700 — only the owner enters it. 0600 would be
     /// wrong here: without the execute permission nobody gets to the files inside.
     /// </summary>
     /// <param name="path">The folder.</param>
@@ -350,7 +350,7 @@ public static class SourceSettingsFile
         }
     }
 
-    /// <summary>F-M683: sets the permissions of a file to 0600 (only the owner reads and writes).</summary>
+    /// <summary>ST-27: sets the permissions of a file to 0600 (only the owner reads and writes).</summary>
     /// <param name="path">The file or the folder.</param>
     public static void RestrictToOwner(string path)
     {
@@ -375,7 +375,7 @@ public static class SourceSettingsFile
         WriteIndented = true,
     };
 
-    /// <summary>F-M683: a value in the shape of its kind — switch as true/false, number as a number, otherwise text.</summary>
+    /// <summary>ST-27: a value in the shape of its kind — switch as true/false, number as a number, otherwise text.</summary>
     private static object Typed(SourceField feld, string roh) => feld.Kind switch
     {
         SourceFieldKind.Switch => string.Equals(roh, "true", StringComparison.OrdinalIgnoreCase)
@@ -387,7 +387,7 @@ public static class SourceSettingsFile
         _ => roh,
     };
 
-    /// <summary>F-M683: a JSON value as text — objects and lists are not a setting value.</summary>
+    /// <summary>ST-27: a JSON value as text — objects and lists are not a setting value.</summary>
     private static string? AsText(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.String => element.GetString() ?? string.Empty,
@@ -399,7 +399,7 @@ public static class SourceSettingsFile
     };
 
     /// <summary>
-    /// F-M684: an unreadable file — the plain-text reason goes into the settings, into a log line and
+    /// ST-34: an unreadable file — the plain-text reason goes into the settings, into a log line and
     /// into the counter of this source. The line names source and reason, NEVER a value from the file.
     /// </summary>
     /// <param name="key">The source key.</param>

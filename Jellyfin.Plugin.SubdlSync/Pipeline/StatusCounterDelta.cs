@@ -14,7 +14,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M247 (user decision 28.09.2026: "Dryrun never enters the statistics"): the cumulative counters a
+/// LG-04 (user decision 28.09.2026: "Dryrun never enters the statistics"): the cumulative counters a
 /// finished run contributes — with a dry run contributing nothing.
 /// <para>
 /// A dry run does real work: it searches, ranks, runs the id test and the QA gates, and every
@@ -61,12 +61,12 @@ public readonly struct StatusCounterDelta
         BrokenReported = brokenReported;
         SeasonPacksUploaded = seasonPacksUploaded;
         SeasonPacksDownloaded = seasonPacksDownloaded;
-        DownloadedSubs = downloadedSubs; // F-M980
-        SeasonPackSubs = seasonPackSubs; // F-M980
-        SeasonPackSubsUploaded = seasonPackSubsUploaded; // F-M985
-        UploadedSubs = uploadedSubs; // F-M999
-        FittedToSubtitle = fittedToSubtitle; // F-M928
-        RejectedReasons = rejectedReasons ?? new Dictionary<string, int>(); // F-M939
+        DownloadedSubs = downloadedSubs; // SR-34
+        SeasonPackSubs = seasonPackSubs; // SR-34
+        SeasonPackSubsUploaded = seasonPackSubsUploaded; // LG-05
+        UploadedSubs = uploadedSubs; //
+        FittedToSubtitle = fittedToSubtitle; // UP-51
+        RejectedReasons = rejectedReasons ?? new Dictionary<string, int>(); // SR-26
     }
 
     /// <summary>Gets subtitles uploaded by this run.</summary>
@@ -75,52 +75,52 @@ public readonly struct StatusCounterDelta
     /// <summary>Gets subtitles downloaded by this run.</summary>
     public long Downloaded { get; }
 
-    /// <summary>Gets the F-M286 download candidates fetched and then thrown away.</summary>
+    /// <summary>Gets the LG-04 download candidates fetched and then thrown away.</summary>
     public long RejectedDownload { get; }
 
-    /// <summary>Gets the F-M286 upload candidates discarded from the upload.</summary>
+    /// <summary>Gets the LG-04 upload candidates discarded from the upload.</summary>
     public long RejectedUpload { get; }
 
-    /// <summary>Gets the F-M308 downloaded subtitles fitted to their audio track.</summary>
+    /// <summary>Gets the LG-03 downloaded subtitles fitted to their audio track.</summary>
     public long FittedToAudio { get; }
 
-    /// <summary>Gets the F-M928 downloaded subtitles fitted against the embedded subtitle track.</summary>
+    /// <summary>Gets the UP-51 downloaded subtitles fitted against the embedded subtitle track.</summary>
     public long FittedToSubtitle { get; }
 
     /// <summary>
-    /// F-M939: the reasons the candidates of this run were rejected (reason → count). Empty when nothing
+    /// SR-26: the reasons the candidates of this run were rejected (reason → count). Empty when nothing
     /// was rejected or the run was a dry run.
     /// </summary>
     public IReadOnlyDictionary<string, int> RejectedReasons { get; }
 
-    /// <summary>Gets the F-M311 media files whose language codes were written into their container.</summary>
+    /// <summary>Gets the LG-05 media files whose language codes were written into their container.</summary>
     public long LanguageCodesAllocated { get; }
 
-    /// <summary>Gets the F-M455 broken subtitles this run reported to SubDL and the portal accepted.</summary>
+    /// <summary>Gets the DL-16 broken subtitles this run reported to SubDL and the portal accepted.</summary>
     public long BrokenReported { get; }
 
     /// <summary>
-    /// F-M759: season packs uploaded by this run — one accepted container is one pack, and its members
+    /// CF-17: season packs uploaded by this run — one accepted container is one pack, and its members
     /// are counted nowhere else.
     /// </summary>
     public long SeasonPacksUploaded { get; }
 
     /// <summary>
-    /// F-M759: season packs downloaded by this run — one fetched archive is one pack; further episodes
+    /// CF-17: season packs downloaded by this run — one fetched archive is one pack; further episodes
     /// from the same archive count neither as a pack nor as a subtitle.
     /// </summary>
     public long SeasonPacksDownloaded { get; }
 
-    /// <summary>Gets F-M980: subtitles contained in the saved single files of this run.</summary>
+    /// <summary>Gets SR-34: subtitles contained in the saved single files of this run.</summary>
     public long DownloadedSubs { get; }
 
-    /// <summary>Gets F-M980: subtitles contained in the saved season archives of this run.</summary>
+    /// <summary>Gets SR-34: subtitles contained in the saved season archives of this run.</summary>
     public long SeasonPackSubs { get; }
 
-    /// <summary>Gets the subtitles inside the season packs uploaded by this run (F-M985).</summary>
+    /// <summary>Gets the subtitles inside the season packs uploaded by this run (LG-05).</summary>
     public long SeasonPackSubsUploaded { get; }
 
-    /// <summary>Gets the subtitles in the individual deliveries (F-M999).</summary>
+    /// <summary>Gets the subtitles in the individual deliveries ().</summary>
     public long UploadedSubs { get; }
 
     /// <summary>Gets a value indicating whether this delta leaves the statistics row untouched.</summary>
@@ -132,7 +132,7 @@ public readonly struct StatusCounterDelta
            && DownloadedSubs == 0 && SeasonPackSubs == 0;
 
     /// <summary>
-    /// F-M247: builds the delta for one direction run, discarding everything a dry run produced.
+    /// LG-04: builds the delta for one direction run, discarding everything a dry run produced.
     /// <para>
     /// At most one of the two summaries is non-null for a given run, so each is judged on its own
     /// flag: a dry upload must not zero a real download's numbers, and the other way round.
@@ -140,7 +140,7 @@ public readonly struct StatusCounterDelta
     /// </summary>
     /// <param name="upload">The upload summary, or null when this run was a download.</param>
     /// <param name="download">The download summary, or null when this run was an upload.</param>
-    /// <param name="languageCodesAllocated">F-M311: codes the SEEDER wrote for this run. Not part of
+    /// <param name="languageCodesAllocated">LG-05: codes the SEEDER wrote for this run. Not part of
     /// either summary — the seeder runs before both directions — so it arrives on its own and is
     /// passed through untouched. Zero already when a dry run or the switch stood the write down, so
     /// no dry-run filter is needed here: the count cannot exist in a run that wrote nothing.</param>
@@ -152,30 +152,30 @@ public readonly struct StatusCounterDelta
 
         return new StatusCounterDelta(
             uploaded: uploadDry ? 0 : upload?.Uploaded ?? 0,
-            // F-M958 (operator instruction 10.12.2026: "A download is something that was downloaded
+            // LG-06 (operator instruction 10.12.2026: "A download is something that was downloaded
             // and is further processed … counted here as pack and as single sub", selection: "Everything"):
             // a download is the fetch. So stored single subs, the ones stored without significance
             // and the ones rejected after processing count together — packs separately, because an
             // archive is one download and not twenty.
-            // F-M987: the same number the running run shows — one source for both displays.
+            // LG-06: the same number the running run shows — one source for both displays.
             downloaded: downloadDry ? 0 : download?.StatisticDownloaded ?? 0,
-            // F-M958: the line is called "rejected after being fetched" — so only what actually arrived.
+            // LG-06: the line is called "rejected after being fetched" — so only what actually arrived.
             rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0,
-            // F-M595: the statistics count only the QA verdicts, not every rejected track.
+            // LG-04: the statistics count only the QA verdicts, not every rejected track.
             rejectedUpload: uploadDry ? 0 : upload?.RejectedQaFail ?? 0,
             fittedToAudio: downloadDry ? 0 : download?.FittedToAudio ?? 0,
-            fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0, // F-M928
+            fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0, // UP-51
             languageCodesAllocated: languageCodesAllocated,
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,
-            // F-M759: a dry run delivers nothing, so it counts no packs either.
+            // CF-17: a dry run delivers nothing, so it counts no packs either.
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,
-            seasonPacksDownloaded: downloadDry ? 0 : download?.StatisticSeasonPacks ?? 0, // F-M987
-            // F-M980: the files/subs numbers. A dry run stored nothing, hence 0.
+            seasonPacksDownloaded: downloadDry ? 0 : download?.StatisticSeasonPacks ?? 0, // LG-06
+            // SR-34: the files/subs numbers. A dry run stored nothing, hence 0.
             downloadedSubs: downloadDry ? 0 : download?.DownloadedSubs ?? 0,
             seasonPackSubs: downloadDry ? 0 : download?.SeasonPackSubs ?? 0,
-            seasonPackSubsUploaded: uploadDry ? 0 : upload?.SeasonPackSubsUploaded ?? 0, // F-M985
-            uploadedSubs: uploadDry ? 0 : upload?.UploadedSubs ?? 0, // F-M999
-            // F-M939: the breakdown belongs to the fetch; a dry run contributes none.
+            seasonPackSubsUploaded: uploadDry ? 0 : upload?.SeasonPackSubsUploaded ?? 0, // LG-05
+            uploadedSubs: uploadDry ? 0 : upload?.UploadedSubs ?? 0, //
+            // SR-26: the breakdown belongs to the fetch; a dry run contributes none.
             rejectedReasons: downloadDry ? null : download?.RejectedByReason);
     }
 }

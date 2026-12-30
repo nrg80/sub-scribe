@@ -24,8 +24,8 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// Scheduled task for the SubDL download pipeline ([D] F-M41/F-M47).
-/// Refetch interval comes from RefetchInterval (unified since F-M111; default: monthly).
+/// Scheduled task for the SubDL download pipeline ([D] DL-29/DL-28).
+/// Refetch interval comes from RefetchInterval (unified since RT-05; default: monthly).
 /// </summary>
 public class ScribeDownloadTask : IScheduledTask
 {
@@ -59,14 +59,14 @@ public class ScribeDownloadTask : IScheduledTask
     public string Description => "Searches missing subtitles for the selected libraries on SubDL and downloads them as external .srt files.";
 
     /// <inheritdoc />
-    // F-M227: every task this plugin schedules reports ONE category, so the dashboard shows one
+    // UP-30: every task this plugin schedules reports ONE category, so the dashboard shows one
     // group instead of splitting the plugin's work.
     public string Category => "Sub Scribe";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        // F-M48 (user decision 08.09.2026): no default triggers — the ScribeSchedulerCoordinator
+        // UP-01 (user decision 08.09.2026): no default triggers — the ScribeSchedulerCoordinator
         // owns all scheduled fires (diced per-installation anchors + jitter). OnArrival =
         // watcher only; Manual = dashboard only. JF persists these defaults once at first
         // registration; existing installs must have their stored DailyTrigger cleared once
@@ -75,7 +75,7 @@ public class ScribeDownloadTask : IScheduledTask
     }
 
     /// <summary>
-    /// F-M47: interval mapping to a minimum gap between refetch runs. Applied
+    /// DL-28: interval mapping to a minimum gap between refetch runs. Applied
     /// PER ITEM by the pipeline (never-searched items always pass immediately);
     /// Manual is handled here as a hard skip.
     /// </summary>
@@ -107,24 +107,24 @@ public class ScribeDownloadTask : IScheduledTask
         var config = plugin.Configuration;
         if (!config.AnyDownloadEnabled)
         {
-            // F-M366 (operator decision 20.10.2026: "We have no disabled in the traffic light").
+            // LG-16 (operator decision 20.10.2026: "We have no disabled in the traffic light").
             // The lamps know run/ok/fail/cancel/skip/defer — a disabled direction rendered as a
             // grey "skip", which reads like a run that skipped something. Nothing ran, so nothing
             // is claimed: the log carries the line, the row stays as it is.
-            LogUtil.Normal(_logger, "[Sub Scribe-D] Download pipeline disabled — run skipped, no worker row (F-M366).");
+            LogUtil.Normal(_logger, "[Sub Scribe-D] Download pipeline disabled — run skipped, no worker row (LG-16).");
             return;
         }
 
-        // F-M886 was dropped on 30.11.2026 (operator decision: "Then the feature goes away with it").
+        // RS-22 was dropped on 30.11.2026 (operator decision: "Then the feature goes away with it").
         // The anchor stepped back as long as a restart fire was pending for this direction — measured
         // on 03.12.2026 five times, every time for an appointment a good 20 hours in the future. The
-        // step-back saved nothing: an exhausted source switches itself off within the run (F-M238,
-        // F-M844, F-M835), the anchor then only asks the remaining engines. In return the library keeps
-        // running. F-M897: a fire brings its scope along (only the exhausted engines) and is picked up
+        // step-back saved nothing: an exhausted source switches itself off within the run (RS-04,
+        // SR-41, SR-24), the anchor then only asks the remaining engines. In return the library keeps
+        // running. SR-24: a fire brings its scope along (only the exhausted engines) and is picked up
         // here once.
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: false);
 
-        // F-M111 (user decision 12.09.2026): the task hands over to the event
+        // RT-05 (user decision 12.09.2026): the task hands over to the event
         // dispatcher (seed → download → upload → reseed). Idempotent: a cycle
         // already running makes this a no-op.
         // Wait for the cycle to end so the task-completion line is real.
@@ -134,16 +134,16 @@ public class ScribeDownloadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
-        // F-M1025: the start of this task, so that a later completion closes only the row
+        // : the start of this task, so that a later completion closes only the row
         // this run created itself.
         DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-download", scope);
         if (!started)
         {
-            // F-M366: a cycle is already running and this direction is part of it, but THIS task
+            // LG-16: a cycle is already running and this direction is part of it, but THIS task
             // ran nothing. The deferral belongs in the log, not in a row that would have to borrow
             // the running cycle's timestamp.
-            LogUtil.Normal(_logger, "[Sub Scribe-D] cycle already active — this task ran nothing, no worker row (F-M366).");
+            LogUtil.Normal(_logger, "[Sub Scribe-D] cycle already active — this task ran nothing, no worker row (LG-16).");
             return;
         }
         try
@@ -151,7 +151,7 @@ public class ScribeDownloadTask : IScheduledTask
             // The cycle's real end. A false return means the wait cap expired while the cycle was
             // still working — the seeder, not this task, is the honest status source then. This task
             // does no work of its own: it starts the cycle and waits.
-            // F-M919 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
+            // UP-33 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
             // total queue"): this task does no work of its own — it waits for the cycle. So that the
             // bar in Jellyfin's task list moves anyway, the waiting side reports the live state of the
             // direction every three seconds. Before that the bar stayed without a value, because the dispatcher
@@ -190,19 +190,19 @@ public class ScribeDownloadTask : IScheduledTask
                 return;
             }
 
-            // F-M365 (operator decision 20.10.2026): a download held back by a spent allowance ran
+            // LG-16 (operator decision 20.10.2026): a download held back by a spent allowance ran
             // nothing, so it gets no row at all — least of all one carrying the seeder's sentence.
             if (dispatcher.DownloadHeldByAllowance())
             {
                 return;
             }
 
-            // F-M366: neither row guard above returned, so this direction's run never began —
+            // LG-16: neither row guard above returned, so this direction's run never began —
             // nothing ran. Writing DescribeCycle here made the Download line carry the SEEDER's
             // sentence, which is a status for work that did not happen. Log only.
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe-D] cycle finished without a download run (cycleFinished {Done}, seeder {SO}/{SD}, direction {DO}/{DD}) — no worker row (F-M366).",
+                "[Sub Scribe-D] cycle finished without a download run (cycleFinished {Done}, seeder {SO}/{SD}, direction {DO}/{DD}) — no worker row (LG-16).",
                 cycleFinished,
                 seedOutcome ?? "-",
                 seedDetail ?? "-",
@@ -211,9 +211,9 @@ public class ScribeDownloadTask : IScheduledTask
         }
         catch (OperationCanceledException)
         {
-            // F-M131 (15.09.2026, user decision): the stop button aborts the CURRENT run — the
+            // UP-31 (15.09.2026, user decision): the stop button aborts the CURRENT run — the
             // dispatcher unwinds the cycle gracefully.
-            // F-M293 (user decision 03.10.2026): a JELLYFIN RESTART is not a user stop. This catch
+            // LG-15 (user decision 03.10.2026): a JELLYFIN RESTART is not a user stop. This catch
             // used to write a stop marker and call RequestUserStop unconditionally, and that call
             // sets Cancelled for BOTH directions — so a restart at 14:18 painted the download as
             // "user stop" although its own run had finished clean at 14:08, and the upload side as
@@ -233,15 +233,15 @@ public class ScribeDownloadTask : IScheduledTask
             }
             else
             {
-                // F-M366: the restart cut this task before any download run began, so "ok / restart"
+                // LG-16: the restart cut this task before any download run began, so "ok / restart"
                 // claimed a run that never happened. Log only.
-                LogUtil.Normal(_logger, "[Sub Scribe-D] jellyfin restart before any download run — no worker row (F-M366).");
+                LogUtil.Normal(_logger, "[Sub Scribe-D] jellyfin restart before any download run — no worker row (LG-16).");
             }
         }
         finally
         {
-            // F-M1025 (operator 14.12.2026: "Yes. Like upload please"): the same assurance the
-            // upload got with F-M1013. If this task ends while its row still says
+            //  (operator 14.12.2026: "Yes. Like upload please"): the same assurance the
+            // upload got with CF-18. If this task ends while its row still says
             // "run", it is closed here with the result of the run. Measured on
             // 13.12.2026: the download finished cleanly at 22:32:07 ("download: finished — lock
             // released"), but the traffic light showed "failed" with "the row was still open at the next
@@ -261,10 +261,10 @@ public class ScribeDownloadTask : IScheduledTask
                     RecordWorker(
                         plugin,
                         endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
-                        endeDetail ?? "run ended without an end of its own (F-M1025)");
+                        endeDetail ?? "run ended without an end of its own ()");
                     LogUtil.Detail(
                         _logger,
-                        "[Sub Scribe-D] the download row was still open when this task ended — closed with the run's own result (F-M1025).");
+                        "[Sub Scribe-D] the download row was still open when this task ended — closed with the run's own result ().");
                 }
             }
             catch (Exception ex)

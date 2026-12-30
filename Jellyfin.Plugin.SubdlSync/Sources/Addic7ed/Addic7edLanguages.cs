@@ -16,7 +16,7 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
 /// <summary>
-/// F-M1126: the languages of addic7ed.com. The site carries them as NUMBERS — the filter field of its
+/// SR-29: the languages of addic7ed.com. The site carries them as NUMBERS — the filter field of its
 /// season table and in the path of an episode page.
 /// <para>
 /// MEASURED 20.12.2026: the table stands in the page itself
@@ -200,7 +200,7 @@ public static class Addic7edLanguages
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
-    /// F-M1154: the form two TITLES are compared in — every character that is not a letter or a digit
+    /// SR-36: the form two TITLES are compared in — every character that is not a letter or a digit
     /// falls away. The site prints a result row as "The Walking Dead: Dead City - 01x01 - Old
     /// Acquaintances", so the colon alone made the strict comparison of the printed row AND the name
     /// fail — measured in the run of 24.12.2026 on the test instance: the slug was NOT remembered, and

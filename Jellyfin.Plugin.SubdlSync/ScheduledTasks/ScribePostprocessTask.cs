@@ -21,10 +21,10 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M176: scheduled cleanup of rejected SubDL dashboard entries. Runs independently
+/// UP-27: scheduled cleanup of rejected SubDL dashboard entries. Runs independently
 /// on its own diced anchor. The pipeline method itself holds the global run lock.
 /// </summary>
-// F-M332: the page's button starts this task (not the job endpoint) — only that task writes the durable status line.
+// UP-27: the page's button starts this task (not the job endpoint) — only that task writes the durable status line.
 public class ScribePostprocessTask : IScheduledTask
 {
     private readonly ILogger<ScribePostprocessTask> _logger;
@@ -40,7 +40,7 @@ public class ScribePostprocessTask : IScheduledTask
 
     public string Description => "Moves stored upload ids to the published entry ids and cleans up rejected entries; pages down to the last pass's watermark.";
 
-    // F-M227: every task this plugin schedules reports ONE category, so the dashboard shows one
+    // UP-30: every task this plugin schedules reports ONE category, so the dashboard shows one
     // group instead of splitting the plugin's work.
     public string Category => "Sub Scribe";
 
@@ -61,7 +61,7 @@ public class ScribePostprocessTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubDLPostprocessTask", Name);
 
-        // F-M291 (operator order 08.10.2026: "Only bind the automatic runs from postprocessing to the
+        // UP-27 (operator order 08.10.2026: "Only bind the automatic runs from postprocessing to the
         // upload, a manual one is always allowed"): there is deliberately NO UploadEnabled gate here any
         // more. The dashboard's own run button reaches the work through THIS task, so a refusal here
         // would inhibit a manual run — exactly what the order forbids. The binding lives in ONE place
@@ -80,11 +80,11 @@ public class ScribePostprocessTask : IScheduledTask
         }
         catch (OperationCanceledException)
         {
-            // F-M293 (user decision 03.10.2026): there is no stop button for this worker, so a
+            // LG-15 (user decision 03.10.2026): there is no stop button for this worker, so a
             // cancellation can only be a Jellyfin restart or a task cancel — never a user stop.
             // Reporting it as "cancelled"/"user stop" made a restart look like something the user
             // had done. The work that landed stays counted either way; the row says "restart".
-            // A fire that was pending at that moment stays pending and re-fires (F-M294).
+            // A fire that was pending at that moment stays pending and re-fires (LG-18).
             plugin.WorkerRuns.Finish("SubDLPostprocessTask", Name, Registry.WorkerRunRegistry.Outcome.Ok, "restart");
             throw;
         }

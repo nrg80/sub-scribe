@@ -11,7 +11,7 @@
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M769: what a source can say about its OWN last network state — the status of the last
+/// CF-23: what a source can say about its OWN last network state — the status of the last
 /// response, how many entries its path discarded because of a wrong field spec, why a container
 /// was unusable, and which number it has just resolved itself.
 /// <para>

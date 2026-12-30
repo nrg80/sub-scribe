@@ -21,9 +21,9 @@ The wiring follows the checklist of the specification, §21. Three points apply 
   question order **silently** — card on, lamp green, and zero requests.
 - Every declared field has a reader. The four free libraries, the nine Pro libraries and the AI switch
   are all read in the engine constructor, not only shown on the card.
-- The source sits on the **last seat**, behind opensubtitles.com — F-M1127 reset the default order
+- The source sits on the **last seat**, behind opensubtitles.com — SR-30 reset the default order
   (subsource.net, subf2m.co, addic7ed.com, tvsubtitles.net, yts-subs.com, moviesubtitles.org,
-  SubDL.com, opensubtitles.com, wyzie.io) and with it the earlier "vorletzter vor os" (F-M1118). Four
+  SubDL.com, opensubtitles.com, wyzie.io) and with it the earlier "vorletzter vor os" (SR-32). Four
   carriers state that order and all four agree: the seat list, the built engine list, the status block
   of the page and the stored `SourceOrderList`.
 
@@ -95,7 +95,7 @@ with `wz:` is refused, and a part that is not valid base64 leaves the URL empty 
 
 ## Where it sits
 
-The last seat, behind opensubtitles.com. The default order since F-M1127 is `subsource.net`,
+The last seat, behind opensubtitles.com. The default order since SR-30 is `subsource.net`,
 `subf2m.co`, `addic7ed.com`, `tvsubtitles.net`, `yts-subs.com`, `moviesubtitles.org`, `SubDL.com`,
 `opensubtitles.com`, `wyzie.io`.
 
@@ -122,7 +122,7 @@ Two things, two homes.
   question and a single-file question, because this source offers no pack and cannot answer them
   differently. Narrowing happens after the read.
 - **The file** — the bytes, in the archive store under `wyzie-<id>.srt`. A row is one file, so the store
-  wraps it into a one-entry container itself (F-M980). A second request for the same row costs nothing;
+  wraps it into a one-entry container itself (SR-34). A second request for the same row costs nothing;
   measured on 20.12.2026: first fetch 89 493 B from the net, second fetch the same bytes from the store
   with `ServedFromCache`.
 
@@ -157,29 +157,29 @@ machine rows before the answer.
 
 ## Where the rules live
 
-F-M1118 in §22 of `SPECIFICATION.md` states the requirement; this paper is the reading view of it. The
+SR-32 in §22 of `SPECIFICATION.md` states the requirement; this paper is the reading view of it. The
 code lives in `Jellyfin.Plugin.SubdlSync/Sources/Wyzie/` — `WyzieClient.cs` (search, download, usage,
 parsing), `WyzieEngine.cs` (seat, fields, the libraries, the handle, the cache), `WyzieLanguages.cs`
 (the two-letter table) and `WyzieStatus.cs` (one lamp, one counter).
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
+Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
-hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
-tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
 
-F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+RS-06 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
 
-F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+RS-06 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
 anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
 returned Transient fault; caller cancellation is rethrown and not counted.

@@ -27,7 +27,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M682: the ONE place that builds the engines. No reflection scan, no DI container, no
+/// ST-26: the ONE place that builds the engines. No reflection scan, no DI container, no
 /// service locator — the list stands here in the source, so a reader sees it in one line.
 /// <para>
 /// The registration is the only place that may know source names: every engine gets its
@@ -39,7 +39,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// The engines are built from the configuration, that is WITH the operator's switches: they
 /// are handed the <see cref="SourceEngineContext"/> (HttpClient, archive cache, logger, timer and the
 /// clients already carrying their credentials) and create none of that themselves
-/// (F-M682, boundary rule b).
+/// (ST-26, boundary rule b).
 /// </para>
 /// </summary>
 public sealed class SourceRegistry
@@ -49,7 +49,7 @@ public sealed class SourceRegistry
     private readonly IReadOnlyList<ISourceStatus> _status;
 
     /// <summary>
-    /// F-M768: the SEATS of all sources of this build — ONE line per source, and the only place where
+    /// SR-05: the SEATS of all sources of this build — ONE line per source, and the only place where
     /// a new source is registered. A seat says what the source is and can do (key,
     /// family, media types, main search, peculiarities); the switches of a run are added when the
     /// registry is built.
@@ -60,30 +60,30 @@ public sealed class SourceRegistry
     /// </para>
     /// </summary>
     public static IReadOnlyList<SourceCapabilities> Seats { get; } =
-        // F-M833 (operator announcement 30.11.2026: "please sort subsource to pos 3 in the
+        // SR-29 (operator announcement 30.11.2026: "please sort subsource to pos 3 in the
         // order by default"): subsource.net sits on the third seat, behind SubDL and
         // tvsubtitles, ahead of moviesubtitles and opensubtitles. The line here is the order —
-        // cards, registers and the query fallback read it (F-M767/F-M768).
-        // F-M836 (operator announcement 30.11.2026: "Ss is no.1. subdl is no. 2. Tvst is no. 3. Mst is no.4.
+        // cards, registers and the query fallback read it (CF-22/SR-05).
+        // SR-30 (operator announcement 30.11.2026: "Ss is no.1. subdl is no. 2. Tvst is no. 3. Mst is no.4.
         // os is no. 5"): the default order is set anew — the fifth source leads.
-        // F-M933 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
+        // SR-29 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
         // tvsubtitles.net, that is in place 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
         // moviesubtitles.org, opensubtitles.com.
-        // F-M1118 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
+        // SR-32 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
         // vorletzter vor os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
-        // F-M1120 (operator instruction 20.12.2026: "bitte einbauen, vor moviesubtitles"):
+        // SR-29 (operator instruction 20.12.2026: "bitte einbauen, vor moviesubtitles"):
         // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
         // far more films there, but its strength is English, so it must not stand before the
         // German-carrying sources.
-        // F-M1126 (operator instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"): addic7ed.com sits
+        // SR-29 (operator instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"): addic7ed.com sits
         // directly in front of tvsubtitles.net — both media types, German included, but it is addressed
         // by NAME only, so a run that knows just an id cannot enter it and it must not lead.
-        // F-M1127 (Bedieneranweisung 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
+        // SR-30 (Bedieneranweisung 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
         // 5: yts-subs, 6: mst, 7: subdl 8: os, 9: wyzie" — die Vorgabe der Reihenfolge, nicht die
         // gespeicherte Liste des Bedieners (die weiter Vorrang hat).
         new[] { SubsourceEngine.Seat, Subf2mEngine.Seat, Addic7edEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, SubdlEngine.Seat, OsEngine.Seat, Wyzie.WyzieEngine.Seat };
 
-    /// <summary>F-M768: the seat of a source, or null for a name this build does not know.</summary>
+    /// <summary>SR-05: the seat of a source, or null for a name this build does not know.</summary>
     /// <param name="key">The source key.</param>
     /// <returns>The seat, or null.</returns>
     public static SourceCapabilities? Seat(string? key) =>
@@ -92,14 +92,14 @@ public sealed class SourceRegistry
             : Seats.FirstOrDefault(s => string.Equals(s.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// F-M768: the seat of the MAIN SEARCH — the source whose query runs the id check, the backfill, the
+    /// SR-05: the seat of the MAIN SEARCH — the source whose query runs the id check, the backfill, the
     /// HI pool and the quota paths. Exactly one source reports the capability.
     /// </summary>
     /// <returns>The seat of the main search, or null when no source carries it.</returns>
     public static SourceCapabilities? MainSearchSeat => Seats.FirstOrDefault(s => s.IsMainSearch);
 
     /// <summary>
-    /// F-M768: is the DOWNLOAD direction of the main search on? The question stood as
+    /// SR-05: is the DOWNLOAD direction of the main search on? The question stood as
     /// <c>config.IsDownloadEnabled(SubtitleProvider.Subdl)</c> in the flow; now the capability
     /// (<see cref="SourceCapabilities.IsMainSearch"/>) selects the source, and its switch answers.
     /// </summary>
@@ -108,14 +108,14 @@ public sealed class SourceRegistry
     public static bool MainSearchDownloadOn(PluginConfiguration? config)
         => SourceSwitches.DownloadOn(MainSearchSeat?.Key ?? string.Empty, config);
 
-    /// <summary>F-M768: is the UPLOAD direction of the main search on?</summary>
+    /// <summary>SR-05: is the UPLOAD direction of the main search on?</summary>
     /// <param name="config">The configuration, or null.</param>
     /// <returns>True when the main search may upload.</returns>
     public static bool MainSearchUploadOn(PluginConfiguration? config)
         => SourceSwitches.UploadOn(MainSearchSeat?.Key ?? string.Empty, config);
 
     /// <summary>
-    /// F-M768: does the family's series address run in this direction? The quota probe and the
+    /// SR-05: does the family's series address run in this direction? The quota probe and the
     /// queuing asked exactly this one address until now (<c>IsDownloadEnabled(SubtitleProvider.TvSubtitles)</c>);
     /// the answer stays the same, the source is merely selected via its capabilities.
     /// </summary>
@@ -142,7 +142,7 @@ public sealed class SourceRegistry
     public IReadOnlyList<ISourceEngine> Engines => _engines;
 
     /// <summary>
-    /// F-M1162: the wyzie engine BEFORE its wrappers. Its reset ping needs the engine itself — the
+    /// SR-34: the wyzie engine BEFORE its wrappers. Its reset ping needs the engine itself — the
     /// list above carries <c>Seal(CachedSearchEngine(AuditedSourceEngine(…)))</c>, so a lookup by type
     /// there never finds it (measured 26.12.2026: "<c>wyzie reset ping skipped: no key configured</c>"
     /// on two instances whose key was demonstrably set, once proven by the API revealing it and once by
@@ -151,14 +151,14 @@ public sealed class SourceRegistry
     public Wyzie.WyzieEngine? WyzieEngineInstance { get; }
 
     /// <summary>
-    /// F-M729: the sources that offer their account upkeep (list submissions, withdraw) — a
+    /// SR-12: the sources that offer their account upkeep (list submissions, withdraw) — a
     /// SECOND, optional contract next to the four jobs. Whoever does not implement it is simply
     /// missing here; the flow asks no source for its name.
     /// </summary>
     public IReadOnlyList<ISourceMaintenance> Maintenance => _maintenance;
 
     /// <summary>
-    /// F-M730: every source's self-report — the THIRD, narrow contract. Every source can fulfil it
+    /// SR-13: every source's self-report — the THIRD, narrow contract. Every source can fulfil it
     /// (including one without an account), and the status page only paints what comes back here.
     /// </summary>
     public IReadOnlyList<ISourceStatus> Status => _status;
@@ -168,7 +168,7 @@ public sealed class SourceRegistry
         => _engines.Select(e => e.Capabilities.Key).ToList();
 
     /// <summary>
-    /// F-M682: builds the engines of this build from the configuration.
+    /// ST-26: builds the engines of this build from the configuration.
     /// <para>
     /// The SubDL client comes from the plugin and already carries its credentials; if it is missing, one
     /// is built over the supplied HttpClient. tvst and the movie address likewise — the supplied client, if it
@@ -183,58 +183,58 @@ public sealed class SourceRegistry
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(config);
 
-        // F-M683: the migration runs ONCE (marker in `sources/`), afterwards the engines read from their
+        // ST-27: the migration runs ONCE (marker in `sources/`), afterwards the engines read from their
         // own files. It sits here because every source is built exactly once here anyway —
         // a second place where someone would have to remember it would be a place where it gets forgotten.
         SourceSettingsSeed.Ensure(context.DataFolder, config);
 
-        // F-M691: carry over the direction switches where they still sit in the plugin configuration.
+        // ST-28: carry over the direction switches where they still sit in the plugin configuration.
         // A marker of its own so that the carry-over also reaches an instance whose migration
-        // (F-M683) ran long ago.
+        // (ST-27) ran long ago.
         var richtungen = SourceSettingsSeed.EnsureDirectionSwitches(context.DataFolder, config);
-        _ = SourceSettingsSeed.EnsureSubdlSwitches(context.DataFolder, config);   // F-M711
+        _ = SourceSettingsSeed.EnsureSubdlSwitches(context.DataFolder, config);   // ST-28
         if (richtungen.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the upload/download switch of {Count} source(s) now lives in their own file "
-                + "(F-M691): {Keys}",
+                + "(ST-28): {Keys}",
                 richtungen.Count,
                 string.Join(", ", richtungen));
         }
 
-        // F-M694: carry over the account password (old value from the plugin configuration), marker of its own.
+        // ST-28: carry over the account password (old value from the plugin configuration), marker of its own.
         var zugang = SourceSettingsSeed.EnsureCredentials(context.DataFolder, config);
         if (zugang.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the account password of {Count} source(s) now lives in their own file "
-                + "(F-M694): {Keys}",
+                + "(ST-28): {Keys}",
                 zugang.Count,
                 string.Join(", ", zugang));
         }
 
-        // F-M693: the same carry-over for packs and report, marker of its own.
+        // ST-29: the same carry-over for packs and report, marker of its own.
         var faehigkeiten = SourceSettingsSeed.EnsureCapabilitySwitches(context.DataFolder, config);
         if (faehigkeiten.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own file "
-                + "(F-M693): {Keys}",
+                + "(ST-29): {Keys}",
                 faehigkeiten.Count,
                 string.Join(", ", faehigkeiten));
         }
 
-        // F-M654: SubDL always sits in the pack slot — this source's switch decides one level
-        // higher whether the run packs at all, not this list. That is the state before F-M682 and it
+        // SR-05: SubDL always sits in the pack slot — this source's switch decides one level
+        // higher whether the run packs at all, not this list. That is the state before ST-26 and it
         // stays so: the rework changes the answer, not the scope.
-        // F-M683/F-M729: this source's file is read ONCE and used by both contracts —
+        // ST-27/SR-12: this source's file is read ONCE and used by both contracts —
         // the four jobs and the account upkeep therefore see the same credentials.
         var subdlSettings = Settings(context, SubdlEngine.SourceKey, SubdlEngine.Declared);
         var subdlClient = context.Subdl ?? new Api.ScribeApiClient(context.Http);
 
         var subdl = new SubdlEngine(subdlClient, context, seasonPacks: true, subdlSettings);
 
-        // F-M495: the second source hangs on ITS upload switch — the question is answered here from the
+        // TM-14: the second source hangs on ITS upload switch — the question is answered here from the
         // configuration, not in the flow by name.
         var tvst = new TvstEngine(
             context.Tvst,
@@ -272,7 +272,7 @@ public sealed class SourceRegistry
             seasonPacks: false,
             Settings(context, Yts.YtsEngine.SourceKey, Yts.YtsEngine.Declared));
 
-        // F-M1126: addic7ed.com — no credentials and no interface, it reads HTML and is addressed by
+        // SR-29: addic7ed.com — no credentials and no interface, it reads HTML and is addressed by
         // NAME. Both media types, one file per row, no container and no upload route.
         var addic7ed = new Addic7edEngine(
             null,
@@ -288,14 +288,14 @@ public sealed class SourceRegistry
             seasonPacks: false,
             Settings(context, Wyzie.WyzieEngine.SourceKey, Wyzie.WyzieEngine.Declared));
 
-        // F-M684: every engine goes ONCE through the speaking wrapper — one debug line per job, one
+        // ST-34: every engine goes ONCE through the speaking wrapper — one debug line per job, one
         // visible line per error case, one counter per source. The wrapper passes capabilities and fields
         // on unchanged; the flow notices nothing of it.
-        // F-M769: and afterwards ONCE through the switch wrapper — it folds the direction switches
+        // CF-23: and afterwards ONCE through the switch wrapper — it folds the direction switches
         // of this run (own file, then old value) and the question "is what this source needs present"
         // into the capabilities. The flow then reads `Capabilities.DownloadEnabled`, not the
         // configuration.
-        // F-M994: the run's target languages. The wrapper asks the source for them ONCE and filters
+        // : the run's target languages. The wrapper asks the source for them ONCE and filters
         // out what is ordered for each request afterwards — so a query with fewer
         // languages meets the answer of the broader query.
         var ziele = (config.DownloadLanguages ?? string.Empty)
@@ -306,9 +306,9 @@ public sealed class SourceRegistry
 
         var gehoert = new ISourceEngine[]
         {
-            // F-M833: the order in which the sources are asked is the seat row — this list is the
+            // SR-29: the order in which the sources are asked is the seat row — this list is the
             // second bearer of the same statement (the check run compares both lists, T476).
-            // F-M1127: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
+            // SR-30: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
             // msub, subdl, os, wyzie.
             Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode)), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode)), context.Logger, ziele), config),
@@ -321,7 +321,7 @@ public sealed class SourceRegistry
             Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode)), context.Logger, ziele), config),
         };
 
-        // F-M729: the account upkeep stands next to the four jobs. Today only SubDL can do it —
+        // SR-12: the account upkeep stands next to the four jobs. Today only SubDL can do it —
         // tvsubtitles carries no submission list, moviesubtitles has no upload.
         var pflege = new ISourceMaintenance[]
         {
@@ -332,7 +332,7 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M729: builds ONLY the account upkeep — for callers that run no cycle and therefore need neither the
+    /// SR-12: builds ONLY the account upkeep — for callers that run no cycle and therefore need neither the
     /// search clients of the sources nor the four jobs (the upload catch-up). The boundary rules
     /// apply unchanged: the HttpClient is handed in, not created.
     /// </summary>
@@ -354,7 +354,7 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M733: the quota, LIVE — the run's answer. It is that of the FIRST source in
+    /// SR-13: the quota, LIVE — the run's answer. It is that of the FIRST source in
     /// registry order that carries a quota (<c>CanQuota</c>), and that is SubDL.
     /// <para>
     /// WHY THE FIRST AND NOT JUST ANY. Since the fourth source exists, TWO sources carry a
@@ -374,7 +374,7 @@ public sealed class SourceRegistry
         => QuotaAsync(null, forDownload, ct);
 
     /// <summary>
-    /// F-M733: the quota of ONE source, via its key (<c>subdl</c>, <c>os</c>, …) — the
+    /// SR-13: the quota of ONE source, via its key (<c>subdl</c>, <c>os</c>, …) — the
     /// unambiguous answer, since two sources carry a quota. Without a key the first
     /// source of the registry that carries one answers (see <see cref="QuotaAsync(bool, CancellationToken)"/>).
     /// </summary>
@@ -412,7 +412,7 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M730: builds ONLY the self-report — for the status page, which runs no cycle.
+    /// SR-13: builds ONLY the self-report — for the status page, which runs no cycle.
     /// </summary>
     /// <param name="context">What the plugin hands over (HttpClient, logger, timer).</param>
     /// <param name="config">The plugin settings (not read today: the credentials sit in the source files).</param>
@@ -430,7 +430,7 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M730: the self-report of all three sources. SubDL knows the most (account and quota), the
+    /// SR-13: the self-report of all three sources. SubDL knows the most (account and quota), the
     /// other two answer only the question of reachability — the only one they can
     /// answer themselves.
     /// </summary>
@@ -441,12 +441,12 @@ public sealed class SourceRegistry
         new ISourceStatus[]
         {
             new Subdl.SubdlStatus(context, subdlSettings),
-            // F-M1063: tvsubtitles.net measures 11.9 s to its start page — with the 20 s of the
+            // SR-47: tvsubtitles.net measures 11.9 s to its start page — with the 20 s of the
             // other lights that is too tight, so exactly this light gets its own limit.
             new ReachabilityStatus(
                 Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context,
                 zeitlimit: TimeSpan.FromSeconds(40)),
-            // F-M871: mst carries movies only — the line therefore names what the source answered last
+            // SR-23: mst carries movies only — the line therefore names what the source answered last
             // ("films only", an error of the site, or nothing).
             new ReachabilityStatus(
                 Msub.MsubEngine.SourceKey,
@@ -457,7 +457,7 @@ public sealed class SourceRegistry
                 zusatz: () => Msub.MsubEngine.LetzteAntwort,
                 zeitlimit: TimeSpan.FromSeconds(25)),
             // The fourth source alone carries an ACCOUNT and can name its quota itself; it
-            // reads its credentials from the same file as its four jobs (F-M683), which is why the
+            // reads its credentials from the same file as its four jobs (ST-27), which is why the
             // file is read a second time here and not passed through.
             new Os.OsStatus(context, Settings(context, Os.OsEngine.SourceKey, Os.OsEngine.Declared)),
 
@@ -475,7 +475,7 @@ public sealed class SourceRegistry
                 context,
                 zeitlimit: TimeSpan.FromSeconds(25)),
 
-            // F-M1128: addic7ed.com sits between subf2m.co and tvsubtitles.net (F-M1127). No account,
+            // SR-29: addic7ed.com sits between subf2m.co and tvsubtitles.net (SR-30). No account,
             // no key on the search path — the light knocks at the site. Its pages are the slowest in the
             // row (a search measures 30 s and more), so exactly this light gets tvst's wide limit.
             new ReachabilityStatus(
@@ -503,7 +503,7 @@ public sealed class SourceRegistry
         };
 
     /// <summary>
-    /// F-M683: the settings of ONE source from its own file. No cache: the file
+    /// ST-27: the settings of ONE source from its own file. No cache: the file
     /// is small, it is read once per run, and a cache would be the place where a
     /// change just saved would only arrive at the next restart.
     /// </summary>
@@ -515,7 +515,7 @@ public sealed class SourceRegistry
         => SourceSettingsFile.Load(context.DataFolder, key, schema, context.Logger);
 
     /// <summary>
-    /// F-M769: puts THIS run's switches into the engine's capabilities. The
+    /// CF-23: puts THIS run's switches into the engine's capabilities. The
     /// registry thus answers every switch question with the same object the flow holds anyway.
     /// </summary>
     /// <param name="inner">The engine (already behind its speaking wrapper).</param>
@@ -524,12 +524,12 @@ public sealed class SourceRegistry
     private static ISourceEngine Seal(ISourceEngine inner, PluginConfiguration config)
         => new SwitchedEngine(inner, config);
 
-    // F-M993: the answer store sits INSIDE (CachedSearchEngine around the engine), the switch OUTSIDE
+    // SR-34: the answer store sits INSIDE (CachedSearchEngine around the engine), the switch OUTSIDE
     // (SwitchedEngine). That way the flow calls `SearchAsync` as before — and gets either the
     // stored answer or the source's.
 
     /// <summary>
-    /// F-M769: the wrapper that writes the source's direction switch (own file, then old value) and its
+    /// CF-23: the wrapper that writes the source's direction switch (own file, then old value) and its
     /// readiness into the capabilities. Everything else it passes on unchanged.
     /// </summary>
     private sealed class SwitchedEngine : ISourceEngine
@@ -544,9 +544,9 @@ public sealed class SourceRegistry
 
             SourceCapabilities caps = inner.Capabilities;
 
-            // F-M945 (operator instruction 09.12.2026: "f2m and mst need none either"): "ready" asks
+            // RS-16 (operator instruction 09.12.2026: "f2m and mst need none either"): "ready" asks
             // for what THIS source needs — not whether there is an account for it. The rule
-            // stands in SourceSwitches since F-M768: only the main search demands its key, every
+            // stands in SourceSwitches since SR-05: only the main search demands its key, every
             // other one reads publicly or carries its credentials in its own file. Via
             // `IsConfiguredForDownload(provider)` all sources without an account entry counted as "not
             // ready" — measured on 09.12.2026, tvsubtitles, subf2m and moviesubtitles needed none.
@@ -580,28 +580,28 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M769: the capabilities of ONE source as they apply in THIS run (with switches) — or null.
+    /// CF-23: the capabilities of ONE source as they apply in THIS run (with switches) — or null.
     /// </summary>
     /// <param name="key">The source key.</param>
     /// <returns>The capabilities, or null when this build does not build the source.</returns>
     public SourceCapabilities? Capabilities(string? key)
         => ByKey(key)?.Capabilities;
 
-    /// <summary>F-M769: is the download switch of this source on in THIS run?</summary>
+    /// <summary>CF-23: is the download switch of this source on in THIS run?</summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when it may download.</returns>
     public bool DownloadOn(string? key) => Capabilities(key)?.DownloadEnabled ?? false;
 
-    /// <summary>F-M769: is the upload switch of this source on in THIS run?</summary>
+    /// <summary>CF-23: is the upload switch of this source on in THIS run?</summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when it may upload.</returns>
     public bool UploadOn(string? key) => Capabilities(key)?.UploadEnabled ?? false;
 
-    /// <summary>F-M769: the engine of the MAIN SEARCH (capability <see cref="SourceCapabilities.IsMainSearch"/>), or null.</summary>
+    /// <summary>CF-23: the engine of the MAIN SEARCH (capability <see cref="SourceCapabilities.IsMainSearch"/>), or null.</summary>
     public ISourceEngine? MainSearch => _engines.FirstOrDefault(e => e.Capabilities.IsMainSearch);
 
     /// <summary>
-    /// F-M684: the engine BEHIND the wrapper, by its type — for checks and for callers that need
+    /// ST-34: the engine BEHIND the wrapper, by its type — for checks and for callers that need
     /// a source's peculiarities. The flow does not use it; it knows only the contract.
     /// </summary>
     /// <typeparam name="T">The type of the engine.</typeparam>
@@ -614,11 +614,11 @@ public sealed class SourceRegistry
                 SwitchedEngine s => s.Inner,
                 _ => e,
             })
-            // F-M993: the answer store is a further wrapper — without this step
+            // SR-34: the answer store is a further wrapper — without this step
             // Engine<T>() would look straight through it into nothing (measured on 12.12.2026: NullReferenceException
             // in the sources run at the first line that expects a concrete engine).
             .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
-            // F-M1177: der Waechter der Aussetzer sitzt zwischen Antwort-Speicher und Protokoll.
+            // SR-41: der Waechter der Aussetzer sitzt zwischen Antwort-Speicher und Protokoll.
             // Ohne diesen Schritt faende Engine<T>() die konkrete Quelle nicht mehr (gemessen
             // 26.12.2026: NullReferenceException im sources-Lauf, 33 statt 616 Pruefungen).
             .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
@@ -626,7 +626,7 @@ public sealed class SourceRegistry
             .OfType<T>()
             .FirstOrDefault();
 
-    /// <summary>F-M682: looks up an engine.</summary>
+    /// <summary>ST-26: looks up an engine.</summary>
     /// <param name="key">The source key.</param>
     /// <returns>The engine, or null when the source is not wired.</returns>
     public ISourceEngine? ByKey(string? key)
@@ -634,7 +634,7 @@ public sealed class SourceRegistry
             ? null
             : _engines.FirstOrDefault(e => string.Equals(e.Capabilities.Key, key, StringComparison.Ordinal));
 
-    /// F-M682: the engines that report a capability — in question order. The flow works through this
+    /// ST-26: the engines that report a capability — in question order. The flow works through this
     /// list instead of having a branch per source.
     /// </summary>
     /// <param name="capability">The capability asked for.</param>
@@ -643,11 +643,11 @@ public sealed class SourceRegistry
         => _engines.Where(e => capability(e.Capabilities)).ToList();
 
     /// <summary>
-    /// F-M682: the sources that belong in the pack slot in THIS run — the "season pack" capability
+    /// ST-26: the sources that belong in the pack slot in THIS run — the "season pack" capability
     /// from the registry, not two hard-wired names in the flow.
     /// <para>
     /// The answer is the same as before the rework: with the tvst upload switch on
-    /// <c>subdl, tvsubtitles</c>, otherwise <c>subdl</c> alone (F-M680 demands the same answer for every
+    /// <c>subdl, tvsubtitles</c>, otherwise <c>subdl</c> alone (ST-36 demands the same answer for every
     /// run that packs at all). The order is the order of the engines.
     /// </para>
     /// </summary>
@@ -658,7 +658,7 @@ public sealed class SourceRegistry
             .ToList();
 
     /// <summary>
-    /// F-M682: the sources that COULD accept containers but do not sit in the slot in this run —
+    /// ST-26: the sources that COULD accept containers but do not sit in the slot in this run —
     /// because their switch is off. The flow thus names the reason without knowing a source name
     /// (before, a comparison against <c>tvsubtitles</c> stood here).
     /// </summary>

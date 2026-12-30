@@ -8,7 +8,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M452 (operator order 09.11.2026): "ok ist erst wenn eine Version vorliegt die die
+// DL-21 (operator order 09.11.2026): "ok ist erst wenn eine Version vorliegt die die
 // Signifikanz bestanden hat". A file from the reserved ORIGINAL block (51–99) is the untouched
 // download kept beside a refused alignment — it exists because the file proved wrong, so it must
 // not close the language pair. The pair stays open, the walk keeps its N attempts, and a later
@@ -87,7 +87,7 @@ internal static class Program
             File.Delete(corrected);
             Check(Open(en).Count == 1, "deleting the 01 re-opens the pair even though the 51 is still on disk");
 
-            // 6. A name without a slot (written before F-M316) is in neither block and still counts.
+            // 6. A name without a slot (written before DL-20) is in neither block and still counts.
             File.WriteAllText(Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.de.srt"), "1\n00:00:01,000 --> 00:00:02,000\nx\n");
             Check(Open(de).Count == 0, "an unnumbered .de.srt still proves DE — the rule only touches the reserved block");
 

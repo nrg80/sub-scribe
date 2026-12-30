@@ -17,7 +17,7 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M486/F-M487 (operator order 15.11.2026: "please prevent cross-contamination — a download from
+/// TM-12/TM-12 (operator order 15.11.2026: "please prevent cross-contamination — a download from
 /// tvst should not be uploaded to subdl and vice versa"): the provenance of a subtitle — which
 /// source it came from — and the one rule that keeps the two sources apart.
 /// <para>
@@ -35,7 +35,7 @@ public static class Provenance
     public const string TvSubtitles = "tvsubtitles";
 
     /// <summary>
-    /// F-M507: the value written for moviesubtitles.org — the third source, films only.
+    /// TM-14: the value written for moviesubtitles.org — the third source, films only.
     /// </summary>
     public const string MovieSubtitles = "moviesubtitles";
 
@@ -59,7 +59,7 @@ public static class Provenance
     public const string Subsource = "subsource";
 
     /// <summary>
-    /// F-M1126: the ninth source, addic7ed.com. The same value as its engine key
+    /// SR-29: the ninth source, addic7ed.com. The same value as its engine key
     /// (<c>Sources.Addic7ed.Addic7edEngine.SourceKey</c>).
     /// <para>
     /// Like <see cref="Subsource"/> it needs NO special case in <see cref="Parse"/>: the enumeration
@@ -71,13 +71,13 @@ public static class Provenance
     public const string Addic7ed = "addic7ed";
 
     /// <summary>
-    /// F-M486: the store value for a source.
+    /// TM-12: the store value for a source.
     /// </summary>
     /// <param name="provider">The source.</param>
     /// <returns>The value the store keeps.</returns>
     public static string Name(SubtitleProvider provider)
     {
-        // F-M769: the value is the source's SEAT — key and stored name are the same.
+        // CF-23: the value is the source's SEAT — key and stored name are the same.
         // That means there is no second table that would have to be updated for a fifth source.
         // The fallback stays SubDL: that was the first value in the store, and an enumeration value
         // this build does not know does not get a foreign name lent to it.
@@ -85,7 +85,7 @@ public static class Provenance
     }
 
     /// <summary>
-    /// F-M486: the source a stored value names, or null when the row does not say.
+    /// TM-12: the source a stored value names, or null when the row does not say.
     /// </summary>
     /// <param name="origin">The stored value.</param>
     /// <returns>The source, or null.</returns>
@@ -98,7 +98,7 @@ public static class Provenance
 
         string wert = origin.Trim();
 
-        // F-M769: what is searched for is the enumeration value whose KEY matches the stored name.
+        // CF-23: what is searched for is the enumeration value whose KEY matches the stored name.
         // The one exception is the fourth source: its stored name (<c>os</c>) is not the name
         // of its enumeration value — it therefore stands here as the only special case, until step B
         // removes the enumeration from the store entirely.
@@ -121,7 +121,7 @@ public static class Provenance
     }
 
     /// <summary>
-    /// F-M487 (tightened by operator instruction 15.11.2026: "provenance subdl: never back to subdl, never
+    /// TM-12 (tightened by operator instruction 15.11.2026: "provenance subdl: never back to subdl, never
     /// to tvst"): may this subtitle go to that source?
     /// <para>
     /// UNKNOWN provenance is allowed everywhere — a hand copy, an embedded track or an old
@@ -141,7 +141,7 @@ public static class Provenance
     /// <param name="target">The source that would take the upload.</param>
     /// <returns>True when the upload may go there.</returns>
     /// <summary>
-    /// F-M721: the source for a key — the way the chain goes when it works through the registry
+    /// ST-45: the source for a key — the way the chain goes when it works through the registry
     /// and has only the key. Unknown yields null (then the caller asks on).
     /// </summary>
     /// <param name="key">The source key.</param>
@@ -149,7 +149,7 @@ public static class Provenance
     public static SubtitleProvider? Provider(string? key) => Parse(key);
 
     /// <summary>
-    /// F-M722: the one question — and it has NO target parameter, because the answer does not
+    /// ST-45: the one question — and it has NO target parameter, because the answer does not
     /// depend on the target. Operator criticism 23.11.2026: "Exactly that sounds wrong" — a function that
     /// takes a source key and throws it away with <c>_ = target;</c> claims a
     /// target dependence that does not exist. Whoever reads it looks for a source that does not exist.
@@ -164,7 +164,7 @@ public static class Provenance
     public static bool MayUpload(string? origin) => Parse(origin) is null;
 
     /// <summary>
-    /// F-M500: the sentence with which a blocked provenance appears in the log — it names WHERE the text comes from and
+    /// TM-13: the sentence with which a blocked provenance appears in the log — it names WHERE the text comes from and
     /// why it no longer goes up anywhere. <c>null</c> when the provenance is unknown (then nothing blocks).
     /// </summary>
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
@@ -175,7 +175,7 @@ public static class Provenance
             : null;
 
     /// <summary>
-    /// F-M488 (operator decision 15.11.2026: "but then we assign an upload id"): an upload always
+    /// TM-12 (operator decision 15.11.2026: "but then we assign an upload id"): an upload always
     /// gets a mark. When the source reports its own id, that id is used. When it does not — tvsubtitles.net
     /// answers the upload without one — the plugin mints its own, prefixed <c>own:</c> so nobody ever
     /// mistakes it for an id of the site. That is the difference between "we uploaded it and know where"
@@ -201,7 +201,7 @@ public static class Provenance
     }
 
     /// <summary>
-    /// F-M488: true when a stored upload id is one of ours (minted), not the site's.
+    /// TM-12: true when a stored upload id is one of ours (minted), not the site's.
     /// </summary>
     /// <param name="uploadId">The stored value.</param>
     /// <returns>True for a minted id.</returns>
@@ -209,7 +209,7 @@ public static class Provenance
         uploadId is not null && uploadId.StartsWith("own:", StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M487: the sentence a refused cross-source upload is logged with — the same wording in the log
+    /// TM-12: the sentence a refused cross-source upload is logged with — the same wording in the log
     /// and in the store's reason, so a looked-up row explains itself.
     /// </summary>
     /// <param name="origin">The stored provenance.</param>

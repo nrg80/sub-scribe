@@ -17,8 +17,8 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M504/F-M509/F-M768: the order in which the sources are asked — ONE place for both
-/// directions, and since F-M768 a statement about the SEATS of the registry, not about names.
+/// TM-14/TM-14/SR-05: the order in which the sources are asked — ONE place for both
+/// directions, and since SR-05 a statement about the SEATS of the registry, not about names.
 /// <para>
 /// THE RULES ARE DATA. Which source serves which media type (<see cref="SourceCapabilities.Serves"/>),
 /// which two addresses share a seat (<see cref="SourceCapabilities.Seat"/>) and which source
@@ -34,7 +34,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// media type in registry order.</description></item>
 /// </list>
 /// <para>
-/// NO NAME COMPARISON. Up to F-M767 this file held <c>FamilyPage</c>, <c>InFamily</c> and <c>AppliesTo</c> as a
+/// NO NAME COMPARISON. Up to CF-22 this file held <c>FamilyPage</c>, <c>InFamily</c> and <c>AppliesTo</c> as a
 /// <c>switch</c> over exactly three enumeration values; a fourth source had to be entered there. Now
 /// the registry decides via its seats, and a new source is one line in <c>SourceRegistry.Seats</c>.
 /// </para>
@@ -42,13 +42,13 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 public static class SourceOrder
 {
     /// <summary>
-/// F-M504: the source whose query the main search itself runs — as an enumeration value only for the
+/// TM-14: the source whose query the main search itself runs — as an enumeration value only for the
 /// UI and the checks. The flow asks <see cref="SourceCapabilities.IsMainSearch"/>.
     /// </summary>
     public const SubtitleProvider MainSearch = SubtitleProvider.Subdl;
 
     /// <summary>
-/// F-M509: does this address belong to a FAMILY (several addresses, one seat)? The answer comes from
+/// TM-14: does this address belong to a FAMILY (several addresses, one seat)? The answer comes from
 /// the source's seat (<see cref="SourceCapabilities.Family"/>).
     /// </summary>
 /// <param name="provider">The address.</param>
@@ -57,7 +57,7 @@ public static class SourceOrder
         SourceRegistry.Seat(KeyOf(provider)) is { Family.Length: > 0 };
 
     /// <summary>
-/// F-M509: the address under which the family carries this media type. That is the only place where
+/// TM-14: the address under which the family carries this media type. That is the only place where
 /// the media type selects an address — and it does so via the capabilities of the seats, not via names.
     /// </summary>
 /// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
@@ -66,7 +66,7 @@ public static class SourceOrder
         Provider(FamilySeat(SourceRegistry.Seats, isSeries).Key) ?? MainSearch;
 
     /// <summary>
-/// F-M509: does the family lead the question order? The setting is a statement about the seat,
+/// TM-14: does the family lead the question order? The setting is a statement about the seat,
 /// not about either of its two addresses.
     /// </summary>
 /// <param name="order">The stored order.</param>
@@ -83,7 +83,7 @@ public static class SourceOrder
     };
 
     /// <summary>
-/// F-M507: is this address responsible for this MEDIA TYPE? What is asked is the source's seat
+/// TM-14: is this address responsible for this MEDIA TYPE? What is asked is the source's seat
 /// (<see cref="SourceCapabilities.Serves"/>); the media type comes from the TMDb resolution, never from a
 /// file name and never from a library name.
     /// </summary>
@@ -94,7 +94,7 @@ public static class SourceOrder
         SourceRegistry.Seat(KeyOf(provider))?.Serves(isSeries) ?? false;
 
     /// <summary>
-/// F-M509: the two seats in question order — the seat of the media type and the main search. Exactly two
+/// TM-14: the two seats in question order — the seat of the media type and the main search. Exactly two
 /// entries, in every media type.
     /// </summary>
 /// <param name="order">The stored order (family level).</param>
@@ -109,13 +109,13 @@ public static class SourceOrder
             .ToList();
 
     /// <summary>
-/// F-M698: the source keys as the UI carries them — in registry order.
+/// ST-31: the source keys as the UI carries them — in registry order.
     /// </summary>
 /// <returns>All sources in fixed order.</returns>
     public static IReadOnlyList<string> Keys() => SourceRegistry.Seats.Select(seat => seat.Key).ToList();
 
     /// <summary>
-/// F-M867: the display order as keys — the operator's stored list first, then
+/// SR-30: the display order as keys — the operator's stored list first, then
 /// the seats it does not name. Without media type: it orders the tab, not a direction, and
 /// the old two-value prelude (<see cref="Sits"/>) does NOT apply here — it put tvsubtitles before the
 /// main search and thus the bars into an order the operator did not set.
@@ -134,7 +134,7 @@ public static class SourceOrder
             }
         }
 
-        // F-M1124 (Betreiberanweisung 20.12.2026: „yts subs in der endpoint order bitte wie gesagt vor
+        //  (Betreiberanweisung 20.12.2026: „yts subs in der endpoint order bitte wie gesagt vor
         // moviesubtitles"): a source the stored list does not name takes its SEAT position, not the
         // end. Before, a list saved before a source existed pushed the new one behind opensubtitles,
         // although cards, lights and every run place it before moviesubtitles.
@@ -154,7 +154,7 @@ public static class SourceOrder
     }
 
     /// <summary>
-/// F-M698: a source key as a provider — null when this version does not know the name.
+/// ST-31: a source key as a provider — null when this version does not know the name.
 /// Unknown values are skipped, not guessed.
     /// </summary>
 /// <param name="key">The key from the list.</param>
@@ -162,7 +162,7 @@ public static class SourceOrder
     public static SubtitleProvider? Provider(string? key) => Provenance.Provider(key);
 
     /// <summary>
-/// F-M698: the source key of a provider — the reverse, so that the UI and the list
+/// ST-31: the source key of a provider — the reverse, so that the UI and the list
 /// use the same words. The one mapping lives in <see cref="Provenance.Name"/>.
     /// </summary>
 /// <param name="provider">The provider.</param>
@@ -170,7 +170,7 @@ public static class SourceOrder
     public static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);
 
     /// <summary>
-/// F-M698: the stored list as providers, in the stored order.
+/// ST-31: the stored list as providers, in the stored order.
     /// </summary>
 /// <param name="list">The list from the configuration (comma separated).</param>
 /// <returns>The providers; empty when nothing is stored.</returns>
@@ -189,7 +189,7 @@ public static class SourceOrder
     }
 
     /// <summary>
-/// F-M768: the order for ONE media type as SEATS. This is the one implementation; the
+/// SR-05: the order for ONE media type as SEATS. This is the one implementation; the
 /// provider version (<see cref="Sequence(PluginConfiguration?, bool)"/>) and the engine version
 /// (<see cref="Engines(SourceRegistry, PluginConfiguration?, bool)"/> and
 /// <see cref="Sits(IReadOnlyList{SourceCapabilities}, PluginConfiguration?, bool)"/>) are only views
@@ -227,7 +227,7 @@ public static class SourceOrder
             Add(lead);
         }
 
-        // 3. the rest. F-M1124 (operator instruction 20.12.2026: „yts subs in der endpoint order
+        // 3. the rest.  (operator instruction 20.12.2026: „yts subs in der endpoint order
         //    bitte wie gesagt vor moviesubtitles"): a source the stored list does NOT name takes its
         //    SEAT position instead of the end. Measured on prod: the stored list named seven sources
         //    and not yts, so yts was asked AFTER moviesubtitles and opensubtitles, although cards,
@@ -259,7 +259,7 @@ public static class SourceOrder
     }
 
     /// <summary>
-/// F-M698: the order as providers — the view that the UI and the checks read.
+/// ST-31: the order as providers — the view that the UI and the checks read.
     /// </summary>
 /// <param name="config">This run's configuration.</param>
 /// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
@@ -272,7 +272,7 @@ public static class SourceOrder
             .ToList();
 
     /// <summary>
-/// F-M768: the order as ENGINES — the view the flow reads. The engine brings its
+/// SR-05: the order as ENGINES — the view the flow reads. The engine brings its
 /// capabilities along; the flow then no longer has to compare any name.
     /// </summary>
 /// <param name="registry">This run's registry.</param>
@@ -280,7 +280,7 @@ public static class SourceOrder
 /// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
 /// <returns>The engines of this media type, first-asked first.</returns>
     /// <param name="only">
-/// F-M897: the sources this run may ask (restart trigger). Empty or null means
+/// SR-24: the sources this run may ask (restart trigger). Empty or null means
 /// "no restriction". If nothing remains after the filter, the unchanged list applies — a
 /// stale restriction must not silently switch off the library.
     /// </param>
@@ -307,7 +307,7 @@ public static class SourceOrder
     }
 
     /// <summary>
-/// F-M768: the seats that lead a media type first — the seat of the media type and the main search, in
+/// SR-05: the seats that lead a media type first — the seat of the media type and the main search, in
 /// the order of the old two-value setting.
     /// </summary>
 /// <param name="seats">The seats.</param>
@@ -326,7 +326,7 @@ public static class SourceOrder
     }
 
     /// <summary>
-/// F-M768: the seat a family takes in this media type — the address of the family that serves the
+/// SR-05: the seat a family takes in this media type — the address of the family that serves the
 /// type. If the build carries no family, it is the main search (the fallback of the old rule).
     /// </summary>
 /// <param name="seats">The seats.</param>
@@ -338,7 +338,7 @@ public static class SourceOrder
             ?? seats.First(seat => seat.Serves(isSeries));
 
     /// <summary>
-/// F-M768: resolves a stored name to the seat that serves THIS media type. A name of a
+/// SR-05: resolves a stored name to the seat that serves THIS media type. A name of a
 /// family stands for the family's seat — the media type selects the address.
     /// </summary>
 /// <param name="seats">The seats.</param>
@@ -362,7 +362,7 @@ public static class SourceOrder
         return seats.FirstOrDefault(s => s.Family == seat.Family && s.Serves(isSeries)) ?? seat;
     }
 
-    /// <summary>F-M768: splits the stored list into its names.</summary>
+    /// <summary>SR-05: splits the stored list into its names.</summary>
     /// <param name="list">The list (separated by comma, semicolon or space).</param>
     /// <returns>The names in stored order.</returns>
     private static IEnumerable<string> Split(string? list)

@@ -11,7 +11,7 @@
 
   Store-free except one probe: this exercises the season-pack arithmetic and the
   container bytes as pure objects — no HTTP, no database, no library. The single
-  exception is the F-M650 check, which opens a THROWAWAY store in a temp folder
+  exception is the SR-06 check, which opens a THROWAWAY store in a temp folder
   (a remembered refusal only exists as a packs row) and deletes it again.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -33,7 +33,7 @@
     <Reference Include="MediaBrowser.Controller"><HintPath>$(JellyfinDir)/MediaBrowser.Controller.dll</HintPath></Reference>
     <Reference Include="MediaBrowser.Model"><HintPath>$(JellyfinDir)/MediaBrowser.Model.dll</HintPath></Reference>
     <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(JellyfinDir)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
-    <!-- F-M650: der Harness oeffnet fuer das Ablehnungs-Tor einen ECHTEN Store in einem temporaeren
+    <!-- SR-06: der Harness oeffnet fuer das Ablehnungs-Tor einen ECHTEN Store in einem temporaeren
          Ordner (eine gemerkte Absage ist nur mit einer packs-Zeile pruefbar). Dafuer muessen der
          SQLite-Provider und die uebrigen EF-Bausteine mit — dieselbe Liste wie in storex. -->
     <Reference Include="Microsoft.EntityFrameworkCore"><HintPath>$(JellyfinDir)/Microsoft.EntityFrameworkCore.dll</HintPath></Reference>

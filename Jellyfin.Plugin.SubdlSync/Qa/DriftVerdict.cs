@@ -10,7 +10,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// F-M295: cue-vs-speech drift gate for the download pipeline.
+// DL-18: cue-vs-speech drift gate for the download pipeline.
 //
 // WHAT IT DECIDES, AND WHAT IT DELIBERATELY DOES NOT
 //
@@ -73,7 +73,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M295: the cue-vs-speech drift verdict. Answers "constant offset or moving
+/// DL-18: the cue-vs-speech drift verdict. Answers "constant offset or moving
 /// offset", never "correct it by N seconds".
 /// </summary>
 public sealed class DriftVerdict
@@ -104,7 +104,7 @@ public sealed class DriftVerdict
     /// from <see cref="SegmentStartTimesSec"/>[k] up to the next entry (the last one to the
     /// end of the file). Empty when the offset is constant. This is what makes a drifting
     /// file repairable: the correction is a STAIRCASE, one offset per segment, and the
-    /// steps are the boundaries the detector already found (F-M300).
+    /// steps are the boundaries the detector already found (DL-18).
     /// </summary>
     public IReadOnlyList<double> SegmentOffsetsSec { get; init; } = [];
 

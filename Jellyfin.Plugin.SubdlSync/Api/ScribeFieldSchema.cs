@@ -16,7 +16,7 @@ using System.Text.Json;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M530: the documented shape of every field SubDL answers, checked against what actually arrived.
+/// QA-15: the documented shape of every field SubDL answers, checked against what actually arrived.
 /// <para>
 /// The operator's rule (17.11.2026): every metadata field must be robust against a wrong entry —
 /// "report and drop, no run fail". Robustness here means two things, and this class is the
@@ -202,7 +202,7 @@ public static class ScribeFieldSchema
     };
 
     /// <summary>
-    /// F-M532: where a finding goes. The client installs a logger here, so the parsers of the OTHER
+    /// QA-15: where a finding goes. The client installs a logger here, so the parsers of the OTHER
     /// answers — which own no logger (the quota snapshot is a plain model) — report through the same
     /// door as the search answer.
     /// </summary>
@@ -260,7 +260,7 @@ public static class ScribeFieldSchema
     }
 
     /// <summary>
-    /// Hands findings to the installed reporter (F-M532). Returns true when something was wrong, so
+    /// Hands findings to the installed reporter (QA-15). Returns true when something was wrong, so
     /// the caller can drop the value/record it just parsed.
     /// </summary>
     /// <param name="findings">The findings.</param>
@@ -363,7 +363,7 @@ public static class ScribeFieldSchema
 }
 
 /// <summary>
-/// F-M531: one field that arrived in a shape its documentation does not allow — kept in parts
+/// QA-15: one field that arrived in a shape its documentation does not allow — kept in parts
 /// (attribute, received value, documented shape) so the report can state exactly that, without a
 /// story around it.
 /// </summary>

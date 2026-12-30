@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M507 (stage 2a, user order 15.11.2026: "Only the series should go to tv show and movies to
+/// TM-14 (stage 2a, user order 15.11.2026: "Only the series should go to tv show and movies to
 /// moviesubtitles."): the DOWNLOAD endpoint of moviesubtitles.org — the third source, and the
 /// one that serves films only.
 /// <para>
@@ -74,16 +74,16 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 
     /// <inheritdoc />
     /// <remarks>
-    /// F-M507/F-M508: the download of this source IS wired, and since stage 2b its upload
+    /// TM-14/TM-14: the download of this source IS wired, and since stage 2b its upload
     /// endpoint exists as well (<see cref="MovieSubtitlesUploadEndpoint"/>, blocked by default) —
     /// <see cref="SubtitleEndpointCatalog.HasUploadPath"/> says both.
     /// </remarks>
     public bool Wired => true;
 
     /// <summary>
-    /// F-M507: the site's language code for a language code, or null. Only passed through to
+    /// TM-14: the site's language code for a language code, or null. Only passed through to
     /// <see cref="MovieSubtitlesClient.SiteLanguage"/> — the table of this site stands there and nowhere
-    /// else (F-M502 rule: no shared language mapping between the sources).
+    /// else (TM-15 rule: no shared language mapping between the sources).
     /// </summary>
     /// <param name="language">The language code, in any spelling.</param>
     /// <returns>The code of the site, or null when it does not carry the language.</returns>
@@ -126,7 +126,7 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // The language of an entry comes from ITS flag (F-M506), not from the section heading
+        // The language of an entry comes from ITS flag (TM-14), not from the section heading
         // — an entry without a flag does not appear in the list at all.
         return page.Entries
             .Where(e => string.Equals(e.Language, code, StringComparison.Ordinal))
@@ -181,7 +181,7 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     }
 
     /// <summary>
-    /// F-M507: the film number, when the caller did not bring it — via title and year
+    /// TM-14: the film number, when the caller did not bring it — via title and year
     /// (<see cref="MovieSubtitlesClient.FindMovieAsync"/>), that is via the spellings that the site
     /// understands. Without a title or without a year there is no hit here and no guess.
     /// </summary>
@@ -202,7 +202,7 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     }
 
     /// <summary>
-    /// F-M507: the film page — from the cache while it is fresh, otherwise fetched fresh.
+    /// TM-14: the film page — from the cache while it is fresh, otherwise fetched fresh.
     /// </summary>
     /// <param name="movieId">The film number.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -260,7 +260,7 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 }
 
 /// <summary>
-/// F-M508 (stage 2b, user order 15.11.2026: "Only the series should go to tv show and movies to
+/// TM-14 (stage 2b, user order 15.11.2026: "Only the series should go to tv show and movies to
 /// moviesubtitels. As upload and download"): the UPLOAD endpoint of moviesubtitles.org — the
 /// film address of the tvst family.
 /// <para>
@@ -273,10 +273,10 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 /// then <c>author</c> ONLY when set (a missing part does not overwrite a prefill of the site),
 /// then <c>UFile</c> (and <c>UFile2</c>/<c>UFile3</c> when there are several parts), finally
 /// <c>comments</c> and <c>go</c>. <c>release</c> is the RELEASE GROUP from the release name, never the
-/// file name (F-M505) — the field order and the refusals stand in the client, not here.
+/// file name (TM-15) — the field order and the refusals stand in the client, not here.
 /// </para>
 /// <para>
-/// F-M511: <c>rip</c> is pulled on the way into the form via <see cref="MovieSubtitlesClient.RipFromQuality"/>
+/// TM-16: <c>rip</c> is pulled on the way into the form via <see cref="MovieSubtitlesClient.RipFromQuality"/>
 /// and NEVER passed through raw — the ticket carries the quality of the release name ("web",
 /// "1080p BluRay x264"), the form only its nine values. The mapping sits here because this
 /// endpoint is the one seam of every film upload and the payload is built before the dry-run branch:
@@ -286,11 +286,11 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 /// WHAT THE SITE SAYS ON ACCEPTANCE IS NOT PROVEN. The endpoint therefore invents neither an id nor
 /// a moderation: it passes the text of the answer through, reports success only on HTTP 2xx and returns
 /// <see cref="EndpointAnswer.Id"/> as <c>null</c>. The identifier is assigned by the chain
-/// (<c>own:moviesubtitles:&lt;time&gt;:&lt;hex&gt;</c>, F-M488) — "uploaded, id unknown" is a
+/// (<c>own:moviesubtitles:&lt;time&gt;:&lt;hex&gt;</c>, TM-12) — "uploaded, id unknown" is a
 /// provable statement, "id 12345" would be an assertion.
 /// </para>
 /// <para>
-/// F-M513: THIS ENDPOINT CREATES NOTHING — it is transport. If the film number is missing, it looks it up
+/// TM-16: THIS ENDPOINT CREATES NOTHING — it is transport. If the film number is missing, it looks it up
 /// (title and year) and refuses when it does not find it. Creating a missing film stands
 /// in the upload path of the chain, in <see cref="MsubMovieResolver.ResolveOrCreateForMediaAsync"/>: there
 /// stand the store, the one search round (resolution <b>and</b> duplicate-entry protection) and the column
@@ -354,7 +354,7 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
             return Refuse("moviesubtitles.org has no language '" + ticket.Language + "'");
         }
 
-        // F-M508: the number from the store leads. If it stands in the ticket, the site's search is neither
+        // TM-14: the number from the store leads. If it stands in the ticket, the site's search is neither
         // asked nor evaluated — the resolution (<see cref="MsubMovieResolver"/>) has already checked
         // and written it. Only without a number (direct call, older row) is the search over title and
         // year used, and only when BOTH are there: without a year the site's search answers five films.
@@ -371,7 +371,7 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
                 .ConfigureAwait(false);
             if (movieId is not > 0)
             {
-                // F-M513: nothing is created here — that is the business of the resolver in the upload path
+                // TM-16: nothing is created here — that is the business of the resolver in the upload path
                 // (MsubMovieResolver.ResolveOrCreateForMediaAsync), which brings the duplicate-entry check
                 // along. The reason therefore only names what was checked here.
                 return Refuse("film not resolvable on moviesubtitles.org by title and year: "
@@ -387,10 +387,10 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
                 : (long?)null;
 
             // ticket.Release here is the RELEASE NAME of the media file (not the group): BuildUpload
-            // cuts the group out (F-M505). author stays null — the plugin keeps no
+            // cuts the group out (TM-15). author stays null — the plugin keeps no
             // author name, and an empty part is better than a guessed one.
             //
-            // F-M511: the QUALITY does NOT go into the form raw. ticket.Rip is the statement from the
+            // TM-16: the QUALITY does NOT go into the form raw. ticket.Rip is the statement from the
             // release name ("web", "1080p BluRay x264", "x265"), the select field of the site knows nine
             // values and nothing else — BuildUpload rejects everything else. Measured 15.11.2026 on
             // jf-test: the chain passed "web" through, BuildUpload answered "rip must be empty or one
@@ -401,7 +401,7 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
             // one seam through which every film upload goes (chain as well as direct call), and the payload
             // is built ONCE BEFORE the dry-run branch — dry run and real run therefore show
             // the same body, so they cannot drift apart. The series path does the same with
-            // TvSubtitlesClient.RipFromQuality; the TABLES stay separate (F-M506): there
+            // TvSubtitlesClient.RipFromQuality; the TABLES stay separate (TM-14): there
             // "WEB-DL" becomes "WEB", here it stays "WEB-DL".
             upload = MovieSubtitlesClient.BuildUpload(
                 movieId.Value,

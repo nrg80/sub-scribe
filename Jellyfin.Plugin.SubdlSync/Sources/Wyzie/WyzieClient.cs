@@ -73,7 +73,7 @@ public sealed class WyzieClient
     public int? RetryAfterSeconds { get; private set; }
 
     /// <summary>
-    /// F-M769: sets the status to null — without this null point a search that sends no request
+    /// CF-23: sets the status to null — without this null point a search that sends no request
     /// inherits the status of the previous one and claims an answer it never received.
     /// </summary>
     public void ResetStatus()
@@ -89,7 +89,7 @@ public sealed class WyzieClient
     /// interface asks them and bills one request per source.
     /// </summary>
     /// <param name="imdbId">The IMDb id (<c>tt…</c>).</param>
-    /// <param name="language">One language code or a comma-separated list of them (F-M1139).</param>
+    /// <param name="language">One language code or a comma-separated list of them (SR-39).</param>
     /// <param name="sources">The enabled codenames.</param>
     /// <param name="excludeMachine">Drops machine-translated and AI rows (<c>machine=exclude</c>).</param>
     /// <param name="season">The season, when it is a series.</param>
@@ -98,7 +98,7 @@ public sealed class WyzieClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
     /// <summary>
-    /// F-M1187: builds the address of one search. Pure — no HTTP, no state, no key in the result
+    /// UP-50: builds the address of one search. Pure — no HTTP, no state, no key in the result
     /// beyond the one handed in; that makes a dry run possible (T758) and keeps the language
     /// parameter in ONE place.
     /// </summary>
@@ -125,7 +125,7 @@ public sealed class WyzieClient
     {
         string adresse = baseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
 
-        // F-M1139: the query names the languages it wants, comma separated — a search costs one
+        // SR-39: the query names the languages it wants, comma separated — a search costs one
         // request per source whatever the list holds, and a query without the parameter answers every
         // language at the same price, which is what the first build used; the local narrowing then
         // dropped everything (706 answers, 0 candidates, 24.–26.12.2026).
@@ -174,11 +174,11 @@ public sealed class WyzieClient
     {
         ResetStatus();
 
-        // F-M1187: die Adresse entsteht in EINER reinen Funktion — damit ist sie ohne Netz pruefbar
+        // UP-50: die Adresse entsteht in EINER reinen Funktion — damit ist sie ohne Netz pruefbar
         // (Trockenlauf) und es gibt keine zweite Stelle, die eine Sprache vergessen kann.
         string adresse = SearchUrl(BaseUrl, imdbId, language, sources, excludeMachine, season, episode, hearingImpaired, _key);
 
-        // F-M1186: der Aufruf wird mitgeschrieben, der Schluessel maskiert. Ohne diese Zeile ist im
+        // UP-50: der Aufruf wird mitgeschrieben, der Schluessel maskiert. Ohne diese Zeile ist im
         // Log nirgends zu sehen, WELCHE Sprache und welche Seite wirklich gefragt wurde — genau daran
         // hing am 26./27.12.2026 die Frage "klappt wyzie noch?".
         _trace?.Invoke("wyzie search: " + adresse.Replace(_key, "***", StringComparison.Ordinal));
@@ -333,7 +333,7 @@ public sealed class WyzieClient
     }
 
     /// <summary>
-    /// F-M1143 (Betreiber 23.12.2026: "Bau ein bitte"): ONE question for a whole season —
+    /// SR-39 (Betreiber 23.12.2026: "Bau ein bitte"): ONE question for a whole season —
     /// <c>GET /search/season</c> lists the season's aired episodes and answers, for each of them, the
     /// subtitle the service itself picked (<c>best=1</c>). Documented under
     /// <c>https://sub.wyzie.io/openapi.json</c> ("The best subtitle for every episode of a season",
@@ -572,7 +572,7 @@ public sealed class WyzieClient
 
             bool held = wurzel.TryGetProperty("held", out JsonElement h) && h.ValueKind == JsonValueKind.True;
 
-            // F-M1156: der neueste Tag aus days[] — er sagt, zu welchem Tag der Zaehler gehoert.
+            // SR-38: der neueste Tag aus days[] — er sagt, zu welchem Tag der Zaehler gehoert.
             DateOnly? letzterTag = null;
             if (wurzel.TryGetProperty("days", out JsonElement tage) && tage.ValueKind == JsonValueKind.Array)
             {
@@ -747,7 +747,7 @@ public sealed record WyzieHit(
     int RankScore);
 
 /// <summary>
-/// F-M1143: one row of a season answer — the episode number, its name and the hit the service picked
+/// SR-39: one row of a season answer — the episode number, its name and the hit the service picked
 /// for it.
 /// </summary>
 /// <param name="Episode">The episode number.</param>
@@ -756,7 +756,7 @@ public sealed record WyzieHit(
 public sealed record WyzieSeasonRow(int Episode, string Name, WyzieHit Hit);
 
 /// <summary>
-/// F-M1143: the answer of <c>GET /search/season</c> — one row per filled episode, beside it the
+/// SR-39: the answer of <c>GET /search/season</c> — one row per filled episode, beside it the
 /// episodes the service left pending, the status and the reason of a failure.
 /// </summary>
 /// <param name="Rows">The rows.</param>
@@ -793,7 +793,7 @@ public sealed record WyzieUsage(
     /// <summary>
     /// Gets the newest day that <c>/usage</c> reports in <c>days[]</c> — the day the counter belongs to.
     /// <para>
-    /// F-M1156: this is the field the probe decision hangs on. <c>reset_at</c> alone cannot decide it,
+    /// SR-38: this is the field the probe decision hangs on. <c>reset_at</c> alone cannot decide it,
     /// because the provider moves it forward to the NEXT midnight while the counter still shows the
     /// exhausted day (measured 24.12.2026 03:39 local: <c>balance 0</c>, <c>daily_used 1000</c>,
     /// <c>reset_at</c> = 25.12. 01:00, newest entry <c>days[]</c> = 23.12.). A rule that waits for

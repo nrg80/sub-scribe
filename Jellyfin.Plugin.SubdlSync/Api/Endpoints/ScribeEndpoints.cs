@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M483: the SubDL download endpoint — a thin wrapper, not a rewrite. It calls exactly the client
+/// TM-11: the SubDL download endpoint — a thin wrapper, not a rewrite. It calls exactly the client
 /// methods the pipeline called before (search, then file fetch) and translates their types into the
 /// neutral ones. Nothing about routes, quotas or caching moves: those stay in the pipeline, which is
 /// what "leave the rest of the plugin as it is" means.
@@ -44,7 +44,7 @@ public sealed class ScribeDownloadEndpoint : IDownloadEndpoint
     public bool Wired => true;
 
     /// <summary>
-    /// F-M483: maps a SubDL candidate onto the neutral hit. Pure, so the mapping is testable without a
+    /// TM-11: maps a SubDL candidate onto the neutral hit. Pure, so the mapping is testable without a
     /// network call — and so a changed candidate field is one edit, not a hunt.
     /// </summary>
     /// <param name="candidate">The candidate as the client returned it.</param>
@@ -101,8 +101,8 @@ public sealed class ScribeDownloadEndpoint : IDownloadEndpoint
 }
 
 /// <summary>
-/// F-M483: the SubDL upload endpoint. It covers the SINGLE subtitle, which is what the neutral ticket
-/// describes; a season pack needs the pipeline's own pack building (F-M372) and is refused with a
+/// TM-11: the SubDL upload endpoint. It covers the SINGLE subtitle, which is what the neutral ticket
+/// describes; a season pack needs the pipeline's own pack building (ST-22) and is refused with a
 /// reason rather than silently sent as a single file.
 /// </summary>
 public sealed class ScribeUploadEndpoint : IUploadEndpoint
@@ -132,7 +132,7 @@ public sealed class ScribeUploadEndpoint : IUploadEndpoint
         {
             return new EndpointAnswer(
                 Provider, false,
-                "season packs are built by the upload pipeline (F-M372), not by a single-file endpoint",
+                "season packs are built by the upload pipeline (ST-22), not by a single-file endpoint",
                 0, null, true);
         }
 
@@ -143,7 +143,7 @@ public sealed class ScribeUploadEndpoint : IUploadEndpoint
 
         // SubDL takes the subtitle as TEXT, and the encoding is load-bearing: a cp1250 file decoded as
         // UTF-8 turns Hungarian into replacement characters. So the text is only built from bytes that
-        // really are UTF-8; anything else is refused here instead of being sent mangled (F-M482).
+        // really are UTF-8; anything else is refused here instead of being sent mangled (TM-10).
         string text;
         try
         {

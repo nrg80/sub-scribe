@@ -10,7 +10,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T113 (F-M298): ein duplicate-content-Skip darf eine bereits vorhandene uploaded-Marke NICHT
+// T113 (ST-11): ein duplicate-content-Skip darf eine bereits vorhandene uploaded-Marke NICHT
 // ueberschreiben.
 //
 // Nachgestellt wird der Prod-Fall vom 06.10.2026 (Lanterns S01E08 "Dirt and Stars"):
@@ -110,14 +110,14 @@ internal static class DupSkip
         bool caseB = !otherSettled && otherStatus == SubtitleStatus.Rejected
             && otherReason == RejectReason.DuplicateContent;
 
-        // ---- F-M728 / T391: das gemerkte NEIN einer Quelle schliesst die SPUR dieser Quelle.
+        // ---- ST-40 / ST-40_T: das gemerkte NEIN einer Quelle schliesst die SPUR dieser Quelle.
         // Gemessen am 24.11.2026 an "Resident.Evil.2026": mst lehnt mit "film-source-id-not-usa" ab,
         // die Spur blieb offen, und die Datei wurde um 06:30, 08:12, 09:04 und 09:52 je erneut
         // entpackt und in einem ffmpeg-Pass ausgelesen — 37 Spuren, 112 DUE-Zeilen, 0 Uploads.
         SourceRefusalStore.Attach(db.Context);
         const string refusedText = "1\r\n00:00:10,000 --> 00:00:12,000\r\nRefused line.\r\n\r\n";
         string refusedHash = ContentHashRegistry.ComputeHash(refusedText);
-        // F-M1108: die Quittung gilt je Paar (Medium, Sprache, Quelle) — eine eigene Datei fuer diesen
+        // UP-42: die Quittung gilt je Paar (Medium, Sprache, Quelle) — eine eigene Datei fuer diesen
         // Abschnitt, sonst erledigt die EN-Marke aus Fall A die Spur fuer SubDL und der Test prueft
         // nicht mehr das Nein der Quelle.
         const string refusedMedia = "af31c0d7e2b45819";
@@ -129,18 +129,18 @@ internal static class DupSkip
         bool closedForMst = reg.IsEmbedTerminalFor(refusedMedia, 7, SubtitleProvider.MovieSubtitles);
         bool stillOpenForSubdl = !reg.IsEmbedTerminalFor(refusedMedia, 7, SubtitleProvider.Subdl);
 
-        // Ein NEUER Text auf derselben Spur traegt eine andere Signatur -> die Quelle wird wieder gefragt.
+        // UP-40: a remembered substantive refusal of this source on any track of this file closes
+        // every position of this file for this source, no matter which subPos or content signature.
+        // A new text on a different position is therefore terminal too, while the other source stays open.
         string changedText = "1\r\n00:00:10,000 --> 00:00:12,000\r\nCorrected line.\r\n\r\n";
         string changedHash = ContentHashRegistry.ComputeHash(changedText);
         reg.MarkEmbed(refusedMedia, 8, "EN", false, SubtitleStatus.Observed, contentHash: changedHash);
-        SourceRefusalStore.Put(refusedMedia, 8, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
-            refusedHash, "film-source-id-not-usable");
-        bool asksAgainOnNewText = !reg.IsEmbedTerminalFor(refusedMedia, 8, SubtitleProvider.MovieSubtitles);
+        bool newTextClosedByFileRefusal = reg.IsEmbedTerminalFor(refusedMedia, 8, SubtitleProvider.MovieSubtitles);
 
         // Der Seitenwagen (Position -1) haengt an derselben Regel — sonst bleibt eine Datei offen,
         // weil mst sie nie bekommt ("Sister.Act.2 ... still open: moviesubtitles").
         // Eigener Text, der im Store NICHT bekannt ist — sonst erledigt die Regel "Inhalt bekannt"
-        // (F-M500) den Seitenwagen fuer jede Quelle, und der Test pruefte nicht mehr das Nein.
+        // (TM-13) den Seitenwagen fuer jede Quelle, und der Test pruefte nicht mehr das Nein.
         string looseText = "1\r\n00:00:20,000 --> 00:00:22,000\r\nSidecar line.\r\n\r\n";
         string looseRefusedHash = ContentHashRegistry.ComputeHash(looseText);
         string loosePath = Path.Combine(root, "Loose.en.srt");
@@ -160,11 +160,11 @@ internal static class DupSkip
         bool looseOpenForSubdl = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
             loose, looseMedia, SubtitleProvider.Subdl, reg);
 
-        // ---- F-M804 / T391: der Reup-Riegel. Ein Seitenwagen, dessen INHALT dieses Plugin geholt hat,
+        // ---- UP-19 / ST-40_T: der Reup-Riegel. Ein Seitenwagen, dessen INHALT dieses Plugin geholt hat,
         // ist an KEINE Quelle zurueckzugeben. Das behaltene Original (Slot 51–99) faellt schon beim
-        // Einreihen durch seinen Namen heraus (F-M315); sein korrigierter Zwilling traegt andere Bytes
+        // Einreihen durch seinen Namen heraus (DL-20); sein korrigierter Zwilling traegt andere Bytes
         // und braucht darum die Frage auf dem Inhalt. Geprueft wird der Inhalt, nicht die Quelle —
-        // eine Sperre, die nur die eigene Quelle nennt, laesst die Kreuzkontamination durch (F-M489).
+        // eine Sperre, die nur die eigene Quelle nennt, laesst die Kreuzkontamination durch (TM-13).
         string dlText = "1\r\n00:00:30,000 --> 00:00:32,000\r\nDownloaded line.\r\n\r\n";
         string dlHash = ContentHashRegistry.ComputeHash(dlText);
         const string dlMedia = "c9f2a1b7d0e45836";
@@ -174,7 +174,7 @@ internal static class DupSkip
             origin: "subdl", originId: "12345");
         bool dlLockedAnySource = reg.IsDownloadedFromAnySource(dlHash);
 
-        // Der korrigierte Zwilling: eigene Bytes, eigene Zeile, ebenfalls als Fund vermerkt (F-M493).
+        // Der korrigierte Zwilling: eigene Bytes, eigene Zeile, ebenfalls als Fund vermerkt (TM-12).
         string corrText = "1\r\n00:00:30,500 --> 00:00:32,500\r\nDownloaded line.\r\n\r\n";
         string corrHash = ContentHashRegistry.ComputeHash(corrText);
         reg.MarkDownloaded(corrHash, dlMedia, "EN", fileName: "Downloaded.en.01.srt",
@@ -198,15 +198,15 @@ internal static class DupSkip
         }
 
         Console.WriteLine();
-        Case(closedForMst, "T391: mst-Nein schliesst die Spur fuer mst");
-        Case(stillOpenForSubdl, "T391: dieselbe Spur bleibt fuer SubDL offen");
-        Case(asksAgainOnNewText, "T391: neuer Text auf derselben Spur wird wieder gefragt");
-        Case(looseClosedForMst, "T391: Seitenwagen (Position -1) schliesst fuer mst");
-        Case(looseOpenForSubdl, "T391: Seitenwagen bleibt fuer SubDL offen");
-        Case(dlLockedAnySource, "F-M804: ein Fund ist an jede Quelle gesperrt (Inhalt, nicht Quelle)");
-        Case(correctedLockedToo, "F-M804: der korrigierte 0x aus dem 5x ist ebenso gesperrt");
-        Case(uploadedNotLocked, "F-M804: Gegenprobe — selbst Hochgeladenes bleibt frei");
-        Case(reservedByName, "F-M804: die 5xer sind ueber den Namen ausgenommen (51-99, nicht 1)");
+        Case(closedForMst, "ST-40_T: mst-Nein schliesst die Spur fuer mst");
+        Case(stillOpenForSubdl, "ST-40_T: dieselbe Spur bleibt fuer SubDL offen");
+        Case(newTextClosedByFileRefusal, "UP-40: eine gemerkte Absage schliesst auch einen neuen Text auf einer anderen Spur");
+        Case(looseClosedForMst, "ST-40_T: Seitenwagen (Position -1) schliesst fuer mst");
+        Case(looseOpenForSubdl, "ST-40_T: Seitenwagen bleibt fuer SubDL offen");
+        Case(dlLockedAnySource, "UP-19: ein Fund ist an jede Quelle gesperrt (Inhalt, nicht Quelle)");
+        Case(correctedLockedToo, "UP-19: der korrigierte 0x aus dem 5x ist ebenso gesperrt");
+        Case(uploadedNotLocked, "UP-19: Gegenprobe — selbst Hochgeladenes bleibt frei");
+        Case(reservedByName, "UP-19: die 5xer sind ueber den Namen ausgenommen (51-99, nicht 1)");
 
         Console.WriteLine();
         Console.WriteLine("Fall A (Inhalt oben -> uploaded bleibt): " + (caseA ? "OK" : "FEHLER"));
@@ -215,8 +215,8 @@ internal static class DupSkip
         bool all = caseA && caseB && checks == 9;
         Console.WriteLine(all
             ? ">>> OK: ein duplicate-content-Skip loescht keine uploaded-Marke, erfindet aber auch keine;"
-              + " das Nein einer Quelle schliesst die Spur dieser Quelle; kein Fund geht zurueck (F-M298, F-M728, F-M804)"
-            : ">>> FEHLER: F-M298/F-M728/F-M804 nicht erfuellt");
+              + " das Nein einer Quelle schliesst die Spur dieser Quelle; kein Fund geht zurueck (ST-11, ST-40, UP-19)"
+            : ">>> FEHLER: ST-11/ST-40/UP-19 nicht erfuellt");
         Console.WriteLine("dupskip: " + (checks + 2) + " checks");
         return all ? 0 : 1;
     }

@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T538 (F-M903): a scan that is still running when the host disposes the plugin must stop,
+// SR-27_T2: a scan that is still running when the host disposes the plugin must stop,
 // instead of walking the rest of the library into a disposed service provider and dropping
 // every one of those items out of the queue without a word.
 //

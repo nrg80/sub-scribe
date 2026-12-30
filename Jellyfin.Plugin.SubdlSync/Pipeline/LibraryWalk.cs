@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1049: read the library piece by piece.
+/// QA-06: read the library piece by piece.
 /// <para>
 /// WHY THIS REWORK EXISTS: <c>folder.GetRecursiveChildren()</c> pulls every object of the library into
 /// one list. On prod that is 2,765 episodes; at roughly 140 kB per <see cref="BaseItem"/> the
@@ -64,7 +64,7 @@ internal static class LibraryWalk
             blockSize = BlockSize;
         }
 
-        // F-M189: the path decides, not the library name — an embedded library
+        // RT-03: the path decides, not the library name — an embedded library
         // owns no entries of its own.
         var scope = LibraryScope.Create(libraryManager, libraryNames, logger);
         if (scope.IsEmpty)

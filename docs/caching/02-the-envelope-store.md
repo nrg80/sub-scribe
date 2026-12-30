@@ -14,7 +14,7 @@ It holds roughly 144 KB per hour of material before packing.
 ### Packed, and measured packed
 
 Each envelope is a small header and one little-endian float per frame, packed with GZip before it is written
-(F-M915). Rows of the old, unpacked form stay readable, and the ceiling measures the **packed** size, because that is
+(DL-19). Rows of the old, unpacked form stay readable, and the ceiling measures the **packed** size, because that is
 the space on disk. Measured on the test bench: 70.104 values took 246.533 bytes packed instead of 280.428 bytes raw,
 88 per cent.
 

@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T164 / F-M375: a subtitle whose content speaks another language than its
+// T164 / UP-11: a subtitle whose content speaks another language than its
 // stream tag claims is CORRECTED, not thrown away.
 //
 // WHAT IS ASSERTED, against the shipped code:
@@ -61,7 +61,7 @@ internal static class LangCorrectRun
     private static int Main(string[] args)
     {
         string root = args.Length > 0 ? args[0] : ScribeRepoPaths.Root;
-        Console.WriteLine("T164 / F-M375 — a lying language tag is corrected, not rejected");
+        Console.WriteLine("T164 / UP-11 — a lying language tag is corrected, not rejected");
         Console.WriteLine();
 
         // Realistic bodies: detectability needs whole sentences, not cue stubs.
@@ -89,9 +89,9 @@ internal static class LangCorrectRun
         // ── 1. the verdict ──────────────────────────────────────────────────────
         Console.WriteLine("1. The verdict");
         Check(QaGates.CorrectedLanguage("DE", french) == "FRA",
-            "a German tag on French text corrects to FRA (house form, F-M802)");
+            "a German tag on French text corrects to FRA (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("FR", german) == "DEU",
-            "a French tag on German text corrects to DEU (house form, F-M802)");
+            "a French tag on German text corrects to DEU (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("EN", english) == null,
             "a tag that holds corrects nothing");
         Check(QaGates.CorrectedLanguage("DE", german) == null,
@@ -134,7 +134,7 @@ internal static class LangCorrectRun
             "the candidate the run keeps carries the corrected language");
         Check(pipeline.Contains("lang = correctedLang ?? lang;"),
             "the retry path corrects before it names the upload");
-        // F-M400 (operator order 02.11.2026): the log line states the finding — tag, detection,
+        // UP-11 (operator order 02.11.2026): the log line states the finding — tag, detection,
         // result — and does not call the tag a liar. The neutral wording is asserted, so it cannot
         // drift back.
         Check(pipeline.Contains("[Sub Scribe] LANGUAGE {File} — tagged {Tag}, detected {Lang}"),
@@ -167,9 +167,9 @@ internal static class LangCorrectRun
         Check(downloadGate.Contains("is discarded and the next candidate is tried"),
             "… and its description says what happens instead of claiming an upload");
 
-        // ── 7. F-M802: der Erkenner spricht die Hausform ─────────────────────────
+        // ── 7. UP-10: der Erkenner spricht die Hausform ─────────────────────────
         Console.WriteLine();
-        Console.WriteLine("7. F-M802: the detector answers in the house form");
+        Console.WriteLine("7. UP-10: the detector answers in the house form");
         Check(QaGates.DetectLanguage(german) == "DEU", "German text is detected as DEU, not DE");
         Check(QaGates.DetectLanguage(english) == "ENG", "English text is detected as ENG, not EN");
         Check(QaGates.IsFamilyMatch("DEU", "DE"), "a two-letter code is translated before it is compared");

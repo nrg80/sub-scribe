@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T339 / F-M682: die Grenze zwischen Plugin und Quellen-Engine.
+// ST-26_T / ST-26: die Grenze zwischen Plugin und Quellen-Engine.
 //
 // WARUM DIESE SUITE SO MISST UND NICHT ANDERS
 //
@@ -94,7 +94,7 @@ internal static class Program
             .ToList();
 
         Check(engineDateien.Count >= 3,
-            "F-M682: unter Sources/<Quelle>/ liegt je Quelle eine Datei (drei Adapter)",
+            "ST-26: unter Sources/<Quelle>/ liegt je Quelle eine Datei (drei Adapter)",
             engineDateien.Count + " Datei(en): " + string.Join(", ", engineDateien.Select(Path.GetFileName)));
 
         var storeNamen = new[] { "Data.", "Pipeline." };
@@ -102,7 +102,7 @@ internal static class Program
             .SelectMany(f => storeNamen.SelectMany(n => TrefferZeilen(f, n)))
             .ToList();
         Check(storeTreffer.Count == 0,
-            "F-M682 (a): keine Engine-Datei nennt `Data.` oder `Pipeline.`",
+            "ST-26 (a): keine Engine-Datei nennt `Data.` oder `Pipeline.`",
             storeTreffer.Count == 0 ? "0 Treffer" : string.Join(" | ", storeTreffer.Take(4)));
 
         var kennungsNamen = new[]
@@ -114,7 +114,7 @@ internal static class Program
             .SelectMany(f => kennungsNamen.SelectMany(n => TrefferZeilen(f, n)))
             .ToList();
         Check(kennungsTreffer.Count == 0,
-            "F-M682 (a)/(c): keine Engine-Datei nennt den Store oder eine unserer Kennungsformen",
+            "ST-26 (a)/(c): keine Engine-Datei nennt den Store oder eine unserer Kennungsformen",
             kennungsTreffer.Count == 0 ? "0 Treffer" : string.Join(" | ", kennungsTreffer.Take(4)));
 
         // Die Marken selbst ([xxxx], #yyyyy, #yyyyy#zzz, #yyyyy&zzz) dürfen in einer Engine nicht
@@ -123,7 +123,7 @@ internal static class Program
             .SelectMany(f => MarkenTreffer(f))
             .ToList();
         Check(markenTreffer.Count == 0,
-            "F-M682 (c): keine Engine-Datei baut eine unserer Marken (`[xxxx]`, `#yyyyy`)",
+            "ST-26 (c): keine Engine-Datei baut eine unserer Marken (`[xxxx]`, `#yyyyy`)",
             markenTreffer.Count == 0 ? "0 Treffer" : string.Join(" | ", markenTreffer.Take(4)));
 
         // -----------------------------------------------------------------------------------------
@@ -144,21 +144,21 @@ internal static class Program
             .SelectMany(f => engineNamen.SelectMany(n => TrefferZeilen(f, n)))
             .ToList();
         Check(ablaufTreffer.Count == 0,
-            "F-M682 (b): keine Datei in Pipeline/ oder Data/ nennt eine Engine (nur den Kontrakt)",
+            "ST-26 (b): keine Datei in Pipeline/ oder Data/ nennt eine Engine (nur den Kontrakt)",
             ablaufTreffer.Count == 0 ? "0 Treffer in " + ablaufDateien.Count + " Datei(en)" : string.Join(" | ", ablaufTreffer.Take(4)));
 
         // Der Kontrakt selbst darf dort stehen — sonst wäre die Grenze nicht benutzbar.
         string pipelineQuelle = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(pipelineQuelle.Contains("Sources.SourceRegistry.Build(", StringComparison.Ordinal)
               && pipelineQuelle.Contains("Sources.SourceEngineContext(", StringComparison.Ordinal),
-            "F-M682: der Ablauf baut die Registry und reicht den Kontext hinein — der Kontrakt ist benutzt, nicht zitiert");
+            "ST-26: der Ablauf baut die Registry und reicht den Kontext hinein — der Kontrakt ist benutzt, nicht zitiert");
 
         // -----------------------------------------------------------------------------------------
         // (c) Jede Engine ist über die Registry erreichbar und nennt Key + Capabilities.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine("(c) jede Engine ist in der Registry erreichbar und nennt Key + Capabilities");
         string registryQuelle = File.ReadAllText(Path.Combine(sourcesDir, "SourceRegistry.cs"));
-        // Nur die ENGINES: seit F-M735 liegen auch Datenwerte der Quelle unter Sources/<Quelle>/
+        // Nur die ENGINES: seit SR-15 liegen auch Datenwerte der Quelle unter Sources/<Quelle>/
         // (Sprachtafeln). Die sind keine Engines und gehören nicht in die Registry — die Regel „jede
         // Engine wird ausdrücklich gebaut" bleibt davon unberührt.
         var engineKlassen = engineDateien
@@ -171,13 +171,13 @@ internal static class Program
             .Where(k => !registryQuelle.Contains(k, StringComparison.Ordinal))
             .ToList();
         Check(nichtEingetragen.Count == 0 && engineKlassen.Count >= 3,
-            "F-M682 (c): jede Engine-Datei wird in der Registry ausdrücklich gebaut (kein Reflection-Scan)",
+            "ST-26 (c): jede Engine-Datei wird in der Registry ausdrücklich gebaut (kein Reflection-Scan)",
             nichtEingetragen.Count == 0 ? string.Join(", ", engineKlassen) : "fehlt: " + string.Join(", ", nichtEingetragen));
 
         Check(!registryQuelle.Contains("GetTypes(", StringComparison.Ordinal)
               && !registryQuelle.Contains("Activator.CreateInstance", StringComparison.Ordinal)
               && !registryQuelle.Contains("IServiceProvider", StringComparison.Ordinal),
-            "F-M682 (c): die Registry scannt nicht, sie baut — kein Reflection, kein DI-Container, kein Service-Locator");
+            "ST-26 (c): die Registry scannt nicht, sie baut — kein Reflection, kein DI-Container, kein Service-Locator");
 
         var config = new PluginConfiguration();
         var context = new SourceEngineContext(
@@ -190,13 +190,13 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        // F-M1126: die neunte Quelle kommt dazu — addic7ed.com steht an dritter Stelle (F-M1127).
+        // SR-29: die neunte Quelle kommt dazu — addic7ed.com steht an dritter Stelle (SR-30).
         Check(mitTvst.Engines.Count == 9,
-            "F-M682 (c): die Registry gibt die neun Engines als Liste heraus",
+            "ST-26 (c): die Registry gibt die neun Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
         Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
-            "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
+            "ST-26 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
         var ohneKey = mitTvst.Engines
@@ -204,14 +204,14 @@ internal static class Program
             .Select(e => e.GetType().Name)
             .ToList();
         Check(ohneKey.Count == 0,
-            "F-M682 (c): jede Engine nennt ihren Key und ihren Anzeigenamen",
+            "ST-26 (c): jede Engine nennt ihren Key und ihren Anzeigenamen",
             ohneKey.Count == 0 ? "4 von 4" : "ohne: " + string.Join(", ", ohneKey));
 
         var nichtNachschlagbar = mitTvst.Keys
             .Where(k => mitTvst.ByKey(k) is null)
             .ToList();
         Check(nichtNachschlagbar.Count == 0 && mitTvst.ByKey("gibtesnicht") is null,
-            "F-M682 (c): ByKey findet jede Engine und erfindet keine",
+            "ST-26 (c): ByKey findet jede Engine und erfindet keine",
             nichtNachschlagbar.Count == 0 ? "4 von 4, unbekannt → null" : "fehlt: " + string.Join(", ", nichtNachschlagbar));
 
         var sprachlos = mitTvst.Engines
@@ -219,7 +219,7 @@ internal static class Program
             .Select(e => e.Capabilities.Key)
             .ToList();
         Check(sprachlos.Count == 0,
-            "F-M682: jede Engine bildet unsere ISO-Sprachen auf ihre Codes ab (DEU → Code der Quelle)",
+            "ST-26: jede Engine bildet unsere ISO-Sprachen auf ihre Codes ab (DEU → Code der Quelle)",
             string.Join(", ", mitTvst.Engines.Select(e => e.Capabilities.Key + "→" + (e.Capabilities.Language?.ToSite("DEU") ?? "<null>"))));
 
         var subdlCap = mitTvst.ByKey("subdl")!.Capabilities;
@@ -228,7 +228,7 @@ internal static class Program
         Check(subdlCap.SearchesByImdb && !subdlCap.SearchesByName && subdlCap.CanSeasonPacks
               && tvstCap.SearchesByName && !tvstCap.SearchesByImdb
               && msubCap.SearchesByName && !msubCap.CanSeasonPacks && msubCap.CanReport,
-            "F-M682: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs, aber mit Meldeweg seit F-M1114)",
+            "ST-26: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs, aber mit Meldeweg seit SR-32)",
             "subdl imdb=" + subdlCap.SearchesByImdb + " packs=" + subdlCap.CanSeasonPacks
             + ", tvst name=" + tvstCap.SearchesByName + ", msub packs=" + msubCap.CanSeasonPacks
             + " report=" + msubCap.CanReport);
@@ -241,7 +241,7 @@ internal static class Program
               && osCap.ServesSeries && osCap.ServesMovies
               && osCap.SearchesByImdb && osCap.SearchesByTmdb && osCap.SearchesByName && osCap.SearchesByHash
               && osCap.CanQuota && !osCap.CanOfferSeasonPacks && !osCap.CanSeasonPacks,
-            "F-M682: die vierte Quelle sagt, was sie kann — Abgabe und Kontingent ja, Meldeweg und Behälter nein",
+            "ST-26: die vierte Quelle sagt, was sie kann — Abgabe und Kontingent ja, Meldeweg und Behälter nein",
             "os upload=" + osCap.CanUpload + " report=" + osCap.CanReport
             + " packs=" + osCap.CanSeasonPacks + " quota=" + osCap.CanQuota
             + " imdb/tmdb/name/hash=" + osCap.SearchesByImdb + "/" + osCap.SearchesByTmdb + "/"
@@ -255,7 +255,7 @@ internal static class Program
               && osCap.Language.ToSite("POR") == "pt-pt" && osCap.Language.ToSite("POB") == "pt-br"
               && OsLanguages.UploadCode("DEU") == "ger" && OsLanguages.UploadCode("ENG") == "eng"
               && osCap.Language.FromSite("de") == "DEU",
-            "F-M735: die vierte Quelle rechnet unsere ISO-Kennzeichen auf ihre Zweisteller um — und zurück",
+            "SR-15: die vierte Quelle rechnet unsere ISO-Kennzeichen auf ihre Zweisteller um — und zurück",
             "DEU→" + (osCap.Language?.ToSite("DEU") ?? "<null>")
             + " POR→" + (osCap.Language?.ToSite("POR") ?? "<null>")
             + " POB→" + (osCap.Language?.ToSite("POB") ?? "<null>")
@@ -273,15 +273,15 @@ internal static class Program
             .ToArray();
         var namen = auftraege.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
         Check(auftraege.Length == 4,
-            "F-M682 (d): der Kontrakt hat genau VIER öffentliche Methoden (gezählt, nicht behauptet)",
+            "ST-26 (d): der Kontrakt hat genau VIER öffentliche Methoden (gezählt, nicht behauptet)",
             auftraege.Length + ": " + string.Join(", ", namen));
         Check(namen.SequenceEqual(new[] { "FetchAsync", "ReportAsync", "SearchAsync", "SendAsync" }),
-            "F-M682 (d): es sind Suche, Hole, Sende und Melde — kein fünfter Auftrag",
+            "ST-26 (d): es sind Suche, Hole, Sende und Melde — kein fünfter Auftrag",
             string.Join(", ", namen));
         Check(typeof(ISourceEngine).GetProperties().Length == 2
               && typeof(ISourceEngine).GetProperty("Capabilities") is not null
               && typeof(ISourceEngine).GetProperty("Fields") is not null,
-            "F-M683 (d): der Kontrakt hat genau ZWEI Eigenschaften — die Fähigkeiten und die Felder (Eigenschaften getrennt von Aufträgen gezählt)",
+            "ST-27 (d): der Kontrakt hat genau ZWEI Eigenschaften — die Fähigkeiten und die Felder (Eigenschaften getrennt von Aufträgen gezählt)",
             typeof(ISourceEngine).GetProperties().Length + " Eigenschaft(en): "
             + string.Join(", ", typeof(ISourceEngine).GetProperties().Select(p => p.Name)));
 
@@ -301,7 +301,7 @@ internal static class Program
             .Where(n => typeof(SourceSearchRequest).GetProperty(n) is null)
             .ToList();
         Check(fehlend.Count == 0,
-            "F-M682 (1): die Suchanfrage trägt alles über den Titel (Id, Name, Original, Jahr, Art, Staffel, Folge, Hash, Sprachen, HI, Pack)",
+            "ST-26 (1): die Suchanfrage trägt alles über den Titel (Id, Name, Original, Jahr, Art, Staffel, Folge, Hash, Sprachen, HI, Pack)",
             fehlend.Count == 0 ? suchFelder.Length + " Felder" : "fehlt: " + string.Join(", ", fehlend));
 
         Check(typeof(SourceCandidate).GetProperty("Handle") is not null
@@ -311,18 +311,18 @@ internal static class Program
               && typeof(SourceSendRequest).GetProperty("Target") is not null
               && typeof(SourceSendRequest).GetProperty("Members") is not null
               && typeof(SourceReportRequest).GetProperty("RemoteId") is not null,
-            "F-M682 (2)-(4): Griff, Pack-Zugehörigkeit, Mitgliedsname, Kommentar, Ziel, Mitglieder und fremde Kennung stehen in den Aufträgen");
+            "ST-26 (2)-(4): Griff, Pack-Zugehörigkeit, Mitgliedsname, Kommentar, Ziel, Mitglieder und fremde Kennung stehen in den Aufträgen");
 
         Check(typeof(SourceEngineContext).GetProperty("Http") is not null
               && typeof(SourceEngineContext).GetProperty("Logger") is not null
               && typeof(SourceEngineContext).GetProperty("Clock") is not null
               && typeof(SourceEngineContext).GetProperty("ArchiveCache") is not null,
-            "F-M682 (b): der Kontext trägt HttpClient, Logger, Zeitgeber und den gemeinsamen Archiv-Cache");
+            "ST-26 (b): der Kontext trägt HttpClient, Logger, Zeitgeber und den gemeinsamen Archiv-Cache");
 
         var fehlerArten = Enum.GetNames<SourceFault>();
         Check(new[] { "NotFound", "RateLimited", "AuthFailed", "Rejected", "Transient", "NoSearchBase" }
                 .All(fehlerArten.Contains),
-            "F-M682: die sechs normalisierten Fehler stehen im Kontrakt (NotFound, RateLimited, AuthFailed, Rejected, Transient, NoSearchBase)",
+            "ST-26: die sechs normalisierten Fehler stehen im Kontrakt (NotFound, RateLimited, AuthFailed, Rejected, Transient, NoSearchBase)",
             string.Join(", ", fehlerArten));
 
         // -----------------------------------------------------------------------------------------
@@ -333,7 +333,7 @@ internal static class Program
             .SelectMany(f => TrefferZeilen(f, "new HttpClient(").Concat(TrefferZeilen(f, "new SocketsHttpHandler(")))
             .ToList();
         Check(eigeneClients.Count == 0,
-            "F-M682 (e): keine Datei unter Sources/ legt einen eigenen HttpClient an",
+            "ST-26 (e): keine Datei unter Sources/ legt einen eigenen HttpClient an",
             eigeneClients.Count == 0 ? "0 Treffer" : string.Join(" | ", eigeneClients.Take(4)));
 
         // -----------------------------------------------------------------------------------------
@@ -341,24 +341,24 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         Console.WriteLine("Verdrahtung: der Pack-Slot kommt aus der Registry");
         Check(pipelineQuelle.Contains("private List<string> PackSlotSources() => _sources.PackSlot().ToList();", StringComparison.Ordinal),
-            "F-M682: `PackSlotSources()` fragt die Registry statt zwei Namen zu verdrahten");
+            "ST-26: `PackSlotSources()` fragt die Registry statt zwei Namen zu verdrahten");
         Check(pipelineQuelle.Contains("var draussen = _sources.PackSlotExcluded();", StringComparison.Ordinal)
               && !pipelineQuelle.Contains("slotQuellen.Contains(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal),
-            "F-M682: auch der GRUND („nicht im Slot“) kommt aus der Registry — kein Quellenname in der Log-Zeile");
+            "ST-26: auch der GRUND („nicht im Slot“) kommt aus der Registry — kein Quellenname in der Log-Zeile");
         Check(!pipelineQuelle.Contains("quellen.Add(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal)
               && !pipelineQuelle.Contains("new List<string> { PackEntity.SubdlSource }", StringComparison.Ordinal),
-            "F-M682: die beiden fest verdrahteten Namen sind aus der Slot-Frage verschwunden");
+            "ST-26: die beiden fest verdrahteten Namen sind aus der Slot-Frage verschwunden");
 
         Check(ohneTvst.PackSlot().SequenceEqual(new[] { "subdl" }),
-            "F-M682: ohne tvst-Upload-Schalter ist der Slot `subdl` — wie vor der Umstellung",
+            "ST-26: ohne tvst-Upload-Schalter ist der Slot `subdl` — wie vor der Umstellung",
             string.Join(", ", ohneTvst.PackSlot()));
-        // F-M1127: seit der neuen Vorgabe steht tvst VOR subdl — der Slot fuehrt ihn zuerst.
+        // SR-30: seit der neuen Vorgabe steht tvst VOR subdl — der Slot fuehrt ihn zuerst.
         Check(mitTvst.PackSlot().SequenceEqual(new[] { "tvsubtitles", "subdl" }),
-            "F-M682/F-M680: mit eingeschaltetem tvst-Schalter ist der Slot `tvsubtitles, subdl` (Sitzreihe, F-M1127)",
+            "ST-26/ST-36: mit eingeschaltetem tvst-Schalter ist der Slot `tvsubtitles, subdl` (Sitzreihe, SR-30)",
             string.Join(", ", mitTvst.PackSlot()));
 
         // -----------------------------------------------------------------------------------------
-        // (f) F-M683: Einstellungen je Quelle — Erklärung, eigene Datei, Endpunkt, Geheimnisse.
+        // (f) ST-27: Einstellungen je Quelle — Erklärung, eigene Datei, Endpunkt, Geheimnisse.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine("(f) jede Quelle erklärt ihre Felder und liest ihre eigene Datei");
 
@@ -380,7 +380,7 @@ internal static class Program
             // Erklärung, bis der Betreiber ihren Schlüssel einträgt. Deshalb stehen hier weiter drei.
             string[] quellen = { "subdl", "tvsubtitles", "moviesubtitles" };
             Check(ersterLauf.Count == 3 && quellen.All(k => File.Exists(SourceSettingsFile.PathIn(tmp, k))),
-                "F-M683 (D): der erste Start schreibt je Quelle GENAU EINE Datei unter sources/",
+                "ST-27 (D): der erste Start schreibt je Quelle GENAU EINE Datei unter sources/",
                 string.Join(", ", ersterLauf));
 
             var subdlGelesen = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
@@ -389,20 +389,20 @@ internal static class Program
             bool kontoGleich = string.Equals(
                 subdlGelesen.Text(SubdlEngine.FieldAccount), uebernahmeConfig.Username, StringComparison.Ordinal);
             Check(subdlGelesen.IsConfigured && schluesselGleich && kontoGleich,
-                "F-M683 (D): der aus der Datei gelesene Wert ist der bisherige (Schlüssel und Konto verglichen, nicht ausgegeben)",
+                "ST-27 (D): der aus der Datei gelesene Wert ist der bisherige (Schlüssel und Konto verglichen, nicht ausgegeben)",
                 "Schlüssel gleich=" + schluesselGleich + ", Konto gleich=" + kontoGleich);
 
             string subdlDatei = SourceSettingsFile.PathIn(tmp, SubdlEngine.SourceKey);
             string subdlRoh = File.ReadAllText(subdlDatei);
             Check(subdlRoh.Contains("\"schema\": 1", StringComparison.Ordinal)
                   && subdlRoh.Contains("\"key\": \"subdl\"", StringComparison.Ordinal),
-                "F-M683 (B): die Datei trägt Schema-Zahl und Quellenschlüssel — und die Werte daneben",
+                "ST-27 (B): die Datei trägt Schema-Zahl und Quellenschlüssel — und die Werte daneben",
                 subdlRoh.Split('\n').Length + " Zeilen, " + subdlRoh.Length + " Zeichen");
 
             byte[] vorZweitemLauf = File.ReadAllBytes(subdlDatei);
             var zweitemLauf = SourceSettingsSeed.Ensure(tmp, uebernahmeConfig);
             Check(zweitemLauf.Count == 0 && File.ReadAllBytes(subdlDatei).SequenceEqual(vorZweitemLauf),
-                "F-M683 (D): ein zweiter Start schreibt nichts und ändert den gelesenen Wert nicht",
+                "ST-27 (D): ein zweiter Start schreibt nichts und ändert den gelesenen Wert nicht",
                 "geschrieben: " + zweitemLauf.Count + " Datei(en)");
 
             // ---- B: eine Datei je Quelle, und keine zwei Quellen in derselben ----
@@ -412,7 +412,7 @@ internal static class Program
 
             var dateien = new[]
             {
-                // F-M684: die Registry reicht die Engine durch eine sprechende Hülle — die konkrete
+                // ST-34: die Registry reicht die Engine durch eine sprechende Hülle — die konkrete
                 // Engine kommt über Engine<T>() heraus, der Kontrakt bleibt der einzige Weg zum Auftrag.
                 registry.Engine<SubdlEngine>()!.Settings.Path,
                 registry.Engine<TvstEngine>()!.Settings.Path,
@@ -427,7 +427,7 @@ internal static class Program
                   && string.Equals(dateien[3], SourceSettingsFile.PathIn(tmp, OsEngine.SourceKey), StringComparison.Ordinal)
                   && string.Equals(dateien[4], SourceSettingsFile.PathIn(tmp, SubsourceEngine.SourceKey), StringComparison.Ordinal)
                   && string.Equals(dateien[5], SourceSettingsFile.PathIn(tmp, Subf2mEngine.SourceKey), StringComparison.Ordinal),
-                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — sechs verschiedene Pfade, je <key>.json",
+                "ST-27 (B): jede Quelle liest ihre EIGENE Datei — sechs verschiedene Pfade, je <key>.json",
                 string.Join(", ", dateien.Select(d => Path.GetFileName(d!))));
 
             // Eine kopierte Datei gehört weiter der Quelle, die in ihr steht: sie gilt für die andere
@@ -436,14 +436,14 @@ internal static class Program
             File.Copy(subdlDatei, tvstDatei, overwrite: true);
             var kopie = SourceSettingsFile.Load(tmp, TvstEngine.SourceKey, TvstEngine.Declared);
             Check(!kopie.IsConfigured && (kopie.Problem ?? string.Empty).Contains("subdl", StringComparison.Ordinal),
-                "F-M683 (B): eine kopierte Datei gilt nicht — die Datei nennt ihren Quellenschlüssel, und der muss passen",
+                "ST-27 (B): eine kopierte Datei gilt nicht — die Datei nennt ihren Quellenschlüssel, und der muss passen",
                 kopie.Problem ?? "kein Hinweis");
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            // F-M1126: neun Quellen seit addic7ed.com.
+            // SR-29: neun Quellen seit addic7ed.com.
             Check(sicht.Count == 9 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
-                "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
+                "ST-27 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
             var feldFehler = new List<string>();
@@ -469,7 +469,7 @@ internal static class Program
             }
 
             Check(feldFehler.Count == 0,
-                "F-M683 (A)/(C): jedes erklärte Feld kommt im Endpunkt an — in Erklärungsreihenfolge, mit Beschriftung, Art und Pflicht —, und kein Feld wird erfunden",
+                "ST-27 (A)/(C): jedes erklärte Feld kommt im Endpunkt an — in Erklärungsreihenfolge, mit Beschriftung, Art und Pflicht —, und kein Feld wird erfunden",
                 feldFehler.Count == 0
                     ? string.Join(", ", sicht.Select(e => e.Key + "=" + e.Fields.Count))
                     : string.Join(" | ", feldFehler));
@@ -478,17 +478,17 @@ internal static class Program
                 .SelectMany(e => e.Fields.Select(f => e.Capabilities.Key + " " + f.Key + " = "
                     + (f.Default.Length == 0 ? "[leer]" : f.Default)))
                 .ToList();
-            // F-M691: die beiden Richtungsschalter stehen VOR den Zugängen — die gröbste Frage an eine
-            // Quelle zuerst. moviesubtitles führt nur den Download (F-M508).
-            // F-M692: die ADRESSE ist kein Feld mehr (Betreiberansage 22.11.2026: „Url is fixed, no gui
+            // ST-28: die beiden Richtungsschalter stehen VOR den Zugängen — die gröbste Frage an eine
+            // Quelle zuerst. moviesubtitles führt nur den Download (TM-14).
+            // ST-30: die ADRESSE ist kein Feld mehr (Betreiberansage 22.11.2026: „Url is fixed, no gui
             // need") — sie steht als Konstante im Client dieses Builds. tvsubtitles erklärt damit nur noch
             // seine beiden Richtungen.
-            // F-M693: die vier Moeglichkeiten stehen als Badges oben auf der Karte; tvsubtitles erklaert
+            // ST-29: die vier Moeglichkeiten stehen als Badges oben auf der Karte; tvsubtitles erklaert
             // jetzt auch die Staffel-ZIP (Betreiberansage "Seadon zip toggle also for tvst"), moviesubtitles
-            // nur den Download (F-M508).
+            // nur den Download (TM-14).
             var erwarteteFelder = new[]
             {
-                // F-M1127 (Bedieneranweisung 20.12.2026): die Reihenfolge der Erklaerung folgt der
+                // SR-30 (Bedieneranweisung 20.12.2026): die Reihenfolge der Erklaerung folgt der
                 // Sitzreihe — subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie.
                 "subsource downloadEnabled = true",
                 "subsource apiKey = [leer]",
@@ -541,16 +541,16 @@ internal static class Program
                 "wyzie tango = false",
                 "wyzie delta = false",
                 "wyzie aiTranslations = false",
-                // F-M1143 (Betreiber 23.12.2026: "Auch mit pack Schalter fuer whyzie"): die Staffelfrage
+                // SR-39 (Betreiber 23.12.2026: "Auch mit pack Schalter fuer whyzie"): die Staffelfrage
                 // haengt am gemeinsamen Packs-Schalter und ist standardmaessig aus.
                 "wyzie packsEnabled = false"
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
                   && !MsubEngine.Declared.Any(f => f.Key == MsubEngine.FieldBaseUrl),
-                "F-M692: keine Quelle erklärt die ADRESSE als Feld — sie ist fest im Client dieses Builds "
+                "ST-30: keine Quelle erklärt die ADRESSE als Feld — sie ist fest im Client dieses Builds "
                 + "(Betreiberansage: Url is fixed, no gui need)");
-            // F-M692: und keine Meldung mehr ueber ein Feld, das es nicht gibt. Auf prod stand nach dem
+            // ST-30: und keine Meldung mehr ueber ein Feld, das es nicht gibt. Auf prod stand nach dem
             // Deploy bei JEDEM Aufruf des Endpunkts dreimal "names the address \"\"" im Log — der Vergleich
             // las den Vorgabewert eines nicht mehr erklaerten Feldes. Der Text darf nicht zurueckkommen.
             string[] quellDateien = Directory.GetFiles(
@@ -559,11 +559,11 @@ internal static class Program
                 .SelectMany(f => TrefferZeilen(f, "names the address"))
                 .ToList();
             Check(adressMeldungen.Count == 0,
-                "F-M692: keine Engine vergleicht die Adresse aus der Datei mit der Konstante des Builds — die "
+                "ST-30: keine Engine vergleicht die Adresse aus der Datei mit der Konstante des Builds — die "
                 + "Meldung ueber ein nicht erklartes Feld ist Rauschen",
                 string.Join(" | ", adressMeldungen));
 
-            // F-M698 (Betreiberansage 22.11.2026: „Und order muss jetzt auf der general gui sein. Und für
+            // ST-31 (Betreiberansage 22.11.2026: „Und order muss jetzt auf der general gui sein. Und für
             // jede Anzahl quellen funktionieren."): die Reihenfolge ist eine LISTE von Schluesseln und
             // wirkt fuer jede Anzahl. Die Familie wird auf ihre Seite fuer die Medienart aufgeloest,
             // Unbekanntes faellt weg, Ungenanntes wird angehaengt, und ohne Liste gilt der Alt-Wert.
@@ -575,23 +575,23 @@ internal static class Program
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
-            // F-M1126: die neunte Quelle (addic7ed.com) traegt Serien UND Filme — beide Reihen wachsen um eins.
+            // SR-29: die neunte Quelle (addic7ed.com) traegt Serien UND Filme — beide Reihen wachsen um eins.
             Check(reiheFilm.Count == 8
                   && reiheFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
                   && Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
                      < Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
                   && reiheFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
-                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, genannte Quellen behalten ihre Folge, keine faellt heraus",
+                "ST-31/SR-29: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, genannte Quellen behalten ihre Folge, keine faellt heraus",
                 string.Join(", ", reiheFilm));
             Check(reiheSerie.Count == 7
                   && reiheSerie.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
                   && Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
                      < Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
                   && reiheSerie.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
-                "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
+                "ST-31/SR-29: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
-            // F-M1124 (gemessen auf prod am 20.12.2026): die gespeicherte Liste nennt sieben Quellen
+            //  (gemessen auf prod am 20.12.2026): die gespeicherte Liste nennt sieben Quellen
             // und yts nicht. yts muss dann VOR moviesubtitles stehen (Sitz 5/8), nicht dahinter.
             var wieProd = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
@@ -601,7 +601,7 @@ internal static class Program
             Check(reiheProd.Count == 8
                   && Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
                      < Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles),
-                "F-M1124: eine Quelle, die die gespeicherte Liste nicht nennt, nimmt ihren Sitzplatz ein — auf der Prod-Liste steht yts vor moviesubtitles",
+                ": eine Quelle, die die gespeicherte Liste nicht nennt, nimmt ihren Sitzplatz ein — auf der Prod-Liste steht yts vor moviesubtitles",
                 string.Join(", ", reiheProd));
 
             var nurSubdl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -623,7 +623,7 @@ internal static class Program
             }
 
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            // F-M1124 (Betreiberanweisung 20.12.2026): was die Liste nicht nennt, nimmt seinen
+            //  (Betreiberanweisung 20.12.2026): was die Liste nicht nennt, nimmt seinen
             // SITZPLATZ ein — nicht das Ende. yts steht damit vor moviesubtitles, auch wenn die
             // gespeicherte Liste sieben alte Quellen nennt und yts nicht kennt.
             Check(restFilm.Count == 8
@@ -635,7 +635,7 @@ internal static class Program
                   && Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m)
                      < Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
                   && restFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
-                "F-M698/F-M833/F-M1124: keine Quelle faellt still heraus, und eine ungenannte Quelle nimmt ihren Sitzplatz ein",
+                "ST-31/SR-29/: keine Quelle faellt still heraus, und eine ungenannte Quelle nimmt ihren Sitzplatz ein",
                 string.Join(", ", restFilm));
 
             var ohneListe = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -644,16 +644,16 @@ internal static class Program
             };
             var altSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(ohneListe, isSeries: true);
             Check(altSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl,
-                "F-M698: ohne gespeicherte Liste gilt weiter die alte Zwei-Werte-Einstellung",
+                "ST-31: ohne gespeicherte Liste gilt weiter die alte Zwei-Werte-Einstellung",
                 string.Join(", ", altSerie));
 
-            // F-M697 (Betreiberansage 22.11.2026: „Too much talk in sources gui description. See previous
+            // ST-30 (Betreiberansage 22.11.2026: „Too much talk in sources gui description. See previous
             // implementation"): jede Beschreibung ist ein paar Woerter — wie in der vorherigen Umsetzung
             // („Default: off."). Ein Satz mit Begruendung gehoert in die Doku, nicht auf die Karte.
-            // F-M702 (Betreiberansage 22.11.2026: „und das bla blah weglassen … keine weitere Beschreibung"):
+            // ST-30 (Betreiberansage 22.11.2026: „und das bla blah weglassen … keine weitere Beschreibung"):
             // eine Karte traegt GAR KEINE Beschreibung mehr — nur Beschriftungen und Schalter.
-            // F-M745 (Betreiberantwort 25.11.2026: "80"): ein Feld DARF eine kurze Zeile Hilfe tragen — eine
-            // Zeile, hoechstens 80 Zeichen. Das Verbot aus F-M702 ("und das bla blah weglassen") war als
+            // CF-10 (Betreiberantwort 25.11.2026: "80"): ein Feld DARF eine kurze Zeile Hilfe tragen — eine
+            // Zeile, hoechstens 80 Zeichen. Das Verbot aus ST-30 ("und das bla blah weglassen") war als
             // Verbot gelesen, gemeint war "kurz". Alles andere jener Regel gilt weiter (kein Platzhalter,
             // keine set/not-set-Zeile, keine Anfrage-pro-Staffel-Notiz).
             var mitText = registry.Engines
@@ -662,18 +662,18 @@ internal static class Program
                 .ToList();
             var mehrzeilig = mitText.Where(t => t.Text!.Contains('\n')).ToList();
             Check(mehrzeilig.Count == 0,
-                "F-M745: ein Hinweis ist EINE Zeile - kein Text mit Zeilenumbruch",
+                "CF-10: ein Hinweis ist EINE Zeile - kein Text mit Zeilenumbruch",
                 mehrzeilig.Count == 0 ? "0 mehrzeilige" : string.Join(" | ",
                     mehrzeilig.Select(t => t.Quelle + "/" + t.Feld)));
             var zuLang = mitText.Where(t => t.Text!.Length > 80).ToList();
             Check(zuLang.Count == 0,
-                "F-M745: kein Hinweistext ist laenger als 80 Zeichen",
+                "CF-10: kein Hinweistext ist laenger als 80 Zeichen",
                 zuLang.Count == 0
                     ? (mitText.Count == 0 ? "0 Hinweise" : mitText.Count + " Hinweise, laengster "
                         + mitText.Max(t => t.Text!.Length) + " Zeichen")
                     : string.Join(" | ", zuLang.Select(t => t.Quelle + "/" + t.Feld + " = " + t.Text!.Length + " Zeichen")));
 
-            // F-M745 (Betreiberansage 25.11.2026: „Beschreibung api key anpassen (Free API key after
+            // CF-10 (Betreiberansage 25.11.2026: „Beschreibung api key anpassen (Free API key after
             // registration under Subdl.com << link wie bei tmdb"): ein Hinweis darf eine Adresse als Link
             // tragen. Die Quelle liefert dafür KEIN Markup, sondern Adresse und das Wort, das im Text zum
             // Link wird — der Text bleibt damit derselbe Satz und die Seite baut den Anker.
@@ -685,7 +685,7 @@ internal static class Program
                 .Where(t => string.IsNullOrWhiteSpace(t.HelpUrl) || string.IsNullOrWhiteSpace(t.HelpLink))
                 .ToList();
             Check(halbe.Count == 0,
-                "F-M745: eine Adresse kommt nur als Paar - Linkwort UND Adresse, nie einzeln",
+                "CF-10: eine Adresse kommt nur als Paar - Linkwort UND Adresse, nie einzeln",
                 halbe.Count == 0 ? mitAdresse.Count + " Felder mit Adresse" : string.Join(" | ",
                     halbe.Select(t => t.Quelle + "/" + t.Feld)));
             var kaputt = mitAdresse
@@ -693,11 +693,11 @@ internal static class Program
                             || !(t.Help ?? string.Empty).Contains(t.HelpLink!, StringComparison.Ordinal))
                 .ToList();
             Check(kaputt.Count == 0,
-                "F-M745: die Adresse ist https, und ihr Linkwort steht woertlich im Hilfetext",
+                "CF-10: die Adresse ist https, und ihr Linkwort steht woertlich im Hilfetext",
                 kaputt.Count == 0 ? string.Join(", ", mitAdresse.Select(t => t.Quelle + "/" + t.Feld + " -> " + t.HelpLink))
                     : string.Join(" | ", kaputt.Select(t => t.Quelle + "/" + t.Feld)));
 
-            // F-M696: die Art der Quelle steht als Variable in den Faehigkeiten — nicht als Name.
+            // ST-29: die Art der Quelle steht als Variable in den Faehigkeiten — nicht als Name.
             var arten = registry.Engines.ToDictionary(
                 e => e.Capabilities.Key,
                 e => (e.Capabilities.ServesSeries, e.Capabilities.ServesMovies));
@@ -705,29 +705,29 @@ internal static class Program
                   && arten["tvsubtitles"] == (true, false)
                   && arten["moviesubtitles"] == (false, true)
                   && arten["os"] == (true, true),
-                "F-M696: jede Quelle sagt, ob sie Serien, Filme oder beides fuehrt",
+                "ST-29: jede Quelle sagt, ob sie Serien, Filme oder beides fuehrt",
                 string.Join(", ", arten.Select(kv => kv.Key + "=" + (kv.Value.ServesSeries ? "S" : "")
                     + (kv.Value.ServesMovies ? "F" : ""))));
 
-            // F-M695 (Betreiberbefund 22.11.2026: „Not sure what access means for mst."): kein Feld, das
+            // ST-30 (Betreiberbefund 22.11.2026: „Not sure what access means for mst."): kein Feld, das
             // nichts abfragt. moviesubtitles verlangt keinen Zugang — also erklaert die Engine keinen.
             Check(MsubEngine.Declared.All(f => f.Key != MsubEngine.FieldAccess)
                   && registry.Engines.SelectMany(e => e.Fields).All(f => f.Key != "access"),
-                "F-M695: moviesubtitles fuehrt kein Feld Access mehr — die Seite verlangt keinen Zugang",
+                "ST-30: moviesubtitles fuehrt kein Feld Access mehr — die Seite verlangt keinen Zugang",
                 "Felder: " + string.Join(", ", MsubEngine.Declared.Select(f => f.Key)));
 
-            // F-M694/F-M748: API key, Email, Password — so, wie der Betreiber sie nennt. Geheimnisse sind
+            // ST-28/CF-15: API key, Email, Password — so, wie der Betreiber sie nennt. Geheimnisse sind
             // die beiden Schluessel und das Passwort; die Adresse bleibt gewoehnlicher Text.
             var zugang = SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "password").ToList();
             Check(zugang.Count == 3
                   && zugang[0].Kind == SourceFieldKind.Secret
                   && zugang[1].Kind == SourceFieldKind.Text && zugang[1].Label == "Email"
                   && zugang[2].Kind == SourceFieldKind.Secret && zugang[2].Label == "Password",
-                "F-M694/F-M748: die Karte fuehrt API key, Email und Password — zwei Schluessel und ein Passwort als Geheimnis",
+                "ST-28/CF-15: die Karte fuehrt API key, Email und Password — zwei Schluessel und ein Passwort als Geheimnis",
                 string.Join(" | ", zugang.Select(f => f.Key + "/" + f.Label + "/" + f.Kind)));
 
             // -------------------------------------------------------------------------------------
-            // F-M709 (Betreiberfrage 22.11.2026: "Bitte einmal schauen ob die schalter auch alle
+            // ST-33 (Betreiberfrage 22.11.2026: "Bitte einmal schauen ob die schalter auch alle
             // ausgewertet werden. Fuer die endpoints insbesondere" und "Mst geht nicht off"): JEDER
             // Schalter JEDER Quelle muss eine Wirkung haben, die man messen kann — nicht nur in der
             // Datei stehen. Geprueft wird je Quelle: Richtung aus -> IsDownloadEnabled/IsUploadEnabled
@@ -750,19 +750,19 @@ internal static class Program
                 Check(schalterConfig.IsDownloadEnabled(SubtitleProvider.MovieSubtitles)
                       && schalterConfig.IsDownloadEnabled(SubtitleProvider.TvSubtitles)
                       && schalterConfig.IsDownloadEnabled(SubtitleProvider.Subdl),
-                    "F-M709: mit den vier Schaltern an laufen alle drei Quellen",
+                    "ST-33: mit den vier Schaltern an laufen alle drei Quellen",
                     "subdl/tvst/mst = "
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.Subdl) + "/"
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.TvSubtitles) + "/"
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.MovieSubtitles));
 
                 Check(alleAn.PackSlot().SequenceEqual(new[] { "tvsubtitles", "subdl" }),
-                    "F-M709: mit Packs an stehen beide Behaelter-Quellen im Slot (tvst zuerst, F-M1127)",
+                    "ST-33: mit Packs an stehen beide Behaelter-Quellen im Slot (tvst zuerst, SR-30)",
                     string.Join(", ", alleAn.PackSlot()));
 
                 Check(alleAn.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanReport
                       && alleAn.ByKey(TvstEngine.SourceKey)!.Capabilities.CanReport,
-                    "F-M709: mit Meldung an haben subdl und tvst einen Meldeweg");
+                    "ST-33: mit Meldung an haben subdl und tvst einen Meldeweg");
 
                 // (2) moviesubtitles.org: Download aus — der Betreiberbefund "Mst geht nicht off".
                 QuelleSchreiben(schalterDir, MsubEngine.SourceKey, MsubEngine.Declared, new()
@@ -770,11 +770,11 @@ internal static class Program
                     [MsubEngine.FieldDownloadEnabled] = "false",
                 });
                 Check(!schalterConfig.IsDownloadEnabled(SubtitleProvider.MovieSubtitles),
-                    "F-M709: moviesubtitles.org geht mit seinem Download-Schalter WIRKLICH aus",
+                    "ST-33: moviesubtitles.org geht mit seinem Download-Schalter WIRKLICH aus",
                     "IsDownloadEnabled(MovieSubtitles) = "
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.MovieSubtitles));
                 Check(schalterConfig.IsDownloadEnabled(SubtitleProvider.Subdl),
-                    "F-M709: und reisst die anderen Quellen nicht mit",
+                    "ST-33: und reisst die anderen Quellen nicht mit",
                     "subdl = " + schalterConfig.IsDownloadEnabled(SubtitleProvider.Subdl));
 
                 // (3) tvsubtitles.net: Download aus.
@@ -783,7 +783,7 @@ internal static class Program
                     [SourceSwitches.DownloadField] = "false",
                 });
                 Check(!schalterConfig.IsDownloadEnabled(SubtitleProvider.TvSubtitles),
-                    "F-M709: tvsubtitles.net geht mit seinem Download-Schalter aus",
+                    "ST-33: tvsubtitles.net geht mit seinem Download-Schalter aus",
                     "IsDownloadEnabled(TvSubtitles) = "
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.TvSubtitles));
 
@@ -794,13 +794,13 @@ internal static class Program
                 });
                 var ohnePacks = SourceRegistry.Build(kontext, schalterConfig);
                 Check(!ohnePacks.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanSeasonPacks,
-                    "F-M709: der Pack-Schalter von SubDL wirkt auf die Faehigkeit",
+                    "ST-33: der Pack-Schalter von SubDL wirkt auf die Faehigkeit",
                     "CanSeasonPacks = " + ohnePacks.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanSeasonPacks);
                 Check(ohnePacks.PackSlot().SequenceEqual(new[] { "tvsubtitles" }),
-                    "F-M709: und nimmt SubDL aus dem Pack-Slot",
+                    "ST-33: und nimmt SubDL aus dem Pack-Slot",
                     string.Join(", ", ohnePacks.PackSlot()));
                 Check(ohnePacks.PackSlotExcluded().Contains(SubdlEngine.SourceKey),
-                    "F-M709: die ausgeschlossene Quelle wird als Grund genannt, nicht verschwiegen",
+                    "ST-33: die ausgeschlossene Quelle wird als Grund genannt, nicht verschwiegen",
                     string.Join(", ", ohnePacks.PackSlotExcluded()));
 
                 // (5) Meldung aus.
@@ -810,7 +810,7 @@ internal static class Program
                 });
                 var ohneMeldung = SourceRegistry.Build(kontext, schalterConfig);
                 Check(!ohneMeldung.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanReport,
-                    "F-M709: der Melde-Schalter von SubDL wirkt auf die Faehigkeit",
+                    "ST-33: der Melde-Schalter von SubDL wirkt auf die Faehigkeit",
                     "CanReport = " + ohneMeldung.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanReport);
 
                 // (6) Upload aus (nur die Quellen, die hochladen koennen).
@@ -819,7 +819,7 @@ internal static class Program
                     [SourceSwitches.UploadField] = "false",
                 });
                 Check(!schalterConfig.IsUploadEnabled(SubtitleProvider.TvSubtitles),
-                    "F-M709: tvsubtitles.net geht mit seinem Upload-Schalter aus",
+                    "ST-33: tvsubtitles.net geht mit seinem Upload-Schalter aus",
                     "IsUploadEnabled(TvSubtitles) = "
                     + schalterConfig.IsUploadEnabled(SubtitleProvider.TvSubtitles));
             }
@@ -830,57 +830,57 @@ internal static class Program
             }
 
             // -------------------------------------------------------------------------------------
-            // F-M713 (Betreiberansage 22.11.2026: „Nur subdl fällt aus"): ein erschöpftes Kontingent
+            // ST-35 (Betreiberansage 22.11.2026: „Nur subdl fällt aus"): ein erschöpftes Kontingent
             // oder ein abgelehnter Schlüssel nimmt EINE Quelle aus dem Lauf — nicht den Lauf.
             // -------------------------------------------------------------------------------------
             string f713Download = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
             Check(!f713Download.Contains("_stopRun = true", StringComparison.Ordinal)
                   && !f713Download.Contains("_stopRun = false", StringComparison.Ordinal),
-                "F-M713: der Download-Lauf kennt keinen Abbruch des GANZEN Laufs wegen eines Kontingents mehr",
+                "ST-35: der Download-Lauf kennt keinen Abbruch des GANZEN Laufs wegen eines Kontingents mehr",
                 "_stopRun ist aus dem Code verschwunden");
-            // F-M769: der 429 nimmt die HAUPTSUCHE aus dem Lauf — gewaehlt ueber ihre Faehigkeit, nicht
+            // CF-23: der 429 nimmt die HAUPTSUCHE aus dem Lauf — gewaehlt ueber ihre Faehigkeit, nicht
             // ueber ihren Namen.
             Check(f713Download.Contains("MerkeQuelleTot(MainSearchKey)", StringComparison.Ordinal),
-                "F-M713: ein Download-429 nimmt die Hauptsuche aus dem Lauf",
+                "ST-35: ein Download-429 nimmt die Hauptsuche aus dem Lauf",
                 "MerkeQuelleTot(MainSearchKey) im 429-Zweig");
             Check(f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
                   && f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
-                  && f713Download.Contains("F-M713: NOT the whole run ends here", StringComparison.Ordinal),
-                "F-M713: faellt die Hauptsuche aus, arbeitet der Vorgang mit den anderen Quellen weiter",
+                  && f713Download.Contains("ST-35: NOT the whole run ends here", StringComparison.Ordinal),
+                "ST-35: faellt die Hauptsuche aus, arbeitet der Vorgang mit den anderen Quellen weiter",
                 "continue statt return");
 
             string f713Upload = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
-            // F-M769: die Frage lautet jetzt „darf diese Quelle ueberhaupt senden (ihre Faehigkeit) und
+            // CF-23: die Frage lautet jetzt „darf diese Quelle ueberhaupt senden (ihre Faehigkeit) und
             // ist sie in diesem Lauf noch dabei" — gefragt mit dem Schluessel.
             Check(f713Upload.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal),
-                "F-M713: der Upload fragt Schalter UND Ausfall — eine ausgefallene Quelle tritt nicht mehr an",
+                "ST-35: der Upload fragt Schalter UND Ausfall — eine ausgefallene Quelle tritt nicht mehr an",
                 "_sources.UploadOn(key) && !_quellenAus.Contains(key)");
             Check(f713Upload.Contains("_quellenAus.Add(MainSearchKey)", StringComparison.Ordinal)
                   && !f713Upload.Contains("stopping upload run early", StringComparison.Ordinal),
-                "F-M713: ein Upload-429 nimmt die Hauptsuche aus dem Lauf, statt den Lauf zu beenden",
+                "ST-35: ein Upload-429 nimmt die Hauptsuche aus dem Lauf, statt den Lauf zu beenden",
                 "kein 'stopping upload run early' mehr");
 
-            // F-M714 (Betreiberansage 22.11.2026: „Gilt eigentlich generell. Wenn eine Quelle ausfällt
+            // ST-35 (Betreiberansage 22.11.2026: „Gilt eigentlich generell. Wenn eine Quelle ausfällt
             // machen die anderen weiter"): die Regel gilt für JEDEN Ausfallgrund einer Quelle, nicht nur
             // für das Kontingent.
             Check(!f713Upload.Contains("API key rejected (403) — upload stopped", StringComparison.Ordinal)
                   && !f713Upload.Contains("hourly cap (500/h) — run stopped", StringComparison.Ordinal),
-                "F-M714: auch ein abgelehnter Schlüssel und das Stundenbudget beenden den Upload-Lauf nicht mehr",
+                "ST-35: auch ein abgelehnter Schlüssel und das Stundenbudget beenden den Upload-Lauf nicht mehr",
                 "kein 'upload stopped' und kein 'run stopped' mehr");
-            Check(f713Upload.Contains("the other sources keep uploading. Check the credentials (F-M714)", StringComparison.Ordinal)
-                  && f713Upload.Contains("the other sources keep uploading (F-M714). Next SubDL budget", StringComparison.Ordinal),
-                "F-M714: beide Faelle nennen die Regel im Klartext (nur diese Quelle ist draussen)",
+            Check(f713Upload.Contains("the other sources keep uploading. Check the credentials (ST-35)", StringComparison.Ordinal)
+                  && f713Upload.Contains("the other sources keep uploading (ST-35). Next SubDL budget", StringComparison.Ordinal),
+                "ST-35: beide Faelle nennen die Regel im Klartext (nur diese Quelle ist draussen)",
                 "zwei Meldungen mit der Regel");
 
-            // F-M715: eine Quelle, die in den Timeout laeuft, bleibt fuer den Rest des Laufs draussen —
+            // ST-35: eine Quelle, die in den Timeout laeuft, bleibt fuer den Rest des Laufs draussen —
             // sonst zahlt jede weitere Spur erneut den vollen Client-Timeout.
             Check(f713Upload.Contains("_quellenAus.Add(Api.Endpoints.Provenance.Name(quelle))", StringComparison.Ordinal)
-                  && f713Upload.Contains("(F-M715)", StringComparison.Ordinal)
+                  && f713Upload.Contains("(ST-35)", StringComparison.Ordinal)
                   && f713Upload.Contains("the other source keeps going", StringComparison.Ordinal),
-                "F-M715: ein Timeout nimmt die Quelle fuer den Rest des Laufs heraus, die andere macht weiter",
+                "ST-35: ein Timeout nimmt die Quelle fuer den Rest des Laufs heraus, die andere macht weiter",
                 "Merker + Meldung im Timeout-Zweig");
 
-            // F-M721 (Ansage 23.11.2026: "Eine regel statt 3 ist besser. Geht mehr darum den code so zu
+            // ST-45 (Ansage 23.11.2026: "Eine regel statt 3 ist besser. Geht mehr darum den code so zu
             // formulieren, das er auch mit einer vierten, fuenften, etc... Endpoint funktioniert"): das Tor
             // zaehlt keine Quellen mehr auf — es laeuft eine Liste durch, und die eine Regel gilt fuer jedes
             // Ziel. Die Ziele baut die Registry aus ihren Engines.
@@ -888,20 +888,20 @@ internal static class Program
             int regelStart = tor.IndexOf("public static UploadGateResult Decide(string? origin", StringComparison.Ordinal);
             int regelEnde = tor.IndexOf("public static IReadOnlyList<UploadTarget> TargetsFrom", StringComparison.Ordinal);
             string regelRumpf = regelStart > 0 && regelEnde > regelStart ? tor[regelStart..regelEnde] : string.Empty;
-            // F-M722: die Herkunft wird EINMAL gefragt (sie haengt nicht vom Ziel ab), die Schleife fragt
+            // ST-45: die Herkunft wird EINMAL gefragt (sie haengt nicht vom Ziel ab), die Schleife fragt
             // je Ziel nur noch Schalter und Marke. Kein Quellenname, kein Scheinziel.
             Check(regelRumpf.Length > 0
                   && regelRumpf.Contains("foreach (var ziel in targets)", StringComparison.Ordinal)
                   && regelRumpf.Contains("var herkunftErlaubt = Provenance.MayUpload(origin);", StringComparison.Ordinal)
                   && regelRumpf.Split("Provenance.MayUpload(origin)").Length - 1 == 1
                   && !regelRumpf.Contains("SubtitleProvider.", StringComparison.Ordinal),
-                "F-M721/F-M722: eine Regel, einmal gefragt, n Ziele in der Schleife — ohne Scheinziel",
+                "ST-45/ST-45: eine Regel, einmal gefragt, n Ziele in der Schleife — ohne Scheinziel",
                 "Rumpf ohne Quellenname");
 
             Check(tor.Contains("foreach (var engine in sources.Engines)", StringComparison.Ordinal)
                   && tor.Contains("if (!faehig.CanUpload)", StringComparison.Ordinal)
                   && tor.Contains("isSeries ? !faehig.ServesSeries : !faehig.ServesMovies", StringComparison.Ordinal),
-                "F-M721: die Ziele kommen aus der Registry — eine weitere Engine ist ohne Aenderung dabei",
+                "ST-45: die Ziele kommen aus der Registry — eine weitere Engine ist ohne Aenderung dabei",
                 "TargetsFrom fragt jede Engine");
 
             // Vier Quellen, davon eine gesperrt: die Regel sperrt ALLE, sobald die Herkunft bekannt ist —
@@ -925,7 +925,7 @@ internal static class Program
                   && UploadGate.May(torUnbekannt, "vierte-quelle")
                   && !UploadGate.May(torUnbekannt, "sechste-quelle")
                   && torMitMarke.SkipReason == "already-uploaded:vierte-quelle",
-                "F-M721: vier und fuenf Quellen laufen ohne Aenderung — bekannte Herkunft sperrt alle, Marke sperrt eine",
+                "ST-45: vier und fuenf Quellen laufen ohne Aenderung — bekannte Herkunft sperrt alle, Marke sperrt eine",
                 "bekannt=" + torBekannt.AllowedCount + " unbekannt=" + torUnbekannt.AllowedCount);
 
             string zugangDir = Path.Combine(Path.GetTempPath(), "sub-scribe-zugang-" + Guid.NewGuid().ToString("N"));
@@ -948,7 +948,7 @@ internal static class Program
                     zugangClient, kontext, seasonPacks: true,
                     SourceSettingsFile.Load(zugangDir, SubdlEngine.SourceKey, SubdlEngine.Declared));
                 Check(zugangClient.Username == "konto@example.org" && zugangClient.Password == "geheim-123",
-                    "F-M694: Email und Passwort aus der Datei stehen am Client, den der Lauf benutzt — die "
+                    "ST-28: Email und Passwort aus der Datei stehen am Client, den der Lauf benutzt — die "
                     + "Datei schlaegt den Alt-Wert",
                     "Benutzer=" + zugangClient.Username + " Passwort gesetzt="
                     + (zugangClient.Password is { Length: > 0 }));
@@ -959,7 +959,7 @@ internal static class Program
                 try { Directory.Delete(zugangDir, true); } catch (IOException) { }
             }
 
-            // F-M693: die beiden neuen Schalter WIRKEN auch — die Datei antwortet vor dem Alt-Wert. Ein
+            // ST-29: die beiden neuen Schalter WIRKEN auch — die Datei antwortet vor dem Alt-Wert. Ein
             // Schalter, der nur auf der Karte steht, waere eine Behauptung.
             string badgesDir = Path.Combine(Path.GetTempPath(), "sub-scribe-badges-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(badgesDir, "sources"));
@@ -985,14 +985,14 @@ internal static class Program
                     SourceSettingsFile.Load(badgesDir, TvstEngine.SourceKey, TvstEngine.Declared));
 
                 Check(!subdlLeser.Capabilities.CanSeasonPacks && !subdlLeser.Capabilities.CanReport,
-                    "F-M693: steht packsEnabled/reportEnabled in der Datei auf false, meldet die Quelle die "
+                    "ST-29: steht packsEnabled/reportEnabled in der Datei auf false, meldet die Quelle die "
                     + "Faehigkeit nicht mehr — der Slot des Laufs (true) verliert gegen die Datei",
                     "packs=" + subdlLeser.Capabilities.CanSeasonPacks + " report=" + subdlLeser.Capabilities.CanReport);
                 Check(!tvstLeser.PreferSeasonZip,
-                    "F-M693: der Staffel-ZIP-Schalter kommt aus der Datei der Quelle an",
+                    "ST-29: der Staffel-ZIP-Schalter kommt aus der Datei der Quelle an",
                     "preferSeasonZip=" + tvstLeser.PreferSeasonZip);
                 Check(subdlLeser.Capabilities.CanUpload && tvstLeser.Capabilities.CanSeasonPacks,
-                    "F-M693: was die Datei NICHT sagt, bleibt beim Alt-Wert",
+                    "ST-29: was die Datei NICHT sagt, bleibt beim Alt-Wert",
                     "subdl upload=" + subdlLeser.Capabilities.CanUpload
                     + " tvst packs=" + tvstLeser.Capabilities.CanSeasonPacks);
             }
@@ -1003,46 +1003,46 @@ internal static class Program
             }
 
             Check(registry.Engines.All(e => e.Fields.All(f => f.Kind != SourceFieldKind.Url)),
-                "F-M692: damit steht in keiner Karte ein Adressfeld",
+                "ST-30: damit steht in keiner Karte ein Adressfeld",
                 string.Join(", ", registry.Engines.SelectMany(e => e.Fields)
                     .Where(f => f.Kind == SourceFieldKind.Url).Select(f => f.Key)));
 
-            // F-M693: die vier Moeglichkeiten stehen als Badges oben auf der Karte — und was kein Badge
+            // ST-29: die vier Moeglichkeiten stehen als Badges oben auf der Karte — und was kein Badge
             // ist, ist eine gewoehnliche Zeile. Die Reihe ist die Reihenfolge der Erklaerung, es gibt keine
             // zweite Sortierung.
             var badges = SubdlEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var tvstBadges = TvstEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var msubBadges = MsubEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
-            // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
+            // SR-29 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
             // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
             Check(sitzReihe.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
-                "F-M1127: die Standardreihenfolge ist subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie (Bedieneranweisung 20.12.2026) — Karten, Register und der Rueckfall der Abfrage lesen sie",
+                "SR-30: die Standardreihenfolge ist subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie (Bedieneranweisung 20.12.2026) — Karten, Register und der Rueckfall der Abfrage lesen sie",
                 "Reihe: " + string.Join(",", sitzReihe));
-            // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
+            // SR-29: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
             // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
             // Engine-Liste nicht: die Karten zeigten subsource weiter auf Platz 5.
             var gebauteReihe = registry.Engines.Select(x => x.Capabilities.Key).ToList();
             Check(gebauteReihe.SequenceEqual(sitzReihe),
-                "F-M833: die gebaute Registry traegt dieselbe Folge wie die Sitzreihe — Karten und Abfrage sehen subsource auf Platz 3",
+                "SR-29: die gebaute Registry traegt dieselbe Folge wie die Sitzreihe — Karten und Abfrage sehen subsource auf Platz 3",
                 "Registry: " + string.Join(",", gebauteReihe));
-            // F-M834 (Betreiberansage 30.11.2026): „Subsource bitte als subsource.net durchgängig in der
+            // SR-29 (Betreiberansage 30.11.2026): „Subsource bitte als subsource.net durchgängig in der
             // GUI" und „Os im reiter bitte zu opensubtitles ausschreiben", danach „im reiter das .net
             // weglassen". Der Reiter trägt die kurze Beschriftung, die Karte den vollen Namen.
             Check(OsEngine.Seat.Tab == "opensubtitles",
-                "F-M834: der Reiter der vierten Quelle ist ausgeschrieben — opensubtitles statt os",
+                "SR-29: der Reiter der vierten Quelle ist ausgeschrieben — opensubtitles statt os",
                 OsEngine.Seat.Tab);
             Check(SubsourceEngine.Seat.Tab == "subsource",
-                "F-M834: der Reiter der fuenften Quelle bleibt kurz — subsource, ohne .net",
+                "SR-29: der Reiter der fuenften Quelle bleibt kurz — subsource, ohne .net",
                 SubsourceEngine.Seat.Tab);
             Check(SubsourceEngine.Seat.DisplayName == "subsource.net",
-                "F-M834: die Karte der fuenften Quelle traegt den vollen Namen subsource.net",
+                "SR-29: die Karte der fuenften Quelle traegt den vollen Namen subsource.net",
                 SubsourceEngine.Seat.DisplayName);
             var subsourceKey = SubsourceEngine.Declared.First(f => f.Key == SubsourceEngine.FieldApiKey);
             Check(subsourceKey.Help == "Free API key after registration at subsource.net."
                   && subsourceKey.HelpUrl == "https://subsource.net"
                   && subsourceKey.HelpLink == "subsource.net",
-                "F-M833: der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, und der Link fuehrt auf die Seite selbst",
+                "SR-29: der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, und der Link fuehrt auf die Seite selbst",
                 $"Help=\"{subsourceKey.Help}\" Url={subsourceKey.HelpUrl} Link={subsourceKey.HelpLink}");
             var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
@@ -1050,13 +1050,13 @@ internal static class Program
                   && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "reportEnabled" })
                   && subsourceBadges.SequenceEqual(new[] { "downloadEnabled", "packsEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
-                "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles Abgabe, Download und seit F-M1117 den Report (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
+                "ST-29: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
+                + "moviesubtitles Abgabe, Download und seit SR-32 den Report (TM-14), subsource Download und Packs (SR-32), und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
                 + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
             Check(feldStand.SequenceEqual(erwarteteFelder),
-                "F-M683 (A)/F-M691: die Felder der drei Quellen sind die vereinbarten — Richtungen zuerst, "
+                "ST-27 (A)/ST-28: die Felder der drei Quellen sind die vereinbarten — Richtungen zuerst, "
                 + "dann Zugänge, und ihre Vorgaben sind die Adressen, die die Clients WIRKLICH benutzen",
                 string.Join(", ", feldStand));
 
@@ -1066,7 +1066,7 @@ internal static class Program
             var keyFeld = subdlEintrag.Fields.Single(f => f.Key == SubdlEngine.FieldApiKey);
             Check(!antwort.Contains(PruefSchluessel, StringComparison.Ordinal)
                   && keyFeld.Gesetzt && keyFeld.Value is null && keyFeld.Default is null,
-                "F-M683 (C): ein Geheimwert steht NIE in der Antwort — nur gesetzt=true (Wert und Vorgabe sind null)",
+                "ST-27 (C): ein Geheimwert steht NIE in der Antwort — nur gesetzt=true (Wert und Vorgabe sind null)",
                 "Antwort " + antwort.Length + " Zeichen, Wert nicht enthalten: "
                 + !antwort.Contains(PruefSchluessel, StringComparison.Ordinal));
 
@@ -1080,24 +1080,24 @@ internal static class Program
             Check(schreiben.Ok
                   && File.ReadAllBytes(tvstDatei).SequenceEqual(tvstVorher)
                   && File.ReadAllBytes(msubDatei).SequenceEqual(msubVorher),
-                "F-M683 (C): ein Schreibvorgang lässt die Dateien der anderen Quellen byte-gleich",
+                "ST-27 (C): ein Schreibvorgang lässt die Dateien der anderen Quellen byte-gleich",
                 "geschrieben: " + string.Join(", ", schreiben.Written));
 
             var rechte = File.GetUnixFileMode(subdlDatei);
             Check(OperatingSystem.IsWindows()
                   || rechte == (UnixFileMode.UserRead | UnixFileMode.UserWrite),
-                "F-M683 (B): die Datei einer Quelle hat die Rechte 0600",
+                "ST-27 (B): die Datei einer Quelle hat die Rechte 0600",
                 OperatingSystem.IsWindows() ? "Windows: nicht prüfbar" : rechte.ToString());
 
             var leerGeheim = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
                 registry, tmp, SubdlEngine.SourceKey,
                 new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = string.Empty });
             var nachLeerem = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
-            // F-M819 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): die Regel von F-M683
+            // SR-20 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): die Regel von ST-27
             // gilt jetzt nur noch fuer `null` („ich sage nichts dazu"). Der ausdruecklich leere Text
             // loescht — vorher blieb er stillschweigend folgenlos, und ein Geheimnis war nicht zu entfernen.
             Check(leerGeheim.Ok && !nachLeerem.Has(SubdlEngine.FieldApiKey),
-                "F-M819: ein ausdruecklich leeres Geheimfeld loescht den abgelegten Wert",
+                "SR-20: ein ausdruecklich leeres Geheimfeld loescht den abgelegten Wert",
                 "gesetzt=" + nachLeerem.Has(SubdlEngine.FieldApiKey));
 
             // Erst wieder einen Wert ablegen — sonst prueft der null-Fall an einem bereits geloeschten Feld.
@@ -1109,9 +1109,9 @@ internal static class Program
                 new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = null });
             var nachNull = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
             Check(stillGeheim.Ok && nachNull.Has(SubdlEngine.FieldApiKey),
-                "F-M819: null heisst 'ich sage nichts dazu' — der abgelegte Wert bleibt stehen");
+                "SR-20: null heisst 'ich sage nichts dazu' — der abgelegte Wert bleibt stehen");
 
-            // ---- F-M754: derselbe Schalter, derselbe Name, dieselbe Zeile Hilfe --------------------
+            // ---- CF-11: derselbe Schalter, derselbe Name, dieselbe Zeile Hilfe --------------------
             // Betreiberanweisung 25.11.2026: "Die gui Beschreibung zu prefer season zips bitte auch zum
             // tvst fenster. Und wording in beiden zu prefer season pack aendern".
             var subdlPack = SubdlEngine.Declared.First(f => f.Key == SubdlEngine.FieldPreferSeasonZip);
@@ -1121,14 +1121,14 @@ internal static class Program
                   && string.Equals(subdlPack.Help, tvstPack.Help, StringComparison.Ordinal)
                   && !string.IsNullOrWhiteSpace(tvstPack.Help)
                   && tvstPack.Help!.Length <= 80,
-                "F-M754: der Staffelpack-Schalter heisst auf beiden Karten \"Prefer season pack\" und traegt dieselbe Zeile Hilfe",
+                "CF-11: der Staffelpack-Schalter heisst auf beiden Karten \"Prefer season pack\" und traegt dieselbe Zeile Hilfe",
                 "subdl=\"" + subdlPack.Label + "\" tvst=\"" + tvstPack.Label + "\" help=" + (tvstPack.Help?.Length.ToString() ?? "0") + " Zeichen");
             Check(string.Equals(subdlPack.Key, "preferSeasonZip", StringComparison.Ordinal)
                   && string.Equals(tvstPack.Key, "preferSeasonZip", StringComparison.Ordinal),
-                "F-M754: der Schluessel in der Datei bleibt preferSeasonZip — nur das Etikett aendert sich",
+                "CF-11: der Schluessel in der Datei bleibt preferSeasonZip — nur das Etikett aendert sich",
                 subdlPack.Key + " / " + tvstPack.Key);
 
-            // ---- F-M750: jede geschriebene Einstellung nennt sich selbst ----------------------------
+            // ---- CF-15: jede geschriebene Einstellung nennt sich selbst ----------------------------
             // Betreiberwunsch 25.11.2026: „Evtl sollte das ins debug. Welche konfi wann geändert wird".
             var schreibLog = new Rec();
             var mitProtokoll = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
@@ -1150,7 +1150,7 @@ internal static class Program
                   && zeilen.All(z => !z.Contains("preferSeasonZip", StringComparison.Ordinal))
                   && zeilen.All(z => z.StartsWith("[D] ", StringComparison.Ordinal))
                   && zeilen.All(z => !z.Contains("konto-neu", StringComparison.Ordinal)),
-                "F-M750 (A): eine Schreibung protokolliert genau die geänderten Felder, auf Debug, mit alt -> neu — "
+                "CF-15 (A): eine Schreibung protokolliert genau die geänderten Felder, auf Debug, mit alt -> neu — "
                 + "der Wert eines Textfelds steht NICHT in der Zeile",
                 zeilen.Count + " Zeile(n): " + string.Join(" | ", zeilen));
 
@@ -1172,7 +1172,7 @@ internal static class Program
                   && configZeilen.All(z => !z.Contains("geheim-abc-123", StringComparison.Ordinal))
                   && configZeilen.All(z => !z.Contains("kennwort-xyz", StringComparison.Ordinal))
                   && configZeilen.All(z => !z.Contains("chars", StringComparison.Ordinal)),
-                "F-M750/F-M751 (B): eine geschriebene Plugin-Einstellung nennt jede geänderte Eigenschaft mit alt -> neu — "
+                "CF-15/CF-15 (B): eine geschriebene Plugin-Einstellung nennt jede geänderte Eigenschaft mit alt -> neu — "
                 + "Zeichenketten nur als gesetzt/leer, ohne Wert und ohne Länge",
                 configZeilen.Count + " Zeile(n): " + string.Join(" | ", configZeilen.Take(3)));
 
@@ -1189,7 +1189,7 @@ internal static class Program
                   && austauschZeilen[0].Contains("TmdbApiKey", StringComparison.Ordinal)
                   && austauschZeilen[0].Contains("gesetzt -> gesetzt (neu)", StringComparison.Ordinal)
                   && austauschZeilen.All(z => !z.Contains("geheim-abc-456", StringComparison.Ordinal)),
-                "F-M751 (D): ein ausgetauschter Schlüssel liest sich als \"gesetzt -> gesetzt (neu)\" — "
+                "CF-15 (D): ein ausgetauschter Schlüssel liest sich als \"gesetzt -> gesetzt (neu)\" — "
                 + "der neue Wert steht nicht in der Zeile",
                 austauschZeilen.Count + " Zeile(n): " + string.Join(" | ", austauschZeilen));
 
@@ -1197,7 +1197,7 @@ internal static class Program
             Check(pluginQuelle.Contains("public override void UpdateConfiguration(BasePluginConfiguration configuration)", StringComparison.Ordinal)
                   && pluginQuelle.Contains("SettingsChangeLog.PluginSettings(", StringComparison.Ordinal)
                   && pluginQuelle.Contains("base.UpdateConfiguration(configuration);", StringComparison.Ordinal),
-                "F-M750 (C): der Weg, den die Seite beim Speichern wirklich nimmt, hängt am Haken — "
+                "CF-15 (C): der Weg, den die Seite beim Speichern wirklich nimmt, hängt am Haken — "
                 + "UpdateConfiguration vergleicht vorher/nachher",
                 pluginQuelle.Contains("UpdateConfiguration") ? "Haken vorhanden" : "Haken fehlt");
 
@@ -1210,15 +1210,15 @@ internal static class Program
                 registry, tmp, SubdlEngine.SourceKey,
                 new Dictionary<string, string?> { ["erfunden"] = "x" });
             Check(!unbekannt.Ok && unbekannt.UnknownFields.Contains("erfunden"),
-                "F-M683 (C): ein unbekanntes Feld wird abgewiesen statt gespeichert",
+                "ST-27 (C): ein unbekanntes Feld wird abgewiesen statt gespeichert",
                 unbekannt.Error ?? "kein Grund");
 
             // ---- D: danach liest die Engine aus ihrer Datei, nicht aus der Konfiguration ----
             var nachSchreiben = SourceRegistry.Build(kontext, uebernahmeConfig);
-            var subdlNachher = nachSchreiben.Engine<SubdlEngine>()!; // F-M684: hinter der Hülle
+            var subdlNachher = nachSchreiben.Engine<SubdlEngine>()!; // ST-34: hinter der Hülle
             Check(string.Equals(subdlNachher.Account, "konto-neu", StringComparison.Ordinal)
                   && !subdlNachher.PreferSeasonZip,
-                "F-M683 (D): die Engine liest Konto und Schalter aus ihrer Datei — der neue Wert gilt ohne Neustart der Konfiguration",
+                "ST-27 (D): die Engine liest Konto und Schalter aus ihrer Datei — der neue Wert gilt ohne Neustart der Konfiguration",
                 "Konto aus der Datei=" + subdlNachher.Account + ", Schalter=" + subdlNachher.PreferSeasonZip);
 
             // ---- B: eine kaputte Datei trifft nur ihre eine Quelle ----
@@ -1229,11 +1229,11 @@ internal static class Program
             var subdlEintrag2 = sichtKaputt.Single(e => e.Key == SubdlEngine.SourceKey);
             var msubEintrag = sichtKaputt.Single(e => e.Key == MsubEngine.SourceKey);
             Check(!tvstEintrag.Configured && !string.IsNullOrEmpty(tvstEintrag.Hint),
-                "F-M683 (B): die kaputte Datei macht GENAU DIESE Quelle nicht eingerichtet — mit Klartext-Hinweis",
+                "ST-27 (B): die kaputte Datei macht GENAU DIESE Quelle nicht eingerichtet — mit Klartext-Hinweis",
                 tvstEintrag.Hint ?? "kein Hinweis");
 
             Check(subdlEintrag2.Configured && msubEintrag.Configured,
-                "F-M683 (B): die anderen Quellen laufen weiter — sie lesen ihre eigenen Dateien",
+                "ST-27 (B): die anderen Quellen laufen weiter — sie lesen ihre eigenen Dateien",
                 "subdl=" + subdlEintrag2.Configured + ", moviesubtitles=" + msubEintrag.Configured);
 
             var tvstSuche = mitKaputter.ByKey(TvstEngine.SourceKey)!
@@ -1243,7 +1243,7 @@ internal static class Program
                 .GetAwaiter()
                 .GetResult();
             Check(tvstSuche.Fault?.Kind == SourceFault.NoSearchBase && tvstSuche.Candidates.Count == 0,
-                "F-M683 (B): die nicht eingerichtete Quelle verweigert die Suche mit einem Grund — statt zu raten und ins Netz zu gehen",
+                "ST-27 (B): die nicht eingerichtete Quelle verweigert die Suche mit einem Grund — statt zu raten und ins Netz zu gehen",
                 tvstSuche.Fault?.Kind.ToString() ?? "kein Fehler");
 
             // ---- A: ein Geheimnis trägt nie eine Vorgabe ----
@@ -1253,11 +1253,11 @@ internal static class Program
                 .Select(f => f.Key)
                 .ToList();
             Check(geheimMitVorgabe.Count == 0,
-                "F-M683 (A): kein Geheimfeld trägt eine Vorgabe — ein Geheimnis, das niemand eingetragen hat, ist leer",
+                "ST-27 (A): kein Geheimfeld trägt eine Vorgabe — ein Geheimnis, das niemand eingetragen hat, ist leer",
                 geheimMitVorgabe.Count == 0 ? "0 Geheimnisse mit Vorgabe" : string.Join(", ", geheimMitVorgabe));
 
             // ---- C: die Routen und der Zugang ----
-            // F-M805: der Zugang ist die ROLLE, nicht die Adresse. Die frühere Regel
+            // SR-17: der Zugang ist die ROLLE, nicht die Adresse. Die frühere Regel
             // LocalAccessOrRequiresElevation fragt die Verbindungs-IP — hinter einem Reverse-Proxy
             // ist jede Anfrage lokal, damit war die Route von außen ohne Anmeldung erreichbar.
             string controller = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsController.cs"));
@@ -1265,7 +1265,7 @@ internal static class Program
                   && controller.Contains("[HttpPost(\"Sources/{key}\")]", StringComparison.Ordinal)
                   && controller.Contains("[Authorize(Policy = \"RequiresElevation\")]", StringComparison.Ordinal)
                   && !controller.Contains("AllowAnonymous", StringComparison.Ordinal),
-                "F-M683 (C): die Routen stehen als GET Sources und POST Sources/{key}, und der Zugang ist der eines Administrators — nicht anonym");
+                "ST-27 (C): die Routen stehen als GET Sources und POST Sources/{key}, und der Zugang ist der eines Administrators — nicht anonym");
         }
         finally
         {
@@ -1280,40 +1280,40 @@ internal static class Program
         }
 
         // -----------------------------------------------------------------------------------------
-        // (g) F-M684: Diagnose — ehrlicher Pegel, Bündelung, vier beredte Aufträge, Zähler je Quelle.
+        // (g) ST-34: Diagnose — ehrlicher Pegel, Bündelung, vier beredte Aufträge, Zähler je Quelle.
         // -----------------------------------------------------------------------------------------
-        Console.WriteLine("(g) F-M684: Pegel, Bündelung, vier Aufträge, Zähler je Quelle");
+        Console.WriteLine("(g) ST-34: Pegel, Bündelung, vier Aufträge, Zähler je Quelle");
 
         // (a) Der Quelltext: die lauten Zeilen stehen auf ECHTEM Debug-Pegel (LogDebug), nicht auf
         // Information mit einem Textmarker. Geprüft wird die Stelle, nicht die Behauptung.
         string dbDatei = File.ReadAllText(Path.Combine(plugin, "Data", "ScribeDbContext.cs"));
         Check(dbDatei.Contains("LogUtil.Debug(_logger, \"[Sub Scribe-DB] file upsert", StringComparison.Ordinal),
-            "F-M684 (a): die Zeile je Datensatz im Store („file upsert\", im Prod-Log „media upsert\") steht auf LogDebug");
+            "ST-34 (a): die Zeile je Datensatz im Store („file upsert\", im Prod-Log „media upsert\") steht auf LogDebug");
 
         string trackerDatei = File.ReadAllText(Path.Combine(plugin, "Registry", "DownloadSearchTracker.cs"));
         Check(trackerDatei.Contains("LogUtil.Debug(_logger, \"[Sub Scribe-DB] search stamp", StringComparison.Ordinal)
               && !trackerDatei.Contains("LogUtil.Detail(", StringComparison.Ordinal),
-            "F-M684 (a): jede Suchstempel-Zeile steht auf LogDebug — im Tracker gibt es keine Detail-Zeile mehr",
+            "ST-34 (a): jede Suchstempel-Zeile steht auf LogDebug — im Tracker gibt es keine Detail-Zeile mehr",
             trackerDatei.Split("LogUtil.Debug(").Length - 1 + " Debug-Aufrufe, 0 Detail");
 
         string markenDatei = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
         Check(markenDatei.Contains("LogUtil.Debug(_logger, \"[Sub Scribe-DB] embed", StringComparison.Ordinal)
               && markenDatei.Contains("LogUtil.Debug(_logger, \"[Sub Scribe-DB] sidecar", StringComparison.Ordinal)
               && markenDatei.Contains("LogUtil.Debug(_logger, \"[Sub Scribe-DB] subtitles uploaded-complete", StringComparison.Ordinal),
-            "F-M684 (a): die Markenzeilen (embed, sidecar, uploaded-complete) stehen auf LogDebug");
+            "ST-34 (a): die Markenzeilen (embed, sidecar, uploaded-complete) stehen auf LogDebug");
 
         string dlQuelle = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(dlQuelle.Contains("LogUtil.Debug(_config.LogMode, _logger, \"[Sub Scribe-D] {Msg}\", msg)", StringComparison.Ordinal),
-            "F-M684 (a): die API-Aufruf/Antwort-Paare des Downloads stehen auf LogDebug");
+            "ST-34 (a): die API-Aufruf/Antwort-Paare des Downloads stehen auf LogDebug");
 
         string ulQuelle2 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(ulQuelle2.Contains("LogUtil.Debug(_config.LogMode, _logger, \"[Sub Scribe] {Msg}\", msg)", StringComparison.Ordinal),
-            "F-M684 (a): dasselbe im Upload — beide Richtungen zählen und schweigen gleich");
+            "ST-34 (a): dasselbe im Upload — beide Richtungen zählen und schweigen gleich");
 
         string logDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "LogUtil.cs"));
         Check(logDatei.Contains("logger?.LogDebug(DebugTag + message, args)", StringComparison.Ordinal)
               && logDatei.Contains("if (mode >= LogLevelMode.Debug)", StringComparison.Ordinal),
-            "F-M684 (a): LogUtil.Debug schreibt mit LogDebug und hält den LogMode-Schalter — der TEXT bleibt gleich");
+            "ST-34 (a): LogUtil.Debug schreibt mit LogDebug und hält den LogMode-Schalter — der TEXT bleibt gleich");
 
         // (b) Die vier Aufträge sprechen: je Auftrag eine Zeile, mit einem sammelnden Logger gemessen.
         var ruf = new Rec();
@@ -1350,7 +1350,7 @@ internal static class Program
             // (d) Die Zähler zählen hoch: zwei Suchen → zwei Abrufe, zwei Aufträge, zwei Fehlschläge.
             var nachZwei = SourceTraffic.For(SubdlEngine.SourceKey).Snapshot();
             Check(nachZwei.Requests == 2 && nachZwei.Tasks == 2 && nachZwei.NoSearchBase == 2,
-                "F-M684 (d): Suche 2× zählt zwei Abrufe, zwei Aufträge und zwei Fehlschläge (keine Suchgrundlage)",
+                "ST-34 (d): Suche 2× zählt zwei Abrufe, zwei Aufträge und zwei Fehlschläge (keine Suchgrundlage)",
                 "Abrufe=" + nachZwei.Requests + ", Aufträge=" + nachZwei.Tasks
                 + ", keine Suchgrundlage=" + nachZwei.NoSearchBase + ", Fehler=" + nachZwei.Errors);
 
@@ -1367,35 +1367,35 @@ internal static class Program
                 && l.Text.Contains(" " + auftrag + " —", StringComparison.Ordinal));
             Check(Zeile("Suche") && sucheA.Fault?.Kind == SourceFault.NoSearchBase
                   && sucheB.Fault?.Kind == SourceFault.NoSearchBase,
-                "F-M684 (b): der Auftrag Suche erzeugt eine Zeile mit Quelle, Kennungen, Sprachen, HI und Ergebnis",
+                "ST-34 (b): der Auftrag Suche erzeugt eine Zeile mit Quelle, Kennungen, Sprachen, HI und Ergebnis",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Suche —", StringComparison.Ordinal)).Text);
             Check(Zeile("Hole") && hole.Fault?.Kind == SourceFault.NotFound,
-                "F-M684 (b): der Auftrag Hole erzeugt eine Zeile mit Griff, Folge, Mitglied, Größe und Dauer",
+                "ST-34 (b): der Auftrag Hole erzeugt eine Zeile mit Griff, Folge, Mitglied, Größe und Dauer",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Hole —", StringComparison.Ordinal)).Text);
             Check(Zeile("Sende") && sende.Outcome == SourceOutcome.Rejected,
-                "F-M684 (b): der Auftrag Sende erzeugt eine Zeile mit Umfang, Sprache, HI, Ziel und Ausgang",
+                "ST-34 (b): der Auftrag Sende erzeugt eine Zeile mit Umfang, Sprache, HI, Ziel und Ausgang",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Sende —", StringComparison.Ordinal)).Text);
             Check(Zeile("Melde") && melde.Outcome == SourceOutcome.Failed,
-                "F-M684 (b): der Auftrag Melde erzeugt eine Zeile mit Eintrag, Art und Ausgang",
+                "ST-34 (b): der Auftrag Melde erzeugt eine Zeile mit Eintrag, Art und Ausgang",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Melde —", StringComparison.Ordinal)).Text);
 
             Check(ruf.Lines.Any(l => l.Level == Microsoft.Extensions.Logging.LogLevel.Debug
                       && l.Text.StartsWith("[D] ", StringComparison.Ordinal)),
-                "F-M684 (b): die Auftragszeile ist eine ECHTE Debug-Zeile (LogDebug) und trägt weiter den [D]-Marker",
+                "ST-34 (b): die Auftragszeile ist eine ECHTE Debug-Zeile (LogDebug) und trägt weiter den [D]-Marker",
                 ruf.Lines.Count(l => l.Level == Microsoft.Extensions.Logging.LogLevel.Debug) + " Debug-Zeile(n) gesammelt");
 
             Check(ruf.Lines.Any(l => l.Level == Microsoft.Extensions.Logging.LogLevel.Warning
                       && l.Text.Contains("keine Suchgrundlage", StringComparison.Ordinal))
                   && ruf.Lines.Any(l => l.Level == Microsoft.Extensions.Logging.LogLevel.Warning
                       && l.Text.Contains("Feld abgewiesen", StringComparison.Ordinal)),
-                "F-M684 (b): „keine Suchgrundlage\" und „Feld abgewiesen\" stehen sichtbar auf WRN — nicht nur als Zähler");
+                "ST-34 (b): „keine Suchgrundlage\" und „Feld abgewiesen\" stehen sichtbar auf WRN — nicht nur als Zähler");
 
             // (4) Der Endpunkt liefert die Zähler, und sie leben im Speicher (kein Store, keine Ableitung).
             var eintrag = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(qRegistry, tmpQ)
                 .Single(e => e.Key == SubdlEngine.SourceKey);
             Check(eintrag.Counters.Requests == 5 && eintrag.Counters.Tasks == 5
                   && eintrag.Counters.Errors >= 3 && eintrag.Counters.LastFailureUtc is not null,
-                "F-M684 (4): der Endpunkt Plugins/SubdlSync/Sources nennt je Quelle Abrufe, Aufträge, Fehlschläge und den letzten Fehler",
+                "ST-34 (4): der Endpunkt Plugins/SubdlSync/Sources nennt je Quelle Abrufe, Aufträge, Fehlschläge und den letzten Fehler",
                 "Abrufe=" + eintrag.Counters.Requests + ", Aufträge=" + eintrag.Counters.Tasks
                 + ", Fehler=" + eintrag.Counters.Errors
                 + ", Grund=" + (eintrag.Counters.LastFailureReason ?? "-"));
@@ -1406,7 +1406,7 @@ internal static class Program
             Check(summe.StartsWith("[N] SubDL.com: 5 Aufrufe, 0 Seiten, 4 Fehler, ", StringComparison.Ordinal)
                   && summe.Contains(" s", StringComparison.Ordinal)
                   && summe.Contains("(5 Aufträge)", StringComparison.Ordinal),
-                "F-M684 (2): die Summenzeile nennt je Quelle Abrufe, Seiten, Fehler und Dauer — in EINER Zeile",
+                "ST-34 (2): die Summenzeile nennt je Quelle Abrufe, Seiten, Fehler und Dauer — in EINER Zeile",
                 summe);
 
             // (3) Ein unlesbares Einstellungsfile ist nicht mehr still: eine Zeile und ein Zähler.
@@ -1417,11 +1417,11 @@ internal static class Program
                       && l.Text.Contains("sources/subdl", StringComparison.Ordinal)
                       && l.Text.Contains("nicht eingerichtet", StringComparison.Ordinal))
                   && kaputt.ConfigFailed == 1,
-                "F-M684 (3): ein unlesbares Einstellungsfile erzeugt eine Logzeile UND einen Zähler",
+                "ST-34 (3): ein unlesbares Einstellungsfile erzeugt eine Logzeile UND einen Zähler",
                 "ConfigFailed=" + kaputt.ConfigFailed);
             Check(SourceTraffic.For(TvstEngine.SourceKey).Snapshot().ConfigFailed == 0
                   && SourceTraffic.For(MsubEngine.SourceKey).Snapshot().ConfigFailed == 0,
-                "F-M684 (3): die kaputte Datei trifft nur ihre eine Quelle — die anderen zählen nichts",
+                "ST-34 (3): die kaputte Datei trifft nur ihre eine Quelle — die anderen zählen nichts",
                 "tvst=" + SourceTraffic.For(TvstEngine.SourceKey).Snapshot().ConfigFailed
                 + ", msub=" + SourceTraffic.For(MsubEngine.SourceKey).Snapshot().ConfigFailed);
             GC.KeepAlive(nachKaputt);
@@ -1432,7 +1432,7 @@ internal static class Program
                 .Select(l => l.Text)
                 .ToList();
             Check(lecks.Count == 0,
-                "F-M684 (5): keine der gesammelten Zeilen enthält den Prüfschlüssel — weder im Klartext noch in einer Ableitung",
+                "ST-34 (5): keine der gesammelten Zeilen enthält den Prüfschlüssel — weder im Klartext noch in einer Ableitung",
                 ruf.Lines.Count + " Zeile(n) geprüft, 0 mit Schlüssel");
         }
         finally
@@ -1454,25 +1454,25 @@ internal static class Program
         SourceTraffic.NoteTrace("API response GET https://api.subdl.com/subtitles → 200");
         var nachAntwort = SourceTraffic.For(SubdlEngine.SourceKey).Snapshot();
         Check(nachAntwort.Requests == 1 && nachAntwort.Pages == 1 && nachAntwort.LastSuccessUtc is not null,
-            "F-M684 (2): der Live-Kanal zählt je Anfrage einen Abruf und je 2xx-Antwort eine Seite mit Zeitpunkt",
+            "ST-34 (2): der Live-Kanal zählt je Anfrage einen Abruf und je 2xx-Antwort eine Seite mit Zeitpunkt",
             "Abrufe=" + nachAntwort.Requests + ", Seiten=" + nachAntwort.Pages);
 
         SourceTraffic.NoteTrace("API response GET https://api.subdl.com/subtitles → 429");
         var nachBremse = SourceTraffic.For(SubdlEngine.SourceKey).Snapshot();
         Check(nachBremse.RateLimited == 1 && nachBremse.Errors == 1
               && (nachBremse.LastFailureReason ?? string.Empty).Contains("429", StringComparison.Ordinal),
-            "F-M684 (4): eine Bremse (429) zählt als eigener Fehlschlag mit Zeitpunkt und Grund",
+            "ST-34 (4): eine Bremse (429) zählt als eigener Fehlschlag mit Zeitpunkt und Grund",
             "RateLimited=" + nachBremse.RateLimited + ", Grund=" + (nachBremse.LastFailureReason ?? "-"));
 
         // -----------------------------------------------------------------------------------------
-        // (h) F-M685: EIN Ausgang für Senden und Melden — vier Werte, keine zwei Aussagen.
+        // (h) ST-35: EIN Ausgang für Senden und Melden — vier Werte, keine zwei Aussagen.
         // -----------------------------------------------------------------------------------------
-        Console.WriteLine("(h) F-M685: ein Ausgang für Senden und Melden");
+        Console.WriteLine("(h) ST-35: ein Ausgang für Senden und Melden");
 
         // (a) Vier Werte, in dieser Reihenfolge — gezählt, nicht behauptet.
         var ausgaenge = Enum.GetNames<SourceOutcome>();
         Check(ausgaenge.SequenceEqual(new[] { "Accepted", "Rejected", "Busy", "Failed" }),
-            "F-M685 (a): SourceOutcome hat genau vier Werte — Accepted, Rejected, Busy, Failed, in dieser Reihenfolge",
+            "ST-35 (a): SourceOutcome hat genau vier Werte — Accepted, Rejected, Busy, Failed, in dieser Reihenfolge",
             ausgaenge.Length + ": " + string.Join(", ", ausgaenge));
 
         // (b) Die alten Bezeichner sind fort: die zwei Typen aus dem Kontrakt und die zwei Urteilsnamen
@@ -1484,17 +1484,17 @@ internal static class Program
                 .GetType("Jellyfin.Plugin.SubScribe.Sources." + n, throwOnError: false) is not null)
             .ToList();
         Check(alteTypen.Count == 0,
-            "F-M685 (b): SourceSendStatus und SourceReportStatus existieren nicht mehr (in der Assembly gesucht, nicht im Kommentar)",
+            "ST-35 (b): SourceSendStatus und SourceReportStatus existieren nicht mehr (in der Assembly gesucht, nicht im Kommentar)",
             alteTypen.Count == 0 ? "0 von 2 Typen gefunden" : "noch da: " + string.Join(", ", alteTypen));
 
-        // „Failed“ ist seit F-M685 ein Wert des NEUEN Ausgangs und darf deshalb stehen; die zwei
+        // „Failed“ ist seit ST-35 ein Wert des NEUEN Ausgangs und darf deshalb stehen; die zwei
         // abgeschafften Urteilsnamen dürfen es nicht.
         var alteNamen = new[] { "NoVerdict", "Deferred" };
         var alteTreffer = Directory.GetFiles(sourcesDir, "*.cs", SearchOption.AllDirectories)
             .SelectMany(f => alteNamen.SelectMany(n => TrefferZeilen(f, n)))
             .ToList();
         Check(alteTreffer.Count == 0,
-            "F-M685 (b): NoVerdict und Deferred kommen im Quelltext von Sources/ nicht mehr vor",
+            "ST-35 (b): NoVerdict und Deferred kommen im Quelltext von Sources/ nicht mehr vor",
             alteTreffer.Count == 0
                 ? "0 Treffer in " + Directory.GetFiles(sourcesDir, "*.cs", SearchOption.AllDirectories).Length + " Datei(en)"
                 : string.Join(" | ", alteTreffer.Take(4)));
@@ -1508,17 +1508,17 @@ internal static class Program
         var bremse = SubdlEngine.Translate(
             UploadResult.NoVerdict("rate-limited", busy: true), jetzt.AddSeconds(90), uhr);
         Check(bremse.Outcome == SourceOutcome.Busy && bremse.RetryAfterSeconds > 0,
-            "F-M685 (c): eine 429-Antwort ergibt Busy mit RetryAfterSeconds > 0 — kein Failed",
+            "ST-35 (c): eine 429-Antwort ergibt Busy mit RetryAfterSeconds > 0 — kein Failed",
             "Ausgang=" + bremse.Outcome + ", Wartezeit=" + (bremse.RetryAfterSeconds?.ToString() ?? "null"));
         Check(bremse.Outcome != SourceOutcome.Failed,
-            "F-M685 (c): derselbe 429 ist ausdrücklich nicht als Fehlschlag gebucht",
+            "ST-35 (c): derselbe 429 ist ausdrücklich nicht als Fehlschlag gebucht",
             bremse.Outcome.ToString());
 
         // Die zweite Quelle nennt bei 429 keine Wartezeit — dann steht am Ausgang keine.
         var bremseOhneZeit = TvstEngine.Translate(
             new TvSubtitlesUploadResult(true, 429, "Too many requests", 120, "pruefung"));
         Check(bremseOhneZeit.Outcome == SourceOutcome.Busy && bremseOhneZeit.RetryAfterSeconds is null,
-            "F-M685 (c): ein 429 ohne genannte Wartezeit ist Busy mit RetryAfterSeconds = null (nichts wird geraten)",
+            "ST-35 (c): ein 429 ohne genannte Wartezeit ist Busy mit RetryAfterSeconds = null (nichts wird geraten)",
             bremseOhneZeit.Outcome + "/" + (bremseOhneZeit.RetryAfterSeconds?.ToString() ?? "null"));
 
         // (d) Anmeldung ist ein Fehlschlag — bei beiden Seiten-Adaptern.
@@ -1527,7 +1527,7 @@ internal static class Program
         var anmeldungMsub = MsubEngine.Translate(
             new MovieSubtitlesUploadResult(true, 403, "Forbidden", 120, "pruefung"));
         Check(anmeldungTvst.Outcome == SourceOutcome.Failed && anmeldungMsub.Outcome == SourceOutcome.Failed,
-            "F-M685 (d): eine Anmelde-Antwort (401/403) ergibt Failed — bei beiden Adaptern",
+            "ST-35 (d): eine Anmelde-Antwort (401/403) ergibt Failed — bei beiden Adaptern",
             "tvst=" + anmeldungTvst.Outcome + ", msub=" + anmeldungMsub.Outcome);
 
         // (e) Eine Absage trägt den Quelltext als Grund — im Wortlaut, nicht in unserer Übersetzung.
@@ -1536,34 +1536,34 @@ internal static class Program
             jetzt.AddSeconds(90), uhr);
         Check(dublette.Outcome == SourceOutcome.Rejected
               && string.Equals(dublette.Reason, "Duplicate upload: identical file already published", StringComparison.Ordinal),
-            "F-M685 (e): „duplicate … already published“ ergibt Rejected mit dem Quelltext als Grund",
+            "ST-35 (e): „duplicate … already published“ ergibt Rejected mit dem Quelltext als Grund",
             dublette.Outcome + ": " + (dublette.Reason ?? "-"));
 
         var schonDa = SubdlEngine.Translate(UploadResult.Skipped("already-uploaded"), jetzt.AddSeconds(90), uhr);
         Check(schonDa.Outcome == SourceOutcome.Rejected
               && string.Equals(schonDa.Reason, "already-uploaded", StringComparison.Ordinal),
-            "F-M685 (e): „already-uploaded“ ergibt Rejected mit dem Quelltext als Grund",
+            "ST-35 (e): „already-uploaded“ ergibt Rejected mit dem Quelltext als Grund",
             schonDa.Outcome + ": " + (schonDa.Reason ?? "-"));
 
         var staffelGrenze = TvstEngine.Translate(
             new TvSubtitlesUploadResult(true, 200, "season must be 1..22", 120, "pruefung"));
         Check(staffelGrenze.Outcome == SourceOutcome.Rejected
               && string.Equals(staffelGrenze.Reason, "season must be 1..22", StringComparison.Ordinal),
-            "F-M685 (e): „season must be 1..22“ ergibt Rejected mit dem Quelltext als Grund",
+            "ST-35 (e): „season must be 1..22“ ergibt Rejected mit dem Quelltext als Grund",
             staffelGrenze.Outcome + ": " + (staffelGrenze.Reason ?? "-"));
 
         var filmAbsage = MsubEngine.Translate(
             new MovieSubtitlesUploadResult(true, 200, "Film nicht hochladbar", 120, "pruefung"));
         Check(filmAbsage.Outcome == SourceOutcome.Rejected
               && string.Equals(filmAbsage.Reason, "Film nicht hochladbar", StringComparison.Ordinal),
-            "F-M685 (e): „Film nicht hochladbar“ ergibt Rejected mit dem Quelltext als Grund",
+            "ST-35 (e): „Film nicht hochladbar“ ergibt Rejected mit dem Quelltext als Grund",
             filmAbsage.Outcome + ": " + (filmAbsage.Reason ?? "-"));
 
         var keineCookies = TvstEngine.Translate(
             new TvSubtitlesUploadResult(true, 200, "Your request could not be served (cookies disabled)", 171, "pruefung"));
         Check(keineCookies.Outcome == SourceOutcome.Rejected
               && (keineCookies.Reason ?? string.Empty).Contains("could not be served", StringComparison.Ordinal),
-            "F-M685 (e): „could not be served … cookies disabled“ ergibt Rejected mit dem Quelltext als Grund",
+            "ST-35 (e): „could not be served … cookies disabled“ ergibt Rejected mit dem Quelltext als Grund",
             keineCookies.Outcome + ": " + (keineCookies.Reason ?? "-"));
 
         // (f) Eine Annahme ist „angenommen“ — die Client-Antwort auf „success/status: true“, die Seite
@@ -1575,10 +1575,10 @@ internal static class Program
             new MovieSubtitlesUploadResult(true, 200, "Thank you", 120, "pruefung"));
         Check(angenommenSubdl.Outcome == SourceOutcome.Accepted
               && string.Equals(angenommenSubdl.SubmissionId, "4711", StringComparison.Ordinal),
-            "F-M685 (f): die Annahme des SubDL-Clients („success/status: true“) ergibt Accepted samt Einsendungs-Kennung",
+            "ST-35 (f): die Annahme des SubDL-Clients („success/status: true“) ergibt Accepted samt Einsendungs-Kennung",
             angenommenSubdl.Outcome + "/" + (angenommenSubdl.SubmissionId ?? "-"));
         Check(angenommenTvst.Outcome == SourceOutcome.Accepted && angenommenMsub.Outcome == SourceOutcome.Accepted,
-            "F-M685 (f): „thank“ auf der Seite ergibt Accepted — bei tvsubtitles und bei moviesubtitles",
+            "ST-35 (f): „thank“ auf der Seite ergibt Accepted — bei tvsubtitles und bei moviesubtitles",
             "tvst=" + angenommenTvst.Outcome + ", msub=" + angenommenMsub.Outcome);
 
         // (g) Senden und Melden tragen denselben Ausgangstyp — gezählt, nicht behauptet.
@@ -1586,7 +1586,7 @@ internal static class Program
         Type? meldeTyp = typeof(SourceReportAnswer).GetProperty("Outcome")?.PropertyType;
         var ausgangstypen = new[] { sendeTyp, meldeTyp }.Where(t => t is not null).Distinct().ToList();
         Check(sendeTyp is not null && sendeTyp == meldeTyp && ausgangstypen.Count == 1,
-            "F-M685 (g): Sende und Melden tragen denselben Ausgangstyp — EIN Typ für beide Richtungen",
+            "ST-35 (g): Sende und Melden tragen denselben Ausgangstyp — EIN Typ für beide Richtungen",
             "Senden=" + (sendeTyp?.Name ?? "?") + ", Melden=" + (meldeTyp?.Name ?? "?")
             + ", verschiedene Typen=" + ausgangstypen.Count);
 
@@ -1596,13 +1596,13 @@ internal static class Program
         bool keinFehlerfeld = typeof(SourceSendAnswer).GetProperties().All(p => p.PropertyType != typeof(SourceFaultInfo))
             && typeof(SourceReportAnswer).GetProperties().All(p => p.PropertyType != typeof(SourceFaultInfo));
         Check(warteSende?.PropertyType == typeof(int?) && warteMelde?.PropertyType == typeof(int?) && keinFehlerfeld,
-            "F-M685 (h): RetryAfterSeconds steht am Ausgang (int?) — und keine der beiden Antworten trägt noch ein Fehlerfeld",
+            "ST-35 (h): RetryAfterSeconds steht am Ausgang (int?) — und keine der beiden Antworten trägt noch ein Fehlerfeld",
             "Senden=" + (warteSende?.PropertyType.Name ?? "fehlt") + ", Melden=" + (warteMelde?.PropertyType.Name ?? "fehlt")
             + ", Fehlerfeld=" + !keinFehlerfeld);
 
         Check(typeof(SourceSearchAnswer).GetProperty("Fault") is not null
               && typeof(SourceFetchAnswer).GetProperty("Fault") is not null,
-            "F-M685 (h): Suche und Hole behalten ihren Fehlerweg — der Ausgang ersetzt ihn nicht");
+            "ST-35 (h): Suche und Hole behalten ihren Fehlerweg — der Ausgang ersetzt ihn nicht");
 
         // Eine Bremse zählt als EIGENER Zähler, getrennt von den Fehlern, und die Zeilen nennen sie.
         var bremsen = new Rec();
@@ -1619,7 +1619,7 @@ internal static class Program
         var nachBremsen = SourceTraffic.For(StarreQuelle.Key).Snapshot();
 
         Check(sendung.Outcome == SourceOutcome.Busy && nachBremsen.Busy == 2 && nachBremsen.Errors == 0,
-            "F-M685 (4): „beschäftigt“ zählt als eigener Zähler — Senden und Melden in denselben Topf, KEIN Fehlschlag",
+            "ST-35 (4): „beschäftigt“ zählt als eigener Zähler — Senden und Melden in denselben Topf, KEIN Fehlschlag",
             "Busy=" + nachBremsen.Busy + ", Fehler=" + nachBremsen.Errors + ", letzte Wartezeit="
             + (nachBremsen.LastBusySeconds?.ToString() ?? "null"));
 
@@ -1628,30 +1628,30 @@ internal static class Program
                   && l.Text.Contains("30 s", StringComparison.Ordinal))
               && bremsen.Lines.Any(l => l.Level == Microsoft.Extensions.Logging.LogLevel.Debug
                   && l.Text.Contains("→ beschäftigt (30 s)", StringComparison.Ordinal)),
-            "F-M685 (4): die WRN-Zeile und die Auftragszeile nennen den neuen Ausgang MIT Wartezeit",
+            "ST-35 (4): die WRN-Zeile und die Auftragszeile nennen den neuen Ausgang MIT Wartezeit",
             bremsen.Lines.FirstOrDefault(l => l.Text.Contains("beschäftigt", StringComparison.Ordinal)).Text);
 
         SourceTraffic.WriteSummary(bremsen, new[] { StarreQuelle.Key });
         string bremsZeile = bremsen.Lines.Last(l => l.Text.Contains("Aufrufe", StringComparison.Ordinal)).Text;
         Check(bremsZeile.Contains("2 beschäftigt", StringComparison.Ordinal)
               && bremsZeile.Contains("45 s zuletzt", StringComparison.Ordinal),
-            "F-M685 (4): die Summenzeile nennt „beschäftigt“ als eigenen Posten mit der genannten Wartezeit",
+            "ST-35 (4): die Summenzeile nennt „beschäftigt“ als eigenen Posten mit der genannten Wartezeit",
             bremsZeile);
 
         Check(meldung.Outcome == SourceOutcome.Busy,
-            "F-M685 (g): Melden liefert denselben Ausgang wie Senden — Busy heißt hier wie dort „später nochmal“",
+            "ST-35 (g): Melden liefert denselben Ausgang wie Senden — Busy heißt hier wie dort „später nochmal“",
             meldung.Outcome.ToString());
 
 
         // -----------------------------------------------------------------------------------------
-        // (f) F-M686: Suche und Holen — alter Weg gegen neuen Weg (eigene Methode, sie braucht await).
+        // (f) ST-26: Suche und Holen — alter Weg gegen neuen Weg (eigene Methode, sie braucht await).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(f) F-M686: der alte Weg (direkter Client) gegen den neuen (über den Auftrag)");
+        Console.WriteLine("(f) ST-26: der alte Weg (direkter Client) gegen den neuen (über den Auftrag)");
         VergleichAsync(root).GetAwaiter().GetResult();
 
         // -----------------------------------------------------------------------------------------
-        // (h) F-M691: die Richtungsschalter liegen in der Datei der Quelle.
+        // (h) ST-28: die Richtungsschalter liegen in der Datei der Quelle.
         //
         //     Betreiberansage 22.11.2026: "Enable upload/download pro source dann bitte auch ins source
         //     feld". Gemessen wird hier der ganze Weg: die Engine ERKLAERT die beiden Schalter, die Datei
@@ -1659,11 +1659,11 @@ internal static class Program
         //     genau einmal ab.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(h) F-M691: uploadEnabled / downloadEnabled in der Datei der Quelle");
+        Console.WriteLine("(h) ST-28: uploadEnabled / downloadEnabled in der Datei der Quelle");
         Richtungen(root);
 
         // -----------------------------------------------------------------------------------------
-        // (i) F-M729: der ZWEITE, schmale Vertrag — die Konto-Pflege der Quelle.
+        // (i) SR-12: der ZWEITE, schmale Vertrag — die Konto-Pflege der Quelle.
         //
         //     Betreiber-Entscheidung 24.11.2026: "Zweiter schmaler Vertrag als maintenance engine. Mit
         //     Zugangsdaten aus dem source konfi file". Gemessen wird: der Vertrag steht NEBEN den vier
@@ -1671,23 +1671,23 @@ internal static class Program
         //     kommt aus der Datei der Quelle, und der Nachlauf spricht nicht mehr selbst mit der Quelle.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(i) F-M729: Konto-Pflege als zweiter, schmaler Vertrag");
+        Console.WriteLine("(i) SR-12: Konto-Pflege als zweiter, schmaler Vertrag");
         Pflege(root, plugin);
 
         Console.WriteLine();
-        Console.WriteLine("(j) F-M730: Selbstauskunft als dritter, schmaler Vertrag");
+        Console.WriteLine("(j) SR-13: Selbstauskunft als dritter, schmaler Vertrag");
         Selbstauskunft(root, plugin);
 
         Console.WriteLine();
-        Console.WriteLine("(k) F-M731/F-M732/F-M733: der Koordinator nennt keine Quelle mehr");
+        Console.WriteLine("(k) SR-01/SR-12/SR-13: der Koordinator nennt keine Quelle mehr");
         Koordinator(root, plugin);
 
         Console.WriteLine();
-        Console.WriteLine("(l) F-M734: die Titel-Anlage steht im Sende-Auftrag");
+        Console.WriteLine("(l) SR-14: die Titel-Anlage steht im Sende-Auftrag");
         TitelAnlage(root, plugin);
 
         // -----------------------------------------------------------------------------------------
-        // (n) F-M748: das Auge am Geheimfeld.
+        // (n) CF-15: das Auge am Geheimfeld.
         //
         //     Betreiberwunsch 25.11.2026: „Können wir noch so ein auge machen das das passwort den api
         //     key statt ... einblendet für die Dauer die man draufdrückt?" Der Wert eines Geheimfelds
@@ -1696,19 +1696,19 @@ internal static class Program
         //     und ein gewoehnliches Feld werden abgewiesen, und die Liste traegt weiter nichts.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(n) F-M748: das Auge am Geheimfeld");
+        Console.WriteLine("(n) CF-15: das Auge am Geheimfeld");
         Auge(plugin);
 
         // -----------------------------------------------------------------------------------------
-        // (m) F-M735: die Sprachauskunft der Quelle.
+        // (m) SR-15: die Sprachauskunft der Quelle.
         //
         //     Die Tafeln lagen als statische Daten in den HTTP-Clients — dort, wo sich nichts aendert,
         //     wenn die SEITE sich aendert. Jetzt gibt jede Quelle ihre Auskunft selbst her: wie ein
         //     ISO-Kennzeichen auf ihrer Seite heisst, was ein Kuerzel ihrer Seite im Bestand bedeutet
-        //     (F-M557), und ob sie ueberhaupt eine geschlossene Liste fuehrt.
+        //     (UP-36), und ob sie ueberhaupt eine geschlossene Liste fuehrt.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(m) F-M735: die Sprachauskunft der Quelle");
+        Console.WriteLine("(m) SR-15: die Sprachauskunft der Quelle");
         Sprachauskunft(root, plugin);
 
         // -----------------------------------------------------------------------------------------
@@ -1720,71 +1720,71 @@ internal static class Program
         VierteQuelleImLauf(root, plugin);
 
         // -----------------------------------------------------------------------------------------
-        // (q) F-M808: geholt wird mit dem GRIFF der Suche, nie mit der Adresse des Kandidaten.
+        // (q) SR-18: geholt wird mit dem GRIFF der Suche, nie mit der Adresse des Kandidaten.
         //     Anlass: OpenSubtitles fuehrte die Satz-Kennung im Adressfeld, der Lauf gab sie als
         //     Datei-Kennung aus und bekam einen fremden Film (8077308 -> 647 Cues, kroatisch,
         //     statt der angefragten 1861 Cues deutsch).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(q) Griff statt Adresse beim Abruf (F-M808)");
+        Console.WriteLine("(q) Griff statt Adresse beim Abruf (SR-18)");
 
         string kandidatDatei = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
         Check(kandidatDatei.Contains("public string Handle { get; set; }", StringComparison.Ordinal),
-            "F-M808: der Kandidat traegt seinen Griff getrennt von der Adresse");
+            "SR-18: der Kandidat traegt seinen Griff getrennt von der Adresse");
         Check(kandidatDatei.Contains("public int Season { get; set; }", StringComparison.Ordinal)
               && kandidatDatei.Contains("public int Episode { get; set; }", StringComparison.Ordinal),
-            "F-M808: Staffel und Folge sind beim Einbau des Griffs nicht verloren gegangen");
+            "SR-18: Staffel und Folge sind beim Einbau des Griffs nicht verloren gegangen");
 
         string laufDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(laufDatei.Contains("Handle = c.Handle ?? string.Empty,", StringComparison.Ordinal),
-            "F-M808: der Kandidat der Hauptsuche bekommt den Griff der Quelle");
-        // F-M1125: es gibt EINE Abrufstelle; sie nimmt den Griff des Kandidaten und faellt nur
+            "SR-18: der Kandidat der Hauptsuche bekommt den Griff der Quelle");
+        // SR-29: es gibt EINE Abrufstelle; sie nimmt den Griff des Kandidaten und faellt nur
         // dann auf die Eintrags-Kennung zurueck, wenn keiner da ist.
         Check(laufDatei.Contains("string? griff = cand.Handle;", StringComparison.Ordinal)
               && laufDatei.Contains("griff = \"n:\" + cand.NId;", StringComparison.Ordinal),
-            "F-M808: der Abruf nimmt den Griff, die Kennung nur als Rueckfall");
+            "SR-18: der Abruf nimmt den Griff, die Kennung nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle", StringComparison.Ordinal),
-            "F-M808: der Zusatzquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
+            "SR-18: der Zusatzquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal),
-            "F-M808: das Behaelter-Mitglied wird ueber den Griff geholt");
+            "SR-18: das Behaelter-Mitglied wird ueber den Griff geholt");
         Check(!laufDatei.Contains("handle ?? \"n:\" + nId", StringComparison.Ordinal),
-            "F-M808: die Altform n: entsteht nur als Rueckfall, nie als Vorrang vor dem Griff");
+            "SR-18: die Altform n: entsteht nur als Rueckfall, nie als Vorrang vor dem Griff");
         Check(!laufDatei.Contains("new Sources.SourceFetchRequest(cand.Url)", StringComparison.Ordinal)
               && !laufDatei.Contains("new Sources.SourceFetchRequest(hit.Url)", StringComparison.Ordinal),
-            "F-M808: keine Abrufstelle gibt die Adresse ungeprueft als Griff aus");
+            "SR-18: keine Abrufstelle gibt die Adresse ungeprueft als Griff aus");
 
         string osDatei = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
         Check(!osDatei.Contains("Address = t.SrtId,", StringComparison.Ordinal),
-            "F-M808: OpenSubtitles legt die Satz-Kennung nicht mehr ins Adressfeld");
+            "SR-18: OpenSubtitles legt die Satz-Kennung nicht mehr ins Adressfeld");
         Check(osDatei.Contains("opensubtitles.com/en/subtitles/", StringComparison.Ordinal),
-            "F-M808: die Adresse ist die Seite des Eintrags");
+            "SR-18: die Adresse ist die Seite des Eintrags");
 
         // -----------------------------------------------------------------------------------------
-        // (r) F-M809: die Bildraten-Umrechnung ist eine FAEHIGKEIT der Quelle, kein Sonderweg im Lauf.
+        // (r) SR-19: die Bildraten-Umrechnung ist eine FAEHIGKEIT der Quelle, kein Sonderweg im Lauf.
         //     Gemessen an OpenSubtitles.com: ein Untertitel mit 25 fps, mit in_fps=25/out_fps=23.976
         //     geholt, wird um 25/23.976 gestreckt (letzte Zeitmarke 01:21:05,869 -> 01:24:33,687 bei
         //     gleicher Cue-Zahl 1103).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(r) Bildraten-Umrechnung als Faehigkeit (F-M809)");
+        Console.WriteLine("(r) Bildraten-Umrechnung als Faehigkeit (SR-19)");
 
         string vertrag = File.ReadAllText(Path.Combine(sourcesDir, "SourceContract.cs"));
         Check(vertrag.Contains("public bool CanConvertFramerate { get; init; }", StringComparison.Ordinal),
-            "F-M809: die Umrechnung ist eine Faehigkeit der Quelle");
+            "SR-19: die Umrechnung ist eine Faehigkeit der Quelle");
         Check(vertrag.Contains("public double InFps { get; init; }", StringComparison.Ordinal)
               && vertrag.Contains("public double OutFps { get; init; }", StringComparison.Ordinal),
-            "F-M809: der Abrufauftrag traegt beide Bildraten");
+            "SR-19: der Abrufauftrag traegt beide Bildraten");
         Check(osDatei.Contains("CanConvertFramerate = true,", StringComparison.Ordinal),
-            "F-M809: OpenSubtitles.deklariert die Faehigkeit");
+            "SR-19: OpenSubtitles.deklariert die Faehigkeit");
 
         string client = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
 
-        // F-M921: die Kennung nennt Produkt UND laufende Version — der feste Text "SubScribe v0.1"
+        // UP-41: die Kennung nennt Produkt UND laufende Version — der feste Text "SubScribe v0.1"
         // meldete jede Release als 0.1 und trug die alte Schreibweise.
         Check(client.Contains("public static string DefaultUserAgent { get; } =", StringComparison.Ordinal)
               && client.Contains("\"Sub Scribe v\" + (typeof(OpenSubtitlesClient).Assembly.GetName().Version?.ToString()", StringComparison.Ordinal),
-            "F-M924: der OpenSubtitles-Agent wird aus dem Assembly gebaut");
-        // F-M924: the negative check anchors on CODE, not on the prose — the doc comment above the
+            "UP-30: der OpenSubtitles-Agent wird aus dem Assembly gebaut");
+        // UP-30: the negative check anchors on CODE, not on the prose — the doc comment above the
         // property MAY name the old value (it explains the change), the code may not.
         string clientCode = string.Join(
             "\n",
@@ -1792,15 +1792,15 @@ internal static class Program
                                           && !z.TrimStart().StartsWith('*')));
         Check(!clientCode.Contains("public const string DefaultUserAgent", StringComparison.Ordinal)
               && !clientCode.Contains("\"SubScribe v0.1\"", StringComparison.Ordinal),
-            "F-M924: der feste alte Wert steht nicht mehr im Baum");
+            "UP-30: der feste alte Wert steht nicht mehr im Baum");
         Check(client.Contains("felder[\"in_fps\"] = inFps;", StringComparison.Ordinal)
               && client.Contains("felder[\"out_fps\"] = outFps;", StringComparison.Ordinal),
-            "F-M809: der Client schickt in_fps und out_fps");
+            "SR-19: der Client schickt in_fps und out_fps");
 
         Check(laufDatei.Contains("candCaps?.CanConvertFramerate == true", StringComparison.Ordinal),
-            "F-M809: die Vorpruefung entscheidet ueber die Faehigkeit, nicht ueber den Quellennamen");
+            "SR-19: die Vorpruefung entscheidet ueber die Faehigkeit, nicht ueber den Quellennamen");
         Check(laufDatei.Contains("— FPS convert {Release}", StringComparison.Ordinal),
-            "F-M809: die Umrechnung steht im Protokoll");
+            "SR-19: die Umrechnung steht im Protokoll");
         int ratenStellen = 0;
         for (int i = laufDatei.IndexOf("InFps = cand.ConvertFromFps,", StringComparison.Ordinal);
              i >= 0;
@@ -1809,14 +1809,14 @@ internal static class Program
             ratenStellen++;
         }
 
-        // F-M1125: eine Abrufstelle statt zwei — sie muss die Raten tragen.
+        // SR-29: eine Abrufstelle statt zwei — sie muss die Raten tragen.
         Check(ratenStellen >= 1,
-            "F-M809: der Kandidaten-Abruf gibt die Raten mit");
+            "SR-19: der Kandidaten-Abruf gibt die Raten mit");
         Check(osDatei.Contains("DownloadAsync(dateiId, request.InFps, request.OutFps, ct)", StringComparison.Ordinal),
-            "F-M809: die Engine reicht die Raten an den Client durch");
+            "SR-19: die Engine reicht die Raten an den Client durch");
 
         // -----------------------------------------------------------------------------------------
-        // (s) F-M811: die Balken JE QUELLE tragen den Tarif, den die Quelle SELBST nennt.
+        // (s) SR-22: die Balken JE QUELLE tragen den Tarif, den die Quelle SELBST nennt.
         //     Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free, Opensubtitles plan: XXX".
         //     Geprueft wird der Weg, nicht ein Name: der Tarif steht am schmalen Kontingent-Vertrag,
         //     beide Quellen fuellen ihn aus ihrer eigenen Auskunft, und die Zeilen im Endpunkt sowie
@@ -1824,28 +1824,28 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         // -----------------------------------------------------------------------------------------
-        // F-M839 (Betreiberbefund 30.11.2026: „Subsource balken konnen so nicht stimmen os balken sind
+        // SR-40 (Betreiberbefund 30.11.2026: „Subsource balken konnen so nicht stimmen os balken sind
         // weg"): der Balken rechnet used = Grenze - Rest. Rest und Grenze muessen aus DEMSELBEN Topf
         // kommen, und eine Quelle, die ein Kontingent fuehrt, behaelt ihre Zeile auch dann, wenn sie
         // es gerade nicht lesen kann (gescheiterte Anmeldung, HTTP 503).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         // -----------------------------------------------------------------------------------------
-        // F-M841 (Betreiberbefund 30.11.2026: "The order of sources seems to be rearranged after plugin
+        // SR-30 (Betreiberbefund 30.11.2026: "The order of sources seems to be rearranged after plugin
         // update"): Karten, gespeicherte Liste und Lauf fuehren die fuenfte Quelle auf Platz 1, der
         // Ampel-Block der Seite stand aber noch in der alten Folge und fuehrte sie zuletzt.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         // -----------------------------------------------------------------------------------------
-        // F-M842 (Betreiberauftrag 30.11.2026: "Und bitte einmal pruefen ob die api rate limits und
+        // SR-41 (Betreiberauftrag 30.11.2026: "Und bitte einmal pruefen ob die api rate limits und
         // download/upload rate limits auch auf subsource und os wirken"): beide Drosseln sitzen in
         // gemeinsamem Code, nicht je Quelle — die API-Pause in der einen Client-Fabrik, der
         // Uebertragungs-Takt im gemeinsamen Abruf- und Abgabeweg. Gemessen am 30.11.2026.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         // -----------------------------------------------------------------------------------------
-        // F-M844 (Betreiberansage 30.11.2026: "Abrufkontingent erschöpft ist kein reject sondern ein
-        // pass." / "Kein pass sondern ein skip") und F-M845 ("Und auch subsource hat packs die
+        // SR-41 (Betreiberansage 30.11.2026: "Abrufkontingent erschöpft ist kein reject sondern ein
+        // pass." / "Kein pass sondern ein skip") und SR-34 ("Und auch subsource hat packs die
         // gechacht werden sollten").
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
@@ -1854,67 +1854,67 @@ internal static class Program
         string abruf844 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(!abruf844.Contains("SkippedByQuota", StringComparison.Ordinal)
               && abruf844.Contains("summary.SkippedItems++;", StringComparison.Ordinal),
-            "F-M844: der Skip zaehlt in den vorhandenen Skip-Topf, ohne eigenen Zaehler");
+            "SR-41: der Skip zaehlt in den vorhandenen Skip-Topf, ohne eigenen Zaehler");
         Check(abruf844.Contains("download skip {Release}", StringComparison.Ordinal),
-            "F-M844: die Zeile heisst \"download skip\", nicht \"download reject\"");
+            "SR-41: die Zeile heisst \"download skip\", nicht \"download reject\"");
         Check(abruf844.Contains("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal),
-            "F-M848: jeder Weg OHNE Abruf ist ein Skip, nicht nur die Kontingent-Sperre");
+            "SR-41: jeder Weg OHNE Abruf ist ein Skip, nicht nur die Kontingent-Sperre");
         int skipBlock = abruf844.IndexOf("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal);
         int skipEnde = skipBlock < 0 ? -1 : abruf844.IndexOf("continue;", skipBlock, StringComparison.Ordinal);
         Check(skipBlock > 0 && skipEnde > skipBlock
               && !abruf844[skipBlock..skipEnde].Contains("RememberAndReportAsync", StringComparison.Ordinal)
               && !abruf844[skipBlock..skipEnde].Contains("RejectedCandidates", StringComparison.Ordinal),
-            "F-M844: ein Skip schreibt kein Urteil und erhoeht keinen Reject-Zaehler");
+            "SR-41: ein Skip schreibt kein Urteil und erhoeht keinen Reject-Zaehler");
 
         string vertrag844 = File.ReadAllText(Path.Combine(sourcesDir, "SourceContract.cs"));
         Check(vertrag844.Contains("QuotaSpent", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
-            "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
+            "SR-41: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
 
-        Console.WriteLine("(z) Keine Systemmeldung steht in voller Laenge in der Ampel (F-M851)");
+        Console.WriteLine("(z) Keine Systemmeldung steht in voller Laenge in der Ampel (SR-43)");
         string statusQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
         Check(statusQuelle.Contains("Message = Kurz(licht.Message)", StringComparison.Ordinal),
-            "F-M851: die Meldung der Engine geht durch die Kurzform");
+            "SR-43: die Meldung der Engine geht durch die Kurzform");
         Check(statusQuelle.Contains("Message = Kurz(ex.Message)", StringComparison.Ordinal),
-            "F-M851: die Meldung einer Ausnahme geht durch die Kurzform");
+            "SR-43: die Meldung einer Ausnahme geht durch die Kurzform");
         Check(statusQuelle.Contains("return \"TLS error\";", StringComparison.Ordinal)
               && statusQuelle.Contains("return \"timeout\";", StringComparison.Ordinal),
-            "F-M851: TLS- und Zeitfehler haben je ein Wort");
+            "SR-43: TLS- und Zeitfehler haben je ein Wort");
         Check(!statusQuelle.Contains("Message = ex.Message", StringComparison.Ordinal)
               && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
-            "F-M851: kein Weg schreibt die volle Systemmeldung in die Ampel");
+            "SR-43: kein Weg schreibt die volle Systemmeldung in die Ampel");
 
-        // F-M1041 (Betreiberentscheidung 15.12.2026: „Ok" auf den Befund, dass ein lahmes tvst sieben
+        // SR-47 (Betreiberentscheidung 15.12.2026: „Ok" auf den Befund, dass ein lahmes tvst sieben
         // Lichter rot faerbt): die Quellen werden parallel gefragt, jede mit eigenem Zeitlimit, und
         // eine Zeitueberschreitung trifft nur ihre eigene Ampeln.
-        Console.WriteLine("(z2) Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot (F-M1041)");
-        // F-M1099: der Strom startet je Quelle eine eigene Aufgabe; die Sammelantwort sammelt sie mit
+        Console.WriteLine("(z2) Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot (SR-47)");
+        // LG-20: der Strom startet je Quelle eine eigene Aufgabe; die Sammelantwort sammelt sie mit
         // Task.WhenAll. Beide Wege fragen parallel — keiner wartet die Quellen nacheinander ab.
         Check(statusQuelle.Contains("Task.WhenAll(abfragen)", StringComparison.Ordinal)
               && statusQuelle.Contains("laeufe.Add(Task.Run(async () =>", StringComparison.Ordinal),
-            "F-M1041: die Quellen werden parallel gefragt, nicht nacheinander");
+            "SR-47: die Quellen werden parallel gefragt, nicht nacheinander");
         Check(statusQuelle.Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal)
               && statusQuelle.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),
-            "F-M1041: jede Quelle hat ihr eigenes Zeitlimit, nur ein echter Abbruch des Aufrufers fliegt weiter");
+            "SR-47: jede Quelle hat ihr eigenes Zeitlimit, nur ein echter Abbruch des Aufrufers fliegt weiter");
 
-        // F-M862 (Betreiberbefund 01.12.2026: "Das du den fehler findest wieso nach update des plugins die
+        // SR-44 (Betreiberbefund 01.12.2026: "Das du den fehler findest wieso nach update des plugins die
         // Reihenfolge ändert"): eine geaenderte Reihenfolge muss im Protokoll nachweisbar sein — der Wert
         // steht dort, statt hinter "gesetzt" zu verschwinden.
-        Console.WriteLine("(w2) Eine geaenderte Reihenfolge steht mit ihrem Wert im Protokoll (F-M862)");
+        Console.WriteLine("(w2) Eine geaenderte Reihenfolge steht mit ihrem Wert im Protokoll (SR-44)");
         {
             string protokoll = File.ReadAllText(Path.Combine(plugin, "Configuration", "SettingsChangeLog.cs"));
             Check(protokoll.Contains("WertSichtbar", StringComparison.Ordinal),
-                "F-M862: die wertsichtbaren Einstellungen stehen in einer Liste");
+                "SR-44: die wertsichtbaren Einstellungen stehen in einer Liste");
             Check(protokoll.Contains("\"SourceOrderList\"", StringComparison.Ordinal)
                   && protokoll.Contains("Anzeige(string name, object? wert)", StringComparison.Ordinal),
-                "F-M862: die Reihenfolge steht mit ihrem Wert im Protokoll");
+                "SR-44: die Reihenfolge steht mit ihrem Wert im Protokoll");
             Check(protokoll.Contains("Anzeige(eigenschaft.Name, alt)", StringComparison.Ordinal),
-                "F-M862: die Anzeige kennt den Namen der Eigenschaft");
+                "SR-44: die Anzeige kennt den Namen der Eigenschaft");
         }
 
-        Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (F-M849)");
+        Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (SR-34)");
 
-        // F-M849 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
+        // SR-34 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
         // für die source da ist, diese auch gecacht werden"): die Regel haengt an der FAEHIGKEIT, nicht am
         // Namen. Jede Engine, die Behaelter anbietet, muss die gemeinsame Ablage benutzen — die Hauptsuche
         // ueber `OwnsArchiveFetch` (der Weg liegt in der Pipeline), jede andere in ihrer eigenen Engine.
@@ -1924,72 +1924,72 @@ internal static class Program
             string quelle = File.ReadAllText(datei);
             if (!quelle.Contains("CanOfferSeasonPacks = true", StringComparison.Ordinal)) continue;
             string name = Path.GetFileNameWithoutExtension(datei);
-            // F-M1125: einen zweiten Weg ("Hauptweg" ueber eine Faehigkeit) gibt es nicht mehr —
+            // SR-29: einen zweiten Weg ("Hauptweg" ueber eine Faehigkeit) gibt es nicht mehr —
             // JEDE pack-faehige Quelle nennt den Archiv-Cache selbst.
             bool eigeneAblage = quelle.Contains("ArchiveCache", StringComparison.Ordinal);
             packQuellen.Add(eigeneAblage ? name : name + " (OHNE)");
             Check(eigeneAblage,
-                "F-M849/F-M1125: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
+                "SR-34/SR-29: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
                 "keine Ablage im Quelltext");
         }
-        Check(packQuellen.Count >= 3, "F-M849: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
+        Check(packQuellen.Count >= 3, "SR-34: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
-            "F-M849: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
+            "SR-34: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
         string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
-        // F-M990 (Betreiber-Anweisung 12.12.2026: „aber Level Debug nur"): Treffer und Ablage werden
+        // LG-09 (Betreiber-Anweisung 12.12.2026: „aber Level Debug nur"): Treffer und Ablage werden
         // gemeldet, aber auf `Detail` — an einem Tag mit 968 Treffern waere das Protokoll sonst unlesbar.
         Check(ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
               && ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
-              && ablageQuelle.Contains("(F-M990)", StringComparison.Ordinal),
-            "F-M849/F-M990: die Ablage meldet Treffer und Ablage — eine Zeile je Zugriff, auf Debug");
+              && ablageQuelle.Contains("(LG-09)", StringComparison.Ordinal),
+            "SR-34/LG-09: die Ablage meldet Treffer und Ablage — eine Zeile je Zugriff, auf Debug");
 
-        Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
+        Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (SR-41)");
 
-        int vorSuche = abruf844.IndexOf("F-M847", StringComparison.Ordinal);
+        int vorSuche = abruf844.IndexOf("SR-41", StringComparison.Ordinal);
         int ersteSuche = abruf844.IndexOf("ForeignCandidatesAsync(", StringComparison.Ordinal);
         Check(vorSuche > 0 && ersteSuche > vorSuche,
-            "F-M847: die Kontingent-Frage steht VOR der Suche der Zusatzquelle");
+            "SR-41: die Kontingent-Frage steht VOR der Suche der Zusatzquelle");
         Check(abruf844.Contains("_sources.QuotaAsync(key, forDownload: true", StringComparison.Ordinal)
               && abruf844.Contains("_abrufKontingentGelesen.Add(key)", StringComparison.Ordinal),
-            "F-M847: gefragt wird das ABRUF-Kontingent, einmal je Lauf");
-        Check(abruf844.Contains("source not asked this run (F-M847)", StringComparison.Ordinal)
+            "SR-41: gefragt wird das ABRUF-Kontingent, einmal je Lauf");
+        Check(abruf844.Contains("source not asked this run (SR-41)", StringComparison.Ordinal)
               && abruf844.Contains("MerkeQuelleTot(key);", StringComparison.Ordinal),
-            "F-M847: eine erschoepfte Quelle faellt mit eigener Zeile aus der Kette");
+            "SR-41: eine erschoepfte Quelle faellt mit eigener Zeile aus der Kette");
         Check(!abruf844.Contains("Subsource", StringComparison.Ordinal) || !abruf844.Contains("abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
-            "F-M847: keine quellenspezifische Ausnahme — die Sonderlocke liegt in der Auskunft der Quelle");
+            "SR-41: keine quellenspezifische Ausnahme — die Sonderlocke liegt in der Auskunft der Quelle");
 
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
               && ss845.Contains("_ablage.TryGetBody(ablageSchluessel", StringComparison.Ordinal)
               && ss845.Contains("_ablage?.PutBody(ablageSchluessel", StringComparison.Ordinal),
-            "F-M845/F-M980: die fuenfte Quelle legt ALLES in die gemeinsame Ablage (auch eine einzelne SRT) und liest sie zuerst");
+            "SR-34/SR-34: die fuenfte Quelle legt ALLES in die gemeinsame Ablage (auch eine einzelne SRT) und liest sie zuerst");
         Check(!ss845.Contains("IstBehaelter(zip))\n                {", StringComparison.Ordinal),
-            "F-M980: die alte Grenze (nur ein Archiv wird abgelegt) ist gefallen — der Schluessel nennt den Eintrag, nicht die Seite");
+            "SR-34: die alte Grenze (nur ein Archiv wird abgelegt) ist gefallen — der Schluessel nennt den Eintrag, nicht die Seite");
         Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
-            "F-M845: die Antwort sagt, ob die Bytes aus der Ablage kamen");
+            "SR-34: die Antwort sagt, ob die Bytes aus der Ablage kamen");
 
-        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
+        // SR-34 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
         // was nicht gezippt ist wird gezippt. Alles was wir runterladen"): JEDE Quelle fragt die
         // gemeinsame Ablage VOR dem Abruf — ein Treffer kostet keinen Aufruf und keine Einheit.
         string os980 = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
         Check(os980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
               && os980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal),
-            "F-M980: opensubtitles liest die Ablage und legt jeden Koerper ab");
+            "SR-34: opensubtitles liest die Ablage und legt jeden Koerper ab");
         Check(os980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
               < os980.IndexOf("DownloadAsync(dateiId", StringComparison.Ordinal),
-            "F-M980: die Frage steht VOR dem Abruf — sonst waere der Treffer eine bezahlte Zeile");
+            "SR-34: die Frage steht VOR dem Abruf — sonst waere der Treffer eine bezahlte Zeile");
         string msub980 = File.ReadAllText(Path.Combine(sourcesDir, "Msub", "MsubEngine.cs"));
         Check(msub980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
               && msub980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal)
               && msub980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
                  < msub980.IndexOf("_weg.FetchAsync(", StringComparison.Ordinal),
-            "F-M980: moviesubtitles fragt die Ablage ebenfalls zuerst und legt danach ab");
+            "SR-34: moviesubtitles fragt die Ablage ebenfalls zuerst und legt danach ab");
         string sf980 = File.ReadAllText(Path.Combine(sourcesDir, "Subf2m", "Subf2mEngine.cs"));
         Check(sf980.Contains("PutBody(cacheSchluessel", StringComparison.Ordinal)
               && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
-            "F-M980: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
+            "SR-34: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
 
-        // F-M1118: wyzie.io traegt KEINE Behälter, aber jeder Treffer IST eine Datei — die Ablage
+        // SR-32: wyzie.io traegt KEINE Behälter, aber jeder Treffer IST eine Datei — die Ablage
         // fragt vor dem Abruf, und der Schreibpfad steht wirklich im Code (ein Lese-Aufruf ohne
         // Put waere eine tote Ablage, die jede Vorhandenheitspruefung besteht).
         string wy1118 = File.ReadAllText(Path.Combine(sourcesDir, "Wyzie", "WyzieEngine.cs"));
@@ -1997,14 +1997,14 @@ internal static class Program
               && WyzieEngine.Seat.SearchesByTmdb
               && !WyzieEngine.Seat.SearchesByName
               && !WyzieEngine.Seat.SearchesByHash,
-            "F-M1118: wyzie.io wird nur ueber die IMDb- oder TMDb-Kennung gesucht, nie ueber den Namen "
+            "SR-32: wyzie.io wird nur ueber die IMDb- oder TMDb-Kennung gesucht, nie ueber den Namen "
             + "(Betreiberanweisung 20.12.2026: \"nur ueber imdb oder tmdb id\")");
         Check(wy1118.Contains("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
               && wy1118.Contains("speicher.PutBody(cacheSchluessel", StringComparison.Ordinal),
-            "F-M1118: wyzie.io liest die gemeinsame Ablage UND legt den Koerper ab (F-M980 gilt je Faehigkeit)");
+            "SR-32: wyzie.io liest die gemeinsame Ablage UND legt den Koerper ab (SR-34 gilt je Faehigkeit)");
         Check(wy1118.IndexOf("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
               < wy1118.IndexOf("_client.DownloadAsync(url", StringComparison.Ordinal),
-            "F-M1118: die Ablage-Frage steht VOR dem Abruf — sonst kostet jeder Treffer eine Anfrage");
+            "SR-32: die Ablage-Frage steht VOR dem Abruf — sonst kostet jeder Treffer eine Anfrage");
         var paketAn1118 = new SourceSearchRequest
         {
             ImdbId = "tt0133093", Name = "The Matrix", Languages = new[] { "DEU" }, WantsPack = true,
@@ -2014,33 +2014,33 @@ internal static class Program
               == Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118, packless: true)
               && Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAn1118)
                  != Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118),
-            "F-M1118: eine Quelle ohne Behälter fragt Pack und Einzeldatei unter EINEM Schluessel — "
+            "SR-32: eine Quelle ohne Behälter fragt Pack und Einzeldatei unter EINEM Schluessel — "
             + "die Kandidatenliste wird damit breiter gecacht, ohne dass zwei gleiche Antworten entstehen");
 
-        // F-M1120: yts-subs.com — Filme, IMDb-Kennung, ein Abruf je Titel, kein Behaelter.
+        // SR-29: yts-subs.com — Filme, IMDb-Kennung, ein Abruf je Titel, kein Behaelter.
         Check(YtsEngine.Seat.SearchesByImdb
               && !YtsEngine.Seat.SearchesByTmdb
               && !YtsEngine.Seat.SearchesByName
               && !YtsEngine.Seat.SearchesByHash,
-            "F-M1120: yts-subs.com wird NUR ueber die IMDb-Kennung gesucht (Betreiberanweisung 20.12.2026: "
+            "SR-29: yts-subs.com wird NUR ueber die IMDb-Kennung gesucht (Betreiberanweisung 20.12.2026: "
             + "\"suche nur ueber imdb und falls unterstuetzt tmdb id\" — die Seite kennt keine TMDb-Kennung, "
             + "die TMDb-Leiter des Laufs loest sie vorher auf)");
         Check(!YtsEngine.Seat.ServesSeries && YtsEngine.Seat.ServesMovies,
-            "F-M1120: yts-subs.com traegt Filme, keine Serien (gemessen: Serien-Kennung antwortet 404)");
+            "SR-29: yts-subs.com traegt Filme, keine Serien (gemessen: Serien-Kennung antwortet 404)");
         Check(!YtsEngine.Seat.CanOfferSeasonPacks
               && YtsEngine.Seat.UsesEngineEndpoint,
-            "F-M1120: keine Behaelter, kein eigener Endpunkt — trotzdem verdrahtet (ohne UsesEngineEndpoint "
-            + "wuerde der Lauf die Quelle nie fragen, F-M933 k)");
+            "SR-29: keine Behaelter, kein eigener Endpunkt — trotzdem verdrahtet (ohne UsesEngineEndpoint "
+            + "wuerde der Lauf die Quelle nie fragen, SR-29 k)");
         Check(!YtsEngine.Seat.CanUpload && !YtsEngine.Seat.CanReport && !YtsEngine.Seat.CanQuota
               && !YtsEngine.Seat.CanHearingImpaired,
-            "F-M1120: kein Upload, keine Meldung, kein Kontingent, keine HI-Marke — vier Aussagen statt vier leerer Erfolge");
+            "SR-29: kein Upload, keine Meldung, kein Kontingent, keine HI-Marke — vier Aussagen statt vier leerer Erfolge");
 
         string yts1120 = File.ReadAllText(Path.Combine(sourcesDir, "Yts", "YtsEngine.cs"));
         Check(yts1120.Contains("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
               && yts1120.Contains("speicher.PutBody(cacheSchluessel", StringComparison.Ordinal)
               && yts1120.IndexOf("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
                  < yts1120.IndexOf("_client.DownloadAsync(slug", StringComparison.Ordinal),
-            "F-M1120: yts-subs.com liest die gemeinsame Ablage VOR dem Abruf und legt den Koerper danach ab (F-M980)");
+            "SR-29: yts-subs.com liest die gemeinsame Ablage VOR dem Abruf und legt den Koerper danach ab (SR-34)");
 
         Check(YtsLanguages.FromSite("German") == "DEU"
               && YtsLanguages.FromSite("german") == "DEU"
@@ -2049,11 +2049,11 @@ internal static class Program
               && YtsLanguages.ToSite("deu") == "german"
               && YtsLanguages.FromSite("english-german") is null
               && YtsLanguages.FromSite("none") is null,
-            "F-M1120: die Sprachtafel liest beide Schreibweisen der Seite und laesst die Mehrsprachigen "
-            + "bewusst aus (F-M561: ein absichtliches Auslassen, kein Versehen)");
+            "SR-29: die Sprachtafel liest beide Schreibweisen der Seite und laesst die Mehrsprachigen "
+            + "bewusst aus (UP-37: ein absichtliches Auslassen, kein Versehen)");
         Check(YtsClient.Sprachteil("the-matrix-1999-chinese-simplified-yify-119081") == "chinese-simplified"
               && YtsClient.Sprachteil("the-matrix-1999-german-yify-119081") == "german",
-            "F-M1120: die laengste bekannte Schreibweise gewinnt — chinese-simplified wird nicht zu chinese");
+            "SR-29: die laengste bekannte Schreibweise gewinnt — chinese-simplified wird nicht zu chinese");
 
         string ytsSeite = Path.Combine(root, "scripts/tests/sources/fixtures/yts_movie_tt0133093.html");
         var ytsZeilen = YtsClient.ParseFilmSeite(File.ReadAllText(ytsSeite));
@@ -2061,14 +2061,14 @@ internal static class Program
               && ytsZeilen.Any(z => z.Language == "DEU")
               && ytsZeilen.Any(z => z.Language == "ARA")
               && ytsZeilen.Select(z => z.Slug).Distinct(StringComparer.Ordinal).Count() == ytsZeilen.Count,
-            "F-M1120: die echte Filmseite wird gelesen — " + ytsZeilen.Count + " Zeilen, Sprachen ueber die "
+            "SR-29: die echte Filmseite wird gelesen — " + ytsZeilen.Count + " Zeilen, Sprachen ueber die "
             + "Tafel, jede Zeile ein eigener Slug");
 
         string griff1120 = YtsEngine.HandlePrefix + "the-matrix-1999-german-yify-119081";
         Check(YtsEngine.TryParseGriff(griff1120, out string ytsSlug1120)
               && ytsSlug1120 == "the-matrix-1999-german-yify-119081"
               && !YtsEngine.TryParseGriff("wz:irgendwas", out _),
-            "F-M1120: der Griff traegt den Slug und nur der eigene Praefix wird gelesen");
+            "SR-29: der Griff traegt den Slug und nur der eigene Praefix wird gelesen");
 
         using (var probe1120 = new System.IO.MemoryStream())
         {
@@ -2082,29 +2082,29 @@ internal static class Program
 
             (byte[] gepackt1120, string name1120) = YtsClient.Entpacke(probe1120.ToArray());
             Check(gepackt1120.Length > 0 && name1120 == "Inception-German.srt",
-                "F-M1120: das ZIP wird entpackt und die Untertiteldatei gewaehlt (" + name1120 + ", "
+                "SR-29: das ZIP wird entpackt und die Untertiteldatei gewaehlt (" + name1120 + ", "
                 + gepackt1120.Length + " B)");
         }
 
-        // F-M1120 (live gefunden am 20.12.2026 auf jf-test): der Lauf nennt seine Zielsprachen als
+        // SR-29 (live gefunden am 20.12.2026 auf jf-test): der Lauf nennt seine Zielsprachen als
         // "EN", die Zeile traegt "ENG" — ohne Bruecke fielen alle 402 Zeilen durch (0 Kandidaten).
         Check(YtsEngine.Zielsprachen(new[] { "EN" }).Contains("ENG")
               && YtsEngine.Zielsprachen(new[] { "ger" }).Contains("DEU")
               && YtsEngine.Zielsprachen(new[] { "ENG" }).Contains("ENG"),
-            "F-M1120: die Zielsprachen des Laufs werden auf die Hausform gebracht (EN/eng/ENG → ENG)");
+            "SR-29: die Zielsprachen des Laufs werden auf die Hausform gebracht (EN/eng/ENG → ENG)");
         var ytsEnKandidaten = YtsEngine.Kandidaten(YtsClient.ParseFilmSeite(File.ReadAllText(ytsSeite)), new[] { "EN" });
         Check(ytsEnKandidaten.Count > 50
               && ytsEnKandidaten.All(k => k.Language == "ENG")
               && ytsEnKandidaten.All(k => !k.HearingImpaired)
               && ytsEnKandidaten.All(k => k.Handle.StartsWith(YtsEngine.HandlePrefix, StringComparison.Ordinal)),
-            "F-M1120: eine EN-Anfrage ergibt " + ytsEnKandidaten.Count + " Kandidaten — kein HI-Filter "
+            "SR-29: eine EN-Anfrage ergibt " + ytsEnKandidaten.Count + " Kandidaten — kein HI-Filter "
             + "(die Seite markiert keine Variante, ein Filter warf live alle 402 Zeilen weg)");
 
         (byte[] muelleimer1120, string nameMuell1120) = YtsClient.Entpacke(new byte[] { 0x00, 0x01, 0x02 });
-        Check(muelleimer1120.Length == 0, "F-M1120: ein Koerper ohne Untertitel wird nicht als Datei ausgegeben");
+        Check(muelleimer1120.Length == 0, "SR-29: ein Koerper ohne Untertitel wird nicht als Datei ausgegeben");
 
         // -----------------------------------------------------------------------------------------
-        // F-M1126 (Betreiberanweisung 20.12.2026: "addic7ed.com als NEUNTE Quelle einbauen, Sitzplatz
+        // SR-29 (Betreiberanweisung 20.12.2026: "addic7ed.com als NEUNTE Quelle einbauen, Sitzplatz
         // DIREKT VOR tvst"): Sitzplatz, Faehigkeiten und die Sprachpruefung JE ZEILE.
         // Die Belege sind die ECHTEN Koerper der Machbarkeitsstudie vom 20.12.2026 (36 Anfragen, alle
         // mit curl geholt); sie liegen als Fixture im Repo: eine Staffel in Deutsch (16 Zeilen) und eine
@@ -2115,19 +2115,19 @@ internal static class Program
         Check(a7edKeys.Count == 9
               && a7edPlatz == 2
               && a7edKeys[a7edPlatz + 1] == TvstEngine.SourceKey,
-            "F-M1126/F-M1127: addic7ed.com steht als dritte Quelle — DIREKT vor tvsubtitles.net",
+            "SR-29/SR-30: addic7ed.com steht als dritte Quelle — DIREKT vor tvsubtitles.net",
             string.Join(",", a7edKeys));
 
         var a7edCap = SourceRegistry.Seat(Addic7edEngine.SourceKey)!;
         Check(a7edCap.ServesSeries && a7edCap.ServesMovies,
-            "F-M1126: addic7ed.com traegt Serien UND Filme (gemessen: /show/1245, /serie/... und /movie/105322 antworten)");
+            "SR-29: addic7ed.com traegt Serien UND Filme (gemessen: /show/1245, /serie/... und /movie/105322 antworten)");
         Check(a7edCap.SearchesByName && !a7edCap.SearchesByImdb && !a7edCap.SearchesByTmdb && !a7edCap.SearchesByHash,
-            "F-M1126: gesucht wird NUR ueber den Namen — tt0944947 und 0944947 antworten '0 results found', "
+            "SR-29: gesucht wird NUR ueber den Namen — tt0944947 und 0944947 antworten '0 results found', "
             + "und die Serienseite traegt keine externe Kennung");
         Check(!a7edCap.CanUpload && !a7edCap.CanReport && !a7edCap.CanQuota
               && !a7edCap.CanOfferSeasonPacks && !a7edCap.CanSeasonPacks
               && a7edCap.UsesEngineEndpoint && a7edCap.CanHearingImpaired,
-            "F-M1126: kein Upload (/upload.php antwortet 404), keine Meldung, kein Kontingent und KEIN "
+            "SR-29: kein Upload (/upload.php antwortet 404), keine Meldung, kein Kontingent und KEIN "
             + "Behaelter (kein ZIP, kein Torrent; /downloadmultiple.php verlangt Login) — aber die "
             + "HI-Marke der Zeile und der Abruf-Endpunkt");
         var a7edFelder = Addic7edEngine.Declared;
@@ -2135,7 +2135,7 @@ internal static class Program
               && a7edFelder[0].Key == Addic7edEngine.FieldDownloadEnabled
               && a7edFelder[0].IsBadge
               && a7edFelder[0].Default == "true",
-            "F-M1126: genau EIN Feld — der Download-Schalter, Vorgabe an; kein Schluessel, kein Konto, "
+            "SR-29: genau EIN Feld — der Download-Schalter, Vorgabe an; kein Schluessel, kein Konto, "
             + "keine Bibliothek zu waehlen");
 
         string a7edFilm = File.ReadAllText(Path.Combine(root, "scripts/tests/sources/fixtures/addic7ed_movie_105322.html"));
@@ -2150,20 +2150,20 @@ internal static class Program
               && a7edSeiteSprachen.All(o => Addic7edLanguages.FromSite(o.Name) is { Length: 3 } code
                                             && Addic7edLanguages.FromSite(o.Id) == code)
               && Addic7edLanguages.Supported.Count == 65,
-            "F-M1126: die Sprachtafel IST die Liste der Seite — 65 Eintraege, jeder Name und jede Nummer "
+            "SR-29: die Sprachtafel IST die Liste der Seite — 65 Eintraege, jeder Name und jede Nummer "
             + "ergibt denselben Hauscode, keiner fehlt und keiner ist erfunden");
         Check(Addic7edLanguages.ToSite("DEU") == "11"
               && Addic7edLanguages.ToSite("en") == "1"
               && Addic7edLanguages.ToSite("fra") == "8"
               && Addic7edLanguages.ToSite("FIJ") is null,
-            "F-M1126: die Haussprache wird zur NUMMER der Seite — DEU 11, ENG 1, FRA 8; Fidschi fuehrt sie nicht");
+            "SR-29: die Haussprache wird zur NUMMER der Seite — DEU 11, ENG 1, FRA 8; Fidschi fuehrt sie nicht");
         Check(Addic7edLanguages.FromSite("German") == "DEU"
               && Addic7edLanguages.FromSite("11") == "DEU"
               && Addic7edLanguages.FromSite("Català") == "CAT"
               && Addic7edLanguages.FromSite("catala") == "CAT"
               && Addic7edLanguages.FromSite("All") is null
               && Addic7edLanguages.FromSite(string.Empty) is null,
-            "F-M1126: die Zeile wird in beiden Schreibweisen gelesen — Name und Nummer, mit und ohne "
+            "SR-29: die Zeile wird in beiden Schreibweisen gelesen — Name und Nummer, mit und ohne "
             + "Akzent; 'All' ist keine Sprache");
 
         var a7edZeilen = Addic7edClient.ParseStaffel(a7edStaffel);
@@ -2176,7 +2176,7 @@ internal static class Program
               && a7edErste.SubId == "42883"
               && a7edErste.Completed
               && !a7edErste.HearingImpaired,
-            "F-M1126: die echte Staffeltafel wird gelesen — 16 deutsche Zeilen, Folge aus der Zeile, "
+            "SR-29: die echte Staffeltafel wird gelesen — 16 deutsche Zeilen, Folge aus der Zeile, "
             + "Abrufpfad /updated/11/42883/12 (die Sprache steckt im Pfad, die zweite Zahl ist ein "
             + "Dateiindex, keine Sprache)");
 
@@ -2185,12 +2185,12 @@ internal static class Program
         Check(a7edDeu.Count == 4
               && a7edDeu.All(k => k.Language == "DEU" && k.Season == 1 && k.Episode == 1)
               && a7edFra.Count == 0,
-            "F-M1126: die SPRACHE DER ZEILE entscheidet — vier deutsche Fassungen der Folge 1 und NULL "
+            "SR-29: die SPRACHE DER ZEILE entscheidet — vier deutsche Fassungen der Folge 1 und NULL "
             + "fuer Franzoesisch aus derselben Tafel (die Seite antwortet auf eine unbekannte Sprache mit "
             + "HTTP 200 und ALLEN Sprachen)");
         var a7edFolge2 = Addic7edEngine.Kandidaten(a7edZeilen, "DEU", 1, 2, "/show/1245");
         Check(a7edFolge2.Count == 3 && a7edFolge2.All(k => k.Episode == 2),
-            "F-M1126: aus derselben Staffeltafel wird die BESTELLTE Folge gesiebt — die Sonderfolge 0 "
+            "SR-29: aus derselben Staffeltafel wird die BESTELLTE Folge gesiebt — die Sonderfolge 0 "
             + "und die Nachbarn bleiben draussen");
 
         var a7edBloecke = Addic7edClient.ParseSeite(a7edFilm);
@@ -2205,7 +2205,7 @@ internal static class Program
               && a7edEnglisch[0].Downloads == 1270
               && a7edEnglisch[0].Author == "mintu95"
               && a7edFilmFra.Count == 1 && a7edFilmFra[0].Language == "FRA",
-            "F-M1126: die echte Filmseite wird gelesen — vier Bloecke, drei englische und einer "
+            "SR-29: die echte Filmseite wird gelesen — vier Bloecke, drei englische und einer "
             + "franzoesischer, je Block HI-Marke, Abrufe und Uploader");
 
         Check(Addic7edEngine.TryParseGriff(a7edEnglisch[0].Handle, out string a7edSeite, out string a7edDatei)
@@ -2213,7 +2213,7 @@ internal static class Program
               && a7edDatei == "/original/105322/3"
               && !Addic7edEngine.TryParseGriff("2m:irgendwas", out _, out _)
               && !Addic7edEngine.TryParseGriff(Addic7edEngine.HandlePrefix + "ohne-trenner", out _, out _),
-            "F-M1126: der Griff traegt Seite UND Datei — die Seite ist der Referer, den der Abruf braucht");
+            "SR-29: der Griff traegt Seite UND Datei — die Seite ist der Referer, den der Abruf braucht");
 
         string a7edClientQuelle = File.ReadAllText(Path.Combine(sourcesDir, "Addic7ed", "Addic7edClient.cs"));
         string a7edEngineQuelle = File.ReadAllText(Path.Combine(sourcesDir, "Addic7ed", "Addic7edEngine.cs"));
@@ -2221,7 +2221,7 @@ internal static class Program
               && a7edClientQuelle.Contains("&langs=\" + Uri.EscapeDataString(langs)", StringComparison.Ordinal)
               && a7edClientQuelle.Contains("&hd=-1&hi=-1", StringComparison.Ordinal)
               && a7edEngineQuelle.Contains("Addic7edLanguages.FromSite(zeile.Printed)", StringComparison.Ordinal),
-            "F-M1126: der Abruf setzt den Referer (ohne ihn antwortet die Seite mit 302 auf die "
+            "SR-29: der Abruf setzt den Referer (ohne ihn antwortet die Seite mit 302 auf die "
             + "Folgenseite), die Staffeltafel fragt pipe-getrennte NUMMERN, und die Sprachpruefung steht "
             + "an der ZEILE im Code");
 
@@ -2252,7 +2252,7 @@ internal static class Program
               && a7edFaenger.Urls[1].Contains("season=1", StringComparison.Ordinal)
               && (a7edFaenger.Urls[1].Contains("langs=|11|", StringComparison.Ordinal)
                   || a7edFaenger.Urls[1].Contains("langs=%7C11%7C", StringComparison.Ordinal)),
-            "F-M1126: der ganze Weg ohne Netz — Name, Seriennummer, Staffeltafel mit pipe-getrennten "
+            "SR-29: der ganze Weg ohne Netz — Name, Seriennummer, Staffeltafel mit pipe-getrennten "
             + "NUMMERN, vier deutsche Fassungen der Folge 1 in zwei Anfragen",
             string.Join(" | ", a7edFaenger.Urls));
 
@@ -2279,11 +2279,11 @@ internal static class Program
         Check(a7edOhneNamen.Fault?.Kind == SourceFault.NoSearchBase
               && a7edUnbekannt.Fault?.Kind == SourceFault.NoSearchBase
               && a7edStille.Urls.Count == 0,
-            "F-M1126: ohne Namen und mit einer Sprache, die die Seite nicht fuehrt, fragt die Quelle "
+            "SR-29: ohne Namen und mit einer Sprache, die die Seite nicht fuehrt, fragt die Quelle "
             + "NICHTS — beide Faelle sind 'keine Suchgrundlage', kein Fehler und keine Anfrage",
             a7edStille.Urls.Count + " Anfrage(n)");
 
-        // F-M1121 (Betreiberanweisung 20.12.2026: "free nebenander, darunter pro nebeneinander" und
+        // SR-44 (Betreiberanweisung 20.12.2026: "free nebenander, darunter pro nebeneinander" und
         // "vielleicht auch nur mit einer ueberschrift: free libraries charlie, oscar ...."):
         // die vier freien Bibliotheken stehen in EINER Reihe, die neun Pro-Bibliotheken in der naechsten.
         var frei1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupFree).ToList();
@@ -2294,7 +2294,7 @@ internal static class Program
                   new[] { "foxtrot", "india", "juliet", "mike", "papa", "romeo", "zulu", "tango", "delta" })
               && WyzieEngine.Declared.Where(f => f.Group is not null && f.Group.StartsWith("strip:", StringComparison.Ordinal))
                   .All(f => f.Help is null),
-            "F-M1121: vier freie Bibliotheken in einer Reihe, neun Pro in der naechsten — die Ueberschrift "
+            "SR-44: vier freie Bibliotheken in einer Reihe, neun Pro in der naechsten — die Ueberschrift "
             + "traegt das Wort, der einzelne Schalter nur seinen Codenamen (frei=" + frei1121.Count
             + ", pro=" + pro1121.Count + ")");
 
@@ -2302,32 +2302,32 @@ internal static class Program
         Check(seite1121.Contains("subdlSourceStrips", StringComparison.Ordinal)
               && seite1121.Contains("data-source-strip", StringComparison.Ordinal)
               && seite1121.Contains("strip:", StringComparison.Ordinal),
-            "F-M1121: die Seite rendert eine 'strip:'-Gruppe als eigene Reihe mit Ueberschrift — dieselben "
+            "SR-44: die Seite rendert eine 'strip:'-Gruppe als eigene Reihe mit Ueberschrift — dieselben "
             + "Schalter, nur eine andere Anordnung (die Deklaration der Quelle bleibt die Quelle der Wahrheit)");
 
-        Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
+        Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (SR-41)");
 
         string fabrik = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
         Check(fabrik.Contains("new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())))", StringComparison.Ordinal),
-            "F-M842: die gemeinsame Client-Fabrik haengt die API-Pause an jede Kette");
+            "SR-41: die gemeinsame Client-Fabrik haengt die API-Pause an jede Kette");
 
         string ssEngine = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         string osEngineText = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
         Check(ssEngine.Contains("new SubsourceClient(context.Http", StringComparison.Ordinal)
               && osEngineText.Contains("new OpenSubtitlesClient(context.Http", StringComparison.Ordinal),
-            "F-M842: fuenfte Quelle und os rufen ueber den Client des Kontexts ab — also ueber die gedrosselte Kette");
+            "SR-41: fuenfte Quelle und os rufen ueber den Client des Kontexts ab — also ueber die gedrosselte Kette");
 
         string abruf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         string abgabe = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(abruf.Contains("await _limiter.WaitForTransferSlotAsync(ct)", StringComparison.Ordinal)
               && abgabe.Contains("await _limiter.WaitForTransferSlotAsync(runCt)", StringComparison.Ordinal),
-            "F-M842: der Uebertragungs-Takt wird im gemeinsamen Abruf- UND Abgabeweg genommen");
+            "SR-41: der Uebertragungs-Takt wird im gemeinsamen Abruf- UND Abgabeweg genommen");
 
         int slot = abruf.IndexOf("WaitForTransferSlotAsync(ct)", StringComparison.Ordinal);
         Check(slot > 0 && abruf.LastIndexOf("DownloadCandidateRawAsync", slot, StringComparison.Ordinal) >= 0,
-            "F-M842: der Slot steht im quellenneutralen Abrufweg (ein Kandidat, jede Quelle)");
+            "SR-41: der Slot steht im quellenneutralen Abrufweg (ein Kandidat, jede Quelle)");
 
-        Console.WriteLine("(u) Ampel-Block in Sitzreihenfolge (F-M841)");
+        Console.WriteLine("(u) Ampel-Block in Sitzreihenfolge (SR-30)");
 
         string seite841 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         int posSub = seite841.IndexOf("id=\"SubsourceStatus\"", StringComparison.Ordinal);
@@ -2335,36 +2335,36 @@ internal static class Program
         int posTvst = seite841.IndexOf("id=\"TvstStatus\"", StringComparison.Ordinal);
         int posOs = seite841.IndexOf("id=\"OsStatus\"", StringComparison.Ordinal);
         Check(posSub > 0 && posSub < posSubdl && posSubdl < posTvst && posTvst < posOs,
-            "F-M841: die Ampel-Zeilen stehen in der Sitzreihenfolge (subsource, subdl, tvst, os)");
+            "SR-30: die Ampel-Zeilen stehen in der Sitzreihenfolge (subsource, subdl, tvst, os)");
 
-        Console.WriteLine("(t) Balken stimmen und bleiben stehen (F-M839)");
+        Console.WriteLine("(t) Balken stimmen und bleiben stehen (SR-40)");
 
         var subsourceStatusText = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
         Check(subsourceStatusText.Contains("forDownload ? topf.DayRemaining : topf.HourRemaining", StringComparison.Ordinal)
               && subsourceStatusText.Contains("forDownload ? topf.DayLimit : topf.HourLimit", StringComparison.Ordinal),
-            "F-M839: Rest und Grenze des subsource-Balkens kommen aus demselben Topf (Abruf = Tag, Suche = Stunde)");
+            "SR-40: Rest und Grenze des subsource-Balkens kommen aus demselben Topf (Abruf = Tag, Suche = Stunde)");
 
         Check(subsourceStatusText.Contains("KeepsQuota = true", StringComparison.Ordinal),
-            "F-M839: die subsource-Auskunft meldet, dass sie ein Kontingent fuehrt");
+            "SR-40: die subsource-Auskunft meldet, dass sie ein Kontingent fuehrt");
 
         string clientText839 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
         Check(clientText839.Contains("x-ratelimit-limit-hour", StringComparison.Ordinal)
               && clientText839.Contains("x-ratelimit-limit-day", StringComparison.Ordinal),
-            "F-M839: die Grenzen der grossen Toepfe werden aus den Kopfzeilen gelesen (gemessen: 1800 und 7200)");
+            "SR-40: die Grenzen der grossen Toepfe werden aus den Kopfzeilen gelesen (gemessen: 1800 und 7200)");
 
         string dienstText = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(dienstText.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal)
               && !dienstText.Contains("antwort.Limit <= 0 && antwort.Plan == null", StringComparison.Ordinal),
-            "F-M839: nur eine Quelle OHNE Kontingent verliert ihre Zeile — nicht eine, deren Zahl unlesbar ist");
+            "SR-40: nur eine Quelle OHNE Kontingent verliert ihre Zeile — nicht eine, deren Zahl unlesbar ist");
 
         string seiteText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        // F-M840 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
+        // SR-40 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
         // für subsource"): die einzige Frist, die die Quelle nennt, gehört dem Minutentopf. An einer
         // Tages- oder Stundenzahl war sie falsch; stehen darf nur, was die Quelle selbst sagt.
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
-            "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
-        // F-M898 (Betreiberanweisung 04.12.2026: „kann jetzt auch ins recovery fire delegiert werden. Plus
+            "SR-40: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
+        // SR-24 (Betreiberanweisung 04.12.2026: „kann jetzt auch ins recovery fire delegiert werden. Plus
         // 5 plus 15 Minuten jitter", nachgefasst: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
         // fuer das tageslimit auch"): die leere Stunde meldet KEINEN Sonderzustand mehr, sondern wie der
         // Tag „Spent" mit einem Termin — der naechsten vollen Stunde.
@@ -2376,142 +2376,142 @@ internal static class Program
               && stundenAuskunftBlock.Contains("SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal)
               && !stundenAuskunftBlock.Contains("fristOffset ??", StringComparison.Ordinal)
               && !stundenAuskunftBlock.Contains("PauseFireAtUtc", StringComparison.Ordinal),
-            "F-M898: das erschoepfte Stunden-Budget meldet Spent wie das Tageslimit und ankert pauschal auf der UEBERNAECHSTEN vollen Stunde, ohne die gemeldete Zeit zu lesen");
+            "SR-24: das erschoepfte Stunden-Budget meldet Spent wie das Tageslimit und ankert pauschal auf der UEBERNAECHSTEN vollen Stunde, ohne die gemeldete Zeit zu lesen");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
-            "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
+            "SR-40: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
 
-        // F-M1122: die Balken einer Quelle entstehen jetzt in subdlQuotaBar und werden aus der
+        // SR-42: die Balken einer Quelle entstehen jetzt in subdlQuotaBar und werden aus der
         // Antwort DIESER Quelle gezeichnet.
         Check(seiteText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
               && seiteText.Contains("subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason)", StringComparison.Ordinal),
-            "F-M839: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
+            "SR-40: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
 
-        Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
+        Console.WriteLine("(s) Balken je Quelle mit Tarif (SR-22)");
 
         string vertragM = File.ReadAllText(Path.Combine(sourcesDir, "MaintenanceContract.cs"));
         Check(vertragM.Contains("string? Plan = null)", StringComparison.Ordinal),
-            "F-M811: der Kontingent-Vertrag traegt den Tarif");
+            "SR-22: der Kontingent-Vertrag traegt den Tarif");
         Check(vertragM.Contains("public bool KeepsQuota", StringComparison.Ordinal),
-            "F-M839: der Kontingent-Vertrag sagt, ob eine Quelle ueberhaupt ein Kontingent fuehrt");
+            "SR-40: der Kontingent-Vertrag sagt, ob eine Quelle ueberhaupt ein Kontingent fuehrt");
         Check(vertragM.Contains("string Name { get; }", StringComparison.Ordinal),
-            "F-M811: die Quelle nennt ihren Anzeigenamen selbst");
+            "SR-22: die Quelle nennt ihren Anzeigenamen selbst");
 
         string osStatus = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsStatus.cs"));
         Check(osStatus.Contains("Plan: string.IsNullOrWhiteSpace(konto.Level)", StringComparison.Ordinal),
-            "F-M811: opensubtitles.com nennt seinen Tarif aus der eigenen Kontoauskunft");
+            "SR-22: opensubtitles.com nennt seinen Tarif aus der eigenen Kontoauskunft");
 
         string subdlStatus = File.ReadAllText(Path.Combine(sourcesDir, "Subdl", "SubdlStatus.cs"));
         Check(subdlStatus.Contains("Plan: zahlen?.PlanName,", StringComparison.Ordinal),
-            "F-M811: subdl.com nennt seinen Tarif aus /api/v2/me");
+            "SR-22: subdl.com nennt seinen Tarif aus /api/v2/me");
 
         string snapshot = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaSnapshot.cs"));
         Check(snapshot.Contains("public string? PlanName { get; set; }", StringComparison.Ordinal),
-            "F-M811: der Tarif wird aus plan.name gelesen");
+            "SR-22: der Tarif wird aus plan.name gelesen");
 
         string quota = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(quota.Contains("await quelle.QuotaAsync(richtung, ct)", StringComparison.Ordinal)
               && quota.Contains("name = quelle.Name,", StringComparison.Ordinal),
-            "F-M811: die Zeilen fragen jede Quelle der Registrierung, ohne Quellennamen im Code");
+            "SR-22: die Zeilen fragen jede Quelle der Registrierung, ohne Quellennamen im Code");
         Check(quota.Contains("direction = richtung ? \"downloads\" : \"requests\",", StringComparison.Ordinal),
-            "F-M811: jede Zeile nennt ihren Zaehler (Abrufe oder Anfragen)");
+            "SR-22: jede Zeile nennt ihren Zaehler (Abrufe oder Anfragen)");
         Check(!quota.Contains("SubdlEngine.SourceKey, StringComparison", StringComparison.Ordinal),
-            "F-M811: keine Verzweigung ueber einen Quellenschluessel im Kontingent-Endpunkt");
+            "SR-22: keine Verzweigung ueber einen Quellenschluessel im Kontingent-Endpunkt");
 
         string seite = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        // F-M1122: die Ueberschrift je Quelle steht im Renderer EINES Quellenblocks.
+        // SR-42: die Ueberschrift je Quelle steht im Renderer EINES Quellenblocks.
         Check(seite.Contains("subdlQuotaDraw", StringComparison.Ordinal)
               && seite.Contains("' — plan: ' + tarif", StringComparison.Ordinal),
-            "F-M811: die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif");
+            "SR-22: die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif");
         Check(seite.Contains("z.direction === 'downloads'", StringComparison.Ordinal),
-            "F-M811: die Balken richten sich nach dem Zaehler, den die Zeile nennt");
+            "SR-22: die Balken richten sich nach dem Zaehler, den die Zeile nennt");
 
         // -----------------------------------------------------------------------------------------
-        // (t) F-M812: zwei Grenzen, zwei Stellen. Betreiber-Anweisung 29.11.2026: „Das api rate limit
+        // (t) SR-22: zwei Grenzen, zwei Stellen. Betreiber-Anweisung 29.11.2026: „Das api rate limit
         //     auf die api calls, das andere limit auf upload/download" — und „wie die anderen auch".
         //     Geprueft wird die TRENNUNG: der Takt haengt an der HTTP-Kette (jede Quelle, jeder
         //     Versuch), das Kontingent an Abruf und Abgabe — und der Takt kennt kein Kontingent.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(t) Rate-Limit am API-Aufruf, Kontingent an Abruf/Abgabe (F-M812)");
+        Console.WriteLine("(t) Rate-Limit am API-Aufruf, Kontingent an Abruf/Abgabe (SR-22)");
 
         string apiClient = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
         Check(apiClient.Contains("new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())))", StringComparison.Ordinal),
-            "F-M812: jeder hier gebaute Client traegt den Takt (vorher: nackter HttpClient)");
+            "SR-22: jeder hier gebaute Client traegt den Takt (vorher: nackter HttpClient)");
         Check(apiClient.Contains("HttpClientHandler", StringComparison.Ordinal)
               && !apiClient.Contains("new PacingHandler(new System.Net.Http.SocketsHttpHandler())", StringComparison.Ordinal),
-            "F-M812: der innere Handler bleibt der alte — nur die Pause kommt hinzu, sonst aendert sich nichts");
+            "SR-22: der innere Handler bleibt der alte — nur die Pause kommt hinzu, sonst aendert sich nichts");
 
         string pacer = File.ReadAllText(Path.Combine(plugin, "Api", "ExternalApiPacer.cs"));
         Check(pacer.Contains("public const int DefaultPauseMs = 500;", StringComparison.Ordinal),
-            "F-M812: der Takt ist die dokumentierte halbe Sekunde");
+            "SR-22: der Takt ist die dokumentierte halbe Sekunde");
         Check(pacer.Contains("minCallPauseSec < 0", StringComparison.Ordinal)
               && pacer.Contains("Volatile.Write(ref _pauseMs, ms < 0 ? 0 : ms);", StringComparison.Ordinal),
-            "F-M812: der Takt kommt aus MinCallPauseSec, 0 schaltet ihn ab");
+            "SR-22: der Takt kommt aus MinCallPauseSec, 0 schaltet ihn ab");
 
         string pacing = File.ReadAllText(Path.Combine(plugin, "Api", "PacingHandler.cs"));
-        // F-M1198 (Anweisung 28.12.2026): der Takt gilt je echtem Aufruf je Host. Der Abstand wird
+        // RS-03 (Anweisung 28.12.2026): der Takt gilt je echtem Aufruf je Host. Der Abstand wird
         // VOR der Anfrage gewartet, gemessen ab dem Ende des letzten Aufrufs — die Marke faellt
         // nach der Antwort, auch nach einer Absage.
         Check(pacing.Contains("await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken)", StringComparison.Ordinal),
-            "F-M812/F-M1198: die Pause wird VOR jedem echten Aufruf je Host gewartet");
+            "SR-22/RS-03: die Pause wird VOR jedem echten Aufruf je Host gewartet");
         Check(pacing.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
                < pacing.IndexOf("await base.SendAsync", StringComparison.Ordinal),
-            "F-M812/F-M1198: der Takt sitzt VOR dem eigentlichen Request");
+            "SR-22/RS-03: der Takt sitzt VOR dem eigentlichen Request");
         Check(pacing.Contains("ExternalApiPacer.MarkCallEnd(host)", StringComparison.Ordinal)
               && pacing.Contains("catch", StringComparison.Ordinal),
-            "F-M812/F-M1198: die Marke faellt nach der Antwort, auch bei einer Absage");
+            "SR-22/RS-03: die Marke faellt nach der Antwort, auch bei einer Absage");
         Check(!pacing.Contains("tmdbSlot", StringComparison.Ordinal),
-            "F-M812/F-M1198: der PacingHandler unterscheidet nicht mehr zwischen TMDb und Quellen");
+            "SR-22/RS-03: der PacingHandler unterscheidet nicht mehr zwischen TMDb und Quellen");
 
         // Die Trennung selbst: der Takt kennt weder Abruf noch Kontingent noch Abgabe.
         foreach (var verboten in new[] { "Quota", "Download", "Upload", "SourceQuotaState" })
         {
             Check(!pacer.Contains(verboten, StringComparison.Ordinal),
-                "F-M812: der Takt kennt " + verboten + " nicht — er ist keine Kontingent-Bremse");
+                "SR-22: der Takt kennt " + verboten + " nicht — er ist keine Kontingent-Bremse");
         }
 
         // Das Kontingent haengt an Abruf und Abgabe, nicht am Takt.
         Check(laufDatei.Contains("WaitOutDailyLimitAsync", StringComparison.Ordinal),
-            "F-M812: das Tageskontingent bremst den Abruf (WaitOutDailyLimitAsync), nicht die Anfrage");
+            "SR-22: das Tageskontingent bremst den Abruf (WaitOutDailyLimitAsync), nicht die Anfrage");
         Check(!laufDatei.Contains("ExternalApiPacer.SuspendForSweep", StringComparison.Ordinal),
-            "F-M812/F-M1198: der Lauf setzt den Takt nicht mehr fuer die Engine-Schleife aus");
+            "SR-22/RS-03: der Lauf setzt den Takt nicht mehr fuer die Engine-Schleife aus");
         Check(!laufDatei.Contains("ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal)
               && !laufDatei.Contains("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal),
-            "F-M812/F-M1198: der Lauf zieht die Pause nicht selbst — das tut die Kette je Aufruf");
+            "SR-22/RS-03: der Lauf zieht die Pause nicht selbst — das tut die Kette je Aufruf");
 
         // Die Quellen bekommen ihre Kette aus derselben Stelle, also mit Takt.
         string ablauf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(ablauf.Contains("ScribeApiClient.NewHttpClient(", StringComparison.Ordinal),
-            "F-M812: der Lauf reicht den Client dieser einen Stelle an die Engines");
+            "SR-22: der Lauf reicht den Client dieser einen Stelle an die Engines");
 
         // -----------------------------------------------------------------------------------------
-        // (u) F-M813: das Kontingent gilt JE QUELLE und fuer ALLE ihre Endpunkte. Betreiber-Anweisung
+        // (u) SR-22: das Kontingent gilt JE QUELLE und fuer ALLE ihre Endpunkte. Betreiber-Anweisung
         //     29.11.2026: „Api und download/upload rate limit gelten global fuer alle endpoints".
         //     Geprueft wird, dass die Reaktion auf eine 429 die Quelle fragt, die sie geschickt hat:
         //     die alte Form ohne Schluessel antwortete mit der ersten Quelle der Registry (SubDL) und
         //     verbuchte eine erschoepfte Tagesquote von opensubtitles.com als kurzfristige Drosselung.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(u) Kontingent gilt je Quelle fuer alle Endpunkte (F-M813)");
+        Console.WriteLine("(u) Kontingent gilt je Quelle fuer alle Endpunkte (SR-22)");
 
         Check(laufDatei.Contains("WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal),
-            "F-M813: die Tagesgrenze im Abruf kennt die Quelle, die die 429 schickte (und seit F-M821 zusaetzlich die Frist der Antwort)");
+            "SR-22: die Tagesgrenze im Abruf kennt die Quelle, die die 429 schickte (und seit SR-22 zusaetzlich die Frist der Antwort)");
         Check(laufDatei.Contains("_sources.QuotaAsync(quelle, forDownload: true, ct)", StringComparison.Ordinal),
-            "F-M813: sie fragt genau diese Quelle, nicht die Vorgabe der Registry");
+            "SR-22: sie fragt genau diese Quelle, nicht die Vorgabe der Registry");
         Check(laufDatei.Contains("WaitOutDailyLimitAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct)", StringComparison.Ordinal),
-            "F-M813: die Quelle kommt vom Kandidaten, der den Abruf beantwortet hat");
+            "SR-22: die Quelle kommt vom Kandidaten, der den Abruf beantwortet hat");
         Check(laufDatei.Contains("_sources.QuotaAsync(MainSearchKey, forDownload: false, ct)", StringComparison.Ordinal),
-            "F-M813: die Suchgrenze fragt die Hauptsuchquelle dieses Laufs");
+            "SR-22: die Suchgrenze fragt die Hauptsuchquelle dieses Laufs");
 
         string uploadDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(uploadDatei.Contains("WaitOutDailyLimitAsync(string? quelle, RunWatchdog watchdog, CancellationToken ct)", StringComparison.Ordinal),
-            "F-M813: die Tagesgrenze der Abgabe kennt die Quelle ebenfalls");
+            "SR-22: die Tagesgrenze der Abgabe kennt die Quelle ebenfalls");
         Check(uploadDatei.Contains("_sources.QuotaAsync(quelle, forDownload: false, ct)", StringComparison.Ordinal),
-            "F-M813: sie fragt genau diese Quelle");
+            "SR-22: sie fragt genau diese Quelle");
         Check(uploadDatei.Contains("WaitOutDailyLimitAsync(MainSearchKey, watchdog, runCt)", StringComparison.Ordinal),
-            "F-M813: die Abgabe reicht ihre Zielquelle mit");
+            "SR-22: die Abgabe reicht ihre Zielquelle mit");
 
         // Keine schluessellose Kontingentfrage mehr im CODE der Pipelines — sie waere immer SubDL.
         // Kommentarzeilen zaehlen nicht mit: der DocComment an der Methode nennt die alte Form
@@ -2538,326 +2538,326 @@ internal static class Program
         }
 
         Check(ohneSchluessel == 0,
-            "F-M813: keine schluessellose Kontingentfrage mehr in den Pipelines (waere immer die erste Quelle)");
+            "SR-22: keine schluessellose Kontingentfrage mehr in den Pipelines (waere immer die erste Quelle)");
 
         // Die Protokollzeile nennt die Zahlen der gefragten Quelle, nicht die von SubDL.
         Check(!laufDatei.Contains("_api.Quota?.DownloadsRemaining, _api.Quota?.DownloadsLimit", StringComparison.Ordinal)
               && laufDatei.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
-            "F-M813: das Protokoll nennt die Zahlen der gefragten Quelle");
+            "SR-22: das Protokoll nennt die Zahlen der gefragten Quelle");
         Check(!uploadDatei.Contains("_api.Quota?.SearchRemaining, _api.Quota?.SearchLimit", StringComparison.Ordinal)
               && uploadDatei.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
-            "F-M813: dasselbe bei der Abgabe");
+            "SR-22: dasselbe bei der Abgabe");
 
         // -----------------------------------------------------------------------------------------
-        // (v) F-M814: der Debug-Kanal der vierten Quelle. Betreiber-Frage 29.11.2026: „Haben wir debug
+        // (v) SR-22: der Debug-Kanal der vierten Quelle. Betreiber-Frage 29.11.2026: „Haben wir debug
         //     fuer os eingefuehrt?" — Antwort war nein: 0 Protokollaufrufe im Client und in der Engine,
         //     waehrend ScribeApiClient 23 hat und die beiden Seiten-Clients ueber SiteTrace zwei Zeilen
         //     je Anfrage schreiben. Geprueft wird der Kanal und sein Versprechen: keine Abfrage in der
         //     Zeile, also kein Schluessel und kein Suchwort in einer Protokolldatei.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(v) Debug-Kanal der vierten Quelle (F-M814)");
+        Console.WriteLine("(v) Debug-Kanal der vierten Quelle (SR-22)");
 
         string osClient2 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
         Check(osClient2.Contains("public event Action<string>? DebugTrace;", StringComparison.Ordinal),
-            "F-M814: der Client fuehrt denselben Kanal wie die drei anderen");
+            "SR-22: der Client fuehrt denselben Kanal wie die drei anderen");
         Check(osClient2.Contains("TraceCall(\"POST\", TraceUrl(\"/login\"))", StringComparison.Ordinal)
               && osClient2.Contains("TraceResponse(\"POST\", TraceUrl(\"/login\"), LastStatus)", StringComparison.Ordinal),
-            "F-M814: die Anmeldung schreibt ihre zwei Zeilen");
+            "SR-22: die Anmeldung schreibt ihre zwei Zeilen");
         Check(osClient2.Contains("TraceCall(methode.Method, TraceUrl(pfad))", StringComparison.Ordinal)
               && osClient2.Contains("TraceResponse(methode.Method, TraceUrl(pfad), LastStatus)", StringComparison.Ordinal),
-            "F-M814: der eine Weg aller uebrigen Anfragen (Suche, Abruf, Abgabe, Selbstauskunft) auch");
+            "SR-22: der eine Weg aller uebrigen Anfragen (Suche, Abruf, Abgabe, Selbstauskunft) auch");
         Check(osClient2.Contains("\" bytes\")", StringComparison.Ordinal),
-            "F-M814: der Dateiabruf nennt die Bytes in der Antwortzeile");
+            "SR-22: der Dateiabruf nennt die Bytes in der Antwortzeile");
         Check(osClient2.Contains("private static string TraceUrl(string pfad) => BaseUrl + pfad;", StringComparison.Ordinal),
-            "F-M814: die Zeile traegt die volle Adresse — ein nackter Pfad wurde als Datei gelesen");
+            "SR-22: die Zeile traegt die volle Adresse — ein nackter Pfad wurde als Datei gelesen");
 
         string vertrag2 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceContract.cs"));
         Check(vertrag2.Contains("Action<string>? Trace = null);", StringComparison.Ordinal),
-            "F-M814: der Kontext traegt den Kanal (ein Weg fuer alle Quellen)");
+            "SR-22: der Kontext traegt den Kanal (ein Weg fuer alle Quellen)");
         Check(osDatei.Contains("if (context.Trace is not null)", StringComparison.Ordinal)
               && osDatei.Contains("_client.DebugTrace += context.Trace;", StringComparison.Ordinal),
-            "F-M814: die Engine haengt ihn an ihren Client");
+            "SR-22: die Engine haengt ihn an ihren Client");
         Check(laufDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
-            "F-M814: der Ablauf reicht den Kanal in den Kontext");
+            "SR-22: der Ablauf reicht den Kanal in den Kontext");
         Check(uploadDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
-            "F-M814: die Abgabe auch");
+            "SR-22: die Abgabe auch");
 
         // Das Versprechen der Zeile: erst schneiden, dann deuten.
         string siteTrace = File.ReadAllText(Path.Combine(plugin, "Api", "SiteTrace.cs"));
         Check(siteTrace.Contains("int frage = url.IndexOf('?', StringComparison.Ordinal);", StringComparison.Ordinal)
               && siteTrace.Contains("|| uri.IsFile", StringComparison.Ordinal),
-            "F-M814: die Kurzform schneidet die Abfrage VOR dem Auswerten (sonst wird /pfad?x zur Datei)");
+            "SR-22: die Kurzform schneidet die Abfrage VOR dem Auswerten (sonst wird /pfad?x zur Datei)");
         Check(siteTrace.Contains("public static string Response(string method, string url, int status, string? detail)", StringComparison.Ordinal),
-            "F-M814: die Antwortzeile kann einen Nachtrag tragen, ohne eine dritte Zeile zu erzeugen (F-M24a)");
+            "SR-22: die Antwortzeile kann einen Nachtrag tragen, ohne eine dritte Zeile zu erzeugen (LG-01)");
 
         // -----------------------------------------------------------------------------------------
-        // (w) F-M815: die Abgabe-Antwort wird GELESEN. Gemessen 29.11.2026, 21:34: 403 mit
+        // (w) SR-20: die Abgabe-Antwort wird GELESEN. Gemessen 29.11.2026, 21:34: 403 mit
         //     {"error_code":"uploads_not_enabled"} — dieser Verbraucherschluessel darf gar nicht abgeben.
         //     Vorher galt 403 als Fehlschlag und sah wie ein Netzfehler aus, den der naechste Lauf
         //     wieder versucht. Geprueft wird die Zuordnung der Ausgaenge.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(w) Die Abgabe-Antwort wird gelesen (F-M815)");
+        Console.WriteLine("(w) Die Abgabe-Antwort wird gelesen (SR-20)");
 
         Check(osDatei.Contains("ruhig.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
-            "F-M815: die Engine liest den Klartext der Absage");
+            "SR-20: die Engine liest den Klartext der Absage");
         Check(osDatei.Contains("uploads are not enabled for this API consumer — opensubtitles.com must grant upload access", StringComparison.Ordinal),
-            "F-M815: die Absage nennt den Grund in Worten");
+            "SR-20: die Absage nennt den Grund in Worten");
         Check(osDatei.Contains("if (ergebnis.Status is 401 or 403)", StringComparison.Ordinal),
-            "F-M815: jeder andere 401/403 bleibt ein Fehlschlag (keine pauschale Umdeutung)");
+            "SR-20: jeder andere 401/403 bleibt ein Fehlschlag (keine pauschale Umdeutung)");
         Check(osDatei.Contains("if (ergebnis.Status == 409)", StringComparison.Ordinal)
               && osDatei.Contains("already in database", StringComparison.Ordinal),
-            "F-M815: 409 \"already in database\" bleibt ein Ja");
+            "SR-20: 409 \"already in database\" bleibt ein Ja");
         Check(osDatei.Contains("if (ergebnis.Status is 406 or 429)", StringComparison.Ordinal),
-            "F-M815: 406/429 bleiben beschaeftigt");
+            "SR-20: 406/429 bleiben beschaeftigt");
 
         // -----------------------------------------------------------------------------------------
-        // (x) F-M816: „How to check and communicate api key not cleared for upload?" — es gibt kein Feld
+        // (x) SR-20: „How to check and communicate api key not cleared for upload?" — es gibt kein Feld
         //     dafuer (/infos/user kennt keine Erlaubnis), also ist die Sonde der LEERE Auftrag: die Route
         //     prueft die Erlaubnis vor dem Inhalt, und ein leerer Auftrag kann nichts speichern.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(x) Abgabe-Erlaubnis erfragen und in der Ampel nennen (F-M816)");
+        Console.WriteLine("(x) Abgabe-Erlaubnis erfragen und in der Ampel nennen (SR-20)");
 
         Check(osClient2.Contains("public async Task<OsUploadPermission> CheckUploadPermissionAsync(CancellationToken ct)", StringComparison.Ordinal),
-            "F-M816: die Frage hat eine eigene Auskunft");
+            "SR-20: die Frage hat eine eigene Auskunft");
         Check(osClient2.Contains("Message(HttpMethod.Post, \"/subtitles/upload\", \"{}\")", StringComparison.Ordinal),
-            "F-M816: die Sonde schickt den LEEREN Auftrag — kein subcontent, kein moviehash, nichts speicherbar");
+            "SR-20: die Sonde schickt den LEEREN Auftrag — kein subcontent, kein moviehash, nichts speicherbar");
         Check(osClient2.Contains("if (LastStatus == 403 && body.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal),
-            "F-M816: uploads_not_enabled heisst nicht erlaubt");
+            "SR-20: uploads_not_enabled heisst nicht erlaubt");
         Check(osClient2.Contains("return LastStatus is 400 or 422 or 200 or 201", StringComparison.Ordinal),
-            "F-M816: eine Feld-Absage heisst erlaubt (die Route hat den Inhalt geprueft)");
+            "SR-20: eine Feld-Absage heisst erlaubt (die Route hat den Inhalt geprueft)");
         Check(osClient2.Contains("public enum OsUploadPermission", StringComparison.Ordinal)
               && osClient2.Contains("NotEnabled,", StringComparison.Ordinal),
-            "F-M816: drei Auskuenfte, keine Behauptung bei Schweigen");
+            "SR-20: drei Auskuenfte, keine Behauptung bei Schweigen");
         // Gemessen 29.11.2026: die Erlaubnis haengt am Schluessel, nicht am Konto — die Sonde braucht
         // keine Anmeldung. Damit kann ein falsches Kontokennwort die Auskunft nicht verfaelschen.
         int probeStart = osClient2.IndexOf("public async Task<OsUploadPermission> CheckUploadPermissionAsync", StringComparison.Ordinal);
         int probeEnde = osClient2.IndexOf("public async Task<bool> SignInAsync(bool force, CancellationToken ct)", probeStart, StringComparison.Ordinal);
         string probeRumpf = probeEnde > probeStart ? osClient2[probeStart..probeEnde] : string.Empty;
         Check(probeRumpf.Length > 0 && !probeRumpf.Contains("SignInAsync", StringComparison.Ordinal),
-            "F-M816: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
+            "SR-20: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
 
         string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
         Check(osStatus2.Contains("jetzt - _erlaubnisZeit < 3600", StringComparison.Ordinal),
-            "F-M816: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
+            "SR-20: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
         Check(osStatus2.Contains("_erlaubnisSatz", StringComparison.Ordinal)
               && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
-            "F-M816: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
+            "SR-20: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
 
         // -----------------------------------------------------------------------------------------
-        // (y) F-M817: das Recovery-Feuer haengt am Reset der QUELLE. Betreiber-Anweisung 29.11.2026:
+        // (y) SR-24: das Recovery-Feuer haengt am Reset der QUELLE. Betreiber-Anweisung 29.11.2026:
         //     „Ferner muesste das recovery fire fuer ost.com auch eingefuehrt werden". Vorher zog es
         //     ausschliesslich die SubDL-Kopfzeile; die vierte Quelle nennt ihren Reset selbst
         //     (reset_time_utc, gemessen 23:59:59 UTC) und landete trotzdem auf dem Notanker.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(y) Recovery-Feuer aus dem Reset der Quelle (F-M817)");
+        Console.WriteLine("(y) Recovery-Feuer aus dem Reset der Quelle (SR-24)");
 
         Check(laufDatei.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
-            "F-M817: der Reset kommt zuerst aus der Antwort, dann aus der Selbstauskunft der gefragten Quelle");
+            "SR-24: der Reset kommt zuerst aus der Antwort, dann aus der Selbstauskunft der gefragten Quelle");
         Check(laufDatei.Contains("var reset = quelleReset ?? _api.RateLimitResetUtc;", StringComparison.Ordinal),
-            "F-M817: erst die Quelle, dann die Kopfzeile von subdl.com");
+            "SR-24: erst die Quelle, dann die Kopfzeile von subdl.com");
         Check(laufDatei.Contains("var effectiveReset = reset.Value;", StringComparison.Ordinal),
-            "F-M817: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
+            "SR-24: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
         Check(!laufDatei.Contains("var effectiveReset = _api.Edge429NoHeaders", StringComparison.Ordinal),
-            "F-M817: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
-        // F-M897: das Feuer traegt seit dem Quellen-Umfang zusaetzlich die anfordernde Quelle mit.
-        // F-M898: die Zugabe kommt jetzt aus dem FENSTER der Auskunft, der Aufruf steht mehrzeilig da.
+            "SR-24: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
+        // SR-24: das Feuer traegt seit dem Quellen-Umfang zusaetzlich die anfordernde Quelle mit.
+        // SR-24: die Zugabe kommt jetzt aus dem FENSTER der Auskunft, der Aufruf steht mehrzeilig da.
         Check(laufDatei.Contains("effectiveReset.ToUniversalTime(),", StringComparison.Ordinal)
               && laufDatei.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal)
               && laufDatei.Contains("zugabeFenster.Item2,", StringComparison.Ordinal),
-            "F-M817: das Feuer wird mit genau diesem Reset gestellt (Zugabe nach Fenster, kein zweiter Jitter)");
+            "SR-24: das Feuer wird mit genau diesem Reset gestellt (Zugabe nach Fenster, kein zweiter Jitter)");
         Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
-            "F-M817: das Protokoll nennt Quelle und ihren Reset");
+            "SR-24: das Protokoll nennt Quelle und ihren Reset");
 
         // Betreiber-Korrektur 29.11.2026: „API key not allowed for upload und nur wenn upload ...
         // eingeschaltet" — kurzer Satz, und die Frage steht nur bei eingeschalteter Abgabe an.
         Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
-            "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
+            "SR-20: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
         Check(osStatus2.Contains("\"API key not allowed for upload\"", StringComparison.Ordinal),
-            "F-M816: der Satz lautet genau \"API key not allowed for upload\"");
+            "SR-20: der Satz lautet genau \"API key not allowed for upload\"");
         // Betreiber-Korrektur 29.11.2026: „Die upload nachricht und nur die war an der ampel schon gut.
         // Reachable, API key not allowed for upload" — die Zahlen bleiben im Balken, der Satz zur Abgabe
         // steht an der Ampel. Genau diese Trennung: Ampel = Zustand, Balken = Zahlen.
         Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
-            "F-M811: die Ampel wiederholt die Zahlen des Balkens nicht");
+            "SR-22: die Ampel wiederholt die Zahlen des Balkens nicht");
         Check(osStatus2.Contains("lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + \" · \" + abgabe };", StringComparison.Ordinal),
-            "F-M816: die API-Zeile der Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
+            "SR-20: die API-Zeile der Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
         Check(!osStatus2.Contains("Note:", StringComparison.Ordinal),
-            "F-M816: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
+            "SR-20: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
 
         // -----------------------------------------------------------------------------------------
-        // (z) F-M818: „Fuer ost mussten wir eigentlich schauen ob die api erreichbar ist. Wenn username
+        // (z) SR-20: „Fuer ost mussten wir eigentlich schauen ob die api erreichbar ist. Wenn username
         //     und PW fuer ost nicht benoetigt werden, brauchen wir auch nur api key abfragen." Gemessen:
         //     /infos/user verlangt ein Merkzeichen (401 "No token in request"), /infos/formats antwortet
         //     dem Schluessel allein mit 200. Also: Schluessel traegt Erreichbarkeit, Konto traegt Zahlen.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(z) Schluessel allein traegt die Erreichbarkeit, Konto die Zahlen (F-M818)");
+        Console.WriteLine("(z) Schluessel allein traegt die Erreichbarkeit, Konto die Zahlen (SR-20)");
 
         Check(osClient2.Contains("public async Task<int> ReachAsync(CancellationToken ct)", StringComparison.Ordinal)
               && osClient2.Contains("GetAsync(\"/infos/formats\"", StringComparison.Ordinal),
-            "F-M818: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
+            "SR-20: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
         Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
-            "F-M818: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
-        // F-M1159 (Betreiber 25.12.2026): kein anonymer Zugriff mehr — ohne Konto ist die Zeile eine
+            "SR-20: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
+        // SR-31 (Betreiber 25.12.2026): kein anonymer Zugriff mehr — ohne Konto ist die Zeile eine
         // WARNUNG, die nennt was fehlt, und es gibt auch keinen kostenlosen Abruf mehr.
         Check(osStatus2.Contains("not configured — API key and login required", StringComparison.Ordinal),
-            "F-M1159: ohne Konto sagt die Login-Zeile 'not configured — API key and login required'");
+            "SR-31: ohne Konto sagt die Login-Zeile 'not configured — API key and login required'");
         Check(osStatus2.Contains("not configured: API key and login required", StringComparison.Ordinal),
-            "F-M1159: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'not configured'");
+            "SR-31: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'not configured'");
         string osClient1159 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
         Check(!osStatus2.Contains("No key, 5 free downloads daily", StringComparison.Ordinal)
               && !osClient1159.Contains("5 per day per key", StringComparison.Ordinal),
-            "F-M1159: die kostenlosen fuenf Abrufe sind aus Karte und Client verschwunden");
+            "SR-31: die kostenlosen fuenf Abrufe sind aus Karte und Client verschwunden");
         string osEngine1159 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
         Check(osEngine1159.Contains("if (!_client.HasCredentials)", StringComparison.Ordinal)
               && osEngine1159.Contains("needs an API key AND a login", StringComparison.Ordinal),
-            "F-M1159: die Engine verlangt Kennung UND Konto, bevor eine Anfrage hinausgeht");
+            "SR-31: die Engine verlangt Kennung UND Konto, bevor eine Anfrage hinausgeht");
         Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
               && osStatus2.Contains("_settings.Secret(OsEngine.FieldPassword).Length > 0", StringComparison.Ordinal),
-            "F-M818: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
+            "SR-20: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
 
         // -----------------------------------------------------------------------------------------
-        // (aa) F-M819: „Geheimfelder bitte fixen" — ein Geheimnis liess sich ueber die Route nicht
+        // (aa) SR-20: „Geheimfelder bitte fixen" — ein Geheimnis liess sich ueber die Route nicht
         //      loeschen (weder null noch "", beide stillschweigend uebergangen). Jetzt: null = ich sage
         //      nichts dazu (Wert bleibt), ausdruecklich leerer Text = loeschen.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(aa) Geheimfelder loeschen (F-M819)");
+        Console.WriteLine("(aa) Geheimfelder loeschen (SR-20)");
 
         string speicher = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
         Check(speicher.Contains("if (feld.IsSecret && paar.Value is null)", StringComparison.Ordinal),
-            "F-M819: null heisst 'ich sage nichts dazu' — der Wert bleibt stehen");
+            "SR-20: null heisst 'ich sage nichts dazu' — der Wert bleibt stehen");
         Check(speicher.Contains("if (feld.IsSecret && paar.Value!.Length == 0)", StringComparison.Ordinal)
               && speicher.Contains("merged.Remove(feld.Key);", StringComparison.Ordinal),
-            "F-M819: der ausdruecklich leere Text loescht den Eintrag");
+            "SR-20: der ausdruecklich leere Text loescht den Eintrag");
         Check(speicher.Contains("geschrieben.Add(feld.Key);\n                continue;", StringComparison.Ordinal),
-            "F-M819: das Loeschen steht in der Meldung (written) — keine stille Aenderung");
+            "SR-20: das Loeschen steht in der Meldung (written) — keine stille Aenderung");
         Check(!speicher.Contains("if (feld.IsSecret && string.IsNullOrWhiteSpace(paar.Value))", StringComparison.Ordinal),
-            "F-M819: die alte Regel (leer = unveraendert) ist weg");
+            "SR-20: die alte Regel (leer = unveraendert) ist weg");
 
         // -----------------------------------------------------------------------------------------
-        // (ab) F-M820: „Und die ampel bitte wie subdl in opensubtitles.com API und Login" — zwei Zeilen,
+        // (ab) SR-28: „Und die ampel bitte wie subdl in opensubtitles.com API und Login" — zwei Zeilen,
         //      Adresse und Anmeldung getrennt, wie bei subdl.com.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ab) Zwei Ampel-Zeilen fuer die vierte Quelle (F-M820)");
+        Console.WriteLine("(ab) Zwei Ampel-Zeilen fuer die vierte Quelle (SR-28)");
 
         Check(osStatus2.Contains("private const string ApiLightKey = \"os\";", StringComparison.Ordinal)
               && osStatus2.Contains("private const string LoginLightKey = \"osLogin\";", StringComparison.Ordinal),
-            "F-M820: zwei Lichter mit eigenen Schluesseln (os, osLogin)");
+            "SR-28: zwei Lichter mit eigenen Schluesseln (os, osLogin)");
         Check(osStatus2.Contains("\"OpenSubtitles.com API\"", StringComparison.Ordinal)
               && osStatus2.Contains("\"OpenSubtitles.com Login\"", StringComparison.Ordinal),
-            "F-M820: die Zeilen heissen 'OpenSubtitles.com API' und 'OpenSubtitles.com Login'");
+            "SR-28: die Zeilen heissen 'OpenSubtitles.com API' und 'OpenSubtitles.com Login'");
         Check(osStatus2.Contains("await client.ReachAsync(ct)", StringComparison.Ordinal),
-            "F-M820: die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto");
+            "SR-28: die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto");
         Check(osStatus2.Contains("Message: \"not configured — API key and login required\"", StringComparison.Ordinal)
               && osStatus2.Contains("LoginLightKey, LoginLightLabel, SourceHealth.Warn", StringComparison.Ordinal),
-            "F-M1159/F-M820: ohne Zugangsdaten ist die Login-Zeile GELB und sagt, was fehlt");
+            "SR-31/SR-28: ohne Zugangsdaten ist die Login-Zeile GELB und sagt, was fehlt");
         Check(osStatus2.Contains("Configured: true, Message: \"OK\"", StringComparison.Ordinal),
-            "F-M820: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
+            "SR-28: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
         string seiteDatei = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        // F-M1098: die Zeile wird ueber die Lampenliste gezeichnet und liest den Schluessel osLogin.
+        // LG-20: die Zeile wird ueber die Lampenliste gezeichnet und liest den Schluessel osLogin.
         Check(seiteDatei.Contains("id=\"OsLoginStatus\"", StringComparison.Ordinal)
               && seiteDatei.Contains("['#OsLoginStatus', 'osLogin']", StringComparison.Ordinal),
-            "F-M820: die Seite zeichnet die zweite Zeile und liest den Schluessel OsLogin");
+            "SR-28: die Seite zeichnet die zweite Zeile und liest den Schluessel OsLogin");
 
         // -----------------------------------------------------------------------------------------
-        // (ac) F-M821: „Den 406 dann bitte ins recovery fire delegieren" — die Frist der ANTWORT gilt, und
+        // (ac) SR-22: „Den 406 dann bitte ins recovery fire delegieren" — die Frist der ANTWORT gilt, und
         //      eine Bremse einer Quelle ausser der ersten wird genauso ausgesessen.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ac) Der 406 geht ins Recovery-Feuer (F-M821)");
+        Console.WriteLine("(ac) Der 406 geht ins Recovery-Feuer (SR-22)");
 
         string osClient3 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
         string lauf3 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
 
         Check(osClient3.Contains("if (el.ValueKind == JsonValueKind.String)", StringComparison.Ordinal),
-            "F-M821: reset_time_utc an der Wurzel ist eine ZEICHENKETTE — vorher wurde dort ein Objekt erwartet und die Frist verworfen");
+            "SR-22: reset_time_utc an der Wurzel ist eine ZEICHENKETTE — vorher wurde dort ein Objekt erwartet und die Frist verworfen");
         Check(osClient3.Contains("private static DateTime? ResetFromText(string body)", StringComparison.Ordinal)
               && osClient3.Contains("renewed in (", StringComparison.Ordinal),
-            "F-M821: die Frist steht bei dieser Quelle auch im Klartext — beide Formen werden gelesen");
+            "SR-22: die Frist steht bei dieser Quelle auch im Klartext — beide Formen werden gelesen");
         Check(lauf3.Contains("private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal)
               && lauf3.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
-            "F-M821: die Frist der Antwort schlaegt alles andere");
+            "SR-22: die Frist der Antwort schlaegt alles andere");
         Check(lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)", StringComparison.Ordinal)
               && lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)", StringComparison.Ordinal),
-            "F-M821: BEIDE Abrufstellen delegieren die Bremse an das Feuer (Haupt- und Nebenquelle)");
-        Check(lauf3.Contains("handing the wait to the recovery fire (F-M821)", StringComparison.Ordinal),
-            "F-M821: das Protokoll sagt, dass die Wartezeit ans Feuer geht");
+            "SR-22: BEIDE Abrufstellen delegieren die Bremse an das Feuer (Haupt- und Nebenquelle)");
+        Check(lauf3.Contains("handing the wait to the recovery fire (SR-22)", StringComparison.Ordinal),
+            "SR-22: das Protokoll sagt, dass die Wartezeit ans Feuer geht");
 
         // -----------------------------------------------------------------------------------------
-        // (ad) F-M822: „Es muss jeweils der spätere aller Anforderungen genommen werden" — ein Feuer je
+        // (ad) SR-24: „Es muss jeweils der spätere aller Anforderungen genommen werden" — ein Feuer je
         //      Richtung, und der SPÄTE Termin gewinnt (Beispiel des Betreibers: subdl 01:00, os 00:30).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ad) Der spaetere Termin gewinnt (F-M822)");
+        Console.WriteLine("(ad) Der spaetere Termin gewinnt (SR-24)");
 
         DateTime frueh = new DateTime(2026, 12, 1, 0, 30, 0, DateTimeKind.Utc);
         DateTime spaet = new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc);
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(spaet, frueh) == spaet,
-            "F-M822: steht subdl auf 01:00 und os fragt fuer 00:30, bleibt 01:00");
+            "SR-24: steht subdl auf 01:00 und os fragt fuer 00:30, bleibt 01:00");
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(frueh, spaet) == spaet,
-            "F-M822: fragt os zuerst 00:30 und subdl danach 01:00, wird auf 01:00 verschoben");
+            "SR-24: fragt os zuerst 00:30 und subdl danach 01:00, wird auf 01:00 verschoben");
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(null, frueh) == frueh,
-            "F-M822: ohne gestellten Termin gilt der neue");
+            "SR-24: ohne gestellten Termin gilt der neue");
 
         string koordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
         Check(koordinator.Contains("gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
-              && koordinator.Contains("the later requirement wins (F-M822)", StringComparison.Ordinal),
-            "F-M822: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
-        Check(!koordinator.Contains("skipping duplicate (F-M65)", StringComparison.Ordinal),
-            "F-M822: die alte Regel 'first-wins' ist fort — sie liess den Lauf in die Sperre der anderen Quelle laufen");
+              && koordinator.Contains("the later requirement wins (SR-24)", StringComparison.Ordinal),
+            "SR-24: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
+        Check(!koordinator.Contains("skipping duplicate (RS-10)", StringComparison.Ordinal),
+            "SR-24: die alte Regel 'first-wins' ist fort — sie liess den Lauf in die Sperre der anderen Quelle laufen");
 
         // -----------------------------------------------------------------------------------------
-        // (ae) F-M823: „Für os bitte nur Key from your…. ohne free. Und nur login of the
+        // (ae) SR-21: „Für os bitte nur Key from your…. ohne free. Und nur login of the
         //      opensubtitles.com account, ohne raises…" — die zwei Hilfetexte der vierten Quelle.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ae) Hilfetexte der vierten Quelle (F-M823)");
+        Console.WriteLine("(ae) Hilfetexte der vierten Quelle (SR-21)");
 
         string osEngineDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
         Check(osEngineDatei.Contains("Help: \"Key from opensubtitles.com; it must be cleared for upload first.\"", StringComparison.Ordinal)
               && !osEngineDatei.Contains("Free API key from your opensubtitles.com", StringComparison.Ordinal),
-            "F-M823: der Schluessel-Hilfetext sagt nicht mehr 'Free'");
+            "SR-21: der Schluessel-Hilfetext sagt nicht mehr 'Free'");
         Check(osEngineDatei.Contains("Help: \"Login of the opensubtitles.com account.\"", StringComparison.Ordinal)
               && !osEngineDatei.Contains("raises the daily downloads", StringComparison.Ordinal),
-            "F-M823: der Kontoname-Hilfetext sagt nicht mehr 'raises the daily downloads'");
+            "SR-21: der Kontoname-Hilfetext sagt nicht mehr 'raises the daily downloads'");
 
         // -----------------------------------------------------------------------------------------
-        // (af) F-M824: "Wenn zu hochgeladen muss auch fuer os mark ein uploaded mark rein damit er beim
+        // (af) SR-21: "Wenn zu hochgeladen muss auch fuer os mark ein uploaded mark rein damit er beim
         //      naechsten Mal nicht das gleiche macht" — die vierte Quelle schreibt ihre Marke wie die drei
         //      Altquellen. Vorher schrieb sie niemand: das Alt-Schema hatte drei Spalten.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(af) Die vierte Quelle schreibt ihre Upload-Marke (F-M824)");
+        Console.WriteLine("(af) Die vierte Quelle schreibt ihre Upload-Marke (SR-21)");
 
         string registryDatei = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
         string laufDatei2 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(registryDatei.Contains("string? osUploadId = null, DateTime? osUploadedAt = null", StringComparison.Ordinal)
               && registryDatei.Contains("SourceStore.OpenSubtitles, language, hearingImpaired, subPos,", StringComparison.Ordinal),
-            "F-M824: MarkEmbed nimmt die Marke der vierten Quelle und schreibt sie an ihre Spur");
+            "SR-21: MarkEmbed nimmt die Marke der vierten Quelle und schreibt sie an ihre Spur");
         Check(registryDatei.Contains("SourceStore.SidecarPosition, osUploadedAt, null, osUploadId)", StringComparison.Ordinal),
-            "F-M824: auch der Seitenwagen-Weg schreibt die Marke der vierten Quelle");
+            "SR-21: auch der Seitenwagen-Weg schreibt die Marke der vierten Quelle");
         Check(laufDatei2.Contains("private static (bool Subdl, bool Tvst, bool Msub, bool Os) MarkColumns", StringComparison.Ordinal)
               && laufDatei2.Contains("string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal));", StringComparison.Ordinal),
-            "F-M824: der Ablauf fragt den Sitz der Quelle, welche Spalte ihre Marke traegt — vier statt drei");
+            "SR-21: der Ablauf fragt den Sitz der Quelle, welche Spalte ihre Marke traegt — vier statt drei");
         Check(laufDatei2.Contains("osUploadId: osId,", StringComparison.Ordinal)
               && laufDatei2.Contains("osUploadId: os, osUploadedAt: osAt);", StringComparison.Ordinal),
-            "F-M824: beide Marken-Schreiber des Laufs reichen die vierte Marke durch");
+            "SR-21: beide Marken-Schreiber des Laufs reichen die vierte Marke durch");
         Check(laufDatei2.Contains("if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub && !spalten.Os)", StringComparison.Ordinal),
-            "F-M824: 'hat irgendeine Quelle das Paar' zaehlt die vierte Quelle mit");
+            "SR-21: 'hat irgendeine Quelle das Paar' zaehlt die vierte Quelle mit");
 
         // -----------------------------------------------------------------------------------------
-        // (ag) F-M825: "Dann Rueckfall einbauen" — der Serienweg kannte nur die IMDb-Kennung. Gemessen
+        // (ag) SR-21: "Dann Rueckfall einbauen" — der Serienweg kannte nur die IMDb-Kennung. Gemessen
         //      am 30.11.2026 an Breaking Bad (TMDb 1396): der TMDb-Weg liefert dieselben 8 Kandidaten
         //      wie der IMDb-Weg, alle S01E01 (die Quelle selbst filtert die Folge nicht mit).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ag) TMDb-Rueckfall im Serienweg (F-M825)");
+        Console.WriteLine("(ag) TMDb-Rueckfall im Serienweg (SR-21)");
 
         string osQuelle = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
         int serienZweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
@@ -2869,18 +2869,18 @@ internal static class Program
             : string.Empty;
         Check(serienText.Contains("else if (tmdb.Length > 0)", StringComparison.Ordinal)
               && serienText.Contains("OsSearchBy.Tmdb, tmdb, Series: true,", StringComparison.Ordinal),
-            "F-M825: ohne IMDb-Kennung fragt der Serienweg die TMDb-Nummer der Serie, bevor er auf den Namen faellt");
+            "SR-21: ohne IMDb-Kennung fragt der Serienweg die TMDb-Nummer der Serie, bevor er auf den Namen faellt");
         Check(osQuelle.Contains("if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)", StringComparison.Ordinal),
-            "F-M825: auch der TMDb-Weg zieht danach die Eltern-Kennung nach");
+            "SR-21: auch der TMDb-Weg zieht danach die Eltern-Kennung nach");
         Check(osQuelle.Contains("t.Season == request.Season && t.Episode == request.Episode", StringComparison.Ordinal),
-            "F-M825: ein Eintrag, der eine andere Folge nennt, faellt heraus (die Quelle filtert Staffel und Folge nicht mit)");
+            "SR-21: ein Eintrag, der eine andere Folge nennt, faellt heraus (die Quelle filtert Staffel und Folge nicht mit)");
 
         // -----------------------------------------------------------------------------------------
-        // (ah) F-M826: "Wieso haben wir keine hash suche fuer Serien bei os? Ladder: hash, imdb, tmdb,
+        // (ah) SR-21: "Wieso haben wir keine hash suche fuer Serien bei os? Ladder: hash, imdb, tmdb,
         //      name?" — der Hash stand nur im Film-Zweig. Jetzt fragt ihn jede Medienart zuerst.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ah) Der Datei-Hash im Serienweg (F-M826)");
+        Console.WriteLine("(ah) Der Datei-Hash im Serienweg (SR-21)");
 
         int zweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
         int zweigEnde = osQuelle.IndexOf("        }\n        else\n        {", zweig, StringComparison.Ordinal);
@@ -2889,101 +2889,101 @@ internal static class Program
             : string.Empty;
         Check(serie.Contains("if (hash is not null)", StringComparison.Ordinal)
               && serie.Contains("new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen)", StringComparison.Ordinal),
-            "F-M826: der Serienweg fragt den Datei-Hash");
+            "SR-21: der Serienweg fragt den Datei-Hash");
         int hashStelle = serie.IndexOf("OsSearchBy.MovieHash", StringComparison.Ordinal);
         int imdbStelle = serie.IndexOf("OsSearchBy.Imdb", StringComparison.Ordinal);
         int tmdbStelle = serie.IndexOf("OsSearchBy.Tmdb", StringComparison.Ordinal);
         int nameStelle = serie.IndexOf("OsSearchBy.Name", StringComparison.Ordinal);
         Check(hashStelle >= 0 && hashStelle < imdbStelle && imdbStelle < tmdbStelle && tmdbStelle < nameStelle,
-            "F-M826: die Leiter im Serienweg lautet Hash, IMDb, TMDb, Name — in dieser Reihenfolge");
+            "SR-21: die Leiter im Serienweg lautet Hash, IMDb, TMDb, Name — in dieser Reihenfolge");
 
         // -----------------------------------------------------------------------------------------
-        // (ai) F-M827: "Download mark fuer os bitte auch pruefen" — die Zuordnung Herkunft -> Quellzeile
+        // (ai) SR-21: "Download mark fuer os bitte auch pruefen" — die Zuordnung Herkunft -> Quellzeile
         //      fiel fuer alles Unbekannte auf SubDL zurueck. Hier mit ECHTEN Aufrufen geprueft.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ai) Die Abruf-Marke der vierten Quelle (F-M827)");
+        Console.WriteLine("(ai) Die Abruf-Marke der vierten Quelle (SR-21)");
 
         Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("os") == "os",
-            "F-M827: eine Herkunft 'os' bleibt 'os' (vorher wurde daraus 'subdl')");
+            "SR-21: eine Herkunft 'os' bleibt 'os' (vorher wurde daraus 'subdl')");
         Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("opensubtitles") == "os",
-            "F-M827: auch die ausgeschriebene Herkunft gehoert zur vierten Quelle");
+            "SR-21: auch die ausgeschriebene Herkunft gehoert zur vierten Quelle");
         Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("subdl") == "subdl"
               && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles") == "tvsubtitles"
               && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles") == "moviesubtitles",
-            "F-M827: die drei Altquellen bleiben, was sie sind");
+            "SR-21: die drei Altquellen bleiben, was sie sind");
         Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles.net") == "tvsubtitles"
               && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles.org") == "moviesubtitles",
-            "F-M827: die alten Textformen werden weiter erkannt");
+            "SR-21: die alten Textformen werden weiter erkannt");
         Check(registryDatei.Contains("string? osDownloadId = null)") || File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs")).Contains("osDownloadId", StringComparison.Ordinal),
-            "F-M827: der Abruf schreibt die Kennung der vierten Quelle in ihr eigenes Feld");
+            "SR-21: der Abruf schreibt die Kennung der vierten Quelle in ihr eigenes Feld");
 
         // -----------------------------------------------------------------------------------------
-        // (aj) F-M828: "Login Ampel nicht cachen. Nicht fuer subdl nicht fuer os." — die Ampel fragt,
+        // (aj) SR-21: "Login Ampel nicht cachen. Nicht fuer subdl nicht fuer os." — die Ampel fragt,
         //      sie erbt keine Sitzung.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(aj) Die Login-Ampel cacht nicht (F-M828)");
+        Console.WriteLine("(aj) Die Login-Ampel cacht nicht (SR-21)");
 
         string osStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
         string osClientDatei = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
         string subdlStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
         Check(osStatusDatei.Contains("AccountAsync(ct, freshSignIn: true)", StringComparison.Ordinal),
-            "F-M828: die vierte Quelle meldet sich bei jeder Pruefung wirklich an (kein gemerktes Merkzeichen)");
+            "SR-21: die vierte Quelle meldet sich bei jeder Pruefung wirklich an (kein gemerktes Merkzeichen)");
         Check(osClientDatei.Contains("AccountAsync(CancellationToken ct, bool freshSignIn = false)", StringComparison.Ordinal)
               && osClientDatei.Contains("SignInAsync(force: freshSignIn, ct)", StringComparison.Ordinal),
-            "F-M828: der Weg ohne Cache ist der Anmeldeweg selbst (force statt gemerkter Sitzung)");
+            "SR-21: der Weg ohne Cache ist der Anmeldeweg selbst (force statt gemerkter Sitzung)");
         Check(subdlStatusDatei.Contains("await _client.LoginAsync(ct)", StringComparison.Ordinal),
-            "F-M828: subdl.com fragt ohnehin bei jeder Pruefung an — der Login steht dort nicht hinter einem Cache");
+            "SR-21: subdl.com fragt ohnehin bei jeder Pruefung an — der Login steht dort nicht hinter einem Cache");
         Check(!osStatusDatei.Contains("freshSignIn: false", StringComparison.Ordinal),
-            "F-M828: keine Stelle der Ampel nimmt die gemerkte Sitzung");
+            "SR-21: keine Stelle der Ampel nimmt die gemerkte Sitzung");
 
         // -----------------------------------------------------------------------------------------
-        // (ak) F-M830: "per minute abwarten plus 0.1 bis 0.25 Sekunden... Ist ne sonderlocke fuer
+        // (ak) SR-41: "per minute abwarten plus 0.1 bis 0.25 Sekunden... Ist ne sonderlocke fuer
         //      subsource" — die drei Fenster mit ECHTEN Aufrufen der Rechnung geprueft.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ak) Die drei Fenster der Sonderlocke (F-M830)");
+        Console.WriteLine("(ak) Die drei Fenster der Sonderlocke (SR-41)");
 
         var b = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff);
         var offsetFor = b.GetMethod("OffsetFor", new[] { typeof(int), typeof(double) })!;
         var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
         TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
 
-        // F-M835 (Betreiberansage 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
+        // SR-24 (Betreiberansage 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
         // dann" — die Zugabe der Minute ist von 0,1-0,25 s auf 2-5 s gewachsen; Stunden- und Tagesfenster
         // werden NICHT mehr ausgesessen (die Quelle pausiert fuer den Rest des Laufs).
         // Betreiberansage 01.12.2026: „Minute quota exceeded: wait until reset plus 3 plus 5 seconds".
         Check(Z(60, 0.0) == TimeSpan.FromSeconds(3) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4.9) && Z(60, 0.999999) <= TimeSpan.FromSeconds(5),
-            "F-M835: Minutenfenster — Zugabe 3 bis 5 s",
+            "SR-24: Minutenfenster — Zugabe 3 bis 5 s",
             Z(60, 0.0).TotalSeconds + " .. " + Z(60, 0.999999).TotalSeconds);
         Check(Z(3600, 0.0) == TimeSpan.Zero && Z(3600, 0.999999) == TimeSpan.Zero
               && Z(86400, 0.0) == TimeSpan.Zero && Z(0, 0.0) == TimeSpan.Zero && Z(12345, 0.0) == TimeSpan.Zero,
-            "F-M835: Stunden- und Tagesfenster tragen keine Zugabe mehr — sie werden nicht ausgesessen");
+            "SR-24: Stunden- und Tagesfenster tragen keine Zugabe mehr — sie werden nicht ausgesessen");
         Check((int)windowOf.Invoke(null, new object?[] { null })! == 86400
               && (int)windowOf.Invoke(null, new object?[] { "60" })! == 60
               && (int)windowOf.Invoke(null, new object?[] { "unsinn" })! == 86400,
-            "F-M830: das Fenster kommt aus x-ratelimit-window; fehlt es, gilt der Tag");
+            "SR-41: das Fenster kommt aus x-ratelimit-window; fehlt es, gilt der Tag");
         Check(System.IO.File.Exists(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs")),
-            "F-M830: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
+            "SR-41: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
 
-        // F-M837 (Betreiberansage 30.11.2026: „Subsource noch im manifest und in readme.md verankern").
+        // SR-29 (Betreiberansage 30.11.2026: „Subsource noch im manifest und in readme.md verankern").
         string manifestText = File.ReadAllText(Path.Combine(root, "manifest.json"));
         Check(manifestText.Contains("subsource.net", StringComparison.Ordinal),
-            "F-M837: der Katalog-Ueberblick in manifest.json nennt die fuenfte Quelle");
+            "SR-29: der Katalog-Ueberblick in manifest.json nennt die fuenfte Quelle");
         string readmeText = File.ReadAllText(Path.Combine(root, "README.md"));
         Check(readmeText.Contains("subsource.net key", StringComparison.Ordinal)
               && readmeText.Contains("Free API key after registration at subsource.net.", StringComparison.Ordinal),
-            "F-M837: die README fuehrt den Schluessel der fuenften Quelle als eigenen Schritt");
+            "SR-29: die README fuehrt den Schluessel der fuenften Quelle als eigenen Schritt");
 
-        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
+        // SR-40 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
         // werden"): WriteTrackMark steigt aus, wenn Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind — die
         // fuenfte Quelle hatte keine der drei und schrieb deshalb NICHTS. Jetzt traegt sie ihre Kennung.
         string registryText = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
         int ssMarken = System.Text.RegularExpressions.Regex.Matches(
             registryText, @"WriteTrackMark\([^;]*SourceStore\.Subsource").Count;
         Check(ssMarken >= 2,
-            "F-M838: beide Zweige (Einbettung und Seitenwagen) schreiben die Marke der fuenften Quelle",
+            "SR-40: beide Zweige (Einbettung und Seitenwagen) schreiben die Marke der fuenften Quelle",
             ssMarken + " Stelle(n)");
 
         var markSidecar = typeof(Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry)
@@ -2992,22 +2992,22 @@ internal static class Program
             .GetMethod("MarkEmbed")!;
         Check(markSidecar.GetParameters().Any(z => z.Name == "ssDownloadId")
               && markEmbed.GetParameters().Any(z => z.Name == "ssDownloadId"),
-            "F-M838: MarkSidecar und MarkEmbed nehmen die Abruf-Kennung der fuenften Quelle an");
+            "SR-40: MarkSidecar und MarkEmbed nehmen die Abruf-Kennung der fuenften Quelle an");
 
         var pipelineText = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         int durchgereicht = System.Text.RegularExpressions.Regex.Matches(pipelineText, @"ssDownloadId: herkunft").Count;
         Check(durchgereicht >= 4
               && pipelineText.Contains("Data.SourceStore.Subsource", StringComparison.Ordinal),
-            "F-M838: der Ablauf reicht die Kennung an allen vier Marken-Stellen durch und die Herkunft kennt die Quelle",
+            "SR-40: der Ablauf reicht die Kennung an allen vier Marken-Stellen durch und die Herkunft kennt die Quelle",
             durchgereicht + " Stelle(n)");
 
         var wirdAusgesessen = b.GetMethod("WirdAusgesessen", new[] { typeof(int) })!;
         bool A(int fenster) => (bool)wirdAusgesessen.Invoke(null, new object[] { fenster })!;
         Check(A(60) && !A(3600) && !A(86400),
-            "F-M835: nur das Minutenfenster wird ausgesessen — Stunde und Tag pausieren die Quelle");
+            "SR-24: nur das Minutenfenster wird ausgesessen — Stunde und Tag pausieren die Quelle");
 
         Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine.Seat.CanQuota,
-            "F-M835: die fuenfte Quelle fuehrt ein lesbares Kontingent (CanQuota) — der Lauf fragt sie vor dem Aufruf");
+            "SR-24: die fuenfte Quelle fuehrt ein lesbares Kontingent (CanQuota) — der Lauf fragt sie vor dem Aufruf");
 
         var clientTyp = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceClient);
 
@@ -3037,12 +3037,12 @@ internal static class Program
         Check(StundenZugabePasst898 && AnkerPasst898
               && b.GetMethod("QuotaJitterMinutes", new[] { typeof(string), typeof(string) }) is not null
               && b.GetMethod("HourFireAt", new[] { typeof(TimeProvider), typeof(double) }) is null,
-            "F-M898: die Stunde traegt 5 Minuten plus bis zu 30 Minuten Jitter (5..35) und ankert auf der UEBERNAECHSTEN vollen Stunde");
+            "SR-24: die Stunde traegt 5 Minuten plus bis zu 30 Minuten Jitter (5..35) und ankert auf der UEBERNAECHSTEN vollen Stunde");
         var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
         TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
-        // F-M880: die fuenfte Quelle hat ein eigenes Fenster (15..45 min), die anderen bleiben bei 30..300.
+        // SR-24: die fuenfte Quelle hat ein eigenes Fenster (15..45 min), die anderen bleiben bei 30..300.
         Check(T(0.0) == TimeSpan.FromMinutes(15) && T(0.999999) >= TimeSpan.FromMinutes(44) && T(0.999999) <= TimeSpan.FromMinutes(45),
-            "F-M880: das Feuer der fuenften Quelle nach einem erschoepften TAGES-Budget traegt 15 bis 45 Minuten Zugabe",
+            "SR-24: das Feuer der fuenften Quelle nach einem erschoepften TAGES-Budget traegt 15 bis 45 Minuten Zugabe",
             T(0.0).TotalMinutes + " .. " + T(0.999999).TotalMinutes);
 
         var feuerMethode = b.GetMethod("DayFireAt")!;
@@ -3050,15 +3050,15 @@ internal static class Program
         var feuer = (DateTime)feuerMethode.Invoke(null, new object[] { uhrFester, 0.0 })!;
         var mitternacht = uhrFester.GetUtcNow().UtcDateTime.Date.AddDays(1);
         Check(feuer.Date == mitternacht && feuer >= mitternacht.AddMinutes(15) && feuer <= mitternacht.AddMinutes(45),
-            "F-M880: das Tages-Feuer der fuenften Quelle steht auf der naechsten UTC-Mitternacht plus 15..45 min",
+            "SR-24: das Tages-Feuer der fuenften Quelle steht auf der naechsten UTC-Mitternacht plus 15..45 min",
             feuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
 
         bool hatTopf = clientTyp.GetNestedType("SubsourceQuota") is not null
                        && clientTyp.GetMethod("CountersAsync") is not null;
         Check(hatTopf,
-            "F-M835: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
+            "SR-24: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
 
-        // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
+        // SR-24 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
         // fuer das tageslimit auch"): kein eigener Stunden-Sonderweg mehr. Die leere Stunde meldet
         // „Spent" und laeuft durch dieselbe Stelle wie das Tageslimit; der Pausen-Zweig bleibt fuer eine
         // Quelle, die von sich aus pausiert, und stellt kein Feuer.
@@ -3068,24 +3068,24 @@ internal static class Program
         Check(stundenBlock.Length > 0
               && stundenBlock.Contains("MerkeQuelleTot(quelle, sofort: true)", StringComparison.Ordinal)
               && !stundenBlock.Contains("ScheduleRecoveryFire", StringComparison.Ordinal),
-            "F-M898: der Pausen-Zweig nimmt die Quelle aus dem Lauf und stellt selbst kein Feuer");
+            "SR-24: der Pausen-Zweig nimmt die Quelle aus dem Lauf und stellt selbst kein Feuer");
 
-        // F-M902 (Betreiberanweisung 04.12.2026): die Zugabe wird nicht mehr an der Aufrufstelle gewuerfelt,
+        // SR-24 (Betreiberanweisung 04.12.2026): die Zugabe wird nicht mehr an der Aufrufstelle gewuerfelt,
         // sondern in der Sammelstelle aus dem FENSTER der Auskunft geroutet — „hour" ins eigene Stundenfeuer,
         // alles andere in die Tages-Abstimmung. Beide Aufrufstellen (Suche und Abruf) gehen diesen Weg.
         Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("antwort.Window,", StringComparison.Ordinal)
               && pipeline835.Contains("abrufKontingent.Window,", StringComparison.Ordinal),
-            "F-M898/F-M902: das Fenster der Auskunft entscheidet den Feuertopf — Stunde ins eigene Stundenfeuer, Tag in die Abstimmung");
+            "SR-24/SR-24: das Fenster der Auskunft entscheidet den Feuertopf — Stunde ins eigene Stundenfeuer, Tag in die Abstimmung");
 
-        // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
+        // ---- SR-23 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
         // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
         Check(pipeline835.Contains("private const int FehlschlaegeBisAusfall", StringComparison.Ordinal)
               && pipeline835.Contains("FehlschlaegeBisAusfall = 3", StringComparison.Ordinal),
-            "F-M871: ein Server-Fehler kostet einen von drei Streichen, nicht den ganzen Lauf");
+            "SR-23: ein Server-Fehler kostet einen von drei Streichen, nicht den ganzen Lauf");
 
         Check(pipeline835.Contains("grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal),
-            "F-M871: stumm (Bremse, abgelehnter Schluessel) wirft die Quelle weiterhin sofort aus dem Lauf");
+            "SR-23: stumm (Bremse, abgelehnter Schluessel) wirft die Quelle weiterhin sofort aus dem Lauf");
         int fehlerZweig = pipeline835.IndexOf("int striche = Strich(name);", StringComparison.Ordinal);
         string fehlerBlock = fehlerZweig >= 0
             ? pipeline835.Substring(Math.Max(0, fehlerZweig - 400), Math.Min(1000, pipeline835.Length - Math.Max(0, fehlerZweig - 400)))
@@ -3093,30 +3093,30 @@ internal static class Program
         Check(fehlerBlock.Length > 0
               && fehlerBlock.Contains("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal)
               && fehlerBlock.Contains("if (striche >= FehlschlaegeBisAusfall)", StringComparison.Ordinal),
-            "F-M871: der Streich-Zweig prueft nach drei Fehlschlaegen das Aus fuer die Quelle");
+            "SR-23: der Streich-Zweig prueft nach drei Fehlschlaegen das Aus fuer die Quelle");
 
         string msub = File.ReadAllText(Path.Combine(plugin, "Sources", "Msub", "MsubEngine.cs"));
         Check(msub.Contains("public static string? LetzteAntwort", StringComparison.Ordinal)
               && msub.Contains("_letzteAntwort = \"films only\";", StringComparison.Ordinal)
               && msub.Contains("_letzteAntwort = Kurz(ex.Message);", StringComparison.Ordinal),
-            "F-M871: mst merkt seine letzte Antwort (films only, Fehler, sonst nichts)");
+            "SR-23: mst merkt seine letzte Antwort (films only, Fehler, sonst nichts)");
 
         string reach = File.ReadAllText(Path.Combine(plugin, "Sources", "ReachabilityStatus.cs"));
         Check(reach.Contains("private string MitZusatz(string meldung)", StringComparison.Ordinal)
               && reach.Contains("meldung + \" · \" + zusatz", StringComparison.Ordinal),
-            "F-M871: die Statuszeile nennt Erreichbarkeit und die letzte Antwort der Quelle");
+            "SR-23: die Statuszeile nennt Erreichbarkeit und die letzte Antwort der Quelle");
 
         string registry871 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceRegistry.cs"));
         Check(registry871.Contains("zusatz: () => Msub.MsubEngine.LetzteAntwort", StringComparison.Ordinal),
-            "F-M871: mst reicht seinen Zusatz an die Statuszeile durch (die anderen Quellen haben keinen)");
+            "SR-23: mst reicht seinen Zusatz an die Statuszeile durch (die anderen Quellen haben keinen)");
 
-        // ---- F-M872 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht
+        // ---- SR-23 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht
         // 1800/1800"): die Zaehler stehen in JEDER Antwort der fuenften Quelle, auch in einer 429.
         // Gelesen wird deshalb VOR jeder Statuspruefung, und eine wirklich unlesbare Antwort behaelt
         // ihre Zeile (KeepsQuota) statt mit dem Balken zu verschwinden.
         string subsourceStatus = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceStatus.cs"));
         Check(!subsourceStatus.Contains("if (topf.Status is < 200 or >= 300)", StringComparison.Ordinal),
-            "F-M872: kein Statusfilter mehr vor dem Lesen der Toepfe — eine 429 nennt ihre Zahlen");
+            "SR-23: kein Statusfilter mehr vor dem Lesen der Toepfe — eine 429 nennt ihre Zahlen");
 
         int zaehlerZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is null && topf.DayRemaining is null)", StringComparison.Ordinal);
         string zaehlerBlock = zaehlerZweig >= 0 ? subsourceStatus.Substring(zaehlerZweig, 700) : string.Empty;
@@ -3124,52 +3124,52 @@ internal static class Program
               && zaehlerBlock.Contains("SourceQuotaState.Unreadable", StringComparison.Ordinal)
               && zaehlerBlock.Contains("KeepsQuota = true", StringComparison.Ordinal)
               && zaehlerBlock.Contains("no hour or day counter in this answer", StringComparison.Ordinal),
-            "F-M872: nur eine Antwort ohne Topf ist unlesbar — und sie behaelt ihre Zeile");
+            "SR-23: nur eine Antwort ohne Topf ist unlesbar — und sie behaelt ihre Zeile");
 
         string subsourceClient = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceClient.cs"));
         Check(subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-hour\"))", StringComparison.Ordinal)
               && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-day\"))", StringComparison.Ordinal)
               && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-hour\"))", StringComparison.Ordinal)
               && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-day\"))", StringComparison.Ordinal),
-            "F-M872: Rest und Grenze beider grossen Toepfe werden unabhaengig vom Statuscode gelesen");
+            "SR-23: Rest und Grenze beider grossen Toepfe werden unabhaengig vom Statuscode gelesen");
 
         int pausiert = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string pausiertBlock = pausiert >= 0 ? pipeline835.Substring(pausiert, 900) : string.Empty;
         Check(pausiertBlock.Contains("MerkeQuelleTot(quelle, sofort: true)", StringComparison.Ordinal)
               && pausiertBlock.Contains("reports itself paused", StringComparison.Ordinal),
-            "F-M872: eine gemeldete Pause nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
+            "SR-23: eine gemeldete Pause nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
 
         int pausiertZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)", StringComparison.Ordinal);
         string pausiertQuelle = pausiertZweig >= 0 ? subsourceStatus.Substring(pausiertZweig, 2800) : string.Empty;
         Check(pausiertQuelle.Contains("Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0", StringComparison.Ordinal)
               && pausiertQuelle.Contains("Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0", StringComparison.Ordinal)
               && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
-            "F-M872: Zahl und Grenze kommen auch im Stunden- und im Spent-Zweig aus dem Topf der angefragten Richtung");
+            "SR-23: Zahl und Grenze kommen auch im Stunden- und im Spent-Zweig aus dem Topf der angefragten Richtung");
 
-        // ---- F-M873 (Betreiberanweisung 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
+        // ---- SR-23 (Betreiberanweisung 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
         // die Varianten fehlen wie eine regulaere Sprache, also geht die Leiter auch fuer sie durch —
         // je Quelle ein eigener Durchgang mit hi=1.
         Check(pipeline835.Contains("var frageListe = new List<(string Lang, bool Variante)>()", StringComparison.Ordinal)
               && pipeline835.Contains("foreach (string l in missing) { frageListe.Add((l, false)); }", StringComparison.Ordinal)
               && pipeline835.Contains("foreach (string l in variantMissing) { frageListe.Add((l, true)); }", StringComparison.Ordinal),
-            "F-M873: die Leiter fragt je Quelle die fehlenden Sprachen UND die fehlenden Varianten");
+            "SR-23: die Leiter fragt je Quelle die fehlenden Sprachen UND die fehlenden Varianten");
 
         Check(pipeline835.Contains("if (_config.DownloadHearingImpaired)", StringComparison.Ordinal),
-            "F-M873: der Varianten-Durchgang folgt dem HI-Schalter der Einstellungen");
+            "SR-23: der Varianten-Durchgang folgt dem HI-Schalter der Einstellungen");
 
         Check(pipeline835.Contains("hearingImpaired: variante ? true : null", StringComparison.Ordinal),
-            "F-M873: im Varianten-Durchgang fragt die Zusatzquelle ihren HI-Pool (hi=1)");
+            "SR-23: im Varianten-Durchgang fragt die Zusatzquelle ihren HI-Pool (hi=1)");
 
         Check(pipeline835.Contains("hiZiel.AddRange(regulaer);", StringComparison.Ordinal)
               && pipeline835.Contains("return new List<SubtitleCandidate>();", StringComparison.Ordinal),
-            "F-M873: was der HI-Pool liefert, landet im Varianten-Korb der Quelle, nicht in der regulaeren Liste");
+            "SR-23: was der HI-Pool liefert, landet im Varianten-Korb der Quelle, nicht in der regulaeren Liste");
 
         Check(pipeline835.Contains("bool nurVarianten = false;", StringComparison.Ordinal)
               && pipeline835.Contains("if (!_config.DownloadHearingImpaired || variantMissing.Count == 0)", StringComparison.Ordinal)
               && pipeline835.Contains("nurVarianten = true;", StringComparison.Ordinal),
-            "F-M873: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
+            "SR-23: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
 
-        // ---- F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen.
+        // ---- SR-25 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen.
         // Vielleicht nicht ganz so scharfe Kriterien", „Log zeile ist ok"): die Bannerzeile der
         // beiden Sammelseiten wird allein am Gastgeber-Namen erkannt und VOR den Toren entfernt.
         string srtMitBannern = string.Join("\n", new[]
@@ -3183,51 +3183,51 @@ internal static class Program
 
         Check(Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("www.tvsubtitles.net")
               && Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("<font color=\"#ffff00\">www.moviesubtitles.org</font>"),
-            "F-M877: beide Sammelseiten werden am Gastgeber erkannt (tvst und mst)");
+            "SR-25: beide Sammelseiten werden am Gastgeber erkannt (tvst und mst)");
         Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("-=bbs.example.com=- Proudly Presents")
               && !Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("Teenagers here in the middle"),
-            "F-M877: fremde Werbung und Dialog bleiben unberuehrt");
+            "SR-25: fremde Werbung und Dialog bleiben unberuehrt");
 
         var (ohneBanner, entfernt877) = Jellyfin.Plugin.SubScribe.Qa.QaGates.StripBanners(srtMitBannern);
         Check(entfernt877 == 1 && !ohneBanner.Contains("www.tvsubtitles.net", StringComparison.Ordinal),
-            "F-M877: genau die Sammelseiten-Bannerzeile faellt weg");
+            "SR-25: genau die Sammelseiten-Bannerzeile faellt weg");
         Check(ohneBanner.Contains("-=bbs.example.com=-", StringComparison.Ordinal)
               && ohneBanner.Contains("00:20:46,070", StringComparison.Ordinal),
-            "F-M877: die fremde Werbung und der Dialog stehen danach unveraendert da");
+            "SR-25: die fremde Werbung und der Dialog stehen danach unveraendert da");
         Check(ohneBanner.StartsWith("1\n", StringComparison.Ordinal)
               && !ohneBanner.Contains("\n5\n", StringComparison.Ordinal),
-            "F-M877: nach dem Entfernen sind die Cues neu durchnummeriert (1..4)");
+            "SR-25: nach dem Entfernen sind die Cues neu durchnummeriert (1..4)");
 
         var stats877 = Jellyfin.Plugin.SubScribe.Qa.QaGates.ParseSrt(srtMitBannern);
         Check(stats877 != null && stats877.CueCount == 4 && stats877.Monotonic,
-            "F-M877: die Bannerzeile ist mit ihrer krummen Zeitzeile fuer das Tor ohnehin unsichtbar");
+            "SR-25: die Bannerzeile ist mit ihrer krummen Zeitzeile fuer das Tor ohnehin unsichtbar");
 
-        // F-M882 (Betreiber-Anweisung 02.12.2026: „Dann bau so wie geplant"): Korrektur und
+        // SR-25 (Betreiber-Anweisung 02.12.2026: „Dann bau so wie geplant"): Korrektur und
         // Bannerbereinigung liegen an EINER Stelle — `PrepareFetchedBytes`, aufgerufen am Eingang
         // der Tore (per `ref`, damit das Tor die Bytes beurteilt, die geschrieben werden) und im
         // HI-Zweig. Die vier alten Aufrufstellen sind verschwunden.
         Check(pipeline835.Contains("private byte[]? PrepareFetchedBytes(", StringComparison.Ordinal)
               && pipeline835.Split("= PrepareFetchedBytes(").Length - 1 == 2,
-            "F-M882: Korrektur und Bannerbereinigung sitzen an einer Stelle (Tor-Eingang, HI-Zweig)");
+            "SR-25: Korrektur und Bannerbereinigung sitzen an einer Stelle (Tor-Eingang, HI-Zweig)");
         Check(!pipeline835.Contains("StripSiteBanner", StringComparison.Ordinal)
               && pipeline835.Contains("Bannerzeile(n) der Sammelseite entfernt", StringComparison.Ordinal),
-            "F-M882: die vier alten Aufrufstellen sind weg, die Log-Zeile je Datei bleibt");
+            "SR-25: die vier alten Aufrufstellen sind weg, die Log-Zeile je Datei bleibt");
 
-        // F-M883 (Betreiber-Anweisung 02.12.2026: „Bannerzeilen unter expert gui download aus der
+        // SR-25 (Betreiber-Anweisung 02.12.2026: „Bannerzeilen unter expert gui download aus der
         // gui editierbar", „Einlesen nur beim start"): die Liste ist eine Einstellung, in der GUI
         // unter Expert → Download editierbar, und wird einmal beim Start gelesen.
         string config883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "PluginConfiguration.cs"));
         string gui883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         Check(config883.Contains("public string DownloadBannerPatterns { get; set; }", StringComparison.Ordinal)
               && config883.Contains("string.Join(\"\\n\", Qa.QaGates.DefaultBannerHosts)", StringComparison.Ordinal),
-            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die vier Gastgeber");
+            "SR-25: die Banner-Muster sind eine Einstellung, Vorgabe sind die vier Gastgeber");
         Check(gui883.Contains("id=\"DownloadBannerPatterns\"", StringComparison.Ordinal)
               && gui883.Contains("config.DownloadBannerPatterns", StringComparison.Ordinal)
               && Jellyfin.Plugin.SubScribe.Qa.QaGates.DefaultBannerHosts.SequenceEqual(
                   new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" }),
-            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die vier Gastgeber");
+            "SR-25: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die vier Gastgeber");
 
-        // F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
+        // SR-25 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
         // tvst bannern entfernen"): gemessen 02.12.2026 an 31 Dateien von opensubtitles.com — genau
         // eine trug `Se7enOfNin9 for addic7ed.com` (The Hunting Party S02E06). Die Zeile faellt jetzt
         // mit weg, der Dialog daneben bleibt.
@@ -3241,9 +3241,9 @@ internal static class Program
               && entfernt882 == 1
               && !ohneAddic7ed.Contains("addic7ed.com", StringComparison.Ordinal)
               && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
-            "F-M882: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
+            "SR-25: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
 
-        // F-M934 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): am Korpus von
+        // SR-25 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): am Korpus von
         // subf2m.co gemessen — 4 von 329 Dateien trugen `<font color=#ff0000>[ wWw.F2M.Top ]</font>`.
         // Die Zeile steht VOLLSTAENDIG in Markup: die Bereinigung nimmt das `[…]` mit weg, danach bleibt
         // Leerraum. Ein Muster, das nur am bereinigten Text greift, waere ein toter Eintrag — die Probe
@@ -3259,31 +3259,31 @@ internal static class Program
               && entfernt934 == 1
               && !ohneF2m.Contains("F2M.Top", StringComparison.OrdinalIgnoreCase)
               && ohneF2m.Contains("We bury what we find", StringComparison.Ordinal),
-            "F-M934: die f2m.top-Bannerzeile faellt weg, der Dialog bleibt",
+            "SR-25: die f2m.top-Bannerzeile faellt weg, der Dialog bleibt",
             "entfernt=" + entfernt934);
         Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("We bury what we find"),
-            "F-M934: eine Dialogzeile ist kein Banner");
+            "SR-25: eine Dialogzeile ist kein Banner");
 
-        // F-M884 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
+        // SR-26 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
         // arbeitet. ohne GB an RAM"): ein Lauf nennt seine Kosten selbst — Allokation, lebender
         // Heap, Arbeitssatz. Bis dahin war „das Plugin braucht 1 GB" eine Vermutung aus dem
         // Prozessspeicher, in dem Jellyfins Scans mitzaehlen; die drei Zahlen trennen „teuer"
         // (Allokation je Lauf) von „haelt Speicher" (Heap, Arbeitssatz).
         Check(pipeline835.Split("GC.GetTotalAllocatedBytes(precise: true)").Length - 1 >= 2,
-            "F-M884: die Allokation wird am Lauf-Anfang und am Lauf-Ende gelesen, nicht geschaetzt");
+            "SR-26: die Allokation wird am Lauf-Anfang und am Lauf-Ende gelesen, nicht geschaetzt");
         Check(pipeline835.Contains("memory: one run allocated", StringComparison.Ordinal)
               && pipeline835.Contains("MB/item", StringComparison.Ordinal),
-            "F-M884: die Zeile nennt die Allokation des Laufs und rechnet sie auf das Item um");
+            "SR-26: die Zeile nennt die Allokation des Laufs und rechnet sie auf das Item um");
         Check(pipeline835.Contains("GC.GetTotalMemory(forceFullCollection: false)", StringComparison.Ordinal)
               && pipeline835.Contains("WorkingSet64", StringComparison.Ordinal),
-            "F-M884: neben der Allokation stehen lebender Heap und Arbeitssatz des Prozesses");
+            "SR-26: neben der Allokation stehen lebender Heap und Arbeitssatz des Prozesses");
 
         int memoryIdx = pipeline835.IndexOf("memory: one run allocated", StringComparison.Ordinal);
         string memoryUmfeld = memoryIdx > 200 ? pipeline835.Substring(memoryIdx - 200, 200) : string.Empty;
         Check(memoryUmfeld.Contains("LogUtil.Debug(", StringComparison.Ordinal),
-            "F-M884: die Zeile steht auf Debug und erscheint damit nur im Debug-Modus");
+            "SR-26: die Zeile steht auf Debug und erscheint damit nur im Debug-Modus");
 
-        // ---- T520 / F-M891 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank.
+        // ---- RS-22_T / SR-28 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank.
         // Vorhaltezeit 65 tage egal ob erledigt oder nicht. Was gemeldet wurde wird als erledigt
         // markiert." + „Nach 65 tagen raus. Database in den database reset und refresh mit
         // aufnehmen"): Meldeaufträge liegen in einer eigenen Datei, überleben den Lauf und werden
@@ -3295,44 +3295,44 @@ internal static class Program
 
         Check(meldeStore.Contains("sub-scribe-reports.sqlite", StringComparison.Ordinal)
               && meldeStore.Contains("CREATE TABLE IF NOT EXISTS report_job", StringComparison.Ordinal),
-            "F-M891: die Meldeauftraege liegen in einer EIGENEN Datei mit eigenem Schema");
+            "SR-28: die Meldeauftraege liegen in einer EIGENEN Datei mit eigenem Schema");
         Check(meldeStore.Contains("RetentionDays = 65", StringComparison.Ordinal)
               && meldeStore.Contains("DELETE FROM report_job WHERE expires_at <= $now", StringComparison.Ordinal),
-            "F-M891: Vorhaltezeit 65 Tage fuer jeden Zustand, Aufraeumen ueber expires_at");
+            "SR-28: Vorhaltezeit 65 Tage fuer jeden Zustand, Aufraeumen ueber expires_at");
         Check(meldeStore.Contains("dedupe_key", StringComparison.Ordinal)
               && meldeStore.Contains("member", StringComparison.Ordinal)
               && meldeStore.Contains("CHECK (category IN ('not_a_subtitle','other','wrong_release_info'))", StringComparison.Ordinal),
-            "F-M891: ein Finding je Datei — Schluessel mit Mitgliedsname, nur die drei definierten Kategorien");
+            "SR-28: ein Finding je Datei — Schluessel mit Mitgliedsname, nur die drei definierten Kategorien");
         Check(meldeStore.Contains("StateDone = \"done\"", StringComparison.Ordinal)
               && meldeStore.Contains("reported_at = $at", StringComparison.Ordinal),
-            "F-M891: erledigt wird eine Meldung erst mit reported_at, also nach der Annahme der Quelle");
+            "SR-28: erledigt wird eine Meldung erst mit reported_at, also nach der Annahme der Quelle");
         Check(!pipeline835.Contains("_pendingReports", StringComparison.Ordinal)
               && pipeline835.Contains("private readonly Data.ReportStore _reports", StringComparison.Ordinal)
               && pipeline835.Contains("IReadOnlyList<Data.ReportJob> faellig = _reports.Due(jetzt)", StringComparison.Ordinal),
-            "F-M891: der Flush liest die Auftraege aus der Datenbank, nicht aus einer Feldliste des Laufs");
+            "SR-28: der Flush liest die Auftraege aus der Datenbank, nicht aus einer Feldliste des Laufs");
         Check(pipeline835.Contains("QueueReportForMember(", StringComparison.Ordinal)
               && pipeline835.Contains("QueueReportForMember(cand, lang, mediaPath, item, ersterName, ersterBefund)", StringComparison.Ordinal),
-            "F-M891: eine angenommene Schwesterdatei widerruft den Befund zur kaputten Datei nicht");
+            "SR-28: eine angenommene Schwesterdatei widerruft den Befund zur kaputten Datei nicht");
         Check(pipeline835.Contains("hiDl.Skipped || hiDl.NoRequest", StringComparison.Ordinal),
-            "F-M891: der HI-Zweig bucht 'no request made' als Skip, nicht als Reject (F-M844/F-M848)");
+            "SR-28: der HI-Zweig bucht 'no request made' als Skip, nicht als Reject (SR-41/SR-41)");
         Check(meldeReset.Contains("scope.Equals(\"reports\"", StringComparison.Ordinal)
               && meldeReset.Contains("ClearReportStore()", StringComparison.Ordinal),
-            "F-M891: Reset nimmt die Meldedatenbank mit — Scope reports und Scope all");
+            "SR-28: Reset nimmt die Meldedatenbank mit — Scope reports und Scope all");
         Check(meldeRefresh.Contains("PurgeExpired(DateTime.UtcNow)", StringComparison.Ordinal)
               && meldeRefresh.Contains("meldungen.Counts()", StringComparison.Ordinal),
-            "F-M891: der Refresh-Task pflegt die Meldedatenbank, auch ohne Download-Lauf");
+            "SR-28: der Refresh-Task pflegt die Meldedatenbank, auch ohne Download-Lauf");
         Check(meldeRegistrator.Contains("new Data.ReportStore(", StringComparison.Ordinal),
-            "F-M891: der Lauf bekommt den Meldebestand als eigene Abhaengigkeit, nicht als Feldliste");
+            "SR-28: der Lauf bekommt den Meldebestand als eigene Abhaengigkeit, nicht als Feldliste");
         Check(pipeline835.Contains("private readonly HashSet<string> _duplikateImLauf", StringComparison.Ordinal)
               && pipeline835.Contains("_duplikateImLauf.Add(schluessel);", StringComparison.Ordinal)
               && pipeline835.Contains("MerkeBekanntenInhalt(hi, mediaPath);", StringComparison.Ordinal),
-            "F-M891: ein als bekannt verworfenes Duplikat sperrt den Kandidaten fuer den Rest des Laufs (seit F-M921 zusaetzlich 65 Tage)");
+            "SR-28: ein als bekannt verworfenes Duplikat sperrt den Kandidaten fuer den Rest des Laufs (seit UP-41 zusaetzlich 65 Tage)");
         Check(pipeline835.Contains("if (_duplikateImLauf.Contains(KandidatSchluessel(hi)))", StringComparison.Ordinal)
-              && pipeline835.Contains("its content was already fetched once in this run (F-M891)", StringComparison.Ordinal),
-            "F-M891: die Laufsperre wird VOR dem Abruf geprueft — kein zweiter Request, ein Skip statt Reject");
+              && pipeline835.Contains("its content was already fetched once in this run (SR-28)", StringComparison.Ordinal),
+            "SR-28: die Laufsperre wird VOR dem Abruf geprueft — kein zweiter Request, ein Skip statt Reject");
 
-        // ---- F-M926 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber
-        // anscheinend nicht", danach „Mein Freund. Lies die Aufgabenstellung"): F-M902 lässt vier
+        // ---- RS-10 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber
+        // anscheinend nicht", danach „Mein Freund. Lies die Aufgabenstellung"): SR-24 lässt vier
         // Tageslimits um das Maximum abstimmen. Gemessen auf prod um 17:27:08: subsource meldete in der
         // SUCHE „Daily request limit reached", die Such-Richtung stand aber auf „hour, 731/1800,
         // Available" — die Wache stieg aus, bevor gevotet wurde. Die Tagesfrist (0/7200, reset
@@ -3341,34 +3341,34 @@ internal static class Program
         int tagWacheIndex = pipeline835.IndexOf("antwort = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal);
         int erschoepftIndex = pipeline835.IndexOf("antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist", StringComparison.Ordinal);
         Check(tagWacheIndex > 0 && erschoepftIndex > tagWacheIndex,
-            "F-M926: ist die gefragte Richtung frei, liest die Such-Wache das TAGESfenster derselben Quelle nach — vor der Erschoepft-Pruefung");
+            "RS-10: ist die gefragte Richtung frei, liest die Such-Wache das TAGESfenster derselben Quelle nach — vor der Erschoepft-Pruefung");
         Check(pipeline835.Contains("if (antwort.State is not Sources.SourceQuotaState.Spent)\n        {\n            try\n            {\n                antwort = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal),
-            "F-M926: die Nachlese haengt an genau der Bedingung, die den Ausstieg bisher verursachte");
+            "RS-10: die Nachlese haengt an genau der Bedingung, die den Ausstieg bisher verursachte");
         Check(pipeline835.Contains("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(\n            upload: false,\n            frist.UtcDateTime,\n            antwort.Window,", StringComparison.Ordinal),
-            "F-M926: gevotet wird mit dem FENSTER der Auskunft — die Tagesfrist landet damit im Tages-Topf");
+            "RS-10: gevotet wird mit dem FENSTER der Auskunft — die Tagesfrist landet damit im Tages-Topf");
         var ssTagesfrist = new DateTime(2026, 12, 7, 8, 9, 54, DateTimeKind.Utc);
         var osTagesfrist = new DateTime(2026, 12, 6, 23, 59, 59, DateTimeKind.Utc);
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(osTagesfrist, ssTagesfrist) == ssTagesfrist
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(ssTagesfrist, osTagesfrist) == ssTagesfrist,
-            "F-M926: mit den gemessenen Fristen gewinnt subsource (07.12. 08:09 UTC) gegen os (06.12. 23:59 UTC) — beide Reihenfolgen");
+            "RS-10: mit den gemessenen Fristen gewinnt subsource (07.12. 08:09 UTC) gegen os (06.12. 23:59 UTC) — beide Reihenfolgen");
 
-        // ---- F-M927 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): Nicht-Antwort kostet einen von
+        // ---- RS-06 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): Nicht-Antwort kostet einen von
         // drei Streichen, sofort aus dem Lauf nimmt nur eine Quelle, die SELBST sagt, dass sie nicht mehr
         // kann. Gemessen im Lauf 17:12–18:40 auf prod: tvsubtitles.net (2 Fehler bei 469 Aufrufen) und
         // moviesubtitles.org (0 Fehler bei 33 Aufrufen) fielen nach je EINER Nicht-Antwort für den ganzen
         // Lauf aus — beide ohne Tageskontingent; danach endete der Lauf bei 679 von 1478 Titeln mit
         // „no download source is left".
         Check(pipeline835.Contains("private void MerkeQuelleTot(string key, bool sofort = false)", StringComparison.Ordinal)
-              && pipeline835.Contains("strike {Strike} of {Limit}, the source keeps its place (F-M927)", StringComparison.Ordinal),
-            "F-M927: die Nicht-Antwort kostet einen von drei Streichen, die Quelle behaelt ihren Platz");
+              && pipeline835.Contains("strike {Strike} of {Limit}, the source keeps its place (RS-06)", StringComparison.Ordinal),
+            "RS-06: die Nicht-Antwort kostet einen von drei Streichen, die Quelle behaelt ihren Platz");
         int ladder927 = pipeline835.IndexOf("if (striche < FehlschlaegeBisAusfall)", StringComparison.Ordinal);
         int tot927 = pipeline835.IndexOf("_quellenTot.Add(key)", StringComparison.Ordinal);
         Check(ladder927 > 0 && tot927 > ladder927,
-            "F-M927/F-M1197: erst die Leiter (Strich 1, 2), dann am dritten Strich das Aus fuer den Lauf — ohne Zwangspause");
+            "RS-06/: erst die Leiter (Strich 1, 2), dann am dritten Strich das Aus fuer den Lauf — ohne Zwangspause");
         Check(pipeline835.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal),
-            "F-M927: ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause bleiben beim sofortigen Aus (F-M829/F-M835)");
+            "RS-06: ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause bleiben beim sofortigen Aus (SR-28/SR-24)");
         Check(pipeline835.Contains("sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt", StringComparison.Ordinal),
-            "F-M927: in der Suche nimmt nur ein abgelehnter Schluessel oder ein BESTAETIGT aufgebrauchtes Kontingent die Quelle sofort heraus");
+            "RS-06: in der Suche nimmt nur ein abgelehnter Schluessel oder ein BESTAETIGT aufgebrauchtes Kontingent die Quelle sofort heraus");
         // Anchor on CODE: the guard that asks „confirmed spent?" and the `return false` behind it, both
         // INSIDE BewacheSuchKontingentAsync and both BEFORE the recovery vote.
         int wache927 = pipeline835.IndexOf("private async Task<bool> BewacheSuchKontingentAsync", StringComparison.Ordinal);
@@ -3376,57 +3376,57 @@ internal static class Program
         int feuer927 = pipeline835.IndexOf("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(", wache927, StringComparison.Ordinal);
         Check(wache927 > 0 && bestaetigt927 > wache927 && feuer927 > bestaetigt927
               && pipeline835[bestaetigt927..feuer927].Contains("return false;", StringComparison.Ordinal),
-            "F-M927: die Wache sagt jetzt, ob das Kontingent bestaetigt aufgebraucht ist — sonst faellt die Quelle nicht mehr aus");
+            "RS-06: die Wache sagt jetzt, ob das Kontingent bestaetigt aufgebraucht ist — sonst faellt die Quelle nicht mehr aus");
 
-        // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
+        // ---- SR-23 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.
         string backoff875 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs"));
 
         Check(backoff875.Contains("public static TimeSpan DayRecoveryOffsetOnce()", StringComparison.Ordinal)
               && backoff875.Contains("_dayOffsetOnce ??=", StringComparison.Ordinal),
-            "F-M875: die Zugabe des Tagesfeuers wird EINMAL je Installation gewürfelt, nicht je Auskunft");
+            "SR-23: die Zugabe des Tagesfeuers wird EINMAL je Installation gewürfelt, nicht je Auskunft");
 
-        // F-M879 (Betreiberkorrektur 02.12.2026: „Balkendiagramm netto jeweils was für das limit
+        // SR-42 (Betreiberkorrektur 02.12.2026: „Balkendiagramm netto jeweils was für das limit
         // gemeldet wurde"): die Tageszeile nimmt die Selbstauskunft der Quelle WOERTLICH. Die gewuerfelte
         // Zugabe steht nicht mehr am Balken — sie gehoert an die eine Zeile „Recovery fire", die der
-        // Zeitplan fuehrt (der spaeteste der anstehenden Tagesfeuer, F-M822/F-M874).
+        // Zeitplan fuehrt (der spaeteste der anstehenden Tagesfeuer, SR-24/SR-24).
         Check(subsourceStatus.Contains("ResetAtUtc: topf.ResetUtc is { } frist", StringComparison.Ordinal),
-            "F-M879: die Tageszeile traegt die Frist der Quelle woertlich — netto, was sie meldet");
+            "SR-42: die Tageszeile traegt die Frist der Quelle woertlich — netto, was sie meldet");
 
         Check(!subsourceStatus.Contains("DayRecoveryOffsetOnce()", StringComparison.Ordinal),
-            "F-M879: die Zugabe von 30..300 min steht nicht mehr am Balken — der Balken ist netto");
+            "SR-42: die Zugabe von 30..300 min steht nicht mehr am Balken — der Balken ist netto");
 
         string quota879 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         string status881 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
         string page = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
 
-        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
+        // SR-42 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
         // zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben"): der
         // Quota-Kasten traegt KEIN Feuer mehr — er beschreibt das Kontingent der Quelle, nicht unsere Wartezeit.
         Check(!quota879.Contains("recoveryFire", StringComparison.Ordinal)
               && !quota879.Contains("RecoveryFireUtc", StringComparison.Ordinal),
-            "F-M881: die Quota-Auskunft nennt kein Wiederanlauf-Feuer mehr");
+            "SR-42: die Quota-Auskunft nennt kein Wiederanlauf-Feuer mehr");
 
         Check(!page.Contains("<span>Recovery fire</span>", StringComparison.Ordinal)
               && !page.Contains("res.local.recoveryFire", StringComparison.Ordinal),
-            "F-M881: im Quota-Kasten steht keine Zeile Recovery fire mehr");
+            "SR-42: im Quota-Kasten steht keine Zeile Recovery fire mehr");
 
         Check(status881.Contains("RecoveryFire = recoveryFire?.ToString(", StringComparison.Ordinal)
               && status881.Contains("WorkerRunRegistry.DownloadWorkerKey", StringComparison.Ordinal),
-            "F-M881: die Workers-Auskunft traegt das anstehende Feuer des Abrufs");
+            "SR-42: die Workers-Auskunft traegt das anstehende Feuer des Abrufs");
 
         Check(!page.Contains("id=\"RecoveryFireLine\"", StringComparison.Ordinal)
               && !page.Contains("'Recovery fire ' + rfWhen", StringComparison.Ordinal),
-            "F-M891: die zweite Zeile Recovery fire ist weg — der Termin steht nur noch in der Worker-Zeile");
+            "SR-28: die zweite Zeile Recovery fire ist weg — der Termin steht nur noch in der Worker-Zeile");
 
-        Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
-            "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");
+        Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (SR-40)", StringComparison.Ordinal),
+            "SR-23: die falsche Annahme aus SR-40 (kein Tages-Termin) ist aus dem Code verschwunden");
 
         Check(subsourceStatus.Contains("if (!forDownload && topf.HourRemaining is not 0)", StringComparison.Ordinal),
-            "F-M875: ist nur der TAG leer, bleibt die Stundenzeile verfuegbar und traegt kein Feuer");
+            "SR-23: ist nur der TAG leer, bleibt die Stundenzeile verfuegbar und traegt kein Feuer");
 
-        // ---- F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim recovery
+        // ---- SR-24 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim recovery
         // fire plus 30... 300 minuten ansetzen. Alle 3 os, ss, subdl"): die gewürfelte Zugabe haengt an
         // jedem Tageslimit, nicht nur am Tagesbudget der fünften Quelle.
         string coordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
@@ -3435,26 +3435,26 @@ internal static class Program
 
         Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("abrufKontingent.Window,", StringComparison.Ordinal),
-            "F-M880/F-M902: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den gerouteten Weg — je Quelle und Fenster im eigenen Rahmen");
+            "SR-24/SR-24: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den gerouteten Weg — je Quelle und Fenster im eigenen Rahmen");
 
         Check(backoff880.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal)
               && backoff880.Contains("DayLow.TotalMinutes", StringComparison.Ordinal)
               && backoff880.Contains("HourLow.TotalMinutes", StringComparison.Ordinal),
-            "F-M880: die fuenfte Quelle bekommt ihr eigenes Fenster (Tag 15..45, Stunde 5..15), die anderen das weitere");
+            "SR-24: die fuenfte Quelle bekommt ihr eigenes Fenster (Tag 15..45, Stunde 5..15), die anderen das weitere");
 
-        // F-M902: der Wurf gehoert nicht mehr zum EREIGNIS, sondern zum GEWAEHLTEN Zeitpunkt — sonst wuerde
+        // SR-24: der Wurf gehoert nicht mehr zum EREIGNIS, sondern zum GEWAEHLTEN Zeitpunkt — sonst wuerde
         // dieselbe Frist bei jeder Anfrage neu wuerfeln und „erst max, dann Jitter" waere nicht einhaltbar.
         Check(coordinator.Contains("private static int StableOffset(bool upload, string slot, DateTime basisUtc, int low, int high)", StringComparison.Ordinal)
               && coordinator.Contains("StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes)", StringComparison.Ordinal)
               && coordinator.Contains("StableOffset(upload, \"hour\", basis, HourJitterLowMinutes, HourJitterHighMinutes)", StringComparison.Ordinal),
-            "F-M902: die Zugabe rechnet mit den uebergebenen Grenzen und haengt am gewaehlten Zeitpunkt, nicht am Ereignis");
+            "SR-24: die Zugabe rechnet mit den uebergebenen Grenzen und haengt am gewaehlten Zeitpunkt, nicht am Ereignis");
 
-        // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
+        // SR-24 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
         // Reihenfolge zaehlte eine UPLOAD-Richtung mit, die die fuenfte Quelle gar nicht hat — der
         // Rueckfall „Datei sagt nichts = an" machte aus dem fehlenden Feld ein Ja. Jetzt zaehlt eine
         // Richtung nur, wenn die Quelle sie fuehrt.
         string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
-        // F-M900 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind bitte
+        // SR-24 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind bitte
         // ein Recovery fire triggern. Mit dem Zeitpunkt den subdl meldet plus 30 min plus 300 min"): eine
         // 429 in der SUCHE fragt jetzt das SUCH-Kontingent und stellt daraus ein Feuer — vorher fiel die
         // Quelle still aus dem Lauf.
@@ -3463,10 +3463,10 @@ internal static class Program
               && pipeline835.Contains("kontingentBestaetigt = await BewacheSuchKontingentAsync(bremsName, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
-              && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),
-            "F-M900/F-M902: eine erschoepfte API-Request-Quelle stellt ein Recovery fire — Tag auf den gemeldeten Termin plus 30..240 min, Stunde ins eigene Feuer");
+              && pipeline835.Contains("one recovery fire stands, {Fire} local (SR-24)", StringComparison.Ordinal),
+            "SR-24/SR-24: eine erschoepfte API-Request-Quelle stellt ein Recovery fire — Tag auf den gemeldeten Termin plus 30..240 min, Stunde ins eigene Feuer");
 
-        // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
+        // SR-15 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
         // mit funktion text beschreibung wie subdl?"): eine SICHTBARKEITS-Bedingung spricht die Sprache
         // des FELDES, das sie steuert — ein Schalter antwortet "true"/"false", nur ein Geheimfeld antwortet
         // "set"/"not set". Die fuenfte Quelle hatte `VisibleWhen(packsEnabled, "set")`; die Bedingung war
@@ -3504,27 +3504,27 @@ internal static class Program
         }
 
         Check(sichtbarkeitsFehler.Count == 0,
-            "F-M901: jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)",
+            "SR-15: jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)",
             string.Join("; ", sichtbarkeitsFehler));
 
         Check(settingsView899.Contains("bool kannUpload = engine.Capabilities.CanUpload;", StringComparison.Ordinal)
               && settingsView899.Contains("bool uploadRichtung = kannUpload &&", StringComparison.Ordinal)
               && settingsView899.Contains("bool richtung = uploadRichtung || downloadRichtung;", StringComparison.Ordinal),
-            "F-M899: die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat — ohne Upload-Richtung bleibt sie bei Download off auf off");
+            "SR-24: die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat — ohne Upload-Richtung bleibt sie bei Download off auf off");
 
         Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
-            "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
+            "SR-23: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
 
         string quotaService = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(quotaService.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal),
-            "F-M872: der Balken folgt KeepsQuota — die unlesbare Zeile bleibt mit Begruendung stehen");
+            "SR-23: der Balken folgt KeepsQuota — die unlesbare Zeile bleibt mit Begruendung stehen");
 
         // -----------------------------------------------------------------------------------------
-        // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
+        // (al) SR-32: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
         // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der
         // aus dem echten Lauf vom 30.11.2026 (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb).
         // -----------------------------------------------------------------------------------------
-        Console.WriteLine("(am) Jede Quelle meldet ihren letzten Status — 0 Treffer sind keine Stoerung (F-M866)");
+        Console.WriteLine("(am) Jede Quelle meldet ihren letzten Status — 0 Treffer sind keine Stoerung (SR-41)");
 
         // Betreiberansage 01.12.2026: „Zero hits muss sauber erkannt werden und ist keine Systemstörung"
         // und „Für alle engines". Vorher meldeten nur tvst und msub ihren Status; fuer subsource, os und
@@ -3536,7 +3536,7 @@ internal static class Program
                 or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs" or "WyzieEngine.cs"
                 or "YtsEngine.cs" or "Addic7edEngine.cs")
             .ToList();
-        Check(engineMitSuche.Count == 9, "F-M866: alle neun Engines gefunden (" + engineMitSuche.Count + ")");
+        Check(engineMitSuche.Count == 9, "SR-41: alle neun Engines gefunden (" + engineMitSuche.Count + ")");
         var ohneAuskunft = new List<string>();
         foreach (var engineTyp in new[]
                  {
@@ -3561,48 +3561,48 @@ internal static class Program
             }
 
             Check(meldet && zugewiesen,
-                "F-M866: " + engineTyp.Name + " meldet den Status ihres eigenen Weges",
+                "SR-41: " + engineTyp.Name + " meldet den Status ihres eigenen Weges",
                 "Auskunft=" + meldet + " zugewiesen=" + zugewiesen);
         }
 
         Check(ohneAuskunft.Count == 0,
-            "F-M866: keine Engine ohne Selbstauskunft — " + string.Join(", ", ohneAuskunft));
+            "SR-41: keine Engine ohne Selbstauskunft — " + string.Join(", ", ohneAuskunft));
 
         // Gerendert, nicht gelesen: die Zeile selbst muss die beiden Faelle auseinanderhalten.
         Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0) == "HTTP 200, 0 hit(s)",
-            "F-M866: null Treffer lesen sich als Antwort — \"HTTP 200, 0 hit(s)\"",
+            "SR-41: null Treffer lesen sich als Antwort — \"HTTP 200, 0 hit(s)\"",
             Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0));
         Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0) == "no answer, 0 hit(s)",
-            "F-M866: \"no answer\" bleibt dem Status 0 vorbehalten (keine Antwort erhalten)",
+            "SR-41: \"no answer\" bleibt dem Status 0 vorbehalten (keine Antwort erhalten)",
             Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0));
 
         string ablauf866 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(ablauf866.Contains("antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);", StringComparison.Ordinal),
-            "F-M866: die Verdichtungszeile nennt auch fuer die Hauptsuche Status und Trefferzahl — kein nackter Name mehr");
+            "SR-41: die Verdichtungszeile nennt auch fuer die Hauptsuche Status und Trefferzahl — kein nackter Name mehr");
 
         string ssClient866 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
         Check(ssClient866.Split("LastStatus = 0;").Length - 1 >= 2,
-            "F-M866: beide Suchwege der fuenften Quelle beginnen ohne Status (sonst erbt eine Anfrage-freie Suche den alten)");
+            "SR-41: beide Suchwege der fuenften Quelle beginnen ohne Status (sonst erbt eine Anfrage-freie Suche den alten)");
         string osClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
         Check(osClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
-            "F-M866: die Suche bei opensubtitles.com beginnt ohne Status");
+            "SR-41: die Suche bei opensubtitles.com beginnt ohne Status");
         string subdlClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
         Check(subdlClient866.Contains("public int LastStatus", StringComparison.Ordinal)
               && subdlClient866.Contains("LastStatus = (int)resp.StatusCode;", StringComparison.Ordinal)
               && subdlClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
-            "F-M866: die Hauptsuche schreibt den Status ihrer Suchantwort auf und setzt ihn am Suchbeginn zurueck");
+            "SR-41: die Hauptsuche schreibt den Status ihrer Suchantwort auf und setzt ihn am Suchbeginn zurueck");
 
-        Console.WriteLine("(al) Die Packs-Schalter der fuenften Quelle (F-M831)");
+        Console.WriteLine("(al) Die Packs-Schalter der fuenften Quelle (SR-32)");
 
         var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);
         var preferFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPreferSeasonZip);
-        // F-M901: die frueher geforderte Bedingung `VisibleWhen(packsEnabled, "set")` war in der Sprache der
+        // SR-15: die frueher geforderte Bedingung `VisibleWhen(packsEnabled, "set")` war in der Sprache der
         // Geheimfelder geschrieben und darum NIE erfuellt — der Schalter war unsichtbar. Er steht jetzt ohne
         // Bedingung da, wie bei SubDL.com und tvsubtitles.net.
         Check(packsFeld.Kind == SourceFieldKind.Switch && packsFeld.Default == "true" && packsFeld.IsBadge
               && preferFeld.Kind == SourceFieldKind.Switch && preferFeld.Default == "true" && !preferFeld.IsBadge
               && preferFeld.Help is { Length: > 0 } && preferFeld.VisibleWhen is null,
-            "F-M831: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
+            "SR-32: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
             + "(Zeile, Vorgabe an, mit Hilfetext, ohne Sichtbarkeits-Bedingung) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
             "packs=" + packsFeld.Default + "/badge=" + packsFeld.IsBadge
             + " prefer=" + preferFeld.Default + "/badge=" + preferFeld.IsBadge);
@@ -3634,8 +3634,8 @@ internal static class Program
         });
 
         Check(ssAn.PreferSeasonZip && !ssPacksAus.PreferSeasonZip && !ssPreferAus.PreferSeasonZip,
-            "F-M831: die Vorliebe gilt nur, wenn BEIDE Schalter an sind — 'Packs' aus nimmt auch die "
-            + "Vorliebe zurueck (wie F-M719 bei SubDL), 'Prefer season pack' aus ebenso",
+            "SR-32: die Vorliebe gilt nur, wenn BEIDE Schalter an sind — 'Packs' aus nimmt auch die "
+            + "Vorliebe zurueck (wie ST-29 bei SubDL), 'Prefer season pack' aus ebenso",
             "an=" + ssAn.PreferSeasonZip + " packsAus=" + ssPacksAus.PreferSeasonZip
             + " preferAus=" + ssPreferAus.PreferSeasonZip);
 
@@ -3658,15 +3658,15 @@ internal static class Program
             && ssOhne.Candidates.Any(c => c.Handle.StartsWith("s:", StringComparison.Ordinal));
 
         Check(hatBehaelter && hatEinzel,
-            "F-M831: mit Vorliebe liefert die Suche BEIDE Formen — den Behälter (Griff 'p:…') und die "
+            "SR-32: mit Vorliebe liefert die Suche BEIDE Formen — den Behälter (Griff 'p:…') und die "
             + "Einzelfolge (Griff 's:…')",
             "Kandidaten=" + ssMit.Candidates.Count + " Behälter=" + hatBehaelter + " Einzel=" + hatEinzel);
         Check(ohneBehaelter,
-            "F-M831: ohne Vorliebe bleibt der Behälter draussen und nur die Einzelfolge kommt an — "
+            "SR-32: ohne Vorliebe bleibt der Behälter draussen und nur die Einzelfolge kommt an — "
             + "die Frage 'Behälter oder Folge' beantwortet die Quelle, nicht der Ablauf",
             "Kandidaten=" + ssOhne.Candidates.Count + " ohneBehälter=" + ohneBehaelter);
         Check(ssHuelle.Suchen == 2 && ssHuelle.Seiten == 2,
-            "F-M831: abgeschaltet wird am ANGEBOT, nicht am Netz — beide Suchen lesen dieselbe Seite "
+            "SR-32: abgeschaltet wird am ANGEBOT, nicht am Netz — beide Suchen lesen dieselbe Seite "
             + "(zwei Titelsuchen, zwei Seiten), nur der Behälter faellt aus der Antwort",
             "Suchen=" + ssHuelle.Suchen + " Seiten=" + ssHuelle.Seiten);
 
@@ -3674,7 +3674,7 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
-        // ── F-M902 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden
+        // ── SR-24 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden
         // tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max,
         // dann jitter 30 min bis 240 min." / „bitte mit den mettotageslimits ohne jitter. Den jitter
         // dann on top" / „Für stundenlimit subsource ein eigenes recovery fire einführen… 13:22 ->
@@ -3686,7 +3686,7 @@ internal static class Program
               && coordinator.Contains("tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc", StringComparison.Ordinal)
               && coordinator.Contains("fireAt = tagesBasis.AddMinutes(StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes));", StringComparison.Ordinal)
               && !coordinator.Contains("GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)", StringComparison.Ordinal),
-            "F-M902 (1): die Tageslimits stimmen mit ihren NACKTEN Fristen ab (Maximum), erst der Gewinner bekommt den Wurf");
+            "SR-24 (1): die Tageslimits stimmen mit ihren NACKTEN Fristen ab (Maximum), erst der Gewinner bekommt den Wurf");
 
         // (2) Der Wurf haengt am gewaehlten Zeitpunkt: dieselbe Frist ergibt denselben Termin, und er
         // liegt in den uebergebenen Grenzen. Gewuerfelt wird nicht mehr je Ereignis.
@@ -3705,7 +3705,7 @@ internal static class Program
         }
 
         Check(wurfPasst,
-            "F-M902 (2): der Wurf haengt am gewaehlten Zeitpunkt — dieselbe Frist ergibt denselben Termin, Tag 30..240, Stunde 5..35",
+            "SR-24 (2): der Wurf haengt am gewaehlten Zeitpunkt — dieselbe Frist ergibt denselben Termin, Tag 30..240, Stunde 5..35",
             wurfDetail);
 
         // (3) Das Beispiel des Betreibers: erschoepft um 13:22 -> Anker 15:00 -> Feuer 15:05..15:35.
@@ -3726,7 +3726,7 @@ internal static class Program
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourJitterLowMinutes == 5
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourJitterHighMinutes == 35
               && coordinator.Contains("StableOffset(upload, \"hour\", basis, HourJitterLowMinutes, HourJitterHighMinutes)", StringComparison.Ordinal),
-            "F-M902 (3): erschoepft um 13:22 -> Anker 15:00 -> Feuer zwischen 15:05 und 15:35",
+            "SR-24 (3): erschoepft um 13:22 -> Anker 15:00 -> Feuer zwischen 15:05 und 15:35",
             ankerDetail902);
 
         // (4) Getrennte Töpfe: das Stundenfeuer schreibt NUR die Stundenfelder, und der Tick liest beide.
@@ -3745,7 +3745,7 @@ internal static class Program
               && !stundenRumpf.Contains("_recoveryFireUploadUtc", StringComparison.Ordinal)
               && coordinator.Contains("private bool TryFireDueDirection(bool upload, DateTime nowUtc)", StringComparison.Ordinal)
               && coordinator.Contains("if (TryFireDueDirection(upload: false, nowUtc))", StringComparison.Ordinal),
-            "F-M902 (4): das Stundenfeuer ist ein EIGENER Topf — ein spaetes Tagesfeuer verschluckt die Stunde nicht mehr");
+            "SR-24 (4): das Stundenfeuer ist ein EIGENER Topf — ein spaetes Tagesfeuer verschluckt die Stunde nicht mehr");
 
         // (5) Neustart: beide Töpfe getrennt gespeichert und geladen — Moment, Grund, Umfang und die
         // Abstimmungsgrundlage. Der Parser vergleicht die Schluessel exakt, sonst faellt „downloadHour"
@@ -3754,13 +3754,13 @@ internal static class Program
               && coordinator.Contains("uploadHourSources", StringComparison.Ordinal)
               && coordinator.Contains("var schluessel = kv[0].Trim().Trim('\"');", StringComparison.Ordinal)
               && coordinator.Contains("bool stunde = schluessel.Contains(\"Hour\", StringComparison.OrdinalIgnoreCase);", StringComparison.Ordinal),
-            "F-M902 (5): beide Töpfe ueberleben einen Neustart getrennt — Moment, Grund, Umfang und Abstimmungsgrundlage");
+            "SR-24 (5): beide Töpfe ueberleben einen Neustart getrennt — Moment, Grund, Umfang und Abstimmungsgrundlage");
 
         // (6) „Ja loggen": jede Lesung der fünf Töpfe steht im Log, mit Fenster, Urteil, Zahlen und Termin.
         string status902 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
         Check(status902.Contains("private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)", StringComparison.Ordinal)
               && status902.Contains("\"[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}\"", StringComparison.Ordinal),
-            "F-M902 (6): bei jeder Kontingent-Lesung steht eine Zeile mit Fenster, Urteil, Zahlen, Termin und Grund im Log");
+            "SR-24 (6): bei jeder Kontingent-Lesung steht eine Zeile mit Fenster, Urteil, Zahlen, Termin und Grund im Log");
 
         // (7) Die Workers-Zeile (Betreiberfrage 04.12.2026: „Und gibt es eine statuszeile unter workers
         // dafür und geht die ampel auf defer?"): ja — GetPendingFires nimmt je Richtung den FRÜHEREN der
@@ -3770,33 +3770,33 @@ internal static class Program
         Check(coordinator.Contains("var downStunde = _hourFireDownloadUtc;", StringComparison.Ordinal)
               && coordinator.Contains("if (stunde.HasValue && DateTime.UtcNow < stunde.Value)", StringComparison.Ordinal)
               && coordinator.Contains("\"hourquota\" => \"subsource hourly window spent", StringComparison.Ordinal),
-            "F-M902 (7): die Workers-Zeile traegt das Stundenfeuer mit — Ampel auf defer, Termin und eigener Grund");
+            "SR-24 (7): die Workers-Zeile traegt das Stundenfeuer mit — Ampel auf defer, Termin und eigener Grund");
 
-        // ── F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
+        // ── SR-24 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
         // Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): zwei Fenster, nicht eins.
         Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow == TimeSpan.FromMinutes(15)
               && Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayHigh == TimeSpan.FromMinutes(45),
-            "F-M880: die fuenfte Quelle wuerfelt 15 bis 45 Minuten",
+            "SR-24: die fuenfte Quelle wuerfelt 15 bis 45 Minuten",
             "DayLow " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow.TotalMinutes
             + " / DayHigh " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayHigh.TotalMinutes);
 
-        // F-M902 (Betreiberanweisung 04.12.2026: „Erst max, dann jitter 30 min bis 240 min"): das obere Ende
+        // SR-24 (Betreiberanweisung 04.12.2026: „Erst max, dann jitter 30 min bis 240 min"): das obere Ende
         // der TAGES-Feuer sinkt von 300 auf 240 Minuten; gewuerfelt wird nach der Abstimmung, einmal.
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes == 30
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes == 240,
-            "F-M902: die Tages-Feuer tragen 30 bis 240 Minuten Zugabe, nach der Abstimmung");
+            "SR-24: die Tages-Feuer tragen 30 bis 240 Minuten Zugabe, nach der Abstimmung");
 
         string coordinator880 = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
         Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal),
-            "F-M880: das Feuer nimmt seine Grenzen als Parameter, statt sie zu kennen");
+            "SR-24: das Feuer nimmt seine Grenzen als Parameter, statt sie zu kennen");
 
         string pipeline881 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(pipeline881.Contains("QuotaJitterHighMinutes", StringComparison.Ordinal)
               && pipeline881.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal),
-            "F-M880: beide Fenster sind im Abruf verdrahtet — das Fenster der Auskunft zuerst, sonst 30..300");
+            "SR-24: beide Fenster sind im Abruf verdrahtet — das Fenster der Auskunft zuerst, sonst 30..300");
 
         // -----------------------------------------------------------------------------------------
-        // ── F-M892 (Operatoranweisung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das
+        // ── SR-27 (Operatoranweisung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das
         // Jahr ueberhaupt fuehrt“): die Serienliste der Seite fuehrt KEIN Jahr, die Seitensuche schon.
         // Gemessen 03.12.2026: „Trinity“ (Nr. 531, 2009-2009) und „Trinity Blood“ (Nr. 4272,
         // 2005-2026) — unser Medium ist „Trinity“ von 2026.
@@ -3805,103 +3805,103 @@ internal static class Program
         var treffer892 = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ParseShowSearchDetailed(suchSeite892);
 
         Check(treffer892.Count == 2 && treffer892[0].FromYear == 2009 && treffer892[0].ToYear == 2009,
-            "F-M892: der Zeitraum der Seitensuche wird gelesen — 531 fuehrt 2009-2009",
+            "SR-27: der Zeitraum der Seitensuche wird gelesen — 531 fuehrt 2009-2009",
             treffer892.Count > 0 ? treffer892[0].FromYear + "-" + treffer892[0].ToYear : "kein Treffer");
 
         Check(treffer892.Count == 2 && treffer892[0].Name == "Trinity" && treffer892[1].Name == "Trinity Blood",
-            "F-M892: der Zeitraum steht NICHT mehr im Namen — sonst faende der enge Vergleich nichts",
+            "SR-27: der Zeitraum steht NICHT mehr im Namen — sonst faende der enge Vergleich nichts",
             treffer892.Count > 1 ? treffer892[0].Name + " / " + treffer892[1].Name : "?");
 
         var namensvetter = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity", 2026);
         Check(namensvetter.Id is null && namensvetter.Reason is null,
-            "F-M892/F-M1214: ein Namensvetter, der nicht in unserem Anfangsjahr startet, fuehrt zur Neuanlage",
+            "SR-27/SR-46: ein Namensvetter, der nicht in unserem Anfangsjahr startet, fuehrt zur Neuanlage",
             "id=" + (namensvetter.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " reason=" + (namensvetter.Reason ?? "kein Grund"));
 
         var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2005);
         Check(eigenesJahr.Id == 4272 && eigenesJahr.Reason is null,
-            "F-M892/F-M1214: startet der Treffer in unserem Jahr (2005), bleibt er die Antwort",
+            "SR-27/SR-46: startet der Treffer in unserem Jahr (2005), bleibt er die Antwort",
             (eigenesJahr.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " / " + (eigenesJahr.Reason ?? "kein Grund"));
 
         var spanneOhneTreffer = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
         Check(spanneOhneTreffer.Id is null && spanneOhneTreffer.Reason is null,
-            "F-M892/F-M1214: eine Spanne, die unser Jahr enthaelt, aber nicht damit startet, ist kein Treffer");
+            "SR-27/SR-46: eine Spanne, die unser Jahr enthaelt, aber nicht damit startet, ist kein Treffer");
 
         var schweigen = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Etwas anderes", 2026);
         Check(schweigen.Id is null && schweigen.Reason is null,
-            "F-M892/F-M1214: nennt die Suche den Namen gar nicht, wird nichts behauptet");
+            "SR-27/SR-46: nennt die Suche den Namen gar nicht, wird nichts behauptet");
 
         string engine892 = File.ReadAllText(Path.Combine(plugin, "Sources", "Tvst", "TvstEngine.cs"));
         string lookup892 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "TvstShowLookup.cs"));
         Check(engine892.Contains("ResolveShowForYear", StringComparison.Ordinal)
               && engine892.Contains("no hit starts in our year", StringComparison.Ordinal)
               && engine892.Contains("ResolveShowAsync(request.Target.Title, request.Target.Year, ct)", StringComparison.Ordinal),
-            "F-M892/F-M1214: der Versand fragt das Jahr mit und laesst einen fremden Namensvetter zur Anlage laufen");
+            "SR-27/SR-46: der Versand fragt das Jahr mit und laesst einen fremden Namensvetter zur Anlage laufen");
 
         Check(lookup892.Contains("ResolveShowForYear", StringComparison.Ordinal)
               && lookup892.Contains("starts in", StringComparison.Ordinal),
-            "F-M892/F-M1214: auch ein angelegter Titel wird nachgesehen — startet er nicht in unserem Jahr, kein Versand");
+            "SR-27/SR-46: auch ein angelegter Titel wird nachgesehen — startet er nicht in unserem Jahr, kein Versand");
 
         Check(lookup892.Contains("no first-air year to prove the page entry", StringComparison.Ordinal)
-              && lookup892.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
-            "F-M1214-Nachtrag 2: TvstShowLookup refuses creation when the first-air year is unknown");
+              && lookup892.Contains("SR-46-Nachtrag 2", StringComparison.Ordinal),
+            "SR-46-Nachtrag 2: TvstShowLookup refuses creation when the first-air year is unknown");
 
         string msubLookup1214 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "MsubMovieLookup.cs"));
         Check(msubLookup1214.Contains("year is not > 0", StringComparison.Ordinal)
               && msubLookup1214.Contains("the record names no year", StringComparison.Ordinal)
-              && msubLookup1214.Contains("F-M1214-Nachtrag 2", StringComparison.Ordinal),
-            "F-M1214-Nachtrag 2: MsubMovieLookup refuses creation when the year is unknown");
+              && msubLookup1214.Contains("SR-46-Nachtrag 2", StringComparison.Ordinal),
+            "SR-46-Nachtrag 2: MsubMovieLookup refuses creation when the year is unknown");
 
         // -----------------------------------------------------------------------------------------
-        // ── F-M894 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag
+        // ── SR-28 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag
         // lesbar — „could not read myPublishedSubtitles: The UTC time represented when the offset is
         // applied must be between year 0 and 10,000. (Parameter 'offset')" am 01., 02. und 03.12.
         // Eine Umrechnung ist Datenlesen, kein Rechnen: sie darf den Lauf nicht toeten.
         var naheAnfang = UtcGuard.ToUtc(DateTime.SpecifyKind(DateTime.MinValue.AddMinutes(30), DateTimeKind.Local));
         Check(naheAnfang.Kind == DateTimeKind.Utc && naheAnfang.Year == 1,
-            "F-M894: eine Zeit nahe dem Anfang des Bereichs wird gelesen statt geworfen",
+            "SR-28: eine Zeit nahe dem Anfang des Bereichs wird gelesen statt geworfen",
             naheAnfang.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 
         var naheEnde = UtcGuard.ToUtc(DateTime.SpecifyKind(DateTime.MaxValue.AddMinutes(-30), DateTimeKind.Local));
         Check(naheEnde.Kind == DateTimeKind.Utc && naheEnde.Year == 9999,
-            "F-M894: eine Zeit nahe dem Ende des Bereichs wird gelesen statt geworfen",
+            "SR-28: eine Zeit nahe dem Ende des Bereichs wird gelesen statt geworfen",
             naheEnde.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 
         var gewoehnlich = UtcGuard.ToUtc(new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc));
         Check(gewoehnlich == new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc) && gewoehnlich.Kind == DateTimeKind.Utc,
-            "F-M894: ein gewoehnlicher Wert bleibt unveraendert — der Waechter verschiebt nichts",
+            "SR-28: ein gewoehnlicher Wert bleibt unveraendert — der Waechter verschiebt nichts",
             gewoehnlich.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 
         var alsVersatz = UtcGuard.ToOffset(new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc));
         Check(alsVersatz.Offset == TimeSpan.Zero && alsVersatz.UtcDateTime == new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc),
-            "F-M894: der Versatz ist null — die Quelle liest eine Zeit als Zeitpunkt, nicht als Ortszeit",
+            "SR-28: der Versatz ist null — die Quelle liest eine Zeit als Zeitpunkt, nicht als Ortszeit",
             alsVersatz.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 
         string wartung894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlMaintenance.cs"));
         Check(!wartung894.Contains("CreatedAt.ToUniversalTime()", StringComparison.Ordinal)
               && wartung894.Contains("UtcGuard.ToUtc(e.CreatedAt)", StringComparison.Ordinal),
-            "F-M894: die Wartung liest die Zeit der Quelle ueber den Waechter — kein nacktes ToUniversalTime mehr");
+            "SR-28: die Wartung liest die Zeit der Quelle ueber den Waechter — kein nacktes ToUniversalTime mehr");
 
         string ablauf894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(ablauf894.Contains("Sources.UtcGuard.ToUtc(wasserstandWert)", StringComparison.Ordinal)
               && ablauf894.Contains("logger.LogWarning(ex, \"[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art})", StringComparison.Ordinal),
-            "F-M894: Wasserstand und Warnzeile tragen Waechter, Ausnahmeart und Stapel — die naechste Stoerung nennt sich selbst");
+            "SR-28: Wasserstand und Warnzeile tragen Waechter, Ausnahmeart und Stapel — die naechste Stoerung nennt sich selbst");
 
         // Der Vergleich selbst war die Wurfstelle: DateTimeOffset > DateTime rechnet die Ortszeit
         // still dazu und laeuft bei DateTime.MinValue aus dem Bereich.
         string vergleich894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(vergleich894.Contains("publishedEntry.CreatedAtUtc.UtcDateTime > newestSeen", StringComparison.Ordinal)
               && !vergleich894.Contains("publishedEntry.CreatedAtUtc > newestSeen", StringComparison.Ordinal),
-            "F-M894: der Wasserstand wird als Zeitpunkt verglichen, nicht als Ortszeit umgerechnet");
+            "SR-28: der Wasserstand wird als Zeitpunkt verglichen, nicht als Ortszeit umgerechnet");
 
         string status894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
         Check(!status894.Contains("SpecifyKind(r.ToUniversalTime()", StringComparison.Ordinal)
               && status894.Contains("UtcGuard.ToOffset(r)", StringComparison.Ordinal),
-            "F-M894: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
+            "SR-28: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
 
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M895)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (ST-26_T-ST-28_T, SR-12_T-SR-15_T4, SR-18_T-SR-32_T, ST-26-SR-28)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
@@ -3918,7 +3918,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M684: ein sammelnder Logger für die Prüfung — jede Zeile mit ihrem PEGEL, damit „echte
+    /// ST-34: ein sammelnder Logger für die Prüfung — jede Zeile mit ihrem PEGEL, damit „echte
     /// Debug-Stufe" gemessen und nicht behauptet wird.
     /// </summary>
     internal sealed class Rec : Microsoft.Extensions.Logging.ILogger
@@ -3940,10 +3940,10 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M685: eine Quelle, die NUR antwortet — für die Hülle und die Zähler. Sie tut nichts, sie sagt
+    /// ST-35: eine Quelle, die NUR antwortet — für die Hülle und die Zähler. Sie tut nichts, sie sagt
     /// nur den Ausgang, den der Prüffall verlangt; kein Netz, keine Adresse, kein Zugang.
     /// </summary>
-    /// <summary>F-M997 trocken: eine Quelle, die Staffeln allein nimmt und mitschreibt, was gefragt wurde.</summary>
+    /// <summary> trocken: eine Quelle, die Staffeln allein nimmt und mitschreibt, was gefragt wurde.</summary>
     private sealed class AufzeichnerQuelle : ISourceEngine
     {
         /// <summary>Gets die Anfragen, die die Hülle durchgelassen hat.</summary>
@@ -4055,7 +4055,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M682 (c): die Gestalt unserer Marken in einer Datei — <c>[xxxx]</c> (vier Zeichen in eckigen
+    /// ST-26 (c): die Gestalt unserer Marken in einer Datei — <c>[xxxx]</c> (vier Zeichen in eckigen
     /// Klammern) und <c>#yyyyy</c> (Raute mit Ziffern).
     /// </summary>
     /// <param name="datei">Die Datei.</param>
@@ -4080,7 +4080,7 @@ internal static class Program
 
 
     /// <summary>
-    /// F-M686: derselbe Sachverhalt auf zwei Wegen. Der alte Weg ist der, den der Ablauf bis zu diesem
+    /// ST-26: derselbe Sachverhalt auf zwei Wegen. Der alte Weg ist der, den der Ablauf bis zu diesem
     /// Schritt selbst gegangen ist (Client bzw. Endpunkt direkt); der neue ist der Auftrag an die
     /// Engine. Verglichen werden die Ergebnismengen, die Bytes und die fremde Kennung.
     /// </summary>
@@ -4089,7 +4089,7 @@ internal static class Program
     private static async Task VergleichAsync(string root)
     {
         // -----------------------------------------------------------------------------------------
-        // (f) F-M686: SUCHE UND HOLEN — ALTER WEG GEGEN NEUEN WEG, DIESELBE FIXTURE
+        // (f) ST-26: SUCHE UND HOLEN — ALTER WEG GEGEN NEUEN WEG, DIESELBE FIXTURE
         //
         // Die Umstellung ist nur dann keine stille Verhaltensänderung, wenn beide Wege dieselbe Antwort
         // geben: dieselben Kandidaten (Griff, Sprache, HI, Releasename und die Angaben, an denen der
@@ -4133,7 +4133,7 @@ internal static class Program
         var altSubdlZeilen = (altSubdl ?? new List<SubtitleCandidate>())
             .Select(c => KandidatText(
                 string.IsNullOrEmpty(c.NId) ? "u:" + c.Url : "n:" + c.NId,
-                // F-M907: die Engine gibt die Sprache in ISO heraus (F-M686 galt fuer Griff und Felder,
+                // SR-15: die Engine gibt die Sprache in ISO heraus (ST-26 galt fuer Griff und Felder,
                 // nicht fuer die Schreibweise der Sprache) — der rohe API-Kandidat wird hier gleich behandelt.
                 Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.CandidateLanguage(c.Language),
                 c.HearingImpaired, c.ReleaseName, c.FullSeason || c.UnpackFiles.Count > 0,
@@ -4146,10 +4146,10 @@ internal static class Program
             .ToList();
 
         Check(altSubdl is not null && neuSubdl.Fault is null,
-            "F-M686 (a): beide Wege kommen durch — kein Fehler auf einer Seite",
+            "ST-26 (a): beide Wege kommen durch — kein Fehler auf einer Seite",
             altSubdl is null ? "alter Weg: keine Antwort" : "alter Weg ok, neuer Weg ok");
         Check(altSubdlZeilen.SequenceEqual(neuSubdlZeilen),
-            "F-M686 (a): die Suche liefert über die Engine DIESELBEN Kandidaten — Griff, Sprache, HI, Release, Pack, Staffel/Folge, Kennungen, Bildrate, Abrufe",
+            "ST-26 (a): die Suche liefert über die Engine DIESELBEN Kandidaten — Griff, Sprache, HI, Release, Pack, Staffel/Folge, Kennungen, Bildrate, Abrufe",
             "alt " + altSubdlZeilen.Count + " / neu " + neuSubdlZeilen.Count
             + (altSubdlZeilen.SequenceEqual(neuSubdlZeilen) ? string.Empty : " | " + string.Join(" || ", altSubdlZeilen.Zip(neuSubdlZeilen).Where(p => p.First != p.Second).Select(p => p.First + " ≠ " + p.Second))));
 
@@ -4160,12 +4160,12 @@ internal static class Program
             .SelectMany(c => c.Members.Select(f => f.FileName + "/" + f.Season + "/" + f.Episode + "/" + f.HearingImpaired))
             .ToList();
         Check(altPack.SequenceEqual(neuPack) && neuPack.Count == 2,
-            "F-M686 (a): die Mitglieder eines Behälters reisen vollständig mit — Name, Staffel, Folge und die HI-Marke der EINZELNEN Datei",
+            "ST-26 (a): die Mitglieder eines Behälters reisen vollständig mit — Name, Staffel, Folge und die HI-Marke der EINZELNEN Datei",
             string.Join(", ", neuPack));
 
         Check(neuSubdl.Candidates.Any(c => c.Handle.StartsWith("u:", StringComparison.Ordinal))
               && neuSubdl.Candidates.Count == (altSubdl?.Count ?? 0),
-            "F-M686 (a): ein Eintrag ohne Kennung fällt NICHT weg — er bekommt den Adress-Griff",
+            "ST-26 (a): ein Eintrag ohne Kennung fällt NICHT weg — er bekommt den Adress-Griff",
             string.Join(", ", neuSubdl.Candidates.Select(c => c.Handle)));
 
         // ---- SubDL: Holen (ZIP-Fixture) ----------------------------------------------------------
@@ -4179,15 +4179,15 @@ internal static class Program
         Check(altHolen.Content is { Length: > 0 } altBytes
               && neuHolen.HasBytes
               && altBytes.AsSpan().SequenceEqual(neuHolen.Bytes),
-            "F-M686 (b): das Holen liefert über die Engine DIESELBEN Bytes",
+            "ST-26 (b): das Holen liefert über die Engine DIESELBEN Bytes",
             altHolen.Content is null ? "alter Weg: nichts" : altHolen.Content.Length + " B / " + neuHolen.Bytes.Length + " B");
         Check(string.Equals(altHolen.Member, neuHolen.FileName, StringComparison.Ordinal)
               && string.Equals(neuHolen.RemoteId, "Nj3hP7BQDw", StringComparison.Ordinal),
-            "F-M686 (b): derselbe Name im Behälter und dieselbe fremde Kennung (für `reference`)",
+            "ST-26 (b): derselbe Name im Behälter und dieselbe fremde Kennung (für `reference`)",
             (altHolen.Member ?? "—") + " / " + neuHolen.FileName + " / " + neuHolen.RemoteId);
         Check(neuHolen.ContentHash == SourceNeutral.ContentHash(neuHolen.Bytes)
               && neuHolen.Status == 200,
-            "F-M686 (b): der Inhalts-Hash beschreibt genau diese Bytes, der Status ist der der Quelle",
+            "ST-26 (b): der Inhalts-Hash beschreibt genau diese Bytes, der Status ist der der Quelle",
             neuHolen.Status + "/" + neuHolen.ContentHash[..12] + "…");
 
         // ---- tvsubtitles.net: Suche und Holen über die aufgenommenen Seiten ----------------------
@@ -4218,7 +4218,7 @@ internal static class Program
               && tvAlt.Select(h => h.Id).SequenceEqual(tvNeu.Candidates.Select(c => c.Handle))
               && tvAlt.Select(h => h.HearingImpaired).SequenceEqual(tvNeu.Candidates.Select(c => c.HearingImpaired))
               && tvAlt.Select(h => h.Release).SequenceEqual(tvNeu.Candidates.Select(c => c.ReleaseName)),
-            "F-M686 (a): tvsubtitles.net liefert über die Engine dieselben Einträge — Kennung, HI-Marke und Releasename, in derselben Reihenfolge",
+            "ST-26 (a): tvsubtitles.net liefert über die Engine dieselben Einträge — Kennung, HI-Marke und Releasename, in derselben Reihenfolge",
             tvAlt.Count + " / " + tvNeu.Candidates.Count + ": "
             + string.Join(", ", tvNeu.Candidates.Select(c => c.Handle + "/" + c.ReleaseName)));
 
@@ -4232,7 +4232,7 @@ internal static class Program
               && tvAltBytes.Data.AsSpan().SequenceEqual(tvNeuBytes.Bytes)
               && string.Equals(tvAltBytes.FileName, tvNeuBytes.FileName, StringComparison.Ordinal)
               && string.Equals(tvNeuBytes.RemoteId, tvNeu.Candidates[0].Handle, StringComparison.Ordinal),
-            "F-M686 (b): tvsubtitles.net liefert über die Engine dieselben Bytes, denselben Dateinamen und dieselbe Kennung",
+            "ST-26 (b): tvsubtitles.net liefert über die Engine dieselben Bytes, denselben Dateinamen und dieselbe Kennung",
             (tvAltBytesGelesen?.FileName ?? "—") + " / " + tvNeuBytes.FileName + " / " + tvNeuBytes.Bytes.Length + " B");
 
         // ---- moviesubtitles.org: die Suche des Films ---------------------------------------------
@@ -4261,17 +4261,17 @@ internal static class Program
         Check(msubAlt.Count > 0 && msubAlt.Count == msubNeu.Candidates.Count
               && msubAlt.Select(h => h.Id).SequenceEqual(msubNeu.Candidates.Select(c => c.Handle))
               && msubAlt.Select(h => h.Release).SequenceEqual(msubNeu.Candidates.Select(c => c.ReleaseName)),
-            "F-M686 (a): moviesubtitles.org liefert über die Engine dieselben Einträge — Kennung und Releasename, in derselben Reihenfolge",
+            "ST-26 (a): moviesubtitles.org liefert über die Engine dieselben Einträge — Kennung und Releasename, in derselben Reihenfolge",
             msubAlt.Count + " / " + msubNeu.Candidates.Count + ": "
             + string.Join(", ", msubNeu.Candidates.Select(c => c.Handle + "/" + c.ReleaseName)));
 
         Check(msubNeu.Candidates.All(c => !c.IsPack) && msubNeu.Candidates.All(c => c.EntryId == c.Handle),
-            "F-M686 (a): ein Film hat keine Behälter, und die Kennung, die der Bestand führt, ist die des Eintrags",
+            "ST-26 (a): ein Film hat keine Behälter, und die Kennung, die der Bestand führt, ist die des Eintrags",
             string.Join(", ", msubNeu.Candidates.Select(c => c.Handle)));
 
 
         // -----------------------------------------------------------------------------------------
-        // (g) F-M687: SENDEN und MELDEN — alter Weg (Client direkt) gegen neuen Weg (Auftrag).
+        // (g) ST-26: SENDEN und MELDEN — alter Weg (Client direkt) gegen neuen Weg (Auftrag).
         //
         // Die Frage ist nicht „läuft es?", sondern „geht DERSELBE Rumpf hinaus, und wird DIESELBE
         // Antwort gleich gedeutet?". Deshalb wird je Fall zweimal gesendet: einmal über den Client, wie
@@ -4286,7 +4286,7 @@ internal static class Program
         // zählt jede Anfrage, deren Host die Suite NICHT als Fixture kennt — er muss 0 bleiben.
         // -----------------------------------------------------------------------------------------
         int t344Start = _checks;
-        Console.WriteLine("(g) F-M687: Senden und Melden — alter Weg gegen neuen Weg");
+        Console.WriteLine("(g) ST-26: Senden und Melden — alter Weg gegen neuen Weg");
 
         // --- (g1) SubDL: der Einzelupload, vier Ausgänge -----------------------------------------
         foreach (string fall in new[] { "accepted", "refused", "busy", "failed" })
@@ -4319,12 +4319,12 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.RumpfGleich(neuHuelle),
-                "F-M687 (g1) SubDL " + fall + ": derselbe Rumpf geht hinaus — Methode, Pfad und jedes Feld, über den Auftrag wie über den Client",
+                "ST-26 (g1) SubDL " + fall + ": derselbe Rumpf geht hinaus — Methode, Pfad und jedes Feld, über den Auftrag wie über den Client",
                 RumpfBericht(altHuelle, neuHuelle));
 
             UploadResult neu = UploadResult.FromAnswer(neuerAusgang);
             Check(Urteilsklasse(neu) == Urteilsklasse(alt),
-                "F-M687 (g1) SubDL " + fall + ": dieselbe Antwort wird gleich gedeutet und schreibt dieselbe Store-Zeile",
+                "ST-26 (g1) SubDL " + fall + ": dieselbe Antwort wird gleich gedeutet und schreibt dieselbe Store-Zeile",
                 fall + ": alt " + Urteilsklasse(alt) + " / neu " + Urteilsklasse(neu));
         }
 
@@ -4364,12 +4364,12 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.RumpfGleich(neuHuelle),
-                "F-M687 (g2) SubDL-Behälter " + fall + ": derselbe Rumpf — Mitgliedsdateien, Release-Liste, Bereich und is_full_season",
+                "ST-26 (g2) SubDL-Behälter " + fall + ": derselbe Rumpf — Mitgliedsdateien, Release-Liste, Bereich und is_full_season",
                 RumpfBericht(altHuelle, neuHuelle));
 
             UploadResult neu = UploadResult.FromAnswer(neuerAusgang);
             Check(Urteilsklasse(neu) == Urteilsklasse(alt),
-                "F-M687 (g2) SubDL-Behälter " + fall + ": dieselbe Deutung der Antwort",
+                "ST-26 (g2) SubDL-Behälter " + fall + ": dieselbe Deutung der Antwort",
                 fall + ": alt " + Urteilsklasse(alt) + " / neu " + Urteilsklasse(neu));
         }
 
@@ -4415,25 +4415,25 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.RumpfGleich(neuHuelle),
-                "F-M687 (g3) tvsubtitles " + fall + ": derselbe Rumpf — Seriennummer, Staffel/Folge, Sprache, Rip, Gruppe, Kommentar",
+                "ST-26 (g3) tvsubtitles " + fall + ": derselbe Rumpf — Seriennummer, Staffel/Folge, Sprache, Rip, Gruppe, Kommentar",
                 RumpfBericht(altHuelle, neuHuelle));
 
             UploadResult altUrteil = AltesUrteil(altAntwort.Sent, altAntwort.Status, altAntwort.Response);
             UploadResult neuUrteil = UploadResult.FromAnswer(neuerAusgang);
             string erwartet = ErwarteteKlasse(fall);
             Check(Urteilsklasse(neuUrteil) == erwartet,
-                "F-M687 (g3) tvsubtitles " + fall + ": der Ausgang der Grenze wird als " + erwartet + " gebucht",
+                "ST-26 (g3) tvsubtitles " + fall + ": der Ausgang der Grenze wird als " + erwartet + " gebucht",
                 "neu " + Urteilsklasse(neuUrteil) + " (" + neuerAusgang.Outcome + ")");
 
             // DER EINE BEFUND des Vergleichs, ausdrücklich festgehalten statt stillschweigend übernommen:
             // die Seite antwortet auf eine Ablehnung mit HTTP 200 und dem Satz im Text. Der alte Weg las
-            // nur den STATUS und buchte „hochgeladen"; der neue liest den Text der Quelle (F-M685) und
+            // nur den STATUS und buchte „hochgeladen"; der neue liest den Text der Quelle (ST-35) und
             // bucht „abgelehnt". Beides ist unten gemessen — der Unterschied ist die Verbesserung, die
             // dieser Schritt verlangt (Rejected = Urteil abgelehnt mit Quelltext).
             if (fall == "refused")
             {
                 Check(Urteilsklasse(altUrteil) == "geschlossen" && Urteilsklasse(neuUrteil) == "abgelehnt",
-                    "F-M687 (g3) tvsubtitles: der gefundene Unterschied — dieselbe 200-Antwort hieß vorher „hochgeladen\" und heißt jetzt „abgelehnt\", weil der Satz der Seite entscheidet",
+                    "ST-26 (g3) tvsubtitles: der gefundene Unterschied — dieselbe 200-Antwort hieß vorher „hochgeladen\" und heißt jetzt „abgelehnt\", weil der Satz der Seite entscheidet",
                     "alt " + Urteilsklasse(altUrteil) + " / neu " + Urteilsklasse(neuUrteil));
             }
         }
@@ -4478,22 +4478,22 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.PostGleich(neuHuelle),
-                "F-M687 (g4) moviesubtitles " + fall + ": derselbe Rumpf — Filmnummer, Sprache, Rip, Release, Kommentar",
+                "ST-26 (g4) moviesubtitles " + fall + ": derselbe Rumpf — Filmnummer, Sprache, Rip, Release, Kommentar",
                 RumpfBericht(altHuelle, neuHuelle));
             Check(neuHuelle.FilmSuchen == 0,
-                "F-M687 (g4) moviesubtitles " + fall + ": die Filmnummer aus dem Bestand führt — der Versand sucht den Film nicht ein zweites Mal",
+                "ST-26 (g4) moviesubtitles " + fall + ": die Filmnummer aus dem Bestand führt — der Versand sucht den Film nicht ein zweites Mal",
                 "Suchaufrufe: " + neuHuelle.FilmSuchen);
 
             UploadResult altUrteil = AltesUrteil(altAntwort.Sent, altAntwort.Status, altAntwort.Response);
             UploadResult neuUrteil = UploadResult.FromAnswer(neuerAusgang);
             string erwartet = ErwarteteKlasse(fall);
             Check(Urteilsklasse(neuUrteil) == erwartet,
-                "F-M687 (g4) moviesubtitles " + fall + ": der Ausgang der Grenze wird als " + erwartet + " gebucht",
+                "ST-26 (g4) moviesubtitles " + fall + ": der Ausgang der Grenze wird als " + erwartet + " gebucht",
                 "neu " + Urteilsklasse(neuUrteil) + " (" + neuerAusgang.Outcome + ")");
             if (fall == "refused")
             {
                 Check(Urteilsklasse(altUrteil) == "geschlossen" && Urteilsklasse(neuUrteil) == "abgelehnt",
-                    "F-M687 (g4) moviesubtitles: derselbe Befund — „Film nicht hochladbar\" kam als HTTP 200 und hieß vorher „hochgeladen\"",
+                    "ST-26 (g4) moviesubtitles: derselbe Befund — „Film nicht hochladbar\" kam als HTTP 200 und hieß vorher „hochgeladen\"",
                     "alt " + Urteilsklasse(altUrteil) + " / neu " + Urteilsklasse(neuUrteil));
             }
         }
@@ -4514,10 +4514,10 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.RumpfGleich(neuHuelle),
-                "F-M687 (g5) SubDL-Meldung " + fall + ": derselbe Rumpf — targetType, nId, reason und Kommentar, Zeichen für Zeichen",
+                "ST-26 (g5) SubDL-Meldung " + fall + ": derselbe Rumpf — targetType, nId, reason und Kommentar, Zeichen für Zeichen",
                 RumpfBericht(altHuelle, neuHuelle));
             Check(neu.Outcome == Meldeausgang(alt.Outcome),
-                "F-M687 (g5) SubDL-Meldung " + fall + ": derselbe Ausgang — und damit dieselbe Wirkung auf die Zeile",
+                "ST-26 (g5) SubDL-Meldung " + fall + ": derselbe Ausgang — und damit dieselbe Wirkung auf die Zeile",
                 fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
@@ -4540,14 +4540,14 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(altHuelle.RumpfGleich(neuHuelle),
-                "F-M687 (g5) tvsubtitles-Meldung " + fall + ": derselbe Rumpf an dieselbe Adresse",
+                "ST-26 (g5) tvsubtitles-Meldung " + fall + ": derselbe Rumpf an dieselbe Adresse",
                 RumpfBericht(altHuelle, neuHuelle));
             Check(neu.Outcome == Meldeausgang(alt.Outcome),
-                "F-M687 (g5) tvsubtitles-Meldung " + fall + ": derselbe Ausgang",
+                "ST-26 (g5) tvsubtitles-Meldung " + fall + ": derselbe Ausgang",
                 fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
-        // F-M1114: moviesubtitles.org HAT einen Meldeweg (report_bad.php) — derselbe Rumpf wie tvst,
+        // SR-32: moviesubtitles.org HAT einen Meldeweg (report_bad.php) — derselbe Rumpf wie tvst,
         // dieselbe Wirkung: angenommen, beschäftigt, fehlgeschlagen.
         foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
@@ -4563,12 +4563,12 @@ internal static class Program
             Check(huelle.MeldeAufrufe == 1 && huelle.LetzterMeldeRumpf?.Contains("name=sid", StringComparison.Ordinal) == true
                   && huelle.LetzterMeldeRumpf!.Contains("name=go", StringComparison.Ordinal)
                   && huelle.LetzterMeldeRumpf!.Contains("name=message", StringComparison.Ordinal),
-                "F-M1114 moviesubtitles-Meldung " + fall + ": eine Anfrage an report_bad.php mit sid, go und message",
+                "SR-32 moviesubtitles-Meldung " + fall + ": eine Anfrage an report_bad.php mit sid, go und message",
                 "Anfragen " + huelle.MeldeAufrufe + ", Rumpf " + (huelle.LetzterMeldeRumpf ?? "-").Length + " B");
             SourceOutcome erwartet = fall == "accepted" ? SourceOutcome.Accepted
                 : fall == "busy" ? SourceOutcome.Busy : SourceOutcome.Failed;
             Check(antwort.Outcome == erwartet,
-                "F-M1114 moviesubtitles-Meldung " + fall + ": der Ausgang der Seite wird als " + erwartet + " gebucht",
+                "SR-32 moviesubtitles-Meldung " + fall + ": der Ausgang der Seite wird als " + erwartet + " gebucht",
                 "neu " + antwort.Outcome + " / " + antwort.Reason);
         }
 
@@ -4577,18 +4577,18 @@ internal static class Program
         // und jede, die auf einem Pfad landet, den das Fixture nicht beantwortet (dann hätte der
         // Vergleich zwei leere Rümpfe gegenübergestellt und nichts gemessen).
         Check(AufzeichnenderHandler.FremdeHosts == 0,
-            "F-M687 (g6): keine Anfrage dieser Abteilung geht an eine Adresse, die kein Fixture ist",
+            "ST-26 (g6): keine Anfrage dieser Abteilung geht an eine Adresse, die kein Fixture ist",
             AufzeichnenderHandler.Anfragen + " Anfrage(n), davon " + AufzeichnenderHandler.FremdeHosts + " unbekannt");
         Check(AufzeichnenderHandler.UnbekanntePfade == 0,
-            "F-M687 (g6): jede Anfrage trifft einen Pfad, den das Fixture beantwortet — der Vergleich misst echte Rümpfe",
+            "ST-26 (g6): jede Anfrage trifft einen Pfad, den das Fixture beantwortet — der Vergleich misst echte Rümpfe",
             AufzeichnenderHandler.Anfragen + " Anfrage(n), davon " + AufzeichnenderHandler.UnbekanntePfade + " ohne Antwort");
 
         int t344Pruefungen = _checks - t344Start;
-        Console.WriteLine("    T344: " + t344Pruefungen + " Prüfungen in dieser Abteilung");
+        Console.WriteLine("    ST-26_T5: " + t344Pruefungen + " Prüfungen in dieser Abteilung");
     }
 
     /// <summary>
-    /// F-M687: der gemeinsame Fixture-Handler der Abteilung (g). Er zeichnet jede Anfrage auf — Methode,
+    /// ST-26: der gemeinsame Fixture-Handler der Abteilung (g). Er zeichnet jede Anfrage auf — Methode,
     /// Pfad und Rumpf mit ersetzter Multipart-Grenze — und antwortet je Fall. Die Zähler sind statisch,
     /// damit der Wächter am Ende der Abteilung JEDE Anfrage sieht, auch die eines anderen Handlers.
     /// </summary>
@@ -4615,13 +4615,13 @@ internal static class Program
         public List<(string Method, string Pfad, string Rumpf)> Calls { get; } = new();
 
         /// <summary>
-        /// F-M687: haben beide Wege DIESELBEN Anfragen gestellt? Methode, Pfad und Rumpf müssen
+        /// ST-26: haben beide Wege DIESELBEN Anfragen gestellt? Methode, Pfad und Rumpf müssen
         /// übereinstimmen — die Grenze ist ersetzt, alles andere ist Inhalt.
         /// </summary>
         /// <param name="andere">Der Handler des anderen Wegs.</param>
         /// <returns>Wahr, wenn die Folgen gleich sind.</returns>
         /// <summary>
-        /// F-M1112: vergleicht nur die POSTs. Die Vorpruefung holt vorher die Formularseite per GET,
+        /// TM-17: vergleicht nur die POSTs. Die Vorpruefung holt vorher die Formularseite per GET,
         /// deshalb steht im neuen Weg eine Anfrage mehr — der Rumpf der Abgabe muss trotzdem gleich sein.
         /// </summary>
         /// <param name="andere">Die andere Aufzeichnung.</param>
@@ -4696,7 +4696,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M687: SubDL, wie die API antwortet — Anmeldung, Sitzung (<c>getNId</c>), Datei, Metadaten und
+    /// ST-26: SubDL, wie die API antwortet — Anmeldung, Sitzung (<c>getNId</c>), Datei, Metadaten und
     /// Meldeformular. Der Fall entscheidet nur über den letzten Schritt: die Metadaten-Antwort und die
     /// des Meldeformulars.
     /// </summary>
@@ -4749,7 +4749,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M687: tvsubtitles.net — <c>add1.php</c> nimmt die Abgabe, <c>report_bad.php</c> die Meldung.
+    /// ST-26: tvsubtitles.net — <c>add1.php</c> nimmt die Abgabe, <c>report_bad.php</c> die Meldung.
     /// Die Seite antwortet auf BEIDES mit einer Seite; „thank" heißt angenommen.
     /// </summary>
     private sealed class TvstUploadFixture : AufzeichnenderHandler
@@ -4786,7 +4786,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M687: moviesubtitles.org — <c>add.php</c> nimmt die Abgabe. Auch diese Seite antwortet mit
+    /// ST-26: moviesubtitles.org — <c>add.php</c> nimmt die Abgabe. Auch diese Seite antwortet mit
     /// HTTP 200 und einem Satz, wenn sie ablehnt („Film nicht hochladbar").
     /// </summary>
     private sealed class MsubUploadFixture : AufzeichnenderHandler
@@ -4794,10 +4794,10 @@ internal static class Program
         /// <summary>Gets wie oft der Film über die Suche gesucht wurde (muss 0 bleiben: die Nummer führt).</summary>
         public int FilmSuchen { get; private set; }
 
-        /// <summary>Gets die Zahl der Meldeaufrufe an report_bad.php (F-M1114).</summary>
+        /// <summary>Gets die Zahl der Meldeaufrufe an report_bad.php (SR-32).</summary>
         public int MeldeAufrufe { get; private set; }
 
-        /// <summary>Gets der Rumpf des letzten Meldeaufrufs (F-M1114).</summary>
+        /// <summary>Gets der Rumpf des letzten Meldeaufrufs (SR-32).</summary>
         public string? LetzterMeldeRumpf { get; private set; }
 
         /// <inheritdoc />
@@ -4825,7 +4825,7 @@ internal static class Program
 
             if (pfad.EndsWith("/add.php", StringComparison.Ordinal))
             {
-                // F-M1112: die Vorpruefung holt die Formularseite mit GET (add.php?tvid=…). Sie gilt
+                // TM-17: die Vorpruefung holt die Formularseite mit GET (add.php?tvid=…). Sie gilt
                 // nur dann als Formular, wenn der Sprachwaehler und tvid darin stehen.
                 if (request.Method == HttpMethod.Get)
                 {
@@ -4847,7 +4847,7 @@ internal static class Program
         }
     }
 
-    /// <summary>F-M687: ein angemeldeter SubDL-Client samt seinem Fixture — zweimal derselbe Aufbau.</summary>
+    /// <summary>ST-26: ein angemeldeter SubDL-Client samt seinem Fixture — zweimal derselbe Aufbau.</summary>
     /// <param name="fall">Der Fall, auf den das Fixture antwortet.</param>
     /// <returns>Das Fixture und der Client darüber.</returns>
     private static async Task<(SubdlUploadFixture Huelle, ScribeApiClient Client)> NeuerSubdlAsync(string fall)
@@ -4860,7 +4860,7 @@ internal static class Program
         return (huelle, client);
     }
 
-    /// <summary>F-M687: der Kontext, den die SubDL-Engine bekommt — derselbe Client, dasselbe Fixture.</summary>
+    /// <summary>ST-26: der Kontext, den die SubDL-Engine bekommt — derselbe Client, dasselbe Fixture.</summary>
     /// <param name="huelle">Das Fixture.</param>
     /// <param name="client">Der Client darüber.</param>
     /// <returns>Der Kontext.</returns>
@@ -4868,7 +4868,7 @@ internal static class Program
         => new(new HttpClient(huelle), NullLogger.Instance, TimeProvider.System, Subdl: client);
 
     /// <summary>
-    /// F-M687: das Urteil, das die Kette VOR diesem Schritt aus der Antwort einer Seite machte — nur der
+    /// ST-26: das Urteil, das die Kette VOR diesem Schritt aus der Antwort einer Seite machte — nur der
     /// Status entschied (<c>2xx</c> angenommen, <c>429</c>/<c>5xx</c> keine Antwort, alles andere ein
     /// Nein). Diese Fassung steht hier als Maßstab des „alten Wegs"; sie ist bewusst nicht die des neuen.
     /// </summary>
@@ -4890,7 +4890,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M687: die drei Klassen, in denen die Store-Wirkung steht — geschlossen (<c>upload.UploadedAt</c>),
+    /// ST-26: die drei Klassen, in denen die Store-Wirkung steht — geschlossen (<c>upload.UploadedAt</c>),
     /// abgelehnt (<c>upload.RefusedAt</c>/<c>RefusedReason</c>) oder offen (kein Urteil, der nächste Lauf
     /// fragt neu). Mehr entscheidet der Bestand nicht.
     /// </summary>
@@ -4901,7 +4901,7 @@ internal static class Program
             ? "geschlossen"
             : ergebnis.Verdict == UploadVerdict.NoVerdict ? "offen" : "abgelehnt";
 
-    /// <summary>F-M687: die Klasse, die der Ausgang der Grenze für einen Fall ergeben MUSS.</summary>
+    /// <summary>ST-26: die Klasse, die der Ausgang der Grenze für einen Fall ergeben MUSS.</summary>
     /// <param name="fall">Der Fixture-Fall.</param>
     /// <returns>Die erwartete Klasse.</returns>
     private static string ErwarteteKlasse(string fall) => fall switch
@@ -4911,7 +4911,7 @@ internal static class Program
         _ => "offen",
     };
 
-    /// <summary>F-M687: der Ausgang des Meldewegs, wie ihn der Client kennt — Accepted, Busy, Failed.</summary>
+    /// <summary>ST-26: der Ausgang des Meldewegs, wie ihn der Client kennt — Accepted, Busy, Failed.</summary>
     /// <param name="ausgang">Der Ausgang des Clients.</param>
     /// <returns>Derselbe Ausgang in der Sprache der Grenze.</returns>
     private static SourceOutcome Meldeausgang(ScribeReportOutcome ausgang) => ausgang switch
@@ -4921,7 +4921,7 @@ internal static class Program
         _ => SourceOutcome.Failed,
     };
 
-    /// <summary>F-M687: was sich an den Rümpfen unterscheidet — oder dass nichts sich unterscheidet.</summary>
+    /// <summary>ST-26: was sich an den Rümpfen unterscheidet — oder dass nichts sich unterscheidet.</summary>
     /// <param name="alt">Der Handler des alten Wegs.</param>
     /// <param name="neu">Der Handler des neuen Wegs.</param>
     /// <returns>Eine Zeile für die Prüfung.</returns>
@@ -4946,10 +4946,10 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M686: die Suchantwort von SubDL als Fixture — drei Einträge, die alle drei Gestalten abdecken,
+    /// ST-26: die Suchantwort von SubDL als Fixture — drei Einträge, die alle drei Gestalten abdecken,
     /// die der Ablauf unterscheidet: eine Einzeldatei mit Kennung, ein Staffel-Behälter MIT
     /// Mitgliedsliste und ein Eintrag OHNE Kennung (er wird an seiner Adresse geholt). Die Feldgestalt
-    /// ist die der API-Doku (F-M529/F-M530) — der Client verwirft alles, was ihr widerspricht.
+    /// ist die der API-Doku (QA-15/QA-15) — der Client verwirft alles, was ihr widerspricht.
     /// </summary>
     private sealed class SubdlFixture : HttpMessageHandler
     {
@@ -5021,7 +5021,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M686: die aufgenommenen Seiten von tvsubtitles.net (dieselben Fixtures, die die
+    /// ST-26: die aufgenommenen Seiten von tvsubtitles.net (dieselben Fixtures, die die
     /// tvsubtitles-Suite benutzt) — Serienliste, Staffelseite, Folgenseite und der Abruf.
     /// </summary>
     private sealed class TvstFixture : HttpMessageHandler
@@ -5083,7 +5083,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M686: die Seiten von moviesubtitles.org, die die Suche eines Films braucht — die Suchliste
+    /// ST-26: die Seiten von moviesubtitles.org, die die Suche eines Films braucht — die Suchliste
     /// (zwei Filme) und die Filmseite mit drei Einträgen (zwei englische, ein deutscher).
     /// </summary>
     private sealed class MsubFixture : HttpMessageHandler
@@ -5136,7 +5136,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M691: die Richtungsschalter einer Quelle stehen in ihrer eigenen Datei.
+    /// ST-28: die Richtungsschalter einer Quelle stehen in ihrer eigenen Datei.
     /// <para>
     /// Gemessen wird der ganze Weg und nicht nur die Erklärung: (1) jede Engine, die die Richtung
     /// bedienen kann, ERKLÄRT den Schalter; (2) die Datei TRÄGT ihn nach dem Speichern; (3) der Leser
@@ -5155,33 +5155,33 @@ internal static class Program
         SourceSwitches.DataFolder = () => dir;
         try
         {
-            // (1) Wer eine Richtung bedienen kann, erklärt sie. msub erklärt NUR den Download (F-M508).
+            // (1) Wer eine Richtung bedienen kann, erklärt sie. msub erklärt NUR den Download (TM-14).
             static bool Hat(IReadOnlyList<SourceField> schema, string key) => schema.Any(f => f.Key == key);
 
             Check(Hat(SubdlEngine.Declared, SourceSwitches.UploadField)
                   && Hat(SubdlEngine.Declared, SourceSwitches.DownloadField),
-                "F-M691 (1): SubDL erklärt beide Richtungen als eigenes Feld");
+                "ST-28 (1): SubDL erklärt beide Richtungen als eigenes Feld");
             Check(Hat(TvstEngine.Declared, SourceSwitches.UploadField)
                   && Hat(TvstEngine.Declared, SourceSwitches.DownloadField),
-                "F-M691 (1): tvsubtitles erklärt beide Richtungen als eigenes Feld");
+                "ST-28 (1): tvsubtitles erklärt beide Richtungen als eigenes Feld");
             Check(MsubEngine.Declared.Any(f => f.Key == MsubEngine.FieldUploadEnabled
                       && f.Default == "false")
                   && MsubEngine.Declared.Any(f => f.Key == MsubEngine.FieldDownloadEnabled),
-                "F-M712: moviesubtitles.org erklaert BEIDE Richtungen — der Upload steht auf AUS, "
+                "ST-29: moviesubtitles.org erklaert BEIDE Richtungen — der Upload steht auf AUS, "
                 + "weil er nur auf Zutun des Betreibers laufen soll",
                 string.Join(", ", MsubEngine.Declared.Select(f => f.Key + "=" + f.Default)));
 
             Check(SubdlEngine.Declared.Take(2).All(f => f.Key is SourceSwitches.UploadField or SourceSwitches.DownloadField)
                   && TvstEngine.Declared.Take(2).All(f => f.Key is SourceSwitches.UploadField or SourceSwitches.DownloadField),
-                "F-M691 (1): die Richtungen stehen ZUERST — die gröbste Frage an eine Quelle kommt vor der "
+                "ST-28 (1): die Richtungen stehen ZUERST — die gröbste Frage an eine Quelle kommt vor der "
                 + "Adresse und den Zugängen");
 
-            // Die Vorgaben sind die des Betreibers (F-M503): Download an, Upload aus.
+            // Die Vorgaben sind die des Betreibers (CF-13): Download an, Upload aus.
             Check(SubdlEngine.Declared.First(f => f.Key == SourceSwitches.DownloadField).Default == "true"
                   && SubdlEngine.Declared.First(f => f.Key == SourceSwitches.UploadField).Default == "false"
                   && TvstEngine.Declared.First(f => f.Key == SourceSwitches.UploadField).Default == "false"
                   && MsubEngine.Declared.First(f => f.Key == SourceSwitches.DownloadField).Default == "true",
-                "F-M691 (1): die Vorgaben sind Download an / Upload aus (F-M503)");
+                "ST-28 (1): die Vorgaben sind Download an / Upload aus (CF-13)");
 
             // (2) Die Datei trägt den Schalter — geschrieben über denselben Weg wie jede Karte.
             SourceSettingsFile.Save(dir, SubdlEngine.SourceKey, SubdlEngine.Declared,
@@ -5193,20 +5193,20 @@ internal static class Program
 
             Check(SourceSettingsFile.ReadFlag(dir, SubdlEngine.SourceKey, SourceSwitches.UploadField) == true
                   && SourceSettingsFile.ReadFlag(dir, SubdlEngine.SourceKey, SourceSwitches.DownloadField) == false,
-                "F-M691 (2): die Datei der Quelle trägt beide Schalter, und der Leser liest sie ohne Schema");
+                "ST-28 (2): die Datei der Quelle trägt beide Schalter, und der Leser liest sie ohne Schema");
 
             Check(SourceSettingsFile.ReadFlag(dir, TvstEngine.SourceKey, SourceSwitches.UploadField) == null,
-                "F-M691 (2): eine fehlende Datei sagt NICHTS (null) — sie sagt nicht „aus“");
+                "ST-28 (2): eine fehlende Datei sagt NICHTS (null) — sie sagt nicht „aus“");
 
             File.WriteAllText(SourceSettingsFile.PathIn(dir, TvstEngine.SourceKey),
                 "{\"schema\":1,\"key\":\"tvsubtitles\",\"baseUrl\":\"x\"}");
             Check(SourceSettingsFile.ReadFlag(dir, TvstEngine.SourceKey, SourceSwitches.UploadField) == null,
-                "F-M691 (2): eine Datei ohne den Schalter sagt nichts — der Alt-Wert bleibt zuständig");
+                "ST-28 (2): eine Datei ohne den Schalter sagt nichts — der Alt-Wert bleibt zuständig");
 
             File.WriteAllText(SourceSettingsFile.PathIn(dir, MsubEngine.SourceKey),
                 "{\"schema\":1,\"key\":\"falsch\",\"downloadEnabled\":true}");
             Check(SourceSettingsFile.ReadFlag(dir, MsubEngine.SourceKey, SourceSwitches.DownloadField) == null,
-                "F-M691 (2): eine Datei, die einer anderen Quelle gehört, wird nicht gelesen (F-M683)");
+                "ST-28 (2): eine Datei, die einer anderen Quelle gehört, wird nicht gelesen (ST-27)");
 
             // (3) Der Leser der Konfiguration fragt die DATEI zuerst, dann den Alt-Wert.
             var config = new PluginConfiguration
@@ -5219,16 +5219,16 @@ internal static class Program
             };
 
             Check(config.IsUploadEnabled(SubtitleProvider.Subdl),
-                "F-M691 (3): die Datei schlägt den Alt-Wert — uploadEnabled=true in der Datei bei "
+                "ST-28 (3): die Datei schlägt den Alt-Wert — uploadEnabled=true in der Datei bei "
                 + "SubdlUploadEnabled=false ergibt AN",
                 "Datei true, Alt-Wert false");
             Check(!config.IsDownloadEnabled(SubtitleProvider.Subdl),
-                "F-M691 (3): dieselbe Regel andersherum — downloadEnabled=false schlägt SubdlDownloadEnabled=true",
+                "ST-28 (3): dieselbe Regel andersherum — downloadEnabled=false schlägt SubdlDownloadEnabled=true",
                 "Datei false, Alt-Wert true");
             Check(config.IsDownloadEnabled(SubtitleProvider.TvSubtitles)
                   && !config.IsUploadEnabled(SubtitleProvider.TvSubtitles),
-                "F-M691 (3): wo die Datei nichts sagt, antwortet der Alt-Wert wie bisher "
-                + "(tvst Download an, Upload aus, F-M503)");
+                "ST-28 (3): wo die Datei nichts sagt, antwortet der Alt-Wert wie bisher "
+                + "(tvst Download an, Upload aus, CF-13)");
 
             // (4) Der Nachtrag: einmal, mit dem heutigen Wert, ohne einen gespeicherten zu überschreiben.
             string nachtrag = Path.Combine(dir, "nachtrag");
@@ -5255,15 +5255,15 @@ internal static class Program
 
             Check(ergaenzt.Count == 2 && ergaenzt.Contains(SubdlEngine.SourceKey)
                   && ergaenzt.Contains(TvstEngine.SourceKey),
-                "F-M691 (4): der Nachtrag ergänzt die Dateien, die den Schalter noch nicht führen",
+                "ST-28 (4): der Nachtrag ergänzt die Dateien, die den Schalter noch nicht führen",
                 string.Join(", ", ergaenzt));
 
             SourceSettings nachher = SourceSettingsFile.Load(nachtrag, SubdlEngine.SourceKey, SubdlEngine.Declared);
             Check(nachher.Switch(SourceSwitches.UploadField),
-                "F-M691 (4): ein gespeicherter Wert bleibt stehen (uploadEnabled=true wurde nicht überschrieben)",
+                "ST-28 (4): ein gespeicherter Wert bleibt stehen (uploadEnabled=true wurde nicht überschrieben)",
                 "uploadEnabled=" + nachher.Switch(SourceSwitches.UploadField));
             Check(nachher.Has(SourceSwitches.DownloadField) && !nachher.Switch(SourceSwitches.DownloadField),
-                "F-M691 (4): der fehlende Schalter wird mit dem HEUTIGEN Wert nachgetragen — "
+                "ST-28 (4): der fehlende Schalter wird mit dem HEUTIGEN Wert nachgetragen — "
                 + "SubdlDownloadEnabled=false landet als downloadEnabled=false in der Datei (und nicht die "
                 + "Vorgabe der Engine, die true wäre)",
                 "downloadEnabled=" + nachher.Switch(SourceSwitches.DownloadField));
@@ -5271,16 +5271,16 @@ internal static class Program
             SourceSettings tvstNachher = SourceSettingsFile.Load(nachtrag, TvstEngine.SourceKey, TvstEngine.Declared);
             Check(tvstNachher.Switch(SourceSwitches.UploadField)
                   && !tvstNachher.Switch(SourceSwitches.DownloadField),
-                "F-M691 (4): dasselbe für tvsubtitles — Upload AN und Download AUS kommen mit",
+                "ST-28 (4): dasselbe für tvsubtitles — Upload AN und Download AUS kommen mit",
                 "upload=" + tvstNachher.Switch(SourceSwitches.UploadField)
                 + " download=" + tvstNachher.Switch(SourceSwitches.DownloadField));
             Check(nachher.Secret(SubdlEngine.FieldApiKey) == "GEHEIM",
-                "F-M691 (4): der Nachtrag lässt den Zugang in der Datei unangetastet");
+                "ST-28 (4): der Nachtrag lässt den Zugang in der Datei unangetastet");
 
             Check(File.Exists(Path.Combine(SourceSettingsFile.DirIn(nachtrag), SourceSettingsSeed.DirectionMarkerName)),
-                "F-M691 (4): der Nachtrag setzt seine eigene Marke");
+                "ST-28 (4): der Nachtrag setzt seine eigene Marke");
             Check(SourceSettingsSeed.EnsureDirectionSwitches(nachtrag, alt).Count == 0,
-                "F-M691 (4): ein zweiter Lauf tut nichts mehr");
+                "ST-28 (4): ein zweiter Lauf tut nichts mehr");
         }
         finally
         {
@@ -5312,7 +5312,7 @@ internal static class Program
         }
     }
     /// <summary>
-    /// F-M729 / T392: die Konto-Pflege hinter dem zweiten Vertrag — Form, Anbieter, Zugang und der Weg
+    /// SR-12 / SR-12_T: die Konto-Pflege hinter dem zweiten Vertrag — Form, Anbieter, Zugang und der Weg
     /// des Nachlaufs. Sechs Pruefungen, kein Netz: der Login geht gegen einen eigenen Handler, der die
     /// Anfrage festhaelt und eine Antwort gibt, die niemandem etwas verspricht.
     /// </summary>
@@ -5329,7 +5329,7 @@ internal static class Program
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToArray();
         Check(mitglieder.SequenceEqual(new[] { "Key", "ListAsync", "WithdrawAsync" }),
-            "F-M729 (1): ISourceMaintenance traegt Key, ListAsync und WithdrawAsync — mehr nicht",
+            "SR-12 (1): ISourceMaintenance traegt Key, ListAsync und WithdrawAsync — mehr nicht",
             string.Join(", ", mitglieder));
 
         // (2) Und die vier Auftraege bleiben vier: der zweite Vertrag ist NICHT in ISourceEngine.
@@ -5337,7 +5337,7 @@ internal static class Program
         string vertragsDatei = Path.Combine(plugin, "Sources", "MaintenanceContract.cs");
         Check(File.Exists(vertragsDatei)
               && TrefferZeilen(engineDatei, "ISourceMaintenance").Count() == 0,
-            "F-M729 (2): die Konto-Pflege steht in eigener Datei — SourceContract.cs nennt sie nicht");
+            "SR-12 (2): die Konto-Pflege steht in eigener Datei — SourceContract.cs nennt sie nicht");
 
         // (3) Nur die Quelle, die ein Konto fuehrt, bietet sie an.
         var config = new PluginConfiguration();
@@ -5348,7 +5348,7 @@ internal static class Program
         var registry = SourceRegistry.Build(context, config);
         var anbieter = registry.Maintenance.Select(m => m.Key).ToArray();
         Check(anbieter.SequenceEqual(new[] { "subdl" }),
-            "F-M729 (3): genau die Quelle mit Konto-Pflege bietet sie an (subdl) — die anderen nicht",
+            "SR-12 (3): genau die Quelle mit Konto-Pflege bietet sie an (subdl) — die anderen nicht",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (4) Der Zugang kommt aus der Datei der Quelle, nicht aus der Plugin-Konfiguration.
@@ -5385,7 +5385,7 @@ internal static class Program
             string login = fänger.LoginBody;
             Check(login.Contains("email=" + Uri.EscapeDataString(PruefKonto), StringComparison.Ordinal)
                   && login.Contains("password=" + Uri.EscapeDataString(PruefPass), StringComparison.Ordinal),
-                "F-M729 (4): die Anmeldung traegt Konto und Passwort aus sources/subdl.json",
+                "SR-12 (4): die Anmeldung traegt Konto und Passwort aus sources/subdl.json",
                 login.Length == 0 ? "keine Login-Anfrage gesehen" : "aus der Datei");
 
             // (5) Die Engine liest die Datei wirklich — und die Konfiguration nicht.
@@ -5396,7 +5396,7 @@ internal static class Program
                   && !pflegeQuelle.Contains("PluginConfiguration", StringComparison.Ordinal)
                   && engineQuelle.Contains("ApplyCredentials", StringComparison.Ordinal)
                   && engineQuelle.Contains("FieldApiKey", StringComparison.Ordinal),
-                "F-M729 (5): der Adapter liest SourceSettings, der Zugang wird an EINER Stelle gesetzt, die Plugin-Konfiguration kommt nicht vor");
+                "SR-12 (5): der Adapter liest SourceSettings, der Zugang wird an EINER Stelle gesetzt, die Plugin-Konfiguration kommt nicht vor");
 
             // (6) Der Nachlauf geht ueber den Vertrag: die alten Direktaufrufe sind weg.
             string pipeline = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
@@ -5407,7 +5407,7 @@ internal static class Program
                   && !nachlauf.Contains("ListMySubtitlesAsync(", StringComparison.Ordinal)
                   && !nachlauf.Contains("ListMyPublishedSubtitlesAsync(", StringComparison.Ordinal)
                   && !nachlauf.Contains("DeleteMySubtitleAsync(", StringComparison.Ordinal),
-                "F-M729 (6): der Upload-Nachlauf ruft den Vertrag und keinen Client mehr",
+                "SR-12 (6): der Upload-Nachlauf ruft den Vertrag und keinen Client mehr",
                 nachlauf.Length == 0 ? "Nachlauf nicht gefunden" : "0 Direktaufrufe");
 
             // (7) Auch die Diagnose (`CountMySubtitles`) geht ueber den Vertrag — sie war der letzte Weg
@@ -5418,7 +5418,7 @@ internal static class Program
                   && !diagnose.Contains("new ScribeApiClient(", StringComparison.Ordinal)
                   && !diagnose.Contains("cfg.ApiKey", StringComparison.Ordinal)
                   && !diagnose.Contains("cfg.Username", StringComparison.Ordinal),
-                "F-M729 (7): CountMySubtitles fragt den Vertrag, nicht mehr den Client",
+                "SR-12 (7): CountMySubtitles fragt den Vertrag, nicht mehr den Client",
                 diagnose.Contains("new ScribeApiClient(", StringComparison.Ordinal) ? "eigener Client gefunden" : "0 Direktaufrufe");
         }
         finally
@@ -5428,7 +5428,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M730 / T393: die Selbstauskunft der Quellen — Form, Anbieter, Inhalt und der Weg der
+    /// SR-13 / SR-13_T: die Selbstauskunft der Quellen — Form, Anbieter, Inhalt und der Weg der
     /// Statusseite. Sieben Pruefungen, kein Netz: der Handler haelt die Anfragen fest und antwortet mit
     /// 200 und einem Rumpf, der niemandem etwas verspricht.
     /// </summary>
@@ -5444,25 +5444,25 @@ internal static class Program
             .Select(m => m.Name)
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToArray();
-        // F-M733 hat das LIVE-Kontingent dazugetan: die Laufsteuerung braucht es frisch, die Kachel darf
+        // SR-13 hat das LIVE-Kontingent dazugetan: die Laufsteuerung braucht es frisch, die Kachel darf
         // eine zwischengespeicherte Zahl zeigen.
-        // F-M811 hat den Anzeigenamen dazugetan: die Balken je Quelle beschriften sich aus der
+        // SR-22 hat den Anzeigenamen dazugetan: die Balken je Quelle beschriften sich aus der
         // Selbstauskunft, nicht aus einer zweiten Namensliste in der Oberflaeche.
-        // F-M1063 hat das eigene Zeitlimit je Ampel dazugetan.
+        // SR-47 hat das eigene Zeitlimit je Ampel dazugetan.
         Check(mitglieder.SequenceEqual(new[] { "Key", "Name", "QuotaAsync", "StatusAsync", "StatusTimeout" })
               && File.ReadAllText(Path.Combine(plugin, "Sources", "MaintenanceContract.cs")).Contains("interface ISourceStatus", StringComparison.Ordinal),
-            "F-M730/F-M733 (1): ISourceStatus traegt Key, Name, StatusAsync, QuotaAsync und StatusTimeout — neben der Konto-Pflege, nicht darin",
+            "SR-13/SR-13 (1): ISourceStatus traegt Key, Name, StatusAsync, QuotaAsync und StatusTimeout — neben der Konto-Pflege, nicht darin",
             string.Join(", ", mitglieder));
 
         // (2) JEDE Quelle kann sie beantworten — auch die ohne Konto.
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        // F-M1128 (Betreiberbefund 20.12.2026: „Ja Connections ampel nachziehen"): addic7ed.com hat
+        // SR-29 (Betreiberbefund 20.12.2026: „Ja Connections ampel nachziehen"): addic7ed.com hat
         // jetzt seine eigene Kachel — der Statusblock der Seite fuehrt neun Lichter, in Sitzreihenfolge
-        // (F-M1127). Die Ampel ist die Erreichbarkeit der Seite: kein Konto, kein Schluessel.
+        // (SR-30). Die Ampel ist die Erreichbarkeit der Seite: kein Konto, kein Schluessel.
         Check(anbieter.SequenceEqual(new[] { "addic7ed", "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie", "yts" }),
-            "F-M1128: die neun Quellen mit eigener Ampel melden sich selbst (subsource, subf2m, addic7ed, tvsubtitles, yts, moviesubtitles, subdl, os, wyzie)",
+            "SR-29: die neun Quellen mit eigener Ampel melden sich selbst (subsource, subf2m, addic7ed, tvsubtitles, yts, moviesubtitles, subdl, os, wyzie)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -5476,10 +5476,10 @@ internal static class Program
               && tvstLicht.Health == SourceHealth.Good
               && tvstLicht.Configured
               && tvstLicht.Key == "tvst"
-              // F-M742: die Zeile nennt den ZUSTAND — „erreichbar (HTTP 200)" sagte den Code
+              // ST-34: die Zeile nennt den ZUSTAND — „erreichbar (HTTP 200)" sagte den Code
               // mit, obwohl er nichts zu sagen hat.
               && tvstLicht.Message.Contains("reachable", StringComparison.Ordinal),
-            "F-M730 (3): eine Quelle ohne Konto sagt 'reachable' — ohne Zugangsdaten, Kachel heisst tvst",
+            "SR-13 (3): eine Quelle ohne Konto sagt 'reachable' — ohne Zugangsdaten, Kachel heisst tvst",
             tvstLicht is null ? "kein Licht" : tvstLicht.Key + ": " + tvstLicht.Message);
 
         // (4) Und die Quelle MIT Konto nimmt ihren Schluessel aus der eigenen Datei.
@@ -5502,7 +5502,7 @@ internal static class Program
             _ = subdl?.StatusAsync(CancellationToken.None).GetAwaiter().GetResult();
 
             Check(kontoFänger.Urls.Any(u => u.Contains("api_key=" + PruefKey, StringComparison.Ordinal)),
-                "F-M730 (4): die Selbstauskunft fragt mit dem Schluessel aus sources/subdl.json",
+                "SR-13 (4): die Selbstauskunft fragt mit dem Schluessel aus sources/subdl.json",
                 kontoFänger.Urls.Count == 0 ? "keine Anfrage gesehen" : "aus der Datei");
 
             // (5) Die Antwort traegt nur neutrale Daten — kein Zugang, keine URL.
@@ -5514,7 +5514,7 @@ internal static class Program
                   && !alles.Contains("http", StringComparison.OrdinalIgnoreCase)
                   && antwort is not null
                   && antwort.Lights.Count == 2,
-                "F-M730 (5): die Antwort nennt weder Schluessel noch Adresse — nur Lichter und Klartext",
+                "SR-13 (5): die Antwort nennt weder Schluessel noch Adresse — nur Lichter und Klartext",
                 antwort is null ? "keine Antwort" : antwort.Lights.Count + " Lichter");
 
             // (6) Die Statusseite baut keinen Client und liest keinen Zugang aus der Konfiguration.
@@ -5524,7 +5524,7 @@ internal static class Program
                   && !seite.Contains("cfg.ApiKey", StringComparison.Ordinal)
                   && !seite.Contains("cfg.Username", StringComparison.Ordinal)
                   && !seite.Contains("cfg.Password", StringComparison.Ordinal),
-                "F-M730 (6): die Statusseite fragt die Quellen und baut keinen Client mehr");
+                "SR-13 (6): die Statusseite fragt die Quellen und baut keinen Client mehr");
 
             // (7) Und im GANZEN Plugin liest ausserhalb von Sources/ niemand mehr ein Quellen-Zugangsdatum
             //     aus der Konfiguration; das Kontingent kommt aus der Quelldatei, der Registrator setzt nichts.
@@ -5555,7 +5555,7 @@ internal static class Program
             Check(treffer.Count == 0
                   && quota.Contains("SourceSettingsFile", StringComparison.Ordinal)
                   && !quota.Contains("Configuration.ApiKey", StringComparison.Ordinal),
-                "F-M730 (7): ausserhalb von Sources/ liest keine Datei mehr ein Quellen-Zugangsdatum aus der Konfiguration",
+                "SR-13 (7): ausserhalb von Sources/ liest keine Datei mehr ein Quellen-Zugangsdatum aus der Konfiguration",
                 treffer.Count == 0 ? "0 Treffer" : string.Join(", ", treffer.Take(3)));
         }
         finally
@@ -5565,7 +5565,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M731/F-M732/F-M733 / T394: der Koordinator arbeitet ohne Quellenwissen — Kurzname aus den
+    /// SR-01/SR-12/SR-13 / SR-01_T: der Koordinator arbeitet ohne Quellenwissen — Kurzname aus den
     /// Faehigkeiten, Kontobuchhaltung und Kontingent ueber die schmalen Vertraege. Sechs Pruefungen.
     /// </summary>
     /// <param name="root">Repo-Wurzel.</param>
@@ -5583,7 +5583,7 @@ internal static class Program
         Check(kurz.TryGetValue("tvsubtitles", out string? tvst) && tvst == "tvst"
               && kurz.TryGetValue("subdl", out string? subdl) && subdl == "subdl"
               && kurz.TryGetValue("moviesubtitles", out string? mst) && mst == "moviesubtitles",
-            "F-M731 (1): die Quelle sagt ihren Kurznamen selbst — subdl und moviesubtitles fallen auf den Schluessel zurueck",
+            "SR-01 (1): die Quelle sagt ihren Kurznamen selbst — subdl und moviesubtitles fallen auf den Schluessel zurueck",
             string.Join(", ", kurz.Select(k => k.Key + "=" + k.Value)));
 
         // (2) Und die Weiche im Koordinator ist weg.
@@ -5593,7 +5593,7 @@ internal static class Program
               && !pack.Contains("== PackEntity.TvSubtitlesSource ?", StringComparison.Ordinal)
               && upload.Contains("Capabilities.Short", StringComparison.Ordinal)
               && pack.Contains("Capabilities.Short", StringComparison.Ordinal),
-            "F-M731 (2): kein Quellenvergleich fuer den Kurznamen mehr — beide Dateien fragen die Faehigkeiten");
+            "SR-01 (2): kein Quellenvergleich fuer den Kurznamen mehr — beide Dateien fragen die Faehigkeiten");
 
         // (3) Kontobuchhaltung im Koordinator laeuft ueber den zweiten Vertrag.
         Check(upload.Contains(".Maintenance", StringComparison.Ordinal)
@@ -5602,7 +5602,7 @@ internal static class Program
               && !upload.Contains("_api.ListMyPublishedSubtitlesAsync", StringComparison.Ordinal)
               && !pack.Contains("_api.ListMySubtitlesAsync", StringComparison.Ordinal)
               && !pack.Contains("_api.ListMyPublishedSubtitlesAsync", StringComparison.Ordinal),
-            "F-M732 (3): die Listen kommen aus der Konto-Pflege — 0 Direktaufrufe in beiden Koordinatoren");
+            "SR-12 (3): die Listen kommen aus der Konto-Pflege — 0 Direktaufrufe in beiden Koordinatoren");
 
         // (4) Kontingent ueber den Status-Vertrag, und nirgends mehr direkt.
         string dl = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
@@ -5610,7 +5610,7 @@ internal static class Program
               && dl.Contains(".QuotaAsync(", StringComparison.Ordinal)
               && !upload.Contains("_api.ReadQuotaAsync", StringComparison.Ordinal)
               && !dl.Contains("_api.ReadQuotaAsync", StringComparison.Ordinal),
-            "F-M733 (4): das LIVE-Kontingent kommt aus dem Status-Vertrag — 0 Direktaufrufe");
+            "SR-13 (4): das LIVE-Kontingent kommt aus dem Status-Vertrag — 0 Direktaufrufe");
 
         // (5) Und der Weg dorthin fragt nur, wer ein Kontingent fuehrt: mit Handler gemessen.
         const string PruefKey = "pruef-key-733";
@@ -5628,14 +5628,14 @@ internal static class Program
             var quotaContext = new SourceEngineContext(
                 new HttpClient(fänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var quotaRegistry = SourceRegistry.Build(quotaContext, new PluginConfiguration());
-            // F-M835: seit die fuenfte Quelle ebenfalls ein lesbares Kontingent fuehrt, ist „die erste mit
+            // SR-24: seit die fuenfte Quelle ebenfalls ein lesbares Kontingent fuehrt, ist „die erste mit
             // CanQuota" nicht mehr eindeutig — hier wird ausdruecklich SubDL gefragt (sein /me).
             var antwort = quotaRegistry.QuotaAsync(SubdlEngine.SourceKey, forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
             Check(antwort.State == SourceQuotaState.Unreadable
                   && fänger.Urls.Count > 0
                   && fänger.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
                   && fänger.Urls.All(u => u.Contains("api_key=" + PruefKey, StringComparison.Ordinal)),
-                "F-M733 (5)/F-M835: gefragt wird die Quelle, die das Kontingent fuehrt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
+                "SR-13 (5)/SR-24: gefragt wird die Quelle, die das Kontingent fuehrt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
                 antwort.State + ", " + fänger.Urls.Count + " Anfrage(n)");
 
             // (6) Eine Quelle ohne Konto fuehrt kein Kontingent — sie sagt das, statt zu antworten.
@@ -5644,7 +5644,7 @@ internal static class Program
                 .QuotaAsync(forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
             Check(tvstQuota.State == SourceQuotaState.Unreadable
                   && tvstQuota.Reason == "this source keeps no quota",
-                "F-M733 (6): tvst fuehrt kein Kontingent und sagt genau das",
+                "SR-13 (6): tvst fuehrt kein Kontingent und sagt genau das",
                 tvstQuota.Reason ?? "?");
         }
         finally
@@ -5654,7 +5654,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M734 / T395: die Titel-Anlage als Teil des Sende-Auftrags — Vertragsform, die beiden
+    /// SR-14 / SR-14_T: die Titel-Anlage als Teil des Sende-Auftrags — Vertragsform, die beiden
     /// store-freien Nachschlagewege, und die Quelle, die das gar nicht kann. Fuenf Pruefungen.
     /// </summary>
     /// <param name="root">Repo-Wurzel.</param>
@@ -5674,7 +5674,7 @@ internal static class Program
               && new SourceTitleAnswer(SourceTitleState.ExistsWithoutId).Settled
               && !new SourceTitleAnswer(SourceTitleState.NotFound).Settled
               && !new SourceTitleAnswer(SourceTitleState.NotFound).Resolved,
-            "F-M734 (1): EnsureTitle + DryRun im Auftrag, Title in der Antwort; nur Angelegt/Bereit ist 'bereit', nur 'ohne Kennung' ist 'entschieden'");
+            "SR-14 (1): EnsureTitle + DryRun im Auftrag, Title in der Antwort; nur Angelegt/Bereit ist 'bereit', nur 'ohne Kennung' ist 'entschieden'");
 
         // (2) Die Quelle, die keine Titel anlegt, sagt das — und haelt den Versand nicht auf.
         var subdl = new SubdlEngine(new ScribeApiClient(new HttpClient()), SourceEngineContextOnly(), seasonPacks: true);
@@ -5684,7 +5684,7 @@ internal static class Program
             .GetAwaiter().GetResult();
         Check(subdlAntwort.Title.State == SourceTitleState.NotAskable
               && subdlAntwort.Title.Reason is { Length: > 0 },
-            "F-M734 (2): SubDL antwortet NotAskable statt Titel zu erfinden",
+            "SR-14 (2): SubDL antwortet NotAskable statt Titel zu erfinden",
             subdlAntwort.Title.State + ": " + (subdlAntwort.Title.Reason ?? "?"));
 
         // (3) Die beiden Nachschlagewege kennen unseren Bestand nicht — Grenzregel (a).
@@ -5694,7 +5694,7 @@ internal static class Program
                   !t.Contains("Registry", StringComparison.Ordinal)
                   && !t.Contains("Pipeline.", StringComparison.Ordinal)
                   && t.Contains("SourceTitleState", StringComparison.Ordinal)),
-            "F-M734 (3): beide Nachschlagewege sind store-frei und antworten in den neutralen Zustaenden");
+            "SR-14 (3): beide Nachschlagewege sind store-frei und antworten in den neutralen Zustaenden");
 
         // (4) Beide Engines fragen sie, und ein Trockenlauf legt nichts an.
         var mstEngine = File.ReadAllText(Path.Combine(plugin, "Sources", "Msub", "MsubEngine.cs"));
@@ -5703,7 +5703,7 @@ internal static class Program
               && tvstEngine.Contains("TvstShowLookup(", StringComparison.Ordinal)
               && mstEngine.Contains("request.DryRun", StringComparison.Ordinal)
               && tvstEngine.Contains("request.DryRun", StringComparison.Ordinal),
-            "F-M734 (4): mst und tvst legen im Auftrag an — und reichen den Trockenlauf durch");
+            "SR-14 (4): mst und tvst legen im Auftrag an — und reichen den Trockenlauf durch");
 
         // (5) Im Trockenlauf gibt es kein Urteil: beide Wege antworten NotAskable, also entscheidet
         //     der Ablauf nichts (kein Paar wird geschlossen).
@@ -5711,10 +5711,10 @@ internal static class Program
               && tvstLookup.Contains("if (dryRun)", StringComparison.Ordinal)
               && mstLookup.Split("SourceTitleState.NotAskable").Length - 1 >= 2
               && tvstLookup.Split("SourceTitleState.NotAskable").Length - 1 >= 2,
-            "F-M734 (5): der Trockenlauf legt nichts an und entscheidet nichts");
+            "SR-14 (5): der Trockenlauf legt nichts an und entscheidet nichts");
     }
 
-    /// <summary>F-M734: ein Kontext fuer Pruefungen, die nur den Vertrag brauchen.</summary>
+    /// <summary>SR-14: ein Kontext fuer Pruefungen, die nur den Vertrag brauchen.</summary>
     /// <returns>Der Kontext.</returns>
     private static SourceEngineContext SourceEngineContextOnly()
         => new(new HttpClient(), NullLogger.Instance, TimeProvider.System);
@@ -5741,7 +5741,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M1126: der Doppelgaenger von addic7ed.com. Er beantwortet die Namenssuche so, wie die echte
+    /// SR-29: der Doppelgaenger von addic7ed.com. Er beantwortet die Namenssuche so, wie die echte
     /// Kette sie hinterlaesst — die Umleitung ist bereits gefolgt und die Antwort steht auf
     /// <c>/show/1245</c> — und die Staffeltafel mit dem gesicherten Koerper vom 20.12.2026. Kein Netz.
     /// </summary>
@@ -5769,7 +5769,7 @@ internal static class Program
 
             if (url.Contains("/search.php?", StringComparison.Ordinal))
             {
-                // F-M1154: die Seite antwortet nicht immer mit einer Umleitung — bei mehrdeutigen Namen
+                // SR-36: die Seite antwortet nicht immer mit einer Umleitung — bei mehrdeutigen Namen
                 // kommt die flache Trefferliste. Genau dieser Fall wird hier nachgebildet.
                 if (_liste is not null)
                 {
@@ -5799,7 +5799,7 @@ internal static class Program
                 });
             }
 
-            // F-M1154: der Weg ueber die Trefferliste fragt die FOLGENSEITE (/serie/<slug>/<s>/<e>/<sprache>).
+            // SR-36: der Weg ueber die Trefferliste fragt die FOLGENSEITE (/serie/<slug>/<s>/<e>/<sprache>).
             // Sie traegt die Zeilen der Staffel; die Folge steht in der Adresse.
             if (url.Contains("/serie/", StringComparison.Ordinal))
             {
@@ -5894,7 +5894,7 @@ internal static class Program
         // (3) Der Lauf setzt beide Werte im Auftrag: den oshash aus dem Bestand (derselbe Hash, den
         //     ContentHashRegistry/OshashCache führt) und die Dateigröße aus der Datei selbst.
         string upload = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
-        // F-M769: der Zweig „OpenSubtitles => SendAsync(" ist weg — die vierte Quelle nimmt den
+        // CF-23: der Zweig „OpenSubtitles => SendAsync(" ist weg — die vierte Quelle nimmt den
         // allgemeinen Weg, und die beiden Felder haengen an der Faehigkeit `SendsMediaHash`.
         Check(!upload.Contains("Configuration.SubtitleProvider.OpenSubtitles => SendAsync(", StringComparison.Ordinal)
               && upload.Contains("MediaHash = caps.SendsMediaHash ? mediaHash ?? string.Empty : string.Empty", StringComparison.Ordinal)
@@ -5932,7 +5932,7 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        // F-M1124: relative Plätze statt End-Indizes — die Aussage ist „yts vor moviesubtitles",
+        // : relative Plätze statt End-Indizes — die Aussage ist „yts vor moviesubtitles",
         // nicht „yts auf Platz fünf von sieben".
         int Pos(IReadOnlyList<SubtitleProvider> r, SubtitleProvider p)
         {
@@ -5948,7 +5948,7 @@ internal static class Program
         }
 
         // (Der gespeicherte Lauf nennt moviesubtitles zuerst — dort bleibt es vorn; die Aussage
-        // „vor moviesubtitles" gilt fuer die Quelle, die eine Liste NICHT nennt, siehe F-M1124.)
+        // „vor moviesubtitles" gilt fuer die Quelle, die eine Liste NICHT nennt, siehe .)
         Check(Pos(reiheFilm, SubtitleProvider.Yts) >= 0
               && Pos(reiheFilm, SubtitleProvider.Yts) < Pos(reiheFilm, SubtitleProvider.OpenSubtitles)
               && Pos(reiheFilm, SubtitleProvider.Subf2m) < Pos(reiheFilm, SubtitleProvider.Yts)
@@ -5958,7 +5958,7 @@ internal static class Program
               && reiheSerie.LastOrDefault() == SubtitleProvider.Wyzie
               && reiheKurz.LastOrDefault() == SubtitleProvider.Wyzie
               && reiheFilm.Count == 8 && reiheSerie.Count == 7 && reiheKurz.Count == 8,
-            "F-M833/F-M1120: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor moviesubtitles und opensubtitles; yts-subs.com traegt keine Serien und fehlt dort",
+            "SR-29/SR-29: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor moviesubtitles und opensubtitles; yts-subs.com traegt keine Serien und fehlt dort",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));
 
@@ -6003,7 +6003,7 @@ internal static class Program
             var faenger = new OsSuchFaenger();
             var osKonfig = new PluginConfiguration();
 
-            // F-M994: gefragt wird BREIT — mit den Zielsprachen des Laufs, nicht mit der einen
+            // : gefragt wird BREIT — mit den Zielsprachen des Laufs, nicht mit der einen
             // Sprache dieser Anfrage. Verengt wird erst nach dem Lesen.
             string osZiele = string.Join(
                 ",",
@@ -6040,7 +6040,7 @@ internal static class Program
                 "die vierte Quelle wird GEFRAGT: eine Anfrage an ihre Suche, mit dem Schlüssel aus ihrer Datei und ohne maschinenübersetzte Untertitel",
                 "Urls=" + string.Join(" | ", faenger.Urls));
 
-            // F-M996: nur eine Quelle liefert BEIDE HI-Seiten in einer Antwort. Dort darf der Schluessel
+            // : nur eine Quelle liefert BEIDE HI-Seiten in einer Antwort. Dort darf der Schluessel
             // das Merkmal tragen oder nicht, ohne dass zwei Abrufe entstehen — bei den anderen nicht.
             var osFaehig996 = osRegistry.ByKey(OsEngine.SourceKey)!.Capabilities;
             var subdlFaehig996 = osRegistry.ByKey(SubdlEngine.SourceKey)!.Capabilities;
@@ -6059,11 +6059,11 @@ internal static class Program
             Check(
                 osFaehig996.SearchSweepsBothHiSides && !subdlFaehig996.SearchSweepsBothHiSides
                 && ssFaehig996.SearchSweepsBothHiSides && osOhne996 != osMit996,
-                "F-M996: os und ss fuehren beide HI-Seiten in EINER Antwort, subdl und tvst trennen — der Schluessel folgt der Quelle",
+                ": os und ss fuehren beide HI-Seiten in EINER Antwort, subdl und tvst trennen — der Schluessel folgt der Quelle",
                 "os=" + osFaehig996.SearchSweepsBothHiSides + " subdl=" + subdlFaehig996.SearchSweepsBothHiSides
                 + " ss=" + ssFaehig996.SearchSweepsBothHiSides + " tvst=" + tvstFaehig996.SearchSweepsBothHiSides);
 
-            // F-M997: drei Faelle sollen aus dem Cache kommen — andere Sprache, HI-Seite, andere
+            // : drei Faelle sollen aus dem Cache kommen — andere Sprache, HI-Seite, andere
             // Folge derselben Staffel. Sprache und HI deckt der breite Abruf; die Folge deckt nur die
             // Quelle ab, die die Staffel ALLEIN nimmt. Dort faellt die Folgennummer aus dem Schluessel.
             var f2mFaehig997 = osRegistry.ByKey(Subf2mEngine.SourceKey)!.Capabilities;
@@ -6077,27 +6077,27 @@ internal static class Program
                 subdlFaehig996.SearchTakesSeasonAlone && ssFaehig996.SearchTakesSeasonAlone
                 && f2mFaehig997.SearchTakesSeasonAlone && !tvstFaehig997.SearchTakesSeasonAlone
                 && schluesselA997 == schluesselB997 && mitFolge997 != schluesselA997,
-                "F-M997: subdl, ss und f2m nehmen die Staffel allein — ohne Folge tragen zwei Folgen denselben Schluessel, tvst braucht die Folge",
+                ": subdl, ss und f2m nehmen die Staffel allein — ohne Folge tragen zwei Folgen denselben Schluessel, tvst braucht die Folge",
                 "subdl=" + subdlFaehig996.SearchTakesSeasonAlone + " ss=" + ssFaehig996.SearchTakesSeasonAlone
                 + " f2m=" + f2mFaehig997.SearchTakesSeasonAlone + " tvst=" + tvstFaehig997.SearchTakesSeasonAlone);
 
-            // F-M997, trocken: der Aufruf selbst wird geprüft — kein Netz, kein Kontingent. Ein
+            // , trocken: der Aufruf selbst wird geprüft — kein Netz, kein Kontingent. Ein
             // Aufzeichner steht hinter der Hülle und notiert, was die Engine wirklich zu sehen bekommt.
             // Eigener Ordner je Lauf: eine liegen gebliebene Ablage aus dem vorigen Lauf würde die
             // erste Frage schon bedienen und den Test stillschweigend entwerten.
             string trockenOrdner997 = Path.Combine(Path.GetTempPath(), "subdl-sources-997-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(trockenOrdner997);
-            // F-M998: ein Behälter meldet seine Untertitel mit — sonst zählt die Statistik ihn als eine Datei.
+            // : ein Behälter meldet seine Untertitel mit — sonst zählt die Statistik ihn als eine Datei.
             var behaelter998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
                 new byte[] { 1, 2, 3 }, "folge3.srt", "1", "h") { Status = 200, ContainerSubtitles = 10 };
             var einzeln998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
                 new byte[] { 1 }, "a.srt", "1", "h") { Status = 200 };
             Check(
                 behaelter998.ContainerSubtitles == 10 && einzeln998.ContainerSubtitles == 0,
-                "F-M998: ein Staffelpack meldet die Zahl seiner Untertitel mit, eine Einzeldatei meldet keine",
+                ": ein Staffelpack meldet die Zahl seiner Untertitel mit, eine Einzeldatei meldet keine",
                 "Behälter=" + behaelter998.ContainerSubtitles + " einzeln=" + einzeln998.ContainerSubtitles);
 
-            // F-M998: der Probe-Endpunkt auf prod ruft dieselbe Funktion. Hier wird sie mit echten ZIPs
+            // : der Probe-Endpunkt auf prod ruft dieselbe Funktion. Hier wird sie mit echten ZIPs
             // geprueft — ein Staffelpack (Abruf liefert EINE Folge), eine Einzeldatei, ein Koerper mit
             // HI und non-HI, und ein Behaelter, dessen Mitgliederzahl nur die Suche kennt.
             static byte[] Zip998(int n, string muster)
@@ -6132,12 +6132,12 @@ internal static class Program
                 folge998);
             Check(
                 einsGegenZehn998 == 10,
-                "F-M998: eine 1 aus der Quelle verdeckt die Mitgliederzahl aus der Suche nicht (1 + 10 => 10)",
+                ": eine 1 aus der Quelle verdeckt die Mitgliederzahl aus der Suche nicht (1 + 10 => 10)",
                 "gezaehlt=" + einsGegenZehn998);
 
             Check(
                 staffelZahl == 10 && einzelZahl == 1 && paarZahl == 2 && tvstZahl == 8 && quelleZahl == 10,
-                "F-M998: der Zaehler liest Behälter, Mitgliederzahl, Koerper — Staffel=10, einzeln=1, HI-Paar=2, tvst=8, Quelle=10",
+                ": der Zaehler liest Behälter, Mitgliederzahl, Koerper — Staffel=10, einzeln=1, HI-Paar=2, tvst=8, Quelle=10",
                 "Staffel=" + staffelZahl + " einzeln=" + einzelZahl + " Paar=" + paarZahl + " tvst=" + tvstZahl + " Quelle=" + quelleZahl);
 
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
@@ -6160,12 +6160,12 @@ internal static class Program
                 && antwort3_997.Candidates.All(k => k.Episode == 3 || k.Episode == 0)
                 && antwort4_997.Candidates.Count == 2
                 && antwort4_997.Candidates.All(k => k.Episode == 4 || k.Episode == 0),
-                "F-M997 trocken: zwei Folgen einer Staffel kosten EINEN Abruf, die Engine sieht keine Folge, jede Antwort trägt nur ihre eigene Folge (plus Staffelpack)",
+                " trocken: zwei Folgen einer Staffel kosten EINEN Abruf, die Engine sieht keine Folge, jede Antwort trägt nur ihre eigene Folge (plus Staffelpack)",
                 "Anfragen=" + aufzeichner997.Anfragen.Count + " Episode=" + (aufzeichner997.Anfragen.Count > 0 ? aufzeichner997.Anfragen[0].Episode?.ToString() ?? "null" : "—")
                 + " Treffer3=" + antwort3_997.Candidates.Count + " Treffer4=" + antwort4_997.Candidates.Count
                 + " Folgen4=" + string.Join(",", antwort4_997.Candidates.Select(k => k.Episode)));
 
-            // F-M1119: dieselbe Frage laeuft EINMAL. Zwei Aufrufer, ein Schluessel, eine Antwort —
+            // SR-36: dieselbe Frage laeuft EINMAL. Zwei Aufrufer, ein Schluessel, eine Antwort —
             // sonst zahlt jeder zweite Arbeiter eine Anfrage fuer dieselbe Frage (im Produktionslauf
             // 20.12.2026 zweimal "The Hunger Games" innerhalb von 1,7 s).
             var langsam1119 = new LangsameQuelle();
@@ -6181,14 +6181,14 @@ internal static class Program
             Task.WaitAll(lauf1, lauf2);
             Check(
                 langsam1119.Aufrufe == 1,
-                "F-M1119: zwei gleichzeitige Aufrufer mit demselben Schluessel kosten EINE Anfrage — der zweite wartet auf die laufende Antwort",
+                "SR-36: zwei gleichzeitige Aufrufer mit demselben Schluessel kosten EINE Anfrage — der zweite wartet auf die laufende Antwort",
                 "Aufrufe der Quelle=" + langsam1119.Aufrufe);
             Check(
                 lauf1.Result.Candidates.Count == 1
                 && lauf2.Result.Candidates.Count == 1
                 && !ReferenceEquals(lauf1.Result, null)
                 && string.Equals(lauf1.Result.Candidates[0].ReleaseName, lauf2.Result.Candidates[0].ReleaseName, StringComparison.Ordinal),
-                "F-M1119: beide Aufrufer bekommen dieselbe verengte Antwort — keine leere und keine fremde",
+                "SR-36: beide Aufrufer bekommen dieselbe verengte Antwort — keine leere und keine fremde",
                 "Treffer1=" + lauf1.Result.Candidates.Count + " Treffer2=" + lauf2.Result.Candidates.Count);
 
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
@@ -6265,7 +6265,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M735: die Sprachauskunft der Quelle — beide Richtungen, geschlossene Liste oder offen, und der
+    /// SR-15: die Sprachauskunft der Quelle — beide Richtungen, geschlossene Liste oder offen, und der
     /// Ablauf fragt die Quelle statt den Client beim Namen.
     /// </summary>
     /// <param name="root">Wurzel des Baums.</param>
@@ -6275,7 +6275,7 @@ internal static class Program
         string[] keys = { "subdl", "tvsubtitles", "moviesubtitles" };
         var ohneAuskunft = keys.Where(k => SourceLanguages.Voice(k) is null).ToList();
         Check(ohneAuskunft.Count == 0,
-            "F-M735: jede Quelle gibt eine Sprachauskunft her (zwei Richtungen und die Liste)",
+            "SR-15: jede Quelle gibt eine Sprachauskunft her (zwei Richtungen und die Liste)",
             ohneAuskunft.Count == 0
                 ? string.Join(", ", keys.Select(k =>
                     k + ":"
@@ -6290,7 +6290,7 @@ internal static class Program
         var mst = SourceLanguages.Voice("moviesubtitles")!;
         var subdl = SourceLanguages.Voice("subdl")!;
         Check(tvst.Supported is { Count: > 0 } && mst.Supported is { Count: > 0 } && subdl.Supported is null,
-            "F-M735: die beiden Seiten fuehren eine geschlossene Liste, SubDL keine (null, nicht leer)",
+            "SR-15: die beiden Seiten fuehren eine geschlossene Liste, SubDL keine (null, nicht leer)",
             "tvst=" + (tvst.Supported?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " mst=" + (mst.Supported?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
             + " subdl=" + (subdl.Supported?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "offen"));
@@ -6301,18 +6301,18 @@ internal static class Program
               && SourceLanguages.NimmtSprache("tvsubtitles", "DEU")
               && SourceLanguages.NimmtSprache("subdl", "HIN")
               && SourceLanguages.NimmtSprache("gibtesnicht", "HIN"),
-            "F-M735: nimmt diese Quelle diese Sprache an? Die Seiten sagen bei Unbekanntem nein, die offene Quelle und ein unbekannter Schluessel nie",
+            "SR-15: nimmt diese Quelle diese Sprache an? Die Seiten sagen bei Unbekanntem nein, die offene Quelle und ein unbekannter Schluessel nie",
             "tvst(HIN)=" + SourceLanguages.NimmtSprache("tvsubtitles", "HIN")
             + " tvst(DEU)=" + SourceLanguages.NimmtSprache("tvsubtitles", "DEU")
             + " subdl(HIN)=" + SourceLanguages.NimmtSprache("subdl", "HIN"));
 
-        // Die Gegenrichtung liefert die Schreibweise des Bestandes (F-M557) — und raet nicht.
+        // Die Gegenrichtung liefert die Schreibweise des Bestandes (UP-36) — und raet nicht.
         Check(tvst.FromSite("gr") == "GRE"
               && tvst.FromSite("cz") == "CZE"
               && tvst.FromSite("jp") == "JPN"
               && tvst.FromSite("gibtsnicht") is null
               && tvst.ToSite("GRE") == "gr",
-            "F-M735: der Rueckweg liefert das ISO-Kennzeichen des Bestandes, Unbekanntes ergibt null",
+            "SR-15: der Rueckweg liefert das ISO-Kennzeichen des Bestandes, Unbekanntes ergibt null",
             "gr→" + (tvst.FromSite("gr") ?? "<null>")
             + " cz→" + (tvst.FromSite("cz") ?? "<null>")
             + " GRE→" + (tvst.ToSite("GRE") ?? "<null>")
@@ -6327,14 +6327,14 @@ internal static class Program
             .Select(Path.GetFileName)
             .ToList();
         Check(clientTreffer.Count == 0,
-            "F-M735: der Ablauf fragt die Sprachauskunft der Quelle, nicht die Tafel eines Clients",
+            "SR-15: der Ablauf fragt die Sprachauskunft der Quelle, nicht die Tafel eines Clients",
             clientTreffer.Count == 0
                 ? "0 Treffer in " + ablauf.Count + " Datei(en)"
                 : string.Join(", ", clientTreffer));
     }
 
     /// <summary>
-    /// F-M748: der abgelegte Wert eines Geheimfelds kommt auf Verlangen heraus — und nur dann, nur fuer
+    /// CF-15: der abgelegte Wert eines Geheimfelds kommt auf Verlangen heraus — und nur dann, nur fuer
     /// ein echtes Geheimfeld. Der eigene Weg nennt im Log Quelle und Feld, nie den Wert.
     /// </summary>
     /// <param name="plugin">Der Wurzelordner des Plugins im Repo.</param>
@@ -6357,18 +6357,18 @@ internal static class Program
 
             (string? wert, string? fehler) = SourceSettingsView.RevealSecret(engine, ordner, SubdlEngine.FieldApiKey);
             Check(wert == "geheim-123" && fehler is null,
-                "F-M748: der abgelegte Wert eines Geheimfelds kommt auf Verlangen heraus",
+                "CF-15: der abgelegte Wert eines Geheimfelds kommt auf Verlangen heraus",
                 wert ?? fehler);
 
             (string? unbekannt, string? grund) = SourceSettingsView.RevealSecret(engine, ordner, "gibtesnicht");
             Check(unbekannt is null && !string.IsNullOrEmpty(grund),
-                "F-M748: ein unbekanntes Feld wird abgewiesen",
+                "CF-15: ein unbekanntes Feld wird abgewiesen",
                 grund);
 
             (string? offen, string? grundZwei) =
                 SourceSettingsView.RevealSecret(engine, ordner, SubdlEngine.FieldUploadEnabled);
             Check(offen is null && (grundZwei?.Contains("not a secret", StringComparison.Ordinal) ?? false),
-                "F-M748: ein gewoehnliches Feld wird abgewiesen — der Weg ist kein allgemeines Lesetor",
+                "CF-15: ein gewoehnliches Feld wird abgewiesen — der Weg ist kein allgemeines Lesetor",
                 grundZwei);
 
             string controller = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsController.cs"));
@@ -6376,7 +6376,7 @@ internal static class Program
             Check(controller.Contains("[HttpGet(\"Sources/{key}/secret/{field}\")]", StringComparison.Ordinal)
                   && controller.Contains("secret shown for the length of one press: {Source}/{Field}", StringComparison.Ordinal)
                   && sicht.Contains("feld.IsSecret ? null : settings.Text(feld.Key)", StringComparison.Ordinal),
-                "F-M748: ein eigener Weg liefert den Wert, das Log nennt Quelle und Feld — die Liste traegt weiter nichts",
+                "CF-15: ein eigener Weg liefert den Wert, das Log nennt Quelle und Feld — die Liste traegt weiter nichts",
                 "Route + Logvorlage + Maskierung in der Liste");
         }
         finally
@@ -6390,9 +6390,9 @@ internal static class Program
             }
         }
 
-        // F-M1154 / F-M1155 (Betreiberanweisung 24.12.2026: "1 und 3"): addic7ed merkt sich, was die
+        // SR-36 / SR-38 (Betreiberanweisung 24.12.2026: "1 und 3"): addic7ed merkt sich, was die
         // Seite selbst genannt hat, und laesst einen Titel nach zwei leeren Antworten fuer den Rest des
-        // Laufs in Ruhe. Fuer F-M1154 haengt der Pruefstand das Regal ein, wie der Betrieb es tut.
+        // Laufs in Ruhe. Fuer SR-36 haengt der Pruefstand das Regal ein, wie der Betrieb es tut.
         string a7edRegal = Path.Combine(Path.GetTempPath(), "scribe-a7ed-regal-" + Guid.NewGuid().ToString("N"));
         Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(a7edRegal, null);
         try
@@ -6432,7 +6432,7 @@ internal static class Program
                     "addic7ed", "Game of Thrones", null, out string? a7edGemerkt1154)
                 && a7edGemerkt1154 == "slug|Game-of-Thrones";
             Check(a7edSuchen1154 == 1 && a7edRegal1154 && a7edSlugFaenger.Urls.Count == 4,
-                "F-M1154: die flache Trefferliste nennt nur den Slug — er wird gemerkt, und drei Folgen "
+                "SR-36: die flache Trefferliste nennt nur den Slug — er wird gemerkt, und drei Folgen "
                 + "zahlen EINE Suche statt drei (eine Suche, drei Folgenseiten)",
                 a7edSuchen1154 + " Suche(n), " + a7edSlugFaenger.Urls.Count + " Anfrage(n), Regal "
                 + (a7edGemerkt1154 ?? "leer") + " | " + string.Join(" | ", a7edSlugFaenger.Urls));
@@ -6461,7 +6461,7 @@ internal static class Program
             Check(a7edFragen1155 == 2
                   && a7edLeerAntworten.Count == 4
                   && a7edLeerAntworten.All(a => a.Fault is null && a.Candidates.Count == 0),
-                "F-M1155: zweimal leer und der Titel ist fuer diesen Lauf erledigt — vier Folgen, zwei "
+                "SR-38: zweimal leer und der Titel ist fuer diesen Lauf erledigt — vier Folgen, zwei "
                 + "Anfragen, kein Fehler",
                 a7edFragen1155 + " Anfrage(n)");
         }
@@ -6479,7 +6479,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// F-M831: die Seite von subsource.net im Kleinen — eine Titelsuche und eine Seite mit einer
+    /// SR-32: die Seite von subsource.net im Kleinen — eine Titelsuche und eine Seite mit einer
     /// Einzelfolge und einem Staffel-Behälter. Die Namen sind die aus dem echten Lauf vom 30.11.2026,
     /// damit die Behälter-Erkennung an derselben Form gemessen wird und nicht an einer erfundenen.
     /// </summary>
@@ -6532,7 +6532,7 @@ internal static class Program
     }
 
 
-    /// <summary>F-M693: eine Quelldatei mit genau diesen Feldern schreiben (Pruefstand)</summary>
+    /// <summary>ST-29: eine Quelldatei mit genau diesen Feldern schreiben (Pruefstand)</summary>
     private static void QuelleSchreiben(
         string dataDir, string key, IReadOnlyList<SourceField> schema, Dictionary<string, string> werte)
     {
@@ -6551,7 +6551,7 @@ internal static class Program
     }
 
 
-    /// <summary>F-M902: eine feste Uhr fuer das Betreiberbeispiel 13:22 -> 15:00.</summary>
+    /// <summary>SR-24: eine feste Uhr fuer das Betreiberbeispiel 13:22 -> 15:00.</summary>
     private sealed class FesteUhr902 : TimeProvider
     {
         private readonly DateTimeOffset _jetzt;

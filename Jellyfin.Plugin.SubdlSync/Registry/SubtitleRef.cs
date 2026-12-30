@@ -25,7 +25,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// question can be asked about, and every reader and writer in the plugin asks at that grain.
 /// </para>
 /// <para>
-/// F-M282 (user decision 02.10.2026): the tuple replaces the string token vocabulary. The download
+/// ST-06 (user decision 02.10.2026): the tuple replaces the string token vocabulary. The download
 /// mark used to carry <c>DE</c> and <c>DE:hi</c> as text inside a comma-separated language list,
 /// which meant the properties had to be re-derived — and every projection that mapped a token back to
 /// its plain language was a place the conflation re-entered: a missing variant re-requested the
@@ -35,12 +35,12 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// of "DE" that carries the variant, and no parse that can lose it.
 /// </para>
 /// <para>
-/// F-M284 (user decision 02.10.2026): <b>the two properties are NOT symmetric, and the type says
+/// ST-06 (user decision 02.10.2026): <b>the two properties are NOT symmetric, and the type says
 /// so.</b> Jellyfin reports both on its streams, so both are readable at the source — but only
 /// hearing-impaired has a counterpart on SubDL's side:
 /// <list type="bullet">
 /// <item><b>hearing-impaired is bilateral.</b> SubDL serves it from two separate server-side pools
-/// (<c>&amp;hi=1</c> / <c>&amp;hi=0</c>, F-M241) and accepts the flag on upload, so the datum can be
+/// (<c>&amp;hi=1</c> / <c>&amp;hi=0</c>, DL-27) and accepts the flag on upload, so the datum can be
 /// SEARCHED for and DELIVERED.</item>
 /// <item><b>forced is local.</b> SubDL has no forced filter and returns no forced field — measured
 /// live 02.10.2026: <c>forced=1</c>, <c>forced=0</c> and no parameter all returned the same 10
@@ -50,7 +50,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// </list>
 /// The consequence is the rule the datum carries: <see cref="Forced"/> never counts as coverage. A
 /// language whose only track is forced is NOT covered — a forced track carries only the lines of
-/// foreign-language scenes, not the film's dialogue (F-M246) — so the regular datum stays open and is
+/// foreign-language scenes, not the film's dialogue (ST-07) — so the regular datum stays open and is
 /// searched for. Before this type existed that rule was re-derived in five separate call sites; it
 /// now lives in one reader.
 /// </para>
@@ -68,10 +68,10 @@ public readonly record struct SubtitleRef
     /// </summary>
     /// <param name="language">Language code (two or three letters, any case).</param>
     /// <param name="hearingImpaired">True for the hearing-impaired / SDH variant.</param>
-    /// <param name="forced">True for a forced track (foreign-language scenes only, F-M246).</param>
+    /// <param name="forced">True for a forced track (foreign-language scenes only, ST-07).</param>
     public SubtitleRef(string? language, bool hearingImpaired, bool forced = false)
     {
-        // F-M790: the canon, not the supplier's spelling — a sidecar file, a
+        // UP-08: the canon, not the supplier's spelling — a sidecar file, a
         // store row and a wish list should hit the same language under the same key.
         // Group B (ger/cze/dut) is translated into this form here.
         Language = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(language) ?? (language ?? string.Empty).Trim().ToUpperInvariant();
@@ -87,7 +87,7 @@ public readonly record struct SubtitleRef
 
     /// <summary>
     /// True when this datum is a forced track — it carries the lines of foreign-language scenes, not
-    /// the film's dialogue, so it is observed but never counts as coverage (F-M246/F-M284).
+    /// the film's dialogue, so it is observed but never counts as coverage (ST-07/ST-06).
     /// </summary>
     public bool Forced { get; }
 
@@ -143,7 +143,7 @@ public readonly record struct SubtitleRef
     /// them, so nothing has to be cleaned up afterwards.
     /// </para>
     /// <para>
-    /// F-M284: no required datum is ever forced. A forced track is not a deliverable target — it is
+    /// ST-06: no required datum is ever forced. A forced track is not a deliverable target — it is
     /// what the file happens to carry, and the requirement it creates is the REGULAR subtitle, which
     /// stays open precisely because the forced track does not cover it.
     /// </para>

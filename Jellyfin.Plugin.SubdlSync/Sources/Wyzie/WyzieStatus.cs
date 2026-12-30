@@ -151,7 +151,7 @@ public sealed class WyzieStatus : ISourceStatus
                 };
             }
 
-            // F-M1137 (operator 21./22.12.2026: "Klingt nicht nach einmal"): the day counter of
+            // SR-38 (operator 21./22.12.2026: "Klingt nicht nach einmal"): the day counter of
             // /usage does not roll over at midnight, it rolls over on the next BILLED request. A client
             // that only reads /usage therefore never sees the new window and keeps the source out for
             // ever. A Spent is evidence up to its reset, not beyond it: once the reset is past and the

@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M423 (operator order 02.11.2026): adopts uploads this account already published before the plugin
+/// UP-14 (operator order 02.11.2026): adopts uploads this account already published before the plugin
 /// knew about them into the registry.
 /// <para>
 /// The problem it solves: a season only becomes a pack when EVERY episode carries the language as an
@@ -116,7 +116,7 @@ public class ScribeAdoptController : ControllerBase
 
             // The id is the whole point of the row: without it the single could never be deleted when a
             // pack replaces it, and a pack would leave a duplicate behind.
-            // F-M670: the identifier is a SUBMISSION — it belongs on the track mark of the matrix
+            // ST-19: the identifier is a SUBMISSION — it belongs on the track mark of the matrix
             // as `UploadId`. The column it used to go into as well (`embeds.SubdlId`) no longer exists.
             registry.MarkEmbed(
                 mediaHash,

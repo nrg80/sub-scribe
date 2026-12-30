@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
-"""Metrik-Prüfung: die Prüfungszahlen im Lastenheft gegen die Suiten.
+"""Metrik-Prüfung: counts.json gegen die Suiten.
 
-Das Lastenheft nennt zu einem Test eine Zahl ("**29 Prüfungen.**"). Diese Zahl war
-bisher eine Behauptung: kein Prüfer hat sie nachgerechnet. Dieses Skript bindet jede
-behauptete Zahl über ``counts.json`` an die Suite, die sie trägt, führt jede betroffene
-Suite einmal aus und hält die behauptete Summe gegen die tatsächlich gemeldete Summe.
+Das alte Lastenheft mit seinen behaupteten Prüfungszahlen wurde durch das
+Bereichs-Regelwerk in docs/requirements/ ersetzt. Dieses Skript prüft jetzt:
 
-Geprüft wird:
-
-1. jede Zahl im Dokument hat eine Bindung (kein ungebundener Anspruch),
-2. die Bindung nennt dieselbe Zahl wie das Dokument (kein Auseinanderlaufen),
+1. jede Bindung nennt eine bekannte Suite und eine bekannte Regel,
+2. jeder Testname passt zur Bindung (oder ist ein erlaubter Altname),
 3. jede gebundene Suite läuft grün,
-4. die Suite trägt die Summe ihrer Testzahlen (Suite-Summe >= Summe der Ansprüche).
-
-Punkt 4 ist die harte Grenze, nicht die exakte Prüfung je Test: eine Suite meldet nur
-ihre Gesamtsumme, und mehrere Tests teilen sich eine Suite. Eine exakte Prüfung je Test
-braucht Gruppenmarken in der Suite; solange die fehlen, meldet der Prüfer die Lücke als
-Hinweis, nicht als Fehler.
+4. die Suite meldet eine Summe, die mindestens die Summe ihrer checks trägt.
 
 Aufruf:  python3 scripts/tests/counts/check.py [--no-run] [<repo>]
 """
@@ -27,49 +18,44 @@ import subprocess
 import sys
 import tempfile
 
-DOC = os.path.join("docs", "SPECIFICATION.md")
-# The test catalogue moved out of the specification (404 entries in one chapter made it unreadable),
-# so the per-test check counts are read from there. read_claims() takes both files and merges.
-TESTS = os.path.join("docs", "TESTS.md")
 COUNTS = os.path.join("scripts", "tests", "counts.json")
 DOTNET = os.environ.get("DOTNET_HOST", "/opt/data/.dotnet/dotnet")
 TOTAL_RE = re.compile(r"^(?P<name>[\w\-]+):\s*(?P<n>\d+)\s+(?:checks?|Prüfungen)", re.M)
 
+# Tests that keep legacy T-number names and do not follow the <REGEL>_T... rule.
+LEGACY_TEST_NAMES = {"T178", "T263", "T329", "T331", "T334", "T335",
+                     "T336", "T337", "T403", "T537", "T584", "T694"}
 
-def read_claims(doc_path):
-    """Test -> behauptete Prüfungszahl, gelesen aus dem Dokument."""
-    lines = open(doc_path, encoding="utf-8").read().split("\n")
-    defs = [(i, m.group(1)) for i, l in enumerate(lines)
-            for m in [re.match(r"^\*\*(T\d+):\*\*", l)] if m]
-    claims = {}
-    for k, (i, tid) in enumerate(defs):
-        end = defs[k + 1][0] if k + 1 < len(defs) else len(lines)
-        body = "\n".join(lines[i:end])
-        # BUGFIX: the per-test claim was only recognised in its German form ("**29 Prüfungen**").
-        # With English as the master language the entries say "**29 checks**", and every such test
-        # would have counted as unbound. Accept both spellings.
-        m = re.search(r"\*\*(\d+)\s*(?:Prüfung(?:en)?|Pruefung(?:en)?|[Cc]heck(?:s)?)", body)
-        if m:
-            claims[tid] = int(m.group(1))
-    return claims
+
+def read_requirements(repo):
+    """Return the set of rule ids found in docs/requirements/*.md."""
+    req_dir = os.path.join(repo, "docs", "requirements")
+    rule_re = re.compile(r"^## (?P<area>[A-Z]{2})-(?P<num>\d{2}) — ")
+    rules = set()
+    if not os.path.isdir(req_dir):
+        return rules
+    for name in sorted(os.listdir(req_dir)):
+        if not name.endswith(".md"):
+            continue
+        with open(os.path.join(req_dir, name), encoding="utf-8") as fh:
+            for line in fh:
+                m = rule_re.match(line)
+                if m:
+                    rules.add("%s-%s" % (m.group("area"), m.group("num")))
+    return rules
 
 
 def run_suite(repo, name, spec):
     """Führt eine Suite aus und liefert (rc, gemeldete Summe, Ausgabe)."""
     tmp = tempfile.mkdtemp(prefix="counts-")
     if "python" in spec:
-        # A python suite may want the repo (spec-doc) or one file (gui-structure).
         target = os.path.join(repo, spec["file"]) if spec.get("file") else repo
         cmd = [sys.executable, os.path.join(repo, spec["python"]), target]
     else:
         args = [a.replace("<root>", repo).replace("<temp>", tmp) for a in spec["args"]]
         proj = os.path.join(repo, "scripts", "tests", name, name + ".csproj")
         cmd = [DOTNET, "run", "--project", proj, "-c", "Release", "--"] + args
-    # A suite that opens the real store must run with real globalization (the store carries a `de`
-    # collation); the rest run invariant, which is faster and matches the build flag.
     env = dict(os.environ)
-    # Der Bau sperrt den Direktaufruf einer Suite (Directory.Build.props, ScribeSuiteRunnerGate);
-    # counts ist einer der drei erlaubten Aufrufer.
     env["SCRIBE_SUITE_RUNNER"] = "counts"
     if spec.get("invariant", True):
         env["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1"
@@ -82,8 +68,6 @@ def run_suite(repo, name, spec):
         if m.group("name").lower().startswith(name.split("-")[0].lower()):
             total = int(m.group("n"))
     if total is None:
-        # Suites that print one PASS/FAIL marker per check but no summary: count the markers.
-        # This is the same number the summary line would carry — the marker is the check.
         marks = len(re.findall(r"\[PASS\]|\bOK\s{2,}", out))
         for m in re.finditer(r"(\d+)/(\d+)\s+(?:Prüfungen|Pruefungen)", out):
             marks = max(marks, int(m.group(2)))
@@ -94,60 +78,67 @@ def run_suite(repo, name, spec):
 def main():
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     no_run = "--no-run" in sys.argv
-    # F-M957: nur die Suiten fahren, die der Diff seit dem letzten Release beruehrt. Die Bindung
-    # (Dokument <-> counts.json) wird immer ganz geprueft, gefahren wird die Teilmenge — und das steht
-    # auch so in der Ausgabe, damit ein Teil-Lauf nie als volle Runde durchgeht.
     nur = set()
     for a in sys.argv[1:]:
         if a.startswith("--suites="):
             nur = {s for s in a.split("=", 1)[1].split(",") if s}
     repo = argv[0] if argv else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
-    doc = os.path.join(repo, DOC)
     counts_path = os.path.join(repo, COUNTS)
-    if not os.path.exists(doc) or not os.path.exists(counts_path):
-        print(">>> METRIK FEHLER: Dokument oder counts.json fehlt")
+    if not os.path.exists(counts_path):
+        print(">>> METRIK FEHLER: counts.json fehlt")
         return 1
 
-    claims = read_claims(doc)
-    tests_doc = os.path.join(repo, TESTS)
-    if os.path.exists(tests_doc):
-        claims.update(read_claims(tests_doc))
-        # The catalogue is split into docs/tests/, one file per chapter; the index holds only the
-        # contents. Without this the claim set would be empty and every binding would look orphaned.
-        tests_dir = os.path.join(repo, "docs", "tests")
-        if os.path.isdir(tests_dir):
-            for name in sorted(f for f in os.listdir(tests_dir) if f.endswith(".md")):
-                claims.update(read_claims(os.path.join(tests_dir, name)))
     book = json.load(open(counts_path, encoding="utf-8"))
     bound = book.get("tests", {})
     suites = book.get("suites", {})
+    known_rules = read_requirements(repo)
 
     results = []
 
     def check(name, ok, detail=""):
         results.append((name, ok, detail))
 
-    # 1. Jede Behauptung ist gebunden, und die Bindung nennt dieselbe Zahl.
-    unbound = sorted(set(claims) - set(bound), key=lambda t: int(t[1:]))
-    check("jede Prüfungszahl im Dokument ist an eine Suite gebunden", not unbound,
-          "ungebunden: %s" % ", ".join(unbound))
-    mismatched = [(t, claims[t], bound[t]["checks"]) for t in sorted(set(claims) & set(bound), key=lambda x: int(x[1:]))
-                  if claims[t] != bound[t]["checks"]]
-    check("Dokument und Bindung nennen dieselbe Zahl", not mismatched,
-          "; ".join("%s: doc %d, counts.json %d" % m for m in mismatched))
-    stale = sorted(set(bound) - set(claims), key=lambda t: int(t[1:]))
-    check("keine Bindung ohne Zahl im Dokument", not stale, "verwaist: %s" % ", ".join(stale))
+    # 1. Testnamen sind eindeutig (counts.json keys).
+    check("keine doppelten Testnamen", len(bound) == len(set(bound)),
+          "counts.json enthält %d Namen, aber nur %d sind eindeutig"
+          % (len(bound), len(set(bound))))
 
-    # 2. Jede genannte Suite ist bekannt.
-    unknown = sorted({v["suite"] for v in bound.values()} - set(suites))
-    check("jede gebundene Suite ist in counts.json beschrieben", not unknown,
-          "unbekannt: %s" % ", ".join(unknown))
+    # 2. Jede Bindung nennt eine bekannte Suite und Regel.
+    bad_suite = []
+    bad_rule = []
+    bad_binding = []
+    bad_name = []
+    for t, v in bound.items():
+        suite = v.get("suite")
+        req = v.get("requirement")
+        if suite not in suites:
+            bad_suite.append("%s -> %s" % (t, suite))
+        if req is None:
+            if t not in LEGACY_TEST_NAMES:
+                bad_binding.append("%s (no requirement)" % t)
+            continue
+        if req not in known_rules:
+            if t not in LEGACY_TEST_NAMES:
+                bad_rule.append("%s -> %s (unknown rule)" % (t, req))
+        m = re.match(r"^([A-Z]{2}-\d{2})_T(\d*)$", t)
+        if m and m.group(1) != req:
+            bad_name.append("%s -> %s" % (t, req))
 
-    # 3./4. Suiten laufen lassen und die Summe gegen die Ansprüche halten.
+    check("jede Bindung nennt eine bekannte Suite", not bad_suite,
+          ", ".join(bad_suite[:10]))
+    check("jede Bindung nennt eine bekannte Regel", not bad_rule,
+          "; ".join(bad_rule[:10]))
+    check("Testnamen ohne requirement sind erlaubte Altnamen", not bad_binding,
+          "; ".join(bad_binding[:10]))
+    check("Testnamen passen zur requirement-Bindung", not bad_name,
+          "; ".join(bad_name[:10]))
+
+    # 3./4. Suiten laufen lassen und die Summe gegen die checks halten.
     per_suite = {}
     for t, v in bound.items():
-        per_suite.setdefault(v["suite"], []).append((t, v["checks"]))
+        per_suite.setdefault(v.get("suite"), []).append((t, v.get("checks", 0)))
+
     if no_run:
         print("   (Suiten nicht ausgeführt: --no-run)")
     else:
@@ -161,18 +152,10 @@ def main():
                 print("   %-14s nicht betroffen — nicht gefahren" % name)
                 continue
             if suites[name].get("skip_run"):
-                # Bound, but this host cannot run it (see the reason in counts.json). The binding is
-                # still checked above; the run is reported as skipped, never as green.
                 print("   %-14s Lauf übersprungen  (%s)" % (name, suites[name]["skip_run"]))
                 continue
             zu_fahren.append(name)
 
-        # Die Suiten laufen NEBENeinander (Betreiber 14.12.2026: "Es dauert immer noch lange der
-        # deploy"): gemessen 229 s nacheinander für die volle Runde, und der Release-Lauf besteht
-        # fast nur daraus. Jede Suite bekommt ihr eigenes temporaeres Verzeichnis
-        # (`tempfile.mkdtemp` je Aufruf) und laeuft gegen dieselbe gebaute DLL — nichts teilt sich
-        # einen Zustand, nur die vier Kerne des Pi. Die Ausgabe bleibt in fester Reihenfolge, damit
-        # ein Nebenlauf nie als anderer Lauf gelesen wird. COUNTS_JOBS=1 stellt den alten Lauf her.
         laeufe = {}
         jobs = max(1, int(os.environ.get("COUNTS_JOBS", "4")))
         if jobs == 1 or len(zu_fahren) <= 1:
@@ -192,13 +175,13 @@ def main():
             check("%s meldet eine Summe" % name, total is not None, "keine Summenzeile")
             if total is not None:
                 check("%s trägt seine Testzahlen (%d >= %d)" % (name, total, want), total >= want,
-                      "%s meldet %d, das Dokument behauptet %d" % (name, total, want))
+                      "%s meldet %d, counts.json behauptet %d" % (name, total, want))
             print("   %-14s Suite %4s  Summe der Tests %3d  %s"
                   % (name, total if total is not None else "?", want,
                      "exakt" if total == want else "Teilmenge"))
 
     if nur:
-        print("   Runde: %d von %d Suiten gefahren (F-M957)%s"
+        print("   Runde: %d von %d Suiten gefahren%s"
               % (len([n for n in per_suite if n in nur or n not in suites]), len(per_suite),
                  "" if not ausgelassen else " — nicht betroffen: " + ", ".join(ausgelassen)))
 

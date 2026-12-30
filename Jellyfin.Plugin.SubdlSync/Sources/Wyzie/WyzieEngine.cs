@@ -40,10 +40,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 /// (<see cref="SourceFetchRequest"/>). There is no container here: every row is ONE file
 /// (measured: 89 KB plain SRT, no ZIP), so <c>CanOfferSeasonPacks</c> stays off.
 /// <para>
-/// ONE REQUEST FOR BOTH HI SIDES (F-M1141). The open answer carries the hearing-impaired side and
+/// ONE REQUEST FOR BOTH HI SIDES (SR-39). The open answer carries the hearing-impaired side and
 /// the plain side completely; a second search with <c>hi=true</c> only repeated rows it already had
 /// (measured on three titles, 23.12.2026). The engine asks once without the mark and sieves the
-/// wanted side when reading — the same road as os and subf2m (F-M996).
+/// wanted side when reading — the same road as os and subf2m ().
 /// </para>
 /// </summary>
 public sealed class WyzieEngine : ISourceEngine
@@ -60,10 +60,10 @@ public sealed class WyzieEngine : ISourceEngine
     /// <summary>Field: download direction.</summary>
     public const string FieldDownloadEnabled = "downloadEnabled";
 
-    /// <summary>F-M1121: the strip of the free libraries — one row, caption in front.</summary>
+    /// <summary>SR-44: the strip of the free libraries — one row, caption in front.</summary>
     public const string GroupFree = "strip:free libraries";
 
-    /// <summary>F-M1121: the strip of the Pro libraries — the row below.</summary>
+    /// <summary>SR-44: the strip of the Pro libraries — the row below.</summary>
     public const string GroupPro = "strip:pro libraries";
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class WyzieEngine : ISourceEngine
     public const string FieldAiTranslations = "aiTranslations";
 
     /// <summary>
-    /// F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" und "Auch mit pack Schalter fuer whyzie"): the
+    /// SR-39 (Betreiber 23.12.2026: "Bau ein bitte" und "Auch mit pack Schalter fuer whyzie"): the
     /// season question runs on the SAME "Packs" switch every other source uses, so the page shows one
     /// kind of switch and not a private one. Off by default — the document names the price as
     /// "episodes x one search", charged up front for the whole season.
@@ -86,7 +86,7 @@ public sealed class WyzieEngine : ISourceEngine
     public static readonly IReadOnlyList<string> FreeSources = new[] { "charlie", "oscar", "quebec", "xray" };
 
     /// <summary>
-    /// F-M1161: the title the reset ping asks. Its answer is irrelevant — the request only has to be
+    /// SR-38: the title the reset ping asks. Its answer is irrelevant — the request only has to be
     /// BILLED, because that is what makes wyzie.io roll its day counter over. A well-known film id
     /// keeps the answer cheap and the row count small.
     /// </summary>
@@ -118,7 +118,7 @@ public sealed class WyzieEngine : ISourceEngine
         // Every row carries `isHearingImpaired`, and `hi=true` asks for the variant.
         CanHearingImpaired = true,
 
-        // F-M1141 (operator 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
+        // SR-39 (operator 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
         // zusammenfassen?"): the open answer already carries BOTH sides — measured the same day on
         // three titles: tt0118715 open 163 rows with 18 HI vs `hi=true` 18 rows, none missing;
         // tt0898266 S01E01 103 rows with 2 HI vs 2, none missing; tt0212671 S04E22 28 rows with 1 HI
@@ -156,7 +156,7 @@ public sealed class WyzieEngine : ISourceEngine
     private readonly WyzieClient _client;
 
     /// <summary>
-    /// F-M1133 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
+    /// SR-31 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
     /// the key is kept here as well, so the source can say NO before it knocks. Without it, wyzie sent a
     /// request, collected <c>401 API key required</c> from the server and logged a source error — while
     /// opensubtitles and subsource skip the same situation up front.
@@ -189,7 +189,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         Capabilities = Seat with
         {
-            // F-M1143: the season question only when the operator turned it on — the capability is
+            // SR-39: the season question only when the operator turned it on — the capability is
             // what makes the answer store ask a season in one key instead of one per episode.
             SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? false,
             Diagnostics = new WyzieDiagnostics(_client),
@@ -205,7 +205,7 @@ public sealed class WyzieEngine : ISourceEngine
     /// <summary>Gets the settings that were read.</summary>
     public SourceSettings Settings => _settings;
 
-    /// <summary>Gets a value indicating whether this engine carries a key — F-M1161 pings only then.</summary>
+    /// <summary>Gets a value indicating whether this engine carries a key — SR-38 pings only then.</summary>
     public bool HasKey => _key.Length > 0;
 
     /// <summary>Gets the libraries this run asks (the switches that are on).</summary>
@@ -220,11 +220,11 @@ public sealed class WyzieEngine : ISourceEngine
     {
         var felder = new List<SourceField>
         {
-            // F-M691: the direction switch stands BEFORE the access field — the coarsest question to a
+            // ST-28: the direction switch stands BEFORE the access field — the coarsest question to a
             // source first, exactly as at subsource.net.
             new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
                 Group: SourceField.Badges),
-            // F-M745/F-M1121 (operator instruction 20.12.2026: "bitte sub.wyzie/reedem als link wie
+            // CF-10/SR-44 (operator instruction 20.12.2026: "bitte sub.wyzie/reedem als link wie
             // alle anderen auch, das wort free bitte weglassen"): the address is a link like on the
             // other cards, and the sentence says key, not free key.
             new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty,
@@ -236,7 +236,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         foreach (string bibliothek in FreeSources)
         {
-            // F-M1121 (operator instruction 20.12.2026: "free nebenander, darunter pro nebeneinander"):
+            // SR-44 (operator instruction 20.12.2026: "free nebenander, darunter pro nebeneinander"):
             // the libraries stand as two strips — the free four in one row, the nine Pro ones in the
             // next. The caption carries the word, the switches carry only their codename.
             felder.Add(new SourceField(
@@ -259,14 +259,14 @@ public sealed class WyzieEngine : ISourceEngine
 
         felder.Add(new SourceField(
             FieldAiTranslations,
-            // F-M1123 (operator finding 20.12.2026: "im wyzi gui ist wieder deutscher text
+            // SR-44 (operator finding 20.12.2026: "im wyzi gui ist wieder deutscher text
             // gelandet"): the page is English — the label and its help sentence follow.
             "AI translations",
             SourceFieldKind.Switch,
             Default: "false",
             Help: "Includes machine-translated rows. Off: machine=exclude."));
 
-        // F-M1143 (operator 23.12.2026: "Auch mit pack Schalter fuer whyzie"): the same "Packs"
+        // SR-39 (operator 23.12.2026: "Auch mit pack Schalter fuer whyzie"): the same "Packs"
         // switch the other sources carry. Off by default, because the document names the price of the
         // season question — "episodes x one search", charged up front for the whole season.
         felder.Add(new SourceField(
@@ -342,7 +342,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         var kandidaten = new List<SourceCandidate>();
 
-        // F-M1137: a probe owed from an expired reset window costs ONE request, not one per sub-source.
+        // SR-38: a probe owed from an expired reset window costs ONE request, not one per sub-source.
         // The state file says whether such a probe is pending; the first answer settles it, whatever it says.
         IReadOnlyList<string> bibliotheken = Libraries;
         string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
@@ -357,7 +357,7 @@ public sealed class WyzieEngine : ISourceEngine
             }
         }
 
-        // F-M1139 (Betreiber 23.12.2026: "Season plus Sprachen alle Hits und die Kandidatenliste in den
+        // SR-39 (Betreiber 23.12.2026: "Season plus Sprachen alle Hits und die Kandidatenliste in den
         // api cache"): ONE question for every language. The service's own document says `language` is
         // "comma separated: ISO 639-1 codes (en) or BCP 47 tags (pt-BR, zh-TW, es-419)" and that a
         // search costs "1 request per source" — the language list is free. The first build of this
@@ -378,7 +378,7 @@ public sealed class WyzieEngine : ISourceEngine
             gewuenscht.Add(kanonisch);
         }
 
-        // F-M1139: the asked languages go into the query, comma separated. One request keeps its
+        // SR-39: the asked languages go into the query, comma separated. One request keeps its
         // price (1 per source); the service does the filtering, which is the step that was missing.
         string sprachListe = string.Join(
             ",",
@@ -394,7 +394,7 @@ public sealed class WyzieEngine : ISourceEngine
                 "wyzie.io knows none of the languages this request names"));
         }
 
-        // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte"): the season question. The interface offers
+        // SR-39 (Betreiber 23.12.2026: "Bau ein bitte"): the season question. The interface offers
         // ONE call for every episode of a season (`/search/season`, documented in
         // sub.wyzie.io/openapi.json) — the answer carries, per episode, the subtitle the service itself
         // picked. The price is named by the document as well: episodes × one search, charged up front,
@@ -454,7 +454,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         foreach (WyzieHit treffer in antwort.Hits)
         {
-            // F-M1139: the answer carries every language. A row belongs to this request when its own
+            // SR-39: the answer carries every language. A row belongs to this request when its own
             // language (or, for a regional tag like `en-GB`, its base) is one of the asked ones.
             // The row's own field is still checked — an unknown code is answered with whatever.
             string haus = WyzieLanguages.FromSite(treffer.Language)
@@ -471,7 +471,7 @@ public sealed class WyzieEngine : ISourceEngine
                 continue;
             }
 
-            // F-M1029 (the same rule as at subsource.net): a row the service marks as
+            // LG-06 (the same rule as at subsource.net): a row the service marks as
             // machine translated is not a candidate unless the operator asked for them.
             if (ExcludeMachine && (treffer.Machine || treffer.Ai))
             {
@@ -502,7 +502,7 @@ public sealed class WyzieEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M1161 (operator order 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5
+    /// SR-38 (operator order 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5
     /// plus 20 Minuten, falls wyzie konfiguriert ist"): spend the day's probe at the reset instead of
     /// leaving it to the next run. The counter of wyzie.io does not roll over on the clock — only a
     /// BILLED request moves it (measured 22.12.2026), which is why the bar stayed on the old day
@@ -580,7 +580,7 @@ public sealed class WyzieEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M1143: one question per language for the whole season — the rows the service picked, one per
+    /// SR-39: one question per language for the whole season — the rows the service picked, one per
     /// episode. Each row becomes a candidate of its own episode, so the run keeps deciding per episode
     /// whether it takes the file; only the ASKING is shortened.
     /// </summary>
@@ -728,7 +728,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         string name = dateiname.Length > 0 ? dateiname : id + ".srt";
 
-        // F-M980 ("we cache everything") for this source too: a row IS one file, so the store takes it
+        // SR-34 ("we cache everything") for this source too: a row IS one file, so the store takes it
         // as well — the same file asked for twice must not cost a second request.
         string cacheSchluessel = "wyzie-" + id + ".srt";
         if (_context.ArchiveCache is { } ablage

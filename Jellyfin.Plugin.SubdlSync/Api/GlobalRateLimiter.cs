@@ -16,13 +16,13 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// The pacing rhythm shared by the upload AND the download pipeline (F-M20/F-M26).
+/// The pacing rhythm shared by the upload AND the download pipeline (RS-01/RS-03).
 /// <para>
 /// It owns NO budget. An earlier build kept a per-run hourly call bucket here and let it
 /// stop a run — a limit the plugin had invented itself and then obeyed. SubDL publishes
 /// only DAILY counters, so the bucket stopped runs the server would have allowed; it is
 /// removed (03.10.2026, user decision). What remains is the spacing between calls and the
-/// plus/minus 30 % jitter on real transfers (anti-thundering-herd, F-M26).
+/// plus/minus 30 % jitter on real transfers (anti-thundering-herd, RS-03).
 /// </para>
 /// <para>Nothing in this class can refuse a call. Thread-safe across both pipelines.</para>
 /// </summary>
@@ -31,10 +31,10 @@ public sealed class GlobalRateLimiter
     /// <summary>
     /// Initializes a new instance of the <see cref="GlobalRateLimiter"/> class.
     /// </summary>
-    /// <param name="transfersPerHour">Configured transfer rate (F-M20). It is the base for the
+    /// <param name="transfersPerHour">Configured transfer rate (RS-01). It is the base for the
     /// interval between two real transfers (3600/rate); it is NOT a ceiling — nothing here
     /// counts calls or refuses one.</param>
-    /// <param name="minCallPauseSec"> (user decision 15.09.2026, F-M1209): pause between two API calls
+    /// <param name="minCallPauseSec"> (user decision 15.09.2026, RS-01): pause between two API calls
     /// in seconds (0.1–2, default 0.5). Overrides the derived 3600/rate interval when set;
     /// SubDL allows 600 req/min (0.1 s spacing).</param>
     public GlobalRateLimiter(int transfersPerHour, double minCallPauseSec = -1)
@@ -48,14 +48,14 @@ public sealed class GlobalRateLimiter
         MinCallPauseSec = minCallPauseSec < 0 ? -1 : Math.Clamp(minCallPauseSec, 0.1, 2);
     }
 
-    /// <summary>Gets the configured transfer rate (transfers per hour, F-M20).</summary>
+    /// <summary>Gets the configured transfer rate (transfers per hour, RS-01).</summary>
     public int TransfersPerHour { get; }
 
     /// <summary>Gets the explicit pause between API calls (seconds); -1 = derive from the transfer rate.</summary>
     public double MinCallPauseSec { get; }
 
     /// <summary>
-    /// F-M26a: pause between two bare API calls that carry no actual transfer (an empty
+    /// TM-04: pause between two bare API calls that carry no actual transfer (an empty
     /// search, a skip, a metadata lookup). Deterministic: the explicit
     /// <see cref="MinCallPauseSec"/> when configured, otherwise the interval derived from the
     /// transfer rate (3600/rate). This pause carries NO jitter — the jitter belongs to the
@@ -76,7 +76,7 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
-    /// F-M954: the spacing between two real transfers WITHOUT jitter — exactly the configured rate
+    /// RS-02: the spacing between two real transfers WITHOUT jitter — exactly the configured rate
     /// (3600/rate; at 500/h that is 7.2 s). Operator instruction 10.12.2026, verbatim: "And the download
     /// rate limit similarly. Current download started minus last download finished, and if time is still
     /// left, the rest of the transfer — currently 500/h — should be waited for." The slot
@@ -87,8 +87,8 @@ public sealed class GlobalRateLimiter
     public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
 
     /// <summary>
-    /// F-M26: pause between two REAL transfers (upload→upload, download→download): the
-    /// steered interval (3600/rate), randomised by ±30 %. Since F-M954 the jitter applies only to
+    /// RS-03: pause between two REAL transfers (upload→upload, download→download): the
+    /// steered interval (3600/rate), randomised by ±30 %. Since RS-02 the jitter applies only to
     /// the small offsets; the transfer slot itself uses <see cref="TransferIntervalMs"/>.
     /// </summary>
     /// <returns>Delay in milliseconds.</returns>
@@ -96,19 +96,19 @@ public sealed class GlobalRateLimiter
     {
         int baseMs = Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
 
-        // ±30 % around the base pause (F-M26 band). Random.Shared is thread-safe, so the
+        // ±30 % around the base pause (RS-03 band). Random.Shared is thread-safe, so the
         // rhythm needs no lock of its own.
         return (int)(baseMs * (Random.Shared.NextDouble() * 0.6 + 0.7));
     }
 
     /// <summary>
-    /// F-M310: milliseconds of audio alignment not yet credited against the transfer rhythm.
+    /// LG-11: milliseconds of audio alignment not yet credited against the transfer rhythm.
     /// Written on the thread that measured a fit, read at the next pause.
     /// </summary>
     private long _fitMsPending;
 
     /// <summary>
-    /// F-M310: books the duration of one audio alignment. The alignment runs AFTER a subtitle was
+    /// LG-11: books the duration of one audio alignment. The alignment runs AFTER a subtitle was
     /// downloaded and BEFORE the next real download, so it sits inside a transfer pause that was
     /// sized for a download only — the rhythm was charging the run for time it spent correcting,
     /// not transferring. Nothing is banked: the credit can only bring the NEXT pause down.
@@ -128,7 +128,7 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
-    /// F-M310: the pause before a real transfer, less the alignment time booked since the last
+    /// LG-11: the pause before a real transfer, less the alignment time booked since the last
     /// one. Floor 0: the plugin never waits a negative time, and an alignment longer than the
     /// pause simply means no further wait. The credit is CONSUMED here — taking it twice would
     /// shrink two pauses for one alignment.
@@ -145,7 +145,7 @@ public sealed class GlobalRateLimiter
         return (int)Math.Max(0, pause - credit);
     }
 
-    // ---- F-M594: the rhythm as a slot before the transfer ------------------------------------
+    // ---- RS-02: the rhythm as a slot before the transfer ------------------------------------
     //
     // Operator instruction 18.11.2026: "Can the time difference since the last
     // download/upload end be measured and the pause adjusted exactly? Then the
@@ -162,26 +162,26 @@ public sealed class GlobalRateLimiter
     // The anchor is STATIC: upload and download share `UploadsPerHour` (one field, one
     // rate), so they also share the anchor — otherwise each direction would pay its own
     // rhythm and the sum would sit above the setting. It counts only REAL transfers
-    // (F-M547/F-M589): a track without a transfer does not set it, so the next one starts
+    // (QA-11/UP-39): a track without a transfer does not set it, so the next one starts
     // without waiting.
 
-    /// <summary>F-M594: end of the last real transfer, shared process-wide (upload + download).</summary>
+    /// <summary>RS-02: end of the last real transfer, shared process-wide (upload + download).</summary>
     private static DateTime _lastTransferDoneUtc = DateTime.MinValue;
 
-    /// <summary>F-M594: lock around the anchor — a track's sources run in parallel.</summary>
+    /// <summary>RS-02: lock around the anchor — a track's sources run in parallel.</summary>
     private static readonly object _slotLock = new();
 
     /// <summary>
-    /// F-M594: waits until the next transfer slot is reached. The target is
+    /// RS-02: waits until the next transfer slot is reached. The target is
     /// "end of the last transfer + interval (3600/rate, ±30 %)"; only the
     /// difference is waited. Without an anchor (first transfer, or the last one is long past) nothing
     /// waits — the rate is a ceiling, not a metronome that catches up on idle time.
     /// </summary>
     /// <param name="ct">Cancellation of the run.</param>
-    /// <returns>F-M954: the time actually waited (zero when the slot was already reached).</returns>
+    /// <returns>RS-02: the time actually waited (zero when the slot was already reached).</returns>
     public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)
     {
-        // F-M954: the target is the configured rate without jitter — at 500/h seven seconds and
+        // RS-02: the target is the configured rate without jitter — at 500/h seven seconds and
         // two hundred milliseconds, not scattered between 5.0 and 9.4 s.
         int interval = TransferIntervalMs();
         DateTime anchor;
@@ -206,9 +206,9 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
-    /// F-M594: sets the anchor to NOW — after a transfer that really moved bytes.
+    /// RS-02: sets the anchor to NOW — after a transfer that really moved bytes.
     /// A track that transfers nothing (skip, gate, failure without response) does NOT call this;
-    /// it must not punish the rhythm (F-M547/F-M589).
+    /// it must not punish the rhythm (QA-11/UP-39).
     /// </summary>
     public void MarkTransferDone()
     {
@@ -220,7 +220,7 @@ public sealed class GlobalRateLimiter
 
     /// <summary>
     /// Waits one bare-call pause. This is the whole throttle now — it cannot fail, because
-    /// there is no bucket left to run dry (F-M20).
+    /// there is no bucket left to run dry (RS-01).
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task that completes after the pause.</returns>

@@ -90,7 +90,7 @@ public static class WyzieLanguages
                 continue;
             }
 
-            // Bokmål and Nynorsk are ONE language in this house (F-M371): the API carries it as `no`.
+            // Bokmål and Nynorsk are ONE language in this house (ST-07): the API carries it as `no`.
             string seite = zeile.TwoLetter.ToLowerInvariant();
             if (zeile.Terminologic is "nob" or "nno" || zeile.Bibliographic is "nob" or "nno")
             {

@@ -13,7 +13,7 @@ Eight endpoints carry one per source and direction, and the rest of the plugin s
 
 **subf2m.co brings no endpoint class either.** subf2m.co delivers its subtitles as containers it fetches itself (the pipeline calls that engine's `FetchAsync`), and it has no upload line at all: the page has no submission form (`/upload` answers 404). Its four page shapes, its 59 language keys and its two pack traps stand in [SUBF2M.md](SUBF2M.md).
 
-**subsource.net brings no endpoint class, and that is on purpose.** subsource.net delivers its subtitles as containers it fetches itself, so the pipeline calls *that* engine's `FetchAsync` with the handle the search produced (F-M769/F-M1125). It therefore adds no `…Endpoint` type, and it adds no upload line either: the documented API has no submit route. Its routes, its limits and its own waits stand in [SUBSOURCE.md](SUBSOURCE.md).
+**subsource.net brings no endpoint class, and that is on purpose.** subsource.net delivers its subtitles as containers it fetches itself, so the pipeline calls *that* engine's `FetchAsync` with the handle the search produced (CF-23/SR-29). It therefore adds no `…Endpoint` type, and it adds no upload line either: the documented API has no submit route. Its routes, its limits and its own waits stand in [SUBSOURCE.md](SUBSOURCE.md).
 
 **yts-subs.com brings no endpoint class either.** Its archive address follows from the row's slug
 (`https://subtitles.yts-subs.com/subtitles/<slug>.zip`), so the engine fetches the file itself
@@ -81,11 +81,11 @@ It builds the form and sends multipart. Dry run is the default and is set from o
 
 Both fields have been carried since schema 10, in `sidecars` and in `embeds`. A tvst find is unambiguously identifiable: the id names the entry on the site and the content hash names the text, so both together are unambiguous and stored in the plugin database, not only in the log. `null` means "this row says nothing" — old row, hand copy, embedded track — and is never guessed, because a writer without knowledge does not delete an existing statement.
 
-## A find is never uploaded (F-M487)
+## A find is never uploaded (TM-12)
 
 `Provenance.MayUploadTo` holds the cross rule in one place. A known origin allows only the own source, so a tvst find never goes to SubDL and a SubDL find never to tvst. An unknown origin allows every endpoint, otherwise the operator could no longer upload their own files. The rejection lands in the log as `cross-source: subtitle came from tvsubtitles, not uploading it to subdl`. The upload reads the origin before choosing the endpoint, via the content hash in `Registry.GetOrigin`, and the download writes it when saving with `Provenance.Name(cand.Provider)` plus the source's id.
 
-## Four marks, one per source and direction (F-M488)
+## Four marks, one per source and direction (TM-12)
 
 | Field | When it is filled | Where the value comes from |
 |---|---|---|
@@ -106,8 +106,8 @@ With Auto-Sync on, a download counts as successful when the version passed signi
 
 ## Uploaded per source
 
-The receipt is a row in the mark matrix: `Kind = track` or `file`, one `SourceId`, and `UploadedAt` set (F-M670,
-F-M977). Filled means uploaded, empty means not, an id inside is a handle that may arrive later. The per-source
+The receipt is a row in the mark matrix: `Kind = track` or `file`, one `SourceId`, and `UploadedAt` set (ST-19,
+UP-42). Filled means uploaded, empty means not, an id inside is a handle that may arrive later. The per-source
 columns `ScribeUploadedAt` and `TvSubtitlesUploadedAt` are gone; a row that carried them was folded into the
 matrix by the migration.
 
@@ -138,4 +138,4 @@ It drives the tvsubtitles side over a faked HTTP handler against the real pages 
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M372, F-M452, F-M477, F-M481, F-M482, F-M483, F-M484, F-M486, F-M487, F-M488, F-M489, F-M490, F-M491, F-M494 and F-M495; T204 runs in `endpoints`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly ST-22, DL-21, CF-13, TM-10, TM-10, TM-11, TM-11, TM-12, TM-12, TM-12, TM-13, TM-13, TM-14, TM-14 and TM-14; T204 runs in `endpoints`.

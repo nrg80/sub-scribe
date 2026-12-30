@@ -11,7 +11,7 @@
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M517: HOW a counterpart-site number (<c>MsubMovieId</c>, <c>TvstShowId</c>) reached the media item.
+/// TM-16: HOW a counterpart-site number (<c>MsubMovieId</c>, <c>TvstShowId</c>) reached the media item.
 /// <para>
 /// The answer is part of the result, not decoration: a line that claims "stored"
 /// without saying by what was the defect — the media hash is missing for a file that has no

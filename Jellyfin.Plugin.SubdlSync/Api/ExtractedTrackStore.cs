@@ -19,7 +19,7 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M784 to F-M788: the cache for the extracted subtitle tracks — one track, one ZIP,
+/// CF-22 to CF-22: the cache for the extracted subtitle tracks — one track, one ZIP,
 /// in the same folder and under the same roof as the archives.
 /// <para>
 /// WHY: a track has to leave the media container before it goes anywhere. Until 12.3.8.75 this
@@ -45,7 +45,7 @@ public static class ExtractedTrackStore
 
     /// <summary>
     /// The stamp every entry carries. A fixed point in time, so two writes of the same text give the same
-    /// bytes and a hit cannot be told from a fresh extraction (F-M787).
+    /// bytes and a hit cannot be told from a fresh extraction (CF-22).
     /// </summary>
     public static readonly DateTimeOffset FixedStamp = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -92,7 +92,7 @@ public static class ExtractedTrackStore
 
 
     /// <summary>
-    /// F-M1021 (concept paper "pack building without file access", stage 1): the content signature
+    /// CF-20 (concept paper "pack building without file access", stage 1): the content signature
     /// of a subtitle track. It contains ONLY what describes the text — codec, title, forced, default.
     /// The language code deliberately does NOT belong to it: if it is written into the container
     /// afterwards, the text does not change, and the stored text has to keep applying. Exactly this
@@ -119,7 +119,7 @@ public static class ExtractedTrackStore
     }
 
     /// <summary>
-    /// F-M1021: the content key of a track. It carries item, position and signature — no
+    /// CF-20: the content key of a track. It carries item, position and signature — no
     /// size and no time. A write into the file therefore does not invalidate it.
     /// </summary>
     /// <param name="itemId">Identifier of the media item.</param>
@@ -163,7 +163,7 @@ public static class ExtractedTrackStore
         => TryGet(store, itemId, mediaPath, position, null, out text);
 
     /// <summary>
-    /// F-M1021: reads a track. First the exact key (size and time match), then the
+    /// CF-20: reads a track. First the exact key (size and time match), then the
     /// content one — that one applies when the file was merely touched or re-tagged.
     /// </summary>
     /// <param name="store">The shared store.</param>
@@ -210,7 +210,7 @@ public static class ExtractedTrackStore
         if (text == null)
         {
             // An entry that can no longer be unpacked is not a hit: it is removed, not
-            // repaired (F-M787). The next run extracts the track afresh.
+            // repaired (CF-22). The next run extracts the track afresh.
             store.Remove(key, "unreadable");
             return false;
         }
@@ -231,7 +231,7 @@ public static class ExtractedTrackStore
         => Put(store, itemId, mediaPath, position, null, text);
 
     /// <summary>
-    /// F-M1021: stores a track — under the exact key AND under the content one. The
+    /// CF-20: stores a track — under the exact key AND under the content one. The
     /// content one survives a later re-tagging of the file.
     /// </summary>
     /// <param name="store">The shared store.</param>

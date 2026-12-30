@@ -39,7 +39,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// handle carries both — <c>f:&lt;file_id&gt;:&lt;set_id&gt;</c> —, so that the fetch does not have to guess and
 /// the answer still reports the set identifier as <c>reference</c>.
 /// <para>
-/// ONE REQUEST PER QUERY FORM, WITH THE WHOLE LIST (F-M1188). Every query carries the languages as
+/// ONE REQUEST PER QUERY FORM, WITH THE WHOLE LIST (UP-50). Every query carries the languages as
 /// one comma list: <c>languages=en,de</c> answered 8 rows (7 English, 1 German) where
 /// <c>languages=en</c> alone answered 7 (measured 27.12.2026). A second target language therefore
 /// costs no second request.
@@ -53,19 +53,19 @@ public sealed class OsEngine : ISourceEngine
     /// <summary>The handle carries its provenance: <c>f:</c> + file identifier + <c>:</c> + set identifier.</summary>
     private const string HandlePrefix = "f:";
 
-    /// <summary>F-M691: the upload switch in the own file of this source.</summary>
+    /// <summary>ST-28: the upload switch in the own file of this source.</summary>
     public const string FieldUploadEnabled = SourceSwitches.UploadField;
 
-    /// <summary>F-M691: the download switch in the own file of this source.</summary>
+    /// <summary>ST-28: the download switch in the own file of this source.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M683: the key of the consumer key (<c>Api-Key</c>) in the own file.</summary>
+    /// <summary>ST-27: the key of the consumer key (<c>Api-Key</c>) in the own file.</summary>
     public const string FieldApiKey = "apiKey";
 
-    /// <summary>F-M694: the key of the account name in the own file.</summary>
+    /// <summary>ST-28: the key of the account name in the own file.</summary>
     public const string FieldAccount = "account";
 
-    /// <summary>F-M694: the key of the account password in the own file.</summary>
+    /// <summary>ST-28: the key of the account password in the own file.</summary>
     public const string FieldPassword = "password";
 
     /// <summary>
@@ -113,7 +113,7 @@ public sealed class OsEngine : ISourceEngine
     /// Initializes a new instance of the <see cref="OsEngine"/> class.
     /// </summary>
     /// <param name="context">What the plugin hands over (HttpClient, logger, clock, data folder).</param>
-    /// <param name="settings">F-M683: the settings from the own file of this source.</param>
+    /// <param name="settings">ST-27: the settings from the own file of this source.</param>
     public OsEngine(SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
@@ -129,7 +129,7 @@ public sealed class OsEngine : ISourceEngine
             Password = Settings.Secret(FieldPassword),
         };
 
-        // F-M814: the run passes its debug channel into the context, the engine attaches it to the client —
+        // SR-22: the run passes its debug channel into the context, the engine attaches it to the client —
         // the same place where the three other clients get their `DebugTrace += OnApiTrace`. If
         // the channel is missing (status query, test rig), the subscription stays off and it costs no line.
         if (context.Trace is not null)
@@ -137,13 +137,13 @@ public sealed class OsEngine : ISourceEngine
             _client.DebugTrace += context.Trace;
         }
 
-        // F-M866: the own self-report — the status of the last search answer, so that an empty
+        // SR-41: the own self-report — the status of the last search answer, so that an empty
         // answer counts as an answer and not as a system fault.
         Capabilities = Seat with { Diagnostics = new OsDiagnostics(_client) };
     }
 
     /// <summary>
-    /// F-M866: the self-report of this source about its own path; the run only sees the
+    /// SR-41: the self-report of this source about its own path; the run only sees the
     /// interface. What the source does not carry stays empty (0 or null).
     /// </summary>
     private sealed class OsDiagnostics : ISourceDiagnostics
@@ -164,9 +164,9 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: what opensubtitles.com IS — a session of its own (no family), for films AND series, with
+    /// SR-05: what opensubtitles.com IS — a session of its own (no family), for films AND series, with
     /// quota, without follow-up, without a report path, without a season container.
-    /// F-M769: <see cref="SourceCapabilities.SendsMediaHash"/> is its peculiarity — it assigns a submission
+    /// CF-23: <see cref="SourceCapabilities.SendsMediaHash"/> is its peculiarity — it assigns a submission
     /// via the hash of the video file and its size to a file.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
@@ -180,7 +180,7 @@ public sealed class OsEngine : ISourceEngine
         // source carries NO upload endpoint (neither in the API reference nor in the OpenAPI file,
         // read 29.11.2026) — the route is measured (201), but not promised.
         //
-        // F-M810 (measured 29.11.2026, corrects an earlier reading): the entry DOES arrive — a file
+        // SR-20 (measured 29.11.2026, corrects an earlier reading): the entry DOES arrive — a file
         // submitted on 16.08.2026 was findable again via its moviehash and via parent_imdb_id+season+episode
         // (entry 11822640, feature_id 1048273, episode "Into the Abyss"). What is missing
         // is the ASSIGNMENT: uploader = "Anonymous", uploader_id = null — so no list of its own, no
@@ -199,11 +199,11 @@ public sealed class OsEngine : ISourceEngine
         // hearing_impaired is a field of the search AND a field of the submission (measured).
         CanHearingImpaired = true,
 
-        // F-M996: the search names no HI trait, it delivers both sides and marks each hit
+        // : the search names no HI trait, it delivers both sides and marks each hit
         // (measured: `hearing_impaired` stands in the attribute of the entry, not in the query).
         SearchSweepsBothHiSides = true,
 
-        // F-M809: /download accepts in_fps and out_fps and converts on the server
+        // SR-19: /download accepts in_fps and out_fps and converts on the server
         // (documented in the OpenAPI file; the fields have stood there since the first export). Thereby
         // a candidate at 25 fps for a file at 23.976 fps is no longer an exclusion but a
         // job — the three legacy sources cannot do that and keep discarding.
@@ -218,15 +218,15 @@ public sealed class OsEngine : ISourceEngine
         // Titles are found via identifiers; the interface has no way to create one.
         CanCreateTitle = false,
 
-        // F-M625: 20 fetches a day (VIP 1000), reset 00:00 UTC — measured on /infos/user.
+        // SR-01: 20 fetches a day (VIP 1000), reset 00:00 UTC — measured on /infos/user.
         CanQuota = true,
 
         ServesSeries = true,
         ServesMovies = true,
 
-        SendsMediaHash = true,   // F-M769: moviehash + moviebytesize bei der Abgabe
+        SendsMediaHash = true,   // CF-23: moviehash + moviebytesize bei der Abgabe
 
-        // F-M769: the fourth source has NO legacy client of this build — it hangs in the endpoint catalogue
+        // CF-23: the fourth source has NO legacy client of this build — it hangs in the endpoint catalogue
         // on the general engine endpoint. Until step B merges the legacy endpoints, that is the one
         // line where this difference stands (and not a name comparison in the flow).
         UsesEngineEndpoint = true,
@@ -250,7 +250,7 @@ public sealed class OsEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: the settings that this engine has read from its file.</summary>
+    /// <summary>Gets ST-27: the settings that this engine has read from its file.</summary>
     public SourceSettings Settings { get; }
 
     /// <summary>Gets the client of this source — for tests and the self-report.</summary>
@@ -272,7 +272,7 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
-        // F-M1159 (operator order 25.12.2026): no anonymous search, no free five a day. The source is
+        // SR-31 (operator order 25.12.2026): no anonymous search, no free five a day. The source is
         // usable with an API key AND an account — anything else asks a service that would answer with
         // a quota of five and no account behind it.
         if (!_client.HasCredentials)
@@ -304,7 +304,7 @@ public sealed class OsEngine : ISourceEngine
         var fragen = new List<OsQuery>();
         if (request.IsSeries)
         {
-            // F-M826 (operator question 30.11.2026: "Why do we have no hash search for series at os?
+            // SR-21 (operator question 30.11.2026: "Why do we have no hash search for series at os?
             // Ladder: hash, imdb, tmdb, name?"): the file hash was passed along with EVERY request
             // (`osHash: mediaHash` in the flow), but only asked in the film branch — with an episode
             // the same hash identifies the episode file just as well. It now stands first for both media kinds.
@@ -324,7 +324,7 @@ public sealed class OsEngine : ISourceEngine
             }
             else if (tmdb.Length > 0)
             {
-                // F-M825 (operator order 30.11.2026: "Then build in a fallback"): the series path knew
+                // SR-21 (operator order 30.11.2026: "Then build in a fallback"): the series path knew
                 // ONLY the IMDb identifier and fell back to the name without it. Measured on 30.11.2026 on
                 // Breaking Bad (TMDb 1396): `tmdb_id` with `type=episode` and season/episode delivers the
                 // entries of the series (37 for DE) — the identifier of the SERIES is a valid search key,
@@ -423,7 +423,7 @@ public sealed class OsEngine : ISourceEngine
             }
         }
 
-        // F-M825: the TMDb way asks the SERIES, and the source does not filter season and episode along
+        // SR-21: the TMDb way asks the SERIES, and the source does not filter season and episode along
         // (measured: 37 hits for S01E01, first hit S01E07). An entry that names an OTHER episode
         // is not this episode — it drops out here. If an entry knows nothing, it stays:
         // only what contradicts itself is filtered.
@@ -474,7 +474,7 @@ public sealed class OsEngine : ISourceEngine
                 OriginalName = t.FileName.Length > 0 ? t.FileName : null,
                 EntryId = t.SrtId,
 
-                // F-M808: the ADDRESS is the page of the entry, not its identifier. Here stood the
+                // SR-18: the ADDRESS is the page of the entry, not its identifier. Here stood the
                 // set identifier, and because the flow used the address as a handle, it fetched a
                 // foreign file with it (measured: 8077308 → "Sanford and Son", 647 cues, Croatian, instead of
                 // "dir com" with 1861 cues, German). A wrong address now fails loudly (406)
@@ -564,7 +564,7 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
-        // F-M980 (operator order 12.12.2026: "we cache everything … everything we download"):
+        // SR-34 (operator order 12.12.2026: "we cache everything … everything we download"):
         // ask the shelf first. A hit costs NO fetch — and thereby no unit of the
         // daily quota. The key names the file itself (file_id), not the page: the
         // source delivers one body per file, and two files must not share a row.
@@ -574,7 +574,7 @@ public sealed class OsEngine : ISourceEngine
             && ausAblage is { Length: > 0 })
         {
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, {subsInAblage} subtitle(s), no request spent (F-M980)");
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, {subsInAblage} subtitle(s), no request spent (SR-34)");
             return new SourceFetchAnswer(
                 ausAblage,
                 "os-" + dateiId + ".srt",
@@ -591,7 +591,7 @@ public sealed class OsEngine : ISourceEngine
             // MEASURED: the file identifier MUST stand here. With the set identifier the source
             // also answers 200 with a valid SRT, deducts the quota and delivers a completely foreign
             // subtitle — the error looks like a success.
-            // F-M809: the conversion stands in the order (only sources with this capability get it
+            // SR-19: the conversion stands in the order (only sources with this capability get it
             // filled in). Without it the fetch goes out unchanged.
             OsTicket ticket = await _client
                 .DownloadAsync(dateiId, request.InFps, request.OutFps, ct)
@@ -613,7 +613,7 @@ public sealed class OsEngine : ISourceEngine
                 ? ticket.FileName
                 : "os-" + dateiId + ".srt";
 
-            // F-M980: the body moves into the shelf — even a single SRT, which is packed into
+            // SR-34: the body moves into the shelf — even a single SRT, which is packed into
             // a one-entry container for that. Next time the same file costs
             // neither a fetch nor quota.
             _context.ArchiveCache?.PutBody(cacheKey, bytes, name, request.Language);
@@ -744,7 +744,7 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M685: the verdict of the source into the ONE outcome of the boundary. On the measured behaviour:
+    /// ST-35: the verdict of the source into the ONE outcome of the boundary. On the measured behaviour:
     /// 200/201 is accepted, 409 "already in database" is accepted as well (the file lies there already
     /// — more the run did not want), 401 is failed (login), 406/429 is busy
     /// (quota or throttling), 400 is a refusal with the plain text of the source.
@@ -772,7 +772,7 @@ public sealed class OsEngine : ISourceEngine
             return SourceSendAnswer.Accepted(reason: "already in database");
         }
 
-        // F-M815 (measured 29.11.2026, 21:34): a 403 here is NO transient error but a
+        // SR-20 (measured 29.11.2026, 21:34): a 403 here is NO transient error but a
         // no with a name. The plain text of the source read
         // {"error_code":"uploads_not_enabled","message":"Uploads are not enabled for this API consumer.
         // Please contact us to request upload access."} — this consumer key may not submit at all.

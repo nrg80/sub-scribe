@@ -9,7 +9,7 @@ plugin takes it once, unpacks what it needs and books the result.
 may offer archives at all, and `Prefer season pack` (`preferSeasonZip`) decides whether a site that
 offers archives is asked for one. On the tvsubtitles side the preference switches the season page
 on, the SubDL side is ordered by the run itself, and on the subsource.net side both switches
-together decide whether an archive becomes a candidate at all (F-M831).
+together decide whether an archive becomes a candidate at all (SR-32).
 
 ## The order of a run
 
@@ -32,19 +32,19 @@ fits the runtime. A failed gate saves nothing, and a later member of the same ar
 
 ## What is counted
 
-A saved file always lands in exactly one bucket (F-M832): without the audio significance in *saved without
-significance*, with it as *Season packs downloaded* (one archive counts once, F-M759) or as *Downloaded*
+A saved file always lands in exactly one bucket (SR-35): without the audio significance in *saved without
+significance*, with it as *Season packs downloaded* (one archive counts once, CF-17) or as *Downloaded*
 for a plain single. An archive is recognised from the engine's own `FullSeason` flag, not only from a
 member count — subsource.net names `files: null` on a season archive that holds twenty episodes.
 
 One archive counts once, in the pack bucket; the further episodes that come out of it count nothing.
-Since F-M1031 the panel carries one row per direction, so that bucket reaches the operator inside
+Since LG-05 the panel carries one row per direction, so that bucket reaches the operator inside
 *Subtitles downloaded (files/subs)* instead of a row of its own. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
 describes.
 
 The closing line names both pots as `N saved (M as season pack)`. A run that wrote only episodes out of
 packs reports `0 saved` there and names its archives, and the library refresh counts both numbers
-together (F-M910).
+together (SR-23).
 
 ## Two things worth knowing
 
@@ -53,7 +53,7 @@ archive is fetched before the episode page in the automatic run too. On the SubD
 sorts packs to the front when the run asks for an archive, and the automatic run never does; there the
 order comes from the ranking above. And the counter rises only after a save succeeded: a refused save adds
 nothing to it. The archive is remembered on the first attempt either way, so it counts at most once per
-run (F-M759).
+run (CF-17).
 
 ## What a pack download never does
 
@@ -70,5 +70,5 @@ wrong episode`, `{File} [{Lang}] — QA reject {Release}: {Reason} (no usable fi
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M15, F-M16, F-M277, F-M387, F-M450, F-M474, F-M488,
-F-M504, F-M663 and F-M759. Guarded by `endpoints`, `seasonpack` and `archivecache`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly UP-11, UP-12, DL-06, DL-17, DL-16, DL-04, TM-12,
+TM-14, SR-08 and CF-17. Guarded by `endpoints`, `seasonpack` and `archivecache`.

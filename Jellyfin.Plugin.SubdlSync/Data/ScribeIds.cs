@@ -18,7 +18,7 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M671 (operator decision 21.11.2026): the own identifiers — three fields, one display string.
+/// ST-21 (operator decision 21.11.2026): the own identifiers — three fields, one display string.
 /// <para>
 /// WHY OWN IDENTIFIERS: until schema 21 the identifier of a medium was its OSHash and that of a track
 /// "&lt;hash&gt;|&lt;position&gt;". Both are a statement about the CONTENT, not about the THING: a
@@ -27,7 +27,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// while the thing stays is no identifier. From schema 22 on it is random, unique and immutable.
 /// </para>
 /// <para>
-/// F-M676 (operator correction 22.11.2026): THE ID IS A READABLE TEXT COLUMN, and its MARK says the
+/// ST-20 (operator correction 22.11.2026): THE ID IS A READABLE TEXT COLUMN, and its MARK says the
 /// level — <c>[xxxx]</c> pack, <c>#yyyyy</c> file, <c>#yyyyy#zzz</c> embedded track,
 /// <c>#yyyyy&amp;zzz</c> sidecar. The file id is contained in the track id; a second field beside it would be
 /// a second statement about the same thing. Capacity: 61^4 = 13 845 841 packs, 61^5 = 844 596 301
@@ -54,18 +54,18 @@ public static class ScribeIds
     public const int TrackSegment = 3;
 
     /// <summary>
-    /// F-M676: the three marks an id carries. None of them is in the alphabet <c>1-9a-zA-Z</c>,
+    /// ST-20: the three marks an id carries. None of them is in the alphabet <c>1-9a-zA-Z</c>,
     /// so no form can be confused with another.
     /// </summary>
     public const char PackOpen = '[';
 
-    /// <summary>F-M676: the closing bracket of a pack id.</summary>
+    /// <summary>ST-20: the closing bracket of a pack id.</summary>
     public const char PackClose = ']';
 
-    /// <summary>F-M676: the mark of the file level and of the embedded track.</summary>
+    /// <summary>ST-20: the mark of the file level and of the embedded track.</summary>
     public const char FileMark = '#';
 
-    /// <summary>F-M676: the character that marks a track as a SIDECAR in the third field.</summary>
+    /// <summary>ST-20: the character that marks a track as a SIDECAR in the third field.</summary>
     public const char SidecarMark = '&';
 
     /// <summary>The filler of an empty segment (a whole segment of zeros).</summary>
@@ -121,7 +121,7 @@ public static class ScribeIds
         => string.IsNullOrEmpty(segment) || segment == new string(Filler, length);
 
     /// <summary>
-    /// F-M676 (operator correction 22.11.2026): THE ID IS THE TEXT — four forms, and the marks
+    /// ST-20 (operator correction 22.11.2026): THE ID IS THE TEXT — four forms, and the marks
     /// <c>[ ] # &amp;</c> say the level:
     /// <list type="bullet">
     /// <item><description>Pack: <c>[xxxx]</c> — vier Zeichen in eckigen Klammern.</description></item>
@@ -142,7 +142,7 @@ public static class ScribeIds
     public static string PackIdOf(string? packId) => PackOpen + PackPart(packId) + PackClose;
 
     /// <summary>
-    /// F-M680: the PACK SEGMENT of a value that may be a segment or already a full id. Whoever
+    /// ST-36: the PACK SEGMENT of a value that may be a segment or already a full id. Whoever
     /// passes an id gets its segment — otherwise <c>[FrEI]</c> produces the id <c>[[FrEI]]</c>.
     /// Exactly that happened in a schema 23 store upgrade: there the identifiers already stand in
     /// readable form, and the conversion wrapped them a second time — the foreign key of
@@ -161,19 +161,19 @@ public static class ScribeIds
         return Fill(wert, PackSegment);
     }
 
-    /// <summary>F-M676: the id of a FILE — <c>#yyyyy</c>.</summary>
+    /// <summary>ST-20: the id of a FILE — <c>#yyyyy</c>.</summary>
     /// <param name="fileId">The five-character file segment, or a full file id.</param>
     /// <returns>The file id.</returns>
     public static string FileIdOf(string? fileId) => "#" + FilePart(fileId);
 
-    /// <summary>F-M676: the id of an embedded TRACK — <c>#yyyyy#zzz</c>.</summary>
+    /// <summary>ST-20: the id of an embedded TRACK — <c>#yyyyy#zzz</c>.</summary>
     /// <param name="fileId">The file segment or a full file id.</param>
     /// <param name="trackId">The track segment or a full track id (then its segment is taken).</param>
     /// <returns>The track id.</returns>
     public static string TrackIdOf(string? fileId, string? trackId)
         => "#" + FilePart(fileId) + "#" + TrackPart(trackId);
 
-    /// <summary>F-M676: the id of a SIDECAR — <c>#yyyyy&amp;zzz</c>.</summary>
+    /// <summary>ST-20: the id of a SIDECAR — <c>#yyyyy&amp;zzz</c>.</summary>
     /// <param name="fileId">The file segment or a full file id.</param>
     /// <param name="trackId">The track segment or a full id.</param>
     /// <returns>The sidecar id.</returns>
@@ -208,7 +208,7 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// F-M676: the FILE ID contained in a track or sidecar id (<c>#yyyyy</c>) — or the id
+    /// ST-20: the FILE ID contained in a track or sidecar id (<c>#yyyyy</c>) — or the id
     /// itself when it already is a file id. Empty when the form does not fit.
     /// </summary>
     /// <param name="id">A track, sidecar or file id.</param>
@@ -224,7 +224,7 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// F-M676: the TRACK SEGMENT of a track or sidecar id (<c>zzz</c>), empty for a file id.
+    /// ST-20: the TRACK SEGMENT of a track or sidecar id (<c>zzz</c>), empty for a file id.
     /// </summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>The three-character segment, or an empty string.</returns>
@@ -239,21 +239,21 @@ public static class ScribeIds
         return marke == '#' || marke == SidecarMark ? id.Substring(FileSegment + 2) : string.Empty;
     }
 
-    /// <summary>F-M676: true when the id has the form of a sidecar (<c>#yyyyy&amp;zzz</c>).</summary>
+    /// <summary>ST-20: true when the id has the form of a sidecar (<c>#yyyyy&amp;zzz</c>).</summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>True for a sidecar id.</returns>
     public static bool IsSidecarId(string? id)
         => !string.IsNullOrEmpty(id) && id.Length == 2 + FileSegment + TrackSegment
            && id[0] == '#' && id[FileSegment + 1] == SidecarMark;
 
-    /// <summary>F-M676: true when the id has the form of an embedded track (<c>#yyyyy#zzz</c>).</summary>
+    /// <summary>ST-20: true when the id has the form of an embedded track (<c>#yyyyy#zzz</c>).</summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>True for an embedded track id.</returns>
     public static bool IsTrackId(string? id)
         => !string.IsNullOrEmpty(id) && id.Length == 2 + FileSegment + TrackSegment
            && id[0] == '#' && id[FileSegment + 1] == '#';
 
-    /// <summary>F-M676: true when the id has the form of a pack (<c>[xxxx]</c>).</summary>
+    /// <summary>ST-20: true when the id has the form of a pack (<c>[xxxx]</c>).</summary>
     /// <param name="id">A pack id.</param>
     /// <returns>True for a pack id.</returns>
     public static bool IsPackId(string? id)
@@ -261,7 +261,7 @@ public static class ScribeIds
            && id[0] == '[' && id[^1] == ']'
            && IsSegment(id.Substring(1, PackSegment), PackSegment);
 
-    /// <summary>F-M676: true when the id has the form of a file (<c>#yyyyy</c>).</summary>
+    /// <summary>ST-20: true when the id has the form of a file (<c>#yyyyy</c>).</summary>
     /// <param name="id">A file id.</param>
     /// <returns>True for a file id.</returns>
     public static bool IsFileId(string? id)
@@ -269,7 +269,7 @@ public static class ScribeIds
            && id[0] == '#' && IsSegment(id.Substring(1), FileSegment);
 
     /// <summary>
-    /// F-M676: reads a track or sidecar id into its parts. A file id yields the file and an
+    /// ST-20: reads a track or sidecar id into its parts. A file id yields the file and an
     /// empty track; a pack yields nothing.
     /// </summary>
     /// <param name="id">The id.</param>

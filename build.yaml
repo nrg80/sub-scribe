@@ -27,75 +27,75 @@ artifacts:
 changelog: >
   v12.4.4.35: a source that has said no once is not asked again for that file, whatever its answer was worded, and a text already uploaded there counts as done for that source
   v12.4.4.34: a track whose text is already uploaded at this source counts as done, whatever its language tag says — and a refusal that concerns the whole file for a source (title closed, no TMDb id, no record, films only) counts for every track of that file at that source, so the files that came back in every upload run stop returning
-  v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded (F-M1225); the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten
-  v12.4.4.32: within one item a text that was already accepted is not sent a second time — the receipt is copied to the second track and it is skipped (F-M1224); two different translations of the same language stay two entries.
-  v12.4.4.31: the upload receipt is written at the moment the source accepts, not at the end of the run (F-M1223), so the second track of a language in the same episode finds it and stays down.
-  v12.4.4.30: a receipt counts once it carries any value (F-M1220/F-M1221), one per episode, language and source (docs/QUITTUNG.md), so the second track of a language stays down; a closed title lock makes every position terminal for that source (F-M1215).
-  v12.4.4.29: the upload no longer runs empty: seeder and pipeline ask the same stream snapshot, so a track the seeder counts as open cannot silently fall out of the loop (F-M1218); the restored recovery fires are logged in local time.
-  v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen (F-M1216).
-  v12.4.4.27: the configuration page no longer hangs on its loading screen — the remembered fire list is declared where both readers can see it (F-M1216).
-  v12.4.4.26: in Next activities the date sits right up against the time and the afternoon marker stays in one column; the date slashes no longer line up (F-M1216).
-  v12.4.4.25: the Next activities table now has a permanent Retry column (the coming attempt, x/y, no leading zero, 16 for respaced, the configured fire cap for daily and hourly); kinds are shown as 1h-/1d-recovery where they fit, the suffix reads spaced; slashes and the afternoon marker line up (F-M1216, F-M1217).
-  v12.4.4.24: a quota-stopped run reports deferred only when a recovery fire is actually pending for the direction, otherwise it ends ok with its detail; the Next activities table fits one line — db refresh, oshash refr., postproc., daily recov, hourly recov, respaced without brackets and no year in the Next column (F-M1217, F-M1216).
-  v12.4.4.23: the pending activities table follows the direction switches — postprocessing reports upload, refetch reports download, upload or both and is dropped when neither direction is on, and the first column is Dir with short values; the AI account filter also drops the official-source importer Crunchyroll (F-M1216, F-M1076).
-  v12.4.4.22: Next activities is a real h3 now with the same look as the other headings, its kind column reads daily recovery / hourly recovery, and a local deferral line is dropped when its date is already a table row (F-M1216).
-  v12.4.4.21: the pending fires carry the heading Next activities; the worker lines that only repeated a table row are gone, and a deferred cycle now sits in the table as both / lock spacing (F-M1216).
-  v12.4.4.20: the pending fires are listed as a small table (direction, kind, next) and only what is really pending appears — no zero counts, no empty rows (F-M1216); a stop survives a restart: the fire file is written under one lock, and a stop marker drops a stored fire at load time and only blocks when a fire is due (F-M351).
-  v12.4.4.19: the worker row lists the next attempts with date and time, including the database refresh, the OSHash refresh and the upload postprocessing; a tvsubtitles series must start in our first-air year or a new one is created, and nothing is created without a known year (F-M1214); a discarded candidate stays remembered instead of being fetched again (F-M452).
-  v12.4.4.18: a series carries its year into the search (file name first, then the first-air year) and a stored tvsubtitles show number that does not match the year list is dropped and resolved again instead of uploading into the wrong namesake (F-M1214).
-  v12.4.4.17: the recovery-fire checkbox retires — a cap of 0 means no fires of that pot, and a stored-off switch becomes 0 caps once; arrivals, fires and the catch-up are covered by the new reset rule (F-M1213).
-  v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as "x of y" under the workers; arrivals and fire runs reset nothing (F-M1213).
-  v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).
-  v12.4.4.14: a request without an answer within the answer timeout costs one strike at once; a 429 still walks its ladder first (F-M1211).
-  v12.4.4.12: the strike window is 1200x the API pace (F-M1208).
-  v12.4.4.13: a SubDL daily_limit skips the 429 ladder and goes straight to the daily recovery (F-M1210).
-  v12.4.4.11: the answer timeout is 125x and the strike window 500x the API pace (F-M1207).
-  v12.4.4.10: the 429 ladder waits 5x, 25x and 125x the API pace before the first strike (F-M1206).
-  v12.4.4.9: the upload comment appends the full release name as the last segment when it is present, stripping a trailing .srt; without a release the text stays unchanged (F-M1205).
-  v12.4.4.8: the pack zip keeps the short name (imdb, season, language, SDH); its members keep the release form (F-M1204).
-  v12.4.4.7: pack members, the pack zip, episodes and films carry the release name, the IMDb id and the language (F-M1203).
-  v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides (F-M1202).
-  v12.4.4.5: 429 escalation 3x/9x/27x of the API pace, then the first strike (F-M1201).
-  v12.4.4.4: no early stop after three silent items or tracks — the strikes per source are the mechanism (F-M1200).
-  v12.4.4.3: a 429 is retried twice inside the API pacing before it counts as a strike (F-M1199).
-  v12.4.4.2: API rate limit applies per real call per host, not per item — PacingHandler waits before the call and marks the end per host; the cache sits outside the pacing chain (F-M1198).
-  v12.4.4.1: sources time out after 30 s and count three faults in two minutes; with 90 s inside a 60 s window a dead source was never set aside (F-M1197).
-  v12.4.4.0: version step — the upload name follows the release, series names carry the title and the release group, addic7ed and wyzie paint their own status row (F-M1193 to F-M1196).
-  v12.4.3.78: an item with nothing to do leaves no line in the seeder (F-M1191).
-  v12.4.3.77: subsource.net takes the comma separated language list in one request (F-M1189).
-  v12.4.3.76: one request per side and source carries the whole language list (F-M1188).
-  v12.4.3.75: the wyzie address is a pure function, so a dry run can print it (F-M1187).
-  v12.4.3.74: the no-candidates line names the languages asked; the wyzie call is logged with a masked key (F-M1185, F-M1186).
-  v12.4.3.73: refusals come from one index per scan instead of a prefix search per track (F-M1184).
-  v12.4.3.72: one mark index per scan instead of one query per file (F-M1183).
-  v12.4.3.71: the pack and its language are judged, not a single track (F-M1182).
-  v12.4.4.0: addic7ed and wyzie paint their own status row (F-M1196).
-  v12.4.3.83: the release group closes the name (F-M1195).
-  v12.4.3.82: a series name starts with the series title, the language stands in house spelling (F-M1194).
-  v12.4.3.81: the upload name carries the release name, the identifier and the language, dots only (F-M1193).
-  v12.4.3.80: the mark for a title without an id falls at the end of the 30-day pause, with no fourth attempt (F-M1192).
-  v12.4.3.79: a title the site accepted without an id waits 1, 7 and 30 days before it counts as never uploaded (F-M1192).
-  v12.4.3.70: an embedded track is not a download; verdict versions raised (F-M1181).
-  v12.4.3.69: the season verdicts carry a rule version too (F-M1180).
-  v12.4.3.68: old pack verdicts are re-judged once after the rule change (F-M1179).
-  v12.4.3.67: every episode of a pair reports its own allocation (F-M1178).
-  v12.4.3.66: three faults within sixty seconds put a source aside for the rest of the run (F-M1177).
-  v12.4.3.65: a season pack asks for one release group, not for one quality and one frame rate, and the pack phase drops its pre-inquiry (F-M442, F-M600 withdrawn).
-  v12.4.3.64: the wyzie query names the languages it wants, comma separated in one request — the service filters, and the local sieve is only a second look (F-M1139).
-  v12.4.3.63: the wyzie reset ping asks the engine itself instead of the wrapped list, where a lookup by type never found it (F-M1162).
-  v12.4.3.62: a season census read once from the file headers decides which languages a season pack may carry, and an empty stream list is no verdict any more (F-M1175).
-  v12.4.3.52: the item window loads its three key prefixes as an index range — StartsWith became LIKE and scanned the whole table (F-M1173).
-  v12.4.3.51: the marks of one item are read with one query per source table instead of fourteen single lookups (F-M1173).
-  v12.4.3.50: the scan detail line carries the [D] marker at information level — a real debug record never reached the production log (F-M1172).
-  v12.4.3.49: the scan writes a Debug line that counts what the store did — marks, table loads, in-memory finds, projections — so the next optimisation is measured instead of guessed (F-M1172).
-  v12.4.3.48: the upload scan reads its marks through the primary-key index instead of scanning the whole table for every mark (F-M1171).
-  v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out (F-M1170).
-  v12.4.3.46: the language-code switch writes the detected codes into the media file again; the statistics count only real writes (F-M1169).
-  v12.4.3.45: an upload receipt closes its own source only; a find row (downloaded or refused) closes every source (F-M1168).
-  v12.4.3.44: an upload receipt at any source also blocks a loose subtitle everywhere — only a bare observation does not count (F-M1168).
-  v12.4.3.43: a loose subtitle is no own candidate once the store knows it as a find; an upload receipt still counts per source only (F-M1167, F-M1168).
-  v12.4.3.42: a loose subtitle file that the store knows in any way is no longer uploaded — only a file without a single row counts as the operator's own copy (F-M1167).
-  v12.4.3.41: the subsource day bar no longer borrows the hour's verdict, and every reset line now names its date and time the way the rest of the page does (F-M1164, F-M1165).
+  v12.4.4.33: a duplicate self-echo closes its position for good — the receipt of the source that holds the pair is copied onto the track and it counts as uploaded; the refresh no longer discards such verdicts; the documentation that called it a rejection is rewritten
+  v12.4.4.32: within one item a text that was already accepted is not sent a second time — the receipt is copied to the second track and it is skipped; two different translations of the same language stay two entries.
+  v12.4.4.31: the upload receipt is written at the moment the source accepts, not at the end of the run, so the second track of a language in the same episode finds it and stays down.
+  v12.4.4.30: a receipt counts once it carries any value, one per episode, language and source (docs/QUITTUNG.md), so the second track of a language stays down; a closed title lock makes every position terminal for that source.
+  v12.4.4.29: the upload no longer runs empty: seeder and pipeline ask the same stream snapshot, so a track the seeder counts as open cannot silently fall out of the loop; the restored recovery fires are logged in local time.
+  v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen.
+  v12.4.4.27: the configuration page no longer hangs on its loading screen — the remembered fire list is declared where both readers can see it.
+  v12.4.4.26: in Next activities the date sits right up against the time and the afternoon marker stays in one column; the date slashes no longer line up.
+  v12.4.4.25: the Next activities table now has a permanent Retry column (the coming attempt, x/y, no leading zero, 16 for respaced, the configured fire cap for daily and hourly); kinds are shown as 1h-/1d-recovery where they fit, the suffix reads spaced; slashes and the afternoon marker line up.
+  v12.4.4.24: a quota-stopped run reports deferred only when a recovery fire is actually pending for the direction, otherwise it ends ok with its detail; the Next activities table fits one line — db refresh, oshash refr., postproc., daily recov, hourly recov, respaced without brackets and no year in the Next column.
+  v12.4.4.23: the pending activities table follows the direction switches — postprocessing reports upload, refetch reports download, upload or both and is dropped when neither direction is on, and the first column is Dir with short values; the AI account filter also drops the official-source importer Crunchyroll.
+  v12.4.4.22: Next activities is a real h3 now with the same look as the other headings, its kind column reads daily recovery / hourly recovery, and a local deferral line is dropped when its date is already a table row.
+  v12.4.4.21: the pending fires carry the heading Next activities; the worker lines that only repeated a table row are gone, and a deferred cycle now sits in the table as both / lock spacing.
+  v12.4.4.20: the pending fires are listed as a small table (direction, kind, next) and only what is really pending appears — no zero counts, no empty rows; a stop survives a restart: the fire file is written under one lock, and a stop marker drops a stored fire at load time and only blocks when a fire is due.
+  v12.4.4.19: the worker row lists the next attempts with date and time, including the database refresh, the OSHash refresh and the upload postprocessing; a tvsubtitles series must start in our first-air year or a new one is created, and nothing is created without a known year; a discarded candidate stays remembered instead of being fetched again.
+  v12.4.4.18: a series carries its year into the search (file name first, then the first-air year) and a stored tvsubtitles show number that does not match the year list is dropped and resolved again instead of uploading into the wrong namesake.
+  v12.4.4.17: the recovery-fire checkbox retires — a cap of 0 means no fires of that pot, and a stored-off switch becomes 0 caps once; arrivals, fires and the catch-up are covered by the new reset rule.
+  v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as "x of y" under the workers; arrivals and fire runs reset nothing.
+  v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three.
+  v12.4.4.14: a request without an answer within the answer timeout costs one strike at once; a 429 still walks its ladder first.
+  v12.4.4.12: the strike window is 1200x the API pace.
+  v12.4.4.13: a SubDL daily_limit skips the 429 ladder and goes straight to the daily recovery.
+  v12.4.4.11: the answer timeout is 125x and the strike window 500x the API pace.
+  v12.4.4.10: the 429 ladder waits 5x, 25x and 125x the API pace before the first strike.
+  v12.4.4.9: the upload comment appends the full release name as the last segment when it is present, stripping a trailing .srt; without a release the text stays unchanged.
+  v12.4.4.8: the pack zip keeps the short name (imdb, season, language, SDH); its members keep the release form.
+  v12.4.4.7: pack members, the pack zip, episodes and films carry the release name, the IMDb id and the language.
+  v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides.
+  v12.4.4.5: 429 escalation 3x/9x/27x of the API pace, then the first strike.
+  v12.4.4.4: no early stop after three silent items or tracks — the strikes per source are the mechanism.
+  v12.4.4.3: a 429 is retried twice inside the API pacing before it counts as a strike.
+  v12.4.4.2: API rate limit applies per real call per host, not per item — PacingHandler waits before the call and marks the end per host; the cache sits outside the pacing chain.
+  v12.4.4.1: sources time out after 30 s and count three faults in two minutes; with 90 s inside a 60 s window a dead source was never set aside.
+  v12.4.4.0: version step — the upload name follows the release, series names carry the title and the release group, addic7ed and wyzie paint their own status row.
+  v12.4.3.78: an item with nothing to do leaves no line in the seeder.
+  v12.4.3.77: subsource.net takes the comma separated language list in one request.
+  v12.4.3.76: one request per side and source carries the whole language list.
+  v12.4.3.75: the wyzie address is a pure function, so a dry run can print it.
+  v12.4.3.74: the no-candidates line names the languages asked; the wyzie call is logged with a masked key.
+  v12.4.3.73: refusals come from one index per scan instead of a prefix search per track.
+  v12.4.3.72: one mark index per scan instead of one query per file.
+  v12.4.3.71: the pack and its language are judged, not a single track.
+  v12.4.4.0: addic7ed and wyzie paint their own status row.
+  v12.4.3.83: the release group closes the name.
+  v12.4.3.82: a series name starts with the series title, the language stands in house spelling.
+  v12.4.3.81: the upload name carries the release name, the identifier and the language, dots only.
+  v12.4.3.80: the mark for a title without an id falls at the end of the 30-day pause, with no fourth attempt.
+  v12.4.3.79: a title the site accepted without an id waits 1, 7 and 30 days before it counts as never uploaded.
+  v12.4.3.70: an embedded track is not a download; verdict versions raised.
+  v12.4.3.69: the season verdicts carry a rule version too.
+  v12.4.3.68: old pack verdicts are re-judged once after the rule change.
+  v12.4.3.67: every episode of a pair reports its own allocation.
+  v12.4.3.66: three faults within sixty seconds put a source aside for the rest of the run.
+  v12.4.3.65: a season pack asks for one release group, not for one quality and one frame rate, and the pack phase drops its pre-inquiry.
+  v12.4.3.64: the wyzie query names the languages it wants, comma separated in one request — the service filters, and the local sieve is only a second look.
+  v12.4.3.63: the wyzie reset ping asks the engine itself instead of the wrapped list, where a lookup by type never found it.
+  v12.4.3.62: a season census read once from the file headers decides which languages a season pack may carry, and an empty stream list is no verdict any more.
+  v12.4.3.52: the item window loads its three key prefixes as an index range — StartsWith became LIKE and scanned the whole table.
+  v12.4.3.51: the marks of one item are read with one query per source table instead of fourteen single lookups.
+  v12.4.3.50: the scan detail line carries the [D] marker at information level — a real debug record never reached the production log.
+  v12.4.3.49: the scan writes a Debug line that counts what the store did — marks, table loads, in-memory finds, projections — so the next optimisation is measured instead of guessed.
+  v12.4.3.48: the upload scan reads its marks through the primary-key index instead of scanning the whole table for every mark.
+  v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out.
+  v12.4.3.46: the language-code switch writes the detected codes into the media file again; the statistics count only real writes.
+  v12.4.3.45: an upload receipt closes its own source only; a find row (downloaded or refused) closes every source.
+  v12.4.3.44: an upload receipt at any source also blocks a loose subtitle everywhere — only a bare observation does not count.
+  v12.4.3.43: a loose subtitle is no own candidate once the store knows it as a find; an upload receipt still counts per source only.
+  v12.4.3.42: a loose subtitle file that the store knows in any way is no longer uploaded — only a file without a single row counts as the operator's own copy.
+  v12.4.3.41: the subsource day bar no longer borrows the hour's verdict, and every reset line now names its date and time the way the rest of the page does.
   v12.4.3.40: yts, addic7ed and moviesubtitles read and wrote the page shelf without handing over a logger — their page traffic never appeared in the log; all five HTML sources now report it.
   v12.4.3.39: the standing-of-the-store line never appeared — it was written at Debug, which the server filters out before the file; it now rides the plugin's own debug path like every other detail line.
   v12.4.3.38: the two recovery-fire switches sit where they belong — in the download and the upload tab, under the follow-up rounds, not under Expert.
@@ -159,312 +159,305 @@ changelog: >
   v12.4.2.215: each status light appears as soon as its own answer is in — the block no longer waits 40 s for the slowest source.
   v12.4.2.214: postprocessing is no longer cut off after five minutes — a whole pile goes through in one run; before, a run managed 24 of 1281.
   v12.4.2.213: rejected uploads are cleaned up again — the postprocessing had taken every submission for a published entry, so 1281 of them stayed.
-  v12.4.2.212: a season archive is held once, not read again per episode (F-M1094).
-  v12.4.2.211: the cache index reports how many entries carry a language (F-M1092).
-  v12.4.2.210: the cache index needs no registration flag any more (F-M1091).
-  v12.4.2.209: the cache index proves its file exists after creating the schema (F-M1091).
-  v12.4.2.208: the cache index names the reason when it is off (F-M1091).
-  v12.4.2.207: the cache index finds the native SQLite library under its Linux name (F-M1091).
-  v12.4.2.206: the diagnostics configure the cache index before naming it (F-M1093).
-  v12.4.2.205: the cache index is configured at start, not at the first run (F-M1091).
-  v12.4.2.204: the diagnostics name the cache index (F-M1093).
-  v12.4.2.203: the diagnostics name the cache index (F-M1093).
-  v12.4.2.202: the cache index carries the language of every entry (F-M1092).
-  v12.4.2.201: the cache holding is indexed in its own database, rewritten by reset and refresh (F-M1091).
-  v12.4.2.200: the index of a season archive is read once, not once per question (F-M1090).
-  v12.4.2.199: every search and fetch in the download names its allocated bytes (F-M1089).
-  v12.4.2.198: expensive helpers are built once; the scan reports its allocated bytes (F-M1087, F-M1088).
-  v12.4.2.197: the language detector is released at the end of a run (F-M1086).
-  v12.4.2.196: one language detector per process instead of one per check (F-M1085).
-  v12.4.2.195: the check of a pack member names its two cost steps (F-M1084).
-  v12.4.2.194: the member path of a season pack names its allocated bytes in two sections (F-M1083).
-  v12.4.2.193: the gap between two tracks names its allocated bytes (F-M1082).
-  v12.4.2.192: the preparation of each pair names its allocated bytes (F-M1081).
-  v12.4.2.191: the send line names the allocated bytes of each track, section by section (F-M1080).
-  v12.4.2.190: the probe counts allocated bytes, not only the heap (F-M1079).
-  v12.4.2.189: the send line names the heap before and after the sources (F-M1078).
-  v12.4.2.188: every upload item names its heap per section (F-M1077).
-  v12.4.2.187: the upload works its queue and the scan reads the hash table once (F-M1074, F-M1075).
-  v12.4.2.186: one memory diagnostic, not two — the capture endpoint is gone (F-M1072, F-M1073).
-  v12.4.2.185: the scan index lives one run (F-M1074).
-  v12.4.2.184: a retiring plugin generation releases its data context (F-M1073).
-  v12.4.2.183: the heap capture collects first, so it shows what is alive (F-M1072).
-  v12.4.2.182: the heap capture ships with the assembly it needs (F-M1072).
-  v12.4.2.181: the service can write a heap capture of itself (F-M1072).
-  v12.4.2.180: the seeder hands its memory back, and written rows may be forgotten (F-M1070, F-M1071).
-  v12.4.2.179: the id remap asks the database instead of loading every reference (F-M1069).
-  v12.4.2.178: a yes/no question no longer loads a whole area (F-M1068); the content question reads an answer (F-M1067).
-  v12.4.2.177: the per-season language question reads answers instead of objects (F-M1066).
-  v12.4.2.176: the seeder looks its rows up instead of keeping every file and track in memory (F-M1065).
-  v12.4.2.175: the subject lookup no longer pulls whole tables, and the heap is handed back at the end of a run (F-M1064).
-  v12.4.2.174: every status light carries its own time limit — tvst gets 40 s instead of the shared 20 (F-M1063).
-  v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).
+  v12.4.2.212: a season archive is held once, not read again per episode.
+  v12.4.2.211: the cache index reports how many entries carry a language.
+  v12.4.2.210: the cache index needs no registration flag any more.
+  v12.4.2.209: the cache index proves its file exists after creating the schema.
+  v12.4.2.208: the cache index names the reason when it is off.
+  v12.4.2.207: the cache index finds the native SQLite library under its Linux name.
+  v12.4.2.206: the diagnostics configure the cache index before naming it.
+  v12.4.2.205: the cache index is configured at start, not at the first run.
+  v12.4.2.204: the diagnostics name the cache index.
+  v12.4.2.203: the diagnostics name the cache index.
+  v12.4.2.202: the cache index carries the language of every entry.
+  v12.4.2.201: the cache holding is indexed in its own database, rewritten by reset and refresh.
+  v12.4.2.200: the index of a season archive is read once, not once per question.
+  v12.4.2.199: every search and fetch in the download names its allocated bytes.
+  v12.4.2.198: expensive helpers are built once; the scan reports its allocated bytes.
+  v12.4.2.197: the language detector is released at the end of a run.
+  v12.4.2.196: one language detector per process instead of one per check.
+  v12.4.2.195: the check of a pack member names its two cost steps.
+  v12.4.2.194: the member path of a season pack names its allocated bytes in two sections.
+  v12.4.2.193: the gap between two tracks names its allocated bytes.
+  v12.4.2.192: the preparation of each pair names its allocated bytes.
+  v12.4.2.191: the send line names the allocated bytes of each track, section by section.
+  v12.4.2.190: the probe counts allocated bytes, not only the heap.
+  v12.4.2.189: the send line names the heap before and after the sources.
+  v12.4.2.188: every upload item names its heap per section.
+  v12.4.2.187: the upload works its queue and the scan reads the hash table once.
+  v12.4.2.186: one memory diagnostic, not two — the capture endpoint is gone.
+  v12.4.2.185: the scan index lives one run.
+  v12.4.2.184: a retiring plugin generation releases its data context.
+  v12.4.2.183: the heap capture collects first, so it shows what is alive.
+  v12.4.2.182: the heap capture ships with the assembly it needs.
+  v12.4.2.181: the service can write a heap capture of itself.
+  v12.4.2.180: the seeder hands its memory back, and written rows may be forgotten.
+  v12.4.2.179: the id remap asks the database instead of loading every reference.
+  v12.4.2.178: a yes/no question no longer loads a whole area; the content question reads an answer.
+  v12.4.2.177: the per-season language question reads answers instead of objects.
+  v12.4.2.176: the seeder looks its rows up instead of keeping every file and track in memory.
+  v12.4.2.175: the subject lookup no longer pulls whole tables, and the heap is handed back at the end of a run.
+  v12.4.2.174: every status light carries its own time limit — tvst gets 40 s instead of the shared 20.
+  v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context.
   v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables
-       into the context (F-M1061).
+       into the context.
   v12.4.2.171: the season question and the clean-up read projections too — the last whole-table reads in the
-       run are gone (F-M1060).
-  v12.4.2.170: the database refresh reads projections instead of pulling 18,900 rows into the context (F-M1059).
+       run are gone.
+  v12.4.2.170: the database refresh reads projections instead of pulling 18,900 rows into the context.
   v12.4.2.169: the store and the language migration now write the same key — the 869 verdicts rewritten at
-       every start are gone (F-M1058).
-  v12.4.2.168: the evidence check reads a projection instead of all 13,431 track objects (F-M1057).
-  v12.4.2.167: moving a file no longer loads all 13,431 tracks — the lookup goes to the database (F-M1056).
+       every start are gone.
+  v12.4.2.168: the evidence check reads a projection instead of all 13,431 track objects.
+  v12.4.2.167: moving a file no longer loads all 13,431 tracks — the lookup goes to the database.
   v12.4.2.166: the language migration stops rewriting the same 869 verdicts at every start — that was
-       what kept the whole table in memory (F-M1055).
+       what kept the whole table in memory.
   v12.4.2.165: the language care no longer loads every row — 18,742 rows were pulled in at every
-       context construction and kept for the life of the process (F-M1054).
+       context construction and kept for the life of the process.
   v12.4.2.164: the track lookup asks the database for the rows it needs — the last 13,431 tracks are
-       no longer pulled in per run (F-M1053).
+       no longer pulled in per run.
   v12.4.2.163: the verdicts are read as projections too — the seeder no longer pulls all 23,242
-       verdicts into the change tracker (F-M1052).
+       verdicts into the change tracker.
   v12.4.2.162: the single-row lookup asks the database for that row instead of loading the area —
-       the last 28,217 references came in through the write path (F-M1052).
+       the last 28,217 references came in through the write path.
   v12.4.2.161: reading a mark no longer loads the whole area — 28,217 references and 23,242 verdicts
-       were pulled in for single-row lookups (F-M1052).
+       were pulled in for single-row lookups.
   v12.4.2.160: the big areas are read as projections, not as objects — the references and verdicts
-       were held as 51,459 entity instances per upload run (F-M1051).
+       were held as 51,459 entity instances per upload run.
   v12.4.2.159: the memory report names the rows per area — the sum alone told nobody where the
-       73,041 rows of an upload run come from (F-M1050).
+       73,041 rows of an upload run come from.
   v12.4.2.158: the library is read in blocks of 100 — identifiers first, objects only for the block
-       being worked on; an upload run carries a slot per entry instead of 2,765 Jellyfin objects
-       (F-M1049). A short identifier list falls back to the whole library, so no episode is lost.
+       being worked on; an upload run carries a slot per entry instead of 2,765 Jellyfin objects. A short identifier list falls back to the whole library, so no episode is lost.
   v12.4.2.157: the run no longer keeps the library in memory — the pack phase and the download queue
-       carry identifiers and ask Jellyfin for the one object they are working on (F-M1047, F-M1048).
+       carry identifiers and ask Jellyfin for the one object they are working on.
        Measured 15.12.2026: 719 -> 845 MB while the download queue was built, +397 MB in an upload run.
   v12.4.2.156: the memory report switch uses the same row as every other toggle, and its
        load/save no longer sits in the middle of the chain.
-  v12.4.2.155: the run end frees the row lists too (F-M1043), and the process memory report
-       is a switch in Expert/General, off by default (F-M1044).
+  v12.4.2.155: the run end frees the row lists too, and the process memory report
+       is a switch in Expert/General, off by default.
   v12.4.2.154: a run's end survives a restart — the closure written at startup now lands in
-       the data file instead of only in memory (F-M1042).
+       the data file instead of only in memory.
   v12.4.2.153: the status page asks the sources in parallel, each with its own limit — one
-       slow source no longer turns every light red (F-M1041).
+       slow source no longer turns every light red.
   v12.4.2.152: the scan reads Jellyfin's own subtitle list instead of the folder, and a run that
-       saved anything always tells the library (F-M1040, F-M473).
+       saved anything always tells the library.
   v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and
-       why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said
-       nothing, because the refresh built its sweeper without a logger).
+       why it verified nothing — at debug level.
   v12.4.2.150: an abort from inside a run is no longer reported as a stop — a request timeout says
-       so, with its reason, and keeps the partial result (F-M1036, measured 14.12.2026: 73 s of silence
-       then "cancelled — 0 uploaded" with no stop marker and no restart).
+       so, with its reason, and keeps the partial result.
   v12.4.2.149: the statistics row "Loose subtitles: language codes added" is gone, together with its
        counter, entity field, ledger column and dispatcher channel — the seeder stopped renaming with
-       F-M1024, so the number could only ever read zero (operator: "Ja. Ohne deploy", F-M1035).
+       so the number could only ever read zero (operator: "Ja. Ohne deploy").
   v12.4.2.148: every counting line names the sender too — pack/single/container-fetched end on
-       "from <Provider>", so the log shows which source contributed what (F-M1034).
-  v12.4.2.147: a container that was fetched counts even when no episode came out of it (F-M1033) —
+       "from <Provider>", so the log shows which source contributed what.
+  v12.4.2.147: a container that was fetched counts even when no episode came out of it —
        measured 14.12.2026: 46 season zips fetched, every one refused with "none matches episode 0",
        and not one number in the statistics. The next candidate still delivers the episode; the archive
        is one file with its subtitles, booked once.
-  v12.4.2.146: a source that unpacks the container now names its entries (F-M1032) — subf2m.co opened a
+  v12.4.2.146: a source that unpacks the container now names its entries — subf2m.co opened a
        season zip with 23 episodes and the fetch still counted one file with one subtitle, so the panel read
        380/380 instead of 380 files with hundreds of subtitles. A body that is a single file says nothing
-       about the container and the source's figure counts (F-M1029).
+       about the container and the source's figure counts.
   v12.4.2.145: the body of every fetch is opened and counted before anything decides — a source's own
-       figure is only the fallback for a body that is not an archive (F-M1029). The upload side counts what
+       figure is only the fallback for a body that is not an archive. The upload side counts what
        actually goes out: a finished container is opened and its entries counted, and a source that builds
-       its own container from the members counts those (F-M1030). The statistics carry ONE row per
-       direction, files and subtitles together (F-M1031).
+       its own container from the members counts those. The statistics carry ONE row per
+       direction, files and subtitles together.
   v12.4.2.144: the parsed answer is kept where the search is actually asked — around the engine, not
-       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the
-       journal as well, so the file shrinks with the rows (F-M990/F-M992).
+       around the download endpoint that never saw a search. The shelf reset now truncates the
+       journal as well, so the file shrinks with the rows.
   v12.4.2.101: one rule for every source — what is kept is the parsed answer, HTML and JSON alike; the
-       raw body of a subtitle interface is no longer stored beside it (F-M991).
+       raw body of a subtitle interface is no longer stored beside it.
   v12.4.2.100: every cache operation leaves one line — file, answer and audio-signature stores, read,
-       write and delete — at debug level only (F-M990).
+       write and delete — at debug level only.
   v12.4.2.99: a download is the fetch — answers from the archive cache no longer count, and the
        subtitles inside a container are counted from the bytes that arrived, so a season pack reads
-       as one file with its subtitles instead of a zero (F-M988).
+       as one file with its subtitles instead of a zero.
   v12.4.2.98: a run's live numbers follow the same rule as the stored ones — a downloaded candidate
        that was thrown away counts as a download too, so the rejected line can no longer stand next to
-       a zero (F-M987).
+       a zero.
   v12.4.2.97: the statistics now read and write the stored row itself — the page could keep showing
-       zeros from an earlier day while the runs kept counting (F-M986).
+       zeros from an earlier day while the runs kept counting.
   v12.4.2.96: a direction's worker row is now closed by the run that opened it — the Upload row could
-       stand on "run" for hours after the run had finished and then read as a failure (F-M984). The
-       rows "Single subtitles uploaded" and "Season packs uploaded (files/subs)" name what they count (F-M985).
+       stand on "run" for hours after the run had finished and then read as a failure. The
+       rows "Single subtitles uploaded" and "Season packs uploaded (files/subs)" name what they count.
   v12.4.2.95: the statistics are back — 12.4.2.94 added two counters without adding their columns to an
-       existing store, so every statistics read failed (F-M982).
+       existing store, so every statistics read failed.
   v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of
-       requested again (F-M980). The two download rows show files and the subtitles inside them, e.g.
-       "30/55" (F-M982). A full reset now also clears the audio-fit store and the forgotten-title list.
+       requested again. The two download rows show files and the subtitles inside them, e.g.
+       "30/55". A full reset now also clears the audio-fit store and the forgotten-title list.
   v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead
-       of the media hash, so uploaded episodes are seen again (F-M977).
+       of the media hash, so uploaded episodes are seen again.
   v12.4.2.92: a pack counts as uploaded when its upload field is filled — the numeric id arrives
-       later with postprocessing and is only a handle (F-M975, F-M976).
+       later with postprocessing and is only a handle.
   v12.4.2.91: a pack note says "uploaded" without pretending the pack name is an id; a later id
-       replaces it (F-M976). Only numeric SubDL ids count as proof of a container (F-M975).
+       replaces it. Only numeric SubDL ids count as proof of a container.
   v12.4.2.90: a pack note without a pack id no longer closes a season — SubDL marks must carry an
-       id, otherwise the container is offered again (F-M975). Title bans now escalate 5/30/90 days
-       and then never (F-M974).
+       id, otherwise the container is offered again. Title bans now escalate 5/30/90 days
+       and then never.
   v12.4.2.89: an arrival run keeps its collected ids until it reads them — since 12.4.2.85 every
-       arrival cycle died with "no arrivals collected" and nothing was uploaded on arrival (F-M973).
+       arrival cycle died with "no arrivals collected" and nothing was uploaded on arrival.
   v12.4.2.88: a stored "no pack" verdict now names why it no longer applies — fingerprint of the
-       signature and the part that drifted (aired list, files, or both) (F-M972).
+       signature and the part that drifted (aired list, files, or both).
   v12.4.2.87: the language coverage is read once per item and, during a run, from the rows the
-       seeder wrote seconds before — four directory listings per item became one (F-M971).
+       seeder wrote seconds before — four directory listings per item became one.
   v12.4.2.86: the body limits now share one gate (at most two large bodies at a time), the buffer
        is pre-sized, the run lock runs the tracker release before any waiter can acquire, and
-       LogSafe also covers line separators and bidi characters (F-M970).
+       LogSafe also covers line separators and bidi characters.
   v12.4.2.85: five retention sites closed — event debounce stores ids not library items, the
        shared tracker is released at run end, four static caches are capped, and a subf2m request
-       is disposed (F-M967).
+       is disposed.
   v12.4.2.84: three strikes only count inside a 60-second window; three isolated 429s no longer
-       park the healthiest source for 15 minutes (F-M966).
+       park the healthiest source for 15 minutes.
   v12.4.2.83: the answer shelf names every hit, miss and write at debug level, and each run ends
-       with one summary line per scope (F-M965).
+       with one summary line per scope.
   v12.4.2.82: a download run clears its three stores once, in the finally — archive, audio
-       signatures and answers (F-M964).
+       signatures and answers.
   v12.4.2.81: one answer shelf for TMDb, SubDL, OpenSubtitles and subsource.net — a lifetime per
-       row, 128 MB ceiling, the old TMDb cache retires (F-M963).
+       row, 128 MB ceiling, the old TMDb cache retires.
   v12.4.2.80: subsource.net is asked once per season, not once per episode — a title search and a
-       page are cached for the run (F-M962).
+       page are cached for the run.
   v12.4.2.79: the pack member travels as its own field, so two broken subtitles of one pack
-       stay two reports (F-M961).
+       stay two reports.
   v12.4.2.78: the same rule for the search — an unreadable allowance costs a strike instead of
-       ending the day (F-M960 c).
-  v12.4.2.77: an unknown quota takes no source out of the run — only a confirmed spent allowance does
-       (F-M960).
+       ending the day.
+  v12.4.2.77: an unknown quota takes no source out of the run — only a confirmed spent allowance does.
   v12.4.2.76: no long clock — an empty answer no longer parks the whole item for 30 days
   v12.4.2.75: a download is the fetch, not the save — rejected single subtitles and packs count as
-       downloads, packs as one (F-M958).
+       downloads, packs as one.
   v12.4.2.74: an item whose engines were all skipped pays no rate limit at all — nothing was asked,
-       nothing is owed (F-M956).
-  v12.4.2.73: the rate limit is paid once per item (F-M953), the transfer slot waits only the rest to
-       the configured rate (F-M954), and the API spacing is waited BEFORE the call, measured from the
-       end of the last one (F-M955).
+       nothing is owed.
+  v12.4.2.73: the rate limit is paid once per item, the transfer slot waits only the rest to
+       the configured rate, and the API spacing is waited BEFORE the call, measured from the
+       end of the last one.
   v12.4.2.72: the batch write takes the same lock as every other access — an open status page could
-       kill a running download (F-M952).
+       kill a running download.
   v12.4.2.71: the overall search stamp is gone. One note per source carries its time and its language
-       list; a language change makes the entry due again by itself (F-M951).
+       list; a language change makes the entry due again by itself.
   v12.4.2.70: due is decided per source — the overall stamp records but no longer decides. One clock
-       per engine, one skip per engine; a source without allowance blocks nothing (F-M950).
+       per engine, one skip per engine; a source without allowance blocks nothing.
   v12.4.2.69: the refetch window ends three hours early, and a source that already searched the
-       entry within the window is skipped — it counts as done, so the stamp can land (F-M949).
+       entry within the window is skipped — it counts as done, so the stamp can land.
   v12.4.2.68: the refetch clock requires every switched-on source to have searched the entry — the
-       relaxation of v12.4.2.67 is withdrawn (F-M948).
+       relaxation of v12.4.2.67 is withdrawn.
   v12.4.2.67: the refetch clock stamps what was asked, not what was planned. Withdrawn in v12.4.2.68.
   v12.4.2.66: the main search is checked for its download allowance once per run before it
-       searches — a spent download bucket with a free search bucket no longer keeps it asking
-       (F-M947).
+       searches — a spent download bucket with a free search bucket no longer keeps it asking.
   v12.4.2.65: "ready for download" asks what the source needs, not whether it has an account — tvst,
        subf2m and moviesubtitles need none. The run ends only at 6 of 6 out, switched-off sources
-       count as out, and every dropout names the count (F-M945, F-M946).
+       count as out, and every dropout names the count.
   v12.4.2.64: the run ends only when no source is left. A spent allowance of one source drops that
-       source, the others keep working — the liveness test asks for the switch, not for an account
-       (F-M945).
+       source, the others keep working — the liveness test asks for the switch, not for an account.
   v12.4.2.63: one log line per request to the site — page kind, path, and whether the season marker
-       held or which deadline it carries (F-M944). No behaviour change.
+       held or which deadline it carries. No behaviour change.
   v12.4.2.62: the overview is read BEFORE the pack: a language it never names costs no request at all,
-       not even one press on a button the page does not carry (F-M943).
+       not even one press on a button the page does not carry.
   v12.4.2.61: the season overview names the languages a season carries. A language it never names is
-       remembered at once and neither the pack nor the episode pages are asked for it (F-M943).
+       remembered at once and neither the pack nor the episode pages are asked for it.
   v12.4.2.60: a season that carries no ZIP for a language is remembered instead of asked again on every
-       episode: in the run for free, across runs until the item's own re-ask clock minus three hours (F-M942).
+       episode: in the run for free, across runs until the item's own re-ask clock minus three hours.
   v12.4.2.59: "not asked this run" now really means out of the run - the pre-check removed a spent source with a
-       single strike instead of an exclusion, so it was asked again on the next item (F-M941).
+       single strike instead of an exclusion, so it was asked again on the next item.
   v12.4.2.58: a source that does not answer is asked for its allowance before it is charged a strike, so a
-       spent source leaves the run at once instead of costing the full client timeout (150 s) per item (F-M941).
+       spent source leaves the run at once instead of costing the full client timeout (150 s) per item.
   v12.4.2.57: the migration of 12.4.2.56 never ran - its SQL carried a `{}` default, which ExecuteSqlRaw
-       reads as a format string, so the column stayed missing and /Stats answered 500 (F-M939).
-  v12.4.2.56: the statistics now name the reasons behind the rejected candidates, not just their sum
-       (F-M939), and the f2m engine writes through the one channel the sources share instead of bypassing
-       the log mode (F-M940).
-  v12.4.2.55: subf2m is searched by its IMDb id only, never by title (F-M938) - a title search returns a
+       reads as a format string, so the column stayed missing and /Stats answered 500.
+  v12.4.2.56: the statistics now name the reasons behind the rejected candidates, not just their sum, and the f2m engine writes through the one channel the sources share instead of bypassing
+       the log mode.
+  v12.4.2.55: subf2m is searched by its IMDb id only, never by title - a title search returns a
        foreign film of the same series whose runtime the gate cannot separate. The name now only orders
        the pages, it no longer drops any. Measured: four titles resolve end to end, The Matrix does not.
   v12.4.2.54: the second attempt still missed the film for a different reason: the year never reached the
        search term, and a bare name like "Matrix" makes the site answer with ten other titles - the full
        page was not among the first hits at all. The year now travels from the medium into the query, and
-       the shortest matching slug leads (F-M937).
+       the shortest matching slug leads.
   v12.4.2.53: the first attempt at 12.4.2.52 still missed the film, because the search led with the IMDb
        id and the site does not resolve one: tt0133093 answered with a music video, a song and two series.
-       The name with the year now leads, the id is the fallback (F-M937).
+       The name with the year now leads, the id is the fallback.
   v12.4.2.52: two defects from the first live run of the format converter. A German cp1252 file lost every
        umlaut (195 replacement characters) because the pipeline carried its own decoder that fell back to
-       lossy UTF-8 for Western languages - it now uses the one decoder (F-M936). And a film that the site
+       lossy UTF-8 for Western languages - it now uses the one decoder. And a film that the site
        lists twice was asked on the empty stub page, so it counted as "not available" in every language
-       while the full page carried 47 Arabic, 4 Russian, 100 English and 4 German entries (F-M937).
+       while the full page carried 47 Arabic, 4 Russian, 100 English and 4 German entries.
   v12.4.2.51: a downloaded ASS/SSA, MicroDVD or WebVTT file is turned into SRT before the gates see it -
        measured on subf2m.co, where a German season pack of 8 files arrived in ASS and lost the whole
-       season to the structure check although every cue timing was right (F-M935, T565).
+       season to the structure check although every cue timing was right.
   v12.4.2.50: one paper for wiring a source again - the old chapter 21 described an endpoint catalogue that
        the engines replaced, so it now names the engine path, the silent drops and the live check, with
        the measurements of the sixth source (docs stay in the specification).
   v12.4.2.49: season packs from subf2m.co were never cached - the engine read the shared archive cache but
        nothing ever wrote it, so every episode of a pack downloaded the whole ZIP again. It is stored after
-       a multi-file fetch now, and docs/ENGINES.md lists the wiring traps for the next source (F-M933 l).
+       a multi-file fetch now, and docs/ENGINES.md lists the wiring traps for the next source.
   v12.4.2.48: subf2m.co was never asked in a run. The pipeline keeps only sources with a wired download
        endpoint, and that catalogue only takes engines reporting UsesEngineEndpoint - the source showed
        green with every switch on while the run skipped it (measured: 0 requests against 48/49/47/85 of
-       the others). It now reports the capability (F-M933 k).
+       the others). It now reports the capability.
   v12.4.2.47: subf2m.co writes its banner line as "[ wWw.F2M.Top ]" wrapped in font tags. f2m.top joins the
        banner list, and the check now looks at the raw text too - the line is pure markup, so a pattern
-       that only saw the cleaned text never matched (F-M934).
+       that only saw the cleaned text never matched.
   v12.4.2.46: the endpoint order put subf2m.co last (place 6) when no order had been saved, because the
        page pre-filled the order field with the old three-name default and appended everything else.
-       Without a saved list the seats decide, exactly as the server does it (F-M933 j).
+       Without a saved list the seats decide, exactly as the server does it.
   v12.4.2.45: season packs from subf2m.co were never offered although the card showed "Packs" on - the
        fallback for that switch read the upload slot, which is off for this source by design. The
-       fallback now follows the source's own default (F-M933 i).
+       fallback now follows the source's own default.
   v12.4.2.44: subf2m.co joins as the sixth source, sitting directly above tvsubtitles.net. It needs no key
        and no account: the page is read as HTML, its IMDb identifier resolves exactly, and its 59 language
        keys are carried with the site's own spellings. Four switches decide what it takes - download,
-       packs, prefer season pack and a filter on the site's good rating (F-M933).
+       packs, prefer season pack and a filter on the site's good rating.
   v12.4.2.43: subtitles that are not saved as UTF-8 are read with their own character set, so Cyrillic,
        Greek, Arabic, Hebrew and the Asian scripts keep their text. Their alignment finds its anchors
-       again instead of treating every line as a sound effect (F-M931, F-M932).
+       again instead of treating every line as a sound effect.
   v12.4.2.41: a shift that stayed behind over a couple of minutes is found by a second, bounded pass:
        windows of 120 s, shifts up to 2 s, a paired t of 2 per window, and only where two overlapping
        windows agree. It runs only when the whole-file fit refuses the file, so the reference behaviour
-       on known-good material is untouched (F-M930).
+       on known-good material is untouched.
   v12.4.2.40: a broken-subtitle report names the file it was measured against, complete and uncut,
        and the runtime gate's tolerance travels with its two numbers. A season-pack release said nothing
        about which episode was broken; the note now reads: Package <id> ('<release>', EN) - for "<file>":
-       cue span 2394s vs. runtime 1290s (tolerance +/-240s) (F-M929).
+       cue span 2394s vs. runtime 1290s (tolerance +/-240s).
   v12.4.2.39: the new statistics column reaches an existing data file instead of only a fresh one -
        FittedToSubtitle is added additively on start, as the two season-pack counters are. The first
        attempt bumped the schema marker instead and left the column out, so GET /Plugins/SubdlSync/Stats
-       answered 500 (no such column) on a database that predated it (F-M928).
+       answered 500 (no such column) on a database that predated it.
   v12.4.2.38: the fit does not sort out wrong subtitles - the text hurdle returns to t = 2.0 and the
        gain gate drops to 0.15 for the audio and the text way alike; a reference that moves no cue
        at all now counts as the good version instead of a refusal. Measured in the 10:50-11:58 run:
        80 files saved without significance, 53 of them at the text hurdle (t up to 2.71) and 27 at the
        gain gate (shifts of 4.1 to 16.7 s, median gain 0.20). The statistics split the two measurements
-       into their own field and their own row: 24 text fits and 0 audio fits used to read as 0 (F-M928).
+       into their own field and their own row: 24 text fits and 0 audio fits used to read as 0.
   v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run
        immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered
        request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily
        quota; the run then reported "no download source is left" at 679 of 1,478 titles and stood idle
        until the next morning. Immediate removal is kept only for a confirmed spent allowance, a source
-       that reports itself paused, and a rejected key (F-M927).
+       that reports itself paused, and a rejected key.
   v12.4.2.36: the fifth source now votes in the daily-limit ballot even when only its search is
        refused - measured on prod: at 17:27:08 subsource answered "Daily request limit reached" in the
        search while its search window read "hour, 731/1800, Available", so the guard returned BEFORE the
        vote and only opensubtitles (23:59:59 UTC) sat in the pot; the fire stood at 01:55 local, seven
        hours before subsource reset (07.12. 08:09 UTC). The guard now reads the day window of the same
-       source and votes its deadline into the same pot - one ballot, one throw, no second pot (F-M926).
+       source and votes its deadline into the same pot - one ballot, one throw, no second pot.
   v12.4.2.35: an on-arrival run measures against its own items (8), not the whole direction
-       directory (1,400) — the denominator is now filter.Count (F-M925).
+       directory (1,400) — the denominator is now filter.Count.
   v12.4.2.34: the OpenSubtitles agent names the product and the RUNNING version instead of the
-       fixed text "SubScribe v0.1" that reported every release as 0.1 (F-M924).
+       fixed text "SubScribe v0.1" that reported every release as 0.1.
   v12.4.2.33: the season-pack prepass reports its own count, so the upload bar moves instead of
        standing at 0.0 % for the whole prepass - measured on prod: run start 13:04:26, the row
        sat at "0 of 244 (0.0 %)" while 2,687 prepass lines went by, and the item loop was the only
        reporter. The phase is now called "packs", and the queue denominator comes back before the
-       item loop; the queue size stays visible as its own number (F-M922).
+       item loop; the queue size stays visible as its own number.
   v12.4.2.32: the run progress bar measures against the WHOLE queue and moves - Jellyfin's task bar
        reports it every three seconds and the status page shows it as its first block; the
-       statistics count the running run along instead of jumping at its end (F-M919, F-M920).
+       statistics count the running run along instead of jumping at its end.
        A candidate whose content was already known stays blocked for 65 days in the report database
        and is left out BEFORE the fetch - measured on 06.12.2026: 88 candidates fetched and thrown
-       away in one day against 35 saved files, and every new run fetched them again (F-M921).
+       away in one day against 35 saved files, and every new run fetched them again.
   v12.4.2.31: the status line names BOTH fires of a direction when both stand - the earlier one stays
-       the next attempt (F-M902), the second one is appended with its kind ("daily fire <when>"); until
-       now the daily fire was invisible on the line although the worker row carried it (F-M918).
+       the next attempt, the second one is appended with its kind ("daily fire <when>"); until
+       now the daily fire was invisible on the line although the worker row carried it.
   v12.4.2.30: the gain hurdle of 0.30 now also guards the audio way - a shift of -20.00 s slipped through
        on prod because only the text way asked for the gain; the status line names the cause of a deferral
        once (no "rescheduled" beside "next attempt"); the sync switch spells the two slot ranges in short
-       words; the opensubtitles key says it must be cleared for upload (F-M916, F-M917).
+       words; the opensubtitles key says it must be cleared for upload.
   v12.4.2.28: the audio fit reads the FIRST SPOKEN track of the file instead of the track in the
        subtitle's language, and the envelope it reads is kept for three days in its own database
        (audio-fit.sqlite, 128 MB ceiling). A track or a release whose name marks it as an audio
@@ -472,12 +465,12 @@ changelog: >
        track speaks over the picture and yields a different speech curve than the dialogue, so it was
        never the right reference. Until now the same file was decoded again for every candidate:
        measured on 05.12.2026 a single fit took a median of 22 s (min 14 s, max 73 s), several times
-       per episode. The cache is fail-open and never touches the state database (F-M912).
+       per episode. The cache is fail-open and never touches the state database.
        And the fit now asks the file's own FIRST EMBEDDED SUBTITLE before it asks the audio: subtitles
        and subtitles are the same kind of witness (time marks for spoken lines), while a decode cost
        a median of 22 s. Music and sound-description lines are not spoken time and do not vote; the
        reference runs through the same segment model and the same significance test, and the audio is
-       only asked when it proves nothing (F-M913).
+       only asked when it proves nothing.
        v12.4.2.28: that reference fit goes over the LINE STARTS of the embedded subtitle, not over a
        loud/quiet mask. A mask is the path this project already discarded once (binary-mask cross
        correlation found +/-25 s jumps on a clean file). For every candidate line the last reference
@@ -505,7 +498,7 @@ changelog: >
        it. Yellow now means a fire is written in that file; without one the lamp shows the run's own
        state, and a stored "deferred" stays grey.
        v12.4.2.29: the download switch said "synchronize subtitle to spoken track", which stopped
-       being true with F-M913: the fit aligns on the file's OWN embedded subtitle and reads the audio
+       being true: the fit aligns on the file's OWN embedded subtitle and reads the audio
        only when there is no usable text track. The label now says "the embedded subtitle" and the
        description names the reference and the fallback. The GUI guard checks both the new wording
        and the absence of the old one. The switch itself carries only "Automatically synchronize
@@ -520,51 +513,50 @@ changelog: >
        an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while
        the plugin was still starting — was shown as "Not started (unknown)", which reads exactly like a
        refused run and left the operator with no way to tell the cases apart. The reply is now read with
-       its status, and the message names the reason, then the error, then the HTTP status itself
-       (F-M911). Measured on 05.12.2026: the working route answers 200 with reason "cycle-busy", the old
+       its status, and the message names the reason, then the error, then the HTTP status itself. Measured on 05.12.2026: the working route answers 200 with reason "cycle-busy", the old
        route answers 404 with an empty body — a stale page in the browser was the whole difference.
   v12.4.2.26: three findings from a documentation audit. A run that writes nothing but episodes out of
        season packs no longer reports "0 saved" — it names the pack counter and hands the library its
-       refresh, which it silently skipped before (F-M910). A daily allowance that is used up on the
+       refresh, which it silently skipped before. A daily allowance that is used up on the
        SEARCH side is now read as an exhausted quota and not as a network error: the branch existed
-       but could never be reached (F-M909). And the language bridge of a source is normalised like any
+       but could never be reached. And the language bridge of a source is normalised like any
        other code — moviesubtitles had not used its bridge at all, so its "br" (Brazilian) came out as
-       BRE, which is Breton (F-M908). The docs were corrected where they described an older plugin.
+       BRE, which is Breton. The docs were corrected where they described an older plugin.
   v12.4.2.25: subtitles from SubDL.com can be downloaded again. The source names its languages with the
        short code (DE, EN), and the run compares candidates with the three-letter code it works in
        (DEU, ENG) — so every candidate was dropped before it was tried: 17 hits became 0 candidates,
        the language counted as "not available", and the search rested for seven days. Measured on
        05.12.2026 with SubDL as the only switched-on source; missing coverage looks exactly the same
        from the outside, which is why it stayed hidden. The candidate now carries the language through
-       the same bridge as subsource, OpenSubtitles and the two site sources (F-M907).
+       the same bridge as subsource, OpenSubtitles and the two site sources.
   v12.4.2.24: when SubDL.com reports its daily allowance is used up, the run now knows it. The
        response carries only {"error":"daily_limit"} — no rate header, no retry window — and that used
        to be read as an empty answer: the source collected strikes, nothing was written down, and the
        catch-up run that waits for exhausted sources did not ask SubDL at all. Measured on 04.12.2026,
        three times. Now the account is asked once for its two budgets (searches 2000/day, downloads
        50/day), the source stays out until that reset — searching without downloading would only burn
-       the search budget — and the recovery fire learns the source name (F-M906).
+       the search budget — and the recovery fire learns the source name.
   v12.4.2.23: a subtitle track without a language tag is read again instead of being thrown away. The
        placeholder the pipeline uses for "language unknown" went into the question "does any source want
        this pair" — and since the language bridge stopped guessing, that question can only answer no, so
        the track was gone before the detection ever looked at it. Measured on 05.12.2026 at a file with
        43 untagged tracks: 43 skips, no upload. The detection now runs, and the question is asked
-       afterwards with the language it found (F-M905). The arrival debounce window now defaults to 3
+       afterwards with the language it found. The arrival debounce window now defaults to 3
        minutes instead of 5 — a season import is done in under three, and the longer window only delayed
        the first pass.
   v12.4.2.22: the archive cache now keeps a downloaded pack for 15 days instead of 7. A weekly show
        is asked for again after the free daily limit has moved on, and a pack that is still on disk
        costs no request at all. Existing installations keep the value they have stored; the field and
-       its description show the new number (F-M428).
+       its description show the new number.
   v12.4.2.21: a finished item is now judged on its tracks alone, once per switched-on source. Until
        now a second, coarser check decided first: it looked at language pairs only and asked SubDL no
        further, so a file could be dropped before any work while eleven of its tracks still had no
-       mark — measured on 04.12.2026 at Lupin S04E06 (F-M904). Two tracks of the same language are no
+       mark — measured on 04.12.2026 at Lupin S04E06. Two tracks of the same language are no
        longer a reason to wait: the maintainer filters duplicates, the sources recognise their own.
   v12.4.2.20: a scan that is still running while a new plugin version is installed now stops after
        the item it is on. Until now it walked the rest of the library, every further item failed on
        the disposed service provider, and none of them reached the queue — measured on 04.12.2026:
-       721 items in one minute, among them Lupin S04E01 (F-M903).
+       721 items in one minute, among them Lupin S04E01.
   v12.4.2.19: the hour fire carries its own defer line under the workers, with its own cause.
   v12.4.2.18: the day limits vote with their bare times, the throw comes on top afterwards, and the empty hour of subsource gets its own fire.
   v12.4.2.17: the "Prefer season pack" switch of subsource.net shows up again — its visibility condition spoke the wrong vocabulary.
@@ -574,24 +566,24 @@ changelog: >
   v12.4.2.13: the empty hour falls out of the run and arms a recovery fire on the reported time plus 5 minutes plus up to 15 minutes jitter.
   v12.4.2.12: the empty hour of subsource.net takes the same road as the day limit — one recovery fire, next full hour plus 5 to 15 minutes.
   v12.4.2.11: the hourly allowance of subsource.net now arms a recovery fire too — next full hour plus 5 to 15 minutes.
-  v12.4.2.10: a dropped recovery fire leaves no engine scope behind (F-M897).
+  v12.4.2.10: a dropped recovery fire leaves no engine scope behind.
   v12.4.2.9: a recovery fire asks only the sources that ran into their quota; the scheduled run no longer steps aside for a pending fire.
   v12.4.2.8: the plugin now has its own entry in the admin menu on the left, next to the other tools.
-       Its page no longer has to be found through Plugins -> All -> Sub Scribe (F-M896).
+       Its page no longer has to be found through Plugins -> All -> Sub Scribe.
   v12.4.2.7: the note leads and it carries the version. A pack note now records the member signature of the
        season it was sent for; when that season changed (episodes swapped, a new one arrived) the note of
        THAT source is reset and the season is open again. The pruner of pack rows is gone: it used to
        decide "this pack does not exist" from a missing container id, and took real verdicts and proofs
        with it — measured on 01.-03.12.2026 that reopened seasons that were already up and sent their
-       packs again (F-M895).
-  v12.4.2.6: the walk over the published list compares timestamps instead of converting them. `CreatedAtUtc > newestSeen` compares a DateTimeOffset with a DateTime, and the silent conversion of `newestSeen` (= DateTime.MinValue, Kind Unspecified) added the local offset and ran out of range — the very exception that made the published list unreadable on 01.-03.12.2026. Both sides are now compared as UTC instants (F-M894).
+       packs again.
+  v12.4.2.6: the walk over the published list compares timestamps instead of converting them. `CreatedAtUtc > newestSeen` compares a DateTimeOffset with a DateTime, and the silent conversion of `newestSeen` (= DateTime.MinValue, Kind Unspecified) added the local offset and ran out of range — the very exception that made the published list unreadable on 01.-03.12.2026. Both sides are now compared as UTC instants.
   v12.4.2.5: a read timestamp never kills the postprocessing walk. On 01.-03.12.2026 the walk over the
        account's published list died on every single day with "The UTC time represented when the offset is
        applied must be between year 0 and 10,000", so the published list could be read on no day at all:
        the fallback for pack ids and the move from upload id to published entry id never happened ("0
        stored handle(s) moved"). A guard now reads every parsed timestamp without ever throwing, all
        three places that convert the watermark use it, the quota deadline of the source goes through it
-       as well, and the warning names the exception type and carries its stack (F-M894).
+       as well, and the warning names the exception type and carries its stack.
   v12.4.2.4: a burned candidate now carries the source it really came from. RecordSkippedCandidates
        defaulted to "subdl", and no call site passed one, so tvsubtitles packs and subsource ids were
        stored as SubDL rows and later queued for the SubDL report route — which does not know them.
@@ -603,16 +595,15 @@ changelog: >
        all, so a medium called "Trinity" (2026) found the namesake from 2009, and the upload form hung the
        title on "Trinity Blood" instead, widening that object to 2005-2026. The show search does name the
        period, so the year is read there and a mismatch is refused with its reason; a title the page
-       created is looked up rather than believed (F-M892).
+       created is looked up rather than believed.
   v12.4.2.2: the manual run endpoint answers under Plugins/SubdlSync/Run. The class route still carried
        the action placeholder, so ASP.NET appended the action template and the route ended up one level
-       deeper (Run/Run) — the button called a path that answered 405. Measured on prod 03.12.2026
-       (F-M886).
+       deeper (Run/Run) — the button called a path that answered 405. Measured on prod 03.12.2026.
   v12.4.2.1: a run started by hand is not held back by the schedule's recovery fire. The two buttons
        start their direction directly (elevation required, own reason "manual-download"/"manual-upload")
        instead of going through Jellyfin's task API — that path fell under the same pre-check as the
        schedule and ended in 0.2 ms without writing a line. Only a switched-off direction and a cycle
-       that is already running refuse a manual start (F-M886).
+       that is already running refuse a manual start.
   v12.4.2.0: a measured verdict no longer dies with the run. Broken-subtitle reports live in their own
        database (sub-scribe-reports.sqlite) with a 65 day retention for every state, are written before
        anything is sent, and are pulled in at the start of the next run — a stop marker or a spent
@@ -621,21 +612,20 @@ changelog: >
        only to sources that carry a report route. A "no request made" answer in the SDH path counts as
        a skip now instead of a reject, and a duplicate blocks its candidate for the rest of the run,
        not for good. Reset takes the report database along (new scope "reports", scope "all" includes
-       it) and the refresh task prunes it (F-M891).
+       it) and the refresh task prunes it.
   v12.4.1.10: the third temporary failure no longer takes a source out for the rest of the run — it
        pauses it for JobSpacingMinutes (15, 5..120) and asks again afterwards; a failure after the
-       pause starts the strikes over at one. A rejected key and a spent day quota still leave the run
-       (F-M890). The title lock is a five day pause instead of seven (F-M771).
+       pause starts the strikes over at one. A rejected key and a spent day quota still leave the run. The title lock is a five day pause instead of seven.
   v12.4.1.9: an arrival run arms no recovery fire at all — it just runs when the lock is free, and a
        deferred arrival now waits JobSpacingMinutes instead of 90 seconds. A fire that is already scheduled
-       stays untouched; at an exhausted daily quota the next scheduled run is what arms it (F-M889).
+       stays untouched; at an exhausted daily quota the next scheduled run is what arms it.
   v12.4.1.8: an arrival run no longer re-dices a recovery fire that is already scheduled. Measured today:
        the arrival for Man.Of.War.(2026) pushed the download fire from 01:43 to 03:13 although the
        deadline had not changed — same reset, new jitter. While an arrival cycle runs, all three ways
-       of arming a fire leave a pending one alone; with none pending the run may still arm one (F-M889).
+       of arming a fire leave a pending one alone; with none pending the run may still arm one.
   v12.4.1.7: a text field without the emby-input class sits beside its label instead of under it — the
        tall field pulls the label down by baseline alignment, so the heading appeared below the box.
-       Every textarea on the configuration page now carries the class (F-M887).
+       Every textarea on the configuration page now carries the class.
   v12.4.1.6: the scheduled run now waits while a recovery fire stands for its own direction. The fire
        is armed for the latest quota reset of all sources, so the anchor no longer burns a run on a
        partial source set — and an upload fire still leaves the download alone (and the other way round).
@@ -756,7 +746,7 @@ changelog: >
   v12.4.0.20: No fetch, no reject — every path with status 0 counts as a skip (the source-off route was the
        rest of the 41).
   v12.4.0.19: A second source whose download allowance is spent is no longer searched either (asked once per run)
-       — F-M829 now holds for every source, the special case lives in the fifth source's own answer.
+       — now holds for every source, the special case lives in the fifth source's own answer.
   v12.4.0.18: The bars are really bigger (14 px, lighter track, rounded corners) — the old duplicate rule had
        made the change invisible; no selector stands twice in the sheet any more.
   v12.4.0.17: The skip on a spent allowance counts into the existing skip bucket — no counter of its own.
@@ -883,7 +873,7 @@ changelog: >
   v12.3.8.20: a source that stops answering is out for the rest of the run — it is not asked again for every track.
   v12.3.8.19: the same rule for every failure — a rejected key or the hourly cap takes only that source out, the others keep uploading.
   v12.3.8.18: an exhausted quota takes that one source out of the run — the other sources keep working (download and upload).
-  v12.3.8.17: moviesubtitles.org offers an upload switch (off by default) — the upload path has been in use since F-M508.
+  v12.3.8.17: moviesubtitles.org offers an upload switch (off by default) — the upload path has been in use since then.
   v12.3.8.16: the last three SubDL-only settings live in the SubDL card, and the "SubDL only" badge is gone.
   v12.3.8.15: the Endpoint order block carries its name only.
   v12.3.8.14: every switch of every source is proven to have an effect (nine checks, moviesubtitles and tvsubtitles switched off by their own file).
@@ -900,51 +890,51 @@ changelog: >
   v12.3.8.3: the source cards stay lean — no address field (the URL lives in the build), one short capability line instead of badges, and a secret field that looks filled and is typeable.
   v12.3.8.2: the upload and download switch of every source moved into its own source file — one card per source under "Endpoints", and no duplicate switches on the upload and download tabs.
   v12.3.8.1: the sources cards render again — the page now reads the endpoint in both spellings, so a card shows its name, capabilities and fields instead of a bare Save button.
-  v12.3.8.0: the settings page now has a sources section — one card per engine, built from what the engine itself declares. The page asks GET Plugins/SubdlSync/Sources and draws, in the order of the answer, the display name, the key, the state (aktiv/aus), the capabilities as plain display and then the declared fields in their declared order: text and url as an input, secret as a password field that says only gesetzt or nicht gesetzt and is never filled, number with its bounds, switch as a checkbox, choice as a list of the declared options; help stands under the field and required is marked on it. A field that carries a condition appears only while the field it names holds the expected value — typing a key reveals the account at once, without a reload. Each card has its own Speichern button that writes exactly one source (POST Plugins/SubdlSync/Sources/<key>), refills itself from the answer and names the fields it wrote; a refusal is shown at the card in the endpoint's own words. The three old SubDL fields (username, password, API key) have left the page — their values live in sources/subdl.json as account and apiKey, and the page no longer writes the old configuration fields at all, so one value has one place. Languages, cadence, direction switches, pack switch, HI, order and LogMode stay where they were, and the page-wide save still saves them. Proven by the page's structural check, which grew from 335 to 356 checks (F-M688).
-  v12.3.7.0: the upper direction now runs through the same four orders — sending, reporting and the season container go to the engine, not past it. The upload pipeline builds one SourceSendRequest (bytes, file name, language, HI, release, the target together with the number the run already resolved, the comment it builds, quality and frame rate, and for a container the finished archive or its member files) and reads the one outcome at one place: accepted closes the row, rejected refuses it with the source's own words, and busy (429) and failed close nothing — the row stays open for the next run. The pack coordinator sends through the same order for every source of its slot; whether a source wants a finished archive or the member files is now a capability, not a name, and the tvst container's row is written where it is sent instead of inside the endpoint. Both reporting paths (the upload-path format reports and the bad-apple row) go through ReportAsync with the neutral kind of defect; the site's category wording stays inside its engine. Bookkeeping keeps the source name as data (upload.Source, reference, badapple.Source) and says so in the code, so nobody later mistakes it for a forgotten switch: delivery switches fall from 13 places to 2 pre-check dispatches. Proven by an A/B comparison over the same fixtures (client direct against the order): identical requests field by field for twelve send cases across the three sources and six report cases, and the outcome that follows from them. It found one real difference and it is the fix this step was for — a page that answers 200 and says "could not be served" used to be booked as uploaded because only the status counted, and is now refused with the source's own text (F-M687).
-  v12.3.6.0: the bottom direction now runs through the four orders of the source engines — search and fetch ask the engine, not the client. The download pipeline no longer builds a source query or picks an endpoint itself: it sends one SourceSearchRequest (everything it knows about the title, the wanted languages, the HI variant, the pack wish, the search width, the stored medium number) and gets candidates with handle, language, HI, release, pack mark and the fields it ranks and books with; it sends one SourceFetchRequest (handle, season, episode, member) and gets the bytes, the member name, the foreign id and the content hash. The shared archive cache is still the one the run configures and trims — handed in, not duplicated. What stays in the pipeline stays: source order, language check, HI split, pacing, the empty-search clock and every verdict. Proven by an A/B comparison over the same fixtures (old direct call against the new order): same candidates, byte-identical fetches, same foreign id — it found one real difference and it was fixed (the engine reported the language as ENG where the store has always held EN). Sending, reporting and the pack path are untouched; the remaining source switches are unchanged counts (F-M686).
-  v12.3.5.0: season packs are built by a full, refetch or manual run only — and every source is treated alike. The F-M424 branch, which let an arrival run pack the episodes it happened to bring, is gone: the run at 09:58 on 21.11. built two SubDL packs (MobLand S02, 524.500 B regular and 574.748 B HI) while tvsubtitles.net stood outside the very same run with "stays with a full run". An arrival run now takes no pack scope at all, says so in one line and uploads single; the slot asks only the source switch, so it names subdl and tvsubtitles symmetrically, and the second copy of that question is gone. The arrival-only helpers fell with it (the second season question, the arrival-scoped plan cut). Found on the way and fixed: the id builders are idempotent — upgrading a schema-23 store wrapped the already readable ids a second time (`[FrEI]` became `[[FrEI]]`), the `pack_track` foreign key dropped the transaction and the store stayed halfway while the marker already said 24 (F-M680).
-  v12.3.4.0: a bad download is a SINGLE subtitle, whether it came alone or inside a season pack — `badapple` gains `Member`, the name of the file within the foreign entry (`MobLand - 2x05 - Birdland.WEB.NeoNoir.en.srt`), empty for a single download. `Member` is part of the key (SubjectId, Source, SourceId, Member), so two broken subs of one pack are two rows and a bad sub burns only itself instead of the whole pack (operator, 22.11.2026: "Halt fuer subs einzeln und im pack"). A store from schema 23 is rebuilt in one transaction after one timestamped safety copy — SQLite cannot change a primary key — with every row carried over as Member = '', ReportState and Written copied rather than re-derived, and a second start does nothing. Schema 24 (F-M679).
+  v12.3.8.0: the settings page now has a sources section — one card per engine, built from what the engine itself declares. The page asks GET Plugins/SubdlSync/Sources and draws, in the order of the answer, the display name, the key, the state (aktiv/aus), the capabilities as plain display and then the declared fields in their declared order: text and url as an input, secret as a password field that says only gesetzt or nicht gesetzt and is never filled, number with its bounds, switch as a checkbox, choice as a list of the declared options; help stands under the field and required is marked on it. A field that carries a condition appears only while the field it names holds the expected value — typing a key reveals the account at once, without a reload. Each card has its own Speichern button that writes exactly one source (POST Plugins/SubdlSync/Sources/<key>), refills itself from the answer and names the fields it wrote; a refusal is shown at the card in the endpoint's own words. The three old SubDL fields (username, password, API key) have left the page — their values live in sources/subdl.json as account and apiKey, and the page no longer writes the old configuration fields at all, so one value has one place. Languages, cadence, direction switches, pack switch, HI, order and LogMode stay where they were, and the page-wide save still saves them. Proven by the page's structural check, which grew from 335 to 356 checks.
+  v12.3.7.0: the upper direction now runs through the same four orders — sending, reporting and the season container go to the engine, not past it. The upload pipeline builds one SourceSendRequest (bytes, file name, language, HI, release, the target together with the number the run already resolved, the comment it builds, quality and frame rate, and for a container the finished archive or its member files) and reads the one outcome at one place: accepted closes the row, rejected refuses it with the source's own words, and busy (429) and failed close nothing — the row stays open for the next run. The pack coordinator sends through the same order for every source of its slot; whether a source wants a finished archive or the member files is now a capability, not a name, and the tvst container's row is written where it is sent instead of inside the endpoint. Both reporting paths (the upload-path format reports and the bad-apple row) go through ReportAsync with the neutral kind of defect; the site's category wording stays inside its engine. Bookkeeping keeps the source name as data (upload.Source, reference, badapple.Source) and says so in the code, so nobody later mistakes it for a forgotten switch: delivery switches fall from 13 places to 2 pre-check dispatches. Proven by an A/B comparison over the same fixtures (client direct against the order): identical requests field by field for twelve send cases across the three sources and six report cases, and the outcome that follows from them. It found one real difference and it is the fix this step was for — a page that answers 200 and says "could not be served" used to be booked as uploaded because only the status counted, and is now refused with the source's own text.
+  v12.3.6.0: the bottom direction now runs through the four orders of the source engines — search and fetch ask the engine, not the client. The download pipeline no longer builds a source query or picks an endpoint itself: it sends one SourceSearchRequest (everything it knows about the title, the wanted languages, the HI variant, the pack wish, the search width, the stored medium number) and gets candidates with handle, language, HI, release, pack mark and the fields it ranks and books with; it sends one SourceFetchRequest (handle, season, episode, member) and gets the bytes, the member name, the foreign id and the content hash. The shared archive cache is still the one the run configures and trims — handed in, not duplicated. What stays in the pipeline stays: source order, language check, HI split, pacing, the empty-search clock and every verdict. Proven by an A/B comparison over the same fixtures (old direct call against the new order): same candidates, byte-identical fetches, same foreign id — it found one real difference and it was fixed (the engine reported the language as ENG where the store has always held EN). Sending, reporting and the pack path are untouched; the remaining source switches are unchanged counts.
+  v12.3.5.0: season packs are built by a full, refetch or manual run only — and every source is treated alike. The branch, which let an arrival run pack the episodes it happened to bring, is gone: the run at 09:58 on 21.11. built two SubDL packs (MobLand S02, 524.500 B regular and 574.748 B HI) while tvsubtitles.net stood outside the very same run with "stays with a full run". An arrival run now takes no pack scope at all, says so in one line and uploads single; the slot asks only the source switch, so it names subdl and tvsubtitles symmetrically, and the second copy of that question is gone. The arrival-only helpers fell with it (the second season question, the arrival-scoped plan cut). Found on the way and fixed: the id builders are idempotent — upgrading a schema-23 store wrapped the already readable ids a second time (`[FrEI]` became `[[FrEI]]`), the `pack_track` foreign key dropped the transaction and the store stayed halfway while the marker already said 24.
+  v12.3.4.0: a bad download is a SINGLE subtitle, whether it came alone or inside a season pack — `badapple` gains `Member`, the name of the file within the foreign entry (`MobLand - 2x05 - Birdland.WEB.NeoNoir.en.srt`), empty for a single download. `Member` is part of the key (SubjectId, Source, SourceId, Member), so two broken subs of one pack are two rows and a bad sub burns only itself instead of the whole pack (operator, 22.11.2026: "Halt fuer subs einzeln und im pack"). A store from schema 23 is rebuilt in one transaction after one timestamped safety copy — SQLite cannot change a primary key — with every row carried over as Member = '', ReportState and Written copied rather than re-derived, and a second start does nothing. Schema 24.
   v12.3.3.0: the season archive of tvsubtitles.net is fetched in a session that keeps the site's cookies, so a whole season comes as one ZIP instead of one request per episode.
-  v12.3.2.0: the ids become readable and the pack owns its tracks — `[xxxx]` pack, `#yyyyy` file, `#yyyyy#zzz` embedded track, `#yyyyy&zzz` sidecar (the markers are not in the alphabet, so a sidecar can never be mistaken for an embedded track); a separate display column is unnecessary and the file id is no longer a column of its own, it sits in the track id. The pack — which carries language and hearing-impaired, as the track does, while the file carries neither — now holds its membership in `pack_track` instead of every row pointing at one pack, which is what had put all 315 tracks into the English HI pack and left the French, Portuguese and Spanish packs empty; measured on the live test file: English+HI 9 tracks / 9 files, French 25 / 9, Portuguese 25 / 9, Spanish 25 / 9, 84 rows in `pack_track`, all 543 id values preserved. Step B follows: `upload`, `reference`, `badapple` (one `SubjectId` each) replace `source_matrix` and `rejected_candidates`, `OriginId` has moved into `reference`, no foreign id lives outside those two tables; schema 23 (F-M672…F-M677).
-  v12.3.1.0: the store gets its own identities — four levels (`pack`, `file`, `track`, `sidecar`) with random, immutable ids instead of a content hash, the display id `xxxx-yyyyy-zzz` carrying its level, the key of a track `(FileId, TrackId)` since three characters are only unique within their file, and one number circle per file across embedded tracks and sidecars (never reissued, never reused) from which the ffmpeg index is derived at runtime. `media`/`embeds`/`sidecars`/`packs` are taken over into `file`/`track`/`sidecar`/`pack` in one transaction after a single timestamped safety copy, then dropped — measured on the live test file: 44 files, 315 tracks, 13 sidecars, 4 packs, 328 numbers, 10 files with their pack, no gap and no duplicate, marker 22, one backup, a second start does nothing. `OriginId` stays on the track until step B gives it `reference` (F-M671).
-  v12.3.0.2: no second store left — the old `source_marks` table (318 rows on the live test file, no reader and no writer any more) and the `SubdlId` column on `embeds`/`sidecars` (252 values, still written from three places) are gone. Both are taken over into the marks matrix first (`SubdlId` → `SourceId` for a found id, `UploadId` for a submission; `source_marks` → the track mark of the row its `OwnerKey` names) and dropped in the same transaction, after the single timestamped safety copy; every source id now exists exactly once, in `source_matrix`. Schema 21 (F-M670).
-  v12.3.0.1: the track position is part of the mark — a track verdict now belongs to (medium, source, language, variant, POSITION), so two tracks of the same language are two marks with their own ids and their own timestamp instead of one that swallowed the other (63 positions of the live test store come back). `file` and `pack` carry no position, a sidecar the fixed −1; additively `SubPos`, schema 20, and the takeover of an old file carries the position of each `embeds` row (F-M669).
-  v12.3.0.0: the marks matrix is the ONLY truth — step B. Every writer of a source verdict writes a row in `source_matrix` (track, track-hi, file, pack) and nothing else; the wide columns (`SubdlUploadedAt`…, `CompleteSubdl`…, `packs.PackId/Fingerprint/Refusal…`) are no longer written, and the startup takeover now drops them from the live file in the same transaction that fills the matrix, after copying the whole old file aside with a timestamp — one truth, one safety copy, no double store. Readers ask the matrix and only the matrix; the column fallback is gone. Two additive fields (`UploadId`, `RefusalSignature`), schema 19. Season packs keep their members in `packs` and their verdict in the matrix (F-M668).
-  v12.2.0.28: the store gains the marks matrix — one row per (medium, source, kind: track, track-hi, file, pack) carrying the ids of the medium and of the source, the closed verdict, fingerprint and mtime for file and pack, and a refusal where a source said no; schema 18, and the existing database is migrated once at startup — before the store opens, after the old file has been copied aside with a timestamp — while the wide columns stay untouched and readable as the fallback. The pipeline keeps writing those columns; moving readers and writers onto the matrix is step B (12.3.0.0) (F-M667).
-  v12.2.0.27: the refetch now counts the upload postprocessing — while a postprocessing order is armed or a postprocessing run is working, the refetch fire is deferred, with that reason in the log and on the status line, instead of starting a cycle beside it; a slot never starts the postprocessing's work in parallel and stays claimable (F-M666).
-  v12.2.0.26: the hearing-impaired switch stops claiming a source (tvsubtitles delivers HI too) and the two archive-cache descriptions state the defaults the code uses, 7 days and 256 MB, instead of 14 and 512 (F-M664, F-M665).
-  v12.2.0.25: the two archive-cache settings stop claiming a source — the cache serves every engine, so the wrong "SubDL only" badge is gone and the page says only what the fields do (F-M665).
-  v12.2.0.24: the archive cache now serves every engine — a season archive is read from disk before the net, each source keeps its own key space in the one cache, retention and size stay the cache's own two fields, and only a successful fetch is written (F-M665).
-  v12.2.0.23: the order is the GUI's, and inside tvsubtitles it is three stages — the season archive first, then the single entry of the episode page, then the hearing-impaired hits; each engine keeps its own HI set, so no source fills another's (F-M664).
-  v12.2.0.22: the download page takes tvsubtitles' season archive as stage 1 — one fetch per series, season and language instead of one per episode, with the regular and the hearing-impaired file kept apart; the single-episode page still carries whatever the archive lacks (F-M663).
-  v12.2.0.21: an empty search answer now buys a longer clock — a title no source carries is not asked again at every run, and any search that returns something clears the mark (F-M661).
-  v12.2.0.20: the file reset can clear the pack-phase season verdicts too, selectable in the dropdown (F-M660).
-  v12.2.0.19: a failed ffmpeg pass is not a verdict — the exit code is read, empty positions are retried one by one, and an inconclusive fill stores no memo; three dead extraction methods removed (F-M659).
-  v12.2.0.18: track positions count only the subtitles inside the container — sidecar .srt files next to the film shifted every position and ffmpeg answered exit 234 "Stream map matches no streams" (F-M658).
-  v12.2.0.17: plan and collector share one memo — a "no pack" verdict from the filling step is now read by the plan too, so the next run does not examine the same pairs again (F-M657).
-  v12.2.0.16: the pack key, the buffered pack upload and the upload gate name their source instead of defaulting to SubDL — the early gate had silently skipped the film source (F-M656).
-  v12.2.0.15: the source of a pack question is required at every store method — a forgotten argument can no longer silently write "subdl" (F-M655).
-  v12.2.0.14: a pack completes a pair only for its own source — the season question is the intersection over the slot's sources, not the union (F-M654).
-  v12.2.0.13: the pack member line stops claiming "not deletable" — under F-M429 the singles follow the pack, so their ids cannot exist yet (F-M653).
-  v12.2.0.12: one extraction pass per file — every dialogue track is kept for all languages of the run (F-M652).
-  v12.2.0.11: one line per pair only — the second, differently worded line for a stored pack verdict is gone (F-M651).
-  v12.2.0.10: a pair that no source is left open for is not collected at all — a refusal now remembers the season signature it is based on, so an unchanged season skips the extraction instead of being unpacked only to be refused again, while a new episode or a changed file collects and tries again (F-M650).
-  v12.2.0.9: one slot per pair, both sources at once — the episodes are collected once and sent to subdl and tvsubtitles.net together (offset 0-5 %, one line per pair naming both reasons when both skip), the content verdicts fall once instead of once per source, and a source's hourly cap is no verdict at all: the pair stays open for the next run (F-M647, F-M648, F-M649).
-  v12.2.0.8: every tvst season pack reports itself twice — built (episodes, zip name, target) and sent — and a pair without a container says why (F-M646).
-  v12.2.0.7: the tvst pack phase always reports itself — pairs and seasons when it runs, the reason (arrival run or switched-off source) when it does not (F-M645).
-  v12.2.0.6: tvsubtitles.net season packs are now built in the run by the same collector as the SubDL packs — one zip of episode files into the site's season slot, only in a full run, on the existing pack switch (F-M643); a pack the source refused as a duplicate is remembered in its row with reason, date and content fingerprint and is not offered again until the content changes, while a pack that goes through carries UploadedAt (F-M644).
-  v12.2.0.5: tvsubtitles.net carries season packs — one zip per language and variant into the site's season slot (episode=0), only while the pack switch is on, and a pack row per source so neither source overwrites the other (F-M641, F-M642).
-  v12.2.0.4: the release group survives a file extension, and a bitmap-only file says so instead of staying silent (F-M430, F-M640).
-  v12.2.0.3: a full run (refetch, manual) builds its packs from the library and the store, not from its queue (F-M420).
-  v12.2.0.2: a season that is complete in the library but brings no episode into an arrival run now says so in the log (F-M640).
-  v12.2.0.1: every complete season answers in the pack phase — built, skipped or refused, with its reason (F-M640).
-  v12.2.0.0: the first stable line since the rename — the deferred pipeline cycle now reports itself under the workers, with its reason and attempt (F-M623).
-  v12.1.12.498: the deferred cycle gets its own line under the workers — with reason and attempt (F-M623).
-  v12.1.12.497: the database refresh counts the verdicts it discards into its own worker line (F-M622).
+  v12.3.2.0: the ids become readable and the pack owns its tracks — `[xxxx]` pack, `#yyyyy` file, `#yyyyy#zzz` embedded track, `#yyyyy&zzz` sidecar (the markers are not in the alphabet, so a sidecar can never be mistaken for an embedded track); a separate display column is unnecessary and the file id is no longer a column of its own, it sits in the track id. The pack — which carries language and hearing-impaired, as the track does, while the file carries neither — now holds its membership in `pack_track` instead of every row pointing at one pack, which is what had put all 315 tracks into the English HI pack and left the French, Portuguese and Spanish packs empty; measured on the live test file: English+HI 9 tracks / 9 files, French 25 / 9, Portuguese 25 / 9, Spanish 25 / 9, 84 rows in `pack_track`, all 543 id values preserved. Step B follows: `upload`, `reference`, `badapple` (one `SubjectId` each) replace `source_matrix` and `rejected_candidates`, `OriginId` has moved into `reference`, no foreign id lives outside those two tables; schema 23.
+  v12.3.1.0: the store gets its own identities — four levels (`pack`, `file`, `track`, `sidecar`) with random, immutable ids instead of a content hash, the display id `xxxx-yyyyy-zzz` carrying its level, the key of a track `(FileId, TrackId)` since three characters are only unique within their file, and one number circle per file across embedded tracks and sidecars (never reissued, never reused) from which the ffmpeg index is derived at runtime. `media`/`embeds`/`sidecars`/`packs` are taken over into `file`/`track`/`sidecar`/`pack` in one transaction after a single timestamped safety copy, then dropped — measured on the live test file: 44 files, 315 tracks, 13 sidecars, 4 packs, 328 numbers, 10 files with their pack, no gap and no duplicate, marker 22, one backup, a second start does nothing. `OriginId` stays on the track until step B gives it `reference`.
+  v12.3.0.2: no second store left — the old `source_marks` table (318 rows on the live test file, no reader and no writer any more) and the `SubdlId` column on `embeds`/`sidecars` (252 values, still written from three places) are gone. Both are taken over into the marks matrix first (`SubdlId` → `SourceId` for a found id, `UploadId` for a submission; `source_marks` → the track mark of the row its `OwnerKey` names) and dropped in the same transaction, after the single timestamped safety copy; every source id now exists exactly once, in `source_matrix`. Schema 21.
+  v12.3.0.1: the track position is part of the mark — a track verdict now belongs to (medium, source, language, variant, POSITION), so two tracks of the same language are two marks with their own ids and their own timestamp instead of one that swallowed the other (63 positions of the live test store come back). `file` and `pack` carry no position, a sidecar the fixed −1; additively `SubPos`, schema 20, and the takeover of an old file carries the position of each `embeds` row.
+  v12.3.0.0: the marks matrix is the ONLY truth — step B. Every writer of a source verdict writes a row in `source_matrix` (track, track-hi, file, pack) and nothing else; the wide columns (`SubdlUploadedAt`…, `CompleteSubdl`…, `packs.PackId/Fingerprint/Refusal…`) are no longer written, and the startup takeover now drops them from the live file in the same transaction that fills the matrix, after copying the whole old file aside with a timestamp — one truth, one safety copy, no double store. Readers ask the matrix and only the matrix; the column fallback is gone. Two additive fields (`UploadId`, `RefusalSignature`), schema 19. Season packs keep their members in `packs` and their verdict in the matrix.
+  v12.2.0.28: the store gains the marks matrix — one row per (medium, source, kind: track, track-hi, file, pack) carrying the ids of the medium and of the source, the closed verdict, fingerprint and mtime for file and pack, and a refusal where a source said no; schema 18, and the existing database is migrated once at startup — before the store opens, after the old file has been copied aside with a timestamp — while the wide columns stay untouched and readable as the fallback. The pipeline keeps writing those columns; moving readers and writers onto the matrix is step B (12.3.0.0).
+  v12.2.0.27: the refetch now counts the upload postprocessing — while a postprocessing order is armed or a postprocessing run is working, the refetch fire is deferred, with that reason in the log and on the status line, instead of starting a cycle beside it; a slot never starts the postprocessing's work in parallel and stays claimable.
+  v12.2.0.26: the hearing-impaired switch stops claiming a source (tvsubtitles delivers HI too) and the two archive-cache descriptions state the defaults the code uses, 7 days and 256 MB, instead of 14 and 512.
+  v12.2.0.25: the two archive-cache settings stop claiming a source — the cache serves every engine, so the wrong "SubDL only" badge is gone and the page says only what the fields do.
+  v12.2.0.24: the archive cache now serves every engine — a season archive is read from disk before the net, each source keeps its own key space in the one cache, retention and size stay the cache's own two fields, and only a successful fetch is written.
+  v12.2.0.23: the order is the GUI's, and inside tvsubtitles it is three stages — the season archive first, then the single entry of the episode page, then the hearing-impaired hits; each engine keeps its own HI set, so no source fills another's.
+  v12.2.0.22: the download page takes tvsubtitles' season archive as stage 1 — one fetch per series, season and language instead of one per episode, with the regular and the hearing-impaired file kept apart; the single-episode page still carries whatever the archive lacks.
+  v12.2.0.21: an empty search answer now buys a longer clock — a title no source carries is not asked again at every run, and any search that returns something clears the mark.
+  v12.2.0.20: the file reset can clear the pack-phase season verdicts too, selectable in the dropdown.
+  v12.2.0.19: a failed ffmpeg pass is not a verdict — the exit code is read, empty positions are retried one by one, and an inconclusive fill stores no memo; three dead extraction methods removed.
+  v12.2.0.18: track positions count only the subtitles inside the container — sidecar .srt files next to the film shifted every position and ffmpeg answered exit 234 "Stream map matches no streams".
+  v12.2.0.17: plan and collector share one memo — a "no pack" verdict from the filling step is now read by the plan too, so the next run does not examine the same pairs again.
+  v12.2.0.16: the pack key, the buffered pack upload and the upload gate name their source instead of defaulting to SubDL — the early gate had silently skipped the film source.
+  v12.2.0.15: the source of a pack question is required at every store method — a forgotten argument can no longer silently write "subdl".
+  v12.2.0.14: a pack completes a pair only for its own source — the season question is the intersection over the slot's sources, not the union.
+  v12.2.0.13: the pack member line stops claiming "not deletable" — under it, the singles follow the pack, so their ids cannot exist yet.
+  v12.2.0.12: one extraction pass per file — every dialogue track is kept for all languages of the run.
+  v12.2.0.11: one line per pair only — the second, differently worded line for a stored pack verdict is gone.
+  v12.2.0.10: a pair that no source is left open for is not collected at all — a refusal now remembers the season signature it is based on, so an unchanged season skips the extraction instead of being unpacked only to be refused again, while a new episode or a changed file collects and tries again.
+  v12.2.0.9: one slot per pair, both sources at once — the episodes are collected once and sent to subdl and tvsubtitles.net together (offset 0-5 %, one line per pair naming both reasons when both skip), the content verdicts fall once instead of once per source, and a source's hourly cap is no verdict at all: the pair stays open for the next run.
+  v12.2.0.8: every tvst season pack reports itself twice — built (episodes, zip name, target) and sent — and a pair without a container says why.
+  v12.2.0.7: the tvst pack phase always reports itself — pairs and seasons when it runs, the reason (arrival run or switched-off source) when it does not.
+  v12.2.0.6: tvsubtitles.net season packs are now built in the run by the same collector as the SubDL packs — one zip of episode files into the site's season slot, only in a full run, on the existing pack switch; a pack the source refused as a duplicate is remembered in its row with reason, date and content fingerprint and is not offered again until the content changes, while a pack that goes through carries UploadedAt.
+  v12.2.0.5: tvsubtitles.net carries season packs — one zip per language and variant into the site's season slot (episode=0), only while the pack switch is on, and a pack row per source so neither source overwrites the other.
+  v12.2.0.4: the release group survives a file extension, and a bitmap-only file says so instead of staying silent.
+  v12.2.0.3: a full run (refetch, manual) builds its packs from the library and the store, not from its queue.
+  v12.2.0.2: a season that is complete in the library but brings no episode into an arrival run now says so in the log.
+  v12.2.0.1: every complete season answers in the pack phase — built, skipped or refused, with its reason.
+  v12.2.0.0: the first stable line since the rename — the deferred pipeline cycle now reports itself under the workers, with its reason and attempt.
+  v12.1.12.498: the deferred cycle gets its own line under the workers — with reason and attempt.
+  v12.1.12.497: the database refresh counts the verdicts it discards into its own worker line.
   v12.1.12.496: Expert -> Plugin database offers "Reset one file" — the single-file reset from the GUI.
-  v12.1.12.495: a worker row whose process died mid-run is closed at the next start — the row no longer claims to be running (F-M621).
-  v12.1.12.494: the single-file reset is documented (F-M620) and covered by five checks in the endpoints suite.
+  v12.1.12.495: a worker row whose process died mid-run is closed at the next start — the row no longer claims to be running.
+  v12.1.12.494: the single-file reset is documented and covered by five checks in the endpoints suite.
   v12.1.12.493: one file back into the queue — POST /Plugins/SubdlReset/ResetPath drops its source stamps and rejected track verdicts.
   v12.1.12.492: log lines follow docs/LOGGING.md — run report, one event per line, no broken quotes.
   v12.1.12.491: the pipeline logs what the title store answers at the call site.
@@ -1045,87 +1035,87 @@ changelog: >
   v12.1.12.397: movie uploads now translate the quality into the site's own rip values instead of sending it raw, and the upload queuer takes the media kind from TMDb rather than from Jellyfin's item type.
   v12.1.12.396: the log now names the address that was actually asked, a trailing year in brackets no longer breaks the TMDb title match, and a dry run says which source won the pick.
   v12.1.12.395: a third address joins the two existing sources — movies are searched and uploaded at moviesubtitles.org, series keep tvsubtitles.net, and TMDb decides which is which; uploading there stays switched off until its language mapping is proven.
-  v12.1.12.394: the configured order now decides which search engine is asked first, not only which hit leads — the SubDL search runs inside the ordered source loop instead of always up front — F-M504.
-  v12.1.12.393: a subtitle hunt no longer ends when the first source finds nothing — every enabled source is asked, in the configured order, once per language, and the source list is a loop over all providers instead of two hard-coded ones — F-M504.
-  v12.1.12.392: the tvsubtitles download is on by default when its switch is unset; the tvsubtitles upload stays off by default — F-M503.
-  v12.1.12.391: the tvsubtitles client maps ISO language codes onto the site's own codes (el/gre becomes gr, cze cs, zho cn, jpn jp, and so on), so uploads in those languages are no longer refused — F-M502.
-  v12.1.12.390: the plugin keeps the tvsubtitles show number next to the TMDb and IMDb ids (store schema 13) and creates a missing show from the TMDb title, year and season count after a narrow name comparison (case, "&"/"and", whitespace) — F-M501.
-  v12.1.12.389: the upload path asks which source holds a subtitle before it settles it, so one endpoint no longer blocks the other (F-M499, F-M500); subtitles downloaded from a source are never uploaded anywhere (no reup, no cross-contamination); the tvsubtitles upload sends the hearing-impaired flag and maps the release name onto the site's rip values.
-  v12.1.12.388: the upload pipeline only skips a media file once every enabled upload source has its mark, so the second endpoint is no longer dropped after the first has taken the subtitle (F-M499).
-  v12.1.12.387: the upload queue asks per source, so the second endpoint still gets its own attempt after the first one has taken the subtitle (F-M499); the tvsubtitles upload sends the hearing-impaired flag.
-  v12.1.12.386: the tvsubtitles upload maps the release name onto the site's seven rip values (WEB-DL becomes WEB); before, every episode was refused with "rip must be one of …" (F-M498).
-  v12.1.12.385: both download endpoints are asked in the configured order and the second one gets its own attempt — the candidate lists are merged instead of replaced, the ranking leads with the source, and a refused correction no longer ends the hunt for the other source; the upload walks the same chain, asking each source's switch before its start and keeping the provenance gate per source (F-M494/F-M495).
-  v12.1.12.384: the queue fills for the direction instead of for SubDL — with SubDL switched off (or its allowance spent) a tvsubtitles run still queues its episodes (F-M492).
-  v12.1.12.383: the direction gates ask the direction, not SubDL — with SubDL switched off and tvsubtitles on the download runs instead of being skipped as disabled (F-M492).
-  v12.1.12.382: the pre-checks ask per source — the SubDL API key is only required when SubDL downloads, the login pair only when SubDL uploads, and a spent SubDL quota no longer holds a cycle that still has tvsubtitles; every download write now carries its origin (F-M492/F-M493).
-  v12.1.12.381: tvsubtitles.net is a real second source — its own download and upload switches, four endpoints behind one seam, the download order is a setting (tv subtitles first by default), provenance and per-source ids live in the store, no re-upload and no cross-source upload, and only a subtitle that passed the alignment significance counts as a successful download (F-M477–F-M491).
-  v12.1.12.380: the hearing-impaired pool is walked instead of grabbed, and it carries the main track when the regular pool runs dry — an episode whose pack produced nothing usable is no longer marked "language not available" while its HI uploads sit unused (F-M476).
-  v12.1.12.379: a library-scan deferral is a scheduled fire of its direction, not an in-process timer; every pending attempt — both directions and the three maintenance slots — names its own reason instead of the last run's (F-M475).
-  v12.1.12.378: candidates are ranked by price and reach — free before paid, season pack before single; the cache is asked by entry id (F-M474).
+  v12.1.12.394: the configured order now decides which search engine is asked first, not only which hit leads — the SubDL search runs inside the ordered source loop instead of always up front.
+  v12.1.12.393: a subtitle hunt no longer ends when the first source finds nothing — every enabled source is asked, in the configured order, once per language, and the source list is a loop over all providers instead of two hard-coded ones.
+  v12.1.12.392: the tvsubtitles download is on by default when its switch is unset; the tvsubtitles upload stays off by default.
+  v12.1.12.391: the tvsubtitles client maps ISO language codes onto the site's own codes (el/gre becomes gr, cze cs, zho cn, jpn jp, and so on), so uploads in those languages are no longer refused.
+  v12.1.12.390: the plugin keeps the tvsubtitles show number next to the TMDb and IMDb ids (store schema 13) and creates a missing show from the TMDb title, year and season count after a narrow name comparison (case, "&"/"and", whitespace).
+  v12.1.12.389: the upload path asks which source holds a subtitle before it settles it, so one endpoint no longer blocks the other; subtitles downloaded from a source are never uploaded anywhere (no reup, no cross-contamination); the tvsubtitles upload sends the hearing-impaired flag and maps the release name onto the site's rip values.
+  v12.1.12.388: the upload pipeline only skips a media file once every enabled upload source has its mark, so the second endpoint is no longer dropped after the first has taken the subtitle.
+  v12.1.12.387: the upload queue asks per source, so the second endpoint still gets its own attempt after the first one has taken the subtitle; the tvsubtitles upload sends the hearing-impaired flag.
+  v12.1.12.386: the tvsubtitles upload maps the release name onto the site's seven rip values (WEB-DL becomes WEB); before, every episode was refused with "rip must be one of …".
+  v12.1.12.385: both download endpoints are asked in the configured order and the second one gets its own attempt — the candidate lists are merged instead of replaced, the ranking leads with the source, and a refused correction no longer ends the hunt for the other source; the upload walks the same chain, asking each source's switch before its start and keeping the provenance gate per source.
+  v12.1.12.384: the queue fills for the direction instead of for SubDL — with SubDL switched off (or its allowance spent) a tvsubtitles run still queues its episodes.
+  v12.1.12.383: the direction gates ask the direction, not SubDL — with SubDL switched off and tvsubtitles on the download runs instead of being skipped as disabled.
+  v12.1.12.382: the pre-checks ask per source — the SubDL API key is only required when SubDL downloads, the login pair only when SubDL uploads, and a spent SubDL quota no longer holds a cycle that still has tvsubtitles; every download write now carries its origin.
+  v12.1.12.381: tvsubtitles.net is a real second source — its own download and upload switches, four endpoints behind one seam, the download order is a setting (tv subtitles first by default), provenance and per-source ids live in the store, no re-upload and no cross-source upload, and only a subtitle that passed the alignment significance counts as a successful download.
+  v12.1.12.380: the hearing-impaired pool is walked instead of grabbed, and it carries the main track when the regular pool runs dry — an episode whose pack produced nothing usable is no longer marked "language not available" while its HI uploads sit unused.
+  v12.1.12.379: a library-scan deferral is a scheduled fire of its direction, not an in-process timer; every pending attempt — both directions and the three maintenance slots — names its own reason instead of the last run's.
+  v12.1.12.378: candidates are ranked by price and reach — free before paid, season pack before single; the cache is asked by entry id.
   v12.1.12.377: the hand-over line names the episode stretch low-to-high.
-  v12.1.12.376: a follow-up single-file save no longer wipes the pack cover (F-M472).
-  v12.1.12.375: the pack hand-over works without a name comparison and re-orders only the run's own queue (F-M472).
-  v12.1.12.374: the library refresh uses the dashboard's mode — Default for metadata and images, nothing replaced (F-M473).
-  v12.1.12.373: the library is queued with the dashboard's "look for new and updated files" mode, not a full scan (F-M473).
-  v12.1.12.372: the library hand-over has a switch in the download tab, before the quality gates (F-M473).
-  v12.1.12.371: the run reports the subtitles it wrote, so Jellyfin finds them without a full database scan (F-M473).
-  v12.1.12.370: a season pack serves the remaining episodes of the SAME release right after the one it answered (F-M472).
-  v12.1.12.369: both tracks name the file a pack report is about — the entry the archive resolution actually took (F-M450).
-  v12.1.12.368: the entry id is the only address — the url fallback is gone, an entry without an id is skipped and named (F-M471).
-  v12.1.12.367: one way to the bytes — the archive is fetched whole, cached, then unpacked; the address (nId or url) is a parameter and no single member is fetched (F-M471).
-  v12.1.12.366: the armed postprocessing order is shown once — its own line; the worker status line no longer repeats it unless the run failed (F-M470).
-  v12.1.12.365: a pack carries ONE release — the release group is binding even when every episode is on disk; a season split over several encodes no longer becomes a pack (F-M469).
-  v12.1.12.364: the per-file language check reads the stream list by media id — a season read as folder children carries no media sources, so every language was denied (F-M468).
-  v12.1.12.363: the series is resolved by its id when an episode does not carry it — the pack phase reads a season as folder children, where Episode.Series is null (or throws), so every per-file language check compared against nothing and no pack was built (F-M467).
-  v12.1.12.362: the upload postprocessing is only armed by a run that uploaded something (F-M465), and the season pack memo carries a fingerprint over its members so a repeat run answers "same pack?" in one comparison (F-M466).
-  v12.1.12.361: the download verdict travels with the call that produced it (no state on the client) and an archive member is resolved once — pick by name, episode match on the same body, and only then a refetch; a pack is fetched over the route its file list came from (F-M464).
-  v12.1.12.360: the picked file name now travels into the download — a pack whose entries carry no SxxExx ("16 - Relevance.en.srt") could not be resolved, so the same archive was refetched once per episode and ate a day's quota for a body already on disk (F-M463).
-  v12.1.12.359: a main-path verdict is filed where it is measured — the only flush sat behind "nothing was saved for this language", so a broken top candidate went unreported as soon as a later candidate served the episode (F-M462).
-  v12.1.12.358: the v1 download route records its own verdict now — it wrote none, so its rejects quoted the previous call ("HTTP 200" on a healthy upload, "no request made" on a request that happened), which is what made two diagnoses wander (F-M461).
-  v12.1.12.357: the SDH walk now reports what it measured — it ran the same structure and runtime gates as the main track and filed nothing, which is how two real findings of the last run died; it also clears its verdict per attempt and repeats an empty answer once after ten seconds (F-M460).
-  v12.1.12.356: the statistics row reads "Downloads: Broken subtitles reported" like every other row, the figures are pinned to the right edge of the field so they end on the same line as the status columns, and the block header is just "Status" (F-M459).
-  v12.1.12.355: the statistics row for reported broken subtitles reads "Download: Broken subtitles reported" — the first label was longer than any row the table carries and pushed its figure out of the column (F-M458).
-  v12.1.12.354: a candidate thrown away before any request no longer inherits the previous candidate's answer — measured case reported "no bytes (HTTP 200)" without ever asking, and the verdict is now cleared per attempt with only a real 200 counting as an empty answer; styled Unicode names ("𝐒𝟎𝐄𝟏𝟎", fullwidth) are folded to ASCII so their episode is found (F-M456/F-M457).
-  v12.1.12.353: an empty download answer is asked once more after ten seconds and only a second empty answer is reported to SubDL — a release that answered nothing at night delivered 83 KB hours later; the report guard no longer mistakes a single-file release for a pack; the statistics gained "Downloads: broken subtitle reported to SubDL" right under the Auto-Sync row (F-M455).
-  v12.1.12.352: a pack entry may name its episode as "6.10 …" — that form is read now, so the season packs on SubDL whose members carry no season/episode fields resolve instead of being thrown away with the wanted file inside (F-M454).
-  v12.1.12.351: with the audio fit on, only a version that passed the significance test closes a language pair — a kept original (slot 51–99) is a fallback, not proof, so the pair stays open and later candidates get their chance; the refused release is remembered so it is not fetched again. With the fit off the first download still closes it (F-M452).
-  v12.1.12.350: the description of the reporting switch carries only its default; the requirement and the changelog no longer claim a second failure is required (F-M450).
-  v12.1.12.349: no second attempt on an empty answer — the archive answered, so the finding stands and is filed; a reported candidate is spent and is never fetched again (F-M450).
-  v12.1.12.348: the archive is requested first — it is the only shape SubDL answers for every subtitle (a 23-member season pack and a single-file release alike), so a candidate costs one request instead of two; archives are cached by subtitle id and the episode is unpacked locally (F-M451).
-  v12.1.12.347: every observed defect is reported to SubDL in the run that observed it — the second-sighting wait is gone; ReportedUtc alone keeps a filing from repeating (F-M450).
-  v12.1.12.346: a subtitle that exists only as an archive is fetched as a zip and unpacked instead of being thrown away as "no bytes"; reject lines name the HTTP status and the portal's reason, and a refused request (409/429) is never reported to SubDL as a broken upload (F-M451).
-  v12.1.12.345: a subtitle the content gates measured as broken (no usable cues, too few cues, runtime mismatch, wrong language) is reported to SubDL in the same run; only an empty answer waits for a second attempt, because there a provider hiccup is plausible (F-M450).
-  v12.1.12.344: a report about a season pack now names the member file the gate measured, so the uploader sees which episode is broken (F-M450).
-  v12.1.12.343: a broken subtitle (no data, or rejected by the content gates) is reported to SubDL once — bare finding, category, and an attribution line with plugin version and account; the second-sighting wait introduced with it was dropped in 349; switch `Report broken subtitles to SubDL` sits second to last in the download quality gates and is on by default (F-M450).
-  v12.1.12.342: the AI filter switch sits one row higher in the download quality gates, so the runtime tolerance stays the last field (F-M449).
-  v12.1.12.341: machine-translated subtitles (uploader "SUBDL AI") stay out of the download unless the switch `Allow AI translated subs (SUBDL AI)` is set — the exclusion happens on the search result, before ranking and before a download unit is spent (F-M449).
-  v12.1.12.340: a seed that meets a running library scan waits the job spacing (default 15 min) instead of reading an empty stream list (F-M448).
-  v12.1.12.339: the armed postprocessing order is reported as `schedule`, not `deferred` — its first run happens on plan (F-M447).
-  v12.1.12.338: an arrival run is recognisable inside the pipelines again — the flag derives from the queue scope, so the arrival exemption from the daily-limit wait applies as before (F-M446).
+  v12.1.12.376: a follow-up single-file save no longer wipes the pack cover.
+  v12.1.12.375: the pack hand-over works without a name comparison and re-orders only the run's own queue.
+  v12.1.12.374: the library refresh uses the dashboard's mode — Default for metadata and images, nothing replaced.
+  v12.1.12.373: the library is queued with the dashboard's "look for new and updated files" mode, not a full scan.
+  v12.1.12.372: the library hand-over has a switch in the download tab, before the quality gates.
+  v12.1.12.371: the run reports the subtitles it wrote, so Jellyfin finds them without a full database scan.
+  v12.1.12.370: a season pack serves the remaining episodes of the SAME release right after the one it answered.
+  v12.1.12.369: both tracks name the file a pack report is about — the entry the archive resolution actually took.
+  v12.1.12.368: the entry id is the only address — the url fallback is gone, an entry without an id is skipped and named.
+  v12.1.12.367: one way to the bytes — the archive is fetched whole, cached, then unpacked; the address (nId or url) is a parameter and no single member is fetched.
+  v12.1.12.366: the armed postprocessing order is shown once — its own line; the worker status line no longer repeats it unless the run failed.
+  v12.1.12.365: a pack carries ONE release — the release group is binding even when every episode is on disk; a season split over several encodes no longer becomes a pack.
+  v12.1.12.364: the per-file language check reads the stream list by media id — a season read as folder children carries no media sources, so every language was denied.
+  v12.1.12.363: the series is resolved by its id when an episode does not carry it — the pack phase reads a season as folder children, where Episode.Series is null (or throws), so every per-file language check compared against nothing and no pack was built.
+  v12.1.12.362: the upload postprocessing is only armed by a run that uploaded something, and the season pack memo carries a fingerprint over its members so a repeat run answers "same pack?" in one comparison.
+  v12.1.12.361: the download verdict travels with the call that produced it (no state on the client) and an archive member is resolved once — pick by name, episode match on the same body, and only then a refetch; a pack is fetched over the route its file list came from.
+  v12.1.12.360: the picked file name now travels into the download — a pack whose entries carry no SxxExx ("16 - Relevance.en.srt") could not be resolved, so the same archive was refetched once per episode and ate a day's quota for a body already on disk.
+  v12.1.12.359: a main-path verdict is filed where it is measured — the only flush sat behind "nothing was saved for this language", so a broken top candidate went unreported as soon as a later candidate served the episode.
+  v12.1.12.358: the v1 download route records its own verdict now — it wrote none, so its rejects quoted the previous call ("HTTP 200" on a healthy upload, "no request made" on a request that happened), which is what made two diagnoses wander.
+  v12.1.12.357: the SDH walk now reports what it measured — it ran the same structure and runtime gates as the main track and filed nothing, which is how two real findings of the last run died; it also clears its verdict per attempt and repeats an empty answer once after ten seconds.
+  v12.1.12.356: the statistics row reads "Downloads: Broken subtitles reported" like every other row, the figures are pinned to the right edge of the field so they end on the same line as the status columns, and the block header is just "Status".
+  v12.1.12.355: the statistics row for reported broken subtitles reads "Download: Broken subtitles reported" — the first label was longer than any row the table carries and pushed its figure out of the column.
+  v12.1.12.354: a candidate thrown away before any request no longer inherits the previous candidate's answer — measured case reported "no bytes (HTTP 200)" without ever asking, and the verdict is now cleared per attempt with only a real 200 counting as an empty answer; styled Unicode names ("𝐒𝟎𝐄𝟏𝟎", fullwidth) are folded to ASCII so their episode is found.
+  v12.1.12.353: an empty download answer is asked once more after ten seconds and only a second empty answer is reported to SubDL — a release that answered nothing at night delivered 83 KB hours later; the report guard no longer mistakes a single-file release for a pack; the statistics gained "Downloads: broken subtitle reported to SubDL" right under the Auto-Sync row.
+  v12.1.12.352: a pack entry may name its episode as "6.10 …" — that form is read now, so the season packs on SubDL whose members carry no season/episode fields resolve instead of being thrown away with the wanted file inside.
+  v12.1.12.351: with the audio fit on, only a version that passed the significance test closes a language pair — a kept original (slot 51–99) is a fallback, not proof, so the pair stays open and later candidates get their chance; the refused release is remembered so it is not fetched again. With the fit off the first download still closes it.
+  v12.1.12.350: the description of the reporting switch carries only its default; the requirement and the changelog no longer claim a second failure is required.
+  v12.1.12.349: no second attempt on an empty answer — the archive answered, so the finding stands and is filed; a reported candidate is spent and is never fetched again.
+  v12.1.12.348: the archive is requested first — it is the only shape SubDL answers for every subtitle (a 23-member season pack and a single-file release alike), so a candidate costs one request instead of two; archives are cached by subtitle id and the episode is unpacked locally.
+  v12.1.12.347: every observed defect is reported to SubDL in the run that observed it — the second-sighting wait is gone; ReportedUtc alone keeps a filing from repeating.
+  v12.1.12.346: a subtitle that exists only as an archive is fetched as a zip and unpacked instead of being thrown away as "no bytes"; reject lines name the HTTP status and the portal's reason, and a refused request (409/429) is never reported to SubDL as a broken upload.
+  v12.1.12.345: a subtitle the content gates measured as broken (no usable cues, too few cues, runtime mismatch, wrong language) is reported to SubDL in the same run; only an empty answer waits for a second attempt, because there a provider hiccup is plausible.
+  v12.1.12.344: a report about a season pack now names the member file the gate measured, so the uploader sees which episode is broken.
+  v12.1.12.343: a broken subtitle (no data, or rejected by the content gates) is reported to SubDL once — bare finding, category, and an attribution line with plugin version and account; the second-sighting wait introduced with it was dropped in 349; switch `Report broken subtitles to SubDL` sits second to last in the download quality gates and is on by default.
+  v12.1.12.342: the AI filter switch sits one row higher in the download quality gates, so the runtime tolerance stays the last field.
+  v12.1.12.341: machine-translated subtitles (uploader "SUBDL AI") stay out of the download unless the switch `Allow AI translated subs (SUBDL AI)` is set — the exclusion happens on the search result, before ranking and before a download unit is spent.
+  v12.1.12.340: a seed that meets a running library scan waits the job spacing (default 15 min) instead of reading an empty stream list.
+  v12.1.12.339: the armed postprocessing order is reported as `schedule`, not `deferred` — its first run happens on plan.
+  v12.1.12.338: an arrival run is recognisable inside the pipelines again — the flag derives from the queue scope, so the arrival exemption from the daily-limit wait applies as before.
   v12.1.12.337: the settings description no longer explains the re-arming — one sentence, one fact.
   v12.1.12.336: the watermark hint left the settings page — it is internal state, not a setting.
   v12.1.12.335: postprocessing delay 0-1440 with 0 = inactive; a user stop and a run start both re-arm/cancel; the status page names the due moment on its own line under the workers.
-  v12.1.12.334: the upload postprocessing has no fixed anchor any more — every finished upload run arms it 30 minutes out, and the last order wins (F-M445).
-  v12.1.12.333: three preflight checks in the pack fill — mixed sources and already-refused tracks are refused before any extraction, and a second file of the same episode gets its own attempt (F-M442/F-M443/F-M444).
-  v12.1.12.332: the pack fill keeps its texts in the run's working directory instead of a persistent store — gone when the run ends (F-M440/F-M441).
-  v12.1.12.331: the pack fill takes the subtitle that is already uploaded instead of extracting every track of the file — no more ~900 MB held per run (F-M440).
-  v12.1.12.330: a plugin-owned field that is new to the configuration file survives a restart — the partial writer clears xsi:nil and inserts at the declared position (F-M438).
-  v12.1.12.329: the page ceiling of the postprocessing walk rises to 20000 so a large backlog is reachable in one catch-up run; the run itself stays watermark-bound (F-M437).
-  v12.1.12.328: the postprocessing pages down to its own watermark and runs daily, so a published entry gets its entry id within a day instead of waiting for a weekly pass (F-M437).
-  v12.1.12.327: a worker whose last run failed keeps saying so on the deferral line, instead of reading as a plain deferral (F-M436).
-  v12.1.12.326: upload rows store the published entry id, not the upload id — packs, singles and movies alike, with the postprocessing remapping open submissions (F-M435).
-  v12.1.12.325: the file witness of a season now finds its episodes at pack time (F-M434).
-  v12.1.12.324: the pack plan asks the files, not only the store, so a first-time season becomes a pack (F-M433).
-  v12.1.12.323: upload ids are also read from the published list, so movies and packs keep their delete handle (F-M432).
-  v12.1.12.322: the pack filler tries every track of the language, not only the first (F-M431).
-  v12.1.12.321: release group also reads bracketed brands, underscore pairs and a second extension (F-M430).
-  v12.1.12.320: release group recognition covers dot, space and bracketed spellings — 60% to 71% on the operator library (F-M430).
-  v12.1.12.319: season packs go up before the single uploads, and covered singles are skipped (F-M429).
-  v12.1.12.318: archive cache defaults are now 7 days and 256 MB (F-M428).
-  v12.1.12.317: a database reset purges the archive cache with it (F-M427).
-  v12.1.12.316: a season whose languages are all inside a pack is not investigated at all (F-M426).
-  v12.1.12.315: the pack rule is the same for every trigger — a pack is built only when this run queued the whole season, and only out of those items (F-M425).
-  v12.1.12.314: an arrival run builds a pack when the episodes it brought are the whole season, and only out of those queued items (F-M424).
+  v12.1.12.334: the upload postprocessing has no fixed anchor any more — every finished upload run arms it 30 minutes out, and the last order wins.
+  v12.1.12.333: three preflight checks in the pack fill — mixed sources and already-refused tracks are refused before any extraction, and a second file of the same episode gets its own attempt.
+  v12.1.12.332: the pack fill keeps its texts in the run's working directory instead of a persistent store — gone when the run ends.
+  v12.1.12.331: the pack fill takes the subtitle that is already uploaded instead of extracting every track of the file — no more ~900 MB held per run.
+  v12.1.12.330: a plugin-owned field that is new to the configuration file survives a restart — the partial writer clears xsi:nil and inserts at the declared position.
+  v12.1.12.329: the page ceiling of the postprocessing walk rises to 20000 so a large backlog is reachable in one catch-up run; the run itself stays watermark-bound.
+  v12.1.12.328: the postprocessing pages down to its own watermark and runs daily, so a published entry gets its entry id within a day instead of waiting for a weekly pass.
+  v12.1.12.327: a worker whose last run failed keeps saying so on the deferral line, instead of reading as a plain deferral.
+  v12.1.12.326: upload rows store the published entry id, not the upload id — packs, singles and movies alike, with the postprocessing remapping open submissions.
+  v12.1.12.325: the file witness of a season now finds its episodes at pack time.
+  v12.1.12.324: the pack plan asks the files, not only the store, so a first-time season becomes a pack.
+  v12.1.12.323: upload ids are also read from the published list, so movies and packs keep their delete handle.
+  v12.1.12.322: the pack filler tries every track of the language, not only the first.
+  v12.1.12.321: release group also reads bracketed brands, underscore pairs and a second extension.
+  v12.1.12.320: release group recognition covers dot, space and bracketed spellings — 60% to 71% on the operator library.
+  v12.1.12.319: season packs go up before the single uploads, and covered singles are skipped.
+  v12.1.12.318: archive cache defaults are now 7 days and 256 MB.
+  v12.1.12.317: a database reset purges the archive cache with it.
+  v12.1.12.316: a season whose languages are all inside a pack is not investigated at all.
+  v12.1.12.315: the pack rule is the same for every trigger — a pack is built only when this run queued the whole season, and only out of those items.
+  v12.1.12.314: an arrival run builds a pack when the episodes it brought are the whole season, and only out of those queued items.
   v12.1.12.313: already published uploads can be adopted into the registry (POST /Plugins/SubdlSync/AdoptUploads) so seasons the seeder filled become packable.
   v12.1.12.312: a refused season names the three closest languages with their counts and the missing episodes, plus any episode without an uploaded row.
   v12.1.12.311: every single upload names its SubDL id in the log — from the answer or fetched from mySubtitles — and an upload without one warns instead of staying silent.
@@ -1166,7 +1156,7 @@ changelog: >
   v12.1.12.274: A lying language tag is corrected on upload, and a pack without a release in its names is named after the file's own resolution, source and codec.
   v12.1.12.273: A pack names a release only when every episode comes from that one release.
   v12.1.12.272: A pack carries the season form of the release names, so it is titled like a season.
-  v12.1.12.271: A season pack is titled by its first release, so that entry names the season (F-M374).
+  v12.1.12.271: A season pack is titled by its first release, so that entry names the season.
   v12.1.12.270: The arrival debounce window defaults to two minutes instead of one.
   v12.1.12.269: A dry run names the season pack it would send instead of one line per episode.
   v12.1.12.268: A season pack is planned before the run: only a season whose queued episodes are the whole aired season is packed, and its episodes are worked consecutively so the pack closes in one go.
@@ -1357,7 +1347,7 @@ changelog: >
     is STARTED as well as finished - it was only ever closed, so it reported a stale start time
     (prod: nine hours for 274 s of alignment).
   v12.1.12.220: A DOWNLOAD dry run escapes the DOWNLOAD brake, not the search one. With the account
-    at 50/50 the probe from F-M331 held back the very run meant to report what WOULD happen, so the
+    at 50/50 the probe held back the very run meant to report what WOULD happen, so the
     dry-run test could not be started at all. A dry run fetches no file, so the download counter no
     longer stops it; the search allowance keeps holding it in both modes, because a dry run does
     search every item and prints only what those answers carry.

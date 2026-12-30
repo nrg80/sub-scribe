@@ -22,7 +22,7 @@ using Microsoft.Data.Sqlite;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M912: the envelope the audio fit reads, in its OWN database — three days, 128 MB ceiling.
+/// DL-19: the envelope the audio fit reads, in its OWN database — three days, 128 MB ceiling.
 /// </summary>
 /// <remarks>
 /// Operator order 05.12.2026, word for word: "Cache the audio sync preparation for 3 days, 128mb ceiling."
@@ -57,7 +57,7 @@ public static class AudioFitCache
     private static Microsoft.Extensions.Logging.ILogger? _log;
 
     /// <summary>
-    /// F-M990: attaches the log. Every read, write and delete access of the audio store
+    /// LG-09: attaches the log. Every read, write and delete access of the audio store
     /// gets a line — but only at Debug, because a run reads the envelope once per file.
     /// </summary>
     /// <param name="logger">The plugin's log.</param>
@@ -185,7 +185,7 @@ public static class AudioFitCache
             using SqliteDataReader leser = cmd.ExecuteReader();
             if (!leser.Read())
             {
-                Note("read miss \"{Key}\" — no entry (F-M990)", schluessel);
+                Note("read miss \"{Key}\" — no entry (LG-09)", schluessel);
                 return false;
             }
 
@@ -198,7 +198,7 @@ public static class AudioFitCache
             byte[] blob = (byte[])leser.GetValue(1);
             leser.Close();
 
-            // F-M915: the zipped form carries its identifier only after unpacking — packed it is
+            // DL-19: the zipped form carries its identifier only after unpacking — packed it is
             // the GZip header data. Everything else counts as a miss; old entries of form 0001
             // are read unchanged.
             blob = Entpacken(blob);
@@ -214,7 +214,7 @@ public static class AudioFitCache
                 return false;
             }
 
-            Note("read hit \"{Key}\" — {Count} value(s), written {Age:0.0} d ago (F-M990)",
+            Note("read hit \"{Key}\" — {Count} value(s), written {Age:0.0} d ago (LG-09)",
                 schluessel, count, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - geschrieben) / 86400.0);
             var gelesen = new double[count];
             for (int i = 0; i < count; i++)
@@ -263,7 +263,7 @@ public static class AudioFitCache
                 BinaryPrimitives.WriteSingleLittleEndian(roh.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
             }
 
-            // F-M915 ("zip the envelope"): the packed form is stored, and the
+            // DL-19 ("zip the envelope"): the packed form is stored, and the
             // packed size is what is measured — the upper limit is meant to bound the space on disk, not the
             // size before packing.
             byte[] blob = Packen(roh);
@@ -281,7 +281,7 @@ public static class AudioFitCache
             cmd.ExecuteNonQuery();
 
             Prune(cn);
-            Note("write \"{Key}\" — {Count} value(s), {Bytes} B packed (F-M990)", schluessel, levels.Length, blob.Length);
+            Note("write \"{Key}\" — {Count} value(s), {Bytes} B packed (LG-09)", schluessel, levels.Length, blob.Length);
             return true;
         }
         catch (Exception)
@@ -354,7 +354,7 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915: packs an envelope with GZip. On an error the raw form goes out — an
+    /// DL-19: packs an envelope with GZip. On an error the raw form goes out — an
     /// unpacked row is better than none.
     /// </summary>
     /// <param name="roh">The envelope with header.</param>
@@ -378,7 +378,7 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915: unpacks a stored row if it is packed, and leaves everything else as
+    /// DL-19: unpacks a stored row if it is packed, and leaves everything else as
     /// it is. An unreadable row counts as a miss.
     /// </summary>
     /// <param name="blob">The stored form.</param>
@@ -405,7 +405,7 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915 (operator order 06.12.2026: "Also put cleanup for all caches into the db refresh.
+    /// DL-19 (operator order 06.12.2026: "Also put cleanup for all caches into the db refresh.
     /// Audio cache into the db refresh"): cleans up the store without anything having to be written.
     /// <para>
     /// Until now the cleanup ran ONLY along with writing — a store that had seen nothing new
@@ -440,7 +440,7 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M983 (operator order 12.12.2026: "Close the gaps"): deletes the measurement store entirely.
+    /// LG-03 (operator order 12.12.2026: "Close the gaps"): deletes the measurement store entirely.
     /// <para>
     /// The database refresh prunes only EXPIRED rows (<see cref="PruneFile"/>); a "reset all"
     /// left the file standing until now, although it means "forget everything" — up to 128 MB of measurements
@@ -466,7 +466,7 @@ public static class AudioFitCache
                 if (File.Exists(path))
                 {
                     File.Delete(path);
-                    Note("delete \"{File}\" — reset cleared the store (F-M990)", Path.GetFileName(path));
+                    Note("delete \"{File}\" — reset cleared the store (LG-09)", Path.GetFileName(path));
                     weg = true;
                 }
             }

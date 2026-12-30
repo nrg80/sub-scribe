@@ -3,7 +3,7 @@
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M1006: a counted operation — a row that is never overwritten.
+/// CF-16: a counted operation — a row that is never overwritten.
 /// <para>
 /// The reason: the summary row <c>status_stats</c> used to be advanced in place. A run that reports its
 /// numbers twice (a retry after a failure, a restart in the middle of a write) counted

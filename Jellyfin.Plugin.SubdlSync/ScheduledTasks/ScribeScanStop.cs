@@ -12,7 +12,7 @@
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M903 (measured 04.12.2026): a running scan stops when the host takes the plugin down.
+/// SR-27 (measured 04.12.2026): a running scan stops when the host takes the plugin down.
 /// <para>
 /// The seeder carries no cancellation token, so a scan that was running when Jellyfin installed a
 /// new plugin version and disposed the plugin went on for the rest of the library. From the first

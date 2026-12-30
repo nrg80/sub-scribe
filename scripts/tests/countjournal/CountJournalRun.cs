@@ -8,7 +8,7 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace CountJournalRun;
 
 /// <summary>
-/// F-M1006: das Zaehler-Journal am ECHTEN Store geprueft, nicht am Quelltext.
+/// CF-16: das Zaehler-Journal am ECHTEN Store geprueft, nicht am Quelltext.
 /// Die Zweitmeinung hat genau diese Luecke benannt: Textpruefungen koennen nicht zeigen, dass ein
 /// wiederholter Vorgang einmal zaehlt, dass die Uebernahme des alten Stands nicht doppelt und dass
 /// ein Reset wirklich leert.
@@ -39,17 +39,17 @@ public static class Program
             using var db = new ScribeDbContext(dir, null);
 
             StatisticsLedger.RecordAll(db, "op1", new[] { ("Uploaded", 2L), ("UploadedSubs", 2L) });
-            Check("F-M1006: ein Vorgang landet im Journal",
+            Check("CF-16: ein Vorgang landet im Journal",
                 StatisticsLedger.Sum(db, "Uploaded") == 2 && StatisticsLedger.Sum(db, "UploadedSubs") == 2,
                 $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")}, UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")}");
 
             StatisticsLedger.RecordAll(db, "op1", new[] { ("Uploaded", 2L), ("UploadedSubs", 2L) });
-            Check("F-M1006: ein wiederholter Vorgang zaehlt nicht doppelt",
+            Check("CF-16: ein wiederholter Vorgang zaehlt nicht doppelt",
                 StatisticsLedger.Sum(db, "Uploaded") == 2,
                 "Uploaded steht auf " + StatisticsLedger.Sum(db, "Uploaded"));
 
             StatisticsLedger.RecordAll(db, "op2", new[] { ("Uploaded", 1L) });
-            Check("F-M1006: ein neuer Vorgang zaehlt dazu",
+            Check("CF-16: ein neuer Vorgang zaehlt dazu",
                 StatisticsLedger.Sum(db, "Uploaded") == 3,
                 "Uploaded steht auf " + StatisticsLedger.Sum(db, "Uploaded"));
 
@@ -75,25 +75,25 @@ public static class Program
         db.ExecuteSql("UPDATE status_stats SET Uploaded = 7, UploadedSubs = 5 WHERE Id = 'status';");
         StatisticsLedger.EnsureBaseline(db);
             StatisticsLedger.EnsureBaseline(db);
-                Check("F-M1006: der alte Stand wird genau einmal uebernommen",
+                Check("CF-16: der alte Stand wird genau einmal uebernommen",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 && StatisticsLedger.Sum(db, "UploadedSubs") == 2 + 5,
                 $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")} (erwartet 10), UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")} (erwartet 7)");
 
-            // F-M1014 (Befund 13.12.2026, 18:34): zwei Laeufe im SELBEN Zyklus. Vorher trugen beide
+            // CF-16 (Befund 13.12.2026, 18:34): zwei Laeufe im SELBEN Zyklus. Vorher trugen beide
             // dieselbe Kennung ("cycle-<start>"), der zweite Satz fiel stillschweigend weg.
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|1", "Uploaded", 40);
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
-            Check("F-M1014: zwei Laeufe desselben Zyklus zaehlen beide",
+            Check("CF-16: zwei Laeufe desselben Zyklus zaehlen beide",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
                 "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " (erwartet " + (3 + 7 + 40 + 28) + ")");
 
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
-            Check("F-M1014: derselbe Lauf zweimal gemeldet zaehlt einmal",
+            Check("CF-16: derselbe Lauf zweimal gemeldet zaehlt einmal",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
                 "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " nach der Wiederholung");
 
             StatisticsLedger.Clear(db);
-            Check("F-M1006: ein Reset leert das Journal",
+            Check("CF-16: ein Reset leert das Journal",
                 StatisticsLedger.Sum(db, "Uploaded") == 0 && StatisticsLedger.Sum(db, "UploadedSubs") == 0,
                 "nach dem Reset steht Uploaded auf " + StatisticsLedger.Sum(db, "Uploaded"));
         }

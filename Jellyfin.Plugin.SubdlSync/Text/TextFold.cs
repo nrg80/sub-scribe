@@ -17,7 +17,7 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Text;
 
 /// <summary>
-/// F-M724 (24.11.2026): ONE fold for every name comparison — styled Unicode letters and digits
+/// ST-41 (24.11.2026): ONE fold for every name comparison — styled Unicode letters and digits
 /// back to ASCII, so a name that dresses its episode marker ("Ｓ０２Ｅ０７", "ꜱ01ᴇ05",
 /// "𝐒𝟎𝐄𝟏𝟎") is read the same as the plain one.
 /// </summary>
@@ -49,7 +49,7 @@ namespace Jellyfin.Plugin.SubScribe.Text;
 /// </remarks>
 public static class TextFold
 {
-    /// <summary>F-M457: the letter slots of each mathematical style block, A–Z then a–z (52 each).
+    /// <summary>DL-11: the letter slots of each mathematical style block, A–Z then a–z (52 each).
     /// The blocks keep that order even where Unicode leaves a slot unassigned because a letterlike
     /// character stands in for it, so an offset maps cleanly.</summary>
     private static readonly int[] LetterBlockStarts =
@@ -59,7 +59,7 @@ public static class TextFold
     };
 
     /// <summary>
-    /// F-M724: the small capitals are NOT one block — they are scattered over five ranges of the
+    /// ST-41: the small capitals are NOT one block — they are scattered over five ranges of the
     /// phonetic extensions, because Unicode sorted them by sound and not by letter. Mapped slot by
     /// slot; no small capital X exists in Unicode, so "X" has no entry here and stays as it is.
     /// </summary>
@@ -73,8 +73,8 @@ public static class TextFold
     };
 
     /// <summary>
-    /// F-M736: the ONE input normalisation for names — whatever a routine receives as raw text is made
-    /// comparable here: folded (F-M724), trimmed at both ends and inner whitespace collapsed to ONE
+    /// SR-16: the ONE input normalisation for names — whatever a routine receives as raw text is made
+    /// comparable here: folded (ST-41), trimmed at both ends and inner whitespace collapsed to ONE
     /// space.
     /// <para>
     /// The reason for a single function: file name, archive entry, entry of a source list and
@@ -155,7 +155,7 @@ public static class TextFold
     }
 
     /// <summary>
-    /// F-M736: the same comparison for both sides — the one place routines call instead of
+    /// SR-16: the same comparison for both sides — the one place routines call instead of
     /// folding, trimming and choosing the spelling themselves.
     /// </summary>
     /// <param name="a">One side.</param>
@@ -165,7 +165,7 @@ public static class TextFold
         string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M724: true when the text carries at least one character this fold would change.
+    /// ST-41: true when the text carries at least one character this fold would change.
     /// </summary>
     /// <param name="text">File or release name.</param>
     /// <returns>True when <see cref="Fold"/> would return a different string.</returns>
@@ -201,7 +201,7 @@ public static class TextFold
     }
 
     /// <summary>
-    /// F-M724: folds styled letters and digits to their ASCII reading.
+    /// ST-41: folds styled letters and digits to their ASCII reading.
     /// </summary>
     /// <param name="text">File or release name.</param>
     /// <returns>The same name with the styling folded away — the very same instance when there is

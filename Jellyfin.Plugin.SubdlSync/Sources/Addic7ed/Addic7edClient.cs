@@ -56,7 +56,7 @@ public sealed record Addic7edRow(
 /// <param name="Error">Why it failed, when it did.</param>
 public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status, string? Error)
 {
-    /// <summary>Gets F-M1145: true when the page came out of the shelf — no request went out.</summary>
+    /// <summary>Gets SR-37: true when the page came out of the shelf — no request went out.</summary>
     public bool ServedFromCache { get; init; }
 }
 
@@ -88,7 +88,7 @@ public sealed record Addic7edResolve(string Kind, int Number, string Slug, int S
 public sealed record Addic7edDownload(byte[] Bytes, string FileName, int Status, string? Error);
 
 /// <summary>
-/// F-M1126: the client of addic7ed.com — a subtitle site with NO interface, and every one of these
+/// SR-29: the client of addic7ed.com — a subtitle site with NO interface, and every one of these
 /// measured facts (20.12.2026, 36 requests) shapes the code below.
 /// <list type="number">
 /// <item><b>It is addressed by NAME.</b> <c>/search.php?search=&lt;name&gt;</c> answers a 302 onto
@@ -122,7 +122,7 @@ public sealed class Addic7edClient
 
 
     /// <summary>
-    /// F-M1145: how long a season table may serve. One hour, the same as every other page answer —
+    /// SR-37: how long a season table may serve. One hour, the same as every other page answer —
     /// long enough to cover a run over a season, short enough that a newly added subtitle is seen.
     /// </summary>
     public static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(60);
@@ -171,9 +171,9 @@ public sealed class Addic7edClient
     /// <summary>
     /// Initializes a new instance of the <see cref="Addic7edClient"/> class.
     /// </summary>
-    /// <param name="http">The run's HttpClient — passed in, never built here (F-M547).</param>
+    /// <param name="http">The run's HttpClient — passed in, never built here (QA-11).</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    /// <param name="logger">For the page shelf's read and write lines (SR-34).</param>
     public Addic7edClient(HttpClient http, Action<string>? trace = null,
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
@@ -185,7 +185,7 @@ public sealed class Addic7edClient
     /// <summary>Gets the status of the last response (0 = no fetch).</summary>
     public int LastStatus { get; private set; }
 
-    /// <summary>F-M769: sets the status back to zero — a search without a request inherits nothing.</summary>
+    /// <summary>CF-23: sets the status back to zero — a search without a request inherits nothing.</summary>
     public void ResetStatus() => LastStatus = 0;
 
     /// <summary>
@@ -209,7 +209,7 @@ public sealed class Addic7edClient
             return Addic7edResolve.Nichts(0, "no name");
         }
 
-        // F-M1142 (operator order 23.12.2026: "Laesst sich das cachen?"): the site's OWN number for
+        // SR-37 (operator order 23.12.2026: "Laesst sich das cachen?"): the site's OWN number for
         // this name is remembered once — measured in one prod run: 43 requests of 10 to 38 s, all of
         // them the same series resolved again. Only a number the site really named is stored.
         if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? gemerkt)
@@ -217,7 +217,7 @@ public sealed class Addic7edClient
         {
             string[] teile = gemerkt.Split('|');
 
-            // F-M1154: the search page does not always hand over a series NUMBER — when it answers
+            // SR-36: the search page does not always hand over a series NUMBER — when it answers
             // the flat result list, the only lasting thing it names is the SLUG. That slug was
             // thrown away, so every single episode of that title paid the same search again
             // (measured 24.12.2026: 793 searches for 66 titles, 213 of them real, median 7.1 s,
@@ -228,8 +228,8 @@ public sealed class Addic7edClient
                 && !string.IsNullOrWhiteSpace(teile[1]))
             {
                 LastStatus = 200;
-                _trace?.Invoke($"addic7ed Kennung \"{teile[1]}\" für \"{name}\" aus dem Regal (F-M1154)");
-                return new Addic7edResolve("slug", 0, teile[1], 200, "remembered (F-M1154)");
+                _trace?.Invoke($"addic7ed Kennung \"{teile[1]}\" für \"{name}\" aus dem Regal (SR-36)");
+                return new Addic7edResolve("slug", 0, teile[1], 200, "remembered (SR-36)");
             }
 
             if (teile.Length >= 2
@@ -238,8 +238,8 @@ public sealed class Addic7edClient
                 && zahl > 0)
             {
                 LastStatus = 200;
-                _trace?.Invoke($"addic7ed Nummer {zahl} für \"{name}\" aus dem Regal (F-M1142)");
-                return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (F-M1142)");
+                _trace?.Invoke($"addic7ed Nummer {zahl} für \"{name}\" aus dem Regal (SR-37)");
+                return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (SR-37)");
             }
         }
 
@@ -259,7 +259,7 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
             && showId > 0)
         {
-            // F-M1142: the number the site named is kept — the next episode of this series reads it
+            // SR-37: the number the site named is kept — the next episode of this series reads it
             // instead of paying the same 10 to 38 s again.
             SiteNumberCache.PutValue("addic7ed", name, null, "show|" + showId.ToString(CultureInfo.InvariantCulture));
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
@@ -269,7 +269,7 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
-            SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // F-M1142
+            SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // SR-37
             return new Addic7edResolve("movie", movieId, string.Empty, LastStatus, "film " + movieId.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -296,7 +296,7 @@ public sealed class Addic7edClient
         }
 
         // Several series may carry the same S/E; the one whose line carries the wanted name wins,
-        // otherwise the site's first. Compared in the punctuation-free form (F-M1154): the printed row
+        // otherwise the site's first. Compared in the punctuation-free form (SR-36): the printed row
         // carries the episode title behind a colon and a dash.
         string gesucht = Addic7edLanguages.TitelForm(name);
         string slug = passend.FirstOrDefault(z =>
@@ -307,7 +307,7 @@ public sealed class Addic7edClient
             slug = passend[0].Slug;
         }
 
-        // F-M1154: only a slug the site named FOR THIS TITLE is kept — the next episode of this title
+        // SR-36: only a slug the site named FOR THIS TITLE is kept — the next episode of this title
         // then reads it instead of paying the same search again. The fallback row (several series on
         // the same S/E, none carrying our name) is a guess and is never remembered.
         if (benannt)
@@ -335,7 +335,7 @@ public sealed class Addic7edClient
             + "&langs=" + Uri.EscapeDataString(langs)
             + "&hd=-1&hi=-1";
 
-        // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): the season table is a page about
+        // SR-37 (Betreiber 23.12.2026: "Dann addicted verbessern"): the season table is a page about
         // the SERIES and the season, not about the file — measured the same day: 6,3 s for German and
         // 7,5 s for English, paid again for every single episode of that season. It therefore goes into
         // the answer shelf (one hour, as every other page answer), and an episode of the same season
@@ -343,8 +343,8 @@ public sealed class Addic7edClient
         string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|"
             + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
 
-        // F-M1162: the season page is a page like any other — it goes through the one shelf, so the
-        // private season scope of F-M1145 is gone. The key is the URL, not a composed triple.
+        // SR-34: the season page is a page like any other — it goes through the one shelf, so the
+        // private season scope of SR-37 is gone. The key is the URL, not a composed triple.
         string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
         HtmlShelf.Fetch geholt = await SeiteMitRegalAsync(adresse, referer, ct).ConfigureAwait(false);
         LastStatus = geholt.Status;
@@ -355,7 +355,7 @@ public sealed class Addic7edClient
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} gelesen (F-M1162)");
+        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} gelesen (SR-34)");
         return new Addic7edAnswer(ParseStaffel(geholt.Body), LastStatus, null);
     }
 
@@ -421,7 +421,7 @@ public sealed class Addic7edClient
                 Array.Empty<byte>(), string.Empty, LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        // F-M1126: the site's content-type LIES — it says `text/srt; charset=` (empty) resp.
+        // SR-29: the site's content-type LIES — it says `text/srt; charset=` (empty) resp.
         // `charset=ASCII` on a file that is UTF-8 without a BOM. The bytes are therefore handed on
         // unchanged; the run's own decoder decides.
         byte[] roh = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
@@ -626,7 +626,7 @@ public sealed class Addic7edClient
             : 0;
 
     /// <summary>
-    /// F-M1162: every page of this client goes through the one shelf. The season page and the episode
+    /// SR-34: every page of this client goes through the one shelf. The season page and the episode
     /// page are the same kind of read — same URL, same lifetime, one row.
     /// </summary>
     /// <param name="adresse">The full address.</param>

@@ -1,7 +1,7 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// T164 / F-M382: a cue that is too short to be seen is DROPPED, not used to convict the file.
+// T164 / DL-17: a cue that is too short to be seen is DROPPED, not used to convict the file.
 //
 // Measured 01.11.2026 on Sampleland S01E02: a doubled "♪ MTV ♪" line at 00:00:03,898 with a 1 ms
 // duration made the whole 1040-cue file fail qa-invalid-srt, which cost the ENTIRE season pack —

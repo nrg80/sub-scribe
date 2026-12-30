@@ -15,7 +15,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-// F-M1210: operator order 28.12.2026: "der api limit reached bei subdl ist anders,
+// RS-05: operator order 28.12.2026: "der api limit reached bei subdl ist anders,
 // der geht direkt ins daily recovery". A 429 whose body names the daily allowance
 // skips the retry ladder and is handed to the caller immediately so that the
 // source engine can read /api/v2/me and schedule the daily-recovery fire.
@@ -23,8 +23,8 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M1198: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
-/// F-M1199/F-M1201: a 429 is retried up to three times inside the same API pacing before it counts as a strike.
+/// RS-03: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
+/// RS-05/RS-05: a 429 is retried up to three times inside the same API pacing before it counts as a strike.
 /// <para>
 /// The handler sits inside the chain, directly above the transport handler. The pause is waited
 /// BEFORE the request goes out and the anchor is set AFTER the response (or exception) returns.
@@ -35,7 +35,7 @@ public sealed class PacingHandler : DelegatingHandler
 {
     /// <summary>
     /// Number of retries for HTTP 429 responses before the status is handed back to the caller.
-    /// F-M1201: three retries, i.e. four attempts total.
+    /// RS-05: three retries, i.e. four attempts total.
     /// </summary>
     public const int RateLimitRetries = 3;
 
@@ -81,7 +81,7 @@ public sealed class PacingHandler : DelegatingHandler
             bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
             if (isRateLimited)
             {
-                // F-M1210: read the body once, then rebuild the content so the caller can still read it.
+                // RS-05: read the body once, then rebuild the content so the caller can still read it.
                 byte[] bodyBytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
                 string? contentType = response.Content.Headers.ContentType?.ToString();
 
@@ -98,7 +98,7 @@ public sealed class PacingHandler : DelegatingHandler
                 bool isDailyLimit = bodyText.Contains("daily_limit", StringComparison.OrdinalIgnoreCase);
                 if (isDailyLimit)
                 {
-                    Log?.Invoke($"429 von {host} — daily_limit, keine Wiederholung (F-M1210)");
+                    Log?.Invoke($"429 von {host} — daily_limit, keine Wiederholung (RS-05)");
                     return response;
                 }
 
@@ -107,7 +107,7 @@ public sealed class PacingHandler : DelegatingHandler
                 {
                     bool canRetry = attempt < maxAttempts;
                     int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
-                    Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199/F-M1201)");
+                    Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (RS-05/RS-05)");
 
                     if (!canRetry)
                     {

@@ -9,7 +9,7 @@
   without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
   PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
-  T338 / F-M681: the matrix "source x form x language x direction". It drives
+  T338 / ST-36: the matrix "source x form x language x direction". It drives
   a REAL store (ScribeDbContext in a fresh temporary directory) through the
   production writers, builds the REAL upload comment through the source
   clients, and reads the source pages from fixtures/ — never the network.

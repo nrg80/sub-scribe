@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M931: reads subtitle files with a character-set fallback.
+/// DL-09: reads subtitle files with a character-set fallback.
 /// <para>
-/// The download path has had the fallback since F-M187/F-M536 (<c>DownloadPipeline.DecodeSrt</c>). The
+/// The download path has had the fallback since DL-09/QA-02 (<c>DownloadPipeline.DecodeSrt</c>). The
 /// files that already sit in the library have so far bypassed it: <c>File.ReadAllTextAsync</c>
 /// reads UTF-8 and replaces every invalid sequence with <c>U+FFFD</c>. Measured on a Russian
 /// file in cp1251: of 1,547 lines, 31 remained as speech lines, because the noise rule checks for
@@ -107,7 +107,7 @@ public static class SubtitleTextDecoding
 
         string k = language.Trim().ToLowerInvariant();
 
-        // F-M936: region forms reach this helper unchanged (`ar-SA`, `pt-BR`). Traditional Chinese is
+        // DL-09: region forms reach this helper unchanged (`ar-SA`, `pt-BR`). Traditional Chinese is
         // the one case where the region decides the codepage, so it is answered before the suffix
         // falls away; every other form keeps the language part only.
         if (k is "zh-tw" or "cht" or "big5")

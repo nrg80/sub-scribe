@@ -40,7 +40,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 ///
 /// Fail-open: a malformed or unreadable block file must never wedge the plugin.
 /// </summary>
-/// F-M94h: ONE global run lock for all six state-mutating components. Overlap is never waited
+/// UP-28: ONE global run lock for all six state-mutating components. Overlap is never waited
 /// out: a caller that cannot acquire is refused at once and reschedules itself by the job spacing.
 public static class PipelineRunLock
 {
@@ -192,7 +192,7 @@ public static class PipelineRunLock
         => Release(logger, who, null);
 
     /// <summary>
-    /// F-M970: releases and performs follow-up work while doing so, BEFORE a waiter can
+    /// QA-06: releases and performs follow-up work while doing so, BEFORE a waiter can
     /// get the lock. <see cref="Acquire(ILogger, string)"/> takes the same <c>InternalLock</c>,
     /// so the follow-up work is guaranteed to sit in the gap between two runs — no second run
     /// can overtake it with a half-filled ChangeTracker.
@@ -258,7 +258,7 @@ public static class PipelineRunLock
                 }
                 else
                 {
-                    LogUtil.Detail(logger, 
+                    LogUtil.Detail(logger,
                         "[Sub Scribe-Lock] Busy: {Who} cannot start, held by {Holder} (PID {Pid}, {AgeMinutes} min) — reschedule by JobSpacingMinutes.",
                         who,
                         _holder ?? "?",

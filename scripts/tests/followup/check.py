@@ -10,13 +10,13 @@
 # warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # See the GNU General Public License for more details.
 
-"""Structural checks for the arrival follow-up (F-M177, F-M1a — T154).
+"""Structural checks for the arrival follow-up (CF-24, RT-02 — T154).
 
 Why this exists: an arrival that lands inside a running cycle is worked by the follow-up
 reseed, and that reseed was gated on the direction of the cycle that happened to be running
 (`dir != CycleDirection.DownloadOnly`). An arrival during a scheduled download run therefore
 produced no upload work at all — its upload waited for the next anchor, while an arrival that
-started its own cycle got both directions. The rule in F-M177 and F-M1a is that the follow-up
+started its own cycle got both directions. The rule in CF-24 and RT-02 is that the follow-up
 SETTINGS decide which directions take part; the direction of the running cycle decides nothing.
 
 The defect was invisible in the log (the follow-up looked complete) and no test named either
@@ -102,11 +102,11 @@ def main():
               re.sub(r"\s+", " ", expr.strip()))
     check("the follow-up body names no cycle direction at all",
           "CycleDirection.DownloadOnly" not in body and "CycleDirection.UploadOnly" not in body,
-          "the running cycle's direction is an argument, not a gate (F-M177)")
+          "the running cycle's direction is an argument, not a gate (CF-24)")
 
-    # Both legs reachable, and download runs before upload (the F-M177 order).
+    # Both legs reachable, and download runs before upload (the CF-24 order).
     #
-    # The direction switch is asked through the ANY-question since F-M492 (operator order 15.11.2026):
+    # The direction switch is asked through the ANY-question since TM-14 (operator order 15.11.2026):
     # a per-source toggle means "is the DIRECTION on" can no longer be read from SubDL's switch alone —
     # switching SubDL off and tvsubtitles on would make the whole direction look disabled. The check
     # follows the code here (AnyDownloadEnabled/AnyUploadEnabled), not the other way round: the rule it
@@ -132,7 +132,7 @@ def main():
           re.search(r"if \(!followUpDown && !followUpUp\)\s*\{\s*return;", body) is not None,
           "early return kept")
 
-    # F-M446 (operator order 05.11.2026, "Verhalten soll wie früher sein"): the arrival run must be
+    # UP-34 (operator order 05.11.2026, "Verhalten soll wie früher sein"): the arrival run must be
     # RECOGNISABLE inside the pipeline. The flag had been a literal `false` for both legs since the
     # scoping moved to QueueFilter, which killed the arrival exemptions in both pipelines without a
     # single log line saying so. Asserted as a PAIR: derived from the scope, and no literal left.
@@ -147,9 +147,9 @@ def main():
           "the literal was the defect: it looked deliberate and was never true")
     check("the scope decides, not the trigger name",
           re.search(r"ExecutePipelineAsync\(\s*upload, config, filter, progress, trigger, scopeIds != null", src) is not None,
-          "the queue scope IS the arrival statement (F-M233) — a trigger string can drift")
+          "the queue scope IS the arrival statement (RT-02) — a trigger string can drift")
 
-    # --- F-M448 (operator order 05.11.2026): "defer 15 min (aus gui) wenn der seeder auf einen
+    # --- UP-29 (operator order 05.11.2026): "defer 15 min (aus gui) wenn der seeder auf einen
     # laufenden bib scan trifft". A library scan creates the item first and attaches its media streams
     # with the analysis that follows it; a seed that scans in that window reads an EMPTY stream list,
     # IsUploadTodo answers "nothing to do" and the arrival is dropped. The gate must therefore sit
@@ -160,7 +160,7 @@ def main():
     page = _read(os.path.join(plugin, "Configuration", "configPage.html"))
     coord = _read(os.path.join(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"))
 
-    check("the seed waits for a running library scan (F-M448)",
+    check("the seed waits for a running library scan (UP-29)",
           "TryDeferForLibraryScan(config, reason, dir)" in src,
           "the gate is called on the seed path")
     check("the deferral happens before the scan, not after it",
@@ -176,7 +176,7 @@ def main():
     check("a nonsensical spacing never waits",
           "if (minutes <= 0)" in src,
           "guard only — the GUI floor is 5 minutes")
-    # F-M475 (operator finding 15.11.2026): the retry is a SCHEDULED FIRE, not an in-process timer.
+    # UP-29 (operator finding 15.11.2026): the retry is a SCHEDULED FIRE, not an in-process timer.
     # The timer re-ran the arrival cycle (deferred 03:38 → fired 03:53 → "no arrivals collected — no
     # run"), so it is gone; the fire keeps the direction, shows on the status line and survives a
     # restart. The check names the arming call that replaced the timer.
@@ -184,7 +184,7 @@ def main():
           "ScheduleScanDeferFire(upload: false, fireAt, minutes)" in src
           and "ScheduleScanDeferFire(upload: true, fireAt, minutes)" in src
           and "_scanDeferTimer" not in src,
-          "the retry is the direction's scheduled fire (F-M475), not a timer")
+          "the retry is the direction's scheduled fire (UP-29), not a timer")
     check("a deferred seed neither scanned nor failed",
           'library scan running — retry in {0} min' in src,
           "grey row: the work is pending, not switched off")

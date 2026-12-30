@@ -21,10 +21,10 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M734: the SITE side of the series question — "is the series there, and may I create it?" — without our
+/// SR-14: the SITE side of the series question — "is the series there, and may I create it?" — without our
 /// inventory. The counterpart to <see cref="MsubMovieLookup"/>, split out of <see cref="TvstShowStatus"/>.
 /// <para>
-/// The rule is the one of F-M501/F-M516, unchanged: first the series list (compared exactly), then —
+/// The rule is the one of TM-15/TM-16, unchanged: first the series list (compared exactly), then —
 /// only in earnest and only once per run — create, then LOOK UP instead of
 /// believing the creation response. The number goes back to the flow, which writes it into the inventory.
 /// </para>
@@ -34,7 +34,7 @@ public sealed class TvstShowLookup
     private readonly TvSubtitlesClient _client;
     private readonly ILogger? _logger;
 
-    /// <summary>F-M516: at most ONE creation per run — the key is the media item.</summary>
+    /// <summary>TM-16: at most ONE creation per run — the key is the media item.</summary>
     private readonly ConcurrentDictionary<string, byte> _createAttempted = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -49,7 +49,7 @@ public sealed class TvstShowLookup
     }
 
     /// <summary>
-    /// F-M734: looks up the series and creates it when it is missing.
+    /// SR-14: looks up the series and creates it when it is missing.
     /// </summary>
     /// <param name="title">The name from the TMDb record.</param>
     /// <param name="firstAirYear">The first-air year (the site requires one).</param>
@@ -78,7 +78,7 @@ public sealed class TvstShowLookup
         var exact = TvSubtitlesClient.ResolveShow(shows, name);
         if (exact is > 0)
         {
-            // F-M892/F-M1214: the name alone is not enough — the series list carries no year. Only the
+            // SR-27/SR-46: the name alone is not enough — the series list carries no year. Only the
             // period of the site search says whether the namesake is our series. If it does not start in our
             // year, it is a different series and a new creation is tried (the site may attach it to a namesake,
             // which is caught after creation). If the search is silent, nothing is claimed here.
@@ -114,7 +114,7 @@ public sealed class TvstShowLookup
                 SourceTitleState.Unclear, Reason: "creating this show was already tried in this run");
         }
 
-        // F-M1214-Nachtrag 2: without a known first-air year the year check has no basis and no
+        // SR-46-Nachtrag 2: without a known first-air year the year check has no basis and no
         // creation is allowed. A pure name hit was already taken above.
         if (firstAirYear is not int jahr || jahr < 1900 || jahr > 2100)
         {
@@ -124,7 +124,7 @@ public sealed class TvstShowLookup
 
         var staffeln = Math.Clamp(seasons ?? 1, 1, TvSubtitlesClient.MaxSeason);
 
-        // F-M516: what is sent is the body of the real form; the response is CLASSIFIED, not
+        // TM-16: what is sent is the body of the real form; the response is CLASSIFIED, not
         // believed — the number is looked up.
         string outcome;
         int? status = null;
@@ -154,7 +154,7 @@ public sealed class TvstShowLookup
 
         if (gefunden is > 0)
         {
-            // F-M892/F-M1214: what the site has created is LOOKED UP instead of believed — its form
+            // SR-27/SR-46: what the site has created is LOOKED UP instead of believed — its form
             // also attaches a title to an existing object with a similar name. If the
             // object does not start in our year, it is a foreign series: no submission.
             if (firstAirYear is int angelegtJahr)
@@ -164,7 +164,7 @@ public sealed class TvstShowLookup
                 if (eintrag.Id > 0 && eintrag.FromYear is int von && angelegtJahr != von)
                 {
                     _logger?.LogWarning(
-                        "tvst: \"{Name}\" landed on id {Id}, which starts in {Von}, not {Jahr} (F-M892, F-M1214)",
+                        "tvst: \"{Name}\" landed on id {Id}, which starts in {Von}, not {Jahr} (SR-27, SR-46)",
                         name, eintrag.Id, von, angelegtJahr);
                     return new SourceTitleAnswer(
                         SourceTitleState.NotAskable,
@@ -172,7 +172,7 @@ public sealed class TvstShowLookup
                 }
             }
 
-            // F-M516: confirmed created OR was already there — the number is the answer
+            // TM-16: confirmed created OR was already there — the number is the answer
             // in both cases, only the state differs.
             return zustand == TvstShowStatus.Created
                 ? new SourceTitleAnswer(SourceTitleState.Created, Id(gefunden))
@@ -203,7 +203,7 @@ public sealed class TvstShowLookup
     }
 
     /// <summary>
-    /// F-M501: the site's series list — once, a second time on an unclear response.
+    /// TM-15: the site's series list — once, a second time on an unclear response.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The list, or null when it stayed unclear on the second attempt too.</returns>
@@ -234,7 +234,7 @@ public sealed class TvstShowLookup
     }
 
     /// <summary>
-    /// F-M501: look up which number the series carries now — via the search, then via the list.
+    /// TM-15: look up which number the series carries now — via the search, then via the list.
     /// </summary>
     /// <param name="title">The name the creation carried.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -266,13 +266,13 @@ public sealed class TvstShowLookup
         return shows is null ? null : TvSubtitlesClient.ResolveShow(shows, title);
     }
 
-    /// <summary>F-M734: the id as a string.</summary>
+    /// <summary>SR-14: the id as a string.</summary>
     /// <param name="id">The site's number.</param>
     /// <returns>The id, or null.</returns>
     private static string? Id(int? id) => id is > 0 ? id.Value.ToString(CultureInfo.InvariantCulture) : null;
 
     /// <summary>
-    /// F-M516: what follows from response and lookup. The rule is deliberately small and checkable:
+    /// TM-16: what follows from response and lookup. The rule is deliberately small and checkable:
     /// found and confirmed → created; found without confirmation → was already there; not found,
     /// but confirmed → created without a readable number; not found and rejected → rejected; everything
     /// else → no verdict.

@@ -3,15 +3,15 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M894: a parsed timestamp is data, not a calculation.
+/// SR-28: a parsed timestamp is data, not a calculation.
 /// <para>
 /// <c>DateTime.ToUniversalTime</c> throws <see cref="ArgumentException"/> —
 /// "The UTC time represented when the offset is applied must be between year 0 and 10,000.
 /// (Parameter 'offset')" — as soon as the value sits within one local offset of the extremes of the
 /// range. Measured 01.–03.12.2026: the postprocessing walk died on that message on every single day,
 /// so the published list of the account could be read on no day at all ("could not read
-/// myPublishedSubtitles"), and with it the fallback for pack ids (F-M432) and the move from upload
-/// id to published entry id (F-M435/F-M437) never happened.
+/// myPublishedSubtitles"), and with it the fallback for pack ids (UP-14) and the move from upload
+/// id to published entry id (UP-14/UP-26) never happened.
 /// </para>
 /// <para>
 /// The guard shifts only when the shift is representable and otherwise reads the value as the UTC

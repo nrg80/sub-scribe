@@ -22,12 +22,12 @@ namespace Jellyfin.Plugin.SubScribe.Api
     /// was wrong in both directions: it could abort a legal transfer — one file download is
     /// allowed 5 minutes (FileTransferTimeout), a value the scaled grace never reached — and
     /// it tied a robustness limit to a pacing setting. With the local call budget removed
-    /// (F-M20) there is nothing left to scale from, so the grace is a constant that covers
+    /// (RS-01) there is nothing left to scale from, so the grace is a constant that covers
     /// the longest legal single operation with room to spare.
     /// </para>
     /// <para>The heartbeat keeps the watchdog quiet while the run is making progress.</para>
     /// </summary>
-    /// F-M209: torn down on EVERY exit path, so a run that leaves on an exception leaves no timer
+    /// LG-13: torn down on EVERY exit path, so a run that leaves on an exception leaves no timer
     /// and no subscription behind.
     public sealed class RunWatchdog : IDisposable
     {

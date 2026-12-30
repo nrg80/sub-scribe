@@ -1,26 +1,26 @@
 # tvsubtitles.net — the series source
 
 tvsubtitles.net carries subtitles for series only, and it is opened page by page the way a browser opens it
-(F-M480). It keeps no account we can read, its language enumeration is small and closed, and it needs its own
+(TM-10). It keeps no account we can read, its language enumeration is small and closed, and it needs its own
 title record before it accepts anything, which is why it is one of the two sources that can be asked to create
 one.
 
 ## What it is
 
 The site has no API: `/api*`, `/xmlrpc.php` and `api.tvsubtitles.net` answer with 404 or do not resolve, and
-`/rss.xml` exists as RSS 2.0 but carries no episode data (F-M480–F-M482, F-M516). The client therefore reads
+`/rss.xml` exists as RSS 2.0 but carries no episode data (TM-10–TM-10, TM-16). The client therefore reads
 HTML and writes a form.
 
 ## Which media reach it
 
 Series only — a film has no page here — and the source answers one episode at a time, while season packs and
 the hearing-impaired pool are SubDL's business. TMDb decides whether a medium is a series at all, not this
-site, and a film is never handed to the series address (F-M507).
+site, and a film is never handed to the series address (TM-14).
 
 ## The path (download)
 
 ```
-/search2.php?qs=<name>          Search: /tvshow-<id>.html including the period (F-M516 — soft!)
+/search2.php?qs=<name>          Search: /tvshow-<id>.html including the period (TM-16 — soft!)
 /add.html                       All series selection list  → Show id
 /tvshows.html                   Table of all series: tvshow-<id>-<staffeln>.html (not always up to date)
 /tvshow-<show>.html             Seasons of the series      → season numbers
@@ -63,7 +63,7 @@ verbatim, exactly those of the form on `/add.html`:
 | `release` | free text (release group, e.g. `GRP`) |
 | `hi` | `1` for a hearing-impaired version (only set when applicable) |
 | `upfile` | file, `.srt` or `.zip` |
-| `comment` | **carries the identifiers, title/episode line and year** (F-M574). Since 12.4.4.9 it also names the full release as the last segment when the `release` field is set (F-M1205), e.g. `IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP`. No client tag or author is sent. |
+| `comment` | **carries the identifiers, title/episode line and year** (UP-35). Since 12.4.4.9 it also names the full release as the last segment when the `release` field is set (UP-17), e.g. `IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP`. No client tag or author is sent. |
 | `go` | hidden, `1` |
 | `author` | **is not sent along** — a missing part is the only way not to overwrite a prefill of the site |
 
@@ -72,7 +72,7 @@ entry can never publish a file as English.
 
 ## Creating a series
 
-`GET /add-tvshow.php` delivers the form (F-M516). Like the upload form it sits in a broken nesting
+`GET /add-tvshow.php` delivers the form (TM-16). Like the upload form it sits in a broken nesting
 (`<table><form …>`), and the field names still apply:
 
 ```html
@@ -128,12 +128,12 @@ hit" is no proof. The selection field of `/add.html` carried the new series imme
 ## Who creates, and what is stored
 
 The rules fix the page of the title inquiry, and creation happens **only** with the TMDb title, the TMDb
-first-broadcast year and the TMDb season count, limited to 1..22 (F-M501). The number of the series stands
+first-broadcast year and the TMDb season count, limited to 1..22 (TM-15). The number of the series stands
 afterwards on the same level as the other title identifiers, and the client reads it instead of searching it
 the next time.
 
 After the creation the client searches the number — search first, then the list — and **stores it only on a
-hit** (F-M516). If the site confirms the creation but the series is not in the list, the result is honestly
+hit** (TM-16). If the site confirms the creation but the series is not in the list, the result is honestly
 `created-id-unknown` and the client stores **nothing**. If the site does not confirm and the series is there
 anyway, it was already present (`existed`), and the client stores the number without a second entry arising.
 The plugin database holds the decision, not the wording, and the counter „TV Shows" in the sidebar does not
@@ -146,7 +146,7 @@ of them not ISO (`gr`, `cz`, `cn`, `jp`). A code the selection list does not kno
 its first entry, and the upload then lands as English; the client therefore checks against the table and sends
 no unknown code.
 
-ISO is mapped, and only here (F-M502): the client pulls an incoming code onto the site's code, so
+ISO is mapped, and only here (TM-15): the client pulls an incoming code onto the site's code, so
 `el`/`ell`/`gre` → `gr`, `cs`/`ces`/`cze` → `cz`, `zh`/`zho`/`chi` → `cn`, `ja`/`jpn` → `jp` (the four deviations
 in both spellings). To that come the ISO 639-2 forms of the remaining site languages (`deu`/`ger` → `de`,
 `fra`/`fre` → `fr`, `spa` → `es`, `pob` → `br`, `ukr` → `ua`, `nld`/`dut` → `nl`, `ron`/`rum` → `ro` …).
@@ -161,7 +161,7 @@ the field `lang` and the read-back. The file name keeps its ISO3 suffix from the
 
 The enumeration is closed: the mapping holds 24 site codes in 29 entries, because five ISO identifiers (`el`,
 `cs`, `zh`, `ja`, `uk`) point at the same site codes as their aliases, so the site is addressed with 24 distinct
-values (F-M735). A language outside that set is a language refusal decided before anything is extracted or
+values (SR-15). A language outside that set is a language refusal decided before anything is extracted or
 sent, and nothing is uploaded in its place. A missing code is never sent as a guess, because the form falls
 back to its first entry and would publish the file under the wrong language.
 
@@ -171,41 +171,41 @@ back to its first entry and would publish the file under the wrong language.
 | --- | --- | --- |
 | search | which subtitles do you have for this title? | entries read off the episode page, with flag, release and date |
 | fetch | give me this subtitle | the bytes of a `.srt` or a ZIP, and a file name built on the download page |
-| send | take this subtitle, single or as a pack | accepted, rejected, busy or failed (F-M685) |
-| report | this entry is broken | accepted, rejected, busy or failed (F-M685) |
+| send | take this subtitle, single or as a pack | accepted, rejected, busy or failed (ST-35) |
+| report | this entry is broken | accepted, rejected, busy or failed (ST-35) |
 
-It answers all four jobs over the site's own pages (F-M682). A send is a POST of the form above, and a pack is
+It answers all four jobs over the site's own pages (ST-26). A send is a POST of the form above, and a pack is
 offered as one container that the site accepts the same way it accepts a single file. The entries inside the
 container reuse the single-upload name form (`<imdb>.S<xx>E<ee>.<content hash>.<lang>[.SDH].srt`), so that
-tvsubtitles.net can read the episode number from each entry name (F-M643). That name is also built from the
+tvsubtitles.net can read the episode number from each entry name (SR-05). That name is also built from the
 release data when they are present, but it always keeps the guaranteed season/episode token and the language
-code the site expects in the form field (F-M799).
+code the site expects in the form field (UP-10).
 
 ## Capabilities
 
 | Capability | Answer of this source |
 | --- | --- |
-| short name | `tvst` (F-M731) |
+| short name | `tvst` (SR-01) |
 | upload | yes |
 | report | yes, behind the `Report` switch |
 | season packs | yes, behind `Packs` and `Prefer season pack` |
 | hearing-impaired marks | yes |
 | quota | no |
-| title creation | yes — a series the site does not know is looked up and created there (F-M734) |
+| title creation | yes — a series the site does not know is looked up and created there (SR-14) |
 
-For the upload receipt of this source see `docs/QUITTUNG.md` (F-M1222); the site answers with HTTP 200 and its own text, but it does not name an upload identifier, so the receipt carries an `own:` mark and a timestamp. The receipt is read back relaxed: any non-refusal value counts.
+For the upload receipt of this source see `docs/QUITTUNG.md` (UP-42); the site answers with HTTP 200 and its own text, but it does not name an upload identifier, so the receipt carries an `own:` mark and a timestamp. The receipt is read back relaxed: any non-refusal value counts.
 
 ## The account ledger
 
 The source is absent from the ledger list rather than answering „cannot", because an absent source is never
-asked while a source that answered „cannot" would have to be remembered as a refusal (F-M729). Nothing here can
+asked while a source that answered „cannot" would have to be remembered as a refusal (SR-12). Nothing here can
 be listed, nothing withdrawn, and no state of our own submissions is known from this side. No login is
 visible either: `/login.html`, `/upload.html` and `/panel.html` answer with 404, and creating a series works
 without an account, while the upload stays unverified.
 
 ## What it costs and what it limits
 
-There is no allowance to read and no quota to report; the cost is page reads (F-M730). The run fetches the
+There is no allowance to read and no quota to report; the cost is page reads (SR-13). The run fetches the
 series list once and keeps it, but never keeps an empty answer, so a glitch cannot poison the rest of the run.
 After that the client reads per episode, one page for the entries and one for the detail of an entry.
 
@@ -215,10 +215,10 @@ direction.
 
 ## Where it fails and how we answer
 
-A series the site does not know is created first (F-M734); until it exists the send answers „not askable" and
+A series the site does not know is created first (SR-14); until it exists the send answers „not askable" and
 sends nothing, so repeating the run cannot produce a second upload. A language the site does not carry is a
-refusal decided from the mapping before the engine extracts anything, and nothing is sent (F-M735). An episode
-the search does not name stays open for the other source, and a broken entry can be reported (F-M685).
+refusal decided from the mapping before the engine extracts anything, and nothing is sent (SR-15). An episode
+the search does not name stays open for the other source, and a broken entry can be reported (ST-35).
 
 ## What is not proven
 
@@ -229,14 +229,14 @@ creation is unproven as well.
 
 ## The boundary
 
-The client is bound in (F-M485): the two switches really control fetch and upload. It records the origin of
-every find with the identifier of the source in the plugin database (F-M486), so that a find from this source
-is never uploaded to SubDL (F-M487). Season packs and the hearing-impaired pool stay SubDL's business; here
+The client is bound in (TM-11): the two switches really control fetch and upload. It records the origin of
+every find with the identifier of the source in the plugin database (TM-12), so that a find from this source
+is never uploaded to SubDL (TM-12). Season packs and the hearing-impaired pool stay SubDL's business; here
 there are single episodes only.
 
 The engine knows no plugin database, no identifier shape of ours and no row of our storage; it receives
-connection, archive cache, logger and settings from outside and writes nothing itself (F-M682). The pipeline
-does not name it: it reads the short name `tvst` as a data value (F-M731) and asks the source whether it
+connection, archive cache, logger and settings from outside and writes nothing itself (ST-26). The pipeline
+does not name it: it reads the short name `tvst` as a data value (SR-01) and asks the source whether it
 carries a language instead of consulting a table in the client. What comes back is a proposal with evidence,
 and the pipeline decides what enters the store.
 
@@ -257,11 +257,11 @@ of an English entry. It **creates nothing**; the creation is expressly not part 
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M480, F-M481, F-M482, F-M485, F-M486, F-M487, F-M501, F-M502,
-F-M507, F-M516, F-M682, F-M685, F-M729, F-M730, F-M731, F-M734 and F-M735. Guarded by `tvsubtitles`, `endpoints`
+[SPECIFICATION.md](SPECIFICATION.md), mainly TM-10, TM-10, TM-10, TM-11, TM-12, TM-12, TM-15, TM-15,
+TM-14, TM-16, ST-26, ST-35, SR-12, SR-13, SR-01, SR-14 and SR-15. Guarded by `tvsubtitles`, `endpoints`
 and `sources`.
 
-## What is kept of this source (F-M989)
+## What is kept of this source (SR-35)
 
 Three different things, three homes, and the word *download* means only the first of them: a subtitle or a pack
 coming from tvsubtitles.net to us, counted as the container and the subtitles inside it.
@@ -281,24 +281,24 @@ The search itself (/search2.php?qs=…, then series and season pages) runs only 
 does not appear in the source's light either — those count what went out.
 
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
+Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
-hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
-tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
 
-F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+RS-06 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
 
-F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+RS-06 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
 anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
 returned Transient fault; caller cancellation is rethrown and not counted.

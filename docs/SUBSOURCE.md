@@ -4,12 +4,12 @@ subsource.net carries film and series subtitles behind a documented, key-protect
 only source of the five that hands out a real download link instead of a page to be read. It is asked with
 an API key, it answers with JSON, and its own pace limits are named in every answer — which is why this
 source reads its header instead of guessing, and why it is the one source whose waits are its own
-(F-M830).
+(SR-41).
 
 ## What it is
 
 The documented API lives at `api.subsource.net/api/v1` and is called with the header `X-API-Key`
-(F-M829). Its documentation at `/api-docs` is a page that renders in a browser only; a plain request
+(SR-28). Its documentation at `/api-docs` is a page that renders in a browser only; a plain request
 returns the shell and no endpoints, so the routes below were read from answered calls, not from a page.
 
 Next to it the *site* runs a second, undocumented API at `api.subsource.net/v1/…` — same host, prefix
@@ -41,7 +41,7 @@ Four properties of this path decide the client, and each of them was measured:
   (`language=de`) answers **zero rows** — an empty page, not an error — while a wrong **parameter name**
   (`languages=…`, `lang=…`) is ignored and every language comes back. So every row's own `language`
   field is re-checked, and an empty filtered page is read once unfiltered and filtered in the client: a
-  spelling the site's table does not know must not cost all candidates (F-M827).
+  spelling the site's table does not know must not cost all candidates (SR-21).
 - **The download is always a container.** `application/zip`, with the subtitle as a member; measured
   member `06 In der Hoehle des Loewen (1080p HD).14.de.srt`. The client decides on the bytes
   (`PK\x03\x04`), not on a Content-Type, and picks the member that carries the episode when several are
@@ -53,7 +53,7 @@ Four properties of this path decide the client, and each of them was measured:
   (`06 In der Hoehle des Loewen`) or an `SxxExx`/`NxNN` marker, and the member name repeats it. With no
   episode parameter in the search, that string is the only place the episode exists — which is why the
   episode travels inside the handle (`s:<id>:<episode>` / `p:<id>:<episode>`) and not in the request
-  (F-M769: the pipeline fills season, language and fps, never the episode).
+  (CF-23: the pipeline fills season, language and fps, never the episode).
 
 Rows carry `subtitleId`, `language`, `releaseInfo` (an **array**), `hearingImpaired`, `framerate`,
 `downloads`, `rating`, `size`, `preview`, `commentary`, `foreignParts`, `contributors`, `productionType`,
@@ -161,7 +161,7 @@ client's table carries **80 names**. A candidate's language is built through
 `SourceNeutral.CandidateLanguage(<siteValue>, FromSite)` and is **three letters across the house**:
 `LanguageMapper.Canonical("de")` is `DEU`. The download run filters with an exact comparison
 (`c.Language == lang`), so a source that answered `DE` would lose every candidate silently and look like
-„this source has nothing“ (F-M827).
+„this source has nothing“ (SR-21).
 
 ## Supported languages
 
@@ -177,7 +177,7 @@ source is asked.
 | upload | no — the documented API has no submit route |
 | postprocessing | no |
 | report | no — the documented API knows no report route (the web namespace does) |
-| season packs | yes as an **offer** (`CanOfferSeasonPacks`), never in the upload pack slot (`CanSeasonPacks` false); two switches decide it — `Packs` and `Prefer season pack` (F-M831) |
+| season packs | yes as an **offer** (`CanOfferSeasonPacks`), never in the upload pack slot (`CanSeasonPacks` false); two switches decide it — `Packs` and `Prefer season pack` (SR-32) |
 | hearing-impaired marks | yes — a field of every row |
 | quota | no — the API names no account route, so there is no allowance to read |
 | title creation | no — searched, never created |
@@ -202,12 +202,12 @@ The free key is created in the account's API tab.
 
 A `429` is answered with a wait, and this wait is the source's own: per operator order the plugin waits
 by sitting out the **minute** window and adding a freshly drawn offset of **three to five seconds**
-(F-M830). The two larger windows are not waited out: an exhausted **hour** or **day** bucket takes the
-source out of the run and arms a recovery fire instead (F-M898/F-M902). The offsets are never stored, so two waits cannot draw the same one. These waits belong to this
+(SR-41). The two larger windows are not waited out: an exhausted **hour** or **day** bucket takes the
+source out of the run and arms a recovery fire instead (SR-24/SR-24). The offsets are never stored, so two waits cannot draw the same one. These waits belong to this
 source alone and must not leak into the pacing the other sources use; an exhausted **download** quota is a
 different case and drops the engine from the run instead of waiting.
 
-A failing source does not hold up the others (F-M629): the run carries on and this pair stays open.
+A failing source does not hold up the others (SR-02): the run carries on and this pair stays open.
 
 ## What is not proven
 
@@ -216,20 +216,20 @@ by reading and by validation answers, not by sending a subtitle from this side. 
 documented API does not exist; whether the web namespace's report endpoint would be acceptable for the
 plugin was never asked. Whether a signed-in session survives longer than a browser session was not
 measured either. And one point is **open, not resolved**: the card carries no `Upload` switch at all,
-while F-M478 asks for a visible, switched-off switch that says why a capability is missing — the page
+while CF-13 asks for a visible, switched-off switch that says why a capability is missing — the page
 therefore says nothing where it should say „no upload route“.
 
 ## The boundary
 
 The client is bound in as `subsource`, and the engine knows no plugin database, no identifier shape of
 ours and no row of our storage: it receives connection, archive cache, logger and settings from outside
-and writes nothing itself (F-M682). The capability that once asked
+and writes nothing itself (ST-26). The capability that once asked
 which fetch path a source can, so the pipeline calls *this* engine's `FetchAsync` with the handle the
-search produced; setting it true would hand the bytes to another source's archive cache (F-M769).
+search produced; setting it true would hand the bytes to another source's archive cache (CF-23).
 `CanSeasonPacks` is false because that field is the *upload* pack slot, and a source without an upload
-route sitting in it would block „already packed“ for every other source (F-M654).
+route sitting in it would block „already packed“ for every other source (SR-05).
 
-## The pack switches (F-M831)
+## The pack switches (SR-32)
 
 The site carries season archives (measured 30.11.2026: *The Rookie* S01 answers one German pack,
 `The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb`, id 2575332, 20 files inside). Two switches decide
@@ -237,7 +237,7 @@ what the run does with them, and they are the same two, with the same keys and t
 SubDL and tvsubtitles cards:
 
 - `Packs` (`packsEnabled`, badge, default on) — whether archives are offered at all.
-- `Prefer season pack` (`preferSeasonZip`, default on, always visible since F-M901 — the old `VisibleWhen`
+- `Prefer season pack` (`preferSeasonZip`, default on, always visible since SR-15 — the old `VisibleWhen`
   asked a switch for "set", which a switch never answers, so the row stayed hidden) — whether the
   archive is taken instead of single episodes.
 
@@ -247,7 +247,7 @@ false, so the bytes come from this engine's own `FetchAsync`, which picks the wa
 
 The offer alone was not enough: the run found the pack and dropped it before any request
 (`no bytes (no request made)`) because the archive path demanded an endpoint class this source deliberately
-does not have. The path now asks the engine instead (F-M831), and the same run on the test instance then
+does not have. The path now asks the engine instead (SR-32), and the same run on the test instance then
 booked the episode from that archive.
 
 ## The checks
@@ -261,18 +261,18 @@ season ZIP. An Icelandic request answers **0 candidates** — nothing foreign pa
 seen: keyed `Good` / `reachable`, without a key `Warn` / `No key`.
 
 The waits are proven without waiting: `OffsetFor` and `DelayFor` are pure and take their dice from
-outside, so the boundaries of all three windows are asserted in the `sources` suite (T473, F-M830).
+outside, so the boundaries of all three windows are asserted in the `sources` suite (T473, SR-41).
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly F-M625, F-M629, F-M654, F-M682, F-M769, F-M827, F-M829 and
-F-M830. Endpoints and limits also stand in [ENDPOINTS.md](ENDPOINTS.md) and [QUOTA.md](QUOTA.md); the
+[SPECIFICATION.md](SPECIFICATION.md), mainly SR-01, SR-02, SR-05, ST-26, CF-23, SR-21, SR-28 and
+SR-41. Endpoints and limits also stand in [ENDPOINTS.md](ENDPOINTS.md) and [QUOTA.md](QUOTA.md); the
 capabilities table in [GUI.md](GUI.md). Guarded by `sources`, `endpoints` and `doc-hygiene`.
 
 ## Where it sits
 
 The source holds the **third** seat in `SourceRegistry.Seats` — behind SubDL and tvsubtitles, before
-moviesubtitles and opensubtitles (F-M833). That one line is the order: the cards, the registry and the
+moviesubtitles and opensubtitles (SR-29). That one line is the order: the cards, the registry and the
 fallback of the query read it. A list the operator stores himself (`SourceOrderList`) keeps its own order;
 whatever it does not name is appended in seat order.
 
@@ -280,39 +280,39 @@ The card's key field carries the same sentence as the SubDL card, with this site
 `Free API key after registration at subsource.net.` — and the link next to it leads to
 `https://subsource.net`, because that is where the page lives.
 
-## When the counters speak (F-M835)
+## When the counters speak (SR-24)
 
 Every answer names all three buckets — `x-ratelimit-remaining` for the minute, `-remaining-hour` and
 `-remaining-day` for the two big ones (measured 30.11.2026: 60 · 1798/1800 · 6730/7200). The source
 therefore keeps a **readable** allowance (`CanQuota = true`) and the run asks for it before calling.
 
 A spent **hour** bucket takes the source out of the run and arms the **hour fire**, which is a pot of its
-own since F-M902. Its anchor is the **next-next full hour**, so spent at 13:22 → 15:00, plus **five to
+own since SR-24. Its anchor is the **next-next full hour**, so spent at 13:22 → 15:00, plus **five to
 thirty-five minutes** of dice, which lands at 15:05…15:35. It is deliberately **not** merged with the day
 fire, because a later day fire used to swallow it. A spent **day** bucket takes the source out as well, and its fire goes
 into the shared **day pot**. There all four day limits vote with their bare reported times, and the
-maximum wins (F-M902). Only then is a single 30–240 minute throw added, so the older "latest deadline
-wins" rule of F-M822 no longer decides the day moment. Only the **minute** window is sat out, and its
+maximum wins (SR-24). Only then is a single 30–240 minute throw added, so the older "latest deadline
+wins" rule of SR-24 no longer decides the day moment. Only the **minute** window is sat out, and its
 offset is **three to five seconds**.
 
 ## Where it sits
 
-The source leads the default order (F-M836); the sequence itself is the seat list of `SourceRegistry`
-(last set by F-M1127). The catalogue overview in `manifest.json` and the README name it as well (F-M837).
+The source leads the default order (SR-30); the sequence itself is the seat list of `SourceRegistry`
+(last set by SR-30). The catalogue overview in `manifest.json` and the README name it as well (SR-29).
 
-## The third strike carries a fire (F-M1130, F-M1207)
+## The third strike carries a fire (SR-24, RS-06)
 
-The 429 brake of this source keeps its own rule (F-M830): only the **minute** window is sat out
+The 429 brake of this source keeps its own rule (SR-41): only the **minute** window is sat out
 (reset plus three to five seconds), while a spent **hour** or **day** bucket takes the source out of
-the run and arms its fire (F-M898/F-M902, described above). That rule is unchanged.
+the run and arms its fire (SR-24/SR-24, described above). That rule is unchanged.
 
 A source that does not answer follows the house rule like every other. Three faults of the transient
 kind inside the strike window take it out of the **rest of the run** and arm one hour fire — the hour
-after next, plus 5 to 35 minutes (F-M898/F-M902). The window is **1200× the API pace** (600 s with the
-default 0.5 s tick, F-M1208). A request that gets no answer within the answer timeout (**125× the API
-pace**, 62.5 s at the default tick) costs one strike at once and is not retried (F-M1211); a thrown
-transient network failure counts the same way (F-M1212); a caller stop never does. A bodyless 429
-still walks the 5/25/125 ladder first (F-M1201) — this source's own wait then runs on top of it.
+after next, plus 5 to 35 minutes (SR-24/SR-24). The window is **1200× the API pace** (600 s with the
+default 0.5 s tick, RS-06). A request that gets no answer within the answer timeout (**125× the API
+pace**, 62.5 s at the default tick) costs one strike at once and is not retried (RS-06); a thrown
+transient network failure counts the same way (RS-06); a caller stop never does. A bodyless 429
+still walks the 5/25/125 ladder first (RS-05) — this source's own wait then runs on top of it.
 
-Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source; the former split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source; the former split by quota capability (SR-24) and the forced pause (SR-24) have fallen.

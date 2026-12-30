@@ -19,7 +19,7 @@ using System.Text.Json;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M528: tolerant number reads for SubDL's JSON, and a note whenever tolerance was needed.
+/// QA-15: tolerant number reads for SubDL's JSON, and a note whenever tolerance was needed.
 /// <para>
 /// Background: on 16.11.2026 two download cycles died inside <c>SubtitleCandidate.FromJson</c> with
 /// <c>FormatException: One of the identified items was in an invalid format.</c> — that is what
@@ -39,13 +39,13 @@ internal static class JsonAnomalies
     private static readonly ConcurrentDictionary<string, JsonAnomalyRecord> Notes = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M967: cap for the hit notes. The key contains the id of the hit, so
+    /// QA-05: cap for the hit notes. The key contains the id of the hit, so
     /// the set grew with every subtitle of the process — above 2,000 it starts over. The notes
     /// of one run lie far below that; what is lost is one line in the log, not a finding.
     /// </summary>
     private const int NotesCeiling = 2000;
 
-    /// <summary>Identity of the hit being parsed right now (F-M529) — needed so a note can name
+    /// <summary>Identity of the hit being parsed right now (QA-15) — needed so a note can name
     /// WHICH subtitle carried the odd value. Without it a mismatch is a fact about the API only,
     /// and SubDL cannot act on it.</summary>
     private static string _subId = string.Empty;
@@ -192,7 +192,7 @@ internal static class JsonAnomalies
 }
 
 /// <summary>
-/// F-M529: one field SubDL sent in a shape its own documentation does not allow — the raw value,
+/// QA-15: one field SubDL sent in a shape its own documentation does not allow — the raw value,
 /// what the plugin made of it, and WHICH subtitle carried it. That last part is what makes the
 /// finding reportable: SubDL's report endpoint is addressed by the subtitle, not by the field.
 /// </summary>
