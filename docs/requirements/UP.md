@@ -568,6 +568,8 @@ Duplicate and rejection checks are scoped to the same source. Extraction errors 
 - A stored verdict closes the pair for embedded tracks and for sidecar files.
 - An extraction error is parked as `extraction-failed` only when the file exists; missing files get no verdict.
 - `und`, `UN`, `undefined` and empty tags leave the pair open until detection resolves the language.
+- A remembered substantive refusal of a source on any track/position of a file makes every position of that file terminal for that source, regardless of subPos, language tag, content signature or reason wording. Pauses (title lock, NoVerdict, accepted-without-id ladder) are not refusals and stay in their own stores.
+- A text already uploaded by this source under any language or position makes the track terminal for this source; the per-source rule stays intact so the other source keeps its own attempt.
 - A title closed for a source (title lock or spent no-id ladder) makes every position terminal for that source.
 - A stored verdict reports why it does not apply when its signature has changed.
 

@@ -9324,6 +9324,162 @@ internal static class Program
             selfEchoDir.Dispose();
         }
 
+        // --- UP-40_T10: content already uploaded by this source closes the track regardless of
+        // language tag or position.
+        var contentTerminalDir = new TempDir("content-terminal");
+        try
+        {
+            using (var ctDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(contentTerminalDir.Path, null))
+            {
+                var ctReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(ctDb, null, null);
+                const string hashCt = "deadbeefcafebabe";
+                const string contentCt = "same-text-content-hash-42";
+                ctReg.EnsureFile(hashCt, null, "/media/content-terminal.mkv", f =>
+                {
+                    f.ImdbId = "tt27165197";
+                });
+
+                // Track 0: the text was uploaded as EST at position 0 for moviesubtitles.
+                ctReg.MarkEmbed(hashCt, 0, "EST", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: contentCt,
+                    moviesubtitlesUploadId: "own:moviesubtitles:20261229T140000Z:abcd1234");
+
+                // Track 1: same file carries the text under HYE (label switch); for moviesubtitles the
+                // track must still be terminal, for Subdl it must stay open.
+                ctReg.MarkEmbed(hashCt, 1, "HYE", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: contentCt);
+
+                bool msubTerminal = ctReg.IsEmbedTerminalFor(hashCt, 1, SubtitleProvider.MovieSubtitles);
+                bool subdlStillOpen = !ctReg.IsEmbedTerminalFor(hashCt, 1, SubtitleProvider.Subdl);
+                Check("UP-40: content already uploaded by this source closes the track regardless of label or position",
+                    msubTerminal && subdlStillOpen,
+                    $"msubTerminal={msubTerminal}, subdlStillOpen={subdlStillOpen}");
+            }
+        }
+        finally
+        {
+            contentTerminalDir.Dispose();
+        }
+
+        // --- UP-40_T11: when the title ladder gives up, the lock lands in TitleFailureStore and
+        // closes every position of that source.
+        var ladderClosedDir = new TempDir("ladder-closed");
+        try
+        {
+            using (var lcDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(ladderClosedDir.Path, null))
+            {
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(lcDb.Context);
+                var lcReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(lcDb, null, null);
+                const string hashLc = "cafebabedeadbeef";
+                const string imdbLc = "tt27165198";
+                lcReg.EnsureFile(hashLc, null, "/media/ladder-closed.mkv", f =>
+                {
+                    f.ImdbId = imdbLc;
+                    f.TmdbId = "438632";
+                });
+                lcReg.MarkEmbed(hashLc, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed);
+
+                // The ladder-spent path in UploadPipeline writes the last ladder state as reason.
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(
+                    Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.Name(SubtitleProvider.MovieSubtitles),
+                    imdbLc,
+                    "NotCreated");
+
+                bool closedInStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed(
+                    "moviesubtitles", imdbLc, out _);
+                var offenMsubLc = lcReg.OpenPositionsFor(hashLc, SubtitleProvider.MovieSubtitles, new[] { 0 });
+                var offenTvstLc = lcReg.OpenPositionsFor(hashLc, SubtitleProvider.TvSubtitles, new[] { 0 });
+                Check("UP-40: ladder spent writes the title lock into the store and closes every position for that source",
+                    closedInStore && offenMsubLc.Count == 0 && offenTvstLc.Count == 1,
+                    $"closedInStore={closedInStore}, msub={offenMsubLc.Count}, tvst={offenTvstLc.Count}");
+            }
+        }
+        finally
+        {
+            ladderClosedDir.Dispose();
+        }
+
+        // --- UP-40_T12..UP-40_T15: a remembered substantive refusal on any track closes the whole
+        // file for that source, regardless of wording; pauses (NoVerdict) are not refusals.
+        var fileRefusalDir = new TempDir("file-refusal");
+        try
+        {
+            using (var frDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(fileRefusalDir.Path, null))
+            {
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Attach(frDb.Context);
+                var frReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(frDb, null, null);
+                const string hashFr = "cafebabecafebabe";
+                const string sigFr = "sig-file-refusal-42";
+                frReg.EnsureFile(hashFr, null, "/media/file-refusal.mkv", f =>
+                {
+                    f.ImdbId = "tt27165199";
+                });
+
+                // Three tracks; position 0 carries a refusal with an arbitrary reason.
+                frReg.MarkEmbed(hashFr, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: sigFr);
+                frReg.MarkEmbed(hashFr, 1, "DE", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-fr-1");
+                frReg.MarkEmbed(hashFr, 2, "FR", true,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-fr-2");
+
+                // Arbitrary wording — it is not distinguished.
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
+                    hashFr, 0, "es", "moviesubtitles", sigFr, "irgendein neuer Text",
+                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.Refused);
+
+                // Before BeginScanRefusals the table branch must find the refusal by hash|...|source.
+                bool pos1MsubBeforeScan = frReg.IsEmbedTerminalFor(hashFr, 1, SubtitleProvider.MovieSubtitles);
+                bool pos2MsubBeforeScan = frReg.IsEmbedTerminalFor(hashFr, 2, SubtitleProvider.MovieSubtitles);
+                bool pos1TvstBeforeScan = frReg.IsEmbedTerminalFor(hashFr, 1, SubtitleProvider.TvSubtitles);
+
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.BeginScanRefusals(frDb.Context);
+
+                bool pos1Msub = frReg.IsEmbedTerminalFor(hashFr, 1, SubtitleProvider.MovieSubtitles);
+                bool pos2Msub = frReg.IsEmbedTerminalFor(hashFr, 2, SubtitleProvider.MovieSubtitles);
+                bool pos1Tvst = frReg.IsEmbedTerminalFor(hashFr, 1, SubtitleProvider.TvSubtitles);
+
+                // Pauses / NoVerdict are not refusals and do not enter the store.
+                const string hashPause = "cafebabecafed00d";
+                frReg.EnsureFile(hashPause, null, "/media/pause.mkv", f =>
+                {
+                    f.ImdbId = "tt27165300";
+                });
+                frReg.MarkEmbed(hashPause, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-pause");
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
+                    hashPause, 0, "es", "moviesubtitles", "sig-pause", "title-pause",
+                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.NoVerdict);
+                bool pauseNotClosed = !frReg.IsEmbedTerminalFor(hashPause, 0, SubtitleProvider.MovieSubtitles);
+
+                Check("UP-40: a remembered refusal on one track closes position 1 of the file for that source",
+                    pos1MsubBeforeScan || pos1Msub,
+                    $"pos1MsubBeforeScan={pos1MsubBeforeScan}, pos1Msub={pos1Msub}");
+                Check("UP-40: a remembered refusal on one track closes position 2 of the file for that source",
+                    pos2MsubBeforeScan || pos2Msub,
+                    $"pos2MsubBeforeScan={pos2MsubBeforeScan}, pos2Msub={pos2Msub}");
+                Check("UP-40: the refusal leaves other sources open",
+                    !pos1TvstBeforeScan && !pos1Tvst,
+                    $"pos1TvstBeforeScan={pos1TvstBeforeScan}, pos1Tvst={pos1Tvst}");
+                Check("UP-40: a pause/NoVerdict is not a refusal and does not close",
+                    pauseNotClosed,
+                    $"pauseNotClosed={pauseNotClosed}");
+
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
+            }
+        }
+        finally
+        {
+            fileRefusalDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

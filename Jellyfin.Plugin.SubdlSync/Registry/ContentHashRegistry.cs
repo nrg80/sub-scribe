@@ -1459,14 +1459,32 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // ST-40 (operator decision 24.11.2026: "Code: an mst rejection … closes the track
-        // permanently"): the remembered NO of a source (TM-19/TM-18) closes the track for EXACTLY
-        // this source. Until now only the sending wrote it — the rejection prevented the second
-        // call, but the track stayed open: every file reported "14 of 37 track(s) open" and was
-        // extracted again in EVERY run and read out in an ffmpeg pass (measured 24.11.2026 on
-        // "Resident.Evil.2026": 06:30, 08:12, 09:04, 09:52 with 37 tracks each, 112 DUE rows, 0 uploads).
-        // The other source stays open — the no applies only to the one that said it.
+        // ST-40 (operator decision 24.11.2026: "Code: an mst rejection … closes the track permanently"):
+        // the remembered NO of a source (TM-19) closes the track for EXACTLY this source. Until now only
+        // the sending wrote it — the rejection prevented the second call, but the track stayed open:
+        // every file reported "14 of 37 track(s) open" and was extracted again in EVERY run and read out
+        // in an ffmpeg pass (measured 24.11.2026 on "Resident.Evil.2026": 06:30, 08:12, 09:04, 09:52
+        // with 37 tracks each, 112 DUE rows, 0 uploads). The other source stays open — the no applies
+        // only to the one that said it.
         if (SourceRefusalStore.RefusedAtPosition(mediaHash, track.SubPos, provider, track.ContentHash, out _))
+        {
+            return true;
+        }
+
+        // UP-40: a remembered substantive refusal of this source on any track/position of this file
+        // makes every position of this file terminal for this source, regardless of subPos,
+        // language tag, content signature or reason wording.
+        // Pauses (TitleFailureStore, NoVerdict, accepted-without-id ladder) are not refusals and stay
+        // in their own stores.
+        if (SourceRefusalStore.RefusedForFile(mediaHash, provider))
+        {
+            return true;
+        }
+
+        // UP-40 addendum: if THIS source already holds this content under any language or position,
+        // the track is terminal for this source; the per-source rule stays intact, so the other source
+        // keeps its own attempt.
+        if (!string.IsNullOrEmpty(track.ContentHash) && IsContentUploadedFor(track.ContentHash, provider))
         {
             return true;
         }

@@ -722,6 +722,36 @@
    "checks": 2,
    "requirement": "UP-40"
   },
+  "UP-40_T10": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T11": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T12": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T13": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T14": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
+  "UP-40_T15": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "UP-40"
+  },
   "UP-20_T3": {
    "suite": "endpoints",
    "checks": 3,

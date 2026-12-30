@@ -41,6 +41,14 @@ public static class SourceRefusalStore
     private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
 
     /// <summary>
+    /// UP-40: dateiweite Absagen, einmal je Scan — nach <c>hash|source|</c> gruppiert. Jede gemerkte
+    /// substanzielle Absage schliesst die ganze Datei fuer diese Quelle; der Grund interessiert nicht.
+    /// Pausen (<see cref="TitleFailureStore"/>, NoVerdict, Annahme-ohne-Kennung-Leiter) sind keine
+    /// Absagen und landen nie in dieser Tabelle (siehe <see cref="ShouldRemember"/>).
+    /// </summary>
+    private static Dictionary<string, List<SourceRefusalEntity>>? _fileLevelRows;
+
+    /// <summary>
     /// UP-49 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
     /// <para>
     /// Grund: <see cref="RefusedAtPosition"/> fragte je Spur und Quelle mit
@@ -61,6 +69,7 @@ public static class SourceRefusalStore
 
         var zeilen = db.SourceRefusalRows.AsNoTracking().ToList();
         var lager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        var fileLager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
         foreach (var r in zeilen)
         {
             var teile = r.Id.Split('|');
@@ -77,9 +86,24 @@ public static class SourceRefusalStore
             }
 
             liste.Add(r);
+
+            // UP-40: jede gemerkte Absage einer Quelle fuer diese Datei schliesst die ganze Datei
+            // fuer diese Quelle. Der Grund wird nicht unterschieden.
+            if (teile.Length >= 4)
+            {
+                string fileSchluessel = teile[0] + "|" + teile[3] + "|";
+                if (!fileLager.TryGetValue(fileSchluessel, out var fileListe))
+                {
+                    fileListe = new List<SourceRefusalEntity>();
+                    fileLager[fileSchluessel] = fileListe;
+                }
+
+                fileListe.Add(r);
+            }
         }
 
         _scanRows = lager;
+        _fileLevelRows = fileLager;
         return zeilen.Count;
     }
 
@@ -87,6 +111,7 @@ public static class SourceRefusalStore
     public static void EndScanRefusals()
     {
         _scanRows = null;
+        _fileLevelRows = null;
     }
 
     /// <summary>
@@ -347,6 +372,55 @@ public static class SourceRefusalStore
         catch (Exception)
         {
             // A store that does not answer must close nothing — then the question is simply asked.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// UP-40: wurde fuer dieses Medium bei dieser Quelle irgendeine gemerkte substanzielle Absage
+    /// geschrieben? Wenn ja, ist jede Position der Datei fuer diese Quelle terminal — unabhaengig
+    /// von <c>subPos</c>, Sprach-Etikett, Content-Signatur und Grundwortlaut. Andere Quellen bleiben offen.
+    /// <para>
+    /// Der Titel-Lock (<see cref="TitleFailureStore"/>), die Titel-Pause und der Titel-Ladder
+    /// schliessen den Titel ebenfalls dateiweit, werden aber dort gefuehrt und sind keine Absagen.
+    /// Diese Methode fragt ausschliesslich die Quellen-Absage-Tabelle; da <see cref="ShouldRemember"/>
+    /// nur <see cref="Api.UploadVerdict.Refused"/> speichert, landen Pausen/NoVerdict hier nie.
+    /// </para>
+    /// </summary>
+    /// <param name="mediaHash">Hash of the media file.</param>
+    /// <param name="provider">The source in question.</param>
+    /// <returns>True when any refusal was remembered for this file and source.</returns>
+    public static bool RefusedForFile(string? mediaHash, Configuration.SubtitleProvider provider)
+    {
+        ScribeSqliteContext? db = Store();
+        if (db == null || string.IsNullOrWhiteSpace(mediaHash))
+        {
+            return false;
+        }
+
+        string hashPrefix = (mediaHash ?? string.Empty).Trim().ToLowerInvariant() + "|";
+        string sourceName = provider.ToString().Trim().ToLowerInvariant();
+
+        // UP-49 / UP-40: steht der scan-weite Index, wird im Speicher entschieden.
+        var fileRows = _fileLevelRows;
+        if (fileRows != null)
+        {
+            return fileRows.TryGetValue(hashPrefix + sourceName + "|", out var candidates) && candidates.Count > 0;
+        }
+
+        try
+        {
+            lock (Gate)
+            {
+                // UP-49: Der heisse Pfad laeuft ueber _fileLevelRows. Der Fallback hier ist selten;
+                // die gesamte Tabelle ist klein (nur Absagen).
+                return db.SourceRefusalRows.AsNoTracking().ToList()
+                    .Any(r => r.Id.StartsWith(hashPrefix, StringComparison.Ordinal)
+                              && r.Id.EndsWith("|" + sourceName, StringComparison.Ordinal));
+            }
+        }
+        catch (Exception)
+        {
             return false;
         }
     }
