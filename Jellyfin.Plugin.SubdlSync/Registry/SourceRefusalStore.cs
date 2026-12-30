@@ -41,6 +41,19 @@ public static class SourceRefusalStore
     private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
 
     /// <summary>
+    /// T786: dateiweite Titel-Absagen, einmal je Scan — nach <c>hash|source|</c> gruppiert.
+    /// Enthält nur Absagen, die den Titel für die ganze Datei schließen
+    /// (<c>film-source-title-closed</c>, <c>second-source-title-closed</c>).
+    /// </summary>
+    private static Dictionary<string, List<SourceRefusalEntity>>? _titleLevelRows;
+
+    private static readonly string[] TitleLevelReasons = new[]
+    {
+        "film-source-title-closed",
+        "second-source-title-closed",
+    };
+
+    /// <summary>
     /// F-M1184 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
     /// <para>
     /// Grund: <see cref="RefusedAtPosition"/> fragte je Spur und Quelle mit
@@ -61,6 +74,7 @@ public static class SourceRefusalStore
 
         var zeilen = db.SourceRefusalRows.AsNoTracking().ToList();
         var lager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        var titelLager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
         foreach (var r in zeilen)
         {
             var teile = r.Id.Split('|');
@@ -77,9 +91,23 @@ public static class SourceRefusalStore
             }
 
             liste.Add(r);
+
+            // T786: ein Titel-Absage-Grund gilt für die ganze Datei, unabhängig von Position/Sprache.
+            if (teile.Length >= 4 && IsTitleLevelReason(r.Reason))
+            {
+                string titelSchluessel = teile[0] + "|" + teile[3] + "|";
+                if (!titelLager.TryGetValue(titelSchluessel, out var titelListe))
+                {
+                    titelListe = new List<SourceRefusalEntity>();
+                    titelLager[titelSchluessel] = titelListe;
+                }
+
+                titelListe.Add(r);
+            }
         }
 
         _scanRows = lager;
+        _titleLevelRows = titelLager;
         return zeilen.Count;
     }
 
@@ -87,7 +115,12 @@ public static class SourceRefusalStore
     public static void EndScanRefusals()
     {
         _scanRows = null;
+        _titleLevelRows = null;
     }
+
+    private static bool IsTitleLevelReason(string? reason)
+        => !string.IsNullOrEmpty(reason)
+           && Array.Exists(TitleLevelReasons, r => string.Equals(r, reason, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// F-M609 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
@@ -347,6 +380,58 @@ public static class SourceRefusalStore
         catch (Exception)
         {
             // A store that does not answer must close nothing — then the question is simply asked.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// T786 / F-M1215: wurde für dieses Medium bei dieser Quelle eine dateiweite Titel-Absage
+    /// (<see cref="TitleLevelReasons"/>) gemerkt? Wenn ja, ist jede Position der Datei für diese
+    /// Quelle terminal — unabhängig von <c>subPos</c> und Sprach-Etikett. Andere Quellen bleiben offen.
+    /// <para>
+    /// Der Titel-Lock (<see cref="TitleFailureStore"/>, F-M608/F-M771) und der Titel-Ladder
+    /// (F-M1192) schließen den Titel ebenfalls dateiweit, werden aber dort geführt. Hier geht es
+    /// um die aus dem Quellen-Weigerungs-Grund entstehende dateiweite Wirkung.
+    /// </para>
+    /// </summary>
+    /// <param name="mediaHash">Hash of the media file.</param>
+    /// <param name="provider">The source in question.</param>
+    /// <returns>True when a title-level refusal was remembered for this file and source.</returns>
+    public static bool TitleLevelRefused(string? mediaHash, Configuration.SubtitleProvider provider)
+    {
+        ScribeSqliteContext? db = Store();
+        if (db == null || string.IsNullOrWhiteSpace(mediaHash))
+        {
+            return false;
+        }
+
+        string hashPrefix = (mediaHash ?? string.Empty).Trim().ToLowerInvariant() + "|";
+        string sourceSuffix = "|" + provider.ToString().Trim().ToLowerInvariant();
+
+        // F-M1184 / T786: steht der scan-weite Index, wird im Speicher entschieden.
+        var titleRows = _titleLevelRows;
+        if (titleRows != null)
+        {
+            return titleRows.TryGetValue(hashPrefix + provider.ToString().Trim().ToLowerInvariant() + "|", out var candidates) && candidates.Count > 0;
+        }
+
+        try
+        {
+            lock (Gate)
+            {
+                // F-M1184: Der heisse Pfad laeuft ueber _titleLevelRows. Der Fallback hier ist
+                // selten; die gesamte Tabelle ist klein (nur Absagen). Wir lesen alle Zeilen und
+                // filtern im Speicher, weil die kombinierte StartsWith/EndsWith-Abfrage in diesem
+                // EF-Core-SQLite-Stack nicht korrekt zurueckluefert, obwohl die gleiche Bedingung
+                // in .NET true ergibt.
+                return db.SourceRefusalRows.AsNoTracking().ToList()
+                    .Any(r => r.Id.StartsWith(hashPrefix, StringComparison.Ordinal)
+                              && r.Id.EndsWith(sourceSuffix, StringComparison.Ordinal)
+                              && IsTitleLevelReason(r.Reason));
+            }
+        }
+        catch (Exception)
+        {
             return false;
         }
     }

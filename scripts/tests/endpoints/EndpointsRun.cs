@@ -9416,6 +9416,75 @@ internal static class Program
             ladderClosedDir.Dispose();
         }
 
+        // T786 / F-M1215: eine gemerkte Absage "film-source-title-closed" an einer Position
+        // gilt als Titel-Urteil fuer die ganze Datei bei dieser Quelle.
+        var titleRefusalDir = new TempDir("title-refusal");
+        try
+        {
+            using (var trDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(titleRefusalDir.Path, null))
+            {
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Attach(trDb.Context);
+                var trReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(trDb, null, null);
+                const string hashTr = "cafebabecafebabe";
+                const string sigTr = "sig-title-refusal-42";
+                trReg.EnsureFile(hashTr, null, "/media/title-refusal.mkv", f =>
+                {
+                    f.ImdbId = "tt27165199";
+                });
+
+                // Drei Spuren, Position 0 traegt die dateiweite Titel-Absage.
+                trReg.MarkEmbed(hashTr, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: sigTr);
+                trReg.MarkEmbed(hashTr, 1, "DE", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-tr-1");
+                trReg.MarkEmbed(hashTr, 2, "FR", true,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Observed,
+                    contentHash: "sig-tr-2");
+
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Put(
+                    hashTr, 0, "es", "moviesubtitles", sigTr, "film-source-title-closed",
+                    Jellyfin.Plugin.SubScribe.Api.UploadVerdict.Refused);
+
+                // T786-Fallback: vor BeginScanRefusals muss der Tabellen-Zweig den Titel-Absage-
+                // Grund anhand von hash|...|source finden; der fruehere Präfix hash|source| traf nie.
+                bool pos1MsubBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.MovieSubtitles);
+                bool pos2MsubBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 2, SubtitleProvider.MovieSubtitles);
+                bool pos1TvstBeforeScan = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
+                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index schliesst Position 1",
+                    pos1MsubBeforeScan,
+                    $"pos1MsubBeforeScan={pos1MsubBeforeScan}");
+                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index schliesst Position 2",
+                    pos2MsubBeforeScan,
+                    $"pos2MsubBeforeScan={pos2MsubBeforeScan}");
+                Check("F-M1215: Titel-Absage-Fallback ohne Scan-Index laesst andere Quellen offen",
+                    !pos1TvstBeforeScan,
+                    $"pos1TvstBeforeScan={pos1TvstBeforeScan}");
+
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.BeginScanRefusals(trDb.Context);
+
+                bool pos1Msub = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.MovieSubtitles);
+                bool pos2Msub = trReg.IsEmbedTerminalFor(hashTr, 2, SubtitleProvider.MovieSubtitles);
+                bool pos1Tvst = trReg.IsEmbedTerminalFor(hashTr, 1, SubtitleProvider.TvSubtitles);
+                Check("F-M1215: Titel-Absage in SourceRefusalStore schliesst Position 1 der Datei fuer diese Quelle",
+                    pos1Msub,
+                    $"pos1Msub={pos1Msub}");
+                Check("F-M1215: Titel-Absage in SourceRefusalStore schliesst Position 2 der Datei fuer diese Quelle",
+                    pos2Msub,
+                    $"pos2Msub={pos2Msub}");
+                Check("F-M1215: Titel-Absage in SourceRefusalStore laesst andere Quellen offen",
+                    !pos1Tvst,
+                    $"pos1Tvst={pos1Tvst}");
+
+                Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.EndScanRefusals();
+            }
+        }
+        finally
+        {
+            titleRefusalDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

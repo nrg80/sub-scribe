@@ -172,6 +172,8 @@
 
 **T785:** Wenn der Titel-Ladder aufgibt, landet die Sperre im `TitleFailureStore` und schliesst jede Position der Quelle (F-M1215). **1 Pruefung** in `endpoints`: analog T777, aber die Sperre wird mit dem Grund des letzten Ladder-Zustands geschrieben; `IsClosed("moviesubtitles", titelId)` ist true und `OpenPositionsFor` ist fuer moviesubtitles leer, fuer tvsubtitles offen.
 
+**T786:** Eine gemerkte Absage `film-source-title-closed` an Position 0 gilt fuer alle Spuren der Datei bei dieser Quelle (F-M1215). **3 Pruefungen** in `endpoints`: die Absage wird mit `SourceRefusalStore.Put` fuer Spur 0 geschrieben; `IsEmbedTerminalFor` ist true fuer Position 1 und 2 derselben Datei und Quelle, false fuer eine andere Quelle.
+
 **T778:** Die Quittung ist gefuellt, sobald irgendein Nicht-Ablehnungs-Wert eingetragen ist (F-M1220). **10 Pruefungen** in `endpoints`: Zeitstempel, SourceId, UploadId, Fingerprint und MtimeUnix schliessen die Quittung jeweils; eine leere existierende Zeile und eine Ablehnung schliessen nicht. Zusaetzlich: eine gefuellte Episode-Quittung wird von der ersten und von einer zweiten Spur derselben Sprache in derselben Folge gesehen; eine leere Quittung laesst die Spur offen.
 
 **T779:** Die Quittung wird geschrieben wie bei den anderen Quellen — Zeitpunkt und/oder Kennung (F-M1221). **3 Pruefungen** in `endpoints`: Erfolgszweig schreibt Zeitpunkt oder Kennung; ohne Quellenkennung wird `own:` mit Zeitpunkt gepraegt; leerer Aufruf bleibt aus.

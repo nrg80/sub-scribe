@@ -3285,6 +3285,12 @@
    "checks": 1,
    "requirement": "F-M1215",
    "title": "Ladder-Aufgabe schreibt Titel-Sperre in den Store und schliesst jede Position der Quelle"
+  },
+  "T786": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M1215",
+   "title": "Gemerkte film-source-title-closed Absage gilt fuer alle Spuren der Datei bei dieser Quelle"
   }
  }
 }

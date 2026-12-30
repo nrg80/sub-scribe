@@ -1471,6 +1471,15 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
+        // T786 / F-M1215: a title-level refusal (<c>film-source-title-closed</c> or
+        // <c>second-source-title-closed</c>) was remembered for one track/position of this file,
+        // but the title verdict concerns the whole file for this source. Every position of this
+        // file becomes terminal for this source, regardless of language tag.
+        if (SourceRefusalStore.TitleLevelRefused(mediaHash, provider))
+        {
+            return true;
+        }
+
         // F-M1215 addendum (operator decision 29.12.2026, measured on "The.Sheep.Detectives…": a HY-tagged
         // track whose text was already uploaded as EST stayed open because the position check asked HYE
         // and saw empty). If THIS source already holds this content under any language or position, the
