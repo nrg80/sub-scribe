@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.34",
-        "changelog": "v12.4.4.34: a track whose text is already uploaded at this source counts as done, whatever its language tag says — and a refusal that concerns the whole file for a source (title closed, no TMDb id, no record, films only) counts for every track of that file at that source, so the files that came back in every upload run stop returning",
+        "version": "12.4.4.35",
+        "changelog": "v12.4.4.35: a source that has said no once is not asked again for that file, whatever its answer was worded, and a text already uploaded there counts as done for that source",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.34-dev/Jellyfin.Plugin.SubdlSync_12.4.4.34.zip",
-        "checksum": "e0c98efffa5d278676c8836db57df74c",
-        "timestamp": "2026-12-30T05:35:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.35-dev/Jellyfin.Plugin.SubdlSync_12.4.4.35.zip",
+        "checksum": "3d68269a9321a5cc641007fd8210c2ce",
+        "timestamp": "2026-12-30T08:59:11Z"
       }
     ]
   }
