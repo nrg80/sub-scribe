@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.38",
-        "changelog": "v12.4.4.38: SubDL asks its source card for the access data first and the old configuration fields only when the card is missing — uploads and downloads no longer stand still as \"not configured\"",
+        "version": "12.4.4.39",
+        "changelog": "v12.4.4.39: title locks on moviesubtitles and tvsubtitles last 12, 50 and 156 hours instead of days, the subdl login is required while upload is on, and a new Library IDs worker corrects IMDb and TMDb ids from TMDb before the runs",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.38-dev/Jellyfin.Plugin.SubdlSync_12.4.4.38.zip",
-        "checksum": "62a413c2d74e32b63e232b7f0f908af9",
-        "timestamp": "2026-12-31T08:35:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.39-dev/Jellyfin.Plugin.SubdlSync_12.4.4.39.zip",
+        "checksum": "9768d0a7e091f74d82b0bf29eb6582d0",
+        "timestamp": "2026-12-31T11:01:12Z"
       }
     ]
   }
