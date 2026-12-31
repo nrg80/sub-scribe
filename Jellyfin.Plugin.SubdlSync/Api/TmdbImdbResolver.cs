@@ -683,10 +683,14 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // Pick the first candidate whose runtime covers the file.
-        var covering = withRuntime.FirstOrDefault(x =>
-            x.Runtime.HasValue
-            && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, RuntimeWindow.FloorFor(x.Candidate.IsSeries), sharePercent));
+        // Pick the covering candidate whose runtime is closest to the file runtime.
+        // If several are equally close, the earlier hit in the TMDb list wins.
+        var covering = withRuntime
+            .Where(x =>
+                x.Runtime.HasValue
+                && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, RuntimeWindow.FloorFor(x.Candidate.IsSeries), sharePercent))
+            .OrderBy(x => Math.Abs(x.Runtime.Value - fileRuntime))
+            .FirstOrDefault();
         if (string.IsNullOrWhiteSpace(covering.Candidate.Tmdb))
         {
             var runtimes = string.Join(", ", withRuntime

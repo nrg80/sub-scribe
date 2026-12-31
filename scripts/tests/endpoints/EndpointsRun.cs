@@ -5991,6 +5991,26 @@ internal static class Program
             && string.Equals(runtimeUnbekannt.Tmdb, "1567606", StringComparison.Ordinal),
             $"tmdb={runtimeUnbekannt.Tmdb} corrected={runtimeUnbekannt.Corrected}");
 
+        // Mehrere Treffer im Toleranzband: der naechstgelegene gewinnt, nicht der zuerst gelistete.
+        var runtimeNearest = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000000", "1111111", "Runtime Nearest Test", 2026, false,
+            120L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei mehreren deckenden Treffern gewinnt der naechstgelegene (120 min, nicht 118 min)",
+            runtimeNearest.Corrected
+            && string.Equals(runtimeNearest.Tmdb, "1567608", StringComparison.Ordinal),
+            $"tmdb={runtimeNearest.Tmdb} corrected={runtimeNearest.Corrected}");
+
+        // Gleicher Abstand: der fruehere Treffer in der Liste bleibt.
+        var runtimeTie = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000000", "1111111", "Runtime Tie Test", 2026, false,
+            120L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei gleichem Abstand zur Dateilaufzeit bleibt der erste Treffer",
+            runtimeTie.Corrected
+            && string.Equals(runtimeTie.Tmdb, "1567609", StringComparison.Ordinal),
+            $"tmdb={runtimeTie.Tmdb} corrected={runtimeTie.Corrected}");
+
         // -----------------------------------------------------------------------------------------
         // ST-38: die Staffelurteile vergessen. Sie haengen am Schluessel imdb|staffel|sprachtag;
         // nach einer Identitaetskorrektur sind die alten Zeilen unerreichbar, blockieren aber den
@@ -10101,6 +10121,32 @@ internal static class Program
                     });
                 }
 
+                if (url.Contains("Runtime%20Nearest%20Test", StringComparison.Ordinal))
+                {
+                    string nearestJson =
+                        "{\"results\":["
+                        + "{\"id\":1567607,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Nearest 118\"},"
+                        + "{\"id\":1567608,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Nearest 120\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(nearestJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Tie%20Test", StringComparison.Ordinal))
+                {
+                    string tieJson =
+                        "{\"results\":["
+                        + "{\"id\":1567609,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Tie 119\"},"
+                        + "{\"id\":1567610,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Tie 121\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(tieJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
                 string searchJson =
                     "{\"results\":["
                     + "{\"id\":1749825,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Scrooge: A Christmas Carol Horror\"},"
@@ -10128,6 +10174,26 @@ internal static class Program
                 {
                     Content = new StringContent("{\"id\":1567606,\"imdb_id\":\"tt00000002\"}", Encoding.UTF8, "application/json"),
                 });
+            }
+
+            if (url.Contains("/movie/1567607", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000003", 118);
+            }
+
+            if (url.Contains("/movie/1567608", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000004", 120);
+            }
+
+            if (url.Contains("/movie/1567609", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000005", 119);
+            }
+
+            if (url.Contains("/movie/1567610", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000006", 121);
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
