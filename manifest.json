@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.42",
-        "changelog": "v12.4.4.42: the id check now holds the file's runtime against the runtime tolerance share (per episode for series, the closest match wins), the next-activities table lists the id run, and a title created on moviesubtitles is found again right after it is made",
+        "version": "12.4.4.43",
+        "changelog": "v12.4.4.43: the worker list and the next-activities table now call the same tasks by the same names",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.42-dev/Jellyfin.Plugin.SubdlSync_12.4.4.42.zip",
-        "checksum": "8b006025dc934d1bc286016e262bf24f",
-        "timestamp": "2026-12-31T13:52:54Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.43-dev/Jellyfin.Plugin.SubdlSync_12.4.4.43.zip",
+        "checksum": "e6305c9734fd02f84ab6043a1f62db1e",
+        "timestamp": "2026-12-31T14:18:08Z"
       }
     ]
   }
