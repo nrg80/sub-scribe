@@ -196,14 +196,14 @@ Upload acceptance runs a proof-bound ladder: create, search, then a 2 s wait, wi
 
 ## TM-19 — Substantive refusals, own tvst marks and the no-identifier acceptance ladder
 
-A source's substantive No is remembered per track, source and content in the plugin database. The tvst upload identifier is not read back and receives none or an own mark. A pair accepted without a readable identifier waits 1, 7 and 30 days before it counts as never uploaded.
+A source's substantive No is remembered per track, source and content in the plugin database. The tvst upload identifier is not read back and receives none or an own mark. A pair accepted without a readable identifier waits 12, 50 and 156 hours before it counts as never uploaded.
 
 **Why** — because a refusal must persist for the same content without blocking new rips, because tvst pages return no usable identifier, and because sites may lag before indexing a newly created title.
 
 **Details**
 - Refusals are stored under the key `mediaHash|subPos|langTag|quelle` in `source_refusals`, signed by the content hash. Temporary Nos such as rate limits, timeouts or aborts are not remembered, and a later successful upload clears an old No.
 - The tvst upload writes its own marker through `MarkOf` (`own:tvsubtitles:<time>:<hex>`) and never asks for a stored remote id.
-- `TitleFailureStore.NoIdLadder` pauses the title for 1, 7 and 30 days with the marker `no id:` in `title_failures`. The run ends as `NoVerdict` and the title is probed again at the end of each pause; only after the third pause expires does the pair receive its final mark.
+- `TitleFailureStore.NoIdLadder` pauses the title for 12, 50 and 156 hours with the marker `no id:` in `title_failures`. The run ends as `NoVerdict` and the title is probed again at the end of each pause; only after the third pause expires does the pair receive its final mark.
 
 ## TM-20 — Foreign-API answers live in one on-disk shelf with per-row expiry
 

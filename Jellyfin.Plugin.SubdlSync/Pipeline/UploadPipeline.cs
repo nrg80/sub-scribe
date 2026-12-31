@@ -8210,12 +8210,12 @@ public sealed class UploadPipeline : IPackFiller
         // title is permanently closed — with that all pairs of this film are decided).
         string msubTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string msubGesperrt = string.Empty;
-        // TM-19: once 1 + 7 + 30 days are waited, the pair counts as never uploaded and gets its mark.
+        // TM-19: once 12 + 50 + 156 hours are waited, the pair counts as never uploaded and gets its mark.
         // This stands BEFORE the lock question: the end of the last pause is the mark, not a fourth attempt.
         if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("moviesubtitles", msubTitelId))
         {
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — 1, 7 and 30 days waited and the site still names no film id — the pair counts as never uploaded (TM-19)",
+                "[moviesubtitles] {Name} [{Lang}] — 12, 50 and 156 hours waited and the site still names no film id — the pair counts as never uploaded (TM-19)",
                 neutralName, lang);
             return UploadResult.AcceptedWithoutId("film-source-movie-never-uploaded");
         }
@@ -8318,12 +8318,12 @@ public sealed class UploadPipeline : IPackFiller
             // TM-19 (operator 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie hochgeladen
             // markiert wird"): the site accepted the title and named no id. The film usually IS there and
             // only the site's search index lags behind — measured 27.12.2026: created at 17:10, findable as
-            // 26318 the same evening, while the old rule had closed the pair for good. So: pause 1, 7, 30
-            // days, mark nothing here, and let the next attempt read the number.
+            // 26318 the same evening, while the old rule had closed the pair for good. So: pause 12, 50, 156
+            // hours, mark nothing here, and let the next attempt read the number.
             Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
                 "moviesubtitles", msubTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the next attempt waits 1, 7 and 30 days (TM-19)",
+                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the next attempt waits 12, 50 and 156 hours (TM-19)",
                 neutralName, lang, answer.Title.State);
             return UploadResult.NoVerdict("film-source-movie-id-not-readable");
         }
@@ -8946,12 +8946,12 @@ public sealed class UploadPipeline : IPackFiller
         if (answer.Title.Settled)
         {
             // TM-19: same rule as at the film address — a show the site accepted without naming an id is
-            // paused 1, 7, 30 days instead of being closed, and only after the ladder is spent does the pair
+            // paused 12, 50, 156 hours instead of being closed, and only after the ladder is spent does the pair
             // count as never uploaded (see the gate above).
             Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
                 "tvsubtitles", tvstTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the next attempt waits 1, 7 and 30 days (TM-19)",
+                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the next attempt waits 12, 50 and 156 hours (TM-19)",
                 neutralName, lang, answer.Title.State);
             return UploadResult.NoVerdict("second-source-show-id-not-readable");
         }

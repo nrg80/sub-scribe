@@ -3430,7 +3430,7 @@
    "suite": "endpoints",
    "checks": 3,
    "requirement": "TM-19",
-   "title": "Ohne Kennung 1, 7, 30 Tage warten, dann nie hochgeladen"
+   "title": "Ohne Kennung 12, 50, 156 Stunden warten, dann nie hochgeladen"
   },
   "UP-16_T": {
    "suite": "endpoints",

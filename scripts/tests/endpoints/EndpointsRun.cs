@@ -2188,9 +2188,9 @@ internal static class Program
             && titelstore.Contains("NoIdReasonPrefix = \"no id: \"", StringComparison.Ordinal)
             && titelstore.Contains("public static void CloseWithoutId(string source, string titleId, string state)", StringComparison.Ordinal)
             && titelstore.Contains("public static bool GivenUpWithoutId(string source, string titleId)", StringComparison.Ordinal)
-            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromDays(1),\n        TimeSpan.FromDays(7),\n        TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromHours(12),\n        TimeSpan.FromHours(50),\n        TimeSpan.FromHours(156),", StringComparison.Ordinal)
             && titelstore.Contains("ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason))", StringComparison.Ordinal),
-            "die Leiter 1/7/30 fehlt oder wird nicht gelesen");
+            "die Leiter 12/50/156 fehlt oder wird nicht gelesen");
 
         var pipe1192 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("TM-19: beide Adressen pausieren statt zu schliessen und markieren erst nach der Leiter",
@@ -2600,7 +2600,7 @@ internal static class Program
             // "Titel belegt, Kennung fehlt".
             && up605.Contains("a => a.Title.Settled", StringComparison.Ordinal)
             && up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            // TM-19: der Beleg schliesst nicht mehr, er pausiert den Titel (1, 7, 30 Tage).
+            // TM-19: der Beleg schliesst nicht mehr, er pausiert den Titel (12, 50, 156 Stunden).
             && up605.Contains("TitleFailureStore.CloseWithoutId(", StringComparison.Ordinal));
         Check("TM-18: ohne Urteil gibt es NoVerdict statt eines geschlossenen Titels",
             up605.Contains("return UploadResult.NoVerdict(\"film-source-title-no-verdict\");", StringComparison.Ordinal)
@@ -2676,7 +2676,7 @@ internal static class Program
             && up605.Contains("return UploadResult.Skipped(\"second-source-title-closed\");", StringComparison.Ordinal));
 
         // --- TM-18: anlegen, nachsuchen, bei Nichtfund das Paar schliessen --------------------------
-        Check("TM-18: beide Belege der Seite pausieren das Paar auf der 1/7/30-Leiter, andere Neins nicht (TM-19)",
+        Check("TM-18: beide Belege der Seite pausieren das Paar auf der 12/50/156-Leiter, andere Neins nicht (TM-19)",
             up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
             && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
@@ -2741,11 +2741,11 @@ internal static class Program
             result603.Contains("public bool SourceAccepted { get; private init; }", StringComparison.Ordinal)
             && result603.Contains("public static UploadResult AcceptedWithoutId(string reason)", StringComparison.Ordinal)
             && result603.Contains("SourceAccepted = true, Reason = reason, Verdict = UploadVerdict.AcceptedWithoutId", StringComparison.Ordinal));
-        Check("TM-18: die Film-Adresse wartet ohne Kennung 1, 7, 30 Tage statt sofort anzunehmen (TM-19)",
+        Check("TM-18: die Film-Adresse wartet ohne Kennung 12, 50, 156 Stunden statt sofort anzunehmen (TM-19)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
             && upload603.Contains("return UploadResult.NoVerdict(\"film-source-movie-id-not-readable\");", StringComparison.Ordinal));
-        Check("TM-18: die Serien-Adresse (tvst) wartet genauso 1, 7, 30 Tage (TM-19)",
+        Check("TM-18: die Serien-Adresse (tvst) wartet genauso 12, 50, 156 Stunden (TM-19)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
             && upload603.Contains("return UploadResult.NoVerdict(\"second-source-show-id-not-readable\");", StringComparison.Ordinal));
