@@ -1247,7 +1247,7 @@ internal static class Program
         // und die Zeile im Log lautete "keeping Jellyfin's ids". Mit dem reinen Titel ist die Antwort
         // eine Korrektur, keine Duldung.
         var pruefung = await tmdb.VerifyIdsAgainstTmdbAsync(
-            "tt1442464", "1422", "Samplemovie (2023)", 2023, isSeries: false, CancellationToken.None).ConfigureAwait(false);
+            "tt1442464", "1422", "Samplemovie (2023)", 2023, isSeries: false, runtimeSeconds: null, sharePercent: 0, CancellationToken.None).ConfigureAwait(false);
         Check("der gemessene Store-Stand (tmdb 1422) wird jetzt korrigiert statt geduldet",
             pruefung.Corrected && pruefung.Tmdb == "872585",
             "corrected=" + pruefung.Corrected + " tmdb=" + (pruefung.Tmdb ?? "<null>"));

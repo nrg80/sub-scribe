@@ -1790,7 +1790,8 @@ public sealed class UploadPipeline : IPackFiller
             // inside ResolveAndValidateIdsAsync is tautological (it asks whether the two
             // ids describe the same entity, which a wrongly pinned pair does), so on its
             // own it confirms an item whose metadata points at the wrong title.
-            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbIdRaw, searchTitle, idTestYear, isSeries, runCt).ConfigureAwait(false);
+            long? runtimeSeconds = item.RunTimeTicks is > 0 ? item.RunTimeTicks / TimeSpan.TicksPerSecond : null;
+            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbIdRaw, searchTitle, idTestYear, isSeries, runtimeSeconds, _config.DownloadRuntimeToleranceSharePercent, runCt).ConfigureAwait(false);
             if (verified.Corrected)
             {
                 imdbId = verified.Imdb;
@@ -5237,8 +5238,9 @@ public sealed class UploadPipeline : IPackFiller
             int? jahr = parsed.Year ?? (item as Episode)?.Series?.ProductionYear;
             if (!string.IsNullOrWhiteSpace(titel) && jahr is int bekanntesJahr)
             {
+                long? epRuntime = item.RunTimeTicks is > 0 ? item.RunTimeTicks / TimeSpan.TicksPerSecond : null;
                 var geprueft = await _tmdb
-                    .VerifyIdsAgainstTmdbAsync(imdb, tmdb, titel, bekanntesJahr, true, ct)
+                    .VerifyIdsAgainstTmdbAsync(imdb, tmdb, titel, bekanntesJahr, true, epRuntime, _config.DownloadRuntimeToleranceSharePercent, ct)
                     .ConfigureAwait(false);
                 // TM-07: report only when the identifier really changes — "TMDb had a
                 // different TMDb identifier" is no correction and read like one.

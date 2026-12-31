@@ -123,8 +123,18 @@ public sealed class LibraryIdsWorker
 
             try
             {
+                long? runtimeSeconds = null;
+                if (item is Episode epItem && epItem.RunTimeTicks is > 0)
+                {
+                    runtimeSeconds = epItem.RunTimeTicks / TimeSpan.TicksPerSecond;
+                }
+                else if (item.RunTimeTicks is > 0)
+                {
+                    runtimeSeconds = item.RunTimeTicks / TimeSpan.TicksPerSecond;
+                }
+
                 var result = await _tmdb
-                    .VerifyIdsAgainstTmdbAsync(candidate.Imdb, candidate.Tmdb, candidate.Title, wantYear, candidate.IsSeries, ct)
+                    .VerifyIdsAgainstTmdbAsync(candidate.Imdb, candidate.Tmdb, candidate.Title, wantYear, candidate.IsSeries, runtimeSeconds, config.DownloadRuntimeToleranceSharePercent, ct)
                     .ConfigureAwait(false);
 
                 if (!result.Corrected)

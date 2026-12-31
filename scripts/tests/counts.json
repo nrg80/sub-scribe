@@ -1317,6 +1317,12 @@
    "checks": 6,
    "requirement": "ST-37"
   },
+  "TM-05_T": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "TM-05",
+   "title": "ID-Pruefung haelt die Datei-Laufzeit gegen das Toleranzband aus Runtime tolerance share"
+  },
   "TM-07_T": {
    "suite": "endpoints",
    "checks": 5,

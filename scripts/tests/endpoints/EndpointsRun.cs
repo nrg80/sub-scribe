@@ -5943,6 +5943,55 @@ internal static class Program
             "Rueckgabe kommt aus der reinen Rechnung");
 
         // -----------------------------------------------------------------------------------------
+        // TM-05 (31.12.2026): die ID-Pruefung nimmt die Datei-Laufzeit mit und haelt sie gegen
+        // das Toleranzband aus DownloadRuntimeToleranceSharePercent, damit Titel+Jahr-Treffer mit
+        // unterschiedlicher Laufzeit nicht mehr die falsche Kennung bestaetigen.
+        // -----------------------------------------------------------------------------------------
+        var runtimeTmdb = new TmdbImdbResolver(new HttpClient(new RuntimeTmdbHandler()), "runtime-key");
+
+        // 119,9-min-Datei, Jellyfin traegt die 85-min-Kennung: die 120-min-Kennung deckt die Datei.
+        var runtimeKorrektur = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            (long)(119.9 * 60), 12, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: zwei Treffer (85/120 min) und eine 119,9-min-Datei korrigieren auf die 120-min-Kennung",
+            runtimeKorrektur.Corrected
+            && string.Equals(runtimeKorrektur.Tmdb, "1567605", StringComparison.Ordinal),
+            $"tmdb={runtimeKorrektur.Tmdb} corrected={runtimeKorrektur.Corrected}");
+
+        // 85-min-Datei passt zur 85-min-Kennung, keine Korrektur.
+        var runtimeBestaetigt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            85L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: passt die bisherige Kennung zur Datei-Laufzeit, bleibt sie unveraendert",
+            !runtimeBestaetigt.Corrected
+            && string.Equals(runtimeBestaetigt.Tmdb, "1749825", StringComparison.Ordinal),
+            $"tmdb={runtimeBestaetigt.Tmdb} corrected={runtimeBestaetigt.Corrected}");
+
+        // Mit 12 % deckt 120 min eine 112-min-Datei, mit 5 % (ueber dem Film-Floor) nicht.
+        var runtime12 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            112L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+        var runtime5 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            112L * 60, 5, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: das Toleranzband kommt aus der Runtime tolerance share (12 % deckt, 5 % nicht)",
+            runtime12.Corrected && !runtime5.Corrected,
+            $"12% corrected={runtime12.Corrected}, 5% corrected={runtime5.Corrected}");
+
+        // Treffer ohne runtime-Feld: keine Korrektur auf Verdacht.
+        var runtimeUnbekannt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000002", "1567606", "Ebenezer Unknown Runtime", 2026, false,
+            119L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: ohne runtime beim TMDb-Treffer wird nicht auf Verdacht korrigiert",
+            !runtimeUnbekannt.Corrected
+            && string.Equals(runtimeUnbekannt.Tmdb, "1567606", StringComparison.Ordinal),
+            $"tmdb={runtimeUnbekannt.Tmdb} corrected={runtimeUnbekannt.Corrected}");
+
+        // -----------------------------------------------------------------------------------------
         // ST-38: die Staffelurteile vergessen. Sie haengen am Schluessel imdb|staffel|sprachtag;
         // nach einer Identitaetskorrektur sind die alten Zeilen unerreichbar, blockieren aber den
         // Blick in die Tabelle und wachsen weiter.
@@ -10026,6 +10075,71 @@ internal static class Program
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(_json, Encoding.UTF8, "application/json"),
+            });
+    }
+
+    /// <summary>
+    /// TM-05 (31.12.2026): TMDb-Fixture fuer den laufzeitbasierten ID-Test. Liefert zwei Film-Treffer
+    /// mit unterschiedlicher Laufzeit oder einen Treffer ohne runtime, je nach URL.
+    /// </summary>
+    private sealed class RuntimeTmdbHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("search/multi?", StringComparison.Ordinal))
+            {
+                if (url.Contains("Ebenezer%20Unknown%20Runtime", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{\"results\":[{\"id\":1567606,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Unknown Runtime\"}]}",
+                            Encoding.UTF8,
+                            "application/json"),
+                    });
+                }
+
+                string searchJson =
+                    "{\"results\":["
+                    + "{\"id\":1749825,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Scrooge: A Christmas Carol Horror\"},"
+                    + "{\"id\":1567605,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer: A Christmas Carol\"}"
+                    + "]}";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(searchJson, Encoding.UTF8, "application/json"),
+                });
+            }
+
+            if (url.Contains("/movie/1749825", StringComparison.Ordinal))
+            {
+                return MovieJson("tt44071505", 85);
+            }
+
+            if (url.Contains("/movie/1567605", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000001", 120);
+            }
+
+            if (url.Contains("/movie/1567606", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"id\":1567606,\"imdb_id\":\"tt00000002\"}", Encoding.UTF8, "application/json"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static Task<HttpResponseMessage> MovieJson(string imdb, int runtime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"runtime\":{runtime}}}",
+                    Encoding.UTF8,
+                    "application/json"),
             });
     }
 
