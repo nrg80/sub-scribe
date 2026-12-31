@@ -3316,6 +3316,22 @@ def main():
           'Default: off.' in general_block.split('id="DatabaseConsoleEnabled"')[1][:500],
           'Default fehlt in der Beschreibung')
 
+    # TM-27 (Betreiberanweisung 31.12.2026): der ID-Korrektur-Schalter steht im Expert-Reiter
+    # unter General, wird geladen und gespeichert, und die Beschreibung nennt Default off.
+    check('TM-27: die ID-Korrektur steht im Expert-Reiter unter General',
+          'id="CorrectLibraryIdsEnabled"' in general_block
+          and '<span>Correct IMDb / TMDb ids from TMDb</span>' in general_block
+          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in general_block,
+          'Checkbox fehlt oder steht ausserhalb von Expert/General')
+    check('TM-27: der Schalter wird geladen und gespeichert',
+          "correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;" in html
+          and "config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked;" in html
+          and html.count("document.querySelector('#CorrectLibraryIdsEnabled')") == 2,
+          'Lade- oder Speicherzeile fehlt')
+    check('TM-27: die Beschreibung nennt den Default off',
+          'Default: off.' in general_block.split('id="CorrectLibraryIdsEnabled"')[1][:500],
+          'Default fehlt in der Beschreibung')
+
     # LG-20 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
     # Felder klein, die Einzelabrufe gross. Die Seite muss beide lesen, sonst bleibt jede Lampe
     # auf "Checking..." stehen, obwohl die Zeilen ankommen.

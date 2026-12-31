@@ -448,6 +448,11 @@ public class ScribeQuota : ControllerBase
             {
                 notes.Add("oshash refresh manual");
             }
+
+            if (off(Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.LibraryIdsWorkerKey, config))
+            {
+                notes.Add("library ids off");
+            }
         }
         catch
         {

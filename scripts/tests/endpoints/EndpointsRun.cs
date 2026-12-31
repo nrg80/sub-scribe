@@ -7539,6 +7539,54 @@ internal static class Program
             dbCtrlSource.Contains("public List<JsonElement> Params", StringComparison.Ordinal)
             && dbCtrlSource.Contains("@p", StringComparison.Ordinal));
 
+        // TM-27 (Betreiberanweisung 31.12.2026: IMDb/TMDb-IDs gegen TMDb pruefen und zurueckschreiben).
+        var cfgIdCorr = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        var guiIdCorr = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        var workerOffSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerOffState.cs"));
+        var workerRegSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
+        var quotaSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        var idCorrSeederSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        var dispSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        var idWorkerSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/LibraryIdsWorker.cs"));
+        Check(
+            "TM-27: der ID-Korrektur-Schalter ist standardmaessig aus",
+            cfgIdCorr.Contains("public bool CorrectLibraryIdsEnabled { get; set; } = false;", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Schalter steht im Expert-Reiter unter General",
+            guiIdCorr.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal)
+            && guiIdCorr.Contains("<span>Correct IMDb / TMDb ids from TMDb</span>", StringComparison.Ordinal)
+            && guiIdCorr.Contains("Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Seite laedt und speichert den Schalter",
+            guiIdCorr.Contains("correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;", StringComparison.Ordinal)
+            && guiIdCorr.Contains("config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked;", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Registry kennt den eigenen Worker",
+            workerRegSource.Contains("LibraryIdsWorkerKey = \"ScribeLibraryIdsWorker\"", StringComparison.Ordinal)
+            && workerRegSource.Contains("(LibraryIdsWorkerKey, \"IDs\")", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Worker ist off wenn der Schalter aus ist",
+            workerOffSource.Contains("string.Equals(workerKey, WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal)
+            && workerOffSource.Contains("!config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Statusnotiz zeigt 'library ids off' an",
+            quotaSource.Contains("library ids off", StringComparison.Ordinal)
+            && quotaSource.Contains("WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Seeder sammelt Kandidaten fuer den ID-Worker",
+            idCorrSeederSource.Contains("IdCandidates", StringComparison.Ordinal)
+            && idCorrSeederSource.Contains("LibraryIdsWorker.FromItem(item)", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Dispatcher startet den Worker vor den Queues",
+            dispSource.Contains("WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal)
+            && dispSource.Contains("RunAsync(snapshot.IdCandidates", StringComparison.Ordinal)
+            && dispSource.Contains("nothing to test", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Worker ruft ILibraryManager.UpdateItemAsync auf",
+            idWorkerSource.Contains("ILibraryManager", StringComparison.Ordinal)
+            && idWorkerSource.Contains("UpdateItemAsync(item, null", StringComparison.Ordinal)
+            && idWorkerSource.Contains("ItemUpdateType.MetadataEdit", StringComparison.Ordinal));
+
         // Laufzeit-Checks gegen den Controller.
         var dbConsoleDir = Path.Combine(Path.GetTempPath(), "scribe-lg23-" + Guid.NewGuid().ToString("N"));
         var dbConsolePlugin = CreateTestPlugin(dbConsoleDir);

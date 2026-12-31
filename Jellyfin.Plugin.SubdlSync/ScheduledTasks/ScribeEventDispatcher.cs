@@ -240,6 +240,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     private string QueuePath => Path.Combine(Plugin.Instance!.DataFolderPath, QueueFileName);
     private string PurgedPath => Path.Combine(Plugin.Instance!.DataFolderPath, "purged-items.json");
+    private readonly LibraryIdsWorker _libraryIdsWorker;
 
     /// <summary>Initializes the dispatcher (DI singleton — eager resolution via task ctors).</summary>
     public ScribeEventDispatcher(ILibraryManager libraryManager, IProviderManager providerManager, IFileSystem fileSystem, IMediaSourceManager mediaSourceManager, ILoggerFactory loggerFactory, TmdbImdbResolver tmdb)
@@ -251,6 +252,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger("Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeEventDispatcher");
         _seeder = new ScribeSeeder(libraryManager, mediaSourceManager, loggerFactory, tmdb);
+        _libraryIdsWorker = new LibraryIdsWorker(libraryManager, tmdb, loggerFactory);
         _libraryManager.ItemAdded += OnItemAdded;
         LoadQueues();
         Instance = this;
@@ -2679,6 +2681,31 @@ public sealed class ScribeEventDispatcher : IDisposable
                 RecordSeeder(Registry.WorkerRunRegistry.Outcome.Failed, ex.Message);
                 throw;
             }
+
+            // TM-27: correct library ids BEFORE merging the queues, so the pipelines of this cycle
+            // see the corrected ids. The worker has its own row and never lets a failure stop the
+            // seeder cycle.
+            if (config.CorrectLibraryIdsEnabled)
+            {
+                var workerRuns = Plugin.Instance?.WorkerRuns;
+                workerRuns?.Start(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, "IDs");
+                try
+                {
+                    var (checkedCount, correctedCount, _) = await _libraryIdsWorker
+                        .RunAsync(snapshot.IdCandidates, config, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    string detail = checkedCount == 0
+                        ? "nothing to test"
+                        : $"{correctedCount} id(s) corrected of {checkedCount} tested";
+                    workerRuns?.Finish(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, Registry.WorkerRunRegistry.Outcome.Ok, detail);
+                }
+                catch (Exception ex)
+                {
+                    workerRuns?.Finish(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, Registry.WorkerRunRegistry.Outcome.Failed, ex.Message);
+                    LogUtil.Normal(_logger, "[Sub Scribe-LibraryIds] worker failed: {Msg}", ex.Message);
+                }
+            }
+
             int newUp = MergeQueue(_uploadQueue, snapshot.Upload, _lastSeedNewIdsUp);
 
             // QA-04/QA-04: the queue per source comes from the ITEMS themselves, not from the last scan.

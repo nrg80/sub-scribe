@@ -285,3 +285,11 @@ Every request to tvsubtitles.net carries the query parameter `client=sub-scribe-
 
 **Ohne Test** — Bound by the `tvsubtitles` suite (`TM-10_T`), which checks the `client=` parameter and user-agent on every request path.
 
+## TM-27 — Library id correction
+
+When enabled, a dedicated worker tests every Jellyfin library item's IMDb/TMDb ids against TMDb by title and year. If TMDb finds an exact match whose ids differ, the corrected ids are written back into the Jellyfin library via `ILibraryManager.UpdateItemAsync`. The worker runs before the upload/download pipelines of the same cycle so those pipelines see the corrected ids. The feature is opt-in and default off, controlled by a checkbox in Expert → General (`Correct IMDb / TMDb ids from TMDb`).
+
+**Why** — Keeping library ids in sync with TMDb prevents stale or mismatched ids from flowing into subtitle search, upload matching and report metadata.
+
+**Ohne Test** — Bound by the `endpoints` suite (`TM-27_T`), the `gui-structure` suite (`TM-27_T2`) and the `offstate` suite (`TM-27_T3`).
+

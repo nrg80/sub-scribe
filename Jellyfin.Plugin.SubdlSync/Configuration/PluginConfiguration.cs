@@ -982,6 +982,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool DatabaseConsoleEnabled { get; set; } = false;
 
+    /// <summary>
+    /// TM-27 (operator instruction 31.12.2026): correct IMDb/TMDb ids in the Jellyfin library by
+    /// testing each item against TMDb by title and year. Runs as its own worker before the pipelines
+    /// of the same cycle. Default off.
+    /// </summary>
+    public bool CorrectLibraryIdsEnabled { get; set; } = false;
+
     public bool QaValidateSrt { get; set; } = true;
 
     /// <summary>

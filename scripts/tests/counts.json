@@ -242,6 +242,12 @@
    "checks": 3,
    "requirement": "LG-17"
   },
+  "TM-27_T3": {
+   "suite": "offstate",
+   "checks": 2,
+   "requirement": "TM-27",
+   "title": "Library ID correction worker is off by default and on when enabled"
+  },
   "ST-04_T3": {
    "suite": "archivecache",
    "checks": 8,
@@ -3575,6 +3581,18 @@
    "checks": 3,
    "requirement": "LG-23",
    "title": "Database console checkbox in Expert/General, loaded and saved, default off in description"
+  },
+  "TM-27_T": {
+   "suite": "endpoints",
+   "checks": 9,
+   "requirement": "TM-27",
+   "title": "Library ID correction: default off, own worker, off-state, seeder/dispatcher wiring, UpdateItemAsync"
+  },
+  "TM-27_T2": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "TM-27",
+   "title": "Library ID correction checkbox in Expert/General, loaded and saved, default off in description"
   }
- }
-}
+  }
+  }

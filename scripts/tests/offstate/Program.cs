@@ -76,6 +76,7 @@ SourceSwitches.DataFolder = () => schalterDir;
 const string DL = WorkerRunRegistry.DownloadWorkerKey;   // SubdlSyncDownloadTask
 const string UL = WorkerRunRegistry.UploadWorkerKey;     // SubdlSyncUploadTask
 const string PP = WorkerOffState.PostprocessWorkerKey;   // SubDLPostprocessTask
+const string LI = WorkerRunRegistry.LibraryIdsWorkerKey;   // ScribeLibraryIdsWorker (TM-27)
 
 static PluginConfiguration Ready()
 {
@@ -93,6 +94,10 @@ var ok = Ready();
 Check("ready download is NOT off", !WorkerOffState.Applies(DL, ok));
 Check("ready upload is NOT off", !WorkerOffState.Applies(UL, ok));
 Check("ready postprocessing is NOT off", !WorkerOffState.Applies(PP, ok));
+
+// TM-27: the library id correction worker is opt-in and default off.
+Check("library ids off by default", WorkerOffState.Applies(LI, ok));
+Check("library ids on when the toggle is enabled", !WorkerOffState.Applies(LI, Mutate(c => c.CorrectLibraryIdsEnabled = true)));
 
 // --- download: four independent hard stops ----------------------------------
 // TM-14: „alles aus" verlangt auch den Schalter der dritten Quelle — sie ist im ungesetzten Fall an.

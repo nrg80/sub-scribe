@@ -71,6 +71,12 @@ public static class WorkerOffState
             return !Sources.SourceRegistry.MainSearchUploadOn(config);
         }
 
+        if (string.Equals(workerKey, WorkerRunRegistry.LibraryIdsWorkerKey, StringComparison.Ordinal))
+        {
+            // TM-27: the library id correction worker is opt-in and default off.
+            return !config.CorrectLibraryIdsEnabled;
+        }
+
         return false;
     }
 
