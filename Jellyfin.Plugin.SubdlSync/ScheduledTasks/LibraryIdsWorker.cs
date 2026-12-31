@@ -123,10 +123,17 @@ public sealed class LibraryIdsWorker
 
             try
             {
+                int? season = null;
+                int? episode = null;
                 long? runtimeSeconds = null;
-                if (item is Episode epItem && epItem.RunTimeTicks is > 0)
+                if (item is Episode epItem)
                 {
-                    runtimeSeconds = epItem.RunTimeTicks / TimeSpan.TicksPerSecond;
+                    season = epItem.ParentIndexNumber;
+                    episode = epItem.IndexNumber;
+                    if (epItem.RunTimeTicks is > 0)
+                    {
+                        runtimeSeconds = epItem.RunTimeTicks / TimeSpan.TicksPerSecond;
+                    }
                 }
                 else if (item.RunTimeTicks is > 0)
                 {
@@ -134,7 +141,7 @@ public sealed class LibraryIdsWorker
                 }
 
                 var result = await _tmdb
-                    .VerifyIdsAgainstTmdbAsync(candidate.Imdb, candidate.Tmdb, candidate.Title, wantYear, candidate.IsSeries, runtimeSeconds, config.DownloadRuntimeToleranceSharePercent, ct)
+                    .VerifyIdsAgainstTmdbAsync(candidate.Imdb, candidate.Tmdb, candidate.Title, wantYear, candidate.IsSeries, runtimeSeconds, config.DownloadRuntimeToleranceSharePercent, season, episode, ct)
                     .ConfigureAwait(false);
 
                 if (!result.Corrected)

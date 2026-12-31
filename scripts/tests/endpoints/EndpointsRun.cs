@@ -5952,7 +5952,7 @@ internal static class Program
         // 119,9-min-Datei, Jellyfin traegt die 85-min-Kennung: die 120-min-Kennung deckt die Datei.
         var runtimeKorrektur = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
-            (long)(119.9 * 60), 12, CancellationToken.None).ConfigureAwait(false);
+            (long)(119.9 * 60), 12, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: zwei Treffer (85/120 min) und eine 119,9-min-Datei korrigieren auf die 120-min-Kennung",
             runtimeKorrektur.Corrected
@@ -5962,7 +5962,7 @@ internal static class Program
         // 85-min-Datei passt zur 85-min-Kennung, keine Korrektur.
         var runtimeBestaetigt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
-            85L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+            85L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: passt die bisherige Kennung zur Datei-Laufzeit, bleibt sie unveraendert",
             !runtimeBestaetigt.Corrected
@@ -5972,10 +5972,10 @@ internal static class Program
         // Mit 12 % deckt 120 min eine 112-min-Datei, mit 5 % (ueber dem Film-Floor) nicht.
         var runtime12 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
-            112L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+            112L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
         var runtime5 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
-            112L * 60, 5, CancellationToken.None).ConfigureAwait(false);
+            112L * 60, 5, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: das Toleranzband kommt aus der Runtime tolerance share (12 % deckt, 5 % nicht)",
             runtime12.Corrected && !runtime5.Corrected,
@@ -5984,7 +5984,7 @@ internal static class Program
         // Treffer ohne runtime-Feld: keine Korrektur auf Verdacht.
         var runtimeUnbekannt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt00000002", "1567606", "Ebenezer Unknown Runtime", 2026, false,
-            119L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+            119L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: ohne runtime beim TMDb-Treffer wird nicht auf Verdacht korrigiert",
             !runtimeUnbekannt.Corrected
@@ -5994,7 +5994,7 @@ internal static class Program
         // Mehrere Treffer im Toleranzband: der naechstgelegene gewinnt, nicht der zuerst gelistete.
         var runtimeNearest = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt00000000", "1111111", "Runtime Nearest Test", 2026, false,
-            120L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+            120L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: bei mehreren deckenden Treffern gewinnt der naechstgelegene (120 min, nicht 118 min)",
             runtimeNearest.Corrected
@@ -6004,12 +6004,34 @@ internal static class Program
         // Gleicher Abstand: der fruehere Treffer in der Liste bleibt.
         var runtimeTie = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
             "tt00000000", "1111111", "Runtime Tie Test", 2026, false,
-            120L * 60, 12, CancellationToken.None).ConfigureAwait(false);
+            120L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
         Check(
             "TM-05: bei gleichem Abstand zur Dateilaufzeit bleibt der erste Treffer",
             runtimeTie.Corrected
             && string.Equals(runtimeTie.Tmdb, "1567609", StringComparison.Ordinal),
             $"tmdb={runtimeTie.Tmdb} corrected={runtimeTie.Corrected}");
+
+        // TM-05 (31.12.2026): bei Serien wird die Laufzeit der KONKRETEN Episode geholt, nicht der
+        // Serien-Mittelwert. Die Datei ist 45 min; die Serienangabe meldet 60 min und waere damit
+        // knapp ausserhalb des Toleranzbands, die Episodenangabe fuer S02E03 meldet 45 min und deckt.
+        var runtimeEpisode = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000100", "1111111", "Runtime Episode Series", 2026, true,
+            45L * 60, 12, 2, 3, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei Serien holt die ID-Pruefung die Laufzeit der konkreten Episode",
+            runtimeEpisode.Corrected
+            && string.Equals(runtimeEpisode.Tmdb, "1567611", StringComparison.Ordinal),
+            $"tmdb={runtimeEpisode.Tmdb} corrected={runtimeEpisode.Corrected}");
+
+        // Gegenfall: das Episoden-Endpunkt liefert 404, es bleibt beim Serien-Mittelwert.
+        var runtimeEpisodeFallback = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000200", "1111111", "Runtime Episode Fallback", 2026, true,
+            60L * 60, 12, 1, 1, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: fehlende Episoden-Laufzeit faellt auf den Serien-Mittelwert zurueck",
+            runtimeEpisodeFallback.Corrected
+            && string.Equals(runtimeEpisodeFallback.Tmdb, "1567612", StringComparison.Ordinal),
+            $"tmdb={runtimeEpisodeFallback.Tmdb} corrected={runtimeEpisodeFallback.Corrected}");
 
         // -----------------------------------------------------------------------------------------
         // ST-38: die Staffelurteile vergessen. Sie haengen am Schluessel imdb|staffel|sprachtag;
@@ -10147,6 +10169,30 @@ internal static class Program
                     });
                 }
 
+                if (url.Contains("Runtime%20Episode%20Series", StringComparison.Ordinal))
+                {
+                    string seriesJson =
+                        "{\"results\":["
+                        + "{\"id\":1567611,\"media_type\":\"tv\",\"first_air_date\":\"2026-01-01\",\"name\":\"Runtime Episode Series\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(seriesJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Episode%20Fallback", StringComparison.Ordinal))
+                {
+                    string fallbackJson =
+                        "{\"results\":["
+                        + "{\"id\":1567612,\"media_type\":\"tv\",\"first_air_date\":\"2026-01-01\",\"name\":\"Runtime Episode Fallback\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(fallbackJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
                 string searchJson =
                     "{\"results\":["
                     + "{\"id\":1749825,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Scrooge: A Christmas Carol Horror\"},"
@@ -10196,6 +10242,26 @@ internal static class Program
                 return MovieJson("tt00000006", 121);
             }
 
+            if (url.Contains("/tv/1567611/season/2/episode/3", StringComparison.Ordinal))
+            {
+                return EpisodeJson(45);
+            }
+
+            if (url.Contains("/tv/1567611", StringComparison.Ordinal))
+            {
+                return SeriesJson("tt00000100", 60);
+            }
+
+            if (url.Contains("/tv/1567612/season/1/episode/1", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+
+            if (url.Contains("/tv/1567612", StringComparison.Ordinal))
+            {
+                return SeriesJson("tt00000200", 60);
+            }
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         }
 
@@ -10204,6 +10270,24 @@ internal static class Program
             {
                 Content = new StringContent(
                     $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"runtime\":{runtime}}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+
+        private static Task<HttpResponseMessage> SeriesJson(string imdb, int episodeRuntime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"episode_run_time\":[{episodeRuntime}]}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+
+        private static Task<HttpResponseMessage> EpisodeJson(int runtime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"runtime\":{runtime}}}",
                     Encoding.UTF8,
                     "application/json"),
             });

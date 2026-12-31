@@ -1319,7 +1319,7 @@
   },
   "TM-05_T": {
    "suite": "endpoints",
-   "checks": 6,
+   "checks": 8,
    "requirement": "TM-05",
    "title": "ID-Pruefung haelt die Datei-Laufzeit gegen das Toleranzband aus Runtime tolerance share"
   },

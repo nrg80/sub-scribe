@@ -470,17 +470,19 @@ public sealed class TmdbImdbResolver
 
     /// <summary>
     /// TM-05 (31.12.2026): the runtime of a TMDb entity in seconds. Films use <c>runtime</c>
-    /// (minutes); series use the first value of <c>episode_run_time</c> (minutes) as the episode
-    /// length. Null when TMDb has no runtime or the request fails.
+    /// (minutes); series use the runtime of the concrete episode when season and episode are known,
+    /// otherwise the first value of <c>episode_run_time</c> (minutes) as the episode length.
+    /// Null when TMDb has no runtime or the request fails.
     /// </summary>
-    private async Task<long?> GetRuntimeSecondsAsync(string tmdbId, bool isSeries, CancellationToken ct)
+    private async Task<long?> GetRuntimeSecondsAsync(string tmdbId, bool isSeries, int? season, int? episode, CancellationToken ct)
     {
         if (!IsConfigured || string.IsNullOrWhiteSpace(tmdbId) || AuthBroken)
         {
             return null;
         }
 
-        var key = ("runtime:" + tmdbId, isSeries);
+        bool hasEpisode = isSeries && season.HasValue && episode.HasValue;
+        var key = ("runtime:" + tmdbId + (hasEpisode ? $":{season.Value}x{episode.Value}" : string.Empty), isSeries);
         lock (_cache)
         {
             if (TryCache(key, out var cached))
@@ -493,6 +495,40 @@ public sealed class TmdbImdbResolver
         long? runtime = null;
         try
         {
+            if (hasEpisode)
+            {
+                string epUrl = TmdbUrl($"tv/{Uri.EscapeDataString(tmdbId)}/season/{season.Value}/episode/{episode.Value}");
+                using var epReq = BuildTmdbRequest(epUrl);
+                using var epResp = await _http.SendAsync(epReq, ct).ConfigureAwait(false);
+                TraceCall("GET", epUrl, (int)epResp.StatusCode);
+                if (epResp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                {
+                    HandleAuthFailure();
+                }
+                else if (epResp.IsSuccessStatusCode)
+                {
+                    using var doc = await JsonDocument.ParseAsync(await epResp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+                    if (doc.RootElement.TryGetProperty("runtime", out var rtEl) && rtEl.ValueKind == JsonValueKind.Number)
+                    {
+                        int v = rtEl.GetInt32();
+                        if (v > 0)
+                        {
+                            runtime = v * 60L;
+                        }
+                    }
+                }
+
+                if (runtime.HasValue)
+                {
+                    lock (_cache)
+                    {
+                        SetCache(key, runtime.Value.ToString(CultureInfo.InvariantCulture));
+                    }
+
+                    return runtime;
+                }
+            }
+
             string kind = isSeries ? "tv" : "movie";
             string url = TmdbUrl($"{kind}/{Uri.EscapeDataString(tmdbId)}");
             using var req = BuildTmdbRequest(url);
@@ -588,7 +624,7 @@ public sealed class TmdbImdbResolver
     /// </summary>
     /// <returns>Ids, the type TMDb reported, and whether a correction was applied.</returns>
     public async Task<(string? Imdb, string? Tmdb, bool IsSeries, bool Corrected)> VerifyIdsAgainstTmdbAsync(
-        string? jfImdb, string? jfTmdb, string title, int? year, bool isSeries, long? runtimeSeconds, int sharePercent, CancellationToken ct)
+        string? jfImdb, string? jfTmdb, string title, int? year, bool isSeries, long? runtimeSeconds, int sharePercent, int? season = null, int? episode = null, CancellationToken ct = default)
     {
         if (!IsConfigured || AuthBroken)
         {
@@ -663,7 +699,7 @@ public sealed class TmdbImdbResolver
             long? rt = null;
             if (!string.IsNullOrWhiteSpace(candidate.Tmdb))
             {
-                rt = await GetRuntimeSecondsAsync(candidate.Tmdb, candidate.IsSeries, ct).ConfigureAwait(false);
+                rt = await GetRuntimeSecondsAsync(candidate.Tmdb, candidate.IsSeries, season, episode, ct).ConfigureAwait(false);
             }
 
             withRuntime.Add((candidate, rt));

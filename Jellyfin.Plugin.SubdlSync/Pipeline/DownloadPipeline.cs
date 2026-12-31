@@ -2243,7 +2243,7 @@ public sealed class DownloadPipeline : IDisposable
             // the same entity — a wrongly pinned pair passes that, so it cannot catch an
             // item whose metadata points at the wrong title.
             long? dlRuntimeSeconds = item.RunTimeTicks is > 0 ? item.RunTimeTicks / TimeSpan.TicksPerSecond : null;
-            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbId, title, idTestYear, isSeries, dlRuntimeSeconds, _config.DownloadRuntimeToleranceSharePercent, ct).ConfigureAwait(false);
+            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbId, title, idTestYear, isSeries, dlRuntimeSeconds, _config.DownloadRuntimeToleranceSharePercent, season, episode, ct).ConfigureAwait(false);
             if (verified.Corrected)
             {
                 imdbId = verified.Imdb;
