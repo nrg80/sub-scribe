@@ -3316,20 +3316,24 @@ def main():
           'Default: off.' in general_block.split('id="DatabaseConsoleEnabled"')[1][:500],
           'Default fehlt in der Beschreibung')
 
-    # TM-27 (Betreiberanweisung 31.12.2026): der ID-Korrektur-Schalter steht im Expert-Reiter
-    # unter General, wird geladen und gespeichert, und die Beschreibung nennt Default off.
-    check('TM-27: die ID-Korrektur steht im Expert-Reiter unter General',
-          'id="CorrectLibraryIdsEnabled"' in general_block
-          and '<span>Correct IMDb / TMDb ids from TMDb</span>' in general_block
-          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in general_block,
-          'Checkbox fehlt oder steht ausserhalb von Expert/General')
+    # TM-27 (Betreiberanweisung 31.12.2026): der ID-Korrektur-Schalter steht im Essential-Reiter
+    # unter der eigenen Überschrift "Library IDs", direkt nach dem Block "Media files". Er darf
+    # nicht mehr im Expert-Reiter stehen.
+    essential_block = html[html.index('data-tab-content="essential"'):html.index('data-tab-content="status"')]
+    check('TM-27: die ID-Korrektur steht im Essential-Reiter unter Library IDs (nicht mehr in Expert)',
+          'id="CorrectLibraryIdsEnabled"' in essential_block
+          and '<h3>Library IDs</h3>' in essential_block
+          and '<span>Correct IMDb / TMDb ids from TMDb</span>' in essential_block
+          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
+          and 'id="CorrectLibraryIdsEnabled"' not in general_block,
+          'Checkbox fehlt, steht nicht unter Library IDs, oder noch im Expert-Reiter')
     check('TM-27: der Schalter wird geladen und gespeichert',
           "correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;" in html
           and "config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked;" in html
           and html.count("document.querySelector('#CorrectLibraryIdsEnabled')") == 2,
           'Lade- oder Speicherzeile fehlt')
     check('TM-27: die Beschreibung nennt den Default off',
-          'Default: off.' in general_block.split('id="CorrectLibraryIdsEnabled"')[1][:500],
+          'Default: off.' in essential_block.split('id="CorrectLibraryIdsEnabled"')[1][:500],
           'Default fehlt in der Beschreibung')
 
     # LG-20 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die

@@ -145,6 +145,14 @@
                             <div class="fieldDescription">Tags subtitle tracks that carry no language, and names loose subtitle files by language. Default: off.</div>
                         </div>
 
+                        <h3>Library IDs</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="CorrectLibraryIdsEnabled" name="CorrectLibraryIdsEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Correct IMDb / TMDb ids from TMDb</span>
+                            </label>
+                            <div class="fieldDescription">Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.</div>
+                        </div>
 
                     </div>
 
@@ -391,14 +399,6 @@
                                 <span>Database console</span>
                             </label>
                             <div class="fieldDescription">Read and write the plugin's SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.</div>
-                        </div>
-                        <!-- TM-27 (Betreiberanweisung 31.12.2026): Korrigiere IMDb-/TMDb-IDs einer Bibliothek gegen TMDb. Default aus. -->
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
-                                <input id="CorrectLibraryIdsEnabled" name="CorrectLibraryIdsEnabled" type="checkbox" is="emby-checkbox" />
-                                <span>Correct IMDb / TMDb ids from TMDb</span>
-                            </label>
-                            <div class="fieldDescription">Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.</div>
                         </div>
 <!-- DL-24: der Download-Tab liest in der Reihenfolge des Zyklus: Weiter-nach-Tageslimit, Nachlauf-Runden, Automatische Synchronisierung — alle drei über den Quality Gates. CF-13: jede Gate-Beschriftung nennt ihre eigene Aktion, Upload und Download teilen keine Formulierung. -->
 <h3>Rate Limit</h3>

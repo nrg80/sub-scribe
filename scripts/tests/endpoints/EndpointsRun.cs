@@ -7551,11 +7551,14 @@ internal static class Program
         Check(
             "TM-27: der ID-Korrektur-Schalter ist standardmaessig aus",
             cfgIdCorr.Contains("public bool CorrectLibraryIdsEnabled { get; set; } = false;", StringComparison.Ordinal));
+        var expertPart = guiIdCorr.Substring(guiIdCorr.IndexOf("data-tab-content=\"expert\"", StringComparison.Ordinal));
         Check(
-            "TM-27: der Schalter steht im Expert-Reiter unter General",
+            "TM-27: der Schalter steht im Essential-Reiter (nicht mehr im Expert)",
             guiIdCorr.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal)
+            && guiIdCorr.Contains("<h3>Library IDs</h3>", StringComparison.Ordinal)
             && guiIdCorr.Contains("<span>Correct IMDb / TMDb ids from TMDb</span>", StringComparison.Ordinal)
-            && guiIdCorr.Contains("Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal));
+            && guiIdCorr.Contains("Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal)
+            && !expertPart.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal));
         Check(
             "TM-27: die Seite laedt und speichert den Schalter",
             guiIdCorr.Contains("correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;", StringComparison.Ordinal)
