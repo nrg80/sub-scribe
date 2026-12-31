@@ -109,6 +109,11 @@ dashboard task or from `PostprocessUploads`. The database refresh is queued by t
 the OSHash refresh runs the same way, and both go through `AnchorJobGate`, so a busy lock defers them and a missed
 slot is caught up rather than stacked.
 
+A fourth worker is not a Jellyfin task either. The **library id correction worker** is started by the seeder after
+its walk when **Essential → Library IDs → Correct IMDb / TMDb ids from TMDb** is on. It runs before the queues are
+merged, tests every item's ids against TMDb by title and year, writes corrections back into the Jellyfin library, and
+has its own `IDs` row in the worker list. See [docs/ID-CORRECTION.md](ID-CORRECTION.md).
+
 The seeder is the producer in front of both pipelines. One pass over the selected libraries turns every movie and
 episode with a media file on disk into a queue candidate, and the dispatcher merges that snapshot into the persisted
 queues, where retry counters and tombstones survive. A pass that is still running when the plugin is taken down ends

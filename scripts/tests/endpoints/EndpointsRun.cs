@@ -9721,6 +9721,14 @@ internal static class Program
             fileRefusalDir.Dispose();
         }
 
+        // TM-27: the new documentation paper must exist and the README must link to it.
+        string idCorrDocPath = Path.Combine(root, "docs/ID-CORRECTION.md");
+        string readmeSource = ReadText(Path.Combine(root, "README.md"));
+        Check(
+            "TM-27: the ID correction paper exists and README links to it",
+            File.Exists(idCorrDocPath)
+            && readmeSource.Contains("[docs/ID-CORRECTION.md](docs/ID-CORRECTION.md)", StringComparison.Ordinal));
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -10,6 +10,7 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 - [The page — tabs, fields, switches, rows](gui/01-the-page.md) — 138 lines
 - [Readouts — what the page says and what it hides](gui/02-readouts-and-wording.md) — 44 lines
 - [Source cards and who may call the routes](gui/03-source-cards-and-access.md) — 56 lines
+- [Library ids and the database console](gui/01-the-page.md#library-ids-and-the-database-console)
 
 The rules stand in the chapter files beside this one, one topic per file. This page names them and
 keeps the entry point stable; a rule has exactly one home.

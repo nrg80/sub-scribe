@@ -254,6 +254,12 @@
    "requirement": "TM-27",
    "title": "Seeder stays on while library id correction is enabled even if both directions are off"
   },
+  "TM-27_T5": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "TM-27",
+   "title": "ID-CORRECTION.md exists and README links to it"
+  },
   "ST-04_T3": {
    "suite": "archivecache",
    "checks": 8,

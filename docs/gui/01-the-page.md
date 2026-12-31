@@ -2,10 +2,10 @@
 
 | Tab | Carries |
 |---|---|
-| Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (SR-44), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (SR-43, SR-43, SR-43) |
+| Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (SR-44), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval, `Media files` and `Library IDs`; the tab carries a red background so the first page is unmistakable (SR-43, SR-43, SR-43) |
 | Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics`, `Reset statistics`, the page-wide `Refresh status` button and, under it, the refresh stamp (SR-43, SR-43, CF-07, SR-44) |
 | Upload, Download | the run's own controls for that direction: arrival and follow-up rounds, the quality gates and, on the download side, the runtime tolerance; no provider tab of its own (CF-13) |
-| Expert | the run's knobs: log verbosity, debounce, job spacing, rate limit, retries; the maintenance intervals with their manual buttons; the archive cache, banner patterns, score weights and dry runs; the hand-edited skip directories and file-name patterns, one entry per line, defaults pre-filled (CF-02); the plugin database actions |
+| Expert | the run's knobs: log verbosity, debounce, job spacing, rate limit, retries; the maintenance intervals with their manual buttons; the archive cache, banner patterns, score weights, dry runs and the `Database console`; the hand-edited skip directories and file-name patterns, one entry per line, defaults pre-filled (CF-02); the plugin database actions |
 
 The three run buttons and the `Stop all` button are no tab's property: they stand as a header directly below the tab
 strip and above the tab content, and hold on every tab (SR-44). They sit in a three-column grid with the tab strip's own gap and share its
@@ -66,6 +66,19 @@ A source that cannot take part shows a dead lamp on its tab: filled green when i
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source
 without access data, or with both directions closed, never looks like a running one; the hint under the name says what is missing, and grey
 marks the state, not red (CF-09).
+
+## Library ids and the database console
+
+Two switches sit outside the source cards and outside the direction controls.
+
+Under **Essential → Library IDs**, `Correct IMDb / TMDb ids from TMDb` is off by default. When it is
+on, every seeder run tests each library item's ids against TMDb by title and year and writes the
+corrected pair back to Jellyfin before the pipelines of the same cycle run. The worker has its own
+`IDs` row in the status list and reports how many ids were corrected; see [docs/ID-CORRECTION.md](../ID-CORRECTION.md) (TM-27).
+
+Under **Expert → General**, `Database console` is off by default. When it is off, the path
+`/Plugins/SubdlSync/Database` answers HTTP 404. When it is on, the same path offers a read/write SQLite
+console for the plugin's own databases. The switch is documented as LG-23.
 
 The cards stand behind one tab per source, not stacked one below the other (CF-14), each tab
 carrying the source's short name as its label with the full name in its tooltip and the card head
