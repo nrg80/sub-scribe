@@ -6072,6 +6072,16 @@ internal static class Program
             && string.Equals(runtimeEpisodeFallback.Tmdb, "1567612", StringComparison.Ordinal),
             $"tmdb={runtimeEpisodeFallback.Tmdb} corrected={runtimeEpisodeFallback.Corrected}");
 
+        // Ohne Datei-Laufzeit entscheidet der strenge Titel+Jahr-Treffer (Einstieg einer Methode).
+        var strictViaVerified = await runtimeTmdb.ResolveVerifiedIdsAsync(
+            "Ebenezer A Christmas Carol", 2026, false,
+            runtimeSeconds: null, sharePercent: 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: ohne Datei-Laufzeit entscheidet der strenge Titel+Jahr-Treffer",
+            strictViaVerified.Found
+            && string.Equals(strictViaVerified.Tmdb, "1749825", StringComparison.Ordinal),
+            $"tmdb={strictViaVerified.Tmdb} found={strictViaVerified.Found}");
+
         // -----------------------------------------------------------------------------------------
         // ST-38: die Staffelurteile vergessen. Sie haengen am Schluessel imdb|staffel|sprachtag;
         // nach einer Identitaetskorrektur sind die alten Zeilen unerreichbar, blockieren aber den

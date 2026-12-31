@@ -176,22 +176,64 @@ public sealed class TmdbImdbResolver
         => ResolveByMultiSearchInternalAsync(title, year, preferSeries, strictYear: false, ct);
 
     /// <summary>
-    /// TM-05 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): the STRICT
-    /// twin of <see cref="ResolveByMultiSearchAsync"/> — it answers only when a hit's OWN
-    /// year equals the year asked for. No year match means NOT FOUND, never a fallback to
-    /// the most popular hit.
-    /// <para>
-    /// This is what tests a Jellyfin id against TMDb. The ordinary multi-search falls back
-    /// to the first hit, so it cannot tell "TMDb agrees" from "TMDb found something else";
-    /// against an item whose metadata pins the wrong title it silently confirms the pinned
-    /// id. Measured 27.09.2026: a 110-minute 2026 film sitting in <c>Mayday/S01/</c> carries
-    /// tmdb=90 (the 2003 documentary) in its tvshow.nfo, and the pair check passes because
-    /// 90 really does resolve to that imdb id — the title and year were never asked. Used
-    /// with the year from the FILE NAME it returns the 2026 film instead (tmdb=1137844).
-    /// </para>
+    /// TM-05 (31.12.2026): single entry point for identifier resolution by title and year.
+    /// With a known file runtime, every title+year candidate is fetched and the one whose
+    /// runtime covers the file within the configured share window is chosen; ties are broken
+    /// by the smallest absolute runtime difference, then by the original TMDb hit order.
+    /// Without a runtime the strict title+year path is used: a hit is returned only when
+    /// its OWN year equals the requested year.
     /// </summary>
-    public Task<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)> ResolveByTitleYearAsync(string title, int? year, bool preferSeries, CancellationToken ct)
-        => ResolveByMultiSearchInternalAsync(title, year, preferSeries, strictYear: true, ct);
+    public async Task<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)> ResolveVerifiedIdsAsync(
+        string title, int? year, bool preferSeries,
+        long? runtimeSeconds, int sharePercent, int? season = null, int? episode = null,
+        CancellationToken ct = default)
+    {
+        if (!IsConfigured || AuthBroken || string.IsNullOrWhiteSpace(title) || year is not int wantYear)
+        {
+            return (null, null, false, preferSeries);
+        }
+
+        if (runtimeSeconds is > 0)
+        {
+            var candidates = await ResolveTitleYearCandidatesAsync(title, wantYear, preferSeries, ct).ConfigureAwait(false);
+            if (candidates.Count == 0)
+            {
+                return (null, null, false, preferSeries);
+            }
+
+            long fileRuntime = runtimeSeconds.Value;
+            var withRuntime = new System.Collections.Generic.List<((string? Imdb, string? Tmdb, bool Found, bool IsSeries) Candidate, long? Runtime, int Index)>();
+            int index = 0;
+            foreach (var candidate in candidates)
+            {
+                long? rt = null;
+                if (!string.IsNullOrWhiteSpace(candidate.Tmdb))
+                {
+                    rt = await GetRuntimeSecondsAsync(candidate.Tmdb, candidate.IsSeries, season, episode, ct).ConfigureAwait(false);
+                }
+
+                withRuntime.Add((candidate, rt, index++));
+            }
+
+            var covering = withRuntime
+                .Where(x => x.Runtime.HasValue
+                    && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, RuntimeWindow.FloorFor(x.Candidate.IsSeries), sharePercent))
+                .OrderBy(x => Math.Abs(x.Runtime.Value - fileRuntime))
+                .ThenBy(x => x.Index)
+                .FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(covering.Candidate.Tmdb))
+            {
+                return (null, null, false, preferSeries);
+            }
+
+            var chosen = covering.Candidate;
+            chosen.Imdb ??= await ResolveImdbAsync(chosen.Tmdb!, chosen.IsSeries, ct).ConfigureAwait(false);
+            return chosen;
+        }
+
+        // No runtime: strict title+year match only.
+        return await ResolveByMultiSearchInternalAsync(title, wantYear, preferSeries, strictYear: true, ct).ConfigureAwait(false);
+    }
 
     private async Task<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)> ResolveByMultiSearchInternalAsync(string title, int? year, bool preferSeries, bool strictYear, CancellationToken ct)
     {
@@ -638,137 +680,30 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // TM-05 (31.12.2026): when no runtime is known on either side, keep the old
-        // strict title+year behaviour — nothing to disambiguate, nothing to correct on
-        // runtime grounds.
-        if (runtimeSeconds is null or <= 0)
-        {
-            var strict = await ResolveByTitleYearAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
-            if (!strict.Found || string.IsNullOrWhiteSpace(strict.Tmdb))
-            {
-                Trace?.Invoke($"[TMDB] id test: no exact title+year hit for \"{title}\" ({wantYear}) — keeping Jellyfin's ids");
-                return (jfImdb, jfTmdb, isSeries, false);
-            }
-
-            var entschiedenOhneLaufzeit = MergeVerifiedIds(jfImdb, jfTmdb, strict.Imdb, strict.Tmdb, strict.IsSeries, isSeries);
-            if (!entschiedenOhneLaufzeit.Corrected)
-            {
-                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {strict.Tmdb}");
-                return entschiedenOhneLaufzeit;
-            }
-
-            IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={strict.Tmdb} imdb={strict.Imdb ?? "-"} — using the TMDb id.");
-            if (!string.Equals(strict.Tmdb, jfTmdb, StringComparison.Ordinal)
-                && string.IsNullOrWhiteSpace(entschiedenOhneLaufzeit.Imdb)
-                && !string.IsNullOrWhiteSpace(jfImdb))
-            {
-                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {strict.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
-            }
-
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschiedenOhneLaufzeit.Tmdb} imdb {entschiedenOhneLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
-            return entschiedenOhneLaufzeit;
-        }
-
-        // Runtime-aware path: collect every title+year candidate and pick the one whose
-        // runtime covers the file, using the same window the download QA already uses.
-        var candidates = await ResolveTitleYearCandidatesAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
-        if (candidates.Count == 0)
+        var resolved = await ResolveVerifiedIdsAsync(title, wantYear, isSeries, runtimeSeconds, sharePercent, season, episode, ct).ConfigureAwait(false);
+        if (!resolved.Found || string.IsNullOrWhiteSpace(resolved.Tmdb))
         {
             Trace?.Invoke($"[TMDB] id test: no exact title+year hit for \"{title}\" ({wantYear}) — keeping Jellyfin's ids");
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // Only one candidate and it already matches Jellyfin's id: no detail query is
-        // needed (operator instruction: do not pay a runtime lookup for every film).
-        if (candidates.Count == 1
-            && string.Equals(candidates[0].Tmdb, jfTmdb, StringComparison.Ordinal)
-            && candidates[0].IsSeries == isSeries)
+        var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, resolved.Imdb, resolved.Tmdb, resolved.IsSeries, isSeries);
+        if (!entschieden.Corrected)
         {
-            var bestaetigt = candidates[0];
-            bestaetigt.Imdb ??= await ResolveImdbAsync(bestaetigt.Tmdb!, bestaetigt.IsSeries, ct).ConfigureAwait(false);
-            var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, bestaetigt.Imdb, bestaetigt.Tmdb, bestaetigt.IsSeries, isSeries);
-            if (!entschieden.Corrected)
-            {
-                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {bestaetigt.Tmdb}");
-                return entschieden;
-            }
-
-            IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={bestaetigt.Tmdb} imdb={bestaetigt.Imdb ?? "-"} — using the TMDb id.");
-            if (!string.Equals(bestaetigt.Tmdb, jfTmdb, StringComparison.Ordinal)
-                && string.IsNullOrWhiteSpace(entschieden.Imdb)
-                && !string.IsNullOrWhiteSpace(jfImdb))
-            {
-                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {bestaetigt.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
-            }
-
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {resolved.Tmdb}");
             return entschieden;
         }
 
-        // Multiple candidates or the current id does not match the first one: fetch the
-        // runtimes and decide by coverage.
-        var withRuntime = new System.Collections.Generic.List<((string? Imdb, string? Tmdb, bool Found, bool IsSeries) Candidate, long? Runtime)>();
-        foreach (var candidate in candidates)
-        {
-            long? rt = null;
-            if (!string.IsNullOrWhiteSpace(candidate.Tmdb))
-            {
-                rt = await GetRuntimeSecondsAsync(candidate.Tmdb, candidate.IsSeries, season, episode, ct).ConfigureAwait(false);
-            }
-
-            withRuntime.Add((candidate, rt));
-        }
-
-        long fileRuntime = runtimeSeconds.Value;
-        int floor = RuntimeWindow.FloorFor(isSeries);
-
-        // Does the id Jellyfin already carries cover the file runtime? Then nothing changes.
-        var currentMatch = withRuntime.FirstOrDefault(x =>
-            string.Equals(x.Candidate.Tmdb, jfTmdb, StringComparison.Ordinal)
-            && x.Runtime.HasValue
-            && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, floor, sharePercent));
-        if (!string.IsNullOrWhiteSpace(currentMatch.Candidate.Tmdb))
-        {
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min — Jellyfin's tmdb {jfTmdb} covers the runtime, no correction");
-            return (jfImdb, jfTmdb, isSeries, false);
-        }
-
-        // Pick the covering candidate whose runtime is closest to the file runtime.
-        // If several are equally close, the earlier hit in the TMDb list wins.
-        var covering = withRuntime
-            .Where(x =>
-                x.Runtime.HasValue
-                && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, RuntimeWindow.FloorFor(x.Candidate.IsSeries), sharePercent))
-            .OrderBy(x => Math.Abs(x.Runtime.Value - fileRuntime))
-            .FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(covering.Candidate.Tmdb))
-        {
-            var runtimes = string.Join(", ", withRuntime
-                .Where(x => x.Runtime.HasValue)
-                .Select(x => $"tmdb {x.Candidate.Tmdb}={x.Runtime.Value / 60}m"));
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min found no covering candidate — {runtimes}");
-            return (jfImdb, jfTmdb, isSeries, false);
-        }
-
-        var chosen = covering.Candidate;
-        chosen.Imdb ??= await ResolveImdbAsync(chosen.Tmdb!, chosen.IsSeries, ct).ConfigureAwait(false);
-        var entschiedenLaufzeit = MergeVerifiedIds(jfImdb, jfTmdb, chosen.Imdb, chosen.Tmdb, chosen.IsSeries, isSeries);
-        if (!entschiedenLaufzeit.Corrected)
-        {
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min confirms Jellyfin's tmdb {chosen.Tmdb}");
-            return entschiedenLaufzeit;
-        }
-
-        IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's runtime match says tmdb={chosen.Tmdb} imdb={chosen.Imdb ?? "-"} — using the TMDb id.");
-        if (!string.Equals(chosen.Tmdb, jfTmdb, StringComparison.Ordinal)
-            && string.IsNullOrWhiteSpace(entschiedenLaufzeit.Imdb)
+        IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={resolved.Tmdb} imdb={resolved.Imdb ?? "-"} — using the TMDb id.");
+        if (!string.Equals(resolved.Tmdb, jfTmdb, StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(entschieden.Imdb)
             && !string.IsNullOrWhiteSpace(jfImdb))
         {
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {chosen.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {resolved.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
         }
 
-        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min → tmdb {entschiedenLaufzeit.Tmdb} imdb {entschiedenLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
-        return entschiedenLaufzeit;
+        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
+        return entschieden;
     }
 
     /// <summary>

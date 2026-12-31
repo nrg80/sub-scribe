@@ -2362,11 +2362,11 @@ public sealed class DownloadPipeline : IDisposable
                         }
                         else if (fnYear is int fnYearAsked)
                         {
-                            var fnStrict = await _tmdb.ResolveByTitleYearAsync(fnTitle!, fnYearAsked, fnIsSeries, ct).ConfigureAwait(false);
-                            if (fnStrict.Found)
+                            var fnVerified = await _tmdb.ResolveVerifiedIdsAsync(fnTitle!, fnYearAsked, fnIsSeries, runtimeSeconds: null, sharePercent: _config.DownloadRuntimeToleranceSharePercent, ct: ct).ConfigureAwait(false);
+                            if (fnVerified.Found)
                             {
-                                fnNameImdb = fnStrict.Imdb;
-                                fnNameTmdb = fnStrict.Tmdb;
+                                fnNameImdb = fnVerified.Imdb;
+                                fnNameTmdb = fnVerified.Tmdb;
                             }
                         }
 

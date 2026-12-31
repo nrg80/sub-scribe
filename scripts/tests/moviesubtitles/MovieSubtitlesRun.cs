@@ -1229,7 +1229,7 @@ internal static class Program
             TmdbImdbResolver.ComparisonTitle("Fine Beauty (2002) (2002)") == "Fine Beauty (2002)",
             "got \"" + TmdbImdbResolver.ComparisonTitle("Fine Beauty (2002) (2002)") + "\"");
 
-        var strictFilm = await tmdb.ResolveByTitleYearAsync("Samplemovie (2023)", 2023, preferSeries: false, CancellationToken.None)
+        var strictFilm = await tmdb.ResolveVerifiedIdsAsync("Samplemovie (2023)", 2023, preferSeries: false, runtimeSeconds: null, sharePercent: 12, season: null, episode: null, ct: CancellationToken.None)
             .ConfigureAwait(false);
         Check("der strenge Titel+Jahr-Test findet den Film fuer einen Namen, der sein Jahr mittraegt",
             strictFilm.Found && strictFilm.Tmdb == "872585" && strictFilm.Imdb == "tt15398776"
