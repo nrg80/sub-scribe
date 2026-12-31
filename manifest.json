@@ -12,9 +12,9 @@
         "version": "12.4.4.44",
         "changelog": "v12.4.4.44: a TMDb answer that names no IMDb id no longer deletes the IMDb id Jellyfin already had for the same TMDb id",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.44-dev/Jellyfin.Plugin.SubdlSync_12.4.4.44.zip",
-        "checksum": "77e149e3c7b248b1c1c25dd809e32770",
-        "timestamp": "2026-12-31T15:00:09Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.44/Jellyfin.Plugin.SubdlSync_12.4.4.44.zip",
+        "checksum": "b6800588c13d1e40d56942a83e30f807",
+        "timestamp": "2026-12-31T15:41:45Z"
       }
     ]
   }
