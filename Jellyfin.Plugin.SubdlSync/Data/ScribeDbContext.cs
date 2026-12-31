@@ -2353,6 +2353,16 @@ public sealed class ScribeSqliteContext : DbContext
         {
             return RetryAfterVanishedRows(ex);
         }
+        catch (InvalidOperationException)
+        {
+            ChangeTracker.Clear();
+            throw;
+        }
+        catch (DbUpdateException)
+        {
+            ChangeTracker.Clear();
+            throw;
+        }
     }
 
     /// <summary>
@@ -3630,22 +3640,19 @@ public sealed class ScribeSet<TEntity>
         else if (!ReferenceEquals(existing, entity))
         {
             // ST-21: the IDENTIFIER of the existing row survives the write. A caller that
-            // builds a fresh instance without an identifier (the normal case) must not clear it — otherwise
-            // "immutable" would only be an assertion.
-            string? gehalten = null;
+            // builds a fresh instance without an identifier (the normal case) must not clear it —
+            // and a caller that carries a different identifier must not overwrite it either, because
+            // the primary key is immutable and Entity Framework throws as soon as the change is
+            // detected. Copy the existing key into the incoming entity before SetValues so the
+            // tracker never sees a key change.
             foreach (var pk in _db.Model.FindEntityType(typeof(TEntity))!.FindPrimaryKey()!.Properties)
             {
-                var wert = pk.PropertyInfo?.GetValue(entity) as string;
-                if (string.IsNullOrEmpty(wert))
+                var alt = pk.PropertyInfo?.GetValue(existing) as string;
+                if (!string.IsNullOrEmpty(alt))
                 {
-                    var alt = pk.PropertyInfo?.GetValue(existing) as string;
-                    if (!string.IsNullOrEmpty(alt))
-                    {
-                        pk.PropertyInfo!.SetValue(entity, alt);
-                    }
+                    pk.PropertyInfo!.SetValue(entity, alt);
                 }
             }
-            _ = gehalten;
 
             _db.Entry(existing).CurrentValues.SetValues(entity);
 
@@ -3711,6 +3718,17 @@ public sealed class ScribeSet<TEntity>
                 }
                 else if (!ReferenceEquals(existing, e))
                 {
+                    // ST-21: the primary key of the existing row is immutable; never let SetValues
+                    // rewrite it, even if the incoming instance carries a different identifier.
+                    foreach (var pk in _db.Model.FindEntityType(typeof(TEntity))!.FindPrimaryKey()!.Properties)
+                    {
+                        var alt = pk.PropertyInfo?.GetValue(existing) as string;
+                        if (!string.IsNullOrEmpty(alt))
+                        {
+                            pk.PropertyInfo!.SetValue(e, alt);
+                        }
+                    }
+
                     _db.Entry(existing).CurrentValues.SetValues(e);
                 }
 

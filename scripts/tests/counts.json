@@ -16,6 +16,11 @@
     "<root>"
    ]
   },
+  "dbgate": {
+   "args": [
+    "<root>"
+   ]
+  },
   "dupskip": {
    "args": [
     "<temp>/dupskip"
@@ -2773,6 +2778,18 @@
    "checks": 2,
    "requirement": "ST-52",
    "title": "Die Kennungs-Wanderung sucht in der Datenbank"
+  },
+  "ST-21_T": {
+   "suite": "dbgate",
+   "checks": 3,
+   "requirement": "ST-21",
+   "title": "Der Primaerschluessel einer bestehenden Zeile wird nie geaendert; ein Schreibfehler verwirft den Change Tracker"
+  },
+  "ST-52_T5": {
+   "suite": "dbgate",
+   "checks": 1,
+   "requirement": "ST-52",
+   "title": "ReplaceMediaIdentity findet das Ziel ueber (Hash|Position)"
   },
   "ST-47_T3": {
    "suite": "endpoints",

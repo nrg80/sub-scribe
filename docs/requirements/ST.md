@@ -230,6 +230,7 @@ The four levels — pack, file, track and sidecar — carry their own short rand
 - Track id format is `#<fileId>#<trackNo>`, loose subtitle is `#<fileId>&<sidecarNo>`.
 - `ScribeIds.FileOf` extracts the file identifier from a track or sidecar id.
 - The leading `&` makes loose subtitles distinguishable from embedded tracks of the same file.
+- The primary key of an existing row is never changed; a write error clears the change tracker so the next save can run.
 
 ## ST-22 — A season pack is earned, never assumed
 

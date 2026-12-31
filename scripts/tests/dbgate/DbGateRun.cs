@@ -11,6 +11,7 @@ using System.IO;
 using System.Threading;
 using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Registry;
+using Microsoft.EntityFrameworkCore;
 
 namespace DbGateRun;
 
@@ -152,6 +153,130 @@ public static class Program
             Check($"CF-06: {Runden} lange Schreib- und 600 Lesevorgaenge ohne Ausnahme",
                 ausnahmen.Count == 0,
                 ausnahmen.Count == 0 ? "" : ausnahmen.Count + "x, erste: " + ausnahmen[0]);
+
+            // ---- ST-21 / ST-52: EF key immutability and identity migration -----------------------
+            Console.WriteLine("EF-Schluesselvergiftung: Waechter-Tests");
+            string keyDir = Path.Combine(Path.GetTempPath(), "scribe-keyfix-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(keyDir);
+            try
+            {
+                using var db2 = new ScribeDbContext(keyDir, null);
+
+                // 1) Upsert with same business key but a different TrackId keeps the existing identifier.
+                db2.Files.Upsert(new FileEntity { OsHash = "hashA", Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+                db2.SaveNow();
+                var fileA = db2.Files.FindById("hashA")!;
+                string firstId = ScribeIds.TrackIdOf(fileA.FileId, "aaa");
+                db2.Tracks.Upsert(new TrackEntity
+                {
+                    TrackId = firstId,
+                    MediaHash = "hashA",
+                    SubPos = 1,
+                    Language = "DEU",
+                    Status = SubtitleStatus.Observed,
+                    Created = DateTime.UtcNow,
+                    LastSeen = DateTime.UtcNow,
+                });
+                db2.SaveNow();
+                db2.Tracks.Upsert(new TrackEntity
+                {
+                    TrackId = ScribeIds.TrackIdOf(fileA.FileId, "bbb"),
+                    MediaHash = "hashA",
+                    SubPos = 1,
+                    Language = "ENG",
+                    Status = SubtitleStatus.Observed,
+                    Created = DateTime.UtcNow,
+                    LastSeen = DateTime.UtcNow,
+                });
+                db2.SaveNow();
+                var trackA = db2.Tracks.FindById("hashA|1");
+                Check("ST-21: Upsert behaelt die vorhandene TrackId bei abweichender Eingabe",
+                    trackA != null && trackA.TrackId == firstId && trackA.Language == "ENG",
+                    trackA == null ? "row missing" : $"id={trackA.TrackId}, lang={trackA.Language}");
+
+                // 2) ReplaceMediaIdentity finds the target by (media hash, position), not by TrackId prefix.
+                db2.Files.Upsert(new FileEntity { OsHash = "hashB", Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+                db2.SaveNow();
+                var fileB = db2.Files.FindById("hashB")!;
+                db2.Tracks.Upsert(new TrackEntity
+                {
+                    TrackId = ScribeIds.TrackIdOf(fileB.FileId, "ccc"),
+                    MediaHash = "hashB",
+                    SubPos = 2,
+                    Language = "FRA",
+                    Status = SubtitleStatus.Observed,
+                    Created = DateTime.UtcNow,
+                    LastSeen = DateTime.UtcNow,
+                });
+                db2.SaveNow();
+                db2.Files.Upsert(new FileEntity { OsHash = "hashC", Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+                db2.SaveNow();
+                // A stale target row already stands under the new hash but still carries the old file prefix.
+                db2.Tracks.Upsert(new TrackEntity
+                {
+                    TrackId = ScribeIds.TrackIdOf(fileB.FileId, "ddd"),
+                    MediaHash = "hashC",
+                    SubPos = 2,
+                    Language = "ESP",
+                    Status = SubtitleStatus.Observed,
+                    Created = DateTime.UtcNow,
+                    LastSeen = DateTime.UtcNow,
+                });
+                db2.SaveNow();
+                using (var registry = new ContentHashRegistry(db2, null, null))
+                {
+                    registry.ReplaceMediaIdentity("hashB", "hashC");
+                    db2.SaveNow();
+                }
+                int tracksAtC2 = db2.Tracks.CountWhere(t => t.MediaHash == "hashC" && t.SubPos == 2);
+                Check("ST-52: ReplaceMediaIdentity findet das Ziel ueber (Hash|Position)",
+                    tracksAtC2 == 1, $"found {tracksAtC2} tracks for hashC|2");
+
+                // 3) A failed SaveChanges must not poison the context.
+                string poisonDir = Path.Combine(Path.GetTempPath(), "scribe-poison-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(poisonDir);
+                try
+                {
+                    using var db3 = new ScribeDbContext(poisonDir, null);
+                    db3.Context.Set<FileEntity>().Add(new FileEntity
+                    {
+                        FileId = "#dup01",
+                        OsHash = "duphash",
+                        Created = DateTime.UtcNow,
+                        LastSeen = DateTime.UtcNow,
+                    });
+                    db3.Context.Set<FileEntity>().Add(new FileEntity
+                    {
+                        FileId = "#dup02",
+                        OsHash = "duphash",
+                        Created = DateTime.UtcNow,
+                        LastSeen = DateTime.UtcNow,
+                    });
+                    bool failed = false;
+                    try
+                    {
+                        db3.Context.SaveChanges();
+                    }
+                    catch (DbUpdateException)
+                    {
+                        failed = true;
+                    }
+                    Check("ST-21: doppelter Hash loest Schreibfehler aus", failed);
+
+                    db3.Files.Upsert(new FileEntity { OsHash = "unique", Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+                    db3.SaveNow();
+                    var unique = db3.Files.FindById("unique");
+                    Check("ST-21: Kontext ist nach Schreibfehler wieder speicherbar", unique != null);
+                }
+                finally
+                {
+                    try { Directory.Delete(poisonDir, true); } catch { }
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(keyDir, true); } catch { }
+            }
         }
         finally
         {

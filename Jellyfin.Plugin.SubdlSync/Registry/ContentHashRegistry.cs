@@ -662,9 +662,12 @@ public sealed class ContentHashRegistry : IDisposable
         _db.Files.Upsert(kollision);
         moved++;
 
-        // ST-52: the search for the tracks of ONE file asks the database (prefix of the TrackId).
-        var zielSpuren = _db.Tracks.FindWhere(t => t.TrackId.StartsWith(kollision.FileId));
-        var zielWagen = _db.Sidecars.FindWhere(s => s.TrackId.StartsWith(kollision.FileId));
+        // ST-52: the search for the tracks of ONE file asks the database by the media hash. The
+        // address of a track is (media hash, position), not the file prefix of its id; a row that
+        // already stands under the new hash must be found even when its TrackId still carries the
+        // old file segment.
+        var zielSpuren = _db.Tracks.FindWhere(t => t.MediaHash == newHash);
+        var zielWagen = _db.Sidecars.FindWhere(s => s.MediaHash == newHash);
 
         foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
         {
