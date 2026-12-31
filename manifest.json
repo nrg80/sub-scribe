@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.41",
-        "changelog": "v12.4.4.41: a source's upload and download switches now show what the run actually does, so a card can no longer say off while that direction works",
+        "version": "12.4.4.42",
+        "changelog": "v12.4.4.42: the id check now holds the file's runtime against the runtime tolerance share (per episode for series, the closest match wins), the next-activities table lists the id run, and a title created on moviesubtitles is found again right after it is made",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.41-dev/Jellyfin.Plugin.SubdlSync_12.4.4.41.zip",
-        "checksum": "e3aea49416c0883376ae4691ce2d5e14",
-        "timestamp": "2026-12-31T12:12:44Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.42-dev/Jellyfin.Plugin.SubdlSync_12.4.4.42.zip",
+        "checksum": "8b006025dc934d1bc286016e262bf24f",
+        "timestamp": "2026-12-31T13:52:54Z"
       }
     ]
   }
