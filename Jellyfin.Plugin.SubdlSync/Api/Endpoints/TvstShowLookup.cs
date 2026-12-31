@@ -84,7 +84,7 @@ public sealed class TvstShowLookup
             // which is caught after creation). If the search is silent, nothing is claimed here.
             if (firstAirYear is int namensvetterJahr)
             {
-                var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+                var mitJahr = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
                 var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, namensvetterJahr);
                 if (nummer is int id)
                 {
@@ -159,7 +159,7 @@ public sealed class TvstShowLookup
             // object does not start in our year, it is a foreign series: no submission.
             if (firstAirYear is int angelegtJahr)
             {
-                var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+                var mitJahr = await _client.SearchShowsWithYearsAsync(name, fresh: true, ct).ConfigureAwait(false);
                 var eintrag = mitJahr.FirstOrDefault(e => e.Id == gefunden.Value);
                 if (eintrag.Id > 0 && eintrag.FromYear is int von && angelegtJahr != von)
                 {
@@ -234,34 +234,48 @@ public sealed class TvstShowLookup
     }
 
     /// <summary>
-    /// TM-15: look up which number the series carries now — via the search, then via the list.
+    /// TM-15/TM-16: look up which number the series carries now — via the search, then via the list.
+    /// The follow-up after creating is retried up to four times with short pauses, and every attempt
+    /// asks the site freshly, bypassing the shelf.
     /// </summary>
     /// <param name="title">The name the creation carried.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The number, or null when no response shows it.</returns>
     private async Task<int?> FindShowIdAsync(string title, CancellationToken ct)
     {
-        try
+        // Betreiber 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
+        // enough. Four attempts with 1 s / 2 s / 4 s pauses keep the total wait under 10 s and let the site settle.
+        int[] delays = { 1000, 2000, 4000 };
+        for (var attempt = 0; attempt <= delays.Length; attempt++)
         {
-            var hits = await _client.SearchShowsAsync(title, ct).ConfigureAwait(false);
-            if (hits.Count > 0)
+            if (attempt > 0)
             {
-                var id = TvSubtitlesClient.ResolveShow(hits, title);
-                if (id is > 0)
+                await Task.Delay(delays[attempt - 1], ct).ConfigureAwait(false);
+            }
+
+            try
+            {
+                var hits = await _client.SearchShowsAsync(title, fresh: true, ct).ConfigureAwait(false);
+                if (hits.Count > 0)
                 {
-                    return id;
+                    var id = TvSubtitlesClient.ResolveShow(hits, title);
+                    if (id is > 0)
+                    {
+                        return id;
+                    }
                 }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogWarning("[tvsubtitles] show search not readable: {Error}", ex.Message);
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning("[tvsubtitles] show search not readable (attempt {Attempt}): {Error}", attempt + 1, ex.Message);
+            }
         }
 
+        // Final fallback: the series list, freshly, in case the search index lags behind the browse list.
         var shows = await ShowsOrNullAsync(ct).ConfigureAwait(false);
         return shows is null ? null : TvSubtitlesClient.ResolveShow(shows, title);
     }

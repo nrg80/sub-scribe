@@ -241,6 +241,24 @@ public static class ApiSearchCache
     }
 
     /// <summary>
+    /// TM-20: removes one answer from both the memory mirror and the file shelf. Used when a caller
+    /// must re-ask the site even though the same question is still cached (for example the follow-up
+    /// search after creating a title).
+    /// </summary>
+    /// <param name="scope">Which source and which kind of question.</param>
+    /// <param name="key">The question.</param>
+    public static void Remove(string scope, string key)
+    {
+        string mirrorKey = scope + "|" + key;
+        lock (Gate)
+        {
+            Mirror.Remove(mirrorKey);
+            Delete(scope, key);
+            Trace("removed {Scope} {Key}", scope, Short(key));
+        }
+    }
+
+    /// <summary>
     /// Stores an answer with its own lifetime. A body above the size limit is refused: that is a
     /// download, and downloads belong in the archive.
     /// </summary>

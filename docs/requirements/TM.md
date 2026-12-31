@@ -170,6 +170,7 @@ A film or series missing on a source is created on upload under a tight duplicat
 - Film upload `rip` must be empty or one of: `DVDRip`, `BluRay`, `BrRip`, `BDRip`, `HDRip`, `WEB`, `WEBRip`, `WEB-DL`.
 - Series creation reads the answer at one proven marker; film creation reads it at two proven markers.
 - The new id is taken from the site's search, never from the creation answer.
+- After creation the follow-up search retries up to four times within 10 s, each attempt bypassing the shelf, until the new id is readable or the answer is a clear refusal.
 
 ## TM-17 — Identifier usability is checked at the form
 

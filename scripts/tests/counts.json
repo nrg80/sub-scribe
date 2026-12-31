@@ -309,7 +309,7 @@
   },
   "TM-10_T": {
    "suite": "tvsubtitles",
-   "checks": 42,
+   "checks": 43,
    "requirement": "TM-10"
   },
   "TM-11_T": {
@@ -429,7 +429,7 @@
   },
   "TM-14_T7": {
    "suite": "moviesubtitles",
-   "checks": 85,
+   "checks": 88,
    "requirement": "TM-14"
   },
   "TM-14_T8": {
