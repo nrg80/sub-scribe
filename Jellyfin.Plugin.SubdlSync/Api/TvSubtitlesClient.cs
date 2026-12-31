@@ -550,13 +550,14 @@ public sealed class TvSubtitlesClient
     /// </para>
     /// </summary>
     /// <param name="query">The search term — in practice the show name.</param>
+    /// <param name="fresh">True: ignore the shelf for this question and ask the site directly; the fresh answer is stored afterwards.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Id → name without the period; empty when the site finds nothing.</returns>
     public async Task<IReadOnlyDictionary<int, string>> SearchShowsAsync(
-        string query, CancellationToken cancellationToken = default)
+        string query, bool fresh = false, CancellationToken cancellationToken = default)
     {
         var html = await GetStringAsync(
-            BaseUrl + "/search2.php?qs=" + Uri.EscapeDataString(query ?? string.Empty), null, cancellationToken)
+            BaseUrl + "/search2.php?qs=" + Uri.EscapeDataString(query ?? string.Empty), null, cancellationToken, fresh)
             .ConfigureAwait(false);
         return ParseShowSearch(html);
     }
@@ -626,13 +627,14 @@ public sealed class TvSubtitlesClient
     /// SR-27: the site search with period — the way on which the year can be checked.
     /// </summary>
     /// <param name="query">The search term.</param>
+    /// <param name="fresh">True: ignore the shelf for this question and ask the site directly; the fresh answer is stored afterwards.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The hits with period; empty when the site finds nothing.</returns>
     public async Task<IReadOnlyList<ShowEntry>> SearchShowsWithYearsAsync(
-        string query, CancellationToken cancellationToken = default)
+        string query, bool fresh = false, CancellationToken cancellationToken = default)
     {
         var html = await GetStringAsync(
-            BaseUrl + "/search2.php?qs=" + Uri.EscapeDataString(query ?? string.Empty), null, cancellationToken)
+            BaseUrl + "/search2.php?qs=" + Uri.EscapeDataString(query ?? string.Empty), null, cancellationToken, fresh)
             .ConfigureAwait(false);
         return ParseShowSearchDetailed(html);
     }
@@ -2633,6 +2635,10 @@ public sealed class TvSubtitlesClient
         // never gets this far, which keeps the rule "a dry run changes nothing" intact.
         _showsCache = null;
 
+        // SR-34: the series list also lives in the shared page shelf; drop that row too so the
+        // follow-up search after creating cannot be answered by the old list.
+        ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(BaseUrl + "/add.html"));
+
         // QA-12: the same for the episode lists — a created series brings new season pages.
         ClearSeasonMemos();
 
@@ -2781,12 +2787,17 @@ public sealed class TvSubtitlesClient
         return url + separator + "client=" + SiteClientQuery;
     }
 
-    private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken)
+    private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken, bool fresh = false)
     {
         // SR-34 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen
         // müsste"): every page of this client goes through the one shelf. Until here six of the ten
         // fetch sites asked the site on every call — the search page, the show page, the episode
         // index, the entry list and the subtitle page had no shelf at all.
+        if (fresh)
+        {
+            ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(WithClient(url)));
+        }
+
         HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
             "tvsubtitles",
             WithClient(url),

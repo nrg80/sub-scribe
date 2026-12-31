@@ -763,8 +763,9 @@ internal static class Program
             && stumm.MovieId is null && stumm.Status == 200
             && stumm.Response!.Contains("Movie has been added", StringComparison.Ordinal)
             && stumm.Response!.Contains("Thank you", StringComparison.Ordinal)
-            && stummSeite.Posts == 1 && stummSeite.Gets == 3
-            && stummSeite.Queries.SequenceEqual(new[] { "The Gridfilm", "Gridfilm", "Gridfilm, The" }),
+            && stummSeite.Posts == 1 && stummSeite.Gets == 12
+            && stummSeite.Queries.Take(3).SequenceEqual(new[] { "The Gridfilm", "Gridfilm", "Gridfilm, The" })
+            && stummSeite.Queries.Count == 12,
             "outcome=" + stumm.Outcome + " gets=" + stummSeite.Gets
             + " queries=" + string.Join(" | ", stummSeite.Queries));
 
@@ -843,7 +844,7 @@ internal static class Program
             .ConfigureAwait(false);
         Check("'existiert schon' ohne Treffer ist 'exists-id-not-readable' — keine Id, kein zweiter POST (TM-16)",
             !geist.Ok && geist.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId && geist.MovieId is null
-            && geisterSeite.Posts == 1 && geisterSeite.Gets == 3
+            && geisterSeite.Posts == 1 && geisterSeite.Gets == 12
             && geist.Response!.Contains("This Movie already exist", StringComparison.Ordinal),
             "ok=" + geist.Ok + " outcome=" + geist.Outcome + " posts=" + geisterSeite.Posts
             + " gets=" + geisterSeite.Gets);
@@ -876,6 +877,94 @@ internal static class Program
                 .Contains("SourceTitleState.ExistsWithoutId", StringComparison.Ordinal),
             "client/aufloeser-Bindung");
 
+        // ---- 4h3. TM-16: Nachsuche nach dem Anlegen — mehrere Versuche, frisch, mit Wartezeit -----
+        // Der Betreiber hat gemessen, dass die Kennung sofort steht, aber die Suche kann in dem Moment
+        // noch leer sein. Deshalb wird nach dem POST bis zu viermal nachgefragt, immer frisch (ohne
+        // Regal), mit 1 s / 2 s / 4 s Pause. Sobald die Seite die Kennung liefert oder eindeutig
+        // ablehnt, hoert die Leiter auf.
+        var retrySeite = new AddMovieSiteHandler
+        {
+            PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
+            RevealAfterGets = 3,
+        };
+        retrySeite.FilmsAfter.Add((5555, "Retry Film", 2026));
+        var retryClient = new MovieSubtitlesClient(new HttpClient(retrySeite));
+        var retryStopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var retryErnst = await retryClient.AddMovieAsync(
+            MovieSubtitlesClient.BuildAddMovie("Retry Film", 2026), dryRun: false).ConfigureAwait(false);
+        retryStopwatch.Stop();
+        Check("die Nachsuche findet die Kennung erst nach mehreren Versuchen — Ergebnis Created mit Id",
+            retryErnst.Ok && retryErnst.Outcome == MovieSubtitlesAddOutcome.Created && retryErnst.MovieId == 5555
+            && retrySeite.Posts == 1 && retrySeite.Gets >= 2 && retrySeite.Gets <= 12
+            && retryStopwatch.ElapsedMilliseconds >= 1000,
+            "outcome=" + retryErnst.Outcome + " id=" + (retryErnst.MovieId?.ToString() ?? "<null>")
+            + " posts=" + retrySeite.Posts + " gets=" + retrySeite.Gets
+            + " ms=" + retryStopwatch.ElapsedMilliseconds);
+
+        // Regal-Fall: eine 1 h alte Suchliste zum Titel liegt im Regal und enthaelt den neuen Film
+        // nicht. Die Nachsuche muss trotzdem frisch bei der Seite fragen und ihn finden.
+        var regalRoot = Path.Combine(Path.GetTempPath(), "mst-regal-" + Environment.ProcessId);
+        string regalKey = "search:" + "Regal Film".ToUpperInvariant();
+        try
+        {
+            if (Directory.Exists(regalRoot))
+            {
+                Directory.Delete(regalRoot, true);
+            }
+
+            Directory.CreateDirectory(regalRoot);
+            ApiSearchCache.Attach(regalRoot, null, LogLevelMode.Debug);
+            var alteListe = new List<MovieSubtitlesMovie>
+            {
+                new(1111, "Alter Regal Film", 2025, Array.Empty<string>()),
+            };
+            ApiSearchCache.Put(
+                MovieSubtitlesClient.MovieListScope,
+                regalKey,
+                System.Text.Json.JsonSerializer.Serialize(alteListe),
+                MovieSubtitlesClient.MovieListLifetime);
+
+            var regalSeite = new AddMovieSiteHandler
+            {
+                PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
+            };
+            regalSeite.Films.Add((2222, "Regal Film", 2026));
+            var regalClient = new MovieSubtitlesClient(new HttpClient(regalSeite));
+            var regalErnst = await regalClient.AddMovieAsync(
+                MovieSubtitlesClient.BuildAddMovie("Regal Film", 2026), dryRun: false).ConfigureAwait(false);
+            Check("die Nachsuche fragt die Seite frisch, auch wenn das Regal eine alte Liste haelt — Created mit Id",
+                regalErnst.Ok && regalErnst.Outcome == MovieSubtitlesAddOutcome.Created && regalErnst.MovieId == 2222
+                && regalSeite.Posts == 1 && regalSeite.Gets >= 1 && regalSeite.Gets <= 12,
+                "outcome=" + regalErnst.Outcome + " id=" + (regalErnst.MovieId?.ToString() ?? "<null>")
+                + " posts=" + regalSeite.Posts + " gets=" + regalSeite.Gets);
+        }
+        finally
+        {
+            ApiSearchCache.Attach(null, null, LogLevelMode.Debug);
+            try
+            {
+                if (Directory.Exists(regalRoot))
+                {
+                    Directory.Delete(regalRoot, true);
+                }
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        // Kein Treffer nach allen Versuchen: unveraendert CreatedIdUnknown.
+        var nieSeite = new AddMovieSiteHandler
+        {
+            PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
+        };
+        var nieErnst = await new MovieSubtitlesClient(new HttpClient(nieSeite))
+            .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("Nie Film", 2026), dryRun: false)
+            .ConfigureAwait(false);
+        Check("bleibt die Suche nach allen Versuchen leer, gilt CreatedIdUnknown unveraendert",
+            nieErnst.Ok && nieErnst.Outcome == MovieSubtitlesAddOutcome.CreatedIdUnknown && nieErnst.MovieId is null
+            && nieSeite.Posts == 1 && nieSeite.Gets == 4,
+            "outcome=" + nieErnst.Outcome + " gets=" + nieSeite.Gets);
 
         // ---- der Doppeleintrag-Schutz: drei Faelle, je eine Entscheidung --------------------------
         var vorhanden = new[] { new MovieSubtitlesMovie(4, "Gridfilm, The", 1999, Array.Empty<string>()) };
@@ -1158,7 +1247,7 @@ internal static class Program
         // und die Zeile im Log lautete "keeping Jellyfin's ids". Mit dem reinen Titel ist die Antwort
         // eine Korrektur, keine Duldung.
         var pruefung = await tmdb.VerifyIdsAgainstTmdbAsync(
-            "tt1442464", "1422", "Samplemovie (2023)", 2023, isSeries: false, CancellationToken.None).ConfigureAwait(false);
+            "tt1442464", "1422", "Samplemovie (2023)", 2023, isSeries: false, runtimeSeconds: null, sharePercent: 0, season: null, episode: null, ct: CancellationToken.None).ConfigureAwait(false);
         Check("der gemessene Store-Stand (tmdb 1422) wird jetzt korrigiert statt geduldet",
             pruefung.Corrected && pruefung.Tmdb == "872585",
             "corrected=" + pruefung.Corrected + " tmdb=" + (pruefung.Tmdb ?? "<null>"));
@@ -1225,6 +1314,9 @@ internal static class Program
 
         var letterHandler = new FormPageHandler(Fixture("add-let-O.html"));
         var letterClient = new MovieSubtitlesClient(new HttpClient(letterHandler));
+        ApiSearchCache.Remove(
+            HtmlShelf.Scope,
+            HtmlShelf.KeyOf("https://www.moviesubtitles.org/add.php?tvid=24811"));
         Check("TM-17: die Buchstabenseite gilt nicht als Formular",
             !await letterClient.FilmUsableForUploadAsync(24811).ConfigureAwait(false)
             && letterHandler.LastUrl!.Contains("tvid=24811", StringComparison.Ordinal),
@@ -1280,6 +1372,12 @@ internal static class Program
     {
         /// <summary>Die Filme, die die Suche kennt.</summary>
         public List<(int Id, string Name, int Year)> Films { get; } = new();
+
+        /// <summary>Die Filme, die die Suche erst ab einer bestimmten Anzahl GETs kennt (Retry-Test).</summary>
+        public List<(int Id, string Name, int Year)> FilmsAfter { get; } = new();
+
+        /// <summary>Ab wie vielen GETs die <see cref="FilmsAfter"> zusätzlich geliefert werden; 0 = sofort.</summary>
+        public int RevealAfterGets { get; set; } = 0;
 
         /// <summary>Der Status, mit dem <c>add-movie.php</c> antwortet.</summary>
         public HttpStatusCode PostStatus { get; set; } = HttpStatusCode.OK;
@@ -1344,6 +1442,13 @@ internal static class Program
                 .Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .Select(f => "<a href=\"/movie-" + f.Id + ".html\">" + f.Name + " (" + f.Year + ")</a>")
                 .ToList();
+            if (Gets > RevealAfterGets)
+            {
+                rows.AddRange(FilmsAfter
+                    .Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    .Select(f => "<a href=\"/movie-" + f.Id + ".html\">" + f.Name + " (" + f.Year + ")</a>"));
+            }
+
             var html = rows.Count == 0
                 ? "<html><div class=\"left_articles\">nothing found</div></html>"
                 : "<html>" + string.Join("\n", rows) + "</html>";

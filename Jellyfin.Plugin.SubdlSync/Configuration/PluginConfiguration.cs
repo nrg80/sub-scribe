@@ -974,6 +974,21 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool MemoryReportEnabled { get; set; } = false;
 
+    /// <summary>
+    /// LG-23 (operator instruction 31.12.2026): read/write access to the plugin's SQLite databases.
+    /// Default off. When off, <c>/Plugins/SubdlSync/Database</c> answers 404 for GET and POST.
+    /// Allowed databases: main (sub-scribe.sqlite), reports (sub-scribe-reports.sqlite),
+    /// search-cache (api-search-cache.sqlite), audio-fit (audio-fit.sqlite).
+    /// </summary>
+    public bool DatabaseConsoleEnabled { get; set; } = false;
+
+    /// <summary>
+    /// TM-27 (operator instruction 31.12.2026): correct IMDb/TMDb ids in the Jellyfin library by
+    /// testing each item against TMDb by title and year. Runs as its own worker before the pipelines
+    /// of the same cycle. Default off.
+    /// </summary>
+    public bool CorrectLibraryIdsEnabled { get; set; } = false;
+
     public bool QaValidateSrt { get; set; } = true;
 
     /// <summary>
@@ -1148,6 +1163,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool AnyUploadEnabled =>
         Array.Exists(Enum.GetValues<SubtitleProvider>(), IsUploadEnabled);
+
+    /// <summary>
+    /// TM-28: a cycle may run for a direction OR for the library id correction worker.
+    /// This is the single gate the scheduler and the task pre-checks ask.
+    /// </summary>
+    public bool AnyCycleEnabled =>
+        AnyDownloadEnabled || AnyUploadEnabled || CorrectLibraryIdsEnabled;
 
     /// <summary>
     /// CF-13: is the UPLOAD direction on for this source? Same answering order as

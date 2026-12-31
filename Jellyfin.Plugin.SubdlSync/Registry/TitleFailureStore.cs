@@ -49,17 +49,17 @@ public static class TitleFailureStore
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
-    /// ST-24 (operator instruction 11.12.2026: "Cascade 5 days, 30 days, 90 days, never"):
-    /// The lock grows with every renewed closing. First lock five days, second thirty,
-    /// third ninety, from the fourth on the title counts as permanently closed. The reason: the same
-    /// wrong title match was searched again every five days without anything being able to change
-    /// it.
+    /// ST-24 (operator instruction 31.12.2026: "Cascade 12 hours, 50 hours, 156 hours, never"):
+    /// The lock grows with every renewed closing. First lock twelve hours, second fifty,
+    /// third one hundred fifty-six hours, from the fourth on the title counts as permanently closed.
+    /// The reason: the same wrong title match was searched again every few hours without anything
+    /// being able to change it.
     /// </summary>
     public static readonly TimeSpan[] CloseLadder =
     {
-        TimeSpan.FromDays(5),
-        TimeSpan.FromDays(30),
-        TimeSpan.FromDays(90),
+        TimeSpan.FromHours(12),
+        TimeSpan.FromHours(50),
+        TimeSpan.FromHours(156),
     };
 
     /// <summary>
@@ -68,12 +68,12 @@ public static class TitleFailureStore
     public const int NeverRung = 4;
 
     /// <summary>
-    /// TM-19 (operator instruction 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie
-    /// hochgeladen markiert wird"): a title the site ACCEPTED but named no id for is NOT closed for
-    /// good at first sight. Its pause grows 1 → 7 → 30 days; after the third pause the title counts
+    /// TM-19 (operator instruction 31.12.2026: "Cascade 12 hours, 50 hours, 156 hours, never" —
+    /// applied to the no-id ladder): a title the site ACCEPTED but named no id for is NOT closed for
+    /// good at first sight. Its pause grows 12 → 50 → 156 hours; after the third pause the title counts
     /// as never uploaded and the pairs get their mark then.
     /// <para>
-    /// Why its own ladder: ST-24's 5/30/90 answers "the site does not know the title". Here the site
+    /// Why its own ladder: ST-24's 12/50/156 answers "the site does not know the title". Here the site
     /// knows it and needs time to put it into its search index — measured 27.12.2026: the film was
     /// created at 17:10 and was findable as 26318 later the same evening. Same table, told apart by
     /// <see cref="NoIdReasonPrefix"/>.
@@ -81,9 +81,9 @@ public static class TitleFailureStore
     /// </summary>
     public static readonly TimeSpan[] NoIdLadder =
     {
-        TimeSpan.FromDays(1),
-        TimeSpan.FromDays(7),
-        TimeSpan.FromDays(30),
+        TimeSpan.FromHours(12),
+        TimeSpan.FromHours(50),
+        TimeSpan.FromHours(156),
     };
 
     /// <summary>TM-19: the marker that tells the two ladders apart inside one row.</summary>
@@ -289,7 +289,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// Closes every pair of this title — five days plus an offset, then one probe (ST-46).
+    /// Closes every pair of this title — twelve hours plus an offset, then one probe (ST-46).
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -340,7 +340,7 @@ public static class TitleFailureStore
 
     /// <summary>
     /// TM-19: the site accepted the title and named no id — pause it on the no-id ladder
-    /// (1, 7, 30 days) instead of closing it for good. No pair is marked here; the mark waits
+    /// (12, 50, 156 hours) instead of closing it for good. No pair is marked here; the mark waits
     /// until the ladder has run out.
     /// </summary>
     /// <param name="source">The address.</param>
@@ -366,7 +366,7 @@ public static class TitleFailureStore
                     db.TitleFailureRows.Add(row);
                 }
 
-                // Its own stage: a title that failed to be CREATED keeps the 5/30/90 cascade, a title
+                // Its own stage: a title that failed to be CREATED keeps the 12/50/156 cascade, a title
                 // accepted without id keeps this one — the two ladders never mix inside one row.
                 row.Closings = IsNoIdReason(row.Reason) ? row.Closings + 1 : 1;
                 row.Closed = true;
@@ -376,7 +376,7 @@ public static class TitleFailureStore
                 db.SaveChanges();
                 DateTime faellig = ReopenAt(row.Written, id, row.Closings, noId: true);
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 1, 7, 30 days (TM-19)",
+                    "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 12, 50, 156 hours (TM-19)",
                     id, row.Closings,
                     faellig == DateTime.MaxValue
                         ? "for good — never uploaded"
@@ -390,7 +390,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// TM-19: has the no-id ladder run out (1 + 7 + 30 days)? Then the pairs count as never uploaded.
+    /// TM-19: has the no-id ladder run out (12 + 50 + 156 hours)? Then the pairs count as never uploaded.
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -419,7 +419,7 @@ public static class TitleFailureStore
                     return true;
                 }
 
-                // 1 + 7 + 30 days WAITED — then the pair counts as never uploaded. There is no fourth
+                // 12 + 50 + 156 hours WAITED — then the pair counts as never uploaded. There is no fourth
                 // attempt: the last pause is the last chance the title gets (TM-19).
                 return row.Closings >= NoIdLadder.Length
                     && DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings, noId: true);
@@ -483,7 +483,7 @@ public static class TitleFailureStore
 
     /// <summary>
     /// ST-24: the same calculation with the stage from the cascade. The fourth lock never opens again,
-    /// hence <see cref="DateTime.MaxValue"/>.
+    /// hence <see cref="DateTime.MaxValue"/>. Operator instruction 31.12.2026.
     /// </summary>
     /// <param name="closedAt">When the title was closed.</param>
     /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
@@ -493,13 +493,13 @@ public static class TitleFailureStore
         => ReopenAt(closedAt, lockKey, closings, noId: false);
 
     /// <summary>
-    /// TM-19: the same calculation on the no-id ladder (1, 7, 30 days). After the third pause the
+    /// TM-19: the same calculation on the no-id ladder (12, 50, 156 hours). After the third pause the
     /// title is never asked again, and that is the moment the pairs count as never uploaded.
     /// </summary>
     /// <param name="closedAt">When the title was closed (UTC).</param>
     /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
     /// <param name="closings">How often this title has been closed, one-based.</param>
-    /// <param name="noId">Take the no-id ladder instead of the 5/30/90 cascade.</param>
+    /// <param name="noId">Take the no-id ladder instead of the 12/50/156 cascade.</param>
     /// <returns>The moment the probe is due, or <see cref="DateTime.MaxValue"/>.</returns>
     public static DateTime ReopenAt(DateTime closedAt, string lockKey, int closings, bool noId)
     {
@@ -608,7 +608,7 @@ public class TitleFailureEntity
     /// <summary>True when every pair of this title is closed.</summary>
     public bool Closed { get; set; }
 
-    /// <summary>ST-24: how often this title has been closed (drives the 5/30/90/never ladder).</summary>
+    /// <summary>ST-24: how often this title has been closed (drives the 12/50/156/never ladder).</summary>
     public int Closings { get; set; }
 
     /// <summary>The last reason, short enough for one log line.</summary>

@@ -145,6 +145,14 @@
                             <div class="fieldDescription">Tags subtitle tracks that carry no language, and names loose subtitle files by language. Default: off.</div>
                         </div>
 
+                        <h3>Library IDs</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="CorrectLibraryIdsEnabled" name="CorrectLibraryIdsEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Correct IMDb / TMDb ids from TMDb</span>
+                            </label>
+                            <div class="fieldDescription">Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.</div>
+                        </div>
 
                     </div>
 
@@ -384,6 +392,14 @@
                             </label>
                             <div class="fieldDescription">Process memory at /Plugins/SubdlSync/Memory. Off: HTTP 404. Default: off.</div>
                         </div>
+                        <!-- LG-23 (Betreiberanweisung 31.12.2026): Lese-/Schreib-Endpunkt fuer die SQLite-Datenbanken des Plugins. Default aus. -->
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="DatabaseConsoleEnabled" name="DatabaseConsoleEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Database console</span>
+                            </label>
+                            <div class="fieldDescription">Read and write the plugin's SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.</div>
+                        </div>
 <!-- DL-24: der Download-Tab liest in der Reihenfolge des Zyklus: Weiter-nach-Tageslimit, Nachlauf-Runden, Automatische Synchronisierung — alle drei über den Quality Gates. CF-13: jede Gate-Beschriftung nennt ihre eigene Aktion, Upload und Download teilen keine Formulierung. -->
 <h3>Rate Limit</h3>
                         <div class="inputContainer">
@@ -494,7 +510,7 @@
                                 <div style="flex:1;">
                                     <span class="fieldDescription" style="display:block; min-height:2.6em;">Downloads</span>
                                     <input id="DownloadScoreWeightDownload" type="number" is="emby-input" min="0" />
-                                    <div class="fieldDescription">SubDL download count as popularity tie-breaker. Default: 1.</div>
+                                    <div class="fieldDescription">Popularity as tie-breaker — downloads, or the source's own rank where it has no count. Default: 1.</div>
                                 </div>
                             </div>
                         </div>
@@ -521,7 +537,7 @@
                                  It starts the TASK, like the two refresh buttons above — NOT the job's own
                                  endpoint. Measured 08.10.2026: the endpoint ran the work correctly (prod log
                                  23:20:22→25, two rejected uploads cleaned) but the status list stayed EMPTY,
-                                 because the "Upl. Postproc." row is written by ScribePostprocessTask alone and
+                                 because the "Postproc" row is written by ScribePostprocessTask alone and
                                  the endpoint never wrote one. The operator pressed the button, saw no entry,
                                  and concluded nothing had run. The task route also runs in the background
                                  instead of holding the click open. The endpoint stays as an API-level trigger;
@@ -933,7 +949,7 @@
            sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile.
            RS-11-Nachtrag 5: table-layout: auto, damit die Spalten sich nach Inhalt verteilen;
            Dir und Next bleiben nowrap, Kind darf umbrechen und nimmt die Restbreite, damit
-           "db refresh spaced" bei 360--390 px nicht aus dem Rahmen laeuft.
+           "Database spaced" bei 360--390 px nicht aus dem Rahmen laeuft.
            RS-11-Nachtrag 7: Retry-Spalte ist immer genau 5 Zeichen breit (xx/yy), tabular-nums,
            kein Umbruch; Zaehler und Grenze stehen in je einem 2ch-Feld rechtsbuendig.
            RS-11-Nachtrag 5: die Next-Spalte ist rechtsbuendig, tabular-nums; das Datum steht
@@ -1209,14 +1225,16 @@
             // RS-11-Nachtrag 4 (Betreiber 29.12.2026): die Kind-Spalte der Next-activities-Tabelle
             // führt je Art eine Lang- und eine Kurzform. Beim Einsetzen der Zelle wird die Langform
             // gemessen; passt sie einzeilig, bleibt sie, sonst wird auf die Kurzform zurückgefallen.
-            var subdlKindPair = function (k) {
+            var subdlKindPair = function (k, dir) {
                 switch (k) {
-                    case 'day': return ['1d-rec', '1d-recovery'];
-                    case 'hour': return ['1h-rec', '1h-recovery'];
-                    case 'database': return ['db refr.', 'db refresh'];
-                    case 'oshash': return ['osh. r.', 'oshash refresh'];
-                    case 'postprocess': return ['postpr.', 'postprocess'];
-                    case 'refetch': return ['refetch', 'refetch'];
+                    case 'day': return ['1d-rec', 'Seeder · 1d recovery'];
+                    case 'hour': return ['1h-rec', 'Seeder · 1h recovery'];
+                    case 'database': return ['Database', 'Database'];
+                    case 'oshash': return ['OSHash', 'OSHash'];
+                    case 'postprocess': return ['Postproc', 'Postproc'];
+                    case 'refetch': return ['Seeder', 'Seeder · refetch'];
+                    case 'ids': return ['IDs', 'IDs'];
+                    case 'arrival': return [dir === 'upload' ? 'Upload' : 'Download', (dir === 'upload' ? 'Upload' : 'Download') + ' · arrival'];
                     default: return [k, k];
                 }
             };
@@ -1515,6 +1533,12 @@
                         // LG-22: null-sicher — eine fehlende Kennung darf die Ladereihe nicht abreissen.
                         var memorySwitch = document.querySelector('#MemoryReportEnabled');
                         if (memorySwitch) { memorySwitch.checked = config.MemoryReportEnabled === true; }
+                        // LG-23: null-sicher wie LG-22.
+                        var dbConsoleSwitch = document.querySelector('#DatabaseConsoleEnabled');
+                        if (dbConsoleSwitch) { dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true; }
+                        // TM-27: null-sicher wie LG-22 / LG-23.
+                        var correctIdsSwitch = document.querySelector('#CorrectLibraryIdsEnabled');
+                        if (correctIdsSwitch) { correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true; }
                         document.querySelector('#OshashRefresh').value = config.OshashRefresh || 'Monthly';
         document.querySelector('#PruneMode').value = config.PruneMode || 'Weekly';
         document.querySelector('#UploadPostprocessDelayMinutes').value = config.UploadPostprocessDelayMinutes ?? 30;
@@ -1750,7 +1774,7 @@
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {
-                                        var pair = subdlKindPair(x.Kind);
+                                        var pair = subdlKindPair(x.Kind, x.Direction);
                                         var suffix = (x.Respaced ? ' spaced' : '');
                                         var shortFull = pair[0] + suffix;
                                         var longFull = pair[1] + suffix;
@@ -2457,6 +2481,12 @@ workers.forEach(function (w) {
                         config.QaValidateSrt = document.querySelector('#QaValidateSrt').checked;
                         var memorySwitchSave = document.querySelector('#MemoryReportEnabled');
                         if (memorySwitchSave) { config.MemoryReportEnabled = memorySwitchSave.checked; }
+                        // LG-23: Schalter mit null-sicherem Speichern.
+                        var dbConsoleSwitchSave = document.querySelector('#DatabaseConsoleEnabled');
+                        if (dbConsoleSwitchSave) { config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked; }
+                        // TM-27: Schalter mit null-sicherem Speichern.
+                        var correctIdsSwitchSave = document.querySelector('#CorrectLibraryIdsEnabled');
+                        if (correctIdsSwitchSave) { config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked; }
                         config.QaCheckSync = document.querySelector('#QaCheckSync').checked;
                         config.QaVerifyLanguage = document.querySelector('#QaVerifyLanguage').checked;
                         config.UploadResolveUnd = document.querySelector('#UploadResolveUnd').checked;

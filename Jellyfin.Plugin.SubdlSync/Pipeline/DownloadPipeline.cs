@@ -2242,7 +2242,8 @@ public sealed class DownloadPipeline : IDisposable
             // them. ResolveAndValidateIdsAsync below only asks whether the two ids describe
             // the same entity — a wrongly pinned pair passes that, so it cannot catch an
             // item whose metadata points at the wrong title.
-            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbId, title, idTestYear, isSeries, ct).ConfigureAwait(false);
+            long? dlRuntimeSeconds = item.RunTimeTicks is > 0 ? item.RunTimeTicks / TimeSpan.TicksPerSecond : null;
+            var verified = await _tmdb.VerifyIdsAgainstTmdbAsync(imdbId, tmdbId, title, idTestYear, isSeries, dlRuntimeSeconds, _config.DownloadRuntimeToleranceSharePercent, season, episode, ct).ConfigureAwait(false);
             if (verified.Corrected)
             {
                 imdbId = verified.Imdb;

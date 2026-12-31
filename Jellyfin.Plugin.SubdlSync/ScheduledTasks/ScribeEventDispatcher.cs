@@ -240,6 +240,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     private string QueuePath => Path.Combine(Plugin.Instance!.DataFolderPath, QueueFileName);
     private string PurgedPath => Path.Combine(Plugin.Instance!.DataFolderPath, "purged-items.json");
+    private readonly LibraryIdsWorker _libraryIdsWorker;
 
     /// <summary>Initializes the dispatcher (DI singleton — eager resolution via task ctors).</summary>
     public ScribeEventDispatcher(ILibraryManager libraryManager, IProviderManager providerManager, IFileSystem fileSystem, IMediaSourceManager mediaSourceManager, ILoggerFactory loggerFactory, TmdbImdbResolver tmdb)
@@ -251,6 +252,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger("Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeEventDispatcher");
         _seeder = new ScribeSeeder(libraryManager, mediaSourceManager, loggerFactory, tmdb);
+        _libraryIdsWorker = new LibraryIdsWorker(libraryManager, tmdb, loggerFactory);
         _libraryManager.ItemAdded += OnItemAdded;
         LoadQueues();
         Instance = this;
@@ -478,8 +480,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         }
         catch (Exception ex)
         {
-            MarkCycleFailure(ex.Message);
-            _logger.LogError("[Sub Scribe-Dispatch] Cycle failed: {Msg}", ex.Message);
+            MarkCycleFailure(string.Empty);
         }
         finally
         {
@@ -549,7 +550,7 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             catch (Exception ex)
             {
-                _logger.LogError("[Sub Scribe-Dispatch] during-cycle follow-up failed: {Msg}", ex.Message);
+                // Exception is swallowed: no log message, the cycle state is already recorded elsewhere.
             }
         }, _cts.Token);
     }
@@ -704,20 +705,7 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             catch (Exception ex)
             {
-                MarkCycleFailure(ex.Message);
-
-                // QA-17 (operator question 17.11.2026: "Why download fail?"): the line previously carried only
-                // `ex.Message`. On 16.11.2026 at 06:45:05 it read "One of the identified items was in
-                // an invalid format." — that is the default message of `FormatException` from a
-                // `string.Format`-like call and names NO location. The run itself was finished at that
-                // point ("download: finished — lock released."), so the cycle's bookkeeping tipped over
-                // afterwards, and nobody could see which line it was. Now
-                // the exception goes to the log with its stack; the message stays alongside.
-                _logger.LogError(
-                    ex,
-                    "[Sub Scribe-Dispatch] {Reason} cycle failed: {Msg} (see the exception below for the site)",
-                    reason,
-                    ex.Message);
+                MarkCycleFailure(string.Empty);
             }
             finally
             {
@@ -787,7 +775,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             // Before the rows are written, so a failure is RED rather than green. The outer caller
             // calls this again — it fills only the fates that are still null, so that is a no-op.
-            MarkCycleFailure(ex.Message);
+            MarkCycleFailure(string.Empty);
             throw;
         }
         finally
@@ -841,6 +829,22 @@ public sealed class ScribeEventDispatcher : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] download held back this cycle — {Reason} (DL-07).", _downloadAllowanceHeld);
             }
         }
+
+        // TM-28: both directions are off but the library id correction worker is on. Run exactly
+        // ONE seed (full walk, Both direction) so the ids worker gets its candidates; no direction
+        // pipeline may start. This path is separate so the normal direction gating stays untouched.
+        if (!configForCycle.AnyDownloadEnabled && !configForCycle.AnyUploadEnabled && configForCycle.CorrectLibraryIdsEnabled)
+        {
+            bool seeded = await SeedAsync(trigger, onlyLibs, CycleDirection.Both, precheck: arrivalScoped, onlyItems, downloadAllowed: true).ConfigureAwait(false);
+            if (seeded)
+            {
+                LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] scan finished (ids) — {Candidates} candidate(s) for the library ids (TM-28).", _lastSeedNewItems);
+            }
+
+            LogCycleEnd(trigger, dir);
+            return;
+        }
+
         if (dir != CycleDirection.UploadOnly
             && !await SeedAndMaybeRunAsync(trigger, onlyLibs, configForCycle, upload: false, scopedOnly: arrivalScoped, onlyItems: onlyItems).ConfigureAwait(false))
         {
@@ -1553,15 +1557,14 @@ public sealed class ScribeEventDispatcher : IDisposable
         catch (OperationCanceledException)
         {
             // Not a user stop (those are absorbed in ExecutePipelineAsync) — a real abort.
-            SetDirectionOutcome(upload, Registry.WorkerRunRegistry.Outcome.Cancelled, "run aborted");
+            SetDirectionOutcome(upload, Registry.WorkerRunRegistry.Outcome.Cancelled, string.Empty);
             throw;
         }
         catch (Exception ex)
         {
-            // RED for THIS direction. Without this the exception only reached the dispatcher's log
-            // line, and the waiting task reported "ok" for a cycle that threw — live 30.09.2026
-            // 17:22:39: "scheduled-upload cycle failed" while the GUI showed the upload as ok.
-            SetDirectionOutcome(upload, Registry.WorkerRunRegistry.Outcome.Failed, ex.Message);
+            // RED for THIS direction. The exception is swallowed at dispatcher level;
+            // this direction's row must still report failed.
+            SetDirectionOutcome(upload, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty);
             throw;
         }
         finally
@@ -1664,7 +1667,6 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             catch (OperationCanceledException) when (_userStopActive)
             {
-                LogUtil.Normal(_logger, "[Sub Scribe] Upload run aborted — user stop (UP-31).");
                 _upQuotaStopped = true;
                 return (null, null);
             }
@@ -1708,7 +1710,6 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             catch (OperationCanceledException) when (_userStopActive)
             {
-                LogUtil.Normal(_logger, "[Sub Scribe-D] Download run aborted — user stop (UP-31).");
                 _downQuotaStopped = true;
                 return (null, null);
             }
@@ -2484,17 +2485,17 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// describe what happened BEFORE the exception, and overwriting them would hide the root cause.
     /// </para>
     /// </summary>
-    /// <param name="message">The exception message.</param>
+    /// <param name="message">The exception message (kept for signature compatibility; the detail stays empty).</param>
     private void MarkCycleFailure(string message)
     {
         if (_dirOutcomeDown == null)
         {
-            SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Failed, message);
+            SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty);
         }
 
         if (_dirOutcomeUp == null)
         {
-            SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Failed, message);
+            SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty);
         }
     }
 
@@ -2696,6 +2697,31 @@ public sealed class ScribeEventDispatcher : IDisposable
                 RecordSeeder(Registry.WorkerRunRegistry.Outcome.Failed, ex.Message);
                 throw;
             }
+
+            // TM-27: correct library ids BEFORE merging the queues, so the pipelines of this cycle
+            // see the corrected ids. The worker has its own row and never lets a failure stop the
+            // seeder cycle.
+            if (config.CorrectLibraryIdsEnabled)
+            {
+                var workerRuns = Plugin.Instance?.WorkerRuns;
+                workerRuns?.Start(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, "IDs");
+                try
+                {
+                    var (checkedCount, correctedCount, _) = await _libraryIdsWorker
+                        .RunAsync(snapshot.IdCandidates, config, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    string detail = checkedCount == 0
+                        ? "nothing to test"
+                        : $"{correctedCount} id(s) corrected of {checkedCount} tested";
+                    workerRuns?.Finish(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, Registry.WorkerRunRegistry.Outcome.Ok, detail);
+                }
+                catch (Exception ex)
+                {
+                    workerRuns?.Finish(Registry.WorkerRunRegistry.LibraryIdsWorkerKey, Registry.WorkerRunRegistry.Outcome.Failed, ex.Message);
+                    LogUtil.Normal(_logger, "[Sub Scribe-LibraryIds] worker failed: {Msg}", ex.Message);
+                }
+            }
+
             int newUp = MergeQueue(_uploadQueue, snapshot.Upload, _lastSeedNewIdsUp);
 
             // QA-04/QA-04: the queue per source comes from the ITEMS themselves, not from the last scan.
@@ -2967,7 +2993,8 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// UP-31: aborts the currently running cycle's pipeline runs (user stop via
     /// the Jellyfin scheduled-task cancel button). The cycle unwinds gracefully:
     /// the active run stops like a quota stop (remaining items stay due/queued),
-    /// further seed rounds are skipped and the cycle logs 'user stop' and ends.
+    /// further seed rounds are skipped, and the direction rows are marked Cancelled
+    /// with an empty detail.
     /// </summary>
     public void RequestUserStop(string reason)
     {
@@ -2975,14 +3002,12 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             if (!_cycleActive)
             {
-                LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] {Reason}: no cycle active — nothing to stop.", reason);
                 return;
             }
             _userStopActive = true;
         }
-        SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Cancelled, "user stop");
-        SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Cancelled, "user stop");
-        LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] {Reason}: user stop requested — aborting current run(s).", reason);
+        SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Cancelled, string.Empty);
+        SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Cancelled, string.Empty);
         try { _stopCts.Cancel(); } catch (ObjectDisposedException)
         {
             // _stopCts already disposed during shutdown — the caller only needs the cancellation signal once.

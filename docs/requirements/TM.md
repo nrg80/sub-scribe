@@ -45,7 +45,7 @@ Pacing and retry follow a single layer-specific table. A failed queue item is re
 
 ## TM-05 — Identifier resolution is type-free and TMDb-authoritative
 
-Identifier resolution is type-free and TMDb-authoritative for every upload. The type-neutral TMDb search is the first rung and its results are checked by year. Jellyfin identifiers are always tested against TMDb by title and year, with the year taken from the file name when it states one. The IMDb identifier is mandatory per media type: a series item carries the series IMDb identifier together with season and episode, while a film carries the movie IMDb identifier. When a series detail answer leaves the IMDb identifier empty, the identifier is completed through the item's external identifiers. An IMDb identifier that TMDb cannot resolve is dropped.
+Identifier resolution is type-free and TMDb-authoritative for every upload. The type-neutral TMDb search is the first rung and its results are checked by year. Jellyfin identifiers are always tested against TMDb by title and year, with the year taken from the file name when it states one. The test also compares the file runtime against the TMDb candidate runtime, using the same `Runtime tolerance share` window that download QA uses, so a title+year hit with the wrong length cannot confirm the wrong identifier. For series items with known season and episode, the candidate runtime is the runtime of that episode from TMDb; otherwise the series' `episode_run_time` is used. When several candidates fall within the window, the one with the smallest absolute runtime difference to the file is chosen; ties keep the earlier TMDb hit. The IMDb identifier is mandatory per media type: a series item carries the series IMDb identifier together with season and episode, while a film carries the movie IMDb identifier. When a series detail answer leaves the IMDb identifier empty, the identifier is completed through the item's external identifiers. An IMDb identifier that TMDb cannot resolve is dropped.
 
 **Why** — because wrong or mismatched identifiers would upload subtitles to the wrong title, so every identifier is verified against the authoritative source.
 
@@ -68,9 +68,9 @@ An identifier quality gate runs before every search and every upload without a U
 
 ## TM-07 — Media kind and identity come from evidence
 
-Media kind and identity come from evidence rather than from the library. For a download the file name decides type, title and episode. The seeder reads the media kind from the TMDb-corrected plugin database, with Jellyfin's type only as fallback. An identity check decides on the title-and-year pair rather than on a single identifier.
+Media kind and identity come from evidence rather than from the library. For a download the file name decides type, title and episode. The seeder reads the media kind from the TMDb-corrected plugin database, with Jellyfin's type only as fallback. An identity check decides on the title-and-year pair rather than on a single identifier. When TMDb confirms the same TMDb id but provides no IMDb id, Jellyfin's existing IMDb id is kept. Nothing is corrected and nothing is deleted. Only when the TMDb id itself changes and the new TMDb hit carries no IMDb id is the old IMDb id dropped; a log line then notes that the IMDb id is missing.
 
-**Why** — because Jellyfin may type an episode as a film or hold mismatched identifiers, so the actual file and TMDb-corrected data decide.
+**Why** — because Jellyfin may type an episode as a film or hold mismatched identifiers, so the actual file and TMDb-corrected data decide. Keeping an IMDb id next to a confirmed TMDb id is safe; keeping it next to a changed TMDb id would pair one title with another title's identifier.
 
 ## TM-08 — Search is narrowed to the one episode
 
@@ -170,6 +170,7 @@ A film or series missing on a source is created on upload under a tight duplicat
 - Film upload `rip` must be empty or one of: `DVDRip`, `BluRay`, `BrRip`, `BDRip`, `HDRip`, `WEB`, `WEBRip`, `WEB-DL`.
 - Series creation reads the answer at one proven marker; film creation reads it at two proven markers.
 - The new id is taken from the site's search, never from the creation answer.
+- After creation the follow-up search retries up to four times within 10 s, each attempt bypassing the shelf, until the new id is readable or the answer is a clear refusal.
 
 ## TM-17 — Identifier usability is checked at the form
 
@@ -196,14 +197,14 @@ Upload acceptance runs a proof-bound ladder: create, search, then a 2 s wait, wi
 
 ## TM-19 — Substantive refusals, own tvst marks and the no-identifier acceptance ladder
 
-A source's substantive No is remembered per track, source and content in the plugin database. The tvst upload identifier is not read back and receives none or an own mark. A pair accepted without a readable identifier waits 1, 7 and 30 days before it counts as never uploaded.
+A source's substantive No is remembered per track, source and content in the plugin database. The tvst upload identifier is not read back and receives none or an own mark. A pair accepted without a readable identifier waits 12, 50 and 156 hours before it counts as never uploaded.
 
 **Why** — because a refusal must persist for the same content without blocking new rips, because tvst pages return no usable identifier, and because sites may lag before indexing a newly created title.
 
 **Details**
 - Refusals are stored under the key `mediaHash|subPos|langTag|quelle` in `source_refusals`, signed by the content hash. Temporary Nos such as rate limits, timeouts or aborts are not remembered, and a later successful upload clears an old No.
 - The tvst upload writes its own marker through `MarkOf` (`own:tvsubtitles:<time>:<hex>`) and never asks for a stored remote id.
-- `TitleFailureStore.NoIdLadder` pauses the title for 1, 7 and 30 days with the marker `no id:` in `title_failures`. The run ends as `NoVerdict` and the title is probed again at the end of each pause; only after the third pause expires does the pair receive its final mark.
+- `TitleFailureStore.NoIdLadder` pauses the title for 12, 50 and 156 hours with the marker `no id:` in `title_failures`. The run ends as `NoVerdict` and the title is probed again at the end of each pause; only after the third pause expires does the pair receive its final mark.
 
 ## TM-20 — Foreign-API answers live in one on-disk shelf with per-row expiry
 
@@ -284,4 +285,20 @@ Every request to tvsubtitles.net carries the query parameter `client=sub-scribe-
 **Why** — Identifying the client on every tvst request keeps compatibility and logging consistent.
 
 **Ohne Test** — Bound by the `tvsubtitles` suite (`TM-10_T`), which checks the `client=` parameter and user-agent on every request path.
+
+## TM-27 — Library id correction
+
+When enabled, a dedicated worker tests every Jellyfin library item's IMDb/TMDb ids against TMDb by title and year. If TMDb finds an exact match whose ids differ, the corrected ids are written back into the Jellyfin library via `ILibraryManager.UpdateItemAsync`. The worker runs before the upload/download pipelines of the same cycle so those pipelines see the corrected ids. The feature is opt-in and default off, controlled by a checkbox in Essential → Library IDs (`Correct IMDb / TMDb ids from TMDb`).
+
+**Why** — Keeping library ids in sync with TMDb prevents stale or mismatched ids from flowing into subtitle search, upload matching and report metadata.
+
+**Ohne Test** — Bound by the `endpoints` suite (`TM-27_T`), the `gui-structure` suite (`TM-27_T2`) and the `offstate` suite (`TM-27_T3`).
+
+## TM-28 — Seeder and library id correction run when both directions are off
+
+When `CorrectLibraryIdsEnabled` is on, a cycle starts through the normal task and refetch triggers even if both download and upload directions are switched off. The seeder performs exactly one walk over the selected libraries, the library id correction worker runs on the resulting candidates, and no download or upload pipeline starts. Direction rows stay untouched (a switched-off direction has not run). When at least one direction is enabled, the cycle behaves exactly as before. The **Next activities** table shows the cycle as a `refetch` row and, while the library id worker is enabled, an additional `ids` row with the same timestamp, so the operator sees when the worker will run.
+
+**Why** — The seeder is the only component that can feed candidates to the library id correction worker, so the worker must not depend on a download or upload run being enabled.
+
+**Ohne Test** — Bound by the `endpoints` suite (`TM-28_T`) and the `offstate` suite (`TM-28_T2`).
 

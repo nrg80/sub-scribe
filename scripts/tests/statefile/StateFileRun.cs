@@ -193,9 +193,9 @@ internal static class Program
                 "UP-27: the moment rides on its own field — the worker row is not painted yellow forever");
             string page = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
             Check(page.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal)
-                  && page.Contains("case 'postprocess': return ['postpr.', 'postprocess'];", StringComparison.Ordinal)
+                  && page.Contains("case 'postprocess': return ['Postproc', 'Postproc'];", StringComparison.Ordinal)
                   && page.Contains("Postprocessing due", StringComparison.Ordinal) == false,
-                "UP-27/RS-11: das bewaffnete Postprocessing steht als postprocess/postpr. in der Next-activities-Tabelle, nicht mehr als eigene Zeile");
+                "UP-27/RS-11: das bewaffnete Postprocessing steht als Postproc in der Next-activities-Tabelle, nicht mehr als eigene Zeile");
             Check(sched.Contains("_postprocessArmUtc.ToString(\"O\", CultureInfo.InvariantCulture)", StringComparison.Ordinal)
                   && sched.Contains("ParseInstant(fields, \"postprocessDefer\")", StringComparison.Ordinal),
                 "UP-27: the armed moment is persisted under the old field name and read back");

@@ -2,7 +2,7 @@
 
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com and download of
 missing external subtitles from several sources.
-**Version:** 12.4.4.38
+**Version:** 12.4.4.41
 **Status:** Implementation — the rules below are the current state, kept level with the code.
 
 The rules live in `docs/requirements/`, one file per area. A rule is a heading

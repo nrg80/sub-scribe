@@ -165,6 +165,7 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The gates a subtitle has to pass, in order: [docs/GATES.md](docs/GATES.md)
 - The names written to disk: [docs/NAMING.md](docs/NAMING.md)
 - How a file becomes a title identity: [docs/TITLE-RESOLUTION.md](docs/TITLE-RESOLUTION.md)
+- How the library ids are corrected against TMDb: [docs/ID-CORRECTION.md](docs/ID-CORRECTION.md)
 - How a subtitle is cut out of a media file: [docs/EXTRACTION.md](docs/EXTRACTION.md)
 - The waiting queue and its states: [docs/QUEUE.md](docs/QUEUE.md)
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)

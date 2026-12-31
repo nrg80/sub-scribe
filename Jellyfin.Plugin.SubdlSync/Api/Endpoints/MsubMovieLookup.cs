@@ -87,7 +87,7 @@ public sealed class MsubMovieLookup
         try
         {
             // ONE round: resolution and duplicate protection (TM-16).
-            check = await _client.CheckForAddAsync(name, year.Value, ct).ConfigureAwait(false);
+            check = await _client.CheckForAddAsync(name, year.Value, cancellationToken: ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

@@ -2567,9 +2567,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // UP-30: during early startup the tasks may not be registered yet, and
             // QueueScheduledTask then drops the fire silently. Test this BEFORE the
             // marker is consumed so the slot stays claimable for the next tick.
-            // Checked for both directions, since either may be missing.
-            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
+            // TM-28: the ids worker also needs a cycle, so at least one direction task
+            // must be queued; when both directions are off we still need the seeder walk.
+            bool idsOnlyCycle = config.CorrectLibraryIdsEnabled && !config.AnyDownloadEnabled && !config.AnyUploadEnabled;
+            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
+            if ((downloadJoins && !IsTaskRegistered<ScribeDownloadTask>())
+                || (uploadJoins && !IsTaskRegistered<ScribeUploadTask>())
+                || (idsOnlyCycle && !IsTaskRegistered<ScribeDownloadTask>() && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // marker NOT set → fires on a later tick
             }
@@ -2590,10 +2595,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // the cycle via the dispatcher (seed → down → up). The per-direction
             // task queueing stays as the delivery mechanism — both tasks forward
             // to TriggerCycle, which is idempotent (one cycle at a time).
-            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
-            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
-            if (downloadJoins)
+            if (downloadJoins || idsOnlyCycle)
             {
                 _taskManager.QueueScheduledTask<ScribeDownloadTask>(new TaskOptions());
             }
@@ -2629,8 +2632,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // UP-30: catch-up queueing needs the same registration guard as the
             // regular fire — an early-startup miss would otherwise set _catchUpFired
             // and drop the cycle for the whole day.
-            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
+            bool idsOnlyCatchUp = config.CorrectLibraryIdsEnabled && !config.AnyDownloadEnabled && !config.AnyUploadEnabled;
+            bool downloadJoinsCatchUp = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoinsCatchUp = Sources.SourceRegistry.MainSearchUploadOn(config);
+            if ((downloadJoinsCatchUp && !IsTaskRegistered<ScribeDownloadTask>())
+                || (uploadJoinsCatchUp && !IsTaskRegistered<ScribeUploadTask>())
+                || (idsOnlyCatchUp && !IsTaskRegistered<ScribeDownloadTask>() && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // retry on a later tick
             }
@@ -2640,15 +2647,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             LogUtil.Normal(_logger,
                 "[Sub Scribe] Refetch catch-up: missed anchor window — queueing one cycle (DL-28).");
 
-            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
-            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
-
-            if (downloadJoins)
+            if (downloadJoinsCatchUp || idsOnlyCatchUp)
             {
                 _taskManager.QueueScheduledTask<ScribeDownloadTask>(new TaskOptions());
             }
 
-            if (uploadJoins)
+            if (uploadJoinsCatchUp)
             {
                 _taskManager.QueueScheduledTask<ScribeUploadTask>(new TaskOptions());
             }

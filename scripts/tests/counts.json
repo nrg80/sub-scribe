@@ -16,6 +16,11 @@
     "<root>"
    ]
   },
+  "dbgate": {
+   "args": [
+    "<root>"
+   ]
+  },
   "dupskip": {
    "args": [
     "<temp>/dupskip"
@@ -237,6 +242,36 @@
    "checks": 3,
    "requirement": "LG-17"
   },
+  "TM-27_T3": {
+   "suite": "offstate",
+   "checks": 2,
+   "requirement": "TM-27",
+   "title": "Library ID correction worker is off by default and on when enabled"
+  },
+  "TM-27_T4": {
+   "suite": "offstate",
+   "checks": 3,
+   "requirement": "TM-27",
+   "title": "Seeder stays on while library id correction is enabled even if both directions are off"
+  },
+  "TM-28_T2": {
+   "suite": "offstate",
+   "checks": 5,
+   "requirement": "TM-28",
+   "title": "Seeder and AnyCycleEnabled behave correctly when directions are off and ids are on"
+  },
+  "TM-28_T": {
+   "suite": "endpoints",
+   "checks": 7,
+   "requirement": "TM-28",
+   "title": "Directions off + ids on still start the cycle, ids-only seeds once, pipelines stay off"
+  },
+  "TM-27_T5": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "TM-27",
+   "title": "ID-CORRECTION.md exists and README links to it"
+  },
   "ST-04_T3": {
    "suite": "archivecache",
    "checks": 8,
@@ -274,7 +309,7 @@
   },
   "TM-10_T": {
    "suite": "tvsubtitles",
-   "checks": 42,
+   "checks": 43,
    "requirement": "TM-10"
   },
   "TM-11_T": {
@@ -394,7 +429,7 @@
   },
   "TM-14_T7": {
    "suite": "moviesubtitles",
-   "checks": 85,
+   "checks": 88,
    "requirement": "TM-14"
   },
   "TM-14_T8": {
@@ -1026,6 +1061,12 @@
    "requirement": "ST-27",
    "title": "Bereitschaft liest die Quellen-Karte; Rueckfall auf die Altfelder bleibt"
   },
+  "ST-27_T5": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "ST-27",
+   "title": "Bedingte Pflichtfelder: SubDL verlangt Login-Daten nur bei eingeschaltetem Upload"
+  },
   "ST-28_T": {
    "suite": "sources",
    "checks": 19,
@@ -1063,7 +1104,7 @@
   },
   "ST-28_T3": {
    "suite": "sources",
-   "checks": 2,
+   "checks": 4,
    "requirement": "ST-28"
   },
   "ST-28_T4": {
@@ -1276,9 +1317,15 @@
    "checks": 6,
    "requirement": "ST-37"
   },
+  "TM-05_T": {
+   "suite": "endpoints",
+   "checks": 8,
+   "requirement": "TM-05",
+   "title": "ID-Pruefung haelt die Datei-Laufzeit gegen das Toleranzband aus Runtime tolerance share"
+  },
   "TM-07_T": {
    "suite": "endpoints",
-   "checks": 5,
+   "checks": 8,
    "requirement": "TM-07"
   },
   "ST-38_T": {
@@ -2774,6 +2821,18 @@
    "requirement": "ST-52",
    "title": "Die Kennungs-Wanderung sucht in der Datenbank"
   },
+  "ST-21_T": {
+   "suite": "dbgate",
+   "checks": 3,
+   "requirement": "ST-21",
+   "title": "Der Primaerschluessel einer bestehenden Zeile wird nie geaendert; ein Schreibfehler verwirft den Change Tracker"
+  },
+  "ST-52_T5": {
+   "suite": "dbgate",
+   "checks": 1,
+   "requirement": "ST-52",
+   "title": "ReplaceMediaIdentity findet das Ziel ueber (Hash|Position)"
+  },
   "ST-47_T3": {
    "suite": "endpoints",
    "checks": 2,
@@ -3389,7 +3448,7 @@
    "suite": "endpoints",
    "checks": 3,
    "requirement": "TM-19",
-   "title": "Ohne Kennung 1, 7, 30 Tage warten, dann nie hochgeladen"
+   "title": "Ohne Kennung 12, 50, 156 Stunden warten, dann nie hochgeladen"
   },
   "UP-16_T": {
    "suite": "endpoints",
@@ -3546,6 +3605,30 @@
    "checks": 6,
    "requirement": "UP-43",
    "title": "SelfEcho wird zur geschlossenen Spur: Quittung der haltenden Quelle kopieren; ClearVerdictsWithoutEvidence laesst sie stehen, DuplicateContent ohne Herkunft faellt"
+  },
+  "LG-23_T": {
+   "suite": "endpoints",
+   "checks": 20,
+   "requirement": "LG-23",
+   "title": "Database console: read/write SQLite endpoint, Expert/General toggle, default off, 404 when disabled"
+  },
+  "LG-23_T2": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "LG-23",
+   "title": "Database console checkbox in Expert/General, loaded and saved, default off in description"
+  },
+  "TM-27_T": {
+   "suite": "endpoints",
+   "checks": 9,
+   "requirement": "TM-27",
+   "title": "Library ID correction: default off, own worker, off-state, seeder/dispatcher wiring, UpdateItemAsync"
+  },
+  "TM-27_T2": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "TM-27",
+   "title": "Library ID correction checkbox in Expert/General, loaded and saved, default off in description"
   }
- }
-}
+  }
+  }

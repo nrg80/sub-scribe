@@ -638,7 +638,7 @@ public sealed class TvstEngine : ISourceEngine
 
         if (jahr is int unser)
         {
-            var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+            var mitJahr = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
             var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, unser);
             if (nummer is not null)
             {
@@ -656,7 +656,7 @@ public sealed class TvstEngine : ISourceEngine
         }
 
         // TM-10: the site search is soft — its result goes through the same narrow comparison.
-        var gesucht = await _client.SearchShowsAsync(name, ct).ConfigureAwait(false);
+        var gesucht = await _client.SearchShowsAsync(name, cancellationToken: ct).ConfigureAwait(false);
         return TvSubtitlesClient.ResolveShow(gesucht, name);
     }
 

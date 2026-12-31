@@ -61,6 +61,12 @@ public sealed class SeedSnapshot
     /// the dispatcher — the seeder has no other channel to the row.
     /// </summary>
     public int LanguageCodesAllocated { get; set; }
+
+    /// <summary>
+    /// TM-27: candidates for the library id correction worker. Collected during the same library walk
+    /// so the worker does not need a second enumeration.
+    /// </summary>
+    public List<LibraryIdCandidate> IdCandidates { get; } = new();
 }
 
 /// <summary>One queue entry (shared by seeder and dispatcher).</summary>
@@ -378,6 +384,14 @@ public sealed class ScribeSeeder
                 if (string.IsNullOrEmpty(mediaPath))
                 {
                     continue;
+                }
+
+                // TM-27: collect id-correction candidates during the same walk. The worker will test
+                // each item's ids against TMDb by title and year before the pipelines of this cycle run.
+                var idCandidate = LibraryIdsWorker.FromItem(item);
+                if (idCandidate != null)
+                {
+                    snapshot.IdCandidates.Add(idCandidate);
                 }
 
                 // ST-08 (operator decision 15.12.2026: "The jf database is there for that"): no

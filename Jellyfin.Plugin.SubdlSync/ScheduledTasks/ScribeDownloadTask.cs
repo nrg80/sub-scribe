@@ -105,7 +105,10 @@ public class ScribeDownloadTask : IScheduledTask
         // marks itself when its own run begins (ScribeEventDispatcher.MarkDirectionRunning); this
         // task only records the outcome it waited for.
         var config = plugin.Configuration;
-        if (!config.AnyDownloadEnabled)
+        // TM-28: the library id correction worker needs the seeder even when both directions
+        // are switched off, so the task starts the cycle whenever EITHER a direction or the ids
+        // worker has work. The dispatcher then decides what actually runs.
+        if (!config.AnyDownloadEnabled && !config.CorrectLibraryIdsEnabled)
         {
             // LG-16 (operator decision 20.10.2026: "We have no disabled in the traffic light").
             // The lamps know run/ok/fail/cancel/skip/defer — a disabled direction rendered as a

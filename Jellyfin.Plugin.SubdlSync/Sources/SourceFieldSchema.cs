@@ -79,7 +79,8 @@ public sealed record SourceFieldVisibility(string Field, string Value);
 /// <param name="Min">Lower bound for <see cref="SourceFieldKind.Number"/>.</param>
 /// <param name="Max">Upper bound for <see cref="SourceFieldKind.Number"/>.</param>
 /// <param name="Options">The possibilities for <see cref="SourceFieldKind.Choice"/>.</param>
-/// <param name="VisibleWhen">Show only when another field has a certain value — or null.</param>
+/// <param name="VisibleWhen">Show only when another field has this value — or null.</param>
+/// <param name="RequiredWhen">Required only when another field has this value — or null.</param>
 /// <param name="HelpUrl">
 /// CF-10: the address that the help text may carry as a link — or null. The engine still
 /// delivers no markup; it names only the address and the word that becomes a link in the text.
@@ -102,6 +103,7 @@ public sealed record SourceField(
     double? Max = null,
     IReadOnlyList<string>? Options = null,
     SourceFieldVisibility? VisibleWhen = null,
+    SourceFieldVisibility? RequiredWhen = null,
     string? Group = null,
     string? HelpUrl = null,
     string? HelpLink = null)

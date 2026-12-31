@@ -911,7 +911,7 @@ def main():
           '"Autosync"' not in worker_src,
           "the worker row still carries the old spelling")
     check("the postprocessing row is named for the upload direction",
-          '"Upl. Postproc."' in worker_src and '"Postproc."' not in worker_src,
+          '"Postproc"' in worker_src and '"Upl. Postproc."' not in worker_src,
           "postprocessing row not renamed")
 
     # DL-25 (operator order 08.10.2026, corrected the same day): the auto-sync's light lives in the
@@ -1825,7 +1825,7 @@ def main():
           'id="RunPostprocessNow"' in html)
     # DL-18 (08.10.2026): the button starts the TASK, not the endpoint. The endpoint ran the work but
     # wrote no status row, so the operator saw an empty list and reported the run as not having happened
-    # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Upl. Postproc."
+    # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Postproc"
     # row, so the task route is the one that leaves evidence.
     # DL-18: the literal in the page is tied to the task's own Name — read from the source, not
     # repeated here. A hardcoded copy passes every green build while the browser answers
@@ -3300,6 +3300,42 @@ def main():
           'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
           'Default fehlt in der Beschreibung')
 
+    # LG-23 (Betreiberanweisung 31.12.2026): der Database-Console-Schalter steht direkt unter dem
+    # Memory-Schalter, wird geladen und gespeichert, und die Beschreibung nennt Default off.
+    check('LG-23: die Database console steht im Expert-Reiter unter General',
+          'id="DatabaseConsoleEnabled"' in general_block
+          and '<span>Database console</span>' in general_block
+          and 'Read and write the plugin\'s SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.' in general_block,
+          'Checkbox fehlt oder steht ausserhalb von Expert/General')
+    check('LG-23: der Schalter wird geladen und gespeichert',
+          "dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true;" in html
+          and "config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked;" in html
+          and html.count("document.querySelector('#DatabaseConsoleEnabled')") == 2,
+          'Lade- oder Speicherzeile fehlt')
+    check('LG-23: die Beschreibung nennt den Default off',
+          'Default: off.' in general_block.split('id="DatabaseConsoleEnabled"')[1][:500],
+          'Default fehlt in der Beschreibung')
+
+    # TM-27 (Betreiberanweisung 31.12.2026): der ID-Korrektur-Schalter steht im Essential-Reiter
+    # unter der eigenen Überschrift "Library IDs", direkt nach dem Block "Media files". Er darf
+    # nicht mehr im Expert-Reiter stehen.
+    essential_block = html[html.index('data-tab-content="essential"'):html.index('data-tab-content="status"')]
+    check('TM-27: die ID-Korrektur steht im Essential-Reiter unter Library IDs (nicht mehr in Expert)',
+          'id="CorrectLibraryIdsEnabled"' in essential_block
+          and '<h3>Library IDs</h3>' in essential_block
+          and '<span>Correct IMDb / TMDb ids from TMDb</span>' in essential_block
+          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
+          and 'id="CorrectLibraryIdsEnabled"' not in general_block,
+          'Checkbox fehlt, steht nicht unter Library IDs, oder noch im Expert-Reiter')
+    check('TM-27: der Schalter wird geladen und gespeichert',
+          "correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;" in html
+          and "config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked;" in html
+          and html.count("document.querySelector('#CorrectLibraryIdsEnabled')") == 2,
+          'Lade- oder Speicherzeile fehlt')
+    check('TM-27: die Beschreibung nennt den Default off',
+          'Default: off.' in essential_block.split('id="CorrectLibraryIdsEnabled"')[1][:500],
+          'Default fehlt in der Beschreibung')
+
     # LG-20 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
     # Felder klein, die Einzelabrufe gross. Die Seite muss beide lesen, sonst bleibt jede Lampe
     # auf "Checking..." stehen, obwohl die Zeilen ankommen.
@@ -3377,16 +3413,19 @@ def main():
           and 'x.Respaced' in html
           and "(x.Respaced ? ' spaced' : '')" in html
           and "'1d-rec'" in html
-          and "'1d-recovery'" in html
+          and "'Seeder · 1d recovery'" in html
           and "'1h-rec'" in html
-          and "'1h-recovery'" in html
-          and "'db refr.'" in html
-          and "'db refresh'" in html
-          and "'osh. r.'" in html
-          and "'oshash refresh'" in html
-          and "'postpr.'" in html
-          and "'postprocess'" in html
-          and "'refetch'" in html
+          and "'Seeder · 1h recovery'" in html
+          and "'Database'" in html
+          and "'Database'" in html
+          and "'OSHash'" in html
+          and "'OSHash'" in html
+          and "'Postproc'" in html
+          and "'Postproc'" in html
+          and "'Seeder'" in html
+          and "'Seeder · refetch'" in html
+          and "'IDs'" in html
+          and "'IDs'" in html
           and "return [k, k]" in html)
     check('RS-11-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
           "' spaced'" in html
@@ -3435,10 +3474,10 @@ def main():
     check('RS-11-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
           "case 'day':" in html
           and "'1d-rec'" in html
-          and "'1d-recovery'" in html
+          and "'Seeder · 1d recovery'" in html
           and "case 'hour':" in html
           and "'1h-rec'" in html
-          and "'1h-recovery'" in html)
+          and "'Seeder · 1h recovery'" in html)
     check('RS-11-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
     check('RS-11-Nachtrag 5/T774 (c): die Kurzform rechnet Monat/Tag ohne Jahr und ohne Felder',

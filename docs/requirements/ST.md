@@ -230,6 +230,7 @@ The four levels — pack, file, track and sidecar — carry their own short rand
 - Track id format is `#<fileId>#<trackNo>`, loose subtitle is `#<fileId>&<sidecarNo>`.
 - `ScribeIds.FileOf` extracts the file identifier from a track or sidecar id.
 - The leading `&` makes loose subtitles distinguishable from embedded tracks of the same file.
+- The primary key of an existing row is never changed; a write error clears the change tracker so the next save can run.
 
 ## ST-22 — A season pack is earned, never assumed
 
@@ -255,12 +256,12 @@ A pack upload sends `is_full_season=true` with the season and no episode range. 
 
 ## ST-24 — Title lock grows in steps
 
-The title lock grows in steps of five, thirty and ninety days, and from the fourth closure the title stays closed for good. The step is counted on the row.
+The title lock grows in steps of twelve, fifty and one hundred fifty-six hours, and from the fourth closure the title stays closed for good. The step is counted on the row.
 
-**Why** — because re-trying the same false title match every five days wastes work and still never succeeds after repeated failures.
+**Why** — because re-trying the same false title match every few hours wastes work and still never succeeds after repeated failures.
 
 **Details**
-- First closing = 5 days, second = 30 days, third = 90 days.
+- First closing = 12 hours, second = 50 hours, third = 156 hours.
 - Existing rows start the step count at one.
 - A permanent closure is logged as `for good`.
 
@@ -308,6 +309,7 @@ A source's direction switches, its access credentials and its source-specific sw
 - SubDL's API key, email and password move to the SubDL card.
 - The two daily-limit switches and the AI switch become SubDL source fields.
 - The `SubDL only` badge and marker fall away.
+- The card shows the effective direction value — the source file first, then the legacy configuration, then the source default.
 
 ## ST-29 — Source cards show four capability switches
 
@@ -352,6 +354,7 @@ The light of a source stands only in its row of the Endpoint order and depends o
 - `Participates` means configured AND at least one direction is enabled.
 - The order is redrawn from the save response so the light updates immediately.
 - The tab strip redraws from the same response to keep the tab lamp consistent.
+- A required field can be bound to a direction: SubDL requires the `Email` and `Password` fields only while `Upload` is enabled.
 
 ## ST-33 — Save only what moved and every switch has an evidenced effect
 
@@ -489,7 +492,7 @@ A closed title is a pause: the close date sits in the write date of its row. The
 **Why** — because a fixed short retry repeats the same false match forever, while scheduling openings in a second table adds state that can drift or be missed.
 
 **Details**
-- The ladder steps are 5 days, 30 days, 90 days, then closed for good.
+- The ladder steps are 12 hours, 50 hours, 156 hours, then closed for good.
 - Existing rows start the step count at one.
 - The offset is derived from the lock key, not from a random number.
 

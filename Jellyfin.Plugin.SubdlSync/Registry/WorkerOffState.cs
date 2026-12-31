@@ -71,6 +71,19 @@ public static class WorkerOffState
             return !Sources.SourceRegistry.MainSearchUploadOn(config);
         }
 
+        if (string.Equals(workerKey, WorkerRunRegistry.SeederKey, StringComparison.Ordinal))
+        {
+            // TM-28: the seeder has nothing to feed when neither direction is on — unless the library id
+            // worker is enabled: it is triggered by the seeder and still needs the walk.
+            return !config.AnyDownloadEnabled && !config.AnyUploadEnabled && !config.CorrectLibraryIdsEnabled;
+        }
+
+        if (string.Equals(workerKey, WorkerRunRegistry.LibraryIdsWorkerKey, StringComparison.Ordinal))
+        {
+            // TM-27: the library id correction worker is opt-in and default off.
+            return !config.CorrectLibraryIdsEnabled;
+        }
+
         return false;
     }
 

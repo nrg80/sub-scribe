@@ -407,6 +407,28 @@ internal static class Program
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, null) == TvstShowStatus.Unclear,
             "created+id, unclear+id, created without id, refused without id are four different answers");
 
+        // ---- 5b. TM-16: Nachsuche nach dem Anlegen — mehrere Versuche, frisch, mit Wartezeit -----
+        // Der Betreiber hat gemessen, dass die Kennung sofort steht, aber die Suche kann in dem Moment
+        // noch leer sein. Deshalb wird nach dem POST bis zu viermal nachgefragt, immer frisch (ohne
+        // Regal), mit 1 s / 2 s / 4 s Pause.
+        var delayedHandler = new DelayedTvstHandler(Fixture("add-tvshow-select.html"), revealSearchAfter: 2);
+        var delayedLookup = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(delayedHandler)));
+        var delayedStopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var delayedResult = await delayedLookup
+            .FindOrCreateAsync("Delayed Show", 2026, 1, "delayed", dryRun: false, CancellationToken.None)
+            .ConfigureAwait(false);
+        delayedStopwatch.Stop();
+        Check("tvst follow-up search retries until the new show appears — Created with id",
+            delayedResult.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Created
+            && delayedResult.TitleId == "7777"
+            && delayedHandler.Posts == 1
+            && delayedHandler.SearchGets >= 2
+            && delayedHandler.SearchGets <= 4
+            && delayedStopwatch.ElapsedMilliseconds >= 1000,
+            "state=" + delayedResult.State + " id=" + (delayedResult.TitleId ?? "<null>")
+            + " posts=" + delayedHandler.Posts + " searchGets=" + delayedHandler.SearchGets
+            + " ms=" + delayedStopwatch.ElapsedMilliseconds);
+
         // SR-46: the year match is on the FIRST year, not the range.
         var jahrTreffer = new List<Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ShowEntry>
         {
@@ -1880,6 +1902,71 @@ internal static class Program
             }
 
             return response;
+        }
+    }
+
+    /// <summary>TM-16: a handler that reveals the new show only after several search attempts.</summary>
+    private sealed class DelayedTvstHandler : HttpMessageHandler
+    {
+        private readonly string _showListHtml;
+        private readonly int _revealSearchAfter;
+
+        public int Posts { get; private set; }
+
+        public int SearchGets { get; private set; }
+
+        public DelayedTvstHandler(string showListHtml, int revealSearchAfter)
+        {
+            _showListHtml = showListHtml;
+            _revealSearchAfter = revealSearchAfter;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri?.ToString() ?? string.Empty;
+            if (request.Method == HttpMethod.Post)
+            {
+                Posts++;
+                var response = new HttpResponseMessage(HttpStatusCode.Found)
+                {
+                    Headers = { Location = new Uri("https://www.tvsubtitles.net/add-tvshow.php?done=yes") },
+                    Content = new StringContent(string.Empty, Encoding.UTF8, "text/html"),
+                };
+                return Task.FromResult(response);
+            }
+
+            if (url.Contains("/search2.php", StringComparison.Ordinal))
+            {
+                SearchGets++;
+                string body;
+                if (SearchGets <= _revealSearchAfter)
+                {
+                    body = "<html>No results found</html>";
+                }
+                else
+                {
+                    body = "<html><a href=\"/tvshow-7777.html\">Delayed Show (2026)</a></html>";
+                }
+
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(body, Encoding.UTF8, "text/html"),
+                });
+            }
+
+            if (url.Contains("/add.html", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(_showListHtml, Encoding.UTF8, "text/html"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<html>ok</html>", Encoding.UTF8, "text/html"),
+            });
         }
     }
 

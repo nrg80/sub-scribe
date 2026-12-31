@@ -10,11 +10,13 @@
 // See the GNU General Public License for more details.
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Qa;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
@@ -356,6 +358,239 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
+    /// TM-05 (31.12.2026): all TMDb candidates that match the title AND the requested year.
+    /// Used by the runtime-aware id check; the ordinary strict title+year path stops at the first
+    /// match, but runtime disambiguation needs the full list.
+    /// </summary>
+    private async Task<System.Collections.Generic.List<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)>> ResolveTitleYearCandidatesAsync(
+        string title, int? year, bool preferSeries, CancellationToken ct)
+    {
+        var empty = new System.Collections.Generic.List<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)>();
+        if (!IsConfigured || string.IsNullOrWhiteSpace(title) || AuthBroken || year is not int wantYear)
+        {
+            return empty;
+        }
+
+        var lookupTitle = ComparisonTitle(title);
+        var cacheKey = ("multi-candidates:" + lookupTitle.ToUpperInvariant() + "|" + wantYear.ToString(CultureInfo.InvariantCulture), preferSeries);
+        lock (_cache)
+        {
+            if (TryCache(cacheKey, out var cached) && cached is not null)
+            {
+                var list = new System.Collections.Generic.List<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)>();
+                foreach (var segment in cached.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = segment.Split('|');
+                    if (parts.Length >= 3
+                        && bool.TryParse(parts[1], out var isSeriesCand)
+                        && bool.TryParse(parts[2], out var foundCand))
+                    {
+                        list.Add((parts.Length >= 4 ? parts[3] : null, parts[0], foundCand, isSeriesCand));
+                    }
+                }
+
+                if (list.Count > 0 || cached == string.Empty)
+                {
+                    return list;
+                }
+            }
+        }
+
+        var candidates = new System.Collections.Generic.List<(string? Imdb, string? Tmdb, bool Found, bool IsSeries)>();
+        try
+        {
+            string pathAndQuery = $"search/multi?query={Uri.EscapeDataString(lookupTitle)}";
+            string url = TmdbUrl(pathAndQuery);
+            using var req = BuildTmdbRequest(url);
+            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            TraceCall("GET", url, (int)resp.StatusCode);
+            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                HandleAuthFailure();
+            }
+            else if (resp.IsSuccessStatusCode)
+            {
+                using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+                if (doc.RootElement.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var hit in results.EnumerateArray())
+                    {
+                        if (!hit.TryGetProperty("media_type", out var mtEl) || mtEl.ValueKind != JsonValueKind.String)
+                        {
+                            continue;
+                        }
+
+                        var mt = mtEl.GetString();
+                        if (mt is not ("movie" or "tv"))
+                        {
+                            continue;
+                        }
+
+                        if (!hit.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.Number)
+                        {
+                            continue;
+                        }
+
+                        bool hitIsSeries = mt == "tv";
+                        int? hitYear = null;
+                        var dateField = hitIsSeries ? "first_air_date" : "release_date";
+                        if (hit.TryGetProperty(dateField, out var dateEl) && dateEl.ValueKind == JsonValueKind.String)
+                        {
+                            var raw = dateEl.GetString();
+                            if (raw is { Length: >= 4 } && int.TryParse(raw.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var hy))
+                            {
+                                hitYear = hy;
+                            }
+                        }
+
+                        if (hitYear is int matchedHy && matchedHy == wantYear)
+                        {
+                            candidates.Add((null, idEl.GetInt32().ToString(CultureInfo.InvariantCulture), true, hitIsSeries));
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace?.Invoke($"[TMDB] candidate search failed ({lookupTitle}): {ex.Message}");
+        }
+
+        lock (_cache)
+        {
+            var cacheValue = candidates.Count == 0
+                ? string.Empty
+                : string.Join(";", candidates.Select(c =>
+                    $"{c.Tmdb}|{c.IsSeries}|{c.Found}|{(c.Imdb ?? string.Empty)}"));
+            SetCache(cacheKey, cacheValue);
+        }
+
+        return candidates;
+    }
+
+    /// <summary>
+    /// TM-05 (31.12.2026): the runtime of a TMDb entity in seconds. Films use <c>runtime</c>
+    /// (minutes); series use the runtime of the concrete episode when season and episode are known,
+    /// otherwise the first value of <c>episode_run_time</c> (minutes) as the episode length.
+    /// Null when TMDb has no runtime or the request fails.
+    /// </summary>
+    private async Task<long?> GetRuntimeSecondsAsync(string tmdbId, bool isSeries, int? season, int? episode, CancellationToken ct)
+    {
+        if (!IsConfigured || string.IsNullOrWhiteSpace(tmdbId) || AuthBroken)
+        {
+            return null;
+        }
+
+        bool hasEpisode = isSeries && season.HasValue && episode.HasValue;
+        var key = ("runtime:" + tmdbId + (hasEpisode ? $":{season.Value}x{episode.Value}" : string.Empty), isSeries);
+        lock (_cache)
+        {
+            if (TryCache(key, out var cached))
+            {
+                return cached is null ? null
+                    : (long.TryParse(cached, NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : null);
+            }
+        }
+
+        long? runtime = null;
+        try
+        {
+            if (hasEpisode)
+            {
+                string epUrl = TmdbUrl($"tv/{Uri.EscapeDataString(tmdbId)}/season/{season.Value}/episode/{episode.Value}");
+                using var epReq = BuildTmdbRequest(epUrl);
+                using var epResp = await _http.SendAsync(epReq, ct).ConfigureAwait(false);
+                TraceCall("GET", epUrl, (int)epResp.StatusCode);
+                if (epResp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                {
+                    HandleAuthFailure();
+                }
+                else if (epResp.IsSuccessStatusCode)
+                {
+                    using var doc = await JsonDocument.ParseAsync(await epResp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+                    if (doc.RootElement.TryGetProperty("runtime", out var rtEl) && rtEl.ValueKind == JsonValueKind.Number)
+                    {
+                        int v = rtEl.GetInt32();
+                        if (v > 0)
+                        {
+                            runtime = v * 60L;
+                        }
+                    }
+                }
+
+                if (runtime.HasValue)
+                {
+                    lock (_cache)
+                    {
+                        SetCache(key, runtime.Value.ToString(CultureInfo.InvariantCulture));
+                    }
+
+                    return runtime;
+                }
+            }
+
+            string kind = isSeries ? "tv" : "movie";
+            string url = TmdbUrl($"{kind}/{Uri.EscapeDataString(tmdbId)}");
+            using var req = BuildTmdbRequest(url);
+            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            TraceCall("GET", url, (int)resp.StatusCode);
+            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                HandleAuthFailure();
+            }
+            else if (resp.IsSuccessStatusCode)
+            {
+                using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+                if (isSeries)
+                {
+                    if (doc.RootElement.TryGetProperty("episode_run_time", out var ert) && ert.ValueKind == JsonValueKind.Array)
+                    {
+                        var values = new System.Collections.Generic.List<int>();
+                        foreach (var el in ert.EnumerateArray())
+                        {
+                            if (el.ValueKind == JsonValueKind.Number)
+                            {
+                                int v = el.GetInt32();
+                                if (v > 0)
+                                {
+                                    values.Add(v);
+                                }
+                            }
+                        }
+
+                        if (values.Count > 0)
+                        {
+                            runtime = (long)values.Average() * 60L;
+                        }
+                    }
+                }
+                else
+                {
+                    if (doc.RootElement.TryGetProperty("runtime", out var rtEl) && rtEl.ValueKind == JsonValueKind.Number)
+                    {
+                        int v = rtEl.GetInt32();
+                        if (v > 0)
+                        {
+                            runtime = v * 60L;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace?.Invoke($"[TMDB] runtime lookup failed ({tmdbId}): {ex.Message}");
+        }
+
+        lock (_cache)
+        {
+            SetCache(key, runtime?.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return runtime;
+    }
+
+    /// <summary>
     /// Handles the 401 case: report once (Normal level via event) and switch into
     /// AuthBroken mode — every further call short-circuits to null without a request.
     /// </summary>
@@ -388,7 +623,8 @@ public sealed class TmdbImdbResolver
     /// </para>
     /// </summary>
     /// <returns>Ids, the type TMDb reported, and whether a correction was applied.</returns>
-    public async Task<(string? Imdb, string? Tmdb, bool IsSeries, bool Corrected)> VerifyIdsAgainstTmdbAsync(string? jfImdb, string? jfTmdb, string title, int? year, bool isSeries, CancellationToken ct)
+    public async Task<(string? Imdb, string? Tmdb, bool IsSeries, bool Corrected)> VerifyIdsAgainstTmdbAsync(
+        string? jfImdb, string? jfTmdb, string title, int? year, bool isSeries, long? runtimeSeconds, int sharePercent, int? season = null, int? episode = null, CancellationToken ct = default)
     {
         if (!IsConfigured || AuthBroken)
         {
@@ -402,43 +638,148 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // The file name's year is the caller's job to prefer (TM-05: the name states what
-        // a file IS); this step only needs the year it is handed.
-        var strict = await ResolveByTitleYearAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
-        if (!strict.Found || string.IsNullOrWhiteSpace(strict.Tmdb))
+        // TM-05 (31.12.2026): when no runtime is known on either side, keep the old
+        // strict title+year behaviour — nothing to disambiguate, nothing to correct on
+        // runtime grounds.
+        if (runtimeSeconds is null or <= 0)
         {
-            // TMDb has no hit for this title at this year. That is not proof of a wrong id
-            // (a title spelled differently, or a year TMDb carries under another season),
-            // so Jellyfin's ids stand untouched.
+            var strict = await ResolveByTitleYearAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
+            if (!strict.Found || string.IsNullOrWhiteSpace(strict.Tmdb))
+            {
+                Trace?.Invoke($"[TMDB] id test: no exact title+year hit for \"{title}\" ({wantYear}) — keeping Jellyfin's ids");
+                return (jfImdb, jfTmdb, isSeries, false);
+            }
+
+            var entschiedenOhneLaufzeit = MergeVerifiedIds(jfImdb, jfTmdb, strict.Imdb, strict.Tmdb, strict.IsSeries, isSeries);
+            if (!entschiedenOhneLaufzeit.Corrected)
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {strict.Tmdb}");
+                return entschiedenOhneLaufzeit;
+            }
+
+            IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={strict.Tmdb} imdb={strict.Imdb ?? "-"} — using the TMDb id.");
+            if (!string.Equals(strict.Tmdb, jfTmdb, StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(entschiedenOhneLaufzeit.Imdb)
+                && !string.IsNullOrWhiteSpace(jfImdb))
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {strict.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+            }
+
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschiedenOhneLaufzeit.Tmdb} imdb {entschiedenOhneLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
+            return entschiedenOhneLaufzeit;
+        }
+
+        // Runtime-aware path: collect every title+year candidate and pick the one whose
+        // runtime covers the file, using the same window the download QA already uses.
+        var candidates = await ResolveTitleYearCandidatesAsync(title, wantYear, isSeries, ct).ConfigureAwait(false);
+        if (candidates.Count == 0)
+        {
             Trace?.Invoke($"[TMDB] id test: no exact title+year hit for \"{title}\" ({wantYear}) — keeping Jellyfin's ids");
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // TM-07: the PAIR decides, not the individual id. Before, "Corrected"
-        // merely meant "TMDb id differs", and the return mixed the OLD IMDb with the NEW TMDb id
-        // when the hit had no IMDb — a pair made of two series.
-        var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, strict.Imdb, strict.Tmdb, strict.IsSeries, isSeries);
-        if (!entschieden.Corrected)
+        // Only one candidate and it already matches Jellyfin's id: no detail query is
+        // needed (operator instruction: do not pay a runtime lookup for every film).
+        if (candidates.Count == 1
+            && string.Equals(candidates[0].Tmdb, jfTmdb, StringComparison.Ordinal)
+            && candidates[0].IsSeries == isSeries)
         {
-            // TMDb's own title+year answer IS Jellyfin's pair — real confirmation, not the
-            // pair check's tautology.
-            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {strict.Tmdb}");
+            var bestaetigt = candidates[0];
+            bestaetigt.Imdb ??= await ResolveImdbAsync(bestaetigt.Tmdb!, bestaetigt.IsSeries, ct).ConfigureAwait(false);
+            var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, bestaetigt.Imdb, bestaetigt.Tmdb, bestaetigt.IsSeries, isSeries);
+            if (!entschieden.Corrected)
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {bestaetigt.Tmdb}");
+                return entschieden;
+            }
+
+            IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={bestaetigt.Tmdb} imdb={bestaetigt.Imdb ?? "-"} — using the TMDb id.");
+            if (!string.Equals(bestaetigt.Tmdb, jfTmdb, StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(entschieden.Imdb)
+                && !string.IsNullOrWhiteSpace(jfImdb))
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {bestaetigt.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+            }
+
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
             return entschieden;
         }
 
-        // A different entity carries this title in this year — TMDb wins, ids and type.
-        IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={strict.Tmdb} imdb={strict.Imdb ?? "-"} — using the TMDb id.");
-        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
-        return entschieden;
+        // Multiple candidates or the current id does not match the first one: fetch the
+        // runtimes and decide by coverage.
+        var withRuntime = new System.Collections.Generic.List<((string? Imdb, string? Tmdb, bool Found, bool IsSeries) Candidate, long? Runtime)>();
+        foreach (var candidate in candidates)
+        {
+            long? rt = null;
+            if (!string.IsNullOrWhiteSpace(candidate.Tmdb))
+            {
+                rt = await GetRuntimeSecondsAsync(candidate.Tmdb, candidate.IsSeries, season, episode, ct).ConfigureAwait(false);
+            }
+
+            withRuntime.Add((candidate, rt));
+        }
+
+        long fileRuntime = runtimeSeconds.Value;
+        int floor = RuntimeWindow.FloorFor(isSeries);
+
+        // Does the id Jellyfin already carries cover the file runtime? Then nothing changes.
+        var currentMatch = withRuntime.FirstOrDefault(x =>
+            string.Equals(x.Candidate.Tmdb, jfTmdb, StringComparison.Ordinal)
+            && x.Runtime.HasValue
+            && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, floor, sharePercent));
+        if (!string.IsNullOrWhiteSpace(currentMatch.Candidate.Tmdb))
+        {
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min — Jellyfin's tmdb {jfTmdb} covers the runtime, no correction");
+            return (jfImdb, jfTmdb, isSeries, false);
+        }
+
+        // Pick the covering candidate whose runtime is closest to the file runtime.
+        // If several are equally close, the earlier hit in the TMDb list wins.
+        var covering = withRuntime
+            .Where(x =>
+                x.Runtime.HasValue
+                && RuntimeWindow.Covers(x.Runtime.Value, fileRuntime, RuntimeWindow.FloorFor(x.Candidate.IsSeries), sharePercent))
+            .OrderBy(x => Math.Abs(x.Runtime.Value - fileRuntime))
+            .FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(covering.Candidate.Tmdb))
+        {
+            var runtimes = string.Join(", ", withRuntime
+                .Where(x => x.Runtime.HasValue)
+                .Select(x => $"tmdb {x.Candidate.Tmdb}={x.Runtime.Value / 60}m"));
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min found no covering candidate — {runtimes}");
+            return (jfImdb, jfTmdb, isSeries, false);
+        }
+
+        var chosen = covering.Candidate;
+        chosen.Imdb ??= await ResolveImdbAsync(chosen.Tmdb!, chosen.IsSeries, ct).ConfigureAwait(false);
+        var entschiedenLaufzeit = MergeVerifiedIds(jfImdb, jfTmdb, chosen.Imdb, chosen.Tmdb, chosen.IsSeries, isSeries);
+        if (!entschiedenLaufzeit.Corrected)
+        {
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min confirms Jellyfin's tmdb {chosen.Tmdb}");
+            return entschiedenLaufzeit;
+        }
+
+        IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's runtime match says tmdb={chosen.Tmdb} imdb={chosen.Imdb ?? "-"} — using the TMDb id.");
+        if (!string.Equals(chosen.Tmdb, jfTmdb, StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(entschiedenLaufzeit.Imdb)
+            && !string.IsNullOrWhiteSpace(jfImdb))
+        {
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {chosen.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+        }
+
+        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min → tmdb {entschiedenLaufzeit.Tmdb} imdb {entschiedenLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
+        return entschiedenLaufzeit;
     }
 
     /// <summary>
     /// TM-07: what becomes of Jellyfin's ids and TMDb's counter-answer — as pure arithmetic, so
-    /// the rule is testable. Three sentences: (1) TMDb wins. (2) **A pair stays a pair:** if the
-    /// hit has no IMDb id, Jellyfin's IMDb is not carried over but **discarded** —
-    /// otherwise the series of one title would stand next to the id of another. (3) `Corrected` means
-    /// "what comes out differs from what came in" — not "TMDb had a different
-    /// id"; before, callers reported a correction where nothing changed.
+    /// the rule is testable. Four sentences: (1) TMDb wins on its own id and on the media kind.
+    /// (2) **A pair stays a pair when the TMDb id does not change:** if the hit has the same
+    /// TMDb id but no IMDb id, Jellyfin's existing IMDb id is kept — nothing is corrected and
+    /// nothing is deleted. (3) **A pair is rebuilt when the TMDb id changes:** if the new TMDb hit
+    /// carries no IMDb id, Jellyfin's old IMDb id is discarded (otherwise it would stand next to
+    /// the wrong TMDb id). (4) `Corrected` means "what comes out differs from what came in" — not
+    /// "TMDb had a different id"; before, callers reported a correction where nothing changed.
     /// </summary>
     /// <param name="jfImdb">IMDb id that Jellyfin carries.</param>
     /// <param name="jfTmdb">TMDb id that Jellyfin carries.</param>
@@ -450,10 +791,25 @@ public sealed class TmdbImdbResolver
     public static (string? Imdb, string? Tmdb, bool IsSeries, bool Corrected) MergeVerifiedIds(
         string? jfImdb, string? jfTmdb, string? strictImdb, string? strictTmdb, bool strictIsSeries, bool isSeries)
     {
-        string? imdb = string.IsNullOrWhiteSpace(strictImdb) ? null : strictImdb;
+        bool tmdbChanged = !string.Equals(strictTmdb, jfTmdb, StringComparison.Ordinal);
+        bool typeChanged = strictIsSeries != isSeries;
+
+        string? imdb;
+        if (!tmdbChanged
+            && string.IsNullOrWhiteSpace(strictImdb)
+            && !string.IsNullOrWhiteSpace(jfImdb))
+        {
+            // Same TMDb id, TMDb provides no IMDb id, Jellyfin has one → keep Jellyfin's id.
+            imdb = jfImdb;
+        }
+        else
+        {
+            imdb = string.IsNullOrWhiteSpace(strictImdb) ? null : strictImdb;
+        }
+
         bool corrected = !string.Equals(imdb, jfImdb, StringComparison.Ordinal)
-                         || !string.Equals(strictTmdb, jfTmdb, StringComparison.Ordinal)
-                         || strictIsSeries != isSeries;
+                         || tmdbChanged
+                         || typeChanged;
         return (imdb, strictTmdb, strictIsSeries, corrected);
     }
 
@@ -475,7 +831,7 @@ public sealed class TmdbImdbResolver
         var key = ("id:" + tmdbId, isSeries);
         lock (_cache)
         {
-            if (TryCache(key, out var cached))
+            if (TryCache(key, out var cached) && !string.IsNullOrWhiteSpace(cached))
             {
                 return cached;
             }
@@ -541,9 +897,12 @@ public sealed class TmdbImdbResolver
             // network/API error → null (caller keeps waiting or skips); cached negative too
         }
 
-        lock (_cache)
+        if (!string.IsNullOrWhiteSpace(imdb))
         {
-            SetCache(key, imdb);
+            lock (_cache)
+            {
+                SetCache(key, imdb);
+            }
         }
 
         return imdb;

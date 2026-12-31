@@ -355,6 +355,12 @@ public sealed class WorkerRunRegistry
     public const string AutoSyncWorkerKey = "ScribeAutoSyncTask";
 
     /// <summary>
+    /// TM-27 (operator instruction 31.12.2026): the library id correction worker. Runs before the
+    /// pipelines of the same cycle so upload/download see the corrected ids.
+    /// </summary>
+    public const string LibraryIdsWorkerKey = "ScribeLibraryIdsWorker";
+
+    /// <summary>
     /// DL-22 (operator order 08.10.2026): the auto-sync's display name, in one place. The worker
     /// type carries it too (<see cref="Qa.AutoSyncWorker.Name"/>); this constant is the registry's
     /// copy so the row and the worker cannot be renamed apart.
@@ -467,10 +473,11 @@ public sealed class WorkerRunRegistry
     public static readonly (string Key, string Name)[] KnownWorkers =
     [
         (SeederKey, "Seeder"),
+        (LibraryIdsWorkerKey, "IDs"),
         (DownloadWorkerKey, "Download"),
         (AutoSyncWorkerKey, "Auto-Sync"),
         (UploadWorkerKey, "Upload"),
-        ("SubDLPostprocessTask", "Upl. Postproc."),
+        ("SubDLPostprocessTask", "Postproc"),
         ("SubdlSyncDatabaseRefreshTask", "Database"),
         ("SubdlSyncOshashRefreshTask", "OSHash"),
     ];

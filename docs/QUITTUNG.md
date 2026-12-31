@@ -69,7 +69,7 @@ Für jede Quelle gibt es drei Zustände, und sie liegen in drei Speichern mit ve
   immer, bis ein Erfolg oder geänderter Text sie löst. Jede substanzielle Absage schließt die ganze
   Datei für diese Quelle, Grund egal (UP-40).
 - **pausiert** — `TitleFailureStore`, Schlüssel Quelle + Titel, mit Stufe und Fälligkeit (5/30/90
-  Tage; 1/7/30 Tage, wenn die Seite den Titel ohne Kennung angelegt hat).
+  Tage; 12/50/156 Stunden, wenn die Seite den Titel ohne Kennung angelegt hat).
 
 Die Pause hängt am Titel (alle Spuren, alle Sprachen), Quittung und Absage an der Spur. **Eine Pause
 schreibt keine Absage:** sie ist in diesem Durchgang nur ein Skip, die Datei bleibt für diese Quelle

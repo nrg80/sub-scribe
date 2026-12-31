@@ -947,10 +947,13 @@ public class ScribeStatusController : ControllerBase
 
                 // RS-11-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
                 // switches. Both on → both; only download → download; only upload → upload; neither →
-                // the refetch row is omitted entirely.
+                // the refetch row is omitted entirely, unless the library id correction worker is
+                // enabled, in which case the cycle still runs and the row shows a seed cycle without
+                // a direction pipeline.
                 string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
                     : cfg.AnyDownloadEnabled ? "download"
                     : cfg.AnyUploadEnabled ? "upload"
+                    : cfg.CorrectLibraryIdsEnabled ? "both"
                     : null;
 
                 // RS-11-Nachtrag 2: the regular refetch anchor (from the configured interval).
@@ -959,6 +962,10 @@ public class ScribeStatusController : ControllerBase
                 {
                     var refetchRetry = ComputeRetryCounts(coordNext, refetchDirection, "refetch", false);
                     fireNextItems.Add((refetchDirection, "refetch", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit));
+                    if (cfg.CorrectLibraryIdsEnabled)
+                    {
+                        fireNextItems.Add((refetchDirection, "ids", false, refetchFire.Value, 0, 0));
+                    }
                 }
 
                 // RS-11-Nachtrag 3: database refresh, OSHash refresh and upload postprocessing
@@ -999,6 +1006,10 @@ public class ScribeStatusController : ControllerBase
                 {
                     var cycleRetry = ComputeRetryCounts(coordNext, refetchDirection, "refetch", true);
                     fireNextItems.Add((refetchDirection, "refetch", true, cycleDeferral.DueUtc.Value, cycleRetry.RetryCount, cycleRetry.RetryLimit));
+                    if (cfg.CorrectLibraryIdsEnabled)
+                    {
+                        fireNextItems.Add((refetchDirection, "ids", true, cycleDeferral.DueUtc.Value, 0, 0));
+                    }
                 }
             }
         }

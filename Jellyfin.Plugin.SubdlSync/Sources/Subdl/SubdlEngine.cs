@@ -161,10 +161,12 @@ public sealed class SubdlEngine : ISourceEngine
         new(FieldAccount, "Email", SourceFieldKind.Text,
             Help: "Login credentials at subdl.com.",
             HelpUrl: "https://subdl.com", HelpLink: "subdl.com",
-            VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set")),
+            VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set"),
+            RequiredWhen: new SourceFieldVisibility(FieldUploadEnabled, "true")),
         new(FieldPassword, "Password", SourceFieldKind.Secret,
             Help: null,
-            VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set")),
+            VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set"),
+            RequiredWhen: new SourceFieldVisibility(FieldUploadEnabled, "true")),
         // ST-30: the address is NO field any more (operator announcement 22.11.2026: "Well address is not
         // needed … Url is fixed, no gui need"). It stands as a constant in the client of this build; a
         // setting for it would be a question nobody has to answer.

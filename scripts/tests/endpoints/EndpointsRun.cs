@@ -36,15 +36,23 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 using Jellyfin.Plugin.SubScribe.Sources;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class Program
 {
@@ -819,7 +827,7 @@ internal static class Program
         var taskSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDownloadTask.cs"));
         var offStateSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/WorkerOffState.cs"));
         Check("the download task asks whether ANY source downloads, not whether SubDL does",
-            taskSource.Contains("if (!config.AnyDownloadEnabled)", StringComparison.Ordinal)
+            taskSource.Contains("config.AnyDownloadEnabled", StringComparison.Ordinal)
             && !taskSource.Contains("IsDownloadEnabled(SubtitleProvider.Subdl)", StringComparison.Ordinal));
 
         // SR-24 (Betreiber-Entscheid 30.11.2026: „nur diejenigen engines refiren die ins quota gelaufen
@@ -2180,9 +2188,9 @@ internal static class Program
             && titelstore.Contains("NoIdReasonPrefix = \"no id: \"", StringComparison.Ordinal)
             && titelstore.Contains("public static void CloseWithoutId(string source, string titleId, string state)", StringComparison.Ordinal)
             && titelstore.Contains("public static bool GivenUpWithoutId(string source, string titleId)", StringComparison.Ordinal)
-            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromDays(1),\n        TimeSpan.FromDays(7),\n        TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromHours(12),\n        TimeSpan.FromHours(50),\n        TimeSpan.FromHours(156),", StringComparison.Ordinal)
             && titelstore.Contains("ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason))", StringComparison.Ordinal),
-            "die Leiter 1/7/30 fehlt oder wird nicht gelesen");
+            "die Leiter 12/50/156 fehlt oder wird nicht gelesen");
 
         var pipe1192 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("TM-19: beide Adressen pausieren statt zu schliessen und markieren erst nach der Leiter",
@@ -2592,7 +2600,7 @@ internal static class Program
             // "Titel belegt, Kennung fehlt".
             && up605.Contains("a => a.Title.Settled", StringComparison.Ordinal)
             && up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            // TM-19: der Beleg schliesst nicht mehr, er pausiert den Titel (1, 7, 30 Tage).
+            // TM-19: der Beleg schliesst nicht mehr, er pausiert den Titel (12, 50, 156 Stunden).
             && up605.Contains("TitleFailureStore.CloseWithoutId(", StringComparison.Ordinal));
         Check("TM-18: ohne Urteil gibt es NoVerdict statt eines geschlossenen Titels",
             up605.Contains("return UploadResult.NoVerdict(\"film-source-title-no-verdict\");", StringComparison.Ordinal)
@@ -2668,7 +2676,7 @@ internal static class Program
             && up605.Contains("return UploadResult.Skipped(\"second-source-title-closed\");", StringComparison.Ordinal));
 
         // --- TM-18: anlegen, nachsuchen, bei Nichtfund das Paar schliessen --------------------------
-        Check("TM-18: beide Belege der Seite pausieren das Paar auf der 1/7/30-Leiter, andere Neins nicht (TM-19)",
+        Check("TM-18: beide Belege der Seite pausieren das Paar auf der 12/50/156-Leiter, andere Neins nicht (TM-19)",
             up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
             && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
@@ -2733,11 +2741,11 @@ internal static class Program
             result603.Contains("public bool SourceAccepted { get; private init; }", StringComparison.Ordinal)
             && result603.Contains("public static UploadResult AcceptedWithoutId(string reason)", StringComparison.Ordinal)
             && result603.Contains("SourceAccepted = true, Reason = reason, Verdict = UploadVerdict.AcceptedWithoutId", StringComparison.Ordinal));
-        Check("TM-18: die Film-Adresse wartet ohne Kennung 1, 7, 30 Tage statt sofort anzunehmen (TM-19)",
+        Check("TM-18: die Film-Adresse wartet ohne Kennung 12, 50, 156 Stunden statt sofort anzunehmen (TM-19)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
             && upload603.Contains("return UploadResult.NoVerdict(\"film-source-movie-id-not-readable\");", StringComparison.Ordinal));
-        Check("TM-18: die Serien-Adresse (tvst) wartet genauso 1, 7, 30 Tage (TM-19)",
+        Check("TM-18: die Serien-Adresse (tvst) wartet genauso 12, 50, 156 Stunden (TM-19)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
             && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
             && upload603.Contains("return UploadResult.NoVerdict(\"second-source-show-id-not-readable\");", StringComparison.Ordinal));
@@ -5503,10 +5511,13 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"))
             .ConfigureAwait(false);
         Check(
-            "QA-17: a failed cycle logs the exception with its stack — the message alone named no site",
-            dispatchQuelle.Contains("_logger.LogError(\n", StringComparison.Ordinal)
-            && dispatchQuelle.Contains("MarkCycleFailure(ex.Message)", StringComparison.Ordinal)
-            && dispatchQuelle.Contains("cycle failed: {Msg} (see the exception below for the site)", StringComparison.Ordinal));
+            "QA-17: a failed cycle marks the direction as failed with an empty detail and logs nothing in the cycle path",
+            !dispatchQuelle.Contains("[Sub Scribe-Dispatch] Cycle failed: {Msg}", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("during-cycle follow-up failed: {Msg}", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("cycle failed: {Msg} (see the exception below for the site)", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("MarkCycleFailure(ex.Message)", StringComparison.Ordinal)
+            && dispatchQuelle.Contains("SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty)", StringComparison.Ordinal)
+            && dispatchQuelle.Contains("SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty)", StringComparison.Ordinal));
 
         // ---- ST-18: eine Datei zurueck in die Queue, ohne den Store zu verwerfen ------------------
         string resetDatei = await File.ReadAllTextAsync(
@@ -5850,18 +5861,28 @@ internal static class Program
             statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit))", StringComparison.Ordinal),
             "postprocessing still carries 'both'");
         Check(
-            "RS-11-Nachtrag 6: the regular refetch anchor takes its direction from the switches",
+            "RS-11-Nachtrag 6: the regular refetch anchor takes its direction from the switches and falls back to both when only library ids are enabled",
             statusDatei.Contains("refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? \"both\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyDownloadEnabled ? \"download\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyUploadEnabled ? \"upload\"", StringComparison.Ordinal)
+            && statusDatei.Contains("cfg.CorrectLibraryIdsEnabled ? \"both\"", StringComparison.Ordinal)
             && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit))", StringComparison.Ordinal),
-            "refetch direction is not derived from the switches");
+            "refetch direction is not derived from the switches or ids-only fallback is missing");
         Check(
             "RS-11-Nachtrag 6: refetch is omitted when neither direction is enabled",
             statusDatei.Contains("refetchDirection != null", StringComparison.Ordinal)
             && statusDatei.Contains("if (refetchDirection != null && refetchFire.HasValue)", StringComparison.Ordinal)
             && statusDatei.Contains("if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)", StringComparison.Ordinal),
             "refetch row is not gated by direction switches");
+        Check(
+            "TM-28: the ids worker is listed in Next activities with the same refetch anchor",
+            statusDatei.Contains("if (cfg.CorrectLibraryIdsEnabled)", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"ids\", false, refetchFire.Value, 0, 0))", StringComparison.Ordinal),
+            "ids row is missing from the regular refetch anchor");
+        Check(
+            "TM-28: the ids worker is listed in Next activities for the deferred cycle too",
+            statusDatei.Contains("fireNextItems.Add((refetchDirection, \"ids\", true, cycleDeferral.DueUtc.Value, 0, 0))", StringComparison.Ordinal),
+            "ids row is missing from the deferred cycle");
 
         // RS-11-Nachtrag 6: arrival already latches the direction at arm time; verify the gate.
         string dispDatei = await File.ReadAllTextAsync(
@@ -5911,6 +5932,45 @@ internal static class Program
             typWechsel.Corrected && !typWechsel.IsSeries,
             "Corrected=" + typWechsel.Corrected + " IsSeries=" + typWechsel.IsSeries);
 
+        // Befund 31.12.2026: 431 Episoden verloren ihre IMDb-Id, weil bei gleicher TMDb-Id die
+        // leere TMDb-Antwort die bestehende IMDb-Id ueberschrieben hat. Neu: gleiche TMDb-Id +
+        // keine IMDb-Id von TMDb -> Jellyfins IMDb-Id bleibt, keine Korrektur.
+        var gleichOhneImdb = Jellyfin.Plugin.SubScribe.Api.TmdbImdbResolver.MergeVerifiedIds(
+            "tt36885662", "291084", null, "291084", true, true);
+        Check(
+            "TM-07: gleiche TMDb-Id und keine IMDb-Id von TMDb -> Jellyfins IMDb bleibt stehen, keine Korrektur",
+            !gleichOhneImdb.Corrected
+            && string.Equals(gleichOhneImdb.Imdb, "tt36885662", StringComparison.Ordinal)
+            && string.Equals(gleichOhneImdb.Tmdb, "291084", StringComparison.Ordinal),
+            $"imdb={gleichOhneImdb.Imdb ?? "null"} tmdb={gleichOhneImdb.Tmdb} corrected={gleichOhneImdb.Corrected}");
+
+        // Rueckholen der 431: ein Item mit TMDb-Id und ohne IMDb-Id bekommt die IMDb-Id ueber
+        // ResolveImdbAsync wieder, und MergeVerifiedIds meldet Corrected=true.
+        var recoverResolver = new TmdbImdbResolver(new HttpClient(new RecoverImdbTmdbHandler()), "recover-key");
+        string? recoveredImdb = await recoverResolver.ResolveImdbAsync("291084", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ResolveImdbAsync liefert die IMDb-Id aus /external_ids, wenn das Detail-Endpoint keine nennt",
+            string.Equals(recoveredImdb, "tt36885662", StringComparison.Ordinal),
+            "recovered=" + (recoveredImdb ?? "null"));
+
+        var recoveredMerge = Jellyfin.Plugin.SubScribe.Api.TmdbImdbResolver.MergeVerifiedIds(
+            null, "291084", recoveredImdb, "291084", true, true);
+        Check(
+            "TM-07: Item ohne IMDb bekommt die gelieferte IMDb-Id gesetzt und meldet Corrected=true",
+            recoveredMerge.Corrected
+            && string.Equals(recoveredMerge.Imdb, "tt36885662", StringComparison.Ordinal),
+            $"imdb={recoveredMerge.Imdb ?? "null"} corrected={recoveredMerge.Corrected}");
+
+        // Leere Cache-Werte duerfen nicht als Antwort geliefert werden: ein leerer erster Aufruf
+        // wird nicht gecacht, der zweite Aufruf holt frisch.
+        var emptyCacheResolver = new TmdbImdbResolver(new HttpClient(new EmptyCacheTmdbHandler()), "empty-cache-key");
+        string? firstEmpty = await emptyCacheResolver.ResolveImdbAsync("291085", true, CancellationToken.None).ConfigureAwait(false);
+        string? secondFull = await emptyCacheResolver.ResolveImdbAsync("291085", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ein leerer Cache-Wert wird nicht zurueckgegeben; der zweite Aufruf holt frisch",
+            string.IsNullOrWhiteSpace(firstEmpty) && string.Equals(secondFull, "tt36885663", StringComparison.Ordinal),
+            $"first={firstEmpty ?? "null"} second={secondFull ?? "null"}");
+
 #pragma warning disable CA1849 // Pruefpfad, kein Serverpfad: die Dateien werden je einmal gelesen.
         var resolverQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TmdbImdbResolver.cs"));
         var resetQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
@@ -5920,6 +5980,97 @@ internal static class Program
             resolverQuelle.Contains("var entschieden = MergeVerifiedIds(", StringComparison.Ordinal)
             && !resolverQuelle.Contains("return (strict.Imdb ?? jfImdb, strict.Tmdb, strict.IsSeries, true);", StringComparison.Ordinal),
             "Rueckgabe kommt aus der reinen Rechnung");
+
+        // -----------------------------------------------------------------------------------------
+        // TM-05 (31.12.2026): die ID-Pruefung nimmt die Datei-Laufzeit mit und haelt sie gegen
+        // das Toleranzband aus DownloadRuntimeToleranceSharePercent, damit Titel+Jahr-Treffer mit
+        // unterschiedlicher Laufzeit nicht mehr die falsche Kennung bestaetigen.
+        // -----------------------------------------------------------------------------------------
+        var runtimeTmdb = new TmdbImdbResolver(new HttpClient(new RuntimeTmdbHandler()), "runtime-key");
+
+        // 119,9-min-Datei, Jellyfin traegt die 85-min-Kennung: die 120-min-Kennung deckt die Datei.
+        var runtimeKorrektur = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            (long)(119.9 * 60), 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: zwei Treffer (85/120 min) und eine 119,9-min-Datei korrigieren auf die 120-min-Kennung",
+            runtimeKorrektur.Corrected
+            && string.Equals(runtimeKorrektur.Tmdb, "1567605", StringComparison.Ordinal),
+            $"tmdb={runtimeKorrektur.Tmdb} corrected={runtimeKorrektur.Corrected}");
+
+        // 85-min-Datei passt zur 85-min-Kennung, keine Korrektur.
+        var runtimeBestaetigt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            85L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: passt die bisherige Kennung zur Datei-Laufzeit, bleibt sie unveraendert",
+            !runtimeBestaetigt.Corrected
+            && string.Equals(runtimeBestaetigt.Tmdb, "1749825", StringComparison.Ordinal),
+            $"tmdb={runtimeBestaetigt.Tmdb} corrected={runtimeBestaetigt.Corrected}");
+
+        // Mit 12 % deckt 120 min eine 112-min-Datei, mit 5 % (ueber dem Film-Floor) nicht.
+        var runtime12 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            112L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        var runtime5 = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt44071505", "1749825", "Ebenezer A Christmas Carol", 2026, false,
+            112L * 60, 5, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: das Toleranzband kommt aus der Runtime tolerance share (12 % deckt, 5 % nicht)",
+            runtime12.Corrected && !runtime5.Corrected,
+            $"12% corrected={runtime12.Corrected}, 5% corrected={runtime5.Corrected}");
+
+        // Treffer ohne runtime-Feld: keine Korrektur auf Verdacht.
+        var runtimeUnbekannt = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000002", "1567606", "Ebenezer Unknown Runtime", 2026, false,
+            119L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: ohne runtime beim TMDb-Treffer wird nicht auf Verdacht korrigiert",
+            !runtimeUnbekannt.Corrected
+            && string.Equals(runtimeUnbekannt.Tmdb, "1567606", StringComparison.Ordinal),
+            $"tmdb={runtimeUnbekannt.Tmdb} corrected={runtimeUnbekannt.Corrected}");
+
+        // Mehrere Treffer im Toleranzband: der naechstgelegene gewinnt, nicht der zuerst gelistete.
+        var runtimeNearest = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000000", "1111111", "Runtime Nearest Test", 2026, false,
+            120L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei mehreren deckenden Treffern gewinnt der naechstgelegene (120 min, nicht 118 min)",
+            runtimeNearest.Corrected
+            && string.Equals(runtimeNearest.Tmdb, "1567608", StringComparison.Ordinal),
+            $"tmdb={runtimeNearest.Tmdb} corrected={runtimeNearest.Corrected}");
+
+        // Gleicher Abstand: der fruehere Treffer in der Liste bleibt.
+        var runtimeTie = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000000", "1111111", "Runtime Tie Test", 2026, false,
+            120L * 60, 12, null, null, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei gleichem Abstand zur Dateilaufzeit bleibt der erste Treffer",
+            runtimeTie.Corrected
+            && string.Equals(runtimeTie.Tmdb, "1567609", StringComparison.Ordinal),
+            $"tmdb={runtimeTie.Tmdb} corrected={runtimeTie.Corrected}");
+
+        // TM-05 (31.12.2026): bei Serien wird die Laufzeit der KONKRETEN Episode geholt, nicht der
+        // Serien-Mittelwert. Die Datei ist 45 min; die Serienangabe meldet 60 min und waere damit
+        // knapp ausserhalb des Toleranzbands, die Episodenangabe fuer S02E03 meldet 45 min und deckt.
+        var runtimeEpisode = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000100", "1111111", "Runtime Episode Series", 2026, true,
+            45L * 60, 12, 2, 3, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: bei Serien holt die ID-Pruefung die Laufzeit der konkreten Episode",
+            runtimeEpisode.Corrected
+            && string.Equals(runtimeEpisode.Tmdb, "1567611", StringComparison.Ordinal),
+            $"tmdb={runtimeEpisode.Tmdb} corrected={runtimeEpisode.Corrected}");
+
+        // Gegenfall: das Episoden-Endpunkt liefert 404, es bleibt beim Serien-Mittelwert.
+        var runtimeEpisodeFallback = await runtimeTmdb.VerifyIdsAgainstTmdbAsync(
+            "tt00000200", "1111111", "Runtime Episode Fallback", 2026, true,
+            60L * 60, 12, 1, 1, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-05: fehlende Episoden-Laufzeit faellt auf den Serien-Mittelwert zurueck",
+            runtimeEpisodeFallback.Corrected
+            && string.Equals(runtimeEpisodeFallback.Tmdb, "1567612", StringComparison.Ordinal),
+            $"tmdb={runtimeEpisodeFallback.Tmdb} corrected={runtimeEpisodeFallback.Corrected}");
 
         // -----------------------------------------------------------------------------------------
         // ST-38: die Staffelurteile vergessen. Sie haengen am Schluessel imdb|staffel|sprachtag;
@@ -6127,16 +6278,16 @@ internal static class Program
         // Anlass: der Bediener sagte am 27.11.2026 „Naja, nach 7 Tagen könnte man erneut schauen." Bis
         // dahin hielt eine Titelsperre fuer immer, und weil ein geschlossener Titel die Leiter
         // ueberspringt, konnte ihn ausser einem Reset nichts mehr oeffnen. Die Pause wird gerechnet,
-        // nicht geplant: kein Timer, keine zweite Tabelle.
-        var sperrPause = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ProbePause;
+        // nicht geplant: kein Timer, keine zweite Tabelle. Operator 31.12.2026: erste Stufe 12 Stunden.
+        var sperrPause = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseLadder[0];
         var geschlossen = new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
         var beiSchluesselA = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(geschlossen, "tvsubtitles|tt0133093");
         var nochmalA = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(geschlossen, "tvsubtitles|tt0133093");
         int versatzMinuten = (int)(beiSchluesselA - geschlossen - sperrPause).TotalMinutes;
         Check(
-            "ST-46: a closed title stays closed for five days, and the probe never opens before that",
-            sperrPause == TimeSpan.FromDays(5) && beiSchluesselA >= geschlossen + sperrPause,
-            $"{sperrPause.TotalDays:0} Tag(e), frueheste Probe {beiSchluesselA:HH:mm}");
+            "ST-46: a closed title stays closed for the first ladder rung, and the probe never opens before that",
+            sperrPause == TimeSpan.FromHours(12) && beiSchluesselA >= geschlossen + sperrPause,
+            $"{sperrPause.TotalHours:0} Stunde(n), frueheste Probe {beiSchluesselA:HH:mm}");
         Check(
             "ST-46: the probe is spread over a few hours, and the offset is derived from the lock key so it does not wander",
             versatzMinuten >= 0
@@ -7353,10 +7504,10 @@ internal static class Program
         // ---- ST-24 (ST-24_T): die Titelsperre steigt in Stufen -------------------------------------
         string tfs974 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
         Check(
-            "ST-24: die Kaskade steht bei 5, 30 und 90 Tagen",
-            tfs974.Contains("TimeSpan.FromDays(5),", StringComparison.Ordinal)
-            && tfs974.Contains("TimeSpan.FromDays(30),", StringComparison.Ordinal)
-            && tfs974.Contains("TimeSpan.FromDays(90),", StringComparison.Ordinal),
+            "ST-24: die Kaskade steht bei 12, 50 und 156 Stunden",
+            tfs974.Contains("TimeSpan.FromHours(12),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromHours(50),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromHours(156),", StringComparison.Ordinal),
             "Kaskade fehlt");
         Check(
             "ST-24: ab der vierten Sperre wird nicht mehr geoeffnet",
@@ -7453,6 +7604,246 @@ internal static class Program
             && diag1043.Contains("return NotFound(new { error = \"memory report is disabled (LG-22)\" })", StringComparison.Ordinal)
             && diag1043.Contains("plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null", StringComparison.Ordinal),
             "der Schalter wird nicht ausgewertet");
+
+        // LG-23 (Betreiberanweisung 31.12.2026: Lese-/Schreib-Endpunkt fuer die SQLite-Datenbanken).
+        var cfgDbConsole = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        var guiDbConsole = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        var dbCtrlSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDatabaseController.cs"));
+        Check(
+            "LG-23: der Database-Console-Schalter ist standardmaessig aus",
+            cfgDbConsole.Contains("public bool DatabaseConsoleEnabled { get; set; } = false;", StringComparison.Ordinal));
+        Check(
+            "LG-23: der Schalter steht im Expert-Reiter unter General",
+            guiDbConsole.Contains("id=\"DatabaseConsoleEnabled\"", StringComparison.Ordinal)
+            && guiDbConsole.Contains("<span>Database console</span>", StringComparison.Ordinal)
+            && guiDbConsole.Contains("Read and write the plugin's SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.", StringComparison.Ordinal));
+        Check(
+            "LG-23: die Seite laedt und speichert den Schalter",
+            guiDbConsole.Contains("dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true;", StringComparison.Ordinal)
+            && guiDbConsole.Contains("config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked;", StringComparison.Ordinal));
+        Check(
+            "LG-23: der Controller traegt Route und Authorize",
+            dbCtrlSource.Contains("[Route(\"Plugins/SubdlSync\")]", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[Authorize]", StringComparison.Ordinal));
+        Check(
+            "LG-23: aus heisst 404 fuer GET und POST",
+            CountOccurrences(dbCtrlSource, "return NotFound(new { error = \"database console is disabled (LG-23)\" })") == 2,
+            "404 wird nicht fuer beide Methoden ausgeworfen");
+        Check(
+            "LG-23: nur die vier erlaubten Datenbanken sind erreichbar",
+            dbCtrlSource.Contains("[\"main\"] = \"sub-scribe.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"reports\"] = \"sub-scribe-reports.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"search-cache\"] = \"api-search-cache.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"audio-fit\"] = \"audio-fit.sqlite\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: Pfadzeichen im db-Namen werden zurueckgewiesen",
+            dbCtrlSource.Contains("db.Contains('/', StringComparison.Ordinal)", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("db.Contains('\\\\', StringComparison.Ordinal)", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("db.Contains(\"..\", StringComparison.Ordinal)", StringComparison.Ordinal));
+        Check(
+            "LG-23: GET erlaubt nur SELECT/WITH/PRAGMA/EXPLAIN",
+            dbCtrlSource.Contains("AllowedReadStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"SELECT\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"WITH\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"PRAGMA\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"EXPLAIN\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST erlaubt nur INSERT/UPDATE/DELETE",
+            dbCtrlSource.Contains("AllowedWriteStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"INSERT\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"UPDATE\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DELETE\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST verbietet DDL, ATTACH/DETACH und PRAGMA",
+            dbCtrlSource.Contains("ForbiddenWriteStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"CREATE\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DROP\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"ALTER\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"VACUUM\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"REINDEX\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"ATTACH\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DETACH\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: nur ein Statement pro Aufruf",
+            dbCtrlSource.Contains("only one statement is allowed", StringComparison.Ordinal));
+        Check(
+            "LG-23: GET liest read-only und beschneidet auf 500 Zeilen",
+            dbCtrlSource.Contains("Mode = SqliteOpenMode.ReadOnly", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("RowLimit = 500", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST schreibt read-write und loggt ohne SQL-Text",
+            dbCtrlSource.Contains("Mode = SqliteOpenMode.ReadWriteCreate", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[Sub Scribe-DB] write {Db}: {RowsAffected} row(s)", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST verwendet nur Parameter, kein String-Kleben",
+            dbCtrlSource.Contains("public List<JsonElement> Params", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("@p", StringComparison.Ordinal));
+
+        // TM-27 (Betreiberanweisung 31.12.2026: IMDb/TMDb-IDs gegen TMDb pruefen und zurueckschreiben).
+        var cfgIdCorr = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        var guiIdCorr = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        var workerOffSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerOffState.cs"));
+        var workerRegSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
+        var quotaSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        var idCorrSeederSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        var dispSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        var idWorkerSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/LibraryIdsWorker.cs"));
+        Check(
+            "TM-27: der ID-Korrektur-Schalter ist standardmaessig aus",
+            cfgIdCorr.Contains("public bool CorrectLibraryIdsEnabled { get; set; } = false;", StringComparison.Ordinal));
+        var expertPart = guiIdCorr.Substring(guiIdCorr.IndexOf("data-tab-content=\"expert\"", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Schalter steht im Essential-Reiter (nicht mehr im Expert)",
+            guiIdCorr.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal)
+            && guiIdCorr.Contains("<h3>Library IDs</h3>", StringComparison.Ordinal)
+            && guiIdCorr.Contains("<span>Correct IMDb / TMDb ids from TMDb</span>", StringComparison.Ordinal)
+            && guiIdCorr.Contains("Tests each item's ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal)
+            && !expertPart.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Seite laedt und speichert den Schalter",
+            guiIdCorr.Contains("correctIdsSwitch.checked = config.CorrectLibraryIdsEnabled === true;", StringComparison.Ordinal)
+            && guiIdCorr.Contains("config.CorrectLibraryIdsEnabled = correctIdsSwitchSave.checked;", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Registry kennt den eigenen Worker",
+            workerRegSource.Contains("LibraryIdsWorkerKey = \"ScribeLibraryIdsWorker\"", StringComparison.Ordinal)
+            && workerRegSource.Contains("(LibraryIdsWorkerKey, \"IDs\")", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Worker ist off wenn der Schalter aus ist",
+            workerOffSource.Contains("string.Equals(workerKey, WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal)
+            && workerOffSource.Contains("!config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-27: die Statusnotiz zeigt 'library ids off' an",
+            quotaSource.Contains("library ids off", StringComparison.Ordinal)
+            && quotaSource.Contains("WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Seeder sammelt Kandidaten fuer den ID-Worker",
+            idCorrSeederSource.Contains("IdCandidates", StringComparison.Ordinal)
+            && idCorrSeederSource.Contains("LibraryIdsWorker.FromItem(item)", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Dispatcher startet den Worker vor den Queues",
+            dispSource.Contains("WorkerRunRegistry.LibraryIdsWorkerKey", StringComparison.Ordinal)
+            && dispSource.Contains("RunAsync(snapshot.IdCandidates", StringComparison.Ordinal)
+            && dispSource.Contains("nothing to test", StringComparison.Ordinal));
+        Check(
+            "TM-27: der Worker ruft ILibraryManager.UpdateItemAsync auf",
+            idWorkerSource.Contains("ILibraryManager", StringComparison.Ordinal)
+            && idWorkerSource.Contains("UpdateItemAsync(item, null", StringComparison.Ordinal)
+            && idWorkerSource.Contains("ItemUpdateType.MetadataEdit", StringComparison.Ordinal));
+
+        // TM-28: both directions off + library ids on still runs the seeder (and the ids worker),
+        // but no direction pipeline starts.
+        var downloadTaskSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDownloadTask.cs"));
+        var uploadTaskSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeUploadTask.cs"));
+        var coordSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check(
+            "TM-28: the download task lets the cycle start when only library ids are enabled",
+            downloadTaskSourceTm28.Contains("!config.AnyDownloadEnabled && !config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-28: the upload task lets the cycle start when only library ids are enabled",
+            uploadTaskSourceTm28.Contains("!config.AnyUploadEnabled && !config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-28: the dispatcher seeds once for ids-only and skips the direction pipelines",
+            dispSource.Contains("!configForCycle.AnyDownloadEnabled && !configForCycle.AnyUploadEnabled && configForCycle.CorrectLibraryIdsEnabled", StringComparison.Ordinal)
+            && dispSource.Contains("SeedAsync(trigger, onlyLibs, CycleDirection.Both", StringComparison.Ordinal)
+            && dispSource.Contains("scan finished (ids)", StringComparison.Ordinal));
+        Check(
+            "TM-28: the refetch cycle is armed when only library ids are enabled",
+            coordSourceTm28.Contains("idsOnlyCycle", StringComparison.Ordinal)
+            && coordSourceTm28.Contains("downloadJoins || idsOnlyCycle", StringComparison.Ordinal));
+
+        // Laufzeit-Checks gegen den Controller.
+        var dbConsoleDir = Path.Combine(Path.GetTempPath(), "scribe-lg23-" + Guid.NewGuid().ToString("N"));
+        var dbConsolePlugin = CreateTestPlugin(dbConsoleDir);
+        SetDatabaseControllerTestPlugin(dbConsolePlugin);
+        try
+        {
+            var dbConsoleCtrl = NewDatabaseController();
+
+            dbConsolePlugin.Configuration.DatabaseConsoleEnabled = false;
+            var getOff = await dbConsoleCtrl.Query("main", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: GET liefert 404 wenn der Schalter aus ist", getOff is NotFoundObjectResult);
+            var postOff = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "SELECT 1" }).ConfigureAwait(false);
+            Check("LG-23: POST liefert 404 wenn der Schalter aus ist", postOff is NotFoundObjectResult);
+
+            dbConsolePlugin.Configuration.DatabaseConsoleEnabled = true;
+            var getMain = await dbConsoleCtrl.Query("main", "SELECT name FROM sqlite_master WHERE type='table'").ConfigureAwait(false);
+            Check(
+                "LG-23: GET liefert Spalten und Zeilen aus main",
+                getMain is OkObjectResult okMain
+                && okMain.Value is ScribeDatabaseController.DatabaseConsoleResponse respMain
+                && respMain.Columns.Contains("name")
+                && respMain.Rows.Count >= 0
+                && respMain.Truncated == false);
+
+            var getUnknown = await dbConsoleCtrl.Query("nope", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: unbekannter db-Name liefert 400", getUnknown is BadRequestObjectResult);
+
+            var getTraversal = await dbConsoleCtrl.Query("../main", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: Pfad-Traversal im db-Namen liefert 400", getTraversal is BadRequestObjectResult);
+
+            var getDelete = await dbConsoleCtrl.Query("main", "DELETE FROM sqlite_master").ConfigureAwait(false);
+            Check("LG-23: GET mit DELETE liefert 400", getDelete is BadRequestObjectResult);
+
+            var getTwo = await dbConsoleCtrl.Query("main", "SELECT 1; SELECT 2").ConfigureAwait(false);
+            Check("LG-23: GET mit zwei Statements liefert 400", getTwo is BadRequestObjectResult);
+
+            var postDrop = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "DROP TABLE IF EXISTS x" }).ConfigureAwait(false);
+            Check("LG-23: POST mit DROP liefert 400", postDrop is BadRequestObjectResult);
+            var postPragma = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "PRAGMA journal_mode = DELETE" }).ConfigureAwait(false);
+            Check("LG-23: POST mit PRAGMA liefert 400", postPragma is BadRequestObjectResult);
+            var postAttach = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "ATTACH DATABASE ':memory:' AS aux" }).ConfigureAwait(false);
+            Check("LG-23: POST mit ATTACH liefert 400", postAttach is BadRequestObjectResult);
+
+            var testDbPath = Path.Combine(dbConsolePlugin.DataFolderPath, "sub-scribe.sqlite");
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={testDbPath}"))
+            {
+                await conn.OpenAsync().ConfigureAwait(false);
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "CREATE TABLE IF NOT EXISTS lg23_test (id INTEGER PRIMARY KEY, value TEXT)";
+                await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+
+            var postInsert = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "INSERT INTO lg23_test (value) VALUES (@p0)",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement("hello") }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST INSERT liefert 200 und rowsAffected=1",
+                postInsert is OkObjectResult okInsert
+                && okInsert.Value is ScribeDatabaseController.DatabaseConsoleResponse respInsert
+                && respInsert.RowsAffected == 1);
+
+            var postUpdate = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "UPDATE lg23_test SET value = @p0 WHERE id = @p1",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement("world"), JsonSerializer.SerializeToElement(1) }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST UPDATE liefert 200 und rowsAffected=1",
+                postUpdate is OkObjectResult okUpdate
+                && okUpdate.Value is ScribeDatabaseController.DatabaseConsoleResponse respUpdate
+                && respUpdate.RowsAffected == 1);
+
+            var postDelete = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "DELETE FROM lg23_test WHERE id = @p0",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement(1) }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST DELETE liefert 200 und rowsAffected=1",
+                postDelete is OkObjectResult okDelete
+                && okDelete.Value is ScribeDatabaseController.DatabaseConsoleResponse respDelete
+                && respDelete.RowsAffected == 1);
+        }
+        finally
+        {
+            SetDatabaseControllerTestPlugin(null);
+            try { Directory.Delete(dbConsoleDir, recursive: true); } catch { }
+        }
 
 
         // SR-40 (Betreiberbefund 15.12.2026: „no hour or day..... wtf soll das sein?"): die Zeile
@@ -8485,19 +8876,22 @@ internal static class Program
             seite1213n5.Contains("var subdlKindPair = function", StringComparison.Ordinal)
             && seite1213n5.Contains("'day'", StringComparison.Ordinal)
             && seite1213n5.Contains("'1d-rec'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'1d-recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · 1d recovery'", StringComparison.Ordinal)
             && seite1213n5.Contains("'hour'", StringComparison.Ordinal)
             && seite1213n5.Contains("'1h-rec'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'1h-recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · 1h recovery'", StringComparison.Ordinal)
             && seite1213n5.Contains("'database'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'db refr.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'db refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Database'", StringComparison.Ordinal)
             && seite1213n5.Contains("'oshash'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'osh. r.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'oshash refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'OSHash'", StringComparison.Ordinal)
             && seite1213n5.Contains("'postprocess'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postpr.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'refetch'", StringComparison.Ordinal),
+            && seite1213n5.Contains("'Postproc'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'refetch'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · refetch'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'ids'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'IDs'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'arrival'", StringComparison.Ordinal),
             "subdlKindPair kennt ein Label nicht");
 
         // RS-11-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,
@@ -9491,6 +9885,14 @@ internal static class Program
             fileRefusalDir.Dispose();
         }
 
+        // TM-27: the new documentation paper must exist and the README must link to it.
+        string idCorrDocPath = Path.Combine(root, "docs/ID-CORRECTION.md");
+        string readmeSource = ReadText(Path.Combine(root, "README.md"));
+        Check(
+            "TM-27: the ID correction paper exists and README links to it",
+            File.Exists(idCorrDocPath)
+            && readmeSource.Contains("[docs/ID-CORRECTION.md](docs/ID-CORRECTION.md)", StringComparison.Ordinal));
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
@@ -9516,6 +9918,61 @@ internal static class Program
 
     /// <summary>Liest eine Datei in einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static string ReadText(string path) => File.ReadAllText(path);
+
+    // LG-23: minimaler Jellyfin-Stub, um den Database-Console-Controller ohne Server zu fuettern.
+    private sealed class TestAppPaths : IApplicationPaths
+    {
+        private readonly string _base;
+        public TestAppPaths(string b) => _base = b;
+        public string ProgramDataPath => _base;
+        public string ProgramSystemPath => _base;
+        public string DataPath => _base;
+        public string VirtualDataPath => _base;
+        public string PluginsPath => Path.Combine(_base, "plugins");
+        public string PluginConfigurationsPath => Path.Combine(_base, "configs");
+        public string CachePath => Path.Combine(_base, "cache");
+        public string LogDirectoryPath => Path.Combine(_base, "logs");
+        public string WebPath => Path.Combine(_base, "web");
+        public string ImageCachePath => Path.Combine(_base, "imagecache");
+        public string ConfigurationDirectoryPath => Path.Combine(_base, "config");
+        public string SystemConfigurationFilePath => Path.Combine(_base, "config", "system.xml");
+        public string TempDirectory => Path.Combine(_base, "temp");
+        public string TrickplayPath => Path.Combine(_base, "trickplay");
+        public string BackupPath => Path.Combine(_base, "backup");
+        public void MakeSanityCheckOrThrow() { }
+        public void CreateAndCheckMarker(string markerName, string markerValue, bool ignoreIfExists) { }
+    }
+
+    private sealed class TestXmlSerializer : IXmlSerializer
+    {
+        public object DeserializeFromFile(Type type, string file) => Activator.CreateInstance(type)!;
+        public object DeserializeFromStream(Type type, Stream stream) => Activator.CreateInstance(type)!;
+        public object DeserializeFromBytes(Type type, byte[] buffer) => Activator.CreateInstance(type)!;
+        public void SerializeToFile(object obj, string file) { }
+        public void SerializeToStream(object obj, Stream stream) { }
+    }
+
+    private static Plugin CreateTestPlugin(string dataDir)
+    {
+        Directory.CreateDirectory(dataDir);
+        return new Plugin(new TestAppPaths(dataDir), new TestXmlSerializer(), NullLoggerFactory.Instance);
+    }
+
+    private static void SetDatabaseControllerTestPlugin(Plugin? plugin)
+    {
+        var prop = typeof(ScribeDatabaseController).GetProperty("TestPlugin", BindingFlags.NonPublic | BindingFlags.Static);
+        prop?.SetValue(null, plugin);
+    }
+
+    private static ScribeDatabaseController NewDatabaseController()
+    {
+        var controller = new ScribeDatabaseController(NullLogger<ScribeDatabaseController>.Instance);
+        controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+        return controller;
+    }
 
     /// <summary>
     /// The text between two markers, or empty when either is missing — a check that slices a method
@@ -9703,6 +10160,257 @@ internal static class Program
             {
                 Content = new StringContent(_json, Encoding.UTF8, "application/json"),
             });
+    }
+
+    /// <summary>
+    /// TM-05 (31.12.2026): TMDb-Fixture fuer den laufzeitbasierten ID-Test. Liefert zwei Film-Treffer
+    /// mit unterschiedlicher Laufzeit oder einen Treffer ohne runtime, je nach URL.
+    /// </summary>
+    private sealed class RuntimeTmdbHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("search/multi?", StringComparison.Ordinal))
+            {
+                if (url.Contains("Ebenezer%20Unknown%20Runtime", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{\"results\":[{\"id\":1567606,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Unknown Runtime\"}]}",
+                            Encoding.UTF8,
+                            "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Nearest%20Test", StringComparison.Ordinal))
+                {
+                    string nearestJson =
+                        "{\"results\":["
+                        + "{\"id\":1567607,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Nearest 118\"},"
+                        + "{\"id\":1567608,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Nearest 120\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(nearestJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Tie%20Test", StringComparison.Ordinal))
+                {
+                    string tieJson =
+                        "{\"results\":["
+                        + "{\"id\":1567609,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Tie 119\"},"
+                        + "{\"id\":1567610,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Runtime Tie 121\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(tieJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Episode%20Series", StringComparison.Ordinal))
+                {
+                    string seriesJson =
+                        "{\"results\":["
+                        + "{\"id\":1567611,\"media_type\":\"tv\",\"first_air_date\":\"2026-01-01\",\"name\":\"Runtime Episode Series\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(seriesJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                if (url.Contains("Runtime%20Episode%20Fallback", StringComparison.Ordinal))
+                {
+                    string fallbackJson =
+                        "{\"results\":["
+                        + "{\"id\":1567612,\"media_type\":\"tv\",\"first_air_date\":\"2026-01-01\",\"name\":\"Runtime Episode Fallback\"}"
+                        + "]}";
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(fallbackJson, Encoding.UTF8, "application/json"),
+                    });
+                }
+
+                string searchJson =
+                    "{\"results\":["
+                    + "{\"id\":1749825,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer Scrooge: A Christmas Carol Horror\"},"
+                    + "{\"id\":1567605,\"media_type\":\"movie\",\"release_date\":\"2026-01-01\",\"title\":\"Ebenezer: A Christmas Carol\"}"
+                    + "]}";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(searchJson, Encoding.UTF8, "application/json"),
+                });
+            }
+
+            if (url.Contains("/movie/1749825", StringComparison.Ordinal))
+            {
+                return MovieJson("tt44071505", 85);
+            }
+
+            if (url.Contains("/movie/1567605", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000001", 120);
+            }
+
+            if (url.Contains("/movie/1567606", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"id\":1567606,\"imdb_id\":\"tt00000002\"}", Encoding.UTF8, "application/json"),
+                });
+            }
+
+            if (url.Contains("/movie/1567607", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000003", 118);
+            }
+
+            if (url.Contains("/movie/1567608", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000004", 120);
+            }
+
+            if (url.Contains("/movie/1567609", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000005", 119);
+            }
+
+            if (url.Contains("/movie/1567610", StringComparison.Ordinal))
+            {
+                return MovieJson("tt00000006", 121);
+            }
+
+            if (url.Contains("/tv/1567611/season/2/episode/3", StringComparison.Ordinal))
+            {
+                return EpisodeJson(45);
+            }
+
+            if (url.Contains("/tv/1567611", StringComparison.Ordinal))
+            {
+                return SeriesJson("tt00000100", 60);
+            }
+
+            if (url.Contains("/tv/1567612/season/1/episode/1", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+
+            if (url.Contains("/tv/1567612", StringComparison.Ordinal))
+            {
+                return SeriesJson("tt00000200", 60);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static Task<HttpResponseMessage> MovieJson(string imdb, int runtime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"runtime\":{runtime}}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+
+        private static Task<HttpResponseMessage> SeriesJson(string imdb, int episodeRuntime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"episode_run_time\":[{episodeRuntime}]}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+
+        private static Task<HttpResponseMessage> EpisodeJson(int runtime) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"runtime\":{runtime}}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+    }
+
+    /// <summary>
+    /// TM-07 (31.12.2026): TMDb-Fixture fuer das Rueckholen der IMDb-Id. Das Detail-Endpoint
+    /// liefert fuer die Serie keine imdb_id, /external_ids dagegen schon — genau der Fall, der
+    /// die 431 geloeschten Episoden-IMDb-Ids verursacht hat.
+    /// </summary>
+    private sealed class RecoverImdbTmdbHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("/tv/291084/external_ids", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"imdb_id\":\"tt36885662\"}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291084", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"id\":291084,\"imdb_id\":null}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
+
+    /// <summary>
+    /// TM-07 (31.12.2026): TMDb-Fixture fuer das Cache-Verhalten. Der erste Durchlauf liefert
+    /// fuer beide Endpunkte keine imdb_id; weil leere Antworten nicht gecacht werden, holt der
+    /// zweite Durchlauf frisch und bekommt die IMDb-Id.
+    /// </summary>
+    private sealed class EmptyCacheTmdbHandler : HttpMessageHandler
+    {
+        private int _count;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("/tv/291085/external_ids", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"imdb_id\":null}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291085", StringComparison.Ordinal))
+            {
+                _count++;
+                string imdb = _count == 1 ? "null" : "\"tt36885663\"";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        $"{{\"id\":291085,\"imdb_id\":{imdb}}}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
     }
 
     /// <summary>TM-14: liest die Spaltenliste einer Tabelle — die Gegenprobe zur Migration.</summary>

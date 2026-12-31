@@ -30,9 +30,14 @@ using Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 internal static class RunOnce
 {
+    private static string _ffmpegPath = "/usr/bin/ffmpeg";
+    private static string _ffprobePath = "/usr/bin/ffprobe";
+
     private static int Main(string[] args)
     {
         string media = args[0], root = args[1], ffmpeg = args[2];
+        _ffmpegPath = ffmpeg;
+        _ffprobePath = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe");
         // T178 (operator finding 15.11.2026, second occurrence): this harness DELETES its working
         // directory. Handed a repository root by mistake — e.g. by a script that passes the checkout to
         // every suite — it removes the sources. A directory carrying a repo marker is not a workdir, and
@@ -222,10 +227,10 @@ internal static class RunOnce
              WorkerRunRegistry.Outcome.Deferred),
             // gelb: User-Stop
             ("user stop", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 5 download queued",
-             WorkerRunRegistry.Outcome.Cancelled, "user stop", WorkerRunRegistry.Outcome.Cancelled),
+             WorkerRunRegistry.Outcome.Cancelled, string.Empty, WorkerRunRegistry.Outcome.Cancelled),
             // rot: gescheiterter Cycle (Prod 17:22:39) — muss rot sein, nicht gruen
             ("cycle failed", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 3 download queued",
-             WorkerRunRegistry.Outcome.Failed, "The CancellationToken was cancelled", WorkerRunRegistry.Outcome.Failed),
+             WorkerRunRegistry.Outcome.Failed, string.Empty, WorkerRunRegistry.Outcome.Failed),
             // rot: der Scan selbst ist geworfen
             ("scan failed", true, WorkerRunRegistry.Outcome.Failed, "ffprobe not found", null, null,
              WorkerRunRegistry.Outcome.Failed),
@@ -275,13 +280,13 @@ internal static class RunOnce
         Console.WriteLine("  nichts zu tun: \"" + dNothing + "\"");
         Console.WriteLine("  Ausnahme     : \"" + dFailed + "\"");
 
-        bool detailOk = dClean == "removed 10 dead state, forgot 0 stale row(s), dropped 450 mark(s)"
+        bool detailOk = dClean == "removed 10 dead state, forgot 0 stale row(s), 450 item(s) with open files"
                         && dRebuilt.Contains("rebuilt from own rows") && dRebuilt.Contains("12419072")
                         && dRebuilt.StartsWith("removed 10 dead state")
                         && dNothing == "nothing to change"
                         && dFailed == "boom";
         // Teilbedingungen einzeln ausgeben, damit ein Fehlschlag benennbar ist
-        bool c1 = dClean == "removed 10 dead state, forgot 0 stale row(s), dropped 450 mark(s)";
+        bool c1 = dClean == "removed 10 dead state, forgot 0 stale row(s), 450 item(s) with open files";
         bool c2 = dRebuilt.Contains("rebuilt from own rows");
         bool c3 = dRebuilt.Contains("12419072");
         bool c4 = dNothing == "nothing to change";
@@ -310,7 +315,7 @@ internal static class RunOnce
     /// <summary>Liest die Subtitle-Spuren wie Jellyfin sie sieht — Sprach-Tag aus dem Container.</summary>
     private static List<MediaBrowser.Model.Entities.MediaStream> Probe(string media)
     {
-        var psi = new System.Diagnostics.ProcessStartInfo { FileName = "/usr/bin/ffprobe", RedirectStandardOutput = true, UseShellExecute = false };
+        var psi = new System.Diagnostics.ProcessStartInfo { FileName = _ffprobePath, RedirectStandardOutput = true, UseShellExecute = false };
         foreach (var a in new[] { "-v", "error", "-select_streams", "s", "-show_entries", "stream=index:stream_tags=language", "-of", "default=nw=1", media })
             psi.ArgumentList.Add(a);
         var pr = System.Diagnostics.Process.Start(psi);
@@ -378,7 +383,7 @@ internal static class RunOnce
         // Zu wenig Text fuer ein Urteil — genau die Klasse, die dauerhaft untagged bleibt.
         File.WriteAllText(tiny, Cues(new[] { "Hello there." }, 1500));  // < 2048 Zeichen: bleibt untagged
 
-        var psi = new System.Diagnostics.ProcessStartInfo { FileName = "/usr/bin/ffmpeg", RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+        var psi = new System.Diagnostics.ProcessStartInfo { FileName = _ffmpegPath, RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
         foreach (var a in new[]
         {
             "-y", "-v", "error",

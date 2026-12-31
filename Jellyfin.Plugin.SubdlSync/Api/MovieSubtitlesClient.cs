@@ -322,10 +322,11 @@ public sealed class MovieSubtitlesClient
     /// empty list is an empty answer, not an exception; the caller decides what that means.
     /// </summary>
     /// <param name="query">The search term, in any spelling — the filter is a plain substring match.</param>
+    /// <param name="fresh">True: ignore the shelf for this question and ask the site directly; the fresh answer is stored afterwards.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The films the page lists.</returns>
     public async Task<IReadOnlyList<MovieSubtitlesMovie>> SearchAsync(
-        string? query, CancellationToken cancellationToken = default)
+        string? query, bool fresh = false, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -337,7 +338,8 @@ public sealed class MovieSubtitlesClient
             "search:" + term.ToUpperInvariant(),
             BaseUrl + "/search.php?q=" + Uri.EscapeDataString(term),
             cancellationToken,
-            tolerateErrorStatus: true).ConfigureAwait(false);
+            tolerateErrorStatus: true,
+            fresh: fresh).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -346,10 +348,11 @@ public sealed class MovieSubtitlesClient
     /// answer wants a year comparison, not a name match (<c>filter=dark</c> answers 162 films).
     /// </summary>
     /// <param name="query">The filter term.</param>
+    /// <param name="fresh">True: ignore the shelf for this question and ask the site directly; the fresh answer is stored afterwards.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The films the page lists.</returns>
     public async Task<IReadOnlyList<MovieSubtitlesMovie>> FilterAsync(
-        string? query, CancellationToken cancellationToken = default)
+        string? query, bool fresh = false, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -360,7 +363,8 @@ public sealed class MovieSubtitlesClient
         return await ListAsync(
             "filter:" + term.ToUpperInvariant(),
             BaseUrl + "/add.php?filter=" + Uri.EscapeDataString(term),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            fresh: fresh).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -373,11 +377,18 @@ public sealed class MovieSubtitlesClient
     /// <param name="url">The page to ask when the shelf is empty.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <param name="tolerateErrorStatus">True: a 500 with a readable body is an answer.</param>
+    /// <param name="fresh">True: remove any cached answer for this key/URL before asking; the fresh answer is stored afterwards.</param>
     /// <returns>The films the page lists.</returns>
     private async Task<IReadOnlyList<MovieSubtitlesMovie>> ListAsync(
-        string key, string url, CancellationToken cancellationToken, bool tolerateErrorStatus = false)
+        string key, string url, CancellationToken cancellationToken, bool tolerateErrorStatus = false, bool fresh = false)
     {
-        if (ApiSearchCache.TryGet(MovieListScope, key, out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        if (fresh)
+        {
+            ApiSearchCache.Remove(MovieListScope, key);
+            ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(url));
+        }
+
+        if (!fresh && ApiSearchCache.TryGet(MovieListScope, key, out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
         {
             try
             {
@@ -451,7 +462,7 @@ public sealed class MovieSubtitlesClient
             IReadOnlyList<MovieSubtitlesMovie> films;
             try
             {
-                films = await SearchAsync(term, cancellationToken).ConfigureAwait(false);
+                films = await SearchAsync(term, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -1795,24 +1806,47 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// TM-16: the follow-up search after creating — once, for both proven responses. A failed
-    /// search is no number: it yields <see cref="MovieSubtitlesAddStatus.Unclear"/>.
+    /// TM-16: the follow-up search after creating — retried up to four times with short pauses,
+    /// because the site may need a moment before the new film appears in its search. Every attempt
+    /// asks the site freshly, bypassing the shelf, so a stale cached list cannot hide the new entry.
+    /// A proven answer (Take or Refuse) ends early; after all attempts the last readable answer stands.
     /// </summary>
     private async Task<MovieSubtitlesAddCheck> TryCheckForAddAsync(
         MovieSubtitlesAddMovie addMovie, CancellationToken cancellationToken)
     {
-        try
+        // Betreiber 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
+        // enough — the search may answer before the entry is visible. Four attempts with 1 s / 2 s / 4 s
+        // pauses keep the total wait under 10 s and let the site settle.
+        int[] delays = { 1000, 2000, 4000 };
+        MovieSubtitlesAddCheck last = new(MovieSubtitlesAddStatus.Unclear, null, 0, 0, 0);
+        for (var attempt = 0; attempt <= delays.Length; attempt++)
         {
-            return await CheckForAddAsync(addMovie.Name, addMovie.Year, cancellationToken).ConfigureAwait(false);
+            if (attempt > 0)
+            {
+                await Task.Delay(delays[attempt - 1], cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                last = await CheckForAddAsync(addMovie.Name, addMovie.Year, fresh: true, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                last = new MovieSubtitlesAddCheck(MovieSubtitlesAddStatus.Unclear, null, 0, 0, 0);
+            }
+
+            // A definitive answer ends the retry ladder: either we have a number, or the page says no.
+            if (last.Status is MovieSubtitlesAddStatus.Take or MovieSubtitlesAddStatus.Refuse)
+            {
+                return last;
+            }
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return new MovieSubtitlesAddCheck(MovieSubtitlesAddStatus.Unclear, null, 0, 0, 0);
-        }
+
+        return last;
     }
 
     /// <summary>
@@ -1834,10 +1868,11 @@ public sealed class MovieSubtitlesClient
     /// </summary>
     /// <param name="title">The film title.</param>
     /// <param name="year">The year; 0 is no statement and is rejected.</param>
+    /// <param name="fresh">True: bypass the shelf for every spelling of this search.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The decision; <see cref="MovieSubtitlesAddCheck.Answers"/> names the readable answers.</returns>
     public async Task<MovieSubtitlesAddCheck> CheckForAddAsync(
-        string? title, int year, CancellationToken cancellationToken = default)
+        string? title, int year, bool fresh = false, CancellationToken cancellationToken = default)
     {
         if (year <= 0)
         {
@@ -1858,7 +1893,7 @@ public sealed class MovieSubtitlesClient
             IReadOnlyList<MovieSubtitlesMovie> films;
             try
             {
-                films = await SearchAsync(term, cancellationToken).ConfigureAwait(false);
+                films = await SearchAsync(term, fresh, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
