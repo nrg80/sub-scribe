@@ -319,6 +319,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the SubDL API key (TM-03, preferred if set).</summary>
     public string ApiKey { get; set; } = string.Empty;
 
+    /// <summary>SR-05: legacy SubDL API key fallback for inventories without a source card.</summary>
+    public bool HasSubdlApiKey() => !string.IsNullOrWhiteSpace(ApiKey);
+
+    /// <summary>SR-05: legacy SubDL login fallback for inventories without a source card.</summary>
+    public bool HasSubdlLogin() => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(Password);
+
     /// <summary>
     /// Gets or sets the transfer rate per hour (RS-01). It sets the pacing interval between two
     /// real transfers (3600/rate, ±30 %) and is the base for the bare-call interval when no

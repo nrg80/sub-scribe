@@ -6476,6 +6476,60 @@ internal static class Program
             (a7edRegalFeld?.GetValue(null) as System.Data.Common.DbConnection)?.Dispose();
             a7edRegalFeld?.SetValue(null, null);
         }
+
+        // -----------------------------------------------------------------------------------------
+        // (i) ST-27: Bereitschaft liest die Quellen-Karte, nicht die leeren Altfelder.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine("(i) ST-27: Bereitschaft liest die Quellen-Karte, nicht die leeren Altfelder");
+
+        string bereitDir = Path.Combine(Path.GetTempPath(), "sub-scribe-bereit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(bereitDir, "sources"));
+        Func<string?> vorherBereit = SourceSwitches.DataFolder;
+        SourceSwitches.DataFolder = () => bereitDir;
+        try
+        {
+            // (1) Karte voll, Altfelder leer.
+            QuelleSchreiben(bereitDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new()
+            {
+                [SubdlEngine.FieldApiKey] = "api-key-aus-karte",
+                [SubdlEngine.FieldAccount] = "konto@example.org",
+                [SubdlEngine.FieldPassword] = "geheim-123",
+            });
+            var leerConfig = new PluginConfiguration { ApiKey = string.Empty, Username = string.Empty, Password = "***" };
+            Check(SourceSwitches.ReadyForDownload("subdl", leerConfig)
+                  && SourceSwitches.ReadyForUpload("subdl", leerConfig),
+                "ST-27: Karte voll, Altfelder leer — SubDL ist fuer Download und Upload bereit");
+
+            // (2) Karte fehlt, Altfelder gesetzt (Rueckfall).
+            File.Delete(SourceSettingsFile.PathIn(bereitDir, SubdlEngine.SourceKey));
+            var altConfig = new PluginConfiguration
+            {
+                ApiKey = "alt-api-key",
+                Username = "alt@example.org",
+                Password = "alt-passwort",
+            };
+            Check(SourceSwitches.ReadyForDownload("subdl", altConfig)
+                  && SourceSwitches.ReadyForUpload("subdl", altConfig),
+                "ST-27: Karte fehlt, Altfelder gesetzt — der Rueckfall macht SubDL bereit");
+
+            // (3) Weder Karte noch Altfelder gesetzt.
+            var nichtsConfig = new PluginConfiguration { ApiKey = string.Empty, Username = string.Empty, Password = string.Empty };
+            Check(!SourceSwitches.ReadyForDownload("subdl", nichtsConfig)
+                  && !SourceSwitches.ReadyForUpload("subdl", nichtsConfig),
+                "ST-27: weder Karte noch Altfelder gesetzt — SubDL ist in keiner Richtung bereit");
+        }
+        finally
+        {
+            SourceSwitches.DataFolder = vorherBereit;
+            try { Directory.Delete(bereitDir, true); } catch (IOException) { }
+        }
+
+        // (4) Quelltext-Waechter: SourceSwitches liest SubDL-Zugang nur noch aus der Karte.
+        string switchesQuelle = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceSwitches.cs"));
+        Check(!switchesQuelle.Contains("config.ApiKey", StringComparison.Ordinal)
+              && !switchesQuelle.Contains("config.Username", StringComparison.Ordinal)
+              && !switchesQuelle.Contains("config.Password", StringComparison.Ordinal),
+            "ST-27: SourceSwitches liest SubDL-Zugang nur noch aus der Quellen-Karte, nicht aus den Altfeldern");
     }
 
     /// <summary>
