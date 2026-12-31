@@ -49,17 +49,17 @@ public static class TitleFailureStore
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
-    /// ST-24 (operator instruction 11.12.2026: "Cascade 5 days, 30 days, 90 days, never"):
-    /// The lock grows with every renewed closing. First lock five days, second thirty,
-    /// third ninety, from the fourth on the title counts as permanently closed. The reason: the same
-    /// wrong title match was searched again every five days without anything being able to change
-    /// it.
+    /// ST-24 (operator instruction 31.12.2026: "Cascade 12 hours, 50 hours, 156 hours, never"):
+    /// The lock grows with every renewed closing. First lock twelve hours, second fifty,
+    /// third one hundred fifty-six hours, from the fourth on the title counts as permanently closed.
+    /// The reason: the same wrong title match was searched again every few hours without anything
+    /// being able to change it.
     /// </summary>
     public static readonly TimeSpan[] CloseLadder =
     {
-        TimeSpan.FromDays(5),
-        TimeSpan.FromDays(30),
-        TimeSpan.FromDays(90),
+        TimeSpan.FromHours(12),
+        TimeSpan.FromHours(50),
+        TimeSpan.FromHours(156),
     };
 
     /// <summary>
@@ -73,7 +73,7 @@ public static class TitleFailureStore
     /// good at first sight. Its pause grows 1 → 7 → 30 days; after the third pause the title counts
     /// as never uploaded and the pairs get their mark then.
     /// <para>
-    /// Why its own ladder: ST-24's 5/30/90 answers "the site does not know the title". Here the site
+    /// Why its own ladder: ST-24's 12/50/156 answers "the site does not know the title". Here the site
     /// knows it and needs time to put it into its search index — measured 27.12.2026: the film was
     /// created at 17:10 and was findable as 26318 later the same evening. Same table, told apart by
     /// <see cref="NoIdReasonPrefix"/>.
@@ -289,7 +289,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// Closes every pair of this title — five days plus an offset, then one probe (ST-46).
+    /// Closes every pair of this title — twelve hours plus an offset, then one probe (ST-46).
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -366,7 +366,7 @@ public static class TitleFailureStore
                     db.TitleFailureRows.Add(row);
                 }
 
-                // Its own stage: a title that failed to be CREATED keeps the 5/30/90 cascade, a title
+                // Its own stage: a title that failed to be CREATED keeps the 12/50/156 cascade, a title
                 // accepted without id keeps this one — the two ladders never mix inside one row.
                 row.Closings = IsNoIdReason(row.Reason) ? row.Closings + 1 : 1;
                 row.Closed = true;
@@ -483,7 +483,7 @@ public static class TitleFailureStore
 
     /// <summary>
     /// ST-24: the same calculation with the stage from the cascade. The fourth lock never opens again,
-    /// hence <see cref="DateTime.MaxValue"/>.
+    /// hence <see cref="DateTime.MaxValue"/>. Operator instruction 31.12.2026.
     /// </summary>
     /// <param name="closedAt">When the title was closed.</param>
     /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
@@ -499,7 +499,7 @@ public static class TitleFailureStore
     /// <param name="closedAt">When the title was closed (UTC).</param>
     /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
     /// <param name="closings">How often this title has been closed, one-based.</param>
-    /// <param name="noId">Take the no-id ladder instead of the 5/30/90 cascade.</param>
+    /// <param name="noId">Take the no-id ladder instead of the 12/50/156 cascade.</param>
     /// <returns>The moment the probe is due, or <see cref="DateTime.MaxValue"/>.</returns>
     public static DateTime ReopenAt(DateTime closedAt, string lockKey, int closings, bool noId)
     {
@@ -608,7 +608,7 @@ public class TitleFailureEntity
     /// <summary>True when every pair of this title is closed.</summary>
     public bool Closed { get; set; }
 
-    /// <summary>ST-24: how often this title has been closed (drives the 5/30/90/never ladder).</summary>
+    /// <summary>ST-24: how often this title has been closed (drives the 12/50/156/never ladder).</summary>
     public int Closings { get; set; }
 
     /// <summary>The last reason, short enough for one log line.</summary>

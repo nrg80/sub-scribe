@@ -256,12 +256,12 @@ A pack upload sends `is_full_season=true` with the season and no episode range. 
 
 ## ST-24 — Title lock grows in steps
 
-The title lock grows in steps of five, thirty and ninety days, and from the fourth closure the title stays closed for good. The step is counted on the row.
+The title lock grows in steps of twelve, fifty and one hundred fifty-six hours, and from the fourth closure the title stays closed for good. The step is counted on the row.
 
-**Why** — because re-trying the same false title match every five days wastes work and still never succeeds after repeated failures.
+**Why** — because re-trying the same false title match every few hours wastes work and still never succeeds after repeated failures.
 
 **Details**
-- First closing = 5 days, second = 30 days, third = 90 days.
+- First closing = 12 hours, second = 50 hours, third = 156 hours.
 - Existing rows start the step count at one.
 - A permanent closure is logged as `for good`.
 
@@ -491,7 +491,7 @@ A closed title is a pause: the close date sits in the write date of its row. The
 **Why** — because a fixed short retry repeats the same false match forever, while scheduling openings in a second table adds state that can drift or be missed.
 
 **Details**
-- The ladder steps are 5 days, 30 days, 90 days, then closed for good.
+- The ladder steps are 12 hours, 50 hours, 156 hours, then closed for good.
 - Existing rows start the step count at one.
 - The offset is derived from the lock key, not from a random number.
 

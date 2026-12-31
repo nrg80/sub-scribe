@@ -6138,16 +6138,16 @@ internal static class Program
         // Anlass: der Bediener sagte am 27.11.2026 „Naja, nach 7 Tagen könnte man erneut schauen." Bis
         // dahin hielt eine Titelsperre fuer immer, und weil ein geschlossener Titel die Leiter
         // ueberspringt, konnte ihn ausser einem Reset nichts mehr oeffnen. Die Pause wird gerechnet,
-        // nicht geplant: kein Timer, keine zweite Tabelle.
-        var sperrPause = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ProbePause;
+        // nicht geplant: kein Timer, keine zweite Tabelle. Operator 31.12.2026: erste Stufe 12 Stunden.
+        var sperrPause = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseLadder[0];
         var geschlossen = new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
         var beiSchluesselA = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(geschlossen, "tvsubtitles|tt0133093");
         var nochmalA = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(geschlossen, "tvsubtitles|tt0133093");
         int versatzMinuten = (int)(beiSchluesselA - geschlossen - sperrPause).TotalMinutes;
         Check(
-            "ST-46: a closed title stays closed for five days, and the probe never opens before that",
-            sperrPause == TimeSpan.FromDays(5) && beiSchluesselA >= geschlossen + sperrPause,
-            $"{sperrPause.TotalDays:0} Tag(e), frueheste Probe {beiSchluesselA:HH:mm}");
+            "ST-46: a closed title stays closed for the first ladder rung, and the probe never opens before that",
+            sperrPause == TimeSpan.FromHours(12) && beiSchluesselA >= geschlossen + sperrPause,
+            $"{sperrPause.TotalHours:0} Stunde(n), frueheste Probe {beiSchluesselA:HH:mm}");
         Check(
             "ST-46: the probe is spread over a few hours, and the offset is derived from the lock key so it does not wander",
             versatzMinuten >= 0
@@ -7364,10 +7364,10 @@ internal static class Program
         // ---- ST-24 (ST-24_T): die Titelsperre steigt in Stufen -------------------------------------
         string tfs974 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
         Check(
-            "ST-24: die Kaskade steht bei 5, 30 und 90 Tagen",
-            tfs974.Contains("TimeSpan.FromDays(5),", StringComparison.Ordinal)
-            && tfs974.Contains("TimeSpan.FromDays(30),", StringComparison.Ordinal)
-            && tfs974.Contains("TimeSpan.FromDays(90),", StringComparison.Ordinal),
+            "ST-24: die Kaskade steht bei 12, 50 und 156 Stunden",
+            tfs974.Contains("TimeSpan.FromHours(12),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromHours(50),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromHours(156),", StringComparison.Ordinal),
             "Kaskade fehlt");
         Check(
             "ST-24: ab der vierten Sperre wird nicht mehr geoeffnet",
