@@ -77,6 +77,7 @@ const string DL = WorkerRunRegistry.DownloadWorkerKey;   // SubdlSyncDownloadTas
 const string UL = WorkerRunRegistry.UploadWorkerKey;     // SubdlSyncUploadTask
 const string PP = WorkerOffState.PostprocessWorkerKey;   // SubDLPostprocessTask
 const string LI = WorkerRunRegistry.LibraryIdsWorkerKey;   // ScribeLibraryIdsWorker (TM-27)
+const string SD = WorkerRunRegistry.SeederKey;           // SubDLSeeder (TM-28)
 
 static PluginConfiguration Ready()
 {
@@ -98,6 +99,11 @@ Check("ready postprocessing is NOT off", !WorkerOffState.Applies(PP, ok));
 // TM-27: the library id correction worker is opt-in and default off.
 Check("library ids off by default", WorkerOffState.Applies(LI, ok));
 Check("library ids on when the toggle is enabled", !WorkerOffState.Applies(LI, Mutate(c => c.CorrectLibraryIdsEnabled = true)));
+
+// TM-28: the seeder is off only when both directions are off AND the id correction worker is off.
+Check("seeder off when both directions and id correction are off", WorkerOffState.Applies(SD, Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = false; })));
+Check("seeder stays on while id correction is enabled even if both directions are off", !WorkerOffState.Applies(SD, Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = true; })));
+Check("seeder stays on as soon as one direction is on", !WorkerOffState.Applies(SD, Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = false; })));
 
 // --- download: four independent hard stops ----------------------------------
 // TM-14: „alles aus" verlangt auch den Schalter der dritten Quelle — sie ist im ungesetzten Fall an.
@@ -305,7 +311,7 @@ Check("a null language value yields no languages", WorkerOffState.ParseTargetLan
 Check("no configuration: no statement, no off", !WorkerOffState.Applies(DL, null) && !WorkerOffState.Applies(PP, null));
 
 // --- the other workers keep their palette ----------------------------------
-foreach (var other in new[] { "SubDLSeeder", "ScribeAutoSyncTask", "ScribeDatabaseRefreshTask", "ScribeOshashRefreshTask" })
+foreach (var other in new[] { "ScribeAutoSyncTask", "ScribeDatabaseRefreshTask", "ScribeOshashRefreshTask" })
 {
     Check($"'{other}' is not covered by the off rule", !WorkerOffState.Applies(other, Mutate(c => { c.DownloadEnabled = false; c.UploadEnabled = false; c.SelectedLibraries.Clear(); })));
 }

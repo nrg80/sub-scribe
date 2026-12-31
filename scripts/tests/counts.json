@@ -248,6 +248,12 @@
    "requirement": "TM-27",
    "title": "Library ID correction worker is off by default and on when enabled"
   },
+  "TM-27_T4": {
+   "suite": "offstate",
+   "checks": 3,
+   "requirement": "TM-27",
+   "title": "Seeder stays on while library id correction is enabled even if both directions are off"
+  },
   "ST-04_T3": {
    "suite": "archivecache",
    "checks": 8,
