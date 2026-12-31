@@ -187,10 +187,10 @@ public static class AudioTrackChoice
                 continue;
             }
 
-            string grund = i == 0
+            string reason = i == 0
                 ? "first embedded track"
                 : $"first embedded track that is spoken ({i} sound-description track(s) before it)";
-            return new Choice(i, 1, grund, audio.Count);
+            return new Choice(i, 1, reason, audio.Count);
         }
 
         // Only sound descriptions in the file: then the first track stays — some audio is
@@ -200,7 +200,7 @@ public static class AudioTrackChoice
 
     /// <summary>
     /// DL-19: Does a RELEASE NAME mark a version for sound description or a
-    /// track without dialogue ("Sound Description", "Audio Description", "Hörfilmfassung")?
+    /// track without dialogue ("Sound Description", "Audio Description", "audio-described version")?
     /// </summary>
     /// <remarks>
     /// A source's name is not a track title: it carries dots, underscores and years.
@@ -228,9 +228,9 @@ public static class AudioTrackChoice
 
         // "AD" alone as a word: in "Audio Description" it is not contained, in "AD" (the usual
         // abbreviation) it is.
-        foreach (string wort in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string word in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (wort.Equals("ad", StringComparison.OrdinalIgnoreCase))
+            if (word.Equals("ad", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -252,9 +252,9 @@ public static class AudioTrackChoice
         }
 
         string t = title.Trim().ToLowerInvariant();
-        foreach (string marke in SoundDescriptionMarks)
+        foreach (string mark in SoundDescriptionMarks)
         {
-            if (t.Contains(marke, StringComparison.Ordinal))
+            if (t.Contains(mark, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -279,7 +279,6 @@ public static class AudioTrackChoice
         "hoerfassung",
         "descriptive",
         "description",
-        "kommentar",
         "commentary",
         "comment track",
         "sound only",

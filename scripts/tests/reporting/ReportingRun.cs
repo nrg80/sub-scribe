@@ -78,14 +78,14 @@ internal static class ReportingRun
               && !empty.Contains("account", StringComparison.OrdinalIgnoreCase),
             "the attribution carries the plugin version and no account name (SR-33)");
 
-        // SR-33: keine Meldung nennt ein Konto — auch nicht an SubDL; die Seite kennt den Absender.
+        // SR-33: no report names an account — not even to SubDL; the site knows the sender.
         string? ohneKonto = BrokenSubtitleReports.Build(
             "3767750-8689923", "Breaking.Bad.S04E01.Box.Cutter.WEB-DL", "en",
             BrokenSubtitleReports.NoCues, "12.1.12.343")?.Comment;
         Check(ohneKonto != null
               && ohneKonto.EndsWith("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343.", StringComparison.Ordinal)
               && !ohneKonto.Contains("account", StringComparison.OrdinalIgnoreCase),
-            "SR-33: keine Meldung nennt ein Konto");
+            "SR-33: no report names an account");
 
         Check((Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(": no usable cues.", StringComparison.Ordinal),
             "a defective structure says what is wrong");
@@ -126,8 +126,8 @@ internal static class ReportingRun
         Check(BrokenSubtitleReports.FindingFromGateFailure("runtime (span 2433s vs runtime 1290s (tolerance ±600s))")
               == BrokenSubtitleReports.RuntimeMismatch(2433, 1290, 600),
             "the runtime gate's numbers become the finding, the tolerance included (UP-51)");
-        // --- 2c. UP-51 (Betreiber-Befehl 07.12.2026: „Bitte den vollen ungekürzten Dateinamen in die
-        // Meldung und auch die Toleranz") — die Meldung nennt die gemessene Folge ------------------
+        // --- 2c. UP-51 (operator order 07.12.2026: "Please put the full uncut file name in the
+        // report and also the tolerance") — the report names the measured episode ------------------
         Check((Comment(BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240)) ?? string.Empty)
                 .Contains(": cue span 2394s vs. runtime 1290s (tolerance ±240s).", StringComparison.Ordinal),
             "the tolerance of the runtime gate survives into the text");
@@ -171,14 +171,14 @@ internal static class ReportingRun
             "no defect waits for a second sighting any more");
         Check(pipeline.Contains("if (row != null && row.ReportedAt == null)", StringComparison.Ordinal),
             "a row is filed once — ReportedUtc, not a second failure, keeps it from repeating");
-        // SR-27: verglichen wird (Quelle, Kennung) — die reine Nummer genügt nicht mehr.
-        Check(pipeline.Contains("qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? verbrauchtIds)", StringComparison.Ordinal)
-              && pipeline.Contains("!verbrauchtIds.Contains(row.SourceId)", StringComparison.Ordinal),
+        // SR-27: what is compared is (source, identifier) — the bare number is no longer enough.
+        Check(pipeline.Contains("qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? consumedIds)", StringComparison.Ordinal)
+              && pipeline.Contains("!consumedIds.Contains(row.SourceId)", StringComparison.Ordinal),
             "the skip path still files a report — the safety net for rows remembered with the switch off");
         Check(pipeline.Contains("summary.ReportsDeferred++", StringComparison.Ordinal),
             "a report SubDL does not take stays open for the next run");
-        Check(pipeline.Contains("qaRejectedSources.TryGetValue(row.SourceId, out string? quelle)", StringComparison.Ordinal)
-              && pipeline.Contains("string.Equals(quelle, row.Source, StringComparison.Ordinal)", StringComparison.Ordinal),
+        Check(pipeline.Contains("qaRejectedSources.TryGetValue(row.SourceId, out string? source)", StringComparison.Ordinal)
+              && pipeline.Contains("string.Equals(source, row.Source, StringComparison.Ordinal)", StringComparison.Ordinal),
             "a measured gate verdict is reported in the same run — no second sighting is awaited");
         Check(pipeline.Contains("gateFinding += \" ('\" + packFile.Name + \"')\"", StringComparison.Ordinal),
             "the pipeline puts the resolved pack member into the finding");
@@ -198,10 +198,10 @@ internal static class ReportingRun
             "nothing is filed inside the walk — confirmed rows are queued and filed after it");
         Check(Regex.IsMatch(pipeline, @"catch \(Exception ex\)\s*\{\s*summary\.ReportsDeferred\+\+;"),
             "a failing report is caught, counted as deferred, and never breaks the run");
-        // SR-28: die Zeile wird erst nach der Annahme der Quelle als gemeldet markiert — die
-        // Zuordnung Auftrag → Zeile hält `_queuedRows`, der Bestand selbst liegt in der Datenbank.
+        // SR-28: the row is marked as reported only after the source accepts it — the
+        // job → row mapping keeps `_queuedRows`, the stock itself lives in the database.
         Check(pipeline.Contains("_reports.MarkDone(job.Id, DateTime.UtcNow)", StringComparison.Ordinal)
-              && pipeline.Contains("_qaFails.MarkReported(zeile)", StringComparison.Ordinal),
+              && pipeline.Contains("_qaFails.MarkReported(row)", StringComparison.Ordinal),
             "an accepted report is marked on the row");
 
         string tracker = Read(plugin, "Registry/QaFailTracker.cs");
@@ -217,18 +217,18 @@ internal static class ReportingRun
               && db.Contains("EnsureReportColumns();", StringComparison.Ordinal),
             "an upgraded data file gets the report columns (EnsureCreated never alters a table)");
         // TM-12/TM-12/TM-13: 10 provenance, 11 the four own marks, 12 the per-source upload times.
-        // TM-15: 13 carries media.TvstShowId — der Marker wird mit jeder Spalte gehoben, die ein
-        // aelterer Build beim Schreiben verlieren wuerde.
-        // TM-14: der Marker steht auf 14 — die Spalten der dritten Quelle (Filme) kamen dazu.
-        // ST-19: Schema 19 — die Marken-Spalten von damals sind entfallen (Quelle ist ein WERT in
-        // `source_matrix`); die Herkunft (TM-12) steht weiter an der Zeile und wird nachgezogen.
-        // ST-19: 20 — die Spur-Position gehört in den Schlüssel der Spur-Arten.
-        // ST-21: Schema 22. Die vier Entity-Tabellen tragen ihre Kennung im Schlüssel (`FileId`,
-        // `TrackId`, `PackId`); die Herkunft einer Spur ist der Quellen-NAME, eine Quellen-Id steht
-        // in `reference`. Die alten Marken-Spalten an `sidecars` gibt es nicht mehr — und keine
-        // Nachzieh-Anweisung dafür.
-        // ST-36: 24 — `badapple` traegt den Member im Schluessel.
-        // LG-05: 25 — die Statistik-Zeile traegt neben der Datei-Zahl die Untertitel-Zahl.
+        // TM-15: 13 carries media.TvstShowId — the marker is bumped with every column an
+        // older build would lose when writing.
+        // TM-14: the marker is at 14 — the third source's columns (movies) were added.
+        // ST-19: schema 19 — the mark columns from back then are gone (source is a VALUE in
+        // `source_matrix`); the provenance (TM-12) still sits on the row and is migrated.
+        // ST-19: 20 — the track position belongs in the key of the track kinds.
+        // ST-21: schema 22. The four entity tables carry their identifier in the key (`FileId`,
+        // `TrackId`, `PackId`); a track's provenance is the source NAME, a source id stands
+        // in `reference`. The old mark columns on `sidecars` no longer exist — and no
+        // migration instruction for them.
+        // ST-36: 24 — `badapple` carries the member in the key.
+        // LG-05: 25 — the statistics row carries the subtitle count beside the file count.
         Check(db.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
               && db.Contains("CREATE TABLE IF NOT EXISTS file (", StringComparison.Ordinal)
               && db.Contains("+ \"FileId TEXT NOT NULL PRIMARY KEY, \"", StringComparison.Ordinal)
@@ -243,7 +243,7 @@ internal static class ReportingRun
         Check(api.Contains("== 429", StringComparison.Ordinal) && api.Contains("ScribeReportOutcome.Busy", StringComparison.Ordinal),
             "a rate-limited report is reported back as deferred");
         Check(!api.Contains("AccountName", StringComparison.Ordinal),
-            "SR-33: kein Kontoname wird gelesen oder gesendet");
+            "SR-33: no account name is read or sent");
 
         // --- 3c. a refusal is not a defect (measured 09.11.2026) ---------------
         string outcomeSource = Read(plugin, "Api/DownloadOutcome.cs");
@@ -265,12 +265,12 @@ internal static class ReportingRun
         {
             var store = new ScribeDbContext(dir);
 
-            // ST-19: ein verbrauchter Kandidat hängt an der DATEI des Items (Tabelle `badapple`). Ohne
-            // Datei gibt es kein Subjekt und damit nichts zu merken — im Betrieb hat der Download-Pfad
-            // die Zeile längst (`EnsureFile`), hier wird sie ausdrücklich angelegt.
+            // ST-19: a spent candidate hangs on the ITEM's FILE (table `badapple`). Without a
+            // file there is no subject and therefore nothing to remember — in operation the download path
+            // created the row long ago (`EnsureFile`), here it is created explicitly.
             store.EnsureFile("rep-item", "item", "/lib/item.mkv");
             var spent = new QaFailTracker(store);
-            // SR-27: die Quelle ist Pflicht — es gibt keinen stillen Standardwert „subdl" mehr.
+            // SR-27: the source is mandatory — there is no silent default "subdl" any more.
             spent.RecordSkippedCandidates("item", "EN", new[] { "9100001-111111", "9100002-222222" },
                 source: "subdl", kind: "empty");
             spent.RecordSkippedCandidates("item", "EN", new[] { "9100003-333333" }, source: "subdl", kind: "qa");
@@ -324,8 +324,8 @@ internal static class ReportingRun
         Check(summaryLine.Length > 0, "the run summary names reports and deferrals");
 
         // -------------------------------------------------------------------------------------------
-        // DL-16 (operator order 10.11.2026): "für leere subs den einmaligen refetch nach 10 Sekunden
-        // zurück. Melden dann erst nach dem zweiten Fehlschlag." One empty answer proves nothing — it
+        // DL-16 (operator order 10.11.2026): "for empty subs move the one-time refetch to ten seconds.
+        // Report only after the second failure." One empty answer proves nothing — it
         // was measured that night: a release answered 200 with nothing and delivered 83,119 B a few
         // hours later. So the candidate is asked once more, and only the second empty answer is a
         // finding. Driven through the source of the real walk plus the REAL delta builder.
@@ -352,7 +352,7 @@ internal static class ReportingRun
         Check(pipeline.Contains("DownloadOutcome.None(\"candidate\")", StringComparison.Ordinal),
             "DL-15: a candidate dropped before any request starts from a verdict of its own, not the last one");
 
-        // DL-16 (operator order 10.11.2026: "Soll der SDH-Pfad melden" — Ja): the SDH walk measures
+        // DL-16 (operator order 10.11.2026: "Should the SDH path report" — yes): the SDH walk measures
         // the same verdicts and filed nothing, because only the main path reported. The wordings come
         // verbatim from the run of that morning, and the mapping is the REAL one.
         string? hiStructureFinding = BrokenSubtitleReports.FindingFromGateFailure(
@@ -378,9 +378,9 @@ internal static class ReportingRun
         // DL-15 (operator order 10.11.2026): a gate verdict died as soon as a LATER candidate saved
         // the language, because the only flush sat behind "nothing was saved". It is filed where it is
         // measured now — before the walk moves on.
-        int gateFact = pipeline.IndexOf("qaRejectedFacts[kennung] = new ReportFacts", StringComparison.Ordinal);
-        // SR-28: der Anker nennt den Kopf der DL-15-Stelle, nicht das blosse Kürzel — ein Verweis
-        // auf DL-15 in einem spaeteren Kommentar verschiebt sonst den Schnitt.
+        int gateFact = pipeline.IndexOf("qaRejectedFacts[identifier] = new ReportFacts", StringComparison.Ordinal);
+        // SR-28: the anchor names the head of the DL-15 site, not the mere abbreviation — a reference
+        // to DL-15 in a later comment would otherwise shift the cut.
         int gateFile = pipeline.IndexOf("DL-15 (operator order 10.11.2026)", StringComparison.Ordinal);
         int runEndFlush = pipeline.IndexOf("if (!savedAny && attempts > 0)", StringComparison.Ordinal);
         Check(gateFact > 0 && gateFile > gateFact && runEndFlush > gateFile
@@ -411,18 +411,18 @@ internal static class ReportingRun
             "DL-16: a run that only filed reports is not an empty run — the row gets written");
 
         Console.WriteLine();
-        // ---- QA-16: der Melde-Versand laeuft, solange die Spuren noch haengen ------------------
-        // Vorher wurde die API-Spur VOR dem Flush abgehaengt; dadurch fehlte im Log bei jeder Meldung
-        // die Zeile "API call POST …/report" — am 16.11. zaehlte die Statistik 2 Meldungen, sichtbar
-        // war eine. Der Quelltext muss den Flush VOR dem Abhaengen fuehren.
+        // ---- QA-16: the report dispatch runs while the traces are still attached ------------------
+        // Previously the API trace was detached BEFORE the flush; therefore the log lacked the
+        // line "API call POST …/report" for every report — on 16.11. the statistics counted 2 reports,
+        // only one was visible. The source must perform the flush BEFORE detaching.
         string berichtQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");
         int flusch = berichtQuelle.IndexOf("FlushReportsAsync(summary, ct)", StringComparison.Ordinal);
         int abhaengen = berichtQuelle.IndexOf("_api.DebugTrace -= OnApiTrace", StringComparison.Ordinal);
         Check(flusch > 0 && abhaengen > 0 && flusch < abhaengen,
             "QA-16: reports are filed while the API trace is still attached");
 
-        // DL-03 (operator decision 25.11.2026: "C", then "7 min floor", then "nur noch in prozent mit
-        // Floor fuer serie und movie", then "Den floor bitte fix, nicht einstellbar. Nur die prozente
+        // DL-03 (operator decision 25.11.2026: "C", then "7 min floor", then "only in percent with
+        // floor for series and movie", then "Please make the floor fixed, not configurable. Only the percentages
         // einstellbar"): the window is a SHARE of the runtime with a FIXED floor under it. The two
         // measured cases below are the REAL ones from the run of that morning — both were reported to
         // SubDL under the fixed 600 s window, both carry 88 % and 91 % of their film.
@@ -464,8 +464,8 @@ internal static class ReportingRun
               && !Read(plugin, "Configuration/configPage.html").Contains("DownloadRuntimeToleranceEpisodeSec", StringComparison.Ordinal),
             "DL-03: the page carries the share and nothing else — no floor to type in");
 
-        // CF-14 (operator decision 25.11.2026: "Report subtitles in downloads kann eigentlich komplett durch
-        // die tickbox in den source fenstern ersetzt werden"): the card decides, the old switch only survives as
+        // CF-14 (operator decision 25.11.2026: "Report subtitles in downloads can basically be completely replaced
+        // by the tickbox in the source windows"): the card decides, the old switch only survives as
         // the fallback for a source file that says nothing. The behaviour is asked on the real switches, not
         // read off the source text.
         string meldeOrdner = Path.Combine(Path.GetTempPath(), "sub-scribe-report-" + Guid.NewGuid().ToString("N"));
@@ -517,20 +517,20 @@ internal static class ReportingRun
         Check(!Read(plugin, "Configuration/configPage.html").Contains("ReportBrokenSubtitles", StringComparison.Ordinal),
             "CF-14: the download section carries no report switch any more — the card is the only place");
 
-        // ── SR-33 (Betreiber-Auftrag 01.12.2026: „Dachte das hätten wir alles längst"): der Ausgang
-        // einer Meldung trägt ihren Grund. Gemessen am 01.12.2026 antwortet derselbe Aufruf mit
-        // richtiger Kennung {"success":true,"state":"created"} — der Pauschsatz behauptete dagegen
-        // achtmal eine Ablehnung, die nie stattfand.
+        // ── SR-33 (operator order 01.12.2026: "Thought we had all this long ago"): the outcome
+        // of a report carries its reason. Measured on 01.12.2026 the same call answers with
+        // the correct id {"success":true,"state":"created"} — the blanket sentence claimed instead
+        // eight rejections that never happened.
         var uhr = TimeProvider.System;
         var mitGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, uhr);
         Check(mitGrund.Outcome == SourceOutcome.Failed && mitGrund.Reason == "HTTP 403: forbidden",
-            "SR-33: der Grund der Quelle steht in der Antwort, nicht ein Pauschsatz");
+            "SR-33: the source's reason stands in the answer, not a blanket sentence");
 
         var ohneGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Failed), null, uhr);
         Check(ohneGrund.Outcome == SourceOutcome.Failed && ohneGrund.Reason == "the source did not confirm the report",
-            "SR-33: der alte Satz bleibt nur als Rueckfall, wenn kein Grund vorliegt");
+            "SR-33: the old sentence remains only as a fallback when no reason is given");
 
         var belegt = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429"), null, uhr);
@@ -542,22 +542,22 @@ internal static class ReportingRun
         int leerKategorie = apiClient.IndexOf("no category", StringComparison.Ordinal);
         int meldeAufruf = apiClient.IndexOf("{ApiBase}/report", StringComparison.Ordinal);
         Check(leerId > 0 && leerKategorie > leerId && meldeAufruf > leerKategorie,
-            "SR-33: fehlende Kennung und fehlende Kategorie stehen VOR dem Aufruf — nichts geht raus");
+            "SR-33: missing identifier and missing category stand BEFORE the call — nothing goes out");
         Check(apiClient.Contains("answer without success:", StringComparison.Ordinal)
               && apiClient.Contains("answer is not JSON:", StringComparison.Ordinal)
               && apiClient.Contains("HTTP {(int)resp.StatusCode}", StringComparison.Ordinal),
-            "SR-33: Status, Antwort ohne success und Nicht-JSON werden unterschieden");
+            "SR-33: status, answer without success and non-JSON are distinguished");
 
         string tvstClient = Read(plugin, "Api/TvSubtitlesClient.cs");
         Check(tvstClient.Contains("no subtitle id", StringComparison.Ordinal)
               && tvstClient.Contains("page without confirmation:", StringComparison.Ordinal),
-            "SR-33: die zweite Quelle meldet ihre Gruende genauso");
+            "SR-33: the second SourceInfo reports its reasons the same way");
 
         // ---------------------------------------------------------------------------------------
-        // UP-41 / UP-41_T: die Sperre „Inhalt schon bekannt" lebt 65 Tage in der Meldedatenbank.
+        // UP-41 / UP-41_T: the lock "content already known" lives 65 days in the report database.
         //
-        // WARUM IN DIESER SUITE: die Zeile wohnt in derselben Datei wie die Meldungen, also wird sie
-        // mit einem ECHTEN Store im Temp-Verzeichnis gemessen — nicht am Quelltext geraten.
+        // WHY IN THIS SUITE: the row lives in the same file as the reports, so it is
+        // measured with a REAL store in the temp directory — not guessed from the source text.
         // ---------------------------------------------------------------------------------------
         string sperrDir = Path.Combine(Path.GetTempPath(), "scribe-dupsperre-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(sperrDir);
@@ -567,29 +567,29 @@ internal static class ReportingRun
         const string sperrKey = "SubDL|4711|DEU|Some.Release.2026";
 
         Check(ReportStore.RetentionDays == 65,
-            "UP-41: die Sperre teilt die Vorhaltezeit der Meldedatenbank (65 Tage)");
+            "UP-41: the lock shares the retention time of the report database (65 days)");
 
         bool geschrieben = sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt);
         Check(geschrieben && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt),
-            "UP-41: ein als bekannt verworfener Kandidat wird gesperrt");
+            "UP-41: a candidate discarded as known is locked");
 
         Check(sperrStore.LiveDuplicateKeys(sperrJetzt).Contains(sperrKey),
-            "UP-41: die Sperrliste des Laufs traegt den Schluessel");
+            "UP-41: the run's lock list carries the key");
 
         Check(!sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
-            "UP-41: nach 65 Tagen ist der Kandidat wieder frei — nicht fuer immer");
+            "UP-41: after 65 days the candidate is free again — not forever");
 
         sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt.AddDays(30));
         Check(sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(70)),
-            "UP-41: ein erneuter Befund verlaengert die Sperre um die volle Vorhaltezeit");
+            "UP-41: a repeated finding extends the lock by the full retention time");
 
-        // Zwei Sperren mit verschiedenem Alter: die eine laeuft ab, die andere wurde verlaengert.
+        // Two locks with different ages: one expires, the other was extended.
         const string sperrAlt = "SubDL|4712|ENG|Old.Release.2026";
         sperrStore.RememberDuplicate(sperrAlt, "SubDL", "ENG", "Old.Release.2026", "Folge.mkv", sperrJetzt);
         Check(sperrStore.PurgeDuplicates(sperrJetzt.AddDays(66)) == 1
               && !sperrStore.IsDuplicateBlocked(sperrAlt, sperrJetzt.AddDays(66))
               && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
-            "UP-41: der Refresh raeumt nur abgelaufene Sperren ab");
+            "UP-41: the refresh only cleans expired locks");
 
         var ueberlebt = new ReportJob
         {
@@ -606,32 +606,32 @@ internal static class ReportingRun
         int geloescht = sperrStore.ClearDuplicates();
         (int offen, _, _) = sperrStore.Counts();
         Check(meldungGeschrieben && geloescht == 1 && offen == 1,
-            "UP-41: das Leeren der Sperren laesst die Meldungen stehen");
+            "UP-41: clearing the locks leaves the reports standing");
 
         string pipelineQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");
-        Check(pipelineQuelle.Contains("GesperrteKandidaten().Contains(KandidatSchluessel(hi))", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("MerkeBekanntenInhalt(hi, mediaPath)", StringComparison.Ordinal),
-            "UP-41: der Kandidat wird VOR dem Abruf geprueft und beim Verwerfen gesperrt");
+        Check(pipelineQuelle.Contains("BlockedCandidates().Contains(CandidateKey(hi))", StringComparison.Ordinal)
+              && pipelineQuelle.Contains("RememberKnownContent(hi, mediaPath)", StringComparison.Ordinal),
+            "UP-41: the candidate is checked before the fetch and locked when discarded");
 
         Check(Read(plugin, "ScheduledTasks/ScribeDatabaseRefreshTask.cs").Contains("PurgeDuplicates(", StringComparison.Ordinal)
               && Read(plugin, "Api/ScribeReset.cs").Contains("ClearDuplicates(", StringComparison.Ordinal),
-            "UP-41: der Refresh raeumt ab, der Reset nimmt die Sperren mit");
+            "UP-41: the refresh cleans up, the reset takes the locks with it");
 
-        // ST-23: der Mitgliedsname eines Packs ist ein eigenes Feld, nicht nur ein Zusatz im Befund —
-        // sonst teilen zwei kaputte Member desselben Packs einen Meldungsschluessel, und der zweite
-        // Auftrag wird als Duplikat verschluckt. Gemessen an Auftrag 104 (10.12.2026): Name im Text,
-        // Spalte und Log leer.
-        Check(pipelineQuelle.Contains("new ReportFacts(kennung, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
+        // ST-23: the member name of a pack is its own field, not just an addendum in the finding —
+        // otherwise two broken members of the same pack share a report key, and the second
+        // job is swallowed as a duplicate. Measured on job 104 (10.12.2026): name in text,
+        // column and log empty.
+        Check(pipelineQuelle.Contains("new ReportFacts(identifier, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
               && pipelineQuelle.Contains("new ReportFacts(hiKennung, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
-            "ST-23: beide Tor-Zweige tragen den Mitgliedsnamen als eigenes Feld");
+            "ST-23: both gate branches carry the member name as their own field");
         string qaTracker = Read(plugin, "Registry/QaFailTracker.cs");
         Check(qaTracker.Contains("member = detail.Member ?? string.Empty;", StringComparison.Ordinal)
               && qaTracker.Contains("member: member,", StringComparison.Ordinal)
               && qaTracker.Contains("member = previous?.Member ?? string.Empty;", StringComparison.Ordinal),
-            "ST-23: der Tracker reicht den Namen an die Zeile weiter und ergaenzt ihn, statt ihn zu leeren");
+            "ST-23: the tracker passes the name on to the row and supplements it, instead of emptying it");
         Check(pipelineQuelle.Contains("string member = row.Member ?? string.Empty;", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("DedupeKey = string.Join('|', source, kennung, member, lang, text.Category)", StringComparison.Ordinal),
-            "ST-23: der Meldungsschluessel fuehrt den Mitgliedsnamen — zwei kaputte Subs eines Packs bleiben zwei Auftraege");
+              && pipelineQuelle.Contains("DedupeKey = string.Join('|', source, identifier, member, lang, text.Category)", StringComparison.Ordinal),
+            "ST-23: the report key carries the member name — two broken subs of one pack stay two jobs");
 
         try
         {
@@ -639,7 +639,7 @@ internal static class ReportingRun
         }
         catch (IOException)
         {
-            // Der Temp-Ordner darf bleiben; er stoert keine Zusicherung.
+            // The temp folder may stay; it does not disturb any assertion.
         }
 
         Console.WriteLine(Failures.Count == 0

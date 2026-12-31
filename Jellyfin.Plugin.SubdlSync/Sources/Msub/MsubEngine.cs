@@ -44,9 +44,9 @@ public sealed class MsubEngine : ISourceEngine
     /// asked at all — it does not carry series), an error of the site ("HTTP 500"), and otherwise nothing —
     /// "nothing found" is an answer and needs no note.
     /// </summary>
-    public static string? LetzteAntwort => _letzteAntwort;
+    public static string? LastAnswer => _lastAnswer;
 
-    private static volatile string? _letzteAntwort;
+    private static volatile string? _lastAnswer;
 
     /// <summary>The handle carries its origin: <c>m:</c> + movie number + <c>:</c> + entry id.</summary>
     private const string HandlePrefix = "m:";
@@ -212,13 +212,13 @@ public sealed class MsubEngine : ISourceEngine
         if (!Settings.IsConfigured)
         {
             // ST-27: the own file does not apply — this source is not configured.
-            _letzteAntwort = "not configured";
+            _lastAnswer = "not configured";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(Settings.Problem));
         }
 
         if (request.IsSeries)
         {
-            _letzteAntwort = "films only";
+            _lastAnswer = "films only";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "moviesubtitles.org holds films only"));
         }
@@ -232,27 +232,27 @@ public sealed class MsubEngine : ISourceEngine
         // ST-26: ONE task, one fetch per wanted language via the route of this source. The number
         // of the movie, if the inventory already knows it (<see cref="SourceSearchRequest.MediaNumber"/>),
         // leads — then nothing is searched; otherwise the route resolves it via title and year.
-        var kandidaten = new List<SourceCandidate>();
-        foreach (string sprache in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
+        var candidates = new List<SourceCandidate>();
+        foreach (string language in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
         {
-            string? code = MovieSubtitlesClient.SiteLanguage(sprache);
+            string? code = MovieSubtitlesClient.SiteLanguage(language);
             if (code is null)
             {
                 // If the site does not carry the language, it has nothing to offer — a result, not an error.
                 continue;
             }
 
-            IReadOnlyList<Api.Endpoints.SubtitleHit> treffer;
+            IReadOnlyList<Api.Endpoints.SubtitleHit> hit;
             try
             {
-                treffer = await _weg.SearchAsync(
+                hit = await _weg.SearchAsync(
                     new Api.Endpoints.SubtitleQuery(
                         request.Name,
                         null,
                         request.TmdbId,
                         Season: 0,
                         Episode: 0,
-                        sprache,
+                        language,
                         Year: request.Year ?? 0,
                         MovieId: request.MediaNumber),
                     ct).ConfigureAwait(false);
@@ -265,13 +265,13 @@ public sealed class MsubEngine : ISourceEngine
             {
                 // SR-23: an error of the site is an answer — the line names it, and in the run it costs
                 // one strike, not the whole run.
-                _letzteAntwort = Kurz(ex.Message);
+                _lastAnswer = Short(ex.Message);
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
-            foreach (Api.Endpoints.SubtitleHit h in treffer)
+            foreach (Api.Endpoints.SubtitleHit h in hit)
             {
-                kandidaten.Add(new SourceCandidate(
+                candidates.Add(new SourceCandidate(
                     h.Id,
                     // SR-15: the bridge of the site belongs on this call — without it the code
                     // "br" (Brazilian) became "BRE", i.e. Breton, via the official table.
@@ -288,9 +288,9 @@ public sealed class MsubEngine : ISourceEngine
             }
         }
 
-        _letzteAntwort = null;   // SR-23: "nothing found" is an answer, not a state
+        _lastAnswer = null;   // SR-23: "nothing found" is an answer, not a state
 
-        if (kandidaten.Count == 0 && request.MediaNumber is null)
+        if (candidates.Count == 0 && request.MediaNumber is null)
         {
             // Without a number and without a hit: the source does not know the movie. The reason is a statement
             // about the source, not about the request.
@@ -298,7 +298,7 @@ public sealed class MsubEngine : ISourceEngine
                 "no film record for '" + request.Name + "' at moviesubtitles.org"));
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <summary>
@@ -306,19 +306,19 @@ public sealed class MsubEngine : ISourceEngine
     /// </summary>
     /// <param name="text">What the source or the client said.</param>
     /// <returns>The first sentence, at most 48 characters.</returns>
-    private static string Kurz(string? text)
+    private static string Short(string? text)
     {
-        string satz = (text ?? string.Empty).Split('\n')[0].Trim();
+        string sentence = (text ?? string.Empty).Split('\n')[0].Trim();
         foreach (char ende in new[] { '.', ';' })
         {
-            int stelle = satz.IndexOf(ende, StringComparison.Ordinal);
+            int stelle = sentence.IndexOf(ende, StringComparison.Ordinal);
             if (stelle > 0)
             {
-                satz = satz[..stelle];
+                sentence = sentence[..stelle];
             }
         }
 
-        return satz.Length <= 48 ? satz : satz[..48].TrimEnd() + "…";
+        return sentence.Length <= 48 ? sentence : sentence[..48].TrimEnd() + "…";
     }
 
     /// <inheritdoc />
@@ -334,15 +334,15 @@ public sealed class MsubEngine : ISourceEngine
         // ST-26: the handle is the id the search emitted (the entry number of the
         // site). The old spelling <c>m:film:entry</c> is still read — it names the same
         // number, and a handle from before must not suddenly become unreadable.
-        string kennung = request.Handle;
+        string identifier = request.Handle;
         if (request.Handle.StartsWith(HandlePrefix, StringComparison.Ordinal))
         {
-            string[] teile = request.Handle[HandlePrefix.Length..].Split(':');
-            kennung = teile.Length == 2 ? teile[1] : string.Empty;
+            string[] parts = request.Handle[HandlePrefix.Length..].Split(':');
+            identifier = parts.Length == 2 ? parts[1] : string.Empty;
         }
 
-        if (!int.TryParse(kennung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int eintrag)
-            || eintrag <= 0)
+        if (!int.TryParse(identifier, NumberStyles.Integer, CultureInfo.InvariantCulture, out int entry)
+            || entry <= 0)
         {
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("unreadable handle"));
         }
@@ -351,18 +351,18 @@ public sealed class MsubEngine : ISourceEngine
         {
             // SR-34: ask the store first — a hit costs no fetch. The key names the
             // entry number of the movie page, i.e. exactly this one file.
-            string cacheKey = "msub-" + kennung;
+            string cacheKey = "msub-" + identifier;
             if (_context.ArchiveCache is { } ablage
-                && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out _)
-                && ausAblage is { Length: > 0 })
+                && ablage.TryGetBody(cacheKey, out byte[]? fromStorage, out _)
+                && fromStorage is { Length: > 0 })
             {
                 _context.Trace?.Invoke(
-                    $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, no request spent (SR-34)");
+                    $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromStorage.Length} B, no request spent (SR-34)");
                 return new SourceFetchAnswer(
-                    ausAblage,
-                    "msub-" + kennung + ".srt",
-                    kennung,
-                    SourceNeutral.ContentHash(ausAblage))
+                    fromStorage,
+                    "msub-" + identifier + ".srt",
+                    identifier,
+                    SourceNeutral.ContentHash(fromStorage))
                 {
                     Status = 200,
                     ServedFromCache = true,
@@ -374,7 +374,7 @@ public sealed class MsubEngine : ISourceEngine
             Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
                 new Api.Endpoints.SubtitleHit(
                     Configuration.SubtitleProvider.MovieSubtitles,
-                    kennung,
+                    identifier,
 
                     // ST-26: the language of the request travels along — for a cut file the
                     // source then chooses its part (TM-14).
@@ -395,7 +395,7 @@ public sealed class MsubEngine : ISourceEngine
             return new SourceFetchAnswer(
                 payload.Content,
                 payload.FileName,
-                kennung,
+                identifier,
                 SourceNeutral.ContentHash(payload.Content))
             {
                 Status = _client.LastStatus,
@@ -423,8 +423,8 @@ public sealed class MsubEngine : ISourceEngine
             return SourceSendAnswer.Rejected("moviesubtitles.org takes no season containers");
         }
 
-        string? sprache = MovieSubtitlesClient.SiteLanguage(request.Language);
-        if (sprache is null)
+        string? language = MovieSubtitlesClient.SiteLanguage(request.Language);
+        if (language is null)
         {
             return SourceSendAnswer.Rejected("language unknown to the page: " + request.Language);
         }
@@ -443,38 +443,38 @@ public sealed class MsubEngine : ISourceEngine
                 request.Target.MediaId,
                 NumberStyles.Integer,
                 CultureInfo.InvariantCulture,
-                out int vorhandene)
-                && vorhandene > 0
-                ? vorhandene
+                out int presentItems)
+                && presentItems > 0
+                ? presentItems
                 : 0;
 
             // SR-14: if "create the title" is in the request, that is the title question of the site — search,
             // avoid a duplicate entry, create, look up. The run writes the id into the inventory;
             // here it is only used and reported back.
-            SourceTitleAnswer titel = SourceTitleAnswer.NotAsked;
+            SourceTitleAnswer title = SourceTitleAnswer.NotAsked;
             if (request.EnsureTitle)
             {
                 if (film > 0)
                 {
-                    titel = new SourceTitleAnswer(
+                    title = new SourceTitleAnswer(
                         SourceTitleState.Ready, film.ToString(CultureInfo.InvariantCulture));
                 }
                 else
                 {
-                    titel = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
+                    title = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
                         .FindOrCreateAsync(request.Target.Title, request.Target.Year, request.DryRun, ct)
                         .ConfigureAwait(false);
 
-                    film = int.TryParse(titel.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int neu)
-                           && neu > 0
-                        ? neu
+                    film = int.TryParse(title.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fresh)
+                           && fresh > 0
+                        ? fresh
                         : 0;
 
-                    if (!titel.Resolved)
+                    if (!title.Resolved)
                     {
                         return SourceSendAnswer
-                            .Rejected(titel.Reason ?? "no film entry for '" + request.Target.Title + "'")
-                            with { Title = titel };
+                            .Rejected(title.Reason ?? "no film entry for '" + request.Target.Title + "'")
+                            with { Title = title };
                     }
                 }
             }
@@ -490,7 +490,7 @@ public sealed class MsubEngine : ISourceEngine
             {
                 return SourceSendAnswer
                     .Rejected("no film entry for '" + request.Target.Title + "'")
-                    with { Title = titel };
+                    with { Title = title };
             }
 
             // TM-17: the movie number is checked BEFORE sending, namely on the form itself
@@ -504,37 +504,37 @@ public sealed class MsubEngine : ISourceEngine
                 {
                     return SourceSendAnswer
                         .Rejected("the film id is not usable for an upload (no form on add.php?tvid=…)")
-                        with { Title = titel };
+                        with { Title = title };
                 }
 
-                titel = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
+                title = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
                     .FindOrCreateAsync(request.Target.Title, request.Target.Year, dryRun: false, ct)
                     .ConfigureAwait(false);
 
-                int zweite = int.TryParse(titel.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gefunden)
-                              && gefunden > 0
-                    ? gefunden
+                int second = int.TryParse(title.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int found)
+                              && found > 0
+                    ? found
                     : 0;
 
-                if (zweite <= 0
-                    || !await _client.FilmUsableForUploadAsync(zweite, ct).ConfigureAwait(false))
+                if (second <= 0
+                    || !await _client.FilmUsableForUploadAsync(second, ct).ConfigureAwait(false))
                 {
                     return SourceSendAnswer
-                        .Rejected(titel.Reason ?? "no usable film entry for '" + request.Target.Title + "'")
-                        with { Title = titel };
+                        .Rejected(title.Reason ?? "no usable film entry for '" + request.Target.Title + "'")
+                        with { Title = title };
                 }
 
                 // The search found another, fillable number — that one leads now.
-                film = zweite;
+                film = second;
             }
 
-            long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long zahl)
-                ? zahl
+            long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number)
+                ? number
                 : null;
 
             MovieSubtitlesUpload payload = MovieSubtitlesClient.BuildUpload(
                 film,
-                sprache,
+                language,
                 request.ReleaseName,
                 request.FileName,
                 request.Bytes,
@@ -552,11 +552,11 @@ public sealed class MsubEngine : ISourceEngine
                 movieTitle: request.Target.Title,
                 year: request.Target.Year ?? 0);
 
-            MovieSubtitlesUploadResult ergebnis = await _client
+            MovieSubtitlesUploadResult result = await _client
                 .UploadAsync(payload, dryRun: false, ct)
                 .ConfigureAwait(false);
 
-            return Verdict(ergebnis) with { Title = titel };
+            return Verdict(result) with { Title = title };
         }
         catch (OperationCanceledException)
         {
@@ -584,16 +584,16 @@ public sealed class MsubEngine : ISourceEngine
 
         try
         {
-            ScribeReportResult ergebnis = await _client
+            ScribeReportResult result = await _client
                 .ReportBadAsync(request.RemoteId, request.Text, ct)
                 .ConfigureAwait(false);
 
             // SR-32: the reason comes from the attempt itself — accepted, busy, failed.
-            return ergebnis.Outcome switch
+            return result.Outcome switch
             {
                 ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
-                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, ergebnis.Detail ?? "HTTP 429"),
-                _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the page did not confirm the report"),
+                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, result.Detail ?? "HTTP 429"),
+                _ => SourceReportAnswer.Failed(result.Detail ?? "the page did not confirm the report"),
             };
         }
         catch (OperationCanceledException)
@@ -611,52 +611,52 @@ public sealed class MsubEngine : ISourceEngine
     /// "movie cannot be uploaded" means rejected (in the wording of the site), a 429 means busy, a
     /// login error or server error means failed.
     /// </summary>
-    /// <param name="ergebnis">The answer of the site.</param>
+    /// <param name="result">The answer of the site.</param>
     /// <returns>The answer of the boundary.</returns>
-    private static SourceSendAnswer Verdict(MovieSubtitlesUploadResult ergebnis)
-        => Translate(ergebnis);
+    private static SourceSendAnswer Verdict(MovieSubtitlesUploadResult result)
+        => Translate(result);
 
     /// <summary>
     /// ST-35: the translation itself — as a pure function, so that it can be checked without a network.
     /// </summary>
-    /// <param name="ergebnis">The answer of the site.</param>
+    /// <param name="result">The answer of the site.</param>
     /// <returns>The answer of the boundary.</returns>
-    public static SourceSendAnswer Translate(MovieSubtitlesUploadResult ergebnis)
+    public static SourceSendAnswer Translate(MovieSubtitlesUploadResult result)
     {
-        ArgumentNullException.ThrowIfNull(ergebnis);
+        ArgumentNullException.ThrowIfNull(result);
 
-        if (!ergebnis.Sent)
+        if (!result.Sent)
         {
             // Nothing went out: no answer of the site, so no outcome.
             return SourceSendAnswer.Failed("nothing was sent");
         }
 
-        if (ergebnis.Status is 429)
+        if (result.Status is 429)
         {
             return SourceSendAnswer.Busy(null, "HTTP 429");
         }
 
-        if (ergebnis.Status is 401 or 403)
+        if (result.Status is 401 or 403)
         {
-            return SourceSendAnswer.Failed("HTTP " + ergebnis.Status?.ToString(CultureInfo.InvariantCulture));
+            return SourceSendAnswer.Failed("HTTP " + result.Status?.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (ergebnis.Status is null or 0 or >= 500)
+        if (result.Status is null or 0 or >= 500)
         {
-            return SourceSendAnswer.Failed("HTTP " + (ergebnis.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
+            return SourceSendAnswer.Failed("HTTP " + (result.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
         }
 
-        if (Refusal(ergebnis.Response) is { } absage)
+        if (Refusal(result.Response) is { } absage)
         {
             return SourceSendAnswer.Rejected(absage);
         }
 
-        if (ergebnis.Status is >= 200 and < 300)
+        if (result.Status is >= 200 and < 300)
         {
             return SourceSendAnswer.Accepted();
         }
 
-        return SourceSendAnswer.Rejected(Text(ergebnis.Response, ergebnis.Status));
+        return SourceSendAnswer.Rejected(Text(result.Response, result.Status));
     }
 
     /// <summary>
@@ -684,9 +684,9 @@ public sealed class MsubEngine : ISourceEngine
             return null;
         }
 
-        foreach (string satz in Refusals)
+        foreach (string sentence in Refusals)
         {
-            if (response.Contains(satz, StringComparison.OrdinalIgnoreCase))
+            if (response.Contains(sentence, StringComparison.OrdinalIgnoreCase))
             {
                 return response.Trim();
             }

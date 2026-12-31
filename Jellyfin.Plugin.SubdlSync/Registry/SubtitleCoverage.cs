@@ -94,7 +94,7 @@ public sealed class SubtitleCoverage
         IEnumerable<string>? embeddedLanguages = null,
         bool onlyOwnDownloads = false,
         bool countOriginals = false,
-        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? listing = null,
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing = null,
         bool listDirectory = true)
     {
         var covered = new HashSet<SubtitleRef>();

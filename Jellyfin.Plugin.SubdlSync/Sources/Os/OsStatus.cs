@@ -110,7 +110,7 @@ public sealed class OsStatus : ISourceStatus
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // SR-31 (operator order 25.12.2026: "Der 5 free downloads für os bitte rausnehmen. Os requires
+        // SR-31 (operator order 25.12.2026: "Please remove the 5 free downloads for os. Os requires
         // configuration api plus login"): there is no anonymous use any more. Without an account the
         // row is a warning that says what is missing — it is not a green line quoting a price.
         if (!HatKonto)
@@ -260,20 +260,20 @@ public sealed class OsStatus : ISourceStatus
             return null;
         }
 
-        long jetzt = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
-        if (_erlaubnisWert == OsUploadPermission.NotEnabled && jetzt - _erlaubnisZeit < 3600)
+        long now = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
+        if (_erlaubnisWert == OsUploadPermission.NotEnabled && now - _erlaubnisZeit < 3600)
         {
             return _erlaubnisSatz;
         }
 
-        if (_erlaubnisWert == OsUploadPermission.Granted && jetzt - _erlaubnisZeit < 3600)
+        if (_erlaubnisWert == OsUploadPermission.Granted && now - _erlaubnisZeit < 3600)
         {
             return null;
         }
 
         OsUploadPermission erlaubnis = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
         _erlaubnisWert = erlaubnis;
-        _erlaubnisZeit = jetzt;
+        _erlaubnisZeit = now;
 
         // Operator instruction 29.11.2026: "API key not allowed for upload" — short, and exactly what the
         // source says. No sentence about the switch, no explanation on the lamp.

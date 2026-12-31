@@ -54,7 +54,7 @@ namespace SpeechFitTest
         }
     }
 
-    /// <summary>Schreibt die Detailzeilen auf die Konsole — nur für Messläufe.</summary>
+    /// <summary>Writes the detail lines to the console — for measurement runs only.</summary>
     internal sealed class KonsoleLogger : Microsoft.Extensions.Logging.ILogger
     {
         public static readonly KonsoleLogger Instance = new();

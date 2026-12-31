@@ -167,8 +167,8 @@ Check("the status line takes the reason from the pending fire, not from the work
     quotaSvc.Contains("fireReason ?? row!.Detail", StringComparison.Ordinal), "row detail still wins");
 Check("the reason token is persisted next to the moment",
     src.Contains("downloadWhy", StringComparison.Ordinal) && src.Contains("uploadWhy", StringComparison.Ordinal), "persist keys");
-// SR-24: eine Richtung traegt jetzt zwei Töpfe — der Text nennt die Richtung ueber den Platzhalter,
-// damit Tag- und Stundenfeuer dieselbe Zeile schreiben und der Grund nicht verloren geht.
+// SR-24: one direction now carries two pots — the text names the direction via the placeholder,
+// so day and hour fires write the same line and the reason is not lost.
 Check("the fire log names the actual reason instead of claiming a quota reset",
     src.Contains("Recovery fire: {Direction} — {Reason}", StringComparison.Ordinal), "log text");
 // Bench 15.11.2026: the fire armed at 04:02:31 and fired at 04:07:35, and the log said "retry scheduled
@@ -176,16 +176,16 @@ Check("the fire log names the actual reason instead of claiming a quota reset",
 // "nothing pending" for an elapsed deadline (ST-01). A consumed fire must still be able to say why.
 Check("a fire that is being consumed reads its reason WITHOUT the elapsed-deadline guard",
     src.Contains("ReasonText(upload ? \"upload\" : \"download\", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)", StringComparison.Ordinal), "consumption reads the token");
-// SR-24: eine Richtung traegt zwei Töpfe — der Zugriff nennt den anstehenden, und ein ABGELAUFENER
-// Termin ist weiterhin kein anstehendes Feuer (ST-01): der Vergleich lautet jetzt „vorhanden UND noch
-// nicht abgelaufen", je Topf.
+// SR-24: one direction carries two pots — the accessor names the pending one, and an EXPIRED
+// deadline is still not a pending fire (ST-01): the comparison is now "present AND not yet
+// expired", per pot.
 Check("the status accessor still refuses an elapsed deadline (ST-01 stays intact)",
     src.Contains("if (tag.HasValue && DateTime.UtcNow < tag.Value)", StringComparison.Ordinal)
-    && src.Contains("if (stunde.HasValue && DateTime.UtcNow < stunde.Value)", StringComparison.Ordinal)
+    && src.Contains("if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)", StringComparison.Ordinal)
     && !src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 
 // --- UP-29: the SAME rule for the maintenance slots -------------------------------------------
-// Operator order 15.11.2026: "das sollte längst so sein". Database refresh, OSHash refresh and the
+// Operator order 15.11.2026: "that should have been the case long ago". Database refresh, OSHash refresh and the
 // upload postprocessing defer for one cause — a busy run lock — and they wore the previous run's text
 // beside a fresh moment just like the direction rows did.
 string dir3 = Path.Combine(Path.GetTempPath(), "maintfire-" + Guid.NewGuid().ToString("N")[..8]);
@@ -239,20 +239,20 @@ Check("the maintenance tokens are persisted next to their moments",
     src.Contains("refreshWhy", StringComparison.Ordinal) && src.Contains("oshashWhy", StringComparison.Ordinal)
     && src.Contains("postprocessWhy", StringComparison.Ordinal), "persist keys");
 
-// --- RS-11: der Deckel je Richtung und Topf ------------------------------------------------
-Check("RS-11: unter dem Deckel darf ein Feuer, am Deckel nicht",
+// --- RS-11: the cap per direction and pot ------------------------------------------------
+Check("RS-11: below the cap a fire is allowed, at the cap not",
     ScribeSchedulerCoordinator.FireWithinCap(5, 6) && ScribeSchedulerCoordinator.FireWithinCap(0, 6)
     && !ScribeSchedulerCoordinator.FireWithinCap(6, 6) && !ScribeSchedulerCoordinator.FireWithinCap(0, 0),
-    "die Grenze stimmt nicht");
+    "the limit is wrong");
 var (tag0, stunde0) = coord.FireCounts(upload: false);
 var (upTag0, upStunde0) = coord.FireCounts(upload: true);
-Check("RS-11: ein frischer Koordinator zaehlt null", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
-    $"{tag0}/{stunde0} und {upTag0}/{upStunde0}");
+Check("RS-11: a fresh coordinator counts zero", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
+    $"{tag0}/{stunde0} and {upTag0}/{upStunde0}");
 coord.ResetFireCounts(upload: false);
 string zahlDatei = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
-Check("RS-11: die Zaehler reisen in recovery-fires.json",
+Check("RS-11: the counters travel in recovery-fires.json",
     zahlDatei.Contains("downloadDayCount", StringComparison.Ordinal) && zahlDatei.Contains("uploadHourCount", StringComparison.Ordinal),
-    zahlDatei.Length > 200 ? "Schluessel fehlen" : zahlDatei);
+    zahlDatei.Length > 200 ? "keys missing" : zahlDatei);
 
 // --- RS-15 (29.12.2026): a stop marker beats the persisted fire file -------------------------
 // Case 1: a cancelled fire is gone from the file, and a new coordinator does not resurrect it.

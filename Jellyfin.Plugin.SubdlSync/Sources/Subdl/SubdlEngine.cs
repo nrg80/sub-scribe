@@ -217,9 +217,9 @@ public sealed class SubdlEngine : ISourceEngine
         // configuration wrote it in ONCE at first start (SourceSettingsSeed); after that
         // the engine reads here. If the file is broken, NOTHING is taken over — the source then counts as
         // not configured and says so (SearchAsync), instead of running with half an access.
-        if (Settings.IsConfigured && Settings.Secret(FieldApiKey) is { Length: > 0 } schluessel)
+        if (Settings.IsConfigured && Settings.Secret(FieldApiKey) is { Length: > 0 } key)
         {
-            _client.ApiKey = schluessel;
+            _client.ApiKey = key;
         }
 
         Account = Settings.Text(FieldAccount);
@@ -363,20 +363,20 @@ public sealed class SubdlEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed("no SubDL API key configured"));
         }
 
-        var sprachen = SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl);
+        var languages = SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl);
         //  (operator rule 12.12.2026): the HI side is fetched ONLY when the request
         // names it explicitly. Without the marker one fetch with the mixture the source
         // offers stays as it is; `hi=1` and `hi=0` each go out separately. That is why subdl
         // keeps the marker in the key — `SearchSweepsBothHiSides` stays off here.
-        List<SubtitleCandidate>? gefunden;
+        List<SubtitleCandidate>? found;
         try
         {
-            gefunden = await _client.SearchSubtitlesAsync(
+            found = await _client.SearchSubtitlesAsync(
                 request.ImdbId,
                 request.TmdbId,
                 request.Season ?? 0,
                 request.Episode ?? 0,
-                sprachen.Count == 0 ? null : string.Join(",", sprachen),
+                languages.Count == 0 ? null : string.Join(",", languages),
                 MaxSearchPages,
                 ct,
 
@@ -399,7 +399,7 @@ public sealed class SubdlEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        if (gefunden is null)
+        if (found is null)
         {
             // SR-23 (operator finding 05.12.2026, "SubDL also hit the api limit yesterday"): a 429
             // with {"error":"daily_limit"} carries no numbers — no x-ratelimit-*, no
@@ -413,8 +413,8 @@ public sealed class SubdlEngine : ISourceEngine
             // reason names the pot. If everything is free, it was incidental overload: strikes as before.
             if (_client.BodyDailyLimit)
             {
-                var gelesen = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
-                var zahlen = _client.Quota;
+                var readCounts = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
+                var numbers = _client.Quota;
 
                 // SR-23: `ReadQuotaAsync(forDownload: true)` answers `Spent` only when the
                 // DOWNLOAD pot is empty. The operator has however decided that one of the two
@@ -423,13 +423,13 @@ public sealed class SubdlEngine : ISourceEngine
                 // any pot is empty, it is a receipt — otherwise it was incidental overload and stays
                 // a strike. Before that the branch "search allowance spent" was unreachable, and a
                 // `daily_limit` with an empty search pot ran into the strikes as a network error again.
-                if (gelesen != Api.QuotaRead.Unreadable && zahlen != null
-                    && (zahlen.SearchExhausted || zahlen.DownloadsExhausted))
+                if (readCounts != Api.QuotaRead.Unreadable && numbers != null
+                    && (numbers.SearchExhausted || numbers.DownloadsExhausted))
                 {
-                    string topf = zahlen.SearchExhausted
-                        ? $"search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})"
-                        : $"download limit spent ({zahlen.DownloadsUsed}/{zahlen.DownloadsLimit})";
-                    int? sekunden = SourceNeutral.SecondsUntil(zahlen.ResetAtUtc, _context.Clock);
+                    string topf = numbers.SearchExhausted
+                        ? $"search allowance spent ({numbers.SearchUsed}/{numbers.SearchLimit})"
+                        : $"download limit spent ({numbers.DownloadsUsed}/{numbers.DownloadsLimit})";
+                    int? sekunden = SourceNeutral.SecondsUntil(numbers.ResetAtUtc, _context.Clock);
                     return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, topf));
                 }
             }
@@ -437,8 +437,8 @@ public sealed class SubdlEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient("the search answered nothing usable"));
         }
 
-        var kandidaten = new List<SourceCandidate>(gefunden.Count);
-        foreach (SubtitleCandidate c in gefunden)
+        var candidates = new List<SourceCandidate>(found.Count);
+        foreach (SubtitleCandidate c in found)
         {
             // ST-26: no candidate is dropped here. There are two handles: the entry handle
             // (<c>n:</c> + id, the v2 route) and the address handle (<c>u:</c> + address, the
@@ -448,7 +448,7 @@ public sealed class SubdlEngine : ISourceEngine
                 ? HandlePrefix + c.NId
                 : AddressPrefix + c.Url;
 
-            kandidaten.Add(new SourceCandidate(
+            candidates.Add(new SourceCandidate(
                 griff,
 
                 // SR-15 (measurement 05.12.2026 on jf-test): the boundary passes the language on in ISO 639-2
@@ -487,12 +487,12 @@ public sealed class SubdlEngine : ISourceEngine
         // ST-27: "prefer season zips" is a property of THIS source. A container is requested,
         // the switch is on and the source has offered season ZIPs: they come first,
         // the order of the others stays the order of the source (stable sort).
-        if (PreferSeasonZip && request.WantsPack && kandidaten.Any(k => k.IsPack))
+        if (PreferSeasonZip && request.WantsPack && candidates.Any(k => k.IsPack))
         {
-            kandidaten = kandidaten.OrderByDescending(k => k.IsPack).ToList();
+            candidates = candidates.OrderByDescending(k => k.IsPack).ToList();
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <inheritdoc />
@@ -512,14 +512,14 @@ public sealed class SubdlEngine : ISourceEngine
             string adresse = request.Handle[AddressPrefix.Length..];
             try
             {
-                byte[]? mitglied = await _client
+                byte[]? member = await _client
                     .ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _ablage).ConfigureAwait(false);
-                return mitglied is { Length: > 0 } mitgliedInhalt
+                return member is { Length: > 0 } memberContent
                     ? new SourceFetchAnswer(
-                        mitgliedInhalt,
+                        memberContent,
                         request.MemberName ?? string.Empty,
                         adresse,
-                        SourceNeutral.ContentHash(mitgliedInhalt))
+                        SourceNeutral.ContentHash(memberContent))
                     : SourceFetchAnswer.Because(SourceFaultInfo.NotFound("the archive delivered no such member"));
             }
             catch (OperationCanceledException)
@@ -557,7 +557,7 @@ public sealed class SubdlEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        if (!outcome.HasContent || outcome.Content is not { Length: > 0 } inhalt)
+        if (!outcome.HasContent || outcome.Content is not { Length: > 0 } content)
         {
             // ST-26: the status of the source travels along — a genuine 200 without content (GenuineEmpty) is
             // something else than a refusal, and the run repeats exactly that case (DL-16).
@@ -570,7 +570,7 @@ public sealed class SubdlEngine : ISourceEngine
         // "<id>.srt" from our hand would otherwise end up as a file name in a report to the source.
         string name = outcome.Member ?? string.Empty;
 
-        return new SourceFetchAnswer(inhalt, name, nId, SourceNeutral.ContentHash(inhalt))
+        return new SourceFetchAnswer(content, name, nId, SourceNeutral.ContentHash(content))
         {
             Status = outcome.Status,
             // : if the archive was already on disk ("v2-…", written 0.0 h ago), that was no
@@ -588,38 +588,38 @@ public sealed class SubdlEngine : ISourceEngine
         // SR-14: this source finds its title via IMDb/TMDb (TM-15/TM-14) — there is nothing
         // to create. The title question is answered without holding up the sending: `CanCreateTitle`
         // is false for it, so whoever asks it with EnsureTitle gets an honest no.
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable,
                 Reason: "SubDL finds titles by their ids — there is nothing to create")
             : SourceTitleAnswer.NotAsked;
 
-        string sprache = LanguageMapper.MapToSubdl(request.Language) ?? string.Empty;
-        if (sprache.Length == 0)
+        string language = LanguageMapper.MapToSubdl(request.Language) ?? string.Empty;
+        if (language.Length == 0)
         {
-            return SourceSendAnswer.Rejected("language unknown to SubDL: " + request.Language) with { Title = titel };
+            return SourceSendAnswer.Rejected("language unknown to SubDL: " + request.Language) with { Title = title };
         }
 
         if (!request.AsPack && request.Bytes.Length == 0)
         {
-            return SourceSendAnswer.Rejected("no bytes to send") with { Title = titel };
+            return SourceSendAnswer.Rejected("no bytes to send") with { Title = title };
         }
 
         if (request.AsPack && request.Members.Count == 0)
         {
-            return SourceSendAnswer.Rejected("no files to send") with { Title = titel };
+            return SourceSendAnswer.Rejected("no files to send") with { Title = title };
         }
 
 
 
         try
         {
-            UploadResult ergebnis = request.AsPack
-                ? await SendPackAsync(request, sprache, ct).ConfigureAwait(false)
+            UploadResult result = request.AsPack
+                ? await SendPackAsync(request, language, ct).ConfigureAwait(false)
                 : await _client.UploadSubtitleAsync(
                     Encoding.UTF8.GetString(request.Bytes),
                     request.FileName,
-                    sprache,
+                    language,
                     request.ReleaseName,
 
                     // ST-26: the quality and the frame rate are statements of the RUN — it read them from the
@@ -635,7 +635,7 @@ public sealed class SubdlEngine : ISourceEngine
                     request.HearingImpaired,
                     Framerate(request)).ConfigureAwait(false);
 
-            return Verdict(ergebnis) with { Title = titel };
+            return Verdict(result) with { Title = title };
         }
         catch (OperationCanceledException)
         {
@@ -660,11 +660,11 @@ public sealed class SubdlEngine : ISourceEngine
 
         try
         {
-            ScribeReportResult ergebnis = await _client
+            ScribeReportResult result = await _client
                 .ReportBrokenSubtitleAsync(request.RemoteId, Category(request.Kind), request.Text, ct)
                 .ConfigureAwait(false);
 
-            return ReportVerdict(ergebnis);
+            return ReportVerdict(result);
         }
         catch (OperationCanceledException)
         {
@@ -694,16 +694,16 @@ public sealed class SubdlEngine : ISourceEngine
 
     /// <summary>The container: one call, the members as files.</summary>
     /// <param name="request">The submission.</param>
-    /// <param name="sprache">The language code of the site.</param>
+    /// <param name="language">The language code of the site.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The verdict of the client.</returns>
-    private Task<UploadResult> SendPackAsync(SourceSendRequest request, string sprache, CancellationToken ct)
+    private Task<UploadResult> SendPackAsync(SourceSendRequest request, string language, CancellationToken ct)
     {
-        var dateien = request.Members
+        var files = request.Members
             .Select(m => (m.FileName, Encoding.UTF8.GetString(m.Bytes)))
             .ToList();
 
-        int von = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Min(m => m.Episode);
+        int startingAt = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Min(m => m.Episode);
         int bis = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Max(m => m.Episode);
 
         // ST-26: the release names of ALL episodes travel along (the field is a list) — the run
@@ -713,15 +713,15 @@ public sealed class SubdlEngine : ISourceEngine
             : new[] { request.ReleaseName };
 
         return _client.UploadSeasonPackAsync(
-            dateien,
+            files,
             request.ReleaseName,
-            sprache,
+            language,
             releases,
             request.Quality,
             request.Target.ImdbId,
             request.Target.TmdbId,
             request.Target.Season ?? 0,
-            von,
+            startingAt,
             bis,
             ct,
             request.HearingImpaired,
@@ -745,71 +745,71 @@ public sealed class SubdlEngine : ISourceEngine
     /// a 429 or the hourly cap means busy (with the reset time, when the client knows it),
     /// and everything unanswered — timeout, network, abort — means failed.
     /// </summary>
-    /// <param name="ergebnis">The result of the upload.</param>
+    /// <param name="result">The result of the upload.</param>
     /// <returns>The answer of the boundary.</returns>
-    private SourceSendAnswer Verdict(UploadResult ergebnis)
-        => Translate(ergebnis, _client.RateLimitResetUtc, _context.Clock);
+    private SourceSendAnswer Verdict(UploadResult result)
+        => Translate(result, _client.RateLimitResetUtc, _context.Clock);
 
     /// <summary>
     /// ST-35: the translation itself — as a pure function, so that it is checkable without a network. It is
     /// the ONLY place where the answer of the SubDL client becomes an outcome of the boundary.
     /// </summary>
-    /// <param name="ergebnis">The result of the upload.</param>
+    /// <param name="result">The result of the upload.</param>
     /// <param name="resetUtc">The reset time of the source, when it named one.</param>
     /// <param name="clock">The timer of the run.</param>
     /// <returns>The answer of the boundary.</returns>
-    public static SourceSendAnswer Translate(UploadResult ergebnis, DateTime? resetUtc, TimeProvider clock)
+    public static SourceSendAnswer Translate(UploadResult result, DateTime? resetUtc, TimeProvider clock)
     {
-        ArgumentNullException.ThrowIfNull(ergebnis);
+        ArgumentNullException.ThrowIfNull(result);
 
-        if (ergebnis.Ok || ergebnis.SourceAccepted)
+        if (result.Ok || result.SourceAccepted)
         {
-            return SourceSendAnswer.Accepted(ergebnis.SourceId, ergebnis.Reason);
+            return SourceSendAnswer.Accepted(result.SourceId, result.Reason);
         }
 
         // "temporarily not possible" is an outcome, not a side field: 429 and the hourly cap
         // arrive here, and the waiting time sits ON THE OUTCOME.
-        if (ergebnis.TemporarilyBusy)
+        if (result.TemporarilyBusy)
         {
-            return SourceSendAnswer.Busy(SourceNeutral.SecondsUntil(resetUtc, clock), ergebnis.Reason);
+            return SourceSendAnswer.Busy(SourceNeutral.SecondsUntil(resetUtc, clock), result.Reason);
         }
 
         // Nobody answered (timeout, network, abort): no verdict about the subtitle.
-        if (ergebnis.Unanswered)
+        if (result.Unanswered)
         {
-            return SourceSendAnswer.Failed(ergebnis.Reason);
+            return SourceSendAnswer.Failed(result.Reason);
         }
 
         // There is a decision. The plain text of the source wins over our short reason.
-        return SourceSendAnswer.Rejected(ergebnis.SourceText ?? ergebnis.Reason ?? "refused");
+        return SourceSendAnswer.Rejected(result.SourceText ?? result.Reason ?? "refused");
     }
 
     /// <summary>
     /// ST-35: the same for the report — the client knows three outcomes, the boundary four, and
     /// "busy" means the same here and there.
     /// </summary>
-    /// <param name="ergebnis">The result of the report including reason (SR-33).</param>
+    /// <param name="result">The result of the report including reason (SR-33).</param>
     /// <returns>The answer of the boundary.</returns>
-    private SourceReportAnswer ReportVerdict(ScribeReportResult ergebnis)
-        => TranslateReport(ergebnis, _client.RateLimitResetUtc, _context.Clock);
+    private SourceReportAnswer ReportVerdict(ScribeReportResult result)
+        => TranslateReport(result, _client.RateLimitResetUtc, _context.Clock);
 
     /// <summary>
     /// ST-35: the translation of a report, as a pure function (checkable without a network).
     /// </summary>
-    /// <param name="ergebnis">The result of the report.</param>
+    /// <param name="result">The result of the report.</param>
     /// <param name="resetUtc">The reset time of the source, when it named one.</param>
     /// <param name="clock">The timer of the run.</param>
     /// <returns>The answer of the boundary.</returns>
-    public static SourceReportAnswer TranslateReport(ScribeReportResult ergebnis, DateTime? resetUtc, TimeProvider clock)
-        => ergebnis.Outcome switch
+    public static SourceReportAnswer TranslateReport(ScribeReportResult result, DateTime? resetUtc, TimeProvider clock)
+        => result.Outcome switch
         {
             ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
             ScribeReportOutcome.Busy => SourceReportAnswer.Busy(
-                SourceNeutral.SecondsUntil(resetUtc, clock), ergebnis.Detail ?? "HTTP 429"),
+                SourceNeutral.SecondsUntil(resetUtc, clock), result.Detail ?? "HTTP 429"),
 
             // SR-33: the reason comes from the attempt itself — status, body or the hint that
             // nothing was sent at all. The blanket sentence "the source did not confirm" claimed
             // a refusal even when the call never went out.
-            _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the source did not confirm the report"),
+            _ => SourceReportAnswer.Failed(result.Detail ?? "the source did not confirm the report"),
         };
 }

@@ -687,23 +687,23 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, resolved.Imdb, resolved.Tmdb, resolved.IsSeries, isSeries);
-        if (!entschieden.Corrected)
+        var resolvedIds = MergeVerifiedIds(jfImdb, jfTmdb, resolved.Imdb, resolved.Tmdb, resolved.IsSeries, isSeries);
+        if (!resolvedIds.Corrected)
         {
             Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) confirms Jellyfin's tmdb {resolved.Tmdb}");
-            return entschieden;
+            return resolvedIds;
         }
 
         IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={resolved.Tmdb} imdb={resolved.Imdb ?? "-"} — using the TMDb id.");
         if (!string.Equals(resolved.Tmdb, jfTmdb, StringComparison.Ordinal)
-            && string.IsNullOrWhiteSpace(entschieden.Imdb)
+            && string.IsNullOrWhiteSpace(resolvedIds.Imdb)
             && !string.IsNullOrWhiteSpace(jfImdb))
         {
             Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {resolved.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
         }
 
-        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
-        return entschieden;
+        Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {resolvedIds.Tmdb} imdb {resolvedIds.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
+        return resolvedIds;
     }
 
     /// <summary>

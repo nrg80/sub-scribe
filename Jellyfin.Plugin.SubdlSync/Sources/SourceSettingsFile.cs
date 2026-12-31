@@ -55,7 +55,6 @@ public static class SourceSettingsFile
     /// <summary>
     /// ST-27: the file of ONE source — <c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>. The key
     /// is checked so that no path can lead out of it and two sources never get the same file.
-    /// bekommen.
     /// </summary>
     /// <param name="dataDir">The data folder of the plugin.</param>
     /// <param name="key">The source key.</param>
@@ -127,19 +126,19 @@ public static class SourceSettingsFile
             JsonElement root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return Broken(key, schema, path, logger, "die Datei ist kein JSON-Objekt");
+                return Broken(key, schema, path, logger, "the file is not a JSON object");
             }
 
             if (!root.TryGetProperty("schema", out JsonElement schemaElement)
-                || !schemaElement.TryGetInt32(out int gelesen))
+                || !schemaElement.TryGetInt32(out int readCounts))
             {
-                return Broken(key, schema, path, logger, "die Datei nennt keine Schema-Zahl");
+                return Broken(key, schema, path, logger, "the file does not name a schema number");
             }
 
-            if (gelesen != SchemaVersion)
+            if (readCounts != SchemaVersion)
             {
-                return Broken(key, schema, path, logger, "Schema " + gelesen.ToString(CultureInfo.InvariantCulture)
-                    + " statt " + SchemaVersion.ToString(CultureInfo.InvariantCulture));
+                return Broken(key, schema, path, logger, "Schema " + readCounts.ToString(CultureInfo.InvariantCulture)
+                    + " instead of " + SchemaVersion.ToString(CultureInfo.InvariantCulture));
             }
 
             if (!root.TryGetProperty("key", out JsonElement keyElement)
@@ -148,37 +147,37 @@ public static class SourceSettingsFile
                 return Broken(key, schema, path, logger, "the file does not name its source key");
             }
 
-            string dateiKey = keyElement.GetString() ?? string.Empty;
-            if (!string.Equals(dateiKey, key, StringComparison.Ordinal))
+            string fileKey = keyElement.GetString() ?? string.Empty;
+            if (!string.Equals(fileKey, key, StringComparison.Ordinal))
             {
                 // Two sources must never use the same file: a copied file does not count.
-                return Broken(key, schema, path, logger, "the file belongs to source '" + dateiKey + "'");
+                return Broken(key, schema, path, logger, "the file belongs to source '" + fileKey + "'");
             }
 
-            var werte = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (SourceField feld in schema)
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (SourceField field in schema)
             {
-                if (!root.TryGetProperty(feld.Key, out JsonElement element))
+                if (!root.TryGetProperty(field.Key, out JsonElement element))
                 {
                     continue;
                 }
 
-                string? wert = AsText(element);
-                if (wert is null)
+                string? value = AsText(element);
+                if (value is null)
                 {
-                    return Broken(key, schema, path, logger, "Feld '" + feld.Key + "' hat keine einfache Form");
+                    return Broken(key, schema, path, logger, "field '" + field.Key + "' has no simple form");
                 }
 
-                werte[feld.Key] = wert;
+                values[field.Key] = value;
             }
 
-            return new SourceSettings(key, schema, werte, null, path);
+            return new SourceSettings(key, schema, values, null, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             // The note names kind and reason, NEVER the content: a message about a file with
             // accesses must not carry an access (a JsonException line can quote text).
-            return Broken(key, schema, path, logger, "die Datei ist nicht lesbar (" + ex.GetType().Name + ")");
+            return Broken(key, schema, path, logger, "the file is not readable (" + ex.GetType().Name + ")");
         }
     }
 
@@ -199,9 +198,9 @@ public static class SourceSettingsFile
         ArgumentNullException.ThrowIfNull(values);
 
         string path = PathIn(dataDir, key);
-        string ordner = DirIn(dataDir);
-        Directory.CreateDirectory(ordner);
-        RestrictFolderToOwner(ordner);
+        string folder = DirIn(dataDir);
+        Directory.CreateDirectory(folder);
+        RestrictFolderToOwner(folder);
 
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -209,21 +208,21 @@ public static class SourceSettingsFile
             ["key"] = key,
         };
 
-        foreach (SourceField feld in schema)
+        foreach (SourceField field in schema)
         {
-            if (!values.TryGetValue(feld.Key, out string? roh))
+            if (!values.TryGetValue(field.Key, out string? roh))
             {
                 continue;
             }
 
             // An empty secret is NO value — it is not written, so that "not set"
             // does not stand in the file as an empty entry.
-            if (feld.IsSecret && string.IsNullOrEmpty(roh))
+            if (field.IsSecret && string.IsNullOrEmpty(roh))
             {
                 continue;
             }
 
-            payload[feld.Key] = Typed(feld, roh);
+            payload[field.Key] = Typed(field, roh);
         }
 
         string tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -253,16 +252,16 @@ public static class SourceSettingsFile
     /// <returns>Field name → default.</returns>
     public static Dictionary<string, string> Defaults(IReadOnlyList<SourceField> schema)
     {
-        var werte = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (SourceField feld in schema ?? Array.Empty<SourceField>())
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (SourceField field in schema ?? Array.Empty<SourceField>())
         {
-            if (!feld.IsSecret)
+            if (!field.IsSecret)
             {
-                werte[feld.Key] = feld.Default;
+                values[field.Key] = field.Default;
             }
         }
 
-        return werte;
+        return values;
     }
 
     /// <summary>
@@ -299,8 +298,8 @@ public static class SourceSettingsFile
             JsonElement root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("schema", out JsonElement schemaElement)
-                || !schemaElement.TryGetInt32(out int gelesen)
-                || gelesen != SchemaVersion
+                || !schemaElement.TryGetInt32(out int readCounts)
+                || readCounts != SchemaVersion
                 || !root.TryGetProperty("key", out JsonElement keyElement)
                 || keyElement.ValueKind != JsonValueKind.String
                 || !string.Equals(keyElement.GetString(), key, StringComparison.Ordinal)
@@ -376,13 +375,13 @@ public static class SourceSettingsFile
     };
 
     /// <summary>ST-27: a value in the shape of its kind — switch as true/false, number as a number, otherwise text.</summary>
-    private static object Typed(SourceField feld, string roh) => feld.Kind switch
+    private static object Typed(SourceField field, string roh) => field.Kind switch
     {
         SourceFieldKind.Switch => string.Equals(roh, "true", StringComparison.OrdinalIgnoreCase)
             || roh == "1"
             || string.Equals(roh, "an", StringComparison.OrdinalIgnoreCase),
-        SourceFieldKind.Number => decimal.TryParse(roh, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal zahl)
-            ? (object)zahl
+        SourceFieldKind.Number => decimal.TryParse(roh, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
+            ? (object)number
             : 0m,
         _ => roh,
     };
@@ -406,16 +405,16 @@ public static class SourceSettingsFile
     /// <param name="schema">The declared fields.</param>
     /// <param name="path">The path of the file.</param>
     /// <param name="logger">The logger, or null.</param>
-    /// <param name="grund">The plain-text reason.</param>
+    /// <param name="reason">The plain-text reason.</param>
     /// <returns>The settings with a note.</returns>
     private static SourceSettings Broken(
-        string key, IReadOnlyList<SourceField> schema, string path, ILogger? logger, string grund)
+        string key, IReadOnlyList<SourceField> schema, string path, ILogger? logger, string reason)
     {
         logger?.LogWarning(
-            "[Sub Scribe] sources/{Key}: {Reason} — diese Quelle gilt als nicht eingerichtet, die anderen laufen weiter.",
+            "[Sub Scribe] sources/{Key}: {Reason} — this source counts as not configured, the others keep running.",
             key,
-            grund);
-        SourceTraffic.NoteConfigFault(key, grund);
-        return new(key, schema, null, grund, path);
+            reason);
+        SourceTraffic.NoteConfigFault(key, reason);
+        return new(key, schema, null, reason, path);
     }
 }

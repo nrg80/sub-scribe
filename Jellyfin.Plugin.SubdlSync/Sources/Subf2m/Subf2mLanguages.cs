@@ -108,8 +108,8 @@ public static class Subf2mLanguages
             return "farsi_persian";
         }
 
-        return ByIso.TryGetValue(LanguageMapper.Canonical(basis) ?? string.Empty, out string? kennung)
-            ? kennung
+        return ByIso.TryGetValue(LanguageMapper.Canonical(basis) ?? string.Empty, out string? identifier)
+            ? identifier
             : null;
     }
 
@@ -136,9 +136,9 @@ public static class Subf2mLanguages
         // ("Cambodian/Khmer") — anything that is not a letter counts as a separator here.
         string alsName = text.Replace('-', ' ').Replace('/', ' ').Replace(',', ' ');
         if (ByName.TryGetValue(alsName, out string? perName)
-            && BySite.TryGetValue(perName, out string? ausName))
+            && BySite.TryGetValue(perName, out string? fromName))
         {
-            return LanguageMapper.Canonical(ausName);
+            return LanguageMapper.Canonical(fromName);
         }
 
         return LanguageMapper.MapToSubdlName(text.Replace('-', ' ')) is { } zwei

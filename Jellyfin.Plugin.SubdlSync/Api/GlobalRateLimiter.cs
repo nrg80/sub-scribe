@@ -195,14 +195,14 @@ public sealed class GlobalRateLimiter
             return TimeSpan.Zero;
         }
 
-        TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;
-        if (warten <= TimeSpan.Zero)
+        TimeSpan isWaiting = anchor.AddMilliseconds(interval) - DateTime.UtcNow;
+        if (isWaiting <= TimeSpan.Zero)
         {
             return TimeSpan.Zero;
         }
 
-        await Task.Delay(warten, ct).ConfigureAwait(false);
-        return warten;
+        await Task.Delay(isWaiting, ct).ConfigureAwait(false);
+        return isWaiting;
     }
 
     /// <summary>

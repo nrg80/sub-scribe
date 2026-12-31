@@ -402,7 +402,7 @@ public static class SidecarNaming
     /// <param name="fileNameWithoutExtension">Sidecar name without the .srt extension.</param>
     /// <param name="baseName">Media file name without extension.</param>
     /// <returns>Language (null when the name carries none) with both flags; null when the name is not a sidecar at all.</returns>
-    public static (string? Lang, bool HearingImpaired, bool Forced)? Parse(string fileNameWithoutExtension, string baseName)
+    public static (string? langCode, bool HearingImpaired, bool Forced)? Parse(string fileNameWithoutExtension, string baseName)
     {
         if (string.IsNullOrEmpty(fileNameWithoutExtension))
         {
@@ -488,7 +488,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
     /// <returns>One entry per recognized sidecar.</returns>
-    public static List<(string Path, string? Lang, bool HearingImpaired, bool Forced)> List(string mediaPath)
+    public static List<(string Path, string? langCode, bool HearingImpaired, bool Forced)> List(string mediaPath)
     {
         var result = new List<(string, string?, bool, bool)>();
         if (string.IsNullOrWhiteSpace(mediaPath))
@@ -523,7 +523,7 @@ public static class SidecarNaming
                 var parsed = Parse(Path.GetFileNameWithoutExtension(f), baseName);
                 if (parsed != null)
                 {
-                    result.Add((f, parsed.Value.Lang, parsed.Value.HearingImpaired, parsed.Value.Forced));
+                    result.Add((f, parsed.Value.langCode, parsed.Value.HearingImpaired, parsed.Value.Forced));
                 }
             }
         }
@@ -556,7 +556,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="streams">Media streams of the item.</param>
     /// <returns>One entry per external subtitle file Jellyfin knows.</returns>
-    public static List<(string Path, string? Lang, bool HearingImpaired, bool Forced)> FromStreams(
+    public static List<(string Path, string? langCode, bool HearingImpaired, bool Forced)> FromStreams(
         IEnumerable<MediaStream>? streams)
     {
         var result = new List<(string, string?, bool, bool)>();
@@ -903,7 +903,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="streams">The item's stream list.</param>
     /// <returns>One triple per mappable, non-bitmap TEXT embedded subtitle track.</returns>
-    public static List<(int SubPos, string Lang, bool HearingImpaired, bool Forced)> EmbeddedTracks(IEnumerable<MediaStream>? streams)
+    public static List<(int SubPos, string langCode, bool HearingImpaired, bool Forced)> EmbeddedTracks(IEnumerable<MediaStream>? streams)
     {
         var result = new List<(int, string, bool, bool)>();
         var all = streams?

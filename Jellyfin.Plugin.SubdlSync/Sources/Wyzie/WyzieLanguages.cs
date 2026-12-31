@@ -59,7 +59,7 @@ public static class WyzieLanguages
             return null;
         }
 
-        return ToSiteMap.TryGetValue(kanonisch, out string? seite) ? seite : null;
+        return ToSiteMap.TryGetValue(kanonisch, out string? page) ? page : null;
     }
 
     /// <summary>
@@ -83,22 +83,22 @@ public static class WyzieLanguages
     {
         var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (LanguageTable.Row zeile in LanguageTable.Rows)
+        foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
-            if (zeile.TwoLetter.Length != 2)
+            if (row.TwoLetter.Length != 2)
             {
                 continue;
             }
 
             // Bokmål and Nynorsk are ONE language in this house (ST-07): the API carries it as `no`.
-            string seite = zeile.TwoLetter.ToLowerInvariant();
-            if (zeile.Terminologic is "nob" or "nno" || zeile.Bibliographic is "nob" or "nno")
+            string page = row.TwoLetter.ToLowerInvariant();
+            if (row.Terminologic is "nob" or "nno" || row.Bibliographic is "nob" or "nno")
             {
-                seite = "no";
+                page = "no";
             }
 
-            karte[LanguageMapper.Canonical(zeile.Terminologic) ?? zeile.Terminologic.ToUpperInvariant()] = seite;
-            karte[LanguageMapper.Canonical(zeile.Bibliographic) ?? zeile.Bibliographic.ToUpperInvariant()] = seite;
+            karte[LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant()] = page;
+            karte[LanguageMapper.Canonical(row.Bibliographic) ?? row.Bibliographic.ToUpperInvariant()] = page;
         }
 
         return karte;
@@ -108,21 +108,21 @@ public static class WyzieLanguages
     {
         var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (LanguageTable.Row zeile in LanguageTable.Rows)
+        foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
-            if (zeile.TwoLetter.Length != 2)
+            if (row.TwoLetter.Length != 2)
             {
                 continue;
             }
 
-            string seite = zeile.TwoLetter.ToLowerInvariant();
-            if (zeile.Terminologic is "nob" or "nno" || zeile.Bibliographic is "nob" or "nno")
+            string page = row.TwoLetter.ToLowerInvariant();
+            if (row.Terminologic is "nob" or "nno" || row.Bibliographic is "nob" or "nno")
             {
-                seite = "no";
+                page = "no";
             }
 
-            string kanonisch = LanguageMapper.Canonical(zeile.Terminologic) ?? zeile.Terminologic.ToUpperInvariant();
-            karte.TryAdd(seite, kanonisch);
+            string kanonisch = LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant();
+            karte.TryAdd(page, kanonisch);
         }
 
         return karte;

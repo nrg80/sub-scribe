@@ -223,9 +223,9 @@ public sealed class SourceCounter
     /// <param name="ausgang">The one outcome.</param>
     /// <param name="reason">The plain text of the source, when it names one.</param>
     /// <param name="retryAfterSeconds">The waiting time on "busy", when the source names one.</param>
-    public void CountOutcome(SourceOutcome ausgang, string? reason, int? retryAfterSeconds)
+    public void CountOutcome(SourceOutcome outcome, string? reason, int? retryAfterSeconds)
     {
-        switch (ausgang)
+        switch (outcome)
         {
             case SourceOutcome.Accepted:
                 CountPage();
@@ -299,8 +299,8 @@ public sealed class SourceCounter
             return null;
         }
 
-        string eine = reason.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return eine.Length <= 160 ? eine : eine[..160] + "…";
+        string line = reason.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return line.Length <= 160 ? line : line[..160] + "…";
     }
 }
 
@@ -470,9 +470,9 @@ public static class SourceTraffic
             return;
         }
 
-        bool anfrage = traceLine.StartsWith("API call ", StringComparison.Ordinal);
-        bool antwort = traceLine.StartsWith("API response ", StringComparison.Ordinal);
-        if (!anfrage && !antwort)
+        bool request = traceLine.StartsWith("API call ", StringComparison.Ordinal);
+        bool response = traceLine.StartsWith("API response ", StringComparison.Ordinal);
+        if (!request && !response)
         {
             return;
         }
@@ -483,21 +483,21 @@ public static class SourceTraffic
             return;
         }
 
-        SourceCounter zaehler = For(key);
-        if (anfrage)
+        SourceCounter loopCounter = For(key);
+        if (request)
         {
-            zaehler.CountRequest();
+            loopCounter.CountRequest();
             return;
         }
 
         int status = TrailingStatus(traceLine);
         if (status is >= 200 and < 400)
         {
-            zaehler.CountPage();
+            loopCounter.CountPage();
             return;
         }
 
-        zaehler.CountFault(FaultOfStatus(status), status == 0 ? "keine Antwort" : "HTTP " + status.ToString(CultureInfo.InvariantCulture));
+        loopCounter.CountFault(FaultOfStatus(status), status == 0 ? "no answer" : "HTTP " + status.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>ST-34: an answer of the boundary (task finished) — success or error, depending on the answer.</summary>
@@ -505,14 +505,14 @@ public static class SourceTraffic
     /// <param name="fault">The error, or null on success.</param>
     public static void NoteAnswer(string key, SourceFaultInfo? fault)
     {
-        SourceCounter zaehler = For(key);
+        SourceCounter loopCounter = For(key);
         if (fault is null)
         {
-            zaehler.CountPage();
+            loopCounter.CountPage();
             return;
         }
 
-        zaehler.CountFault(fault.Kind, fault.Reason);
+        loopCounter.CountFault(fault.Kind, fault.Reason);
     }
 
     /// <summary>
@@ -542,8 +542,8 @@ public static class SourceTraffic
         => KnownKeys.Select(k => For(k).Snapshot()).ToList();
 
     /// <summary>
-    /// ST-34: the summary line PER SOURCE at the end of a run — <c>SubDL: 38 Aufrufe, 2 Seiten, 0 Fehler,
-    /// 41 s</c> (the log template itself stays German). It stands on Normal (Information), so it appears at every server level, and it
+    /// ST-34: the summary line PER SOURCE at the end of a run — <c>SubDL: 38 calls, 2 pages, 0 errors,
+    /// 41 s</c>. It stands on Normal (Information), so it appears at every server level, and it
     /// is written even when the run aborts: then with the state up to the abort.
     /// </summary>
     /// <param name="logger">The logger of the run.</param>
@@ -553,28 +553,28 @@ public static class SourceTraffic
         foreach (string key in keys ?? KnownKeys)
         {
             SourceCountersView stand = For(key).Snapshot();
-            long sekunden = (long)Math.Max(0, (DateTime.UtcNow - stand.StartedUtc).TotalSeconds);
-            string auftraege = stand.Tasks > 0
-                ? " (" + stand.Tasks.ToString(CultureInfo.InvariantCulture) + " Aufträge)"
+            long seconds = (long)Math.Max(0, (DateTime.UtcNow - stand.StartedUtc).TotalSeconds);
+            string tasks = stand.Tasks > 0
+                ? " (" + stand.Tasks.ToString(CultureInfo.InvariantCulture) + " tasks)"
                 : string.Empty;
 
             // ST-35: "busy" is its own item in the line — separate from the errors and
             // with the waiting time the source named last.
-            string beschaeftigt = stand.Busy > 0
-                ? " (" + (stand.LastBusySeconds?.ToString(CultureInfo.InvariantCulture) ?? "?") + " s zuletzt)"
+            string busy = stand.Busy > 0
+                ? " (" + (stand.LastBusySeconds?.ToString(CultureInfo.InvariantCulture) ?? "?") + " s last)"
                 : string.Empty;
 
             LogUtil.Normal(
                 logger,
-                "{Source}: {Calls} Aufrufe, {Pages} Seiten, {Errors} Fehler, {Busy} beschäftigt{BusySeconds}, {Seconds} s{Auftraege}",
+                "{Source}: {Calls} calls, {Pages} pages, {Errors} errors, {Busy} busy{BusySeconds}, {Seconds} s{Tasks}",
                 DisplayName(key),
                 stand.Requests,
                 stand.Pages,
                 stand.Errors,
                 stand.Busy,
-                beschaeftigt,
-                sekunden,
-                auftraege);
+                busy,
+                seconds,
+                tasks);
         }
     }
 
@@ -651,11 +651,11 @@ public static class SourceTraffic
     /// <returns>The address, or empty.</returns>
     private static string FirstUrl(string line)
     {
-        foreach (string teil in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (teil.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            if (part.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
-                return teil;
+                return part;
             }
         }
 

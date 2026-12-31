@@ -152,13 +152,13 @@ public static class ScribeIds
     /// <returns>The four-character segment.</returns>
     private static string PackPart(string? packId)
     {
-        string wert = packId ?? string.Empty;
-        if (wert.Length == PackSegment + 2 && wert[0] == PackOpen && wert[wert.Length - 1] == PackClose)
+        string value = packId ?? string.Empty;
+        if (value.Length == PackSegment + 2 && value[0] == PackOpen && value[value.Length - 1] == PackClose)
         {
-            return wert.Substring(1, PackSegment);
+            return value.Substring(1, PackSegment);
         }
 
-        return Fill(wert, PackSegment);
+        return Fill(value, PackSegment);
     }
 
     /// <summary>ST-20: the id of a FILE — <c>#yyyyy</c>.</summary>
@@ -188,13 +188,13 @@ public static class ScribeIds
     /// <returns>The five-character segment.</returns>
     private static string FilePart(string? fileId)
     {
-        string wert = fileId ?? string.Empty;
-        if (wert.Length == FileSegment + 1 && wert[0] == FileMark)
+        string value = fileId ?? string.Empty;
+        if (value.Length == FileSegment + 1 && value[0] == FileMark)
         {
-            wert = wert.Substring(1);
+            value = value.Substring(1);
         }
 
-        return Fill(wert, FileSegment);
+        return Fill(value, FileSegment);
     }
 
     /// <summary>The TRACK SEGMENT of a value that may be a segment or already a full id.</summary>
@@ -202,9 +202,9 @@ public static class ScribeIds
     /// <returns>The three-character segment.</returns>
     private static string TrackPart(string? trackId)
     {
-        string wert = trackId ?? string.Empty;
-        string teil = TrackPartOf(wert);
-        return Fill(string.IsNullOrEmpty(teil) ? wert : teil, TrackSegment);
+        string value = trackId ?? string.Empty;
+        string part = TrackPartOf(value);
+        return Fill(string.IsNullOrEmpty(part) ? value : part, TrackSegment);
     }
 
     /// <summary>
@@ -235,8 +235,8 @@ public static class ScribeIds
             return string.Empty;
         }
 
-        char marke = id[FileSegment + 1];
-        return marke == '#' || marke == SidecarMark ? id.Substring(FileSegment + 2) : string.Empty;
+        char mark = id[FileSegment + 1];
+        return mark == '#' || mark == SidecarMark ? id.Substring(FileSegment + 2) : string.Empty;
     }
 
     /// <summary>ST-20: true when the id has the form of a sidecar (<c>#yyyyy&amp;zzz</c>).</summary>
@@ -339,7 +339,7 @@ public static class ScribeIds
     /// <returns>A fresh, unused pack segment.</returns>
     public static string NewPackId(Func<string, bool> besetzt)
     {
-        for (int versuch = 0; versuch < 1000; versuch++)
+        for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(PackSegment);
             if (!besetzt(id))
@@ -356,7 +356,7 @@ public static class ScribeIds
     /// <returns>A fresh, unused file segment.</returns>
     public static string NewFileId(Func<string, bool> besetzt)
     {
-        for (int versuch = 0; versuch < 1000; versuch++)
+        for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(FileSegment);
             if (!besetzt(id))
@@ -377,7 +377,7 @@ public static class ScribeIds
     /// <returns>A fresh, unused track segment.</returns>
     public static string NewTrackId(Func<string, bool> besetzt)
     {
-        for (int versuch = 0; versuch < 1000; versuch++)
+        for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(TrackSegment);
             if (!besetzt(id))

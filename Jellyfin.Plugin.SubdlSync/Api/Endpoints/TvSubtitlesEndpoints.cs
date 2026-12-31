@@ -117,7 +117,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // they are collected where they arise (ZIP names, ear image), but passed on only after
         // both regular stages are through.
         var hits = new List<SubtitleHit>();
-        var hiTreffer = new List<SubtitleHit>();
+        var hiHits = new List<SubtitleHit>();
 
         // SR-08 (operator instruction 21.11.2026): STAGE 1 is the season ZIP. Measured on a show S02:
         // 27 files for 9 episodes in ONE ZIP per language (610.807 B), Regular and HI separated by `.HI.`.
@@ -136,40 +136,40 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 .ConfigureAwait(false);
             for (int i = 0; i < pack.Count; i++)
             {
-                var datei = pack[i];
-                if (datei.Season != query.Season || datei.Episode != query.Episode)
+                var file = pack[i];
+                if (file.Season != query.Season || file.Episode != query.Episode)
                 {
                     continue;
                 }
 
-                if (!string.Equals(datei.Language, language, StringComparison.Ordinal))
+                if (!string.Equals(file.Language, language, StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                string release = datei.Name.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)
-                    ? datei.Name[..^4]
-                    : datei.Name;
+                string release = file.Name.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)
+                    ? file.Name[..^4]
+                    : file.Name;
 
                 // SR-08: the same gates as an entry of the episode page — language and rip against the
                 // site's vocabulary. Only the REPORT path drops out here: a ZIP entry has no sid,
                 // and a "Report bad" request with an invented number would be worse than no report.
-                var pruefung = TvstMetadataChecks.CheckEntry(
-                    new TvSubtitlesEntry(string.Empty, datei.Language, string.Empty, release, string.Empty, datei.HearingImpaired));
-                if (pruefung.Count > 0)
+                var validationStep = TvstMetadataChecks.CheckEntry(
+                    new TvSubtitlesEntry(string.Empty, file.Language, string.Empty, release, string.Empty, file.HearingImpaired));
+                if (validationStep.Count > 0)
                 {
                     LastRejectedByFormat++;
                     continue;
                 }
 
-                var zipTreffer = new SubtitleHit(
+                var zipHit = new SubtitleHit(
                     SubtitleProvider.TvSubtitles,
                     SeasonPackId(showId.Value, query.Season, language, i),
-                    datei.Language,
+                    file.Language,
                     string.Empty,
                     release,
                     false,
-                    datei.HearingImpaired,
+                    file.HearingImpaired,
                     // CF-17: the number of files in this season ZIP — it is already read
                     // here anyway, so it is passed on instead of guessed later.
                     pack.Count);
@@ -177,15 +177,15 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 // SR-08: the mark decides the PAGE, not the stage. The regular version of the
                 // ZIP is stage 1 and goes on immediately; the HI version moves into the stage 3 basket and
                 // is appended only after the single path.
-                if (datei.HearingImpaired)
+                if (file.HearingImpaired)
                 {
                     hiGedeckt = true;
-                    hiTreffer.Add(zipTreffer);
+                    hiHits.Add(zipHit);
                 }
                 else
                 {
                     regulaerGedeckt = true;
-                    hits.Add(zipTreffer);
+                    hits.Add(zipHit);
                 }
             }
         }
@@ -211,27 +211,27 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             // That removes the paging through all episode pages just to read their heading
             // (QA-12) — and an episode that does not carry the wanted language is not fetched
             // at all.
-            var zeilen = await _client.SeasonRowsAsync(showId.Value, query.Season, cancellationToken)
+            var rows = await _client.SeasonRowsAsync(showId.Value, query.Season, cancellationToken)
                 .ConfigureAwait(false);
 
-            foreach (var zeile in zeilen)
+            foreach (var row in rows)
             {
-                if (zeile.Season != query.Season || zeile.Episode != query.Episode)
+                if (row.Season != query.Season || row.Episode != query.Episode)
                 {
                     continue;
                 }
 
-                if (zeile.Languages.Count > 0
-                    && !zeile.Languages.Contains(language, StringComparer.Ordinal))
+                if (row.Languages.Count > 0
+                    && !row.Languages.Contains(language, StringComparer.Ordinal))
                 {
                     Pipeline.LogUtil.Detail(
                         _client.Logger,
                         "[Sub Scribe-Page] skip {Show}-{Season} episode {Episode}: the season page lists {Have}, not {Want} ()",
-                        showId.Value, query.Season, query.Episode, string.Join(",", zeile.Languages), language);
+                        showId.Value, query.Season, query.Episode, string.Join(",", row.Languages), language);
                     continue;
                 }
 
-                int page = zeile.PageId;
+                int page = row.PageId;
 
                 var entries = await _client.EntriesAsync(page, cancellationToken).ConfigureAwait(false);
                 foreach (var e in entries)
@@ -257,18 +257,18 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                         continue;
                     }
 
-                    var treffer = new SubtitleHit(
+                    var hit = new SubtitleHit(
                         SubtitleProvider.TvSubtitles, e.SubtitleId, e.Language, e.Rip, e.Release, false, e.HearingImpaired);
 
                     if (e.HearingImpaired)
                     {
                         hiGedeckt = true;
-                        hiTreffer.Add(treffer);
+                        hiHits.Add(hit);
                     }
                     else
                     {
                         regulaerGedeckt = true;
-                        hits.Add(treffer);
+                        hits.Add(hit);
                     }
                 }
 
@@ -282,7 +282,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // SR-08: STAGE 3 — only NOW do the HI hits go on, after the season ZIP and after the
         // single entry. They therefore stand behind every regular row: whoever reads the response sees
         // the order of the stages, not the order of the fetches.
-        hits.AddRange(hiTreffer);
+        hits.AddRange(hiHits);
         return hits;
     }
 

@@ -175,25 +175,25 @@ public static class YtsLanguages
 
     private static IReadOnlyDictionary<string, string> Bauen()
     {
-        var tabelle = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var table = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach ((string slug, string code) in Rows)
         {
-            tabelle.Add(slug, code);
+            table.Add(slug, code);
         }
 
-        return tabelle;
+        return table;
     }
 
     private static IReadOnlyDictionary<string, string> Umdrehen()
     {
-        var tabelle = new Dictionary<string, string>(StringComparer.Ordinal);
+        var table = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string slug, string code) in Rows)
         {
             // The first spelling wins; the two Portuguese variants and the Chinese spellings are
             // aliases of one house code and must not overwrite the primary one.
-            tabelle.TryAdd(code, slug);
+            table.TryAdd(code, slug);
         }
 
-        return tabelle;
+        return table;
     }
 }

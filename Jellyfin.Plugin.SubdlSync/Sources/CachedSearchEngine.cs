@@ -50,8 +50,8 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <summary>
     /// SR-32: a source that offers no season pack cannot answer a "pack" question differently
     /// from a "single" one. The pack marker therefore stays out of its key, so both questions share
-    /// one cached answer instead of two identical ones (operator: "halt auch unscharf … alle
-    /// gesuchten … mit in die gecachte kandidatenliste").
+    /// one cached answer instead of two identical ones (operator: "keep it fuzzy too … all searched
+    /// … in the cached candidateList").
     /// </summary>
     private readonly bool _packless;
     private readonly bool _searchesByName;
@@ -129,11 +129,11 @@ public sealed class CachedSearchEngine : ISourceEngine
             return "empty";
         }
 
-        bool kennungDa = !string.IsNullOrWhiteSpace(request.ImdbId) || !string.IsNullOrWhiteSpace(request.TmdbId);
-        bool nameDraussen = kennungDa && (seasonQuestion || !searchesByName);
+        bool identifierThere = !string.IsNullOrWhiteSpace(request.ImdbId) || !string.IsNullOrWhiteSpace(request.TmdbId);
+        bool nameExcluded = identifierThere && (seasonQuestion || !searchesByName);
         var b = new StringBuilder(160);
-        b.Append(nameDraussen ? "-" : Norm(request.Name)).Append('|')
-         .Append(nameDraussen ? "-" : Norm(request.OriginalName)).Append('|')
+        b.Append(nameExcluded ? "-" : Norm(request.Name)).Append('|')
+         .Append(nameExcluded ? "-" : Norm(request.OriginalName)).Append('|')
          .Append(request.Year?.ToString(CultureInfo.InvariantCulture) ?? "-").Append('|')
          .Append(request.IsSeries ? 'S' : 'F').Append('|')
          .Append(request.Season?.ToString(CultureInfo.InvariantCulture) ?? "-").Append('|')
@@ -260,61 +260,61 @@ public sealed class CachedSearchEngine : ISourceEngine
             return answer;
         }
 
-        IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
+        IReadOnlyList<SourceCandidate> candidates = answer.Candidates;
 
         // : a season response carries all episodes. Kept is what belongs to THIS episode:
         // the entry names it itself, is a season pack (episode 0) or covers it as a range.
         if (_seasonAlone && request is { IsSeries: true, Episode: > 0 })
         {
-            int folge = request.Episode.Value;
-            kandidaten = kandidaten
+            int episode = request.Episode.Value;
+            candidates = candidates
                 .Where(k => k.Episode == 0
-                    || k.Episode == folge
-                    || (k.EpisodeFrom > 0 && k.EpisodeEnd > 0 && k.EpisodeFrom <= folge && folge <= k.EpisodeEnd))
+                    || k.Episode == episode
+                    || (k.EpisodeFrom > 0 && k.EpisodeEnd > 0 && k.EpisodeFrom <= episode && episode <= k.EpisodeEnd))
                 .ToList();
         }
 
         // : if the source serves both HI sides in one response, only this step narrows them out.
         if (_sweepsHi && request.HearingImpaired is { } hiSeite)
         {
-            kandidaten = kandidaten.Where(k => k.HearingImpaired == hiSeite).ToList();
+            candidates = candidates.Where(k => k.HearingImpaired == hiSeite).ToList();
         }
 
-        var gewuenscht = (request.Languages ?? Array.Empty<string>())
+        var requested = (request.Languages ?? Array.Empty<string>())
             .Where(l => !string.IsNullOrWhiteSpace(l))
             .Select(l => l.Trim().ToUpperInvariant())
             .ToHashSet(StringComparer.Ordinal);
-        if (gewuenscht.Count > 0)
+        if (requested.Count > 0)
         {
             Func<string?, string?>? fromSite = SourceLanguages.Voice(Capabilities.Key)?.FromSite;
-            var bleibt = new List<SourceCandidate>(kandidaten.Count);
-            foreach (var kandidat in kandidaten)
+            var bleibt = new List<SourceCandidate>(candidates.Count);
+            foreach (var currentCandidate in candidates)
             {
                 // First translate into the source's spelling, otherwise compare raw: an
                 // unknown spelling must not silently swallow the candidate.
                 string? iso = null;
                 try
                 {
-                    iso = fromSite?.Invoke(kandidat.Language);
+                    iso = fromSite?.Invoke(currentCandidate.Language);
                 }
                 catch (Exception)
                 {
                     iso = null;
                 }
 
-                string geprueft = (iso ?? kandidat.Language ?? string.Empty).Trim().ToUpperInvariant();
-                if (geprueft.Length == 0 || gewuenscht.Contains(geprueft))
+                string wasVerified = (iso ?? currentCandidate.Language ?? string.Empty).Trim().ToUpperInvariant();
+                if (wasVerified.Length == 0 || requested.Contains(wasVerified))
                 {
-                    bleibt.Add(kandidat);
+                    bleibt.Add(currentCandidate);
                 }
             }
 
-            kandidaten = bleibt;
+            candidates = bleibt;
         }
 
-        return ReferenceEquals(kandidaten, answer.Candidates)
+        return ReferenceEquals(candidates, answer.Candidates)
             ? answer
-            : new SourceSearchAnswer(kandidaten, answer.Fault);
+            : new SourceSearchAnswer(candidates, answer.Fault);
     }
 
     /// <inheritdoc />

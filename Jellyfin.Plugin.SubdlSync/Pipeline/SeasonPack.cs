@@ -37,7 +37,7 @@ public static partial class SeasonPack
     public readonly record struct RunItem(string Id, string? ImdbId, int Season, int Episode);
 
     /// <summary>
-    /// UP-14 (operator order 03.11.2026, "Log bitte korrigieren"): the language tag the season-pack
+    /// UP-14 (operator order 03.11.2026, "Please fix the log"): the language tag the season-pack
     /// log lines print. "EN" alone named two different things — the SDH text and the non-HI text of
     /// the same language are separate rows and separate packs, and the log made them look like one.
     /// Every pack line goes through here so none can print the bare language again.
@@ -145,7 +145,7 @@ public static partial class SeasonPack
 
     /// <summary>
     /// UP-17: the pack ZIP name is short — IMDb id, season, house-spelled language and the SDH marker.
-    /// Operator 28.12.2026: "Dann C" — the pack members keep the release form from UP-17, but the
+    /// Operator 28.12.2026: "Then C" — the pack members keep the release form from UP-17, but the
     /// container name stays short because SubDL titles the pack after <c>releases[0]</c>, not the
     /// <c>name</c> field, and a long zip name hits Windows path limits when users unpack it.
     /// <c>name</c> field SubDL uses as the zip name on download.
@@ -577,8 +577,8 @@ public static partial class SeasonPack
             // (LastTokenAfter). Before that, this branch only checked the SHAPE of the ending, and a one-word
             // episode title ("Hades") became the release group, while the multi-word titles of the same
             // season stayed "?": the season looked like two releases and got no pack.
-            string davor = name[..dash].Trim();
-            if (!IstFolgenmarke(davor) && IstTechnischerAbschnitt(davor))
+            string beforeThat = name[..dash].Trim();
+            if (!IsEpisodeMarker(beforeThat) && IsTechnicalSection(beforeThat))
             {
                 string? tail = ShapeOfTail(name[(dash + 1)..].Trim());
                 if (tail != null)
@@ -597,10 +597,10 @@ public static partial class SeasonPack
     /// Only the end counts: <c>The.Rainmaker S02E01-HDTV-X64-NGP</c> carries the marker in the middle of the section and
     /// the group behind it is genuine (measured 26.11.2026).
     /// </summary>
-    /// <param name="abschnitt">The section before the last hyphen.</param>
+    /// <param name="section">The section before the last hyphen.</param>
     /// <returns>True if the section ends on an episode marker.</returns>
-    private static bool IstFolgenmarke(string abschnitt)
-        => Regex.IsMatch(abschnitt, @"([sS]\d{1,2}[eE]\d{1,3}|\d{1,2}x\d{1,3})\s*$");
+    private static bool IsEpisodeMarker(string section)
+        => Regex.IsMatch(section, @"([sS]\d{1,2}[eE]\d{1,3}|\d{1,2}x\d{1,3})\s*$");
 
     /// <summary>
     /// CF-24: is the section before the hyphen technical? Measured on the library (26.11.2026)
@@ -609,18 +609,18 @@ public static partial class SeasonPack
     /// (<c>H.264</c> stays one), they are only read at the end: the last word before the hyphen
     /// counts as technical even when it ends on <c>H.264</c> or <c>DDP5.1</c>.
     /// </summary>
-    /// <param name="abschnitt">The section before the last hyphen.</param>
+    /// <param name="section">The section before the last hyphen.</param>
     /// <returns>True if a technical word stands there.</returns>
-    private static bool IstTechnischerAbschnitt(string abschnitt)
+    private static bool IsTechnicalSection(string section)
     {
-        if (IsTechnicalToken(abschnitt) || EndetTechnisch(abschnitt))
+        if (IsTechnicalToken(section) || EndetTechnisch(section))
         {
             return true;
         }
 
         // The hyphen separates words too: in "The.Rainmaker S02E01-HDTV-X64-NGP" the last word
         // before the group is "X64" — without this split the real group NGP would be lost.
-        string[] woerter = abschnitt.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] woerter = section.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
         if (woerter.Length == 0)
         {
             return false;
@@ -633,22 +633,22 @@ public static partial class SeasonPack
     /// CF-24: does the word end on a technical token? Catches <c>WEB-DL.AAC2.0.H.264</c> and
     /// <c>DDP5.1</c> without the dot having to become a separator.
     /// </summary>
-    /// <param name="wort">A word from the section before the hyphen.</param>
+    /// <param name="word">A word from the section before the hyphen.</param>
     /// <returns>True if the word ends on a technical token.</returns>
-    private static bool EndetTechnisch(string wort)
+    private static bool EndetTechnisch(string word)
     {
-        string[] teile = wort.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (teile.Length == 0)
+        string[] parts = word.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
         {
             return false;
         }
 
-        if (teile.Length >= 2 && IsTechnicalToken(teile[^2] + "." + teile[^1]))
+        if (parts.Length >= 2 && IsTechnicalToken(parts[^2] + "." + parts[^1]))
         {
             return true;
         }
 
-        return IsTechnicalToken(teile[^1]);
+        return IsTechnicalToken(parts[^1]);
     }
 
     /// <summary>

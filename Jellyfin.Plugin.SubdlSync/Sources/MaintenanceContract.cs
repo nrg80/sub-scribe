@@ -295,7 +295,7 @@ public sealed record SourceQuotaAnswer(
     public bool KeepsQuota { get; init; }
 
     /// <summary>
-    /// SR-40 (operator 25.12.2026, on the subsource bars: "Nur für subsource ist das so",
+    /// SR-40 (operator 25.12.2026, on the subsource bars: "Only for subsource it is like this",
     /// after the day row had reported "state Spent, 5186/7200 left, next 2026-12-25 06:00"):
     /// what the BAR of this direction shows when the verdict belongs to the OTHER pot. The
     /// answer keeps its own state — the run must still leave the source alone for this cycle —

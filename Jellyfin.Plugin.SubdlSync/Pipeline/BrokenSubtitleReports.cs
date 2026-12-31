@@ -212,7 +212,7 @@ public static class BrokenSubtitleReports
             return null;
         }
 
-        string datei = (mediaFile ?? string.Empty).Trim();
+        string file = (mediaFile ?? string.Empty).Trim();
         string subject = listedUnderLanguage
             ? "Package " + id + " ('" + release + "')"
             : "Package " + id + " ('" + release + "', " + lang + ")";
@@ -220,9 +220,9 @@ public static class BrokenSubtitleReports
         // UP-51: the measured file comes BEFORE the finding — without it, a report about a
         // season pack does not say which episode is affected. The name goes in completely, unabridged:
         // a truncated file cannot be found again by the recipient.
-        if (datei.Length > 0)
+        if (file.Length > 0)
         {
-            subject += " — for \"" + datei + "\"";
+            subject += " — for \"" + file + "\"";
         }
 
         string category;

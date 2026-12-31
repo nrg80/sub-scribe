@@ -1,10 +1,10 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// CF-20: der Text einer Spur lag am 13.12.2026 umsonst im Speicher. Der Schluessel trug Groesse und
-// Zeit der Datei; ein Schreibvorgang in den Container machte daraus einen Fehltreffer, und dieselbe
-// Staffel wurde ein zweites Mal entpackt. Der Test prueft die Eigenschaft, auf die es ankommt:
-// der genaue Schluessel MUSS sich bei einer Aenderung der Datei aendern, der inhaltliche DARF es nicht.
+// CF-20: a track's text was sitting in memory unused on 13.12.2026. The key carried size and
+// time of the file; a write to the container turned it into a miss, and the same
+// season was unpacked a second time. The test checks the property that matters:
+// the exact key MUST change when the file changes, the content key MUST NOT.
 using System;
 using System.IO;
 using Jellyfin.Plugin.SubScribe.Api;
@@ -34,41 +34,41 @@ public static class Program
         Directory.CreateDirectory(ordner);
         string datei = Path.Combine(ordner, "Folge.S01E01.mkv");
 
-        File.WriteAllText(datei, "erster-stand");
+        File.WriteAllText(datei, "first-state");
         string? genauVorher = ExtractedTrackStore.KeyFor("abc123", datei, 3);
         string? inhaltVorher = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
-        Check("der genaue Schluessel wird gebaut", genauVorher != null, "KeyFor lieferte null");
-        Check("der inhaltliche Schluessel wird gebaut", inhaltVorher != null, "ContentKeyFor lieferte null");
+        Check("the exact key is built", genauVorher != null, "KeyFor returned null");
+        Check("the content key is built", inhaltVorher != null, "ContentKeyFor returned null");
 
-        // Die Datei "umtaggen": Inhalt waechst, Zeit aendert sich.
-        File.WriteAllText(datei, "zweiter-stand-mit-sprachkennzeichen");
+        // Tag the file: content grows, time changes.
+        File.WriteAllText(datei, "second-state-with-language-marker");
         File.SetLastWriteTimeUtc(datei, DateTime.UtcNow.AddMinutes(5));
 
         string? genauNachher = ExtractedTrackStore.KeyFor("abc123", datei, 3);
         string? inhaltNachher = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
-        Check("der genaue Schluessel aendert sich mit der Datei", genauVorher != genauNachher,
+        Check("the exact key changes with the file", genauVorher != genauNachher,
             $"{genauVorher} == {genauNachher}");
-        Check("der inhaltliche Schluessel bleibt gleich", inhaltVorher == inhaltNachher,
+        Check("the content key stays the same", inhaltVorher == inhaltNachher,
             $"{inhaltVorher} != {inhaltNachher}");
 
         string? andereSpur = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("hdmv_pgs_subtitle", "", false, false));
-        Check("eine andere Spur Signatur ergibt einen anderen Schluessel", andereSpur != inhaltNachher,
+        Check("a different track signature gives a different key", andereSpur != inhaltNachher,
             $"{andereSpur} == {inhaltNachher}");
 
         string? anderePosition = ExtractedTrackStore.ContentKeyFor("abc123", 4, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
-        Check("eine andere Position ergibt einen anderen Schluessel", anderePosition != inhaltNachher,
+        Check("a different position gives a different key", anderePosition != inhaltNachher,
             $"{anderePosition} == {inhaltNachher}");
 
-        Check("ohne Signatur gibt es keinen inhaltlichen Schluessel", ExtractedTrackStore.ContentKeyFor("abc123", 3, null) == null, "");
-        Check("Sigantur ohne Codec und Titel ist keine Signatur", ExtractedTrackStore.SignatureOf(null, null, false, false) == null, "");
+        Check("without signature there is no content key", ExtractedTrackStore.ContentKeyFor("abc123", 3, null) == null, "");
+        Check("signature without codec and title is no signature", ExtractedTrackStore.SignatureOf(null, null, false, false) == null, "");
 
         Directory.Delete(ordner, recursive: true);
 
         Console.WriteLine(fehler == 0
-            ? ">>> TRACK-SCHLUESSEL OK: 8 Pruefungen bestanden"
-            : $">>> TRACK-SCHLUESSEL FEHLER: {fehler} von 8");
+            ? ">>> TRACK KEY OK: 8 checks passed"
+            : $">>> TRACK KEY ERROR: {fehler} of 8");
         return fehler == 0 ? 0 : 1;
     }
 }

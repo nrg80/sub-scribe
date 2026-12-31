@@ -25,7 +25,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// Before RS-06 a transport timeout was retried three times (RS-20). That left a slow or dead
 /// source in the run for several minutes: each attempt waited 62.5 s, so three attempts spanned more
 /// than 125 s before the source was finally counted as a fault. The operator confirmed on 28.12.2026
-/// that a silent source should get one strike at once: "1 nur mit 125x timeout".
+/// that a silent source should get one strike at once: "1 only with 125x timeout".
 /// </para>
 /// <para>
 /// A timeout is still a transient condition, exactly like the 5xx login answer handled in TM-04 — the

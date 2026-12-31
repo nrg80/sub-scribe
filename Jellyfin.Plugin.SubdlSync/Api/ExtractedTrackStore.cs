@@ -66,8 +66,8 @@ public static class ExtractedTrackStore
 
         try
         {
-            var datei = new FileInfo(mediaPath);
-            if (!datei.Exists)
+            var file = new FileInfo(mediaPath);
+            if (!file.Exists)
             {
                 return null;
             }
@@ -78,11 +78,11 @@ public static class ExtractedTrackStore
                 "-",
                 position.ToString(CultureInfo.InvariantCulture),
                 "-",
-                datei.Length.ToString(CultureInfo.InvariantCulture),
+                file.Length.ToString(CultureInfo.InvariantCulture),
                 "-",
-                datei.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture),
+                file.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture),
                 "-",
-                datei.CreationTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+                file.CreationTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
         }
         catch (Exception)
         {
@@ -180,17 +180,17 @@ public static class ExtractedTrackStore
             return true;
         }
 
-        string? inhaltlich = ContentKeyFor(itemId, position, signature);
-        if (store == null || inhaltlich == null || !store.TryGet(inhaltlich, out byte[]? zwischen) || zwischen == null)
+        string? contentWise = ContentKeyFor(itemId, position, signature);
+        if (store == null || contentWise == null || !store.TryGet(contentWise, out byte[]? between) || between == null)
         {
             text = null;
             return false;
         }
 
-        text = Unpack(zwischen);
+        text = Unpack(between);
         if (text == null)
         {
-            store.Remove(inhaltlich, "unreadable");
+            store.Remove(contentWise, "unreadable");
             return false;
         }
 
@@ -257,10 +257,10 @@ public static class ExtractedTrackStore
         byte[] koerper = Pack(text);
         store.Put(key, koerper);
 
-        string? inhaltlich = ContentKeyFor(itemId, position, signature);
-        if (inhaltlich != null && inhaltlich != key)
+        string? contentWise = ContentKeyFor(itemId, position, signature);
+        if (contentWise != null && contentWise != key)
         {
-            store.Put(inhaltlich, koerper);
+            store.Put(contentWise, koerper);
         }
 
         return true;
@@ -273,14 +273,14 @@ public static class ExtractedTrackStore
     /// <returns>The archive body.</returns>
     public static byte[] Pack(string text)
     {
-        byte[] inhalt = Encoding.UTF8.GetBytes(text);
+        byte[] content = Encoding.UTF8.GetBytes(text);
         using var puffer = new MemoryStream();
         using (var zip = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            var eintrag = zip.CreateEntry(MemberName, CompressionLevel.Optimal);
-            eintrag.LastWriteTime = FixedStamp;
-            using var ziel = eintrag.Open();
-            ziel.Write(inhalt, 0, inhalt.Length);
+            var entry = zip.CreateEntry(MemberName, CompressionLevel.Optimal);
+            entry.LastWriteTime = FixedStamp;
+            using var target = entry.Open();
+            target.Write(content, 0, content.Length);
         }
 
         return puffer.ToArray();
@@ -307,8 +307,8 @@ public static class ExtractedTrackStore
                 return null;
             }
 
-            using var quelle = archiv.Entries[0].Open();
-            using var leser = new StreamReader(quelle, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+            using var source = archiv.Entries[0].Open();
+            using var leser = new StreamReader(source, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
             return leser.ReadToEnd();
         }
         catch (Exception)
@@ -325,8 +325,8 @@ public static class ExtractedTrackStore
         var bauer = new StringBuilder(value.Length);
         foreach (char c in value)
         {
-            bool gut = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
-            if (gut)
+            bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
+            if (valid)
             {
                 bauer.Append(c);
             }

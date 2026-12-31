@@ -127,14 +127,14 @@ public class StatsProbe : ControllerBase
 
         // CF-16: the upload side in the same call. Until then the bench proved only the
         // download lines, and the submission side only showed up in the panel ("21/0").
-        void RowPaar(string name, (int Files, int Subs) erwartet, (int Files, int Subs) gezaehlt, string note)
+        void RowPaar(string name, (int Files, int Subs) expectedCount, (int Files, int Subs) countedItems, string note)
         {
-            bool pass = erwartet == gezaehlt;
+            bool pass = expectedCount == countedItems;
             allGood &= pass;
-            rows.Add(new { fixture = name, expectedFiles = erwartet.Files, actualFiles = gezaehlt.Files, expectedSubs = erwartet.Subs, actualSubs = gezaehlt.Subs, pass, note });
+            rows.Add(new { fixture = name, expectedFiles = expectedCount.Files, actualFiles = countedItems.Files, expectedSubs = expectedCount.Subs, actualSubs = countedItems.Subs, pass, note });
             _logger.LogInformation(
                 "[Sub Scribe-Stats] probe \"{Fixture}\": expected {EF}/{ES} (files/subs), counted {AF}/{AS} — {Verdict} ({Note})",
-                name, erwartet.Files, erwartet.Subs, gezaehlt.Files, gezaehlt.Subs, pass ? "ok" : "WRONG", note);
+                name, expectedCount.Files, expectedCount.Subs, countedItems.Files, countedItems.Subs, pass ? "ok" : "WRONG", note);
         }
 
         RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");

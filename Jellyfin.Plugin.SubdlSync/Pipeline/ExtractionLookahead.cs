@@ -36,7 +36,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 public sealed class ExtractionLookahead : IDisposable
 {
     /// <summary>How many files are kept ready in advance at most.</summary>
-    private const int MaxKandidaten = 3;
+    private const int MaxCandidates = 3;
 
     private readonly object _lock = new();
 
@@ -57,46 +57,46 @@ public sealed class ExtractionLookahead : IDisposable
     /// Registers the upcoming candidates (at most <see cref="MaxKandidaten"/>, in order) and
     /// starts the pump if it is not already running. The call returns immediately.
     /// </summary>
-    /// <param name="kandidaten">File and positions, next one first.</param>
+    /// <param name="candidates">File and positions, next one first.</param>
     /// <param name="ffmpegPath">The ffmpeg binary.</param>
     /// <param name="logger">Log.</param>
     /// <param name="config">Configuration (read only).</param>
     /// <param name="ct">Cancellation of the run.</param>
     public void Plan(
-        IEnumerable<(string Path, List<int> Positions)> kandidaten,
+        IEnumerable<(string Path, List<int> Positions)> candidates,
         string ffmpegPath,
         ILogger logger,
         PluginConfiguration config,
         CancellationToken ct)
     {
-        var neu = kandidaten
+        var fresh = candidates
             .Where(k => !string.IsNullOrWhiteSpace(k.Path) && k.Positions.Count > 0)
-            .Take(MaxKandidaten)
+            .Take(MaxCandidates)
             .ToList();
 
         lock (_lock)
         {
             _plan.Clear();
-            foreach (var (pfad, positionen) in neu)
+            foreach (var (path, positionen) in fresh)
             {
-                _plan.Add(pfad);
-                _positionen[pfad] = positionen;
+                _plan.Add(path);
+                _positionen[path] = positionen;
             }
 
             // Anything no longer in the plan dropped out on the way (skipped): discard a finished
             // result so that neither memory nor a dead run is left behind.
-            foreach (string alt in _laeufe.Keys.Where(p => !_plan.Contains(p)).ToList())
+            foreach (string previous in _laeufe.Keys.Where(p => !_plan.Contains(p)).ToList())
             {
-                if (_laeufe[alt].IsCompleted)
+                if (_laeufe[previous].IsCompleted)
                 {
-                    _laeufe.Remove(alt);
-                    _positionen.Remove(alt);
+                    _laeufe.Remove(previous);
+                    _positionen.Remove(previous);
                 }
             }
 
-            foreach (string alt in _positionen.Keys.Where(p => !_plan.Contains(p) && !_laeufe.ContainsKey(p)).ToList())
+            foreach (string previous in _positionen.Keys.Where(p => !_plan.Contains(p) && !_laeufe.ContainsKey(p)).ToList())
             {
-                _positionen.Remove(alt);
+                _positionen.Remove(previous);
             }
 
             if (_pumpe == null && _plan.Count > 0 && !ct.IsCancellationRequested)
@@ -127,26 +127,26 @@ public sealed class ExtractionLookahead : IDisposable
         PluginConfiguration config,
         CancellationToken ct)
     {
-        Task<(Dictionary<int, string?> Texts, int ExitCode)>? vorbereitet = null;
+        Task<(Dictionary<int, string?> Texts, int ExitCode)>? prepared = null;
 
         lock (_lock)
         {
-            if (_laeufe.TryGetValue(mediaPath, out var lauf)
-                && _positionen.TryGetValue(mediaPath, out var vorbereitetPositionen)
-                && positions.All(p => vorbereitetPositionen.Contains(p)))
+            if (_laeufe.TryGetValue(mediaPath, out var run)
+                && _positionen.TryGetValue(mediaPath, out var preparedPositions)
+                && positions.All(p => preparedPositions.Contains(p)))
             {
-                vorbereitet = lauf;
+                prepared = run;
                 _laeufe.Remove(mediaPath);
                 _plan.Remove(mediaPath);
                 _positionen.Remove(mediaPath);
             }
         }
 
-        if (vorbereitet != null)
+        if (prepared != null)
         {
             try
             {
-                var (texts, exit) = await vorbereitet.ConfigureAwait(false);
+                var (texts, exit) = await prepared.ConfigureAwait(false);
                 return (texts, exit, true);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -247,11 +247,11 @@ public sealed class ExtractionLookahead : IDisposable
             }
         }
 
-        foreach (var lauf in offen)
+        foreach (var run in offen)
         {
             try
             {
-                lauf.Wait(TimeSpan.FromSeconds(2));
+                run.Wait(TimeSpan.FromSeconds(2));
             }
             catch (Exception)
             {
@@ -273,20 +273,20 @@ public sealed class ExtractionLookahead : IDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            string? naechste;
+            string? nextItem;
             List<int>? positionen;
 
             lock (_lock)
             {
-                naechste = _plan.FirstOrDefault(p => !_laeufe.ContainsKey(p));
-                if (naechste == null)
+                nextItem = _plan.FirstOrDefault(p => !_laeufe.ContainsKey(p));
+                if (nextItem == null)
                 {
                     _pumpe = null;
                     return;
                 }
 
-                positionen = _positionen.TryGetValue(naechste, out var vorhanden)
-                    ? vorhanden
+                positionen = _positionen.TryGetValue(nextItem, out var isPresent)
+                    ? isPresent
                     : new List<int>();
             }
 
@@ -294,22 +294,22 @@ public sealed class ExtractionLookahead : IDisposable
             {
                 lock (_lock)
                 {
-                    _plan.Remove(naechste);
+                    _plan.Remove(nextItem);
                 }
 
                 continue;
             }
 
-            var lauf = FfmpegTools.ExtractAllAsync(ffmpegPath, naechste, positionen, logger, config, ct);
+            var run = FfmpegTools.ExtractAllAsync(ffmpegPath, nextItem, positionen, logger, config, ct);
 
             lock (_lock)
             {
-                _laeufe[naechste] = lauf;
+                _laeufe[nextItem] = run;
             }
 
             try
             {
-                await lauf.ConfigureAwait(false);
+                await run.ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -319,10 +319,10 @@ public sealed class ExtractionLookahead : IDisposable
             lock (_lock)
             {
                 // Dropped out while extracting: do not keep the result.
-                if (!_plan.Contains(naechste))
+                if (!_plan.Contains(nextItem))
                 {
-                    _laeufe.Remove(naechste);
-                    _positionen.Remove(naechste);
+                    _laeufe.Remove(nextItem);
+                    _positionen.Remove(nextItem);
                 }
             }
         }

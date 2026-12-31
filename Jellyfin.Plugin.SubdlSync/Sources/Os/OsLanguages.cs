@@ -191,9 +191,9 @@ public static class OsLanguages
             return "zh-cn";
         }
 
-        if (ByIso.TryGetValue(basis, out string? ziel))
+        if (ByIso.TryGetValue(basis, out string? target))
         {
-            return ziel;
+            return target;
         }
 
         // Already a code of the site (<c>de</c>, <c>en</c>)?

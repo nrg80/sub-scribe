@@ -137,24 +137,24 @@ public class ScribeUploadTask : IScheduledTask
             // bar in Jellyfin's task list still moves, the waiting task reports the live state of the
             // direction every three seconds. Previously the bar stayed without a value because the dispatcher gave its
             // progress to a progress object without a receiver.
-            var warte = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
+            var waitFlag = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
             progress?.Report(1);
-            while (!warte.IsCompleted)
+            while (!waitFlag.IsCompleted)
             {
-                var tick = await Task.WhenAny(warte, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)).ConfigureAwait(false);
+                var tick = await Task.WhenAny(waitFlag, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)).ConfigureAwait(false);
                 var stand = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
                 if (stand.Total > 0)
                 {
                     progress?.Report(Math.Max(1d, stand.Percent));
                 }
 
-                if (ReferenceEquals(tick, warte))
+                if (ReferenceEquals(tick, waitFlag))
                 {
                     break;
                 }
             }
 
-            bool cycleFinished = await warte.ConfigureAwait(false);
+            bool cycleFinished = await waitFlag.ConfigureAwait(false);
             // The seeder's and this direction's fate IN THIS CYCLE, both read from memory: the
             // stored seeder row is left untouched by a pre-check skip and can carry an older fate.
             // A quota stop or a failed cycle outranks a green "ok" (prod 30.09.2026: daily limit
@@ -210,18 +210,18 @@ public class ScribeUploadTask : IScheduledTask
             // although the run did finish.
             try
             {
-                var zeile = plugin.WorkerRuns.List()
+                var row = plugin.WorkerRuns.List()
                     .FirstOrDefault(r => string.Equals(
                         r.Id, Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal));
-                if (zeile != null
-                    && string.Equals(zeile.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
-                    && zeile.Started.HasValue
-                    && zeile.Started.Value >= startUtc)
+                if (row != null
+                    && string.Equals(row.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
+                    && row.Started.HasValue
+                    && row.Started.Value >= startUtc)
                 {
-                    var (endeAusgang, endeDetail) = dispatcher.GetDirectionOutcome(upload: true);
+                    var (finalOutcome, endeDetail) = dispatcher.GetDirectionOutcome(upload: true);
                     RecordWorker(
                         plugin,
-                        endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
+                        finalOutcome ?? Registry.WorkerRunRegistry.Outcome.Ok,
                         endeDetail ?? "run ended without an end of its own (CF-18)");
                     LogUtil.Detail(
                         _logger,

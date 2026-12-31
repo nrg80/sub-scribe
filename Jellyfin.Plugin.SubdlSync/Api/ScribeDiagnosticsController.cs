@@ -57,10 +57,10 @@ public class ScribeDiagnosticsController : ControllerBase
             // it would hang around 13,000 rows permanently in the shared context (CF-23: 31,117 tracked
             // rows measured). The clock beside it is for the debug line at the end.
             var uhr = System.Diagnostics.Stopwatch.StartNew();
-            var gelesen = 0;
+            var readCounts = 0;
 
             var counters = db.Counters.ReadOnlySnapshot();
-            gelesen += counters.Count;
+            readCounts += counters.Count;
             var notFoundCounters = counters
                 .Where(c => c.Key.StartsWith("not-found:", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(c => c.Value)
@@ -80,7 +80,7 @@ public class ScribeDiagnosticsController : ControllerBase
             var runs = db.Runs.ReadOnlySnapshot().OrderByDescending(r => r.Started).Take(20).ToList();
             var oshashes = db.Oshashes.CountReadOnly();
             var burnedCandidates = db.BadApples.CountReadOnly();
-            gelesen += embeds.Count + sidecars.Count + media.Count + runs.Count;
+            readCounts += embeds.Count + sidecars.Count + media.Count + runs.Count;
 
             var mediaByUploadState = media
                 .GroupBy(m => m.SubtitlesUploadedAt != null)
@@ -172,7 +172,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 plugin.Configuration.LogMode,
                 _logger,
                 "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (CF-23)",
-                gelesen,
+                readCounts,
                 uhr.ElapsedMilliseconds,
                 TrackedRowCount(db.Context));
 
@@ -227,7 +227,7 @@ public class ScribeDiagnosticsController : ControllerBase
     /// <param name="db">The shared database access (only for the row count).</param>
     /// <returns>The measured values of the process.</returns>
     /// <summary>
-    /// UP-48 (operator instruction 20.12.2026: "Ich seh den sinn nicht"): the inventory is read from
+    /// UP-48 (operator instruction 20.12.2026: "I do not see the point"): the inventory is read from
     /// the directory again. The index that used to carry it is gone — a scan of 4.800 entries cost
     /// 21,5 ms on this host, and a second bookkeeping can drift against the disk it describes.
     /// </summary>
@@ -246,25 +246,25 @@ public class ScribeDiagnosticsController : ControllerBase
             int tracks = 0;
             long archivBytes = 0;
             long trackBytes = 0;
-            foreach (string pfad in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
+            foreach (string path in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
             {
-                var datei = new System.IO.FileInfo(pfad);
-                if (!datei.Exists)
+                var file = new System.IO.FileInfo(path);
+                if (!file.Exists)
                 {
                     continue;
                 }
 
                 // The extracted tracks share the store with the archives and carry the prefix of
                 // their key (UP-48); the prefix survives into the file name (SR-35).
-                if (datei.Name.StartsWith("track-", StringComparison.Ordinal))
+                if (file.Name.StartsWith("track-", StringComparison.Ordinal))
                 {
                     tracks++;
-                    trackBytes += datei.Length;
+                    trackBytes += file.Length;
                 }
                 else
                 {
                     archiv++;
-                    archivBytes += datei.Length;
+                    archivBytes += file.Length;
                 }
             }
 

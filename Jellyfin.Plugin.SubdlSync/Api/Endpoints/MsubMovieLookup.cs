@@ -78,9 +78,9 @@ public sealed class MsubMovieLookup
         // already answered this question — a film it found stands in the shelf with its number
         // (14 days). Reading it saves the 5,3 s search (measured). Only a HIT is taken here: a miss
         // must still run through the duplicate protection below before anything is created.
-        if (SiteNumberCache.TryGet("msub", name, year.Value, out int gemerkt))
+        if (SiteNumberCache.TryGet("msub", name, year.Value, out int rememberedValue))
         {
-            return new SourceTitleAnswer(SourceTitleState.Ready, Id(gemerkt));
+            return new SourceTitleAnswer(SourceTitleState.Ready, Id(rememberedValue));
         }
 
         MovieSubtitlesAddCheck check;

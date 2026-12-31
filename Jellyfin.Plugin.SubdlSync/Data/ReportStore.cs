@@ -166,10 +166,10 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
     /// <summary>Creates file and schema when they are missing (idempotent).</summary>
     public void Ensure()
     {
-        string? ordner = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(ordner))
+        string? folder = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(folder))
         {
-            Directory.CreateDirectory(ordner);
+            Directory.CreateDirectory(folder);
         }
 
         using SqliteConnection conn = Open();
@@ -251,14 +251,14 @@ WHERE state = 'pending'
 ORDER BY id;";
         cmd.Parameters.AddWithValue("$now", Stempel(nowUtc));
         cmd.Parameters.AddWithValue("$max", MaxAttempts);
-        var liste = new List<ReportJob>();
+        var list = new List<ReportJob>();
         using SqliteDataReader r = cmd.ExecuteReader();
         while (r.Read())
         {
-            liste.Add(Lesen(r));
+            list.Add(Lesen(r));
         }
 
-        return liste;
+        return list;
     }
 
     /// <summary>SR-28: the source has accepted — done, never again.</summary>
@@ -320,7 +320,7 @@ WHERE id = $id;";
         if (rows > 0)
         {
             _logger?.LogInformation(
-                "[Sub Scribe-Report] {N} abgelaufene Meldezeile(n) entfernt (Vorhaltezeit {Days} Tage, SR-28)",
+                "[Sub Scribe-Report] {N} expired report row(s) removed (retention {Days} days, SR-28)",
                 rows, RetentionDays);
         }
 
@@ -359,7 +359,7 @@ WHERE id = $id;";
             return false;
         }
 
-        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        DateTime now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
         Ensure();
         using SqliteConnection conn = Open();
         using SqliteCommand cmd = conn.CreateCommand();
@@ -378,8 +378,8 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         cmd.Parameters.AddWithValue("$lang", language ?? string.Empty);
         cmd.Parameters.AddWithValue("$release", releaseName ?? string.Empty);
         cmd.Parameters.AddWithValue("$item", mediaItem ?? string.Empty);
-        cmd.Parameters.AddWithValue("$created", Stempel(jetzt));
-        cmd.Parameters.AddWithValue("$expires", Stempel(jetzt.AddDays(RetentionDays)));
+        cmd.Parameters.AddWithValue("$created", Stempel(now));
+        cmd.Parameters.AddWithValue("$expires", Stempel(now.AddDays(RetentionDays)));
         return cmd.ExecuteNonQuery() > 0;
     }
 
@@ -394,12 +394,12 @@ ON CONFLICT(candidate_key) DO UPDATE SET
             return false;
         }
 
-        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        DateTime now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
         using SqliteConnection conn = Open();
         using SqliteCommand cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT 1 FROM duplicate_block WHERE candidate_key = $key AND expires_at > $now LIMIT 1;";
         cmd.Parameters.AddWithValue("$key", candidateKey);
-        cmd.Parameters.AddWithValue("$now", Stempel(jetzt));
+        cmd.Parameters.AddWithValue("$now", Stempel(now));
         return cmd.ExecuteScalar() is not null;
     }
 
@@ -512,13 +512,13 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return (pending, done, failed);
     }
 
-    private static string Stempel(DateTime wert)
-        => wert.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+    private static string Stempel(DateTime value)
+        => value.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
 
-    private static DateTime Zeit(string? wert)
-        => string.IsNullOrEmpty(wert)
+    private static DateTime Zeit(string? value)
+        => string.IsNullOrEmpty(value)
             ? default
-            : DateTime.ParseExact(wert, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+            : DateTime.ParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
 
     private static ReportJob Lesen(SqliteDataReader r) => new()
     {

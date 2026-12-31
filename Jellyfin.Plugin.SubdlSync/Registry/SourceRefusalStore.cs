@@ -37,24 +37,24 @@ public static class SourceRefusalStore
 
     private static ScribeSqliteContext? _db;
 
-    /// <summary>UP-49: alle Absagen eines Scans, einmal gelesen — nach <c>hash|pos|</c> gruppiert.</summary>
+    /// <summary>UP-49: all refusals of a scan, read once — grouped by <c>hash|pos|</c>.</summary>
     private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
 
     /// <summary>
-    /// UP-40: dateiweite Absagen, einmal je Scan — nach <c>hash|source|</c> gruppiert. Jede gemerkte
-    /// substanzielle Absage schliesst die ganze Datei fuer diese Quelle; der Grund interessiert nicht.
-    /// Pausen (<see cref="TitleFailureStore"/>, NoVerdict, Annahme-ohne-Kennung-Leiter) sind keine
-    /// Absagen und landen nie in dieser Tabelle (siehe <see cref="ShouldRemember"/>).
+    /// UP-40: file-wide refusals, once per scan — grouped by <c>hash|source|</c>. Every remembered
+    /// substantive refusal closes the whole file for this source; the reason does not matter.
+    /// Pauses (<see cref="TitleFailureStore"/>, NoVerdict, accepted-without-id-ladder) are not
+    /// refusals and never land in this table (see <see cref="ShouldRemember"/>).
     /// </summary>
     private static Dictionary<string, List<SourceRefusalEntity>>? _fileLevelRows;
 
     /// <summary>
-    /// UP-49 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
+    /// UP-49 (27.12.2026): reads the refusal table ONCE per scan.
     /// <para>
-    /// Grund: <see cref="RefusedAtPosition"/> fragte je Spur und Quelle mit
-    /// <c>StartsWith</c> UND <c>EndsWith</c> in die Tabelle — gemessen am 26.12.2026 kostete die
-    /// Quellenprüfung im Upload-Scan 110 s bei 1.881 Dateien, der Marken-Index allein (UP-49)
-    /// brachte davon nichts. Ein Präfix-Scan je Frage ist der teuerste Weg, eine Zeile zu finden.
+    /// Reason: <see cref="RefusedAtPosition"/> used to ask per track and source with
+    /// <c>StartsWith</c> AND <c>EndsWith</c> against the table — measured on 26.12.2026 the source check
+    /// in the upload scan cost 110 s for 1,881 files, and the mark index alone (UP-49)
+    /// brought nothing of it. A prefix scan per question is the most expensive way to find a row.
     /// </para>
     /// </summary>
     /// <param name="db">The plugin's database context.</param>
@@ -67,47 +67,47 @@ public static class SourceRefusalStore
             return 0;
         }
 
-        var zeilen = db.SourceRefusalRows.AsNoTracking().ToList();
-        var lager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
-        var fileLager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
-        foreach (var r in zeilen)
+        var rows = db.SourceRefusalRows.AsNoTracking().ToList();
+        var store = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        var fileStore = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        foreach (var r in rows)
         {
-            var teile = r.Id.Split('|');
-            if (teile.Length < 2)
+            var parts = r.Id.Split('|');
+            if (parts.Length < 2)
             {
                 continue;
             }
 
-            string schluessel = teile[0] + "|" + teile[1] + "|";
-            if (!lager.TryGetValue(schluessel, out var liste))
+            string key = parts[0] + "|" + parts[1] + "|";
+            if (!store.TryGetValue(key, out var list))
             {
-                liste = new List<SourceRefusalEntity>();
-                lager[schluessel] = liste;
+                list = new List<SourceRefusalEntity>();
+                store[key] = list;
             }
 
-            liste.Add(r);
+            list.Add(r);
 
-            // UP-40: jede gemerkte Absage einer Quelle fuer diese Datei schliesst die ganze Datei
-            // fuer diese Quelle. Der Grund wird nicht unterschieden.
-            if (teile.Length >= 4)
+            // UP-40: every remembered refusal of a source for this file closes the whole file
+            // for this source. The reason is not distinguished.
+            if (parts.Length >= 4)
             {
-                string fileSchluessel = teile[0] + "|" + teile[3] + "|";
-                if (!fileLager.TryGetValue(fileSchluessel, out var fileListe))
+                string fileKey = parts[0] + "|" + parts[3] + "|";
+                if (!fileStore.TryGetValue(fileKey, out var fileList))
                 {
-                    fileListe = new List<SourceRefusalEntity>();
-                    fileLager[fileSchluessel] = fileListe;
+                    fileList = new List<SourceRefusalEntity>();
+                    fileStore[fileKey] = fileList;
                 }
 
-                fileListe.Add(r);
+                fileList.Add(r);
             }
         }
 
-        _scanRows = lager;
-        _fileLevelRows = fileLager;
-        return zeilen.Count;
+        _scanRows = store;
+        _fileLevelRows = fileStore;
+        return rows.Count;
     }
 
-    /// <summary>UP-49: schließt den scan-weiten Absage-Index.</summary>
+    /// <summary>UP-49: closes the scan-wide refusal index.</summary>
     public static void EndScanRefusals()
     {
         _scanRows = null;
@@ -333,14 +333,14 @@ public static class SourceRefusalStore
                         + "|" + subPos.ToString(CultureInfo.InvariantCulture) + "|";
         string suffix = "|" + provider.ToString().Trim().ToLowerInvariant();
 
-        // UP-49: steht der scan-weite Index, wird im Speicher entschieden — gleiche Bedingung
-        // (Präfix, Suffix, Signatur), nur ohne Tabellensuche.
-        var weit = _scanRows;
-        if (weit != null)
+        // UP-49: if the scan-wide index exists, the decision is made in memory — same condition
+        // (prefix, suffix, signature), just without table lookup.
+        var wide = _scanRows;
+        if (wide != null)
         {
-            if (weit.TryGetValue(prefix, out var kandidaten))
+            if (wide.TryGetValue(prefix, out var candidates))
             {
-                foreach (var k in kandidaten)
+                foreach (var k in candidates)
                 {
                     if (k.Id.EndsWith(suffix, StringComparison.Ordinal)
                         && string.Equals(k.Signature, signature, StringComparison.Ordinal))
@@ -377,14 +377,14 @@ public static class SourceRefusalStore
     }
 
     /// <summary>
-    /// UP-40: wurde fuer dieses Medium bei dieser Quelle irgendeine gemerkte substanzielle Absage
-    /// geschrieben? Wenn ja, ist jede Position der Datei fuer diese Quelle terminal — unabhaengig
-    /// von <c>subPos</c>, Sprach-Etikett, Content-Signatur und Grundwortlaut. Andere Quellen bleiben offen.
+    /// UP-40: was any remembered substantive refusal written for this medium at this source?
+    /// If yes, every position of the file is terminal for this source — regardless
+    /// of <c>subPos</c>, language tag, content signature and reason wording. Other sources stay open.
     /// <para>
-    /// Der Titel-Lock (<see cref="TitleFailureStore"/>), die Titel-Pause und der Titel-Ladder
-    /// schliessen den Titel ebenfalls dateiweit, werden aber dort gefuehrt und sind keine Absagen.
-    /// Diese Methode fragt ausschliesslich die Quellen-Absage-Tabelle; da <see cref="ShouldRemember"/>
-    /// nur <see cref="Api.UploadVerdict.Refused"/> speichert, landen Pausen/NoVerdict hier nie.
+    /// The title lock (<see cref="TitleFailureStore"/>), the title pause and the title ladder
+    /// also close the title file-wide, but they are kept there and are not refusals.
+    /// This method asks only the source-refusal table; because <see cref="ShouldRemember"/>
+    /// only stores <see cref="Api.UploadVerdict.Refused"/>, pauses/NoVerdict never land here.
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Hash of the media file.</param>
@@ -401,7 +401,7 @@ public static class SourceRefusalStore
         string hashPrefix = (mediaHash ?? string.Empty).Trim().ToLowerInvariant() + "|";
         string sourceName = provider.ToString().Trim().ToLowerInvariant();
 
-        // UP-49 / UP-40: steht der scan-weite Index, wird im Speicher entschieden.
+        // UP-49 / UP-40: if the scan-wide index exists, the decision is made in memory.
         var fileRows = _fileLevelRows;
         if (fileRows != null)
         {
@@ -412,8 +412,8 @@ public static class SourceRefusalStore
         {
             lock (Gate)
             {
-                // UP-49: Der heisse Pfad laeuft ueber _fileLevelRows. Der Fallback hier ist selten;
-                // die gesamte Tabelle ist klein (nur Absagen).
+                // UP-49: the hot path runs via _fileLevelRows. The fallback here is rare;
+                // the whole table is small (only refusals).
                 return db.SourceRefusalRows.AsNoTracking().ToList()
                     .Any(r => r.Id.StartsWith(hashPrefix, StringComparison.Ordinal)
                               && r.Id.EndsWith("|" + sourceName, StringComparison.Ordinal));

@@ -108,7 +108,7 @@ public static class Addic7edLanguages
 
     private static readonly IReadOnlyDictionary<string, int> BySite = Umdrehen();
 
-    private static readonly IReadOnlyDictionary<string, int> ByCode = NachCode();
+    private static readonly IReadOnlyDictionary<string, int> ByCode = byCode();
 
     /// <summary>Gets the site's own spellings this table knows.</summary>
     public static IReadOnlyList<string> Supported => BySite.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -153,7 +153,7 @@ public static class Addic7edLanguages
             return perId.Code;
         }
 
-        return BySite.TryGetValue(Normalisieren(roh), out int nummer) && ById.TryGetValue(nummer, out (string Site, string Code) perName)
+        return BySite.TryGetValue(Normalisieren(roh), out int number) && ById.TryGetValue(number, out (string Site, string Code) perName)
             ? perName.Code
             : null;
     }
@@ -208,7 +208,7 @@ public static class Addic7edLanguages
     /// </summary>
     /// <param name="text">The spelling.</param>
     /// <returns>The comparable form without punctuation and without blanks.</returns>
-    public static string TitelForm(string text)
+    public static string TitleForm(string text)
     {
         var bau = new StringBuilder((text ?? string.Empty).Length);
         foreach (char c in Normalisieren(text))
@@ -225,37 +225,37 @@ public static class Addic7edLanguages
 
     private static IReadOnlyDictionary<int, (string Site, string Code)> Bauen()
     {
-        var tabelle = new Dictionary<int, (string, string)>();
+        var table = new Dictionary<int, (string, string)>();
         foreach ((int id, string site, string code) in Rows)
         {
-            tabelle.Add(id, (site, code));
+            table.Add(id, (site, code));
         }
 
-        return tabelle;
+        return table;
     }
 
     private static IReadOnlyDictionary<string, int> Umdrehen()
     {
-        var tabelle = new Dictionary<string, int>(StringComparer.Ordinal);
+        var table = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach ((int id, string site, _) in Rows)
         {
-            tabelle[Normalisieren(site)] = id;
+            table[Normalisieren(site)] = id;
         }
 
-        return tabelle;
+        return table;
     }
 
-    private static IReadOnlyDictionary<string, int> NachCode()
+    private static IReadOnlyDictionary<string, int> byCode()
     {
-        var tabelle = new Dictionary<string, int>(StringComparer.Ordinal);
+        var table = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach ((int id, _, string code) in Rows)
         {
             // The first spelling wins: five house codes carry several pages (three Spanish, two
             // Chinese, two Portuguese, two French, two Serbian). The FIRST is the one the filter
             // asks for; the others stay reachable through FromSite.
-            tabelle.TryAdd(code, id);
+            table.TryAdd(code, id);
         }
 
-        return tabelle;
+        return table;
     }
 }

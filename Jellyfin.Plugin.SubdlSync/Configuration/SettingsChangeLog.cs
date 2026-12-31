@@ -68,17 +68,17 @@ public static class SettingsChangeLog
             return;
         }
 
-        string alt = Anzeige(field.Kind, oldValue);
-        string neu = Anzeige(field.Kind, newValue);
-        if (string.Equals(alt, neu, StringComparison.Ordinal))
+        string previous = Anzeige(field.Kind, oldValue);
+        string fresh = Anzeige(field.Kind, newValue);
+        if (string.Equals(previous, fresh, StringComparison.Ordinal))
         {
-            neu += " (neu)";
+            fresh += " (neu)";
         }
 
         // LG-01/CF-15: a detail line — it stands at Information, so that the server level never
         // has to be raised, and it appears as soon as the plugin mode is Debug. The marker "[D]"
         // is set by LogUtil.
-        Zeile(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, alt, neu);
+        Zeile(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, previous, fresh);
     }
 
     /// <summary>
@@ -101,38 +101,38 @@ public static class SettingsChangeLog
                      .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
                      .OrderBy(p => p.Name, StringComparer.Ordinal))
         {
-            object? alt;
-            object? neu;
+            object? previous;
+            object? fresh;
             try
             {
-                alt = before is null ? null : eigenschaft.GetValue(before);
-                neu = eigenschaft.GetValue(after);
+                previous = before is null ? null : eigenschaft.GetValue(before);
+                fresh = eigenschaft.GetValue(after);
             }
             catch (TargetInvocationException)
             {
                 continue;
             }
 
-            if (Gleich(alt, neu))
+            if (Gleich(previous, fresh))
             {
                 continue;
             }
 
-            string anzeigeAlt = Anzeige(eigenschaft.Name, alt);
-            string anzeigeNeu = Anzeige(eigenschaft.Name, neu);
-            if (string.Equals(anzeigeAlt, anzeigeNeu, StringComparison.Ordinal))
+            string displayPrevious = Anzeige(eigenschaft.Name, previous);
+            string displayFresh = Anzeige(eigenschaft.Name, fresh);
+            if (string.Equals(displayPrevious, displayFresh, StringComparison.Ordinal))
             {
-                anzeigeNeu += " (neu)";
+                displayFresh += " (neu)";
             }
 
-            Zeile(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, anzeigeAlt, anzeigeNeu);
+            Zeile(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, displayPrevious, displayFresh);
         }
     }
 
-    private static string Anzahl(IEnumerable reihe)
+    private static string CountItems(IEnumerable row)
     {
         int n = 0;
-        foreach (object? _ in reihe)
+        foreach (object? _ in row)
         {
             n++;
         }
@@ -140,28 +140,28 @@ public static class SettingsChangeLog
         return n.ToString(CultureInfo.InvariantCulture) + " value(s)";
     }
 
-    private static void Zeile(ILogger logger, LogLevelMode? mode, string vorlage, params object?[] args)
+    private static void Zeile(ILogger logger, LogLevelMode? mode, string template, params object?[] args)
     {
         if (mode is null)
         {
-            LogUtil.Detail(logger, vorlage, args);
+            LogUtil.Detail(logger, template, args);
             return;
         }
 
-        LogUtil.Detail(mode.Value, logger, vorlage, args);
+        LogUtil.Detail(mode.Value, logger, template, args);
     }
 
-    private static string Anzeige(SourceFieldKind art, string? wert)
+    private static string Anzeige(SourceFieldKind art, string? value)
     {
-        if (string.IsNullOrEmpty(wert))
+        if (string.IsNullOrEmpty(value))
         {
             return "(nichts)";
         }
 
         return art switch
         {
-            SourceFieldKind.Switch or SourceFieldKind.Number or SourceFieldKind.Choice => wert,
-            _ => "gesetzt",
+            SourceFieldKind.Switch or SourceFieldKind.Number or SourceFieldKind.Choice => value,
+            _ => "set",
         };
     }
 
@@ -181,44 +181,44 @@ public static class SettingsChangeLog
         "RandomMonthlyTime", "RandomMonthlyDay", "RandomPruneTime", "RandomOshashTime"
     };
 
-    private static string Anzeige(string name, object? wert)
+    private static string Anzeige(string name, object? value)
     {
-        if (wert is string text && WertSichtbar.Contains(name))
+        if (value is string text && WertSichtbar.Contains(name))
         {
             return text.Length == 0 ? "leer" : "\"" + text + "\"";
         }
 
-        return Anzeige(wert);
+        return Anzeige(value);
     }
 
-    private static string Anzeige(object? wert) => wert switch
+    private static string Anzeige(object? value) => value switch
     {
         null => "(nichts)",
         bool b => b ? "true" : "false",
         Enum e => e.ToString(),
         string s => s.Length == 0 ? "leer" : "gesetzt",
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-        IEnumerable reihe => Anzahl(reihe),
-        _ => "gesetzt",
+        IEnumerable row => CountItems(row),
+        _ => "set",
     };
 
-    private static bool Gleich(object? alt, object? neu)
+    private static bool Gleich(object? previous, object? fresh)
     {
-        if (alt is null || neu is null)
+        if (previous is null || fresh is null)
         {
-            return alt is null && neu is null;
+            return previous is null && fresh is null;
         }
 
-        if (alt is string a && neu is string b)
+        if (previous is string a && fresh is string b)
         {
             return string.Equals(a, b, StringComparison.Ordinal);
         }
 
-        if (alt is IEnumerable x && neu is IEnumerable y)
+        if (previous is IEnumerable x && fresh is IEnumerable y)
         {
-            return Anzahl(x) == Anzahl(y);
+            return CountItems(x) == CountItems(y);
         }
 
-        return alt.Equals(neu);
+        return previous.Equals(fresh);
     }
 }

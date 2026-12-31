@@ -138,11 +138,11 @@ public static class PackSeasonStore
             return string.Empty;
         }
 
-        int leer = tag.IndexOf(' ', StringComparison.Ordinal);
-        string sprache = leer < 0 ? tag : tag[..leer];
-        string rest = leer < 0 ? string.Empty : tag[leer..];
-        string? iso = Language.LanguageMapper.Canonical(sprache);
-        return (iso ?? sprache).ToUpperInvariant() + rest;
+        int empty = tag.IndexOf(' ', StringComparison.Ordinal);
+        string language = empty < 0 ? tag : tag[..empty];
+        string rest = empty < 0 ? string.Empty : tag[empty..];
+        string? iso = Language.LanguageMapper.Canonical(language);
+        return (iso ?? language).ToUpperInvariant() + rest;
     }
 
     /// <summary>
@@ -153,11 +153,11 @@ public static class PackSeasonStore
     /// <returns>A compact, stable signature — same members, same string.</returns>
     public static string SignatureOf(IEnumerable<int> aired, IEnumerable<(int Episode, long Size, DateTime Written)> files)
     {
-        string gelaufen = string.Join(
+        string airedList = string.Join(
             ",",
             (aired ?? Array.Empty<int>()).Distinct().OrderBy(n => n).Select(n => n.ToString(CultureInfo.InvariantCulture)));
 
-        string mitglieder = string.Join(
+        string members = string.Join(
             ";",
             (files ?? Array.Empty<(int Episode, long Size, DateTime Written)>())
                 .GroupBy(f => f.Episode)
@@ -170,7 +170,7 @@ public static class PackSeasonStore
                     f.Size,
                     f.Written.ToUniversalTime().Ticks)));
 
-        return "aired=" + gelaufen + "|files=" + mitglieder;
+        return "aired=" + airedList + "|files=" + members;
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ public static class PackSeasonStore
     public static bool StillImpossible(string imdbId, int season, string langTag, string currentSignature, out string reason)
     {
         reason = string.Empty;
-        if (!TryGet(imdbId, season, langTag, out string signature, out string verdict, out string gespeichert))
+        if (!TryGet(imdbId, season, langTag, out string signature, out string verdict, out string storedValue))
         {
             return false;
         }
@@ -242,7 +242,7 @@ public static class PackSeasonStore
         // seasons for good (measured 25.12.2026: 70 of 71 variants for tt32375763 while the files carry
         // 36 languages). The census replaces that question, so these rows count as not present — even
         // before the janitor has removed them.
-        if (IstDateifrageUrteil(gespeichert))
+        if (IsFileQuestionVerdict(storedValue))
         {
             return false;
         }
@@ -265,7 +265,7 @@ public static class PackSeasonStore
             return false;
         }
 
-        reason = gespeichert;
+        reason = storedValue;
         return true;
     }
 
@@ -369,8 +369,8 @@ public static class PackSeasonStore
             return $"{langTag}: stored {Fingerprint(stored)} matches but verdict \"{verdict}\" was not applied";
         }
 
-        string teil = DescribeDifference(stored, currentSignature);
-        return $"{langTag}: stored {Fingerprint(stored)} vs now {Fingerprint(currentSignature)}, {teil}";
+        string part = DescribeDifference(stored, currentSignature);
+        return $"{langTag}: stored {Fingerprint(stored)} vs now {Fingerprint(currentSignature)}, {part}";
     }
 
     /// <summary>
@@ -440,10 +440,10 @@ public static class PackSeasonStore
                 // CF-19: the verdict is read back. To this day not a single line in the log said
                 // whether a "no pack" arrived at all — and without this line a state store cannot be
                 // distinguished from a silent failure.
-                var zurueck = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
-                bool angekommen = zurueck != null
-                    && string.Equals(zurueck.Signature, signature, StringComparison.Ordinal)
-                    && string.Equals(zurueck.Verdict, verdict ?? string.Empty, StringComparison.Ordinal);
+                var backResult = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
+                bool angekommen = backResult != null
+                    && string.Equals(backResult.Signature, signature, StringComparison.Ordinal)
+                    && string.Equals(backResult.Verdict, verdict ?? string.Empty, StringComparison.Ordinal);
                 Pipeline.LogUtil.Detail(
                     Logger,
                     "[Sub Scribe] verdict {Id}: {Ergebnis} ({Sig})",
@@ -493,13 +493,13 @@ public static class PackSeasonStore
             return 0;
         }
 
-        string anfang = (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|";
+        string start = (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|";
         try
         {
             lock (Gate)
             {
                 var rows = db.PackSeasonRows
-                    .Where(r => r.Id.StartsWith(anfang)
+                    .Where(r => r.Id.StartsWith(start)
                                 && (r.Reason.Contains("neither the store nor the files")
                                     || r.Reason.Contains("the files do not carry this language")
                                     || r.Reason.Contains("no embedded text track")
@@ -528,7 +528,7 @@ public static class PackSeasonStore
     /// </summary>
     /// <param name="reason">The stored reason.</param>
     /// <returns>True for a verdict of the file question.</returns>
-    private static bool IstDateifrageUrteil(string? reason)
+    private static bool IsFileQuestionVerdict(string? reason)
     {
         if (string.IsNullOrEmpty(reason))
         {

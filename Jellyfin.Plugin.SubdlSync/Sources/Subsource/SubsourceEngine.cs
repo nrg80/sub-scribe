@@ -42,9 +42,9 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// <para>
 /// WHY THERE IS NO EPISODE PARAMETER AND WHAT FOLLOWS FROM IT. The interface does NOT filter by
 /// episode (<c>episode=1</c> and <c>episode=6</c> deliver the same rows). The episode is only in the
-/// release name of the entry (<c>06 In der Hoehle des Loewen</c>, <c>Dark.S01E04…</c>). The mapping
-/// therefore happens HERE, in the search, and the handle carries the result: <c>s:&lt;id&gt;:&lt;folge&gt;</c>
-/// for a single episode, <c>p:&lt;id&gt;:&lt;folge&gt;</c> for a container from which the episode
+/// release name of the entry (<c>06 In the Lion's Den</c>, <c>Dark.S01E04…</c>). The mapping
+/// therefore happens HERE, in the search, and the handle carries the result: <c>s:&lt;id&gt;:&lt;episode&gt;</c>
+/// for a single episode, <c>p:&lt;id&gt;:&lt;episode&gt;</c> for a container from which the episode
 /// is chosen only when unpacking. The flow sees none of this — for it the handle is
 /// opaque.
 /// </para>
@@ -107,12 +107,12 @@ public sealed class SubsourceEngine : ISourceEngine
     /// Season in the release name: <c>S01</c> (without a following <c>E</c>), <c>Staffel 1</c>, <c>Season 1</c>.
     /// </summary>
     private static readonly Regex SeasonPattern = new(
-        @"(?<![A-Za-z0-9])(?:s(?<s>\d{1,2})(?![0-9])|(?:staffel|season|seizo?en)[ ._-]?(?<t>\d{1,2}))(?!\d)",
+        @"(?<![A-Za-z0-9])(?:s(?<s>\d{1,2})(?![0-9])|(?:season|season|seizo?en)[ ._-]?(?<t>\d{1,2}))(?!\d)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Episode at the START of a release name, two digits with a leading zero: <c>06 In der Hoehle des
-    /// Loewen</c> (measured). A year or a resolution (<c>1080p</c>) drops out, because after the
+    /// Episode at the START of a release name, two digits with a leading zero: <c>06 In the Lion's Den</c>
+    /// (measured). A year or a resolution (<c>1080p</c>) drops out, because after the
     /// number there must be a separator or the end.
     /// </summary>
     private static readonly Regex LeadingEpisodePattern = new(
@@ -335,75 +335,75 @@ public sealed class SubsourceEngine : ISourceEngine
 
         // The languages of the request in the site's spelling. If it does not carry one, it drops out —
         // that is a result and not an error (as with the other engines).
-        IReadOnlyList<string> sprachen = SourceNeutral.MapLanguages(request.Languages, SubsourceLanguages.ToSite);
-        if (request.Languages.Count > 0 && sprachen.Count == 0)
+        IReadOnlyList<string> languages = SourceNeutral.MapLanguages(request.Languages, SubsourceLanguages.ToSite);
+        if (request.Languages.Count > 0 && languages.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "subsource.net knows none of the requested languages"));
         }
 
-        IReadOnlyList<int> titel = await ResolveAsync(request, ct).ConfigureAwait(false);
-        if (titel.Count == 0)
+        IReadOnlyList<int> title = await ResolveAsync(request, ct).ConfigureAwait(false);
+        if (title.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "subsource.net knows no entry for this title"));
         }
 
-        var kandidaten = new List<SourceCandidate>();
+        var candidates = new List<SourceCandidate>();
         var gesehen = new HashSet<int>();
 
-        // UP-50 (Betreiber 27.12.2026: "Und subsource unterstuetzt keine liste?"): die Quelle nimmt
-        // eine kommagetrennte Sprachliste. Gemessen an der echten API (/subtitles?movieId=26604):
-        // language=german -> 7 Zeilen, english -> 50, german,english -> 50 Zeilen mit BEIDEN Sprachen in
-        // der Antwort. Vorher fragte der Motor je Sprache einmal, obwohl eine Anfrage beides liefert.
-        // Jede Zeile traegt ihre Sprache selbst, die Pruefung unten siebt sie weiter je Zielsprache.
-        var fragen = sprachen.Count > 0
-            ? new List<string?> { string.Join(",", sprachen) }
+        // UP-50 (operator 27.12.2026: "And subsource does not support a list?"): the source takes
+        // a comma-separated language list. Measured against the real API (/subtitles?movieId=26604):
+        // language=german -> 7 rows, english -> 50, german,english -> 50 rows with BOTH languages in
+        // the answer. Before, the engine asked once per language, although one request delivers both.
+        // Each row carries its own language; the check below sifts them by target language.
+        var fragen = languages.Count > 0
+            ? new List<string?> { string.Join(",", languages) }
             : new List<string?> { null };
 
-        foreach (int movieId in titel)
+        foreach (int movieId in title)
         {
-            foreach (string? sprache in fragen)
+            foreach (string? language in fragen)
             {
-                Sammlung sammlung = await SammleAsync(movieId, sprache, request, ct).ConfigureAwait(false);
-                if (sammlung.Fault is { } fehler)
+                Sammlung sammlung = await SammleAsync(movieId, language, request, ct).ConfigureAwait(false);
+                if (sammlung.Fault is { } error)
                 {
-                    if (fehler.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
+                    if (error.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
                     {
                         // Login or throttle: the next page fails the same way.
-                        return SourceSearchAnswer.Because(fehler);
+                        return SourceSearchAnswer.Because(error);
                     }
 
                     continue;
                 }
 
-                foreach (SubsourceEntry eintrag in sammlung.Entries)
+                foreach (SubsourceEntry entry in sammlung.Entries)
                 {
-                    if (!gesehen.Add(eintrag.SubtitleId))
+                    if (!gesehen.Add(entry.SubtitleId))
                     {
                         continue;
                     }
 
-                    SourceCandidate? kandidat = Kandidat(eintrag, sprache, request);
-                    if (kandidat is not null)
+                    SourceCandidate? currentCandidate = Kandidat(entry, language, request);
+                    if (currentCandidate is not null)
                     {
-                        kandidaten.Add(kandidat);
+                        candidates.Add(currentCandidate);
                     }
                 }
 
-                if (request.EarlyStop > 0 && kandidaten.Count >= request.EarlyStop)
+                if (request.EarlyStop > 0 && candidates.Count >= request.EarlyStop)
                 {
                     break;
                 }
             }
 
-            if (request.EarlyStop > 0 && kandidaten.Count >= request.EarlyStop)
+            if (request.EarlyStop > 0 && candidates.Count >= request.EarlyStop)
             {
                 break;
             }
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <summary>
@@ -424,20 +424,20 @@ public sealed class SubsourceEngine : ISourceEngine
             return new[] { bekannt };
         }
 
-        SubsourceLookup antwort = await _client
+        SubsourceLookup response = await _client
             .SearchTitlesAsync(request.ImdbId, request.OriginalName.Length > 0 ? request.OriginalName : request.Name, ct)
             .ConfigureAwait(false);
 
-        if (!antwort.Ok)
+        if (!response.Ok)
         {
             _context.Trace?.Invoke(
-                "subsource.net: title search failed — " + (antwort.Reason ?? "HTTP "
-                    + antwort.Status.ToString(CultureInfo.InvariantCulture)));
+                "subsource.net: title search failed — " + (response.Reason ?? "HTTP "
+                    + response.Status.ToString(CultureInfo.InvariantCulture)));
             return Array.Empty<int>();
         }
 
         string art = request.IsSeries ? "tvseries" : "movie";
-        IEnumerable<SubsourceTitle> passend = antwort.Titles
+        IEnumerable<SubsourceTitle> passend = response.Titles
             .Where(t => string.Equals(t.Type, art, StringComparison.OrdinalIgnoreCase));
 
         if (request.IsSeries && request.Season is > 0)
@@ -446,19 +446,19 @@ public sealed class SubsourceEngine : ISourceEngine
         }
 
         // The id of the title beats everything else: it is the only statement that does not guess.
-        var liste = passend.ToList();
+        var list = passend.ToList();
         if (!string.IsNullOrWhiteSpace(request.ImdbId))
         {
-            var mitKennung = liste
+            var mitKennung = list
                 .Where(t => string.Equals(t.ImdbId, request.ImdbId.Trim(), StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (mitKennung.Count > 0)
             {
-                liste = mitKennung;
+                list = mitKennung;
             }
         }
 
-        if (liste.Count == 0)
+        if (list.Count == 0)
         {
             return Array.Empty<int>();
         }
@@ -466,8 +466,8 @@ public sealed class SubsourceEngine : ISourceEngine
         // For a series without a season specification the first entry remains; it is the one the site
         // carries for the series. No season is guessed.
         return request.IsSeries && request.Season is not > 0
-            ? new[] { liste[0].MovieId }
-            : liste.Select(t => t.MovieId).Distinct().ToList();
+            ? new[] { list[0].MovieId }
+            : list.Select(t => t.MovieId).Distinct().ToList();
     }
 
     /// <summary>
@@ -476,15 +476,15 @@ public sealed class SubsourceEngine : ISourceEngine
     /// checked on the entry — a name the panel does not know thus costs no candidates.
     /// </summary>
     /// <param name="movieId">The number of the title at the site.</param>
-    /// <param name="sprache">The name of the language at the site, or null.</param>
+    /// <param name="language">The name of the language at the site, or null.</param>
     /// <param name="request">The request (for the search width).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries and, if it went wrong, the reason.</returns>
     private async Task<Sammlung> SammleAsync(
-        int movieId, string? sprache, SourceSearchRequest request, CancellationToken ct)
+        int movieId, string? language, SourceSearchRequest request, CancellationToken ct)
     {
-        Sammlung erste = await SeitenAsync(movieId, sprache, request.EarlyStop, ct).ConfigureAwait(false);
-        if (erste.Fault is not null || sprache is null || erste.Entries.Count > 0)
+        Sammlung erste = await SeitenAsync(movieId, language, request.EarlyStop, ct).ConfigureAwait(false);
+        if (erste.Fault is not null || language is null || erste.Entries.Count > 0)
         {
             return erste;
         }
@@ -492,7 +492,7 @@ public sealed class SubsourceEngine : ISourceEngine
         if (_context.Trace is not null)
         {
             _context.Trace.Invoke(
-                "subsource.net: language '" + sprache + "' returned nothing — retrying without the filter");
+                "subsource.net: language '" + language + "' returned nothing — retrying without the filter");
         }
 
         return await SeitenAsync(movieId, null, request.EarlyStop, ct).ConfigureAwait(false);
@@ -502,37 +502,37 @@ public sealed class SubsourceEngine : ISourceEngine
     /// Pages through the entries of a title — at most <see cref="MaxPagesPerTitle"/> pages.
     /// </summary>
     /// <param name="movieId">The number of the title at the site.</param>
-    /// <param name="sprache">The name of the language at the site, or null.</param>
+    /// <param name="language">The name of the language at the site, or null.</param>
     /// <param name="earlyStop">The search width (0 = all pages up to the limit).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries and, if it went wrong, the reason.</returns>
     private async Task<Sammlung> SeitenAsync(
-        int movieId, string? sprache, int earlyStop, CancellationToken ct)
+        int movieId, string? language, int earlyStop, CancellationToken ct)
     {
         var eintraege = new List<SubsourceEntry>();
-        int seiten = 1;
+        int pages = 1;
 
-        for (int seite = 1; seite <= Math.Min(seiten, MaxPagesPerTitle); seite++)
+        for (int page = 1; page <= Math.Min(pages, MaxPagesPerTitle); page++)
         {
-            SubsourcePage antwort = await _client
-                .SubtitlesAsync(movieId, sprache, seite, PageSize, ct)
+            SubsourcePage response = await _client
+                .SubtitlesAsync(movieId, language, page, PageSize, ct)
                 .ConfigureAwait(false);
 
-            if (!antwort.Ok)
+            if (!response.Ok)
             {
-                SourceFaultInfo grund = Fault(antwort.Status, antwort.Reason);
-                if (eintraege.Count > 0 && grund.Kind is not (SourceFault.AuthFailed or SourceFault.RateLimited))
+                SourceFaultInfo reason = Fault(response.Status, response.Reason);
+                if (eintraege.Count > 0 && reason.Kind is not (SourceFault.AuthFailed or SourceFault.RateLimited))
                 {
                     // What is already there stays: an aborted second page is no reason to throw away the
                     // first one.
                     break;
                 }
 
-                return new Sammlung(eintraege, grund);
+                return new Sammlung(eintraege, reason);
             }
 
-            eintraege.AddRange(antwort.Entries);
-            seiten = antwort.Pages > 0 ? antwort.Pages : 1;
+            eintraege.AddRange(response.Entries);
+            pages = response.Pages > 0 ? response.Pages : 1;
 
             if (earlyStop > 0 && eintraege.Count >= earlyStop)
             {
@@ -548,50 +548,50 @@ public sealed class SubsourceEngine : ISourceEngine
     /// are the three checks the site itself does NOT make: the language (the filter is
     /// unreliable), the episode (there is no episode parameter) and the version (HI or normal).
     /// </summary>
-    /// <param name="eintrag">The site's entry.</param>
-    /// <param name="sprache">The requested language at the site, or null.</param>
+    /// <param name="entry">The site's entry.</param>
+    /// <param name="language">The requested language at the site, or null.</param>
     /// <param name="request">The request.</param>
     /// <returns>The candidate, or null.</returns>
-    private SourceCandidate? Kandidat(SubsourceEntry eintrag, string? sprache, SourceSearchRequest request)
+    private SourceCandidate? Kandidat(SubsourceEntry entry, string? language, SourceSearchRequest request)
     {
-        string iso = SourceNeutral.CandidateLanguage(eintrag.Language, SubsourceLanguages.FromSite);
+        string iso = SourceNeutral.CandidateLanguage(entry.Language, SubsourceLanguages.FromSite);
 
         if (request.Languages.Count > 0)
         {
-            var gewuenscht = request.Languages
+            var requested = request.Languages
                 .Select(SourceNeutral.IsoLanguage)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!gewuenscht.Contains(iso))
+            if (!requested.Contains(iso))
             {
                 return null;
             }
         }
 
-        if (request.HearingImpaired is { } variante && eintrag.HearingImpaired != variante)
+        if (request.HearingImpaired is { } variante && entry.HearingImpaired != variante)
         {
             return null;
         }
 
-        string release = eintrag.ReleaseInfo.FirstOrDefault(r => r.Length > 0)
-            ?? "subsource " + eintrag.SubtitleId.ToString(CultureInfo.InvariantCulture);
+        string release = entry.ReleaseInfo.FirstOrDefault(r => r.Length > 0)
+            ?? "subsource " + entry.SubtitleId.ToString(CultureInfo.InvariantCulture);
 
-        int staffel = 0;
-        int folge = 0;
+        int season = 0;
+        int episode = 0;
         bool behaelter = false;
 
         if (request.IsSeries)
         {
-            (staffel, folge, behaelter) = Deuten(eintrag.ReleaseInfo);
+            (season, episode, behaelter) = Deuten(entry.ReleaseInfo);
 
             // A season that is a DIFFERENT one than the requested one does not belong here.
-            if (staffel > 0 && request.Season is > 0 && staffel != request.Season)
+            if (season > 0 && request.Season is > 0 && season != request.Season)
             {
                 return null;
             }
 
             // Without an episode in the name the entry is useless for a specific episode —
             // unless it is a container from which the episode is chosen when unpacking (DL-11).
-            if (request.Episode is > 0 && folge != request.Episode && !behaelter)
+            if (request.Episode is > 0 && episode != request.Episode && !behaelter)
             {
                 return null;
             }
@@ -604,51 +604,51 @@ public sealed class SubsourceEngine : ISourceEngine
             }
         }
 
-        int griffFolge = request.Episode ?? folge;
+        int griffFolge = request.Episode ?? episode;
         string griff = (behaelter ? PackPrefix : SinglePrefix)
-            + eintrag.SubtitleId.ToString(CultureInfo.InvariantCulture)
+            + entry.SubtitleId.ToString(CultureInfo.InvariantCulture)
             + ":"
             + griffFolge.ToString(CultureInfo.InvariantCulture);
 
         // The container names ITS season; it does not name the episode (it covers many).
-        return new SourceCandidate(griff, iso, eintrag.HearingImpaired, release, behaelter)
+        return new SourceCandidate(griff, iso, entry.HearingImpaired, release, behaelter)
         {
-            Season = staffel > 0 ? staffel : request.Season ?? 0,
-            Episode = behaelter ? 0 : folge,
-            Fps = eintrag.Fps,
-            Downloads = eintrag.Downloads,
+            Season = season > 0 ? season : request.Season ?? 0,
+            Episode = behaelter ? 0 : episode,
+            Fps = entry.Fps,
+            Downloads = entry.Downloads,
             Author = null,
             OriginalName = null,
-            EntryId = eintrag.SubtitleId.ToString(CultureInfo.InvariantCulture),
+            EntryId = entry.SubtitleId.ToString(CultureInfo.InvariantCulture),
             Address = null,
             ReportId = null,
-            ContainerFileCount = behaelter && eintrag.Files > 0 ? eintrag.Files : 0,
+            ContainerFileCount = behaelter && entry.Files > 0 ? entry.Files : 0,
         };
     }
 
     /// <summary>
     /// Reads season, episode and container from the release names of an entry. The order is the
     /// one of the measurement: first the explicit episode (<c>S01E04</c>, <c>1x04</c>), then the leading
-    /// episode number with zero (<c>06 In der Hoehle des Loewen</c>), finally the season alone — and
+    /// episode number with zero (<c>06 In the Lion's Den</c>), finally the season alone — and
     /// exactly that is what makes a container (measured: <c>Dark.S01</c> carried ten files).
     /// </summary>
     /// <param name="releaseInfo">The release names of the entry.</param>
     /// <returns>Season, episode (0 = none) and whether the entry is a container.</returns>
-    private static (int Staffel, int Folge, bool Behaelter) Deuten(IReadOnlyList<string> releaseInfo)
+    private static (int Staffel, int Episode, bool Behaelter) Deuten(IReadOnlyList<string> releaseInfo)
     {
-        int staffel = 0;
+        int season = 0;
         foreach (string name in releaseInfo)
         {
-            Match treffer = EpisodePattern.Match(name);
-            if (!treffer.Success)
+            Match hit = EpisodePattern.Match(name);
+            if (!hit.Success)
             {
-                treffer = CrossPattern.Match(name);
+                hit = CrossPattern.Match(name);
             }
 
-            if (treffer.Success)
+            if (hit.Success)
             {
-                int s = int.Parse(treffer.Groups["s"].Value, CultureInfo.InvariantCulture);
-                int e = int.Parse(treffer.Groups["e"].Value, CultureInfo.InvariantCulture);
+                int s = int.Parse(hit.Groups["s"].Value, CultureInfo.InvariantCulture);
+                int e = int.Parse(hit.Groups["e"].Value, CultureInfo.InvariantCulture);
                 if (e > 0)
                 {
                     return (s, e, false);
@@ -659,19 +659,19 @@ public sealed class SubsourceEngine : ISourceEngine
         // No explicit episode: the leading number with zero is the episode.
         foreach (string name in releaseInfo)
         {
-            Match treffer = LeadingEpisodePattern.Match(name.Trim());
-            if (treffer.Success
-                && int.TryParse(treffer.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
+            Match hit = LeadingEpisodePattern.Match(name.Trim());
+            if (hit.Success
+                && int.TryParse(hit.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
                 && e > 0)
             {
                 return (StaffelIn(releaseInfo), e, false);
             }
         }
 
-        staffel = StaffelIn(releaseInfo);
+        season = StaffelIn(releaseInfo);
 
         // A season without an episode is a container over the whole season.
-        return (staffel, 0, staffel > 0);
+        return (season, 0, season > 0);
     }
 
     /// <summary>The season from the release names, or 0.</summary>
@@ -681,16 +681,16 @@ public sealed class SubsourceEngine : ISourceEngine
     {
         foreach (string name in releaseInfo)
         {
-            Match treffer = SeasonPattern.Match(name);
-            if (!treffer.Success)
+            Match hit = SeasonPattern.Match(name);
+            if (!hit.Success)
             {
                 continue;
             }
 
-            string zahl = treffer.Groups["s"].Success ? treffer.Groups["s"].Value : treffer.Groups["t"].Value;
-            if (int.TryParse(zahl, CultureInfo.InvariantCulture, out int staffel) && staffel > 0)
+            string number = hit.Groups["s"].Success ? hit.Groups["s"].Value : hit.Groups["t"].Value;
+            if (int.TryParse(number, CultureInfo.InvariantCulture, out int season) && season > 0)
             {
-                return staffel;
+                return season;
             }
         }
 
@@ -702,8 +702,8 @@ public sealed class SubsourceEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        (int id, int folge, bool behaelter) = ParseHandle(request.Handle);
-        int gewuenscht = request.Episode is > 0 ? request.Episode.Value : folge;
+        (int id, int episode, bool behaelter) = ParseHandle(request.Handle);
+        int requested = request.Episode is > 0 ? request.Episode.Value : episode;
 
         if (id <= 0)
         {
@@ -730,13 +730,13 @@ public sealed class SubsourceEngine : ISourceEngine
         {
             if (zip is null)
             {
-                SubsourceFile datei = await _client.DownloadAsync(id, ct).ConfigureAwait(false);
-                if (!datei.Ok)
+                SubsourceFile file = await _client.DownloadAsync(id, ct).ConfigureAwait(false);
+                if (!file.Ok)
                 {
-                    return SourceFetchAnswer.Because(Fault(datei.Status, datei.Reason)) with { Status = datei.Status };
+                    return SourceFetchAnswer.Because(Fault(file.Status, file.Reason)) with { Status = file.Status };
                 }
 
-                zip = datei.Bytes;
+                zip = file.Bytes;
 
                 // SR-34 (operator instruction 12.12.2026: "we cache everything"): a single
                 // SRT is stored too — the key names the entry number, so exactly this file,
@@ -744,8 +744,8 @@ public sealed class SubsourceEngine : ISourceEngine
                 _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
             }
 
-            SourceFetchAnswer antwort = Unpack(zip, id, gewuenscht, behaelter, request.MemberName);
-            return ausDerAblage ? antwort with { ServedFromCache = true } : antwort;
+            SourceFetchAnswer response = Unpack(zip, id, requested, behaelter, request.MemberName);
+            return ausDerAblage ? response with { ServedFromCache = true } : response;
         }
         catch (OperationCanceledException)
         {
@@ -774,59 +774,59 @@ public sealed class SubsourceEngine : ISourceEngine
     /// </summary>
     /// <param name="bytes">The ZIP.</param>
     /// <param name="id">The id of the entry (for the response).</param>
-    /// <param name="folge">The wanted episode (0 = none).</param>
+    /// <param name="episode">The wanted episode (0 = none).</param>
     /// <param name="behaelter">True when the handle names a container (only for the log).</param>
     /// <param name="member">The member name from the request, when one is named.</param>
     /// <returns>The bytes of the selected file, its name, the id and the content hash.</returns>
-    private SourceFetchAnswer Unpack(byte[] bytes, int id, int folge, bool behaelter, string? member)
+    private SourceFetchAnswer Unpack(byte[] bytes, int id, int episode, bool behaelter, string? member)
     {
         try
         {
             using var archiv = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-            var dateien = archiv.Entries
+            var files = archiv.Entries
                 .Where(e => e.Length > 0 && !string.IsNullOrEmpty(e.Name))
                 .ToList();
 
-            if (dateien.Count == 0)
+            if (files.Count == 0)
             {
                 return SourceFetchAnswer.Because(SourceFaultInfo.NotFound(
                     "the container of subsource.net holds no file")) with { Status = 200 };
             }
 
-            ZipArchiveEntry? gewaehlt = null;
+            ZipArchiveEntry? wasChosen = null;
 
             if (!string.IsNullOrWhiteSpace(member))
             {
-                gewaehlt = dateien.FirstOrDefault(e =>
+                wasChosen = files.FirstOrDefault(e =>
                     string.Equals(e.FullName, member, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(e.Name, member, StringComparison.OrdinalIgnoreCase));
             }
 
-            gewaehlt ??= folge > 0 ? NachFolge(dateien, folge) : null;
+            wasChosen ??= episode > 0 ? NachFolge(files, episode) : null;
 
-            if (gewaehlt is null && dateien.Count == 1)
+            if (wasChosen is null && files.Count == 1)
             {
-                gewaehlt = dateien[0];
+                wasChosen = files[0];
             }
 
-            if (gewaehlt is null)
+            if (wasChosen is null)
             {
                 _context.Trace?.Invoke(
                     "subsource.net: entry " + id.ToString(CultureInfo.InvariantCulture) + " holds "
-                    + dateien.Count.ToString(CultureInfo.InvariantCulture) + " file(s) and none matches episode "
-                    + folge.ToString(CultureInfo.InvariantCulture) + (behaelter ? " (pack)" : string.Empty));
+                    + files.Count.ToString(CultureInfo.InvariantCulture) + " file(s) and none matches episode "
+                    + episode.ToString(CultureInfo.InvariantCulture) + (behaelter ? " (pack)" : string.Empty));
 
                 return SourceFetchAnswer.Because(SourceFaultInfo.NotFound(
-                    "the container holds " + dateien.Count.ToString(CultureInfo.InvariantCulture)
+                    "the container holds " + files.Count.ToString(CultureInfo.InvariantCulture)
                     + " file(s) and none matches the requested episode")) with { Status = 200 };
             }
 
-            using Stream strom = gewaehlt.Open();
+            using Stream strom = wasChosen.Open();
             using var puffer = new MemoryStream();
             strom.CopyTo(puffer);
-            byte[] inhalt = puffer.ToArray();
+            byte[] content = puffer.ToArray();
 
-            if (inhalt.Length == 0)
+            if (content.Length == 0)
             {
                 return SourceFetchAnswer.Because(SourceFaultInfo.NotFound(
                     "the chosen file is empty")) with { Status = 200 };
@@ -844,7 +844,7 @@ public sealed class SubsourceEngine : ISourceEngine
             }
 
             return new SourceFetchAnswer(
-                inhalt, gewaehlt.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(inhalt))
+                content, wasChosen.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(content))
             {
                 Status = 200,
                 ContainerSubtitles = imBehaelter,
@@ -862,40 +862,40 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <c>1x04</c>), then by the leading number (<c>06 …</c>). Subtitle extensions are
     /// preferred, so that an accompanying <c>.nfo</c> never wins.
     /// </summary>
-    /// <param name="dateien">The files of the archive.</param>
-    /// <param name="folge">The wanted episode.</param>
+    /// <param name="files">The files of the archive.</param>
+    /// <param name="episode">The wanted episode.</param>
     /// <returns>The file, or null.</returns>
-    private static ZipArchiveEntry? NachFolge(IReadOnlyList<ZipArchiveEntry> dateien, int folge)
+    private static ZipArchiveEntry? NachFolge(IReadOnlyList<ZipArchiveEntry> files, int episode)
     {
-        var untertitel = dateien
+        var subtitleText = files
             .Where(e => SubtitleExtensions.Contains(Path.GetExtension(e.Name), StringComparer.OrdinalIgnoreCase))
             .ToList();
-        var kandidaten = untertitel.Count > 0 ? untertitel : dateien.ToList();
+        var candidates = subtitleText.Count > 0 ? subtitleText : files.ToList();
 
-        foreach (ZipArchiveEntry datei in kandidaten)
+        foreach (ZipArchiveEntry file in candidates)
         {
-            Match treffer = EpisodePattern.Match(datei.Name);
-            if (!treffer.Success)
+            Match hit = EpisodePattern.Match(file.Name);
+            if (!hit.Success)
             {
-                treffer = CrossPattern.Match(datei.Name);
+                hit = CrossPattern.Match(file.Name);
             }
 
-            if (treffer.Success
-                && int.TryParse(treffer.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
-                && e == folge)
+            if (hit.Success
+                && int.TryParse(hit.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
+                && e == episode)
             {
-                return datei;
+                return file;
             }
         }
 
-        foreach (ZipArchiveEntry datei in kandidaten)
+        foreach (ZipArchiveEntry file in candidates)
         {
-            Match treffer = LeadingEpisodePattern.Match(datei.Name);
-            if (treffer.Success
-                && int.TryParse(treffer.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
-                && e == folge)
+            Match hit = LeadingEpisodePattern.Match(file.Name);
+            if (hit.Success
+                && int.TryParse(hit.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
+                && e == episode)
             {
-                return datei;
+                return file;
             }
         }
 
@@ -903,15 +903,15 @@ public sealed class SubsourceEngine : ISourceEngine
         // "1.srt" to "20.srt" (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb, 20 files,
         // 405,428 bytes). Without this pass the fetch found no file and reported "the container
         // holds 20 file(s) and none matches the requested episode" — measured in the run at 16:11.
-        foreach (ZipArchiveEntry datei in kandidaten)
+        foreach (ZipArchiveEntry file in candidates)
         {
-            string ohneEndung = Path.GetFileNameWithoutExtension(datei.Name).Trim();
+            string ohneEndung = Path.GetFileNameWithoutExtension(file.Name).Trim();
             if (ohneEndung.Length > 0
                 && ohneEndung.All(char.IsDigit)
                 && int.TryParse(ohneEndung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nurFolge)
-                && nurFolge == folge)
+                && nurFolge == episode)
             {
-                return datei;
+                return file;
             }
         }
 
@@ -926,14 +926,14 @@ public sealed class SubsourceEngine : ISourceEngine
 
         // No upload route: the interface carries no route for it (measured 30.11.2026). There is
         // therefore no response that would be a verdict — Failed, as with a missing report route.
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null,
                 "subsource.net has no route to create a title")
             : SourceTitleAnswer.NotAsked;
 
         return SourceSendAnswer.Failed(
-            "subsource.net offers no upload route — this source only downloads") with { Title = titel };
+            "subsource.net offers no upload route — this source only downloads") with { Title = title };
     }
 
     /// <inheritdoc />
@@ -967,13 +967,13 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Splits the handle <c>s:&lt;id&gt;:&lt;folge&gt;</c> respectively
-    /// <c>p:&lt;id&gt;:&lt;folge&gt;</c>. A handle without a prefix (only digits) is read as a
+    /// Splits the handle <c>s:&lt;id&gt;:&lt;episode&gt;</c> respectively
+    /// <c>p:&lt;id&gt;:&lt;episode&gt;</c>. A handle without a prefix (only digits) is read as a
     /// single episode — the same id, the same file.
     /// </summary>
     /// <param name="handle">The handle of the search.</param>
     /// <returns>Id, episode and whether the handle names a container.</returns>
-    private static (int Id, int Folge, bool Behaelter) ParseHandle(string? handle)
+    private static (int Id, int Episode, bool Behaelter) ParseHandle(string? handle)
     {
         if (string.IsNullOrWhiteSpace(handle))
         {
@@ -987,16 +987,16 @@ public sealed class SubsourceEngine : ISourceEngine
             rest = rest[2..];
         }
 
-        string[] teile = rest.Split(':');
-        int id = int.TryParse(teile[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int kennung)
-            ? kennung
+        string[] parts = rest.Split(':');
+        int id = int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int identifier)
+            ? identifier
             : 0;
-        int folge = teile.Length > 1
-            && int.TryParse(teile[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nummer)
-            ? nummer
+        int episode = parts.Length > 1
+            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int number)
+            ? number
             : 0;
 
-        return (id, folge, behaelter);
+        return (id, episode, behaelter);
     }
 
     /// <summary>The entries of ONE title for ONE language, or the reason.</summary>

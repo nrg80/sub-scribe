@@ -225,7 +225,7 @@ internal static class Program
             "the configured delay is read there (0 = no anchor)");
         Check(refetchBlock.Contains("_refetchFireWhy = postprocessHold;", StringComparison.Ordinal),
             "the reason travels into _refetchFireWhy — the field GetCycleDeferral prints");
-        Check(src.Contains("return (when, _refetchFireWhy ?? \"retry scheduled\", versuche);", StringComparison.Ordinal),
+        Check(src.Contains("return (when, _refetchFireWhy ?? \"retry scheduled\", attemptCount);", StringComparison.Ordinal),
             "and GetCycleDeferral hands it to the page as the line's reason");
 
         var holdAt = refetchBlock.IndexOf("AnchorJobGate.UploadPostprocessHold(", StringComparison.Ordinal);

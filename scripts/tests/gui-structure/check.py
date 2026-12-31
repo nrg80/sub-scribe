@@ -806,7 +806,7 @@ def main():
             # CF-16-Fehlerzeile steht als letzte Anweisung der Methode und schliesst den Rumpf ab.
             # CF-16: die Methode endet nicht mehr an einer Fehlerzeile, sondern an der Buchung ins
             # Journal; der Anker ist die letzte Anweisung vor dem Rueckgabewert.
-            add = add[:add.index("StatisticsLedger.RecordAll(db, vorgang, deltas)")]
+            add = add[:add.index("StatisticsLedger.RecordAll(db, operation, deltas)")]
             sig = add[:add.index(")")]
             params = re.findall(r"long (\w+)(?: = 0)?", sig)
             guard = add[add.index("if ("):add.index("return; // nothing happened")]

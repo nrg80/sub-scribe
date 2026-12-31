@@ -29,7 +29,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// <param name="UntaggedSeen">How many text tracks arrived without a usable language.</param>
 /// <param name="Written">How many tags were actually written into the container.</param>
 public sealed record LanguageResolution(
-    List<(int SubPos, string Lang, bool HearingImpaired)> Tracks,
+    List<(int SubPos, string langCode, bool HearingImpaired)> Tracks,
     Dictionary<int, string> Wanted,
     int UntaggedSeen,
     int Written)
@@ -167,7 +167,7 @@ public sealed class LanguageTagGate
         CancellationToken ct,
         bool writeToContainer = true)
     {
-        var tracks = new List<(int SubPos, string Lang, bool HearingImpaired)>();
+        var tracks = new List<(int SubPos, string langCode, bool HearingImpaired)>();
         var wanted = new Dictionary<int, string>();
         int untagged = 0;
         int written = 0;

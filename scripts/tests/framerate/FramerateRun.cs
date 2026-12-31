@@ -129,7 +129,7 @@ Check(client.Contains("string framerate = Pipeline.ScribeFramerate.Unknown"),
       "the parameter defaults to SubDL's unknown code, not to a guessed rate");
 Check(pipeline.Contains("ScribeFramerate.CodeFor(video.AverageFrameRate, video.RealFrameRate)"),
       "the pipeline hands BOTH rates to ScribeFramerate (average first, real as fallback)");
-// CF-23: der Auftrag der Quelle traegt die Bildrate als Feld — der erkannte Code geht denselben Weg.
+// CF-23: the source order carries the frame rate as a field — the detected code takes the same path.
 Check(pipeline.Contains("Framerate = framerate ?? string.Empty,"),
       "the computed code reaches the API call");
 Check(pipeline.Contains("framerate: itemFramerate"),
@@ -153,9 +153,9 @@ Check(client.Contains("[\"production_type\"] = \"0\""),
 Console.WriteLine();
 if (failures == 0)
 {
-    Console.WriteLine(">>> FRAMERATE OK: alle Pruefungen bestanden");
+    Console.WriteLine(">>> FRAMERATE OK: all checks passed");
     return 0;
 }
 
-Console.WriteLine($">>> FRAMERATE FAIL: {failures} rot");
+Console.WriteLine($">>> FRAMERATE FAIL: {failures} failed");
 return 1;

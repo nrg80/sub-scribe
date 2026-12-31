@@ -129,7 +129,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     // RT-11: the download side reads its languages from the item and does not answer again.
     private List<QueueItem> _downloadQueue = new();
 
-    // Fix 13.09.2026 (user decision "kein Re-Extrakt-Loop"): item IDs whose
+    // Fix 13.09.2026 (user decision "no re-extract loop"): item IDs whose
     // uploads/downloads permanently failed (purged after MaxRetries) — the
     // seeder skips these forever. Tombstones in the queue files are not enough
     // since Done/Purged leave the queue immediately (12.09.2026 decision).
@@ -962,8 +962,8 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <summary>
     /// Asks SubDL whether the download direction has any allowance left, ONCE per cycle.
     /// <para>
-    /// Operator order 08.10.2026: "Api limit oder download limit voll, downloader startet erst
-    /// garnicht." Measured on prod the same day: the 50/day download limit had been spent since
+    /// Operator order 08.10.2026: "API limit or download limit full, downloader does not start at
+    /// all." Measured on prod the same day: the 50/day download limit had been spent since
     /// 05:59, yet four further cycles (20:45, 21:09, 21:32, 21:33) each walked ~1 000 of 1 144
     /// queued items, spent the day's SEARCH allowance (59 → 194) and saved nothing — 104 s per
     /// cycle into the same wall.
@@ -1224,20 +1224,20 @@ public sealed class ScribeEventDispatcher : IDisposable
 
         var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
         var name = upload ? "Upload" : "Download";
-        var gespeichert = plugin.WorkerRuns.Get(key);
-        if (gespeichert?.Started.HasValue == true && _cycleStartedUtc != default)
+        var storedValue = plugin.WorkerRuns.Get(key);
+        if (storedValue?.Started.HasValue == true && _cycleStartedUtc != default)
         {
-            var fremderStart = gespeichert.Started.Value;
-            if (fremderStart.Kind == System.DateTimeKind.Local)
+            var foreignStart = storedValue.Started.Value;
+            if (foreignStart.Kind == System.DateTimeKind.Local)
             {
-                fremderStart = fremderStart.ToUniversalTime();
+                foreignStart = foreignStart.ToUniversalTime();
             }
-            else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+            else if (foreignStart.Kind == System.DateTimeKind.Unspecified)
             {
-                fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                foreignStart = System.DateTime.SpecifyKind(foreignStart, System.DateTimeKind.Utc);
             }
 
-            if (fremderStart > _cycleStartedUtc)
+            if (foreignStart > _cycleStartedUtc)
             {
                 return;
             }
@@ -1864,7 +1864,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// of the same cycle both count.
     /// </summary>
     /// <returns>Identifier, or null when no cycle is running.</returns>
-    private string? NaechsteBuchung()
+    private string? NextBooking()
     {
         if (_cycleStartedUtc == default)
         {
@@ -1929,7 +1929,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // of a cycle reports its numbers under the same identifier — the primary key
                 // discards them, the sum stays. Measured: 18:31 "40 uploaded" -> 40, 18:34
                 // "28 uploaded" -> still 40. Now the booking's running number counts along.
-                operationId: NaechsteBuchung());
+                operationId: NextBooking());
         }
         catch (Exception ex)
         {
@@ -1948,7 +1948,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         Pipeline.RunSummary? upSummary,
         Pipeline.DownloadRunSummary? downSummary)
     {
-        // Umbau 12.09.2026 (user decision): Done/Purged leave the queue file
+        // Rework 12.09.2026 (user decision): Done/Purged leave the queue file
         // IMMEDIATELY — the queue holds only open work. Items without any
         // reported outcome (skipped/no-op) are neutral-done: removed too.
         // 13.09.2026 fix: EXCEPT on a quota-stopped run — unprocessed items must
@@ -2171,8 +2171,8 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <returns>True when the download was held by the allowance.</returns>
     public bool DownloadHeldByAllowance() => _downHeldByAllowance;
 
-    // DL-07 (operator order 08.10.2026): "Api limit oder download limit voll, downloader startet
-    // erst garnicht." The reason the download direction may not be filled/run this cycle, or null
+    // DL-07 (operator order 08.10.2026): "API limit or download limit full, downloader does not
+    // start at all." The reason the download direction may not be filled/run this cycle, or null
     // when it may. Read once per cycle before the download seed and consulted exactly where
     // `config.DownloadEnabled` is consulted, so a spent allowance acts like the download switch
     // being off rather than like a decision the seeder makes.
@@ -2300,29 +2300,29 @@ public sealed class ScribeEventDispatcher : IDisposable
             // "cycle end"), the row stayed on "run", and the next process start wrote
             // "failed — process ended mid-run" over it. That is why the STORED
             // state now decides, not just this dispatcher's own note.
-            var schluessel = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
-            var gespeichert = plugin.WorkerRuns.Get(schluessel);
-            if (gespeichert != null
-                && !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
+            var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+            var storedValue = plugin.WorkerRuns.Get(key);
+            if (storedValue != null
+                && !string.Equals(storedValue.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
             {
                 // CF-18 (finding 13.12.2026, 16:42): the row still carried the old "failed" from the restart.
                 // Two manual runs then ended cleanly with "0 upload queued" (16:26, 16:42) — and the
                 // row stayed unchanged, because the early exit only took over OPEN rows.
                 // A run that has run writes its result, even when it means "nothing to do".
                 // Only a row that began AFTER this cycle start belongs to another run.
-                if (gespeichert.Started.HasValue && _cycleStartedUtc != default)
+                if (storedValue.Started.HasValue && _cycleStartedUtc != default)
                 {
-                    var fremderStart = gespeichert.Started.Value;
-                    if (fremderStart.Kind == System.DateTimeKind.Local)
+                    var foreignStart = storedValue.Started.Value;
+                    if (foreignStart.Kind == System.DateTimeKind.Local)
                     {
-                        fremderStart = fremderStart.ToUniversalTime();
+                        foreignStart = foreignStart.ToUniversalTime();
                     }
-                    else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+                    else if (foreignStart.Kind == System.DateTimeKind.Unspecified)
                     {
-                        fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                        foreignStart = System.DateTime.SpecifyKind(foreignStart, System.DateTimeKind.Utc);
                     }
 
-                    if (fremderStart > _cycleStartedUtc)
+                    if (foreignStart > _cycleStartedUtc)
                     {
                         return; // a newer run owns the row — this one must not write over it
                     }
@@ -2639,8 +2639,8 @@ public sealed class ScribeEventDispatcher : IDisposable
                 LogUtil.Detail(_logger, "[Sub Scribe-Seed] pre-check: changed {Newest:HH:mm:ss} — full scan ({Reason}).", newest.ToLocalTime(), reason);
             }
 
-            // UP-29 (operator order 05.11.2026): "defer 15 min (from gui) when the seeder meets a
-            // laufenden bib scan trifft" — waited in job-spacing steps, the setting that already
+            // UP-29 (operator order 05.11.2026): "defer 15 min (from GUI) when the seeder meets a
+            // running library scan" — waited in job-spacing steps, the setting that already
             // exists. The deferral happens BEFORE the scan and returns without touching the queues, the
             // scan stamps or the during-cycle list: the arrival stays remembered, the retry finds the
             // finished scan.
@@ -2787,20 +2787,20 @@ public sealed class ScribeEventDispatcher : IDisposable
             // ALL sources for it — with a 38-track file that is 38 store queries for a source
             // that has nothing to do with the file anymore. The seeder's fresh answer replaces the old
             // statement; without a statement the old one stays (no guessing).
-            var vorhanden = queue.First(x => string.Equals(x.ItemId, c.ItemId, StringComparison.OrdinalIgnoreCase));
+            var isPresent = queue.First(x => string.Equals(x.ItemId, c.ItemId, StringComparison.OrdinalIgnoreCase));
             if (c.Sources != null && c.Sources.Count > 0)
             {
-                vorhanden.Sources = c.Sources;
+                isPresent.Sources = c.Sources;
             }
 
             if (!string.IsNullOrEmpty(c.Path))
             {
-                vorhanden.Path = c.Path;
+                isPresent.Path = c.Path;
             }
 
             if (!string.IsNullOrEmpty(c.Name))
             {
-                vorhanden.Name = c.Name;
+                isPresent.Name = c.Name;
             }
         }
         return added;
@@ -2827,18 +2827,18 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             foreach (var name in item.Sources)
             {
-                if (!Enum.TryParse<Configuration.SubtitleProvider>(name, out var quelle))
+                if (!Enum.TryParse<Configuration.SubtitleProvider>(name, out var source))
                 {
                     continue;
                 }
 
-                if (!karte.TryGetValue(quelle, out var menge))
+                if (!karte.TryGetValue(source, out var itemQuantity))
                 {
-                    menge = new HashSet<string>(StringComparer.Ordinal);
-                    karte[quelle] = menge;
+                    itemQuantity = new HashSet<string>(StringComparer.Ordinal);
+                    karte[source] = itemQuantity;
                 }
 
-                menge.Add(item.ItemId);
+                itemQuantity.Add(item.ItemId);
             }
         }
 

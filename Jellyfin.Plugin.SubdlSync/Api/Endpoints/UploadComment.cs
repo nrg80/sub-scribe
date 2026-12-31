@@ -33,7 +33,7 @@ public static class UploadComment
         string? imdbId, string? tmdbId, int season, int episode,
         string? showTitle, string? episodeTitle, int year, string? release = null)
     {
-        var zweite = new List<string>
+        var second = new List<string>
         {
             "S" + season.ToString("D2", CultureInfo.InvariantCulture)
                 + "E" + episode.ToString("D2", CultureInfo.InvariantCulture),
@@ -41,15 +41,15 @@ public static class UploadComment
 
         if (!string.IsNullOrWhiteSpace(showTitle))
         {
-            zweite[0] += ": " + showTitle.Trim();
+            second[0] += ": " + showTitle.Trim();
         }
 
         if (!string.IsNullOrWhiteSpace(episodeTitle))
         {
-            zweite.Add(episodeTitle.Trim());
+            second.Add(episodeTitle.Trim());
         }
 
-        return Build(imdbId, tmdbId, string.Join(" / ", zweite), year, release);
+        return Build(imdbId, tmdbId, string.Join(" / ", second), year, release);
     }
 
     /// <summary>
@@ -67,13 +67,13 @@ public static class UploadComment
     /// <returns>The comment.</returns>
     public static string Season(string? imdbId, string? tmdbId, int season, string? showTitle, int year, string? release = null)
     {
-        var zeile = "S" + season.ToString("D2", CultureInfo.InvariantCulture);
+        var row = "S" + season.ToString("D2", CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(showTitle))
         {
-            zeile += ": " + showTitle.Trim();
+            row += ": " + showTitle.Trim();
         }
 
-        return Build(imdbId, tmdbId, zeile, year, release);
+        return Build(imdbId, tmdbId, row, year, release);
     }
 
     /// <summary>Builds the comment for a movie (the episode line is dropped).</summary>
@@ -88,7 +88,7 @@ public static class UploadComment
 
     private static string Build(string? imdbId, string? tmdbId, string? zweiteZeile, int year, string? release = null)
     {
-        var zeilen = new List<string>();
+        var rows = new List<string>();
         var ids = new List<string>();
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
@@ -102,17 +102,17 @@ public static class UploadComment
 
         if (ids.Count > 0)
         {
-            zeilen.Add(string.Join(" / ", ids));
+            rows.Add(string.Join(" / ", ids));
         }
 
         if (!string.IsNullOrWhiteSpace(zweiteZeile))
         {
-            zeilen.Add(zweiteZeile.Trim());
+            rows.Add(zweiteZeile.Trim());
         }
 
         if (year > 0)
         {
-            zeilen.Add(year.ToString(CultureInfo.InvariantCulture));
+            rows.Add(year.ToString(CultureInfo.InvariantCulture));
         }
 
         if (!string.IsNullOrWhiteSpace(release))
@@ -123,10 +123,10 @@ public static class UploadComment
                 cleaned = cleaned[..^4];
             }
 
-            zeilen.Add("Release: " + cleaned);
+            rows.Add("Release: " + cleaned);
         }
 
         // Operator decision 17.11.2026: "a dash please" — the site knows no line breaks.
-        return string.Join(" — ", zeilen);
+        return string.Join(" — ", rows);
     }
 }

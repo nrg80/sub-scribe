@@ -147,9 +147,9 @@ Check(
     pipeline.Contains("string quality = SourceQuality.Detect(loosePath, mediaPath);", StringComparison.Ordinal),
     "the pipeline reads the value from the subtitle's own name, the container as fallback");
 Check(
-    // TM-14: der Aufruf steht jetzt in der Versandtabelle der Quelle (SendToSourceAsync); die Pruefung
-    // haelt die Absicht fest — der erkannte Wert geht als `quality` in den Upload, nicht ein Literal.
-    // CF-23: der Auftrag wird generisch gebaut; der erkannte Wert geht als `Quality = quality` hinein.
+    // TM-14: the call now lives in the source dispatch table (SendToSourceAsync); the check captures
+    // the intent — the detected value goes into the upload as `quality`, not a literal.
+    // CF-23: the order is built generically; the detected value goes in as `Quality = quality`.
     pipeline.Contains("Quality = quality,", StringComparison.Ordinal)
     && pipeline.Contains("string fileName = familienAdresse", StringComparison.Ordinal),
     "… and passes it into the upload call");

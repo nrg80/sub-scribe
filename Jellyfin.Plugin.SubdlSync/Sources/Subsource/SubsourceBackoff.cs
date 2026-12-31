@@ -90,7 +90,7 @@ public static class SubsourceBackoff
         // here comes back twenty seconds later and gets the same 429.
         if (windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds)
         {
-            return Zugabe(MinuteLow, MinuteHigh, anteil);
+            return Addition(MinuteLow, MinuteHigh, anteil);
         }
 
         // Operator announcement 01.12.2026: only the minute window is waited out ("wait until reset plus 3
@@ -111,7 +111,7 @@ public static class SubsourceBackoff
     /// <param name="dice">A random number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
     public static TimeSpan HourRecoveryOffset(double dice)
-        => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+        => Addition(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
     /// SR-24: the anchor of the hour fire — the hour after next in UTC. Operator instruction
@@ -133,8 +133,8 @@ public static class SubsourceBackoff
     public static DateTime NextFullHour(TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
-        return jetzt.Date.AddHours(jetzt.Hour + 1);
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        return now.Date.AddHours(now.Hour + 1);
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public static class SubsourceBackoff
     /// <param name="dice">A random number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
     public static TimeSpan DayRecoveryOffset(double dice)
-        => Zugabe(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+        => Addition(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
     /// SR-24: the appointment of the fire after an exhausted DAY budget. The source names no
@@ -178,8 +178,8 @@ public static class SubsourceBackoff
     public static DateTime DayFireAt(TimeProvider clock, double dice)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
-        return jetzt.Date.AddDays(1) + DayRecoveryOffset(dice);
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        return now.Date.AddDays(1) + DayRecoveryOffset(dice);
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public static class SubsourceBackoff
     /// </summary>
     /// <param name="windowSeconds">The window from <c>x-ratelimit-window</c>, in seconds.</param>
     /// <returns>True when waiting happens — that is, only for a minute window.</returns>
-    public static bool WirdAusgesessen(int windowSeconds)
+    public static bool IsWaitedOut(int windowSeconds)
         => windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds;
 
     /// <summary>
@@ -205,13 +205,13 @@ public static class SubsourceBackoff
     {
         ArgumentNullException.ThrowIfNull(clock);
 
-        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
-        DateTime frist = resetUtc is { } genannt && genannt > jetzt
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        DateTime frist = resetUtc is { } genannt && genannt > now
             ? genannt.ToUniversalTime()
-            : jetzt.Date.AddDays(1); // Emergency anchor: the next UTC midnight
+            : now.Date.AddDays(1); // Emergency anchor: the next UTC midnight
 
-        TimeSpan wartezeit = frist - jetzt + OffsetFor(windowSeconds, dice);
-        return wartezeit < TimeSpan.Zero ? TimeSpan.Zero : wartezeit;
+        TimeSpan waitTime = frist - now + OffsetFor(windowSeconds, dice);
+        return waitTime < TimeSpan.Zero ? TimeSpan.Zero : waitTime;
     }
 
     /// <summary>
@@ -237,8 +237,8 @@ public static class SubsourceBackoff
     {
         Span<byte> puffer = stackalloc byte[4];
         RandomNumberGenerator.Fill(puffer);
-        uint wert = BitConverter.ToUInt32(puffer);
-        return wert / 4_294_967_296d;
+        uint value = BitConverter.ToUInt32(puffer);
+        return value / 4_294_967_296d;
     }
 
     /// <summary>
@@ -258,7 +258,7 @@ public static class SubsourceBackoff
     /// aborted wait is not swallowed — the caller decides what happens
     /// with the run.
     /// </summary>
-    /// <param name="quelle">The name of the source for the log.</param>
+    /// <param name="source">The name of the source for the log.</param>
     /// <param name="windowSeconds">The window of the answer, in seconds.</param>
     /// <param name="resetUtc">The deadline of the answer, if it named one.</param>
     /// <param name="clock">The clock of the plugin.</param>
@@ -267,7 +267,7 @@ public static class SubsourceBackoff
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The time actually waited.</returns>
     public static async Task<TimeSpan> WaitAsync(
-        string quelle,
+        string source,
         int windowSeconds,
         DateTime? resetUtc,
         TimeProvider clock,
@@ -275,17 +275,17 @@ public static class SubsourceBackoff
         double? dice,
         CancellationToken ct)
     {
-        TimeSpan wartezeit = DelayFor(windowSeconds, resetUtc, clock, dice ?? Dice());
+        TimeSpan waitTime = DelayFor(windowSeconds, resetUtc, clock, dice ?? Dice());
         logger?.LogWarning(
-            "[Sub Scribe-Q] {Source} — Fenstergrenze {Window} s: {Minutes} min warten (Frist {Reset} UTC, SR-41).",
-            quelle,
+            "[Sub Scribe-Q] {Source} — window limit {Window} s: wait {Minutes} min (deadline {Reset} UTC, SR-41).",
+            source,
             windowSeconds.ToString(CultureInfo.InvariantCulture),
-            Math.Round(wartezeit.TotalMinutes, 1).ToString("0.0", CultureInfo.InvariantCulture),
+            Math.Round(waitTime.TotalMinutes, 1).ToString("0.0", CultureInfo.InvariantCulture),
             (resetUtc ?? clock.GetUtcNow().UtcDateTime.Date.AddDays(1))
                 .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
 
-        await Task.Delay(wartezeit, clock, ct).ConfigureAwait(false);
-        return wartezeit;
+        await Task.Delay(waitTime, clock, ct).ConfigureAwait(false);
+        return waitTime;
     }
 
     /// <summary>The extra between two bounds, drawn linearly.</summary>
@@ -293,6 +293,6 @@ public static class SubsourceBackoff
     /// <param name="high">The upper bound.</param>
     /// <param name="anteil">A number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
-    private static TimeSpan Zugabe(TimeSpan low, TimeSpan high, double anteil)
+    private static TimeSpan Addition(TimeSpan low, TimeSpan high, double anteil)
         => low + TimeSpan.FromTicks((long)Math.Round((high - low).Ticks * anteil));
 }

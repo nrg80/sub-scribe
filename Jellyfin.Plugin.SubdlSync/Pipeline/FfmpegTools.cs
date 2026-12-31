@@ -805,13 +805,13 @@ public static class FfmpegTools
             Schliesse();
             raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));
 
-            var liste = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);
+            var list = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);
             for (int pos = 0; pos < raw.Count; pos++)
             {
-                liste.Add((pos, raw[pos].Language, raw[pos].Title, raw[pos].Forced, raw[pos].Codec));
+                list.Add((pos, raw[pos].Language, raw[pos].Title, raw[pos].Forced, raw[pos].Codec));
             }
 
-            return liste;
+            return list;
         }
         catch (OperationCanceledException)
         {

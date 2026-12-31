@@ -103,7 +103,7 @@ internal static class Program
 
         var coverage = SubtitleCoverage.Read(null, "/kein/solcher/pfad/The.Deputy.mkv", present);
         var open = coverage.Open(SubtitleRef.Required(new[] { "EN", "DE" }, false));
-        // UP-08: gefragt wird zweistellig ("EN"), geantwortet wird im Kanon ("ENG").
+        // UP-08: the request is two-digit ("EN"), the answer is in the canon ("ENG").
         Check(open.Any(r => r.Language == "ENG"), "ENG is OPEN — the download pipeline will search for it");
         Check(!open.Any(r => r.Language == "DE"), "DE is closed — nothing to fetch");
 

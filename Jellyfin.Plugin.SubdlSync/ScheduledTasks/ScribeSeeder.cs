@@ -300,49 +300,49 @@ public sealed class ScribeSeeder
             // CF-18 (request 13.12.2026: "to what extent can the seeding process be optimised"):
             // an idle pass cost 5:51 for "0 upload queued" — without a measurement every optimisation
             // would be guesswork. Seven numbers per scan, one line at the end, no behaviour changed.
-            _scanRegistry = null;   // CF-20: je Scan ein frischer Registry-Zugriff
+            _scanRegistry = null;   // CF-20: one fresh registry access per scan
             Registry.ContentHashRegistry.ResetGateStats();   // CF-20
-            var profil = new ScanProfile
+            var profile = new ScanProfile
             {
                 AllocatedAtStart = GC.GetTotalAllocatedBytes(false), // RT-10
                 ProbeStart = Data.StoreProbe.Take(),             // LG-07
             };
-            var listeTakt = System.Diagnostics.Stopwatch.StartNew();
-            var itemListe = _libraryManager.GetItemList(query);
-            profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
+            var listTact = System.Diagnostics.Stopwatch.StartNew();
+            var itemList = _libraryManager.GetItemList(query);
+            profile.EnumerateMs += listTact.ElapsedMilliseconds;
 
-            // UP-49: die Marken EINMAL für den ganzen Lauf laden. Das Fenster je Datei (ST-50) war
-            // richtig gedacht, aber nur eine Datei breit; im Lauf sind das ~11.000 Abfragen für nichts.
-            long vorIndex = listeTakt.ElapsedMilliseconds;
+            // UP-49: load the marks ONCE for the whole run. The per-file window (ST-50) was
+            // right idea, but only one file wide; in a run that is ~11,000 queries for nothing.
+            long beforeIndex = listTact.ElapsedMilliseconds;
             var markIndex = System.Diagnostics.Stopwatch.StartNew();
-            int markZeilen = Data.SourceStore.BeginScanMarks(Plugin.Instance?.SharedDbContext);
+            int markRows = Data.SourceStore.BeginScanMarks(Plugin.Instance?.SharedDbContext);
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe-Seed] mark index: {Rows} mark(s) loaded once for the whole scan in {Ms} ms (UP-49).",
-                markZeilen, markIndex.ElapsedMilliseconds);
+                markRows, markIndex.ElapsedMilliseconds);
 
-            // UP-49: dasselbe für die Absagen — die Quellenprüfung fragte sie je Spur und Quelle
-            // mit Sticht-prefix/endet-auf in die Tabelle (110 s je Lauf).
+            // UP-49: the same for the refusals — the source check asked for them per track and source
+            // by starts-with/ends-against the table (110 s per run).
             var refusalIndex = System.Diagnostics.Stopwatch.StartNew();
-            int absageZeilen = Registry.SourceRefusalStore.BeginScanRefusals(Plugin.Instance?.SharedDbContext?.Context);
+            int refusalRows = Registry.SourceRefusalStore.BeginScanRefusals(Plugin.Instance?.SharedDbContext?.Context);
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe-Seed] refusal index: {Rows} refusal(s) loaded once for the whole scan in {Ms} ms (UP-49).",
-                absageZeilen, refusalIndex.ElapsedMilliseconds);
+                refusalRows, refusalIndex.ElapsedMilliseconds);
 
-            int gesamt = itemListe.Count;
-            foreach (var item in itemListe)
+            int total = itemList.Count;
+            foreach (var item in itemList)
             {
-                profil.Items++;
+                profile.Items++;
 
                 // CF-18: write progress into the running line every 250 entries. A scan
                 // over 2 649 entries takes six minutes; without this line, "running" cannot be
                 // told from the outside apart from a hung line.
-                if (profil.Items % 250 == 0)
+                if (profile.Items % 250 == 0)
                 {
                     Plugin.Instance?.WorkerRuns.NoteProgress(
                         Registry.WorkerRunRegistry.SeederKey,
-                        $"scanning {profil.Items} of {gesamt}");
+                        $"scanning {profile.Items} of {total}");
                 }
 
                 var itemTakt = System.Diagnostics.Stopwatch.StartNew();
@@ -418,12 +418,12 @@ public sealed class ScribeSeeder
                 // itself until now) and the gate (which read a second one); the run then reads the
                 // rows from the store. Measured: four directory queries per item, three of them
                 // duplicated within seconds.
-                long vorSidecar = itemTakt.ElapsedMilliseconds;
+                long beforeSidecar = itemTakt.ElapsedMilliseconds;
                 // ST-08: the sidecars come from Jellyfin's tracks (external subtitles with a
                 // path), not from the directory. No file system access in the scan.
                 var sidecarListing = Registry.SidecarNaming.FromStreams(
                     _mediaSourceManager.GetMediaStreams(item.Id));
-                profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
+                profile.SidecarMs += itemTakt.ElapsedMilliseconds - beforeSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // ST-08: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
@@ -431,13 +431,13 @@ public sealed class ScribeSeeder
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
                 // RT-08: the same for the loose .srt files beside the media.
-                long vorObserve = itemTakt.ElapsedMilliseconds;
+                long beforeObserve = itemTakt.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
                 // CF-25: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
                 _ = ObserveSidecarFacts(mediaPath); // CF-21: nothing is renamed any more, so nothing to count
-                profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
+                profile.ObserveMs += itemTakt.ElapsedMilliseconds - beforeObserve;
 
                 // QA-02 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
@@ -450,9 +450,9 @@ public sealed class ScribeSeeder
                 // LG-05: the return value is the number of codes WRITTEN (0 in a dry run or with
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
-                long vorAlloc = itemTakt.ElapsedMilliseconds;
+                long beforeAlloc = itemTakt.ElapsedMilliseconds;
                 snapshot.LanguageCodesAllocated += AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
-                profil.AllocMs += itemTakt.ElapsedMilliseconds - vorAlloc;
+                profile.AllocMs += itemTakt.ElapsedMilliseconds - beforeAlloc;
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
                 // extended 12.09.2026: targeted growth — each changed library JOINS
@@ -484,11 +484,11 @@ public sealed class ScribeSeeder
                 // whether the SubDL account may still; if another source is there, it does not stop queuing.
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
-                long vorDownTor = itemTakt.ElapsedMilliseconds;
+                long beforeDownTor = itemTakt.ElapsedMilliseconds;
                 bool downloadTodo = dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
                     && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing);
-                profil.DownloadGateMs += itemTakt.ElapsedMilliseconds - vorDownTor;
+                profile.DownloadGateMs += itemTakt.ElapsedMilliseconds - beforeDownTor;
                 if (downloadTodo)
                 {
                     snapshot.Download.Add(Clone(qi));
@@ -504,10 +504,10 @@ public sealed class ScribeSeeder
                         + (downloadTodo ? " → queued" : " → NOT queued"));
                 }
 
-                long vorUpTor = itemTakt.ElapsedMilliseconds;
-                bool upGateGelaufen = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled;
-                profil.UploadTorStart = upGateGelaufen;
-                if (upGateGelaufen)
+                long beforeUpTor = itemTakt.ElapsedMilliseconds;
+                bool upGateRun = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled;
+                profile.UploadTorStart = upGateRun;
+                if (upGateRun)
                 {
                     // : the loose file list ONCE per item — and only here, because only the
                     // upload branch needs it (a pure download scan must not touch the directories).
@@ -515,15 +515,15 @@ public sealed class ScribeSeeder
                     // old names would be queried. Before, every source (up to three) and every
                     // branch in UploadTodoFor asked the same directories again — up to nine
                     // passes per item, measured 209.8 s against 75.1 s at 2,500 items.
-                    long vorLoose = itemTakt.ElapsedMilliseconds;
+                    long beforeLoose = itemTakt.ElapsedMilliseconds;
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
-                    profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;
-                    long vorQuellen = itemTakt.ElapsedMilliseconds;
+                    profile.LooseMs += itemTakt.ElapsedMilliseconds - beforeLoose;
+                    long beforeSources = itemTakt.ElapsedMilliseconds;
                     // QA-04: the queue is filled per source. An item that only tvst still needs
                     // then stands only in the tvst queue — SubDL and mst no longer hold it open.
                     // CF-20: ONE hash per episode, afterwards only passed through.
-                    string? hashDerFolge = null;
-                    long vorHash = itemTakt.ElapsedMilliseconds;
+                    string? episodeHash = null;
+                    long beforeHash = itemTakt.ElapsedMilliseconds;
                     try
                     {
                         // RT-10 (operator 16.12.2026: "It is a waste for a small
@@ -532,7 +532,7 @@ public sealed class ScribeSeeder
                         // that for the source check but left the line before it in place;
                         // measured, the scan thus cost 604 s for 2,771 titles (218 ms per title, of which
                         // 489 s in the source check). Now ONE access applies per scan.
-                        hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
+                        episodeHash = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
                             .GetMediaHash(mediaPath);
                     }
                     catch (Exception ex)
@@ -541,51 +541,51 @@ public sealed class ScribeSeeder
                             System.IO.Path.GetFileName(mediaPath), ex.Message);
                     }
 
-                    profil.HashMs += itemTakt.ElapsedMilliseconds - vorHash;
+                    profile.HashMs += itemTakt.ElapsedMilliseconds - beforeHash;
 
                     // ST-50: the marks of THIS item are loaded once, in one query per source table —
                     // the source check then answers every mark question from that load. Measured
                     // 25.12.2026: 26,028 single lookups at 12.3 ms each (LG-07).
-                    Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);
-                    List<Configuration.SubtitleProvider> todoQuellen;
+                    Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, episodeHash);
+                    List<Configuration.SubtitleProvider> todoSources;
                     try
                     {
-                        todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
+                        todoSources = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, episodeHash);
                     }
                     finally
                     {
                         Data.SourceStore.EndItemMarks();
                     }
 
-                    profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
-                    profil.GateItems++;
-                    if (todoQuellen.Count > 0)
+                    profile.SourcesMs += itemTakt.ElapsedMilliseconds - beforeSources;
+                    profile.GateItems++;
+                    if (todoSources.Count > 0)
                     {
-                        var eintrag = Clone(qi);
-                        eintrag.Sources = todoQuellen.Select(quelle => quelle.ToString()).ToList();
-                        snapshot.Upload.Add(eintrag);
+                        var entry = Clone(qi);
+                        entry.Sources = todoSources.Select(source => source.ToString()).ToList();
+                        snapshot.Upload.Add(entry);
                         if (!string.IsNullOrEmpty(qi.ItemId))
                         {
-                            foreach (var quelle in todoQuellen)
+                            foreach (var source in todoSources)
                             {
-                                if (!snapshot.UploadBySource.TryGetValue(quelle, out var menge))
+                                if (!snapshot.UploadBySource.TryGetValue(source, out var itemQuantity))
                                 {
-                                    menge = new HashSet<string>(StringComparer.Ordinal);
-                                    snapshot.UploadBySource[quelle] = menge;
+                                    itemQuantity = new HashSet<string>(StringComparer.Ordinal);
+                                    snapshot.UploadBySource[source] = itemQuantity;
                                 }
 
-                                menge.Add(qi.ItemId);
+                                itemQuantity.Add(qi.ItemId);
                             }
                         }
                     }
                 }
 
-                if (upGateGelaufen)
+                if (upGateRun)
                 {
-                    profil.UploadGateMs += itemTakt.ElapsedMilliseconds - vorUpTor;
+                    profile.UploadGateMs += itemTakt.ElapsedMilliseconds - beforeUpTor;
                 }
 
-                profil.LoopMs += itemTakt.ElapsedMilliseconds;
+                profile.LoopMs += itemTakt.ElapsedMilliseconds;
             }
 
             Data.SourceStore.EndScanMarks(); // UP-49
@@ -616,7 +616,7 @@ public sealed class ScribeSeeder
                         PerSourceSummary(snapshot))
                     : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} download queued", snapshot.Download.Count);
             LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan finished ({Direction}) — {Covered}", dirLabel, covered);
-            profil.Log(_logger, dirLabel);
+            profile.Log(_logger, dirLabel);
         }
         catch (Exception ex)
         {
@@ -823,7 +823,7 @@ public sealed class ScribeSeeder
         string mediaPath,
         Configuration.PluginConfiguration config,
         StreamProbe? probe = null,
-        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         try
         {
@@ -845,18 +845,18 @@ public sealed class ScribeSeeder
             var searchTracker = new Registry.DownloadSearchTracker(db);
             // RS-17: the gate asks the SOURCE stamps. Without this list the old
             // overall stamp would still decide, and an entry that no source ever saw would drop out here already.
-            var eingeschaltet = Sources.SourceRegistry.Seats
+            var enabled = Sources.SourceRegistry.Seats
                 .Where(seat => Sources.SourceSwitches.DownloadOn(seat.Key, config))
                 .Select(seat => seat.Key)
                 .ToList();
             var gap = ScribeDownloadTask.IntervalToGap(config.RefetchInterval);
-            bool due = searchTracker.IsDue(item.Id.ToString(), gap, targetRaw, null, eingeschaltet);
+            bool due = searchTracker.IsDue(item.Id.ToString(), gap, targetRaw, null, enabled);
             if (!due)
             {
                 LogUtil.Detail(
                     _logger,
                     "[Sub Scribe-Seed] gate \"" + Path.GetFileName(mediaPath) + "\" — due=false (refetch window "
-                    + gap + ", sources [" + string.Join(",", eingeschaltet) + "]) → not queued");
+                    + gap + ", sources [" + string.Join(",", enabled) + "]) → not queued");
                 return false;
             }
 
@@ -898,11 +898,11 @@ public sealed class ScribeSeeder
     /// passed on, instead of twice here and in <see cref="OpenPairsOf"/>.
     /// </para>
     /// </summary>
-    private IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? LogGateListing(
+    private IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? LogGateListing(
         BaseItem item,
         string mediaPath,
         Configuration.PluginConfiguration config,
-        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing,
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? sidecarListing,
         IReadOnlyList<string> targetRaw)
     {
         if (!LogUtil.DetailEnabled)
@@ -913,7 +913,7 @@ public sealed class ScribeSeeder
         // ST-08: no more fallback directory read. The scan builds the list from Jellyfin's
         // tracks; if it is missing, the line says so and does not guess.
         bool fromCaller = sidecarListing != null;
-        var listing = sidecarListing ?? new List<(string Path, string? Lang, bool HearingImpaired, bool Forced)>();
+        var listing = sidecarListing ?? new List<(string Path, string? langCode, bool HearingImpaired, bool Forced)>();
 
         const int shown = 12;
         int take = Math.Min(listing.Count, shown);
@@ -922,7 +922,7 @@ public sealed class ScribeSeeder
         {
             var e = listing[i];
             parts.Add(
-                Path.GetFileName(e.Path) + " => " + (e.Lang ?? "<none>")
+                Path.GetFileName(e.Path) + " => " + (e.langCode ?? "<none>")
                 + (e.HearingImpaired ? "+HI" : string.Empty)
                 + (e.Forced ? "+forced" : string.Empty));
         }
@@ -1008,7 +1008,7 @@ public sealed class ScribeSeeder
         string mediaPath,
         Configuration.PluginConfiguration config,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        List<(string Path, string langCode, bool HearingImpaired, bool Forced)>? loose = null,
         string? knownHash = null)
     {
         var offen = new List<Configuration.SubtitleProvider>();
@@ -1019,21 +1019,21 @@ public sealed class ScribeSeeder
             // TM-14/TM-07: and only the address of the family that carries this media type — the type
             // comes from the STORE, no longer from the Jellyfin type alone (see MediaKindFor).
             bool? isSeries = MediaKindFor(item, mediaPath);
-            var ausstiege = new List<string>();
-            foreach (var quelle in UploadSources(config, isSeries))
+            var dropouts = new List<string>();
+            foreach (var source in UploadSources(config, isSeries))
             {
-                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose, knownHash, ausstiege))
+                if (UploadTodoFor(item, mediaPath, config, source, probe, loose, knownHash, dropouts))
                 {
-                    offen.Add(quelle);
+                    offen.Add(source);
                 }
             }
 
             // UP-49: reasons only for an item that HAS work — otherwise the scan says nothing about it.
             if (offen.Count > 0)
             {
-                foreach (string zeile in ausstiege)
+                foreach (string row in dropouts)
                 {
-                    LogUtil.Detail(_logger, zeile);
+                    LogUtil.Detail(_logger, row);
                 }
             }
 
@@ -1126,19 +1126,19 @@ public sealed class ScribeSeeder
     {
         // CF-23: the sources come from the SEATS of the registry — capability (can upload?), media type
         // and switch are stated by the sources themselves. A new source appears here without change.
-        var quellen = new List<Configuration.SubtitleProvider>();
+        var sources = new List<Configuration.SubtitleProvider>();
         foreach (Sources.SourceCapabilities seat in Sources.SourceRegistry.Seats
                      .Where(seat => seat.CanUpload)
                      .Where(seat => isSeries is not { } art || seat.Serves(art))
                      .Where(seat => Sources.SourceSwitches.UploadOn(seat.Key, config)))
         {
-            if (Api.Endpoints.Provenance.Provider(seat.Key) is { } quelle && config.IsConfiguredForUpload(quelle))
+            if (Api.Endpoints.Provenance.Provider(seat.Key) is { } source && config.IsConfiguredForUpload(source))
             {
-                quellen.Add(quelle);
+                sources.Add(source);
             }
         }
 
-        return quellen;
+        return sources;
     }
 
     /// <summary>
@@ -1150,7 +1150,7 @@ public sealed class ScribeSeeder
     /// <param name="item">Jellyfin item.</param>
     /// <param name="mediaPath">Media file path.</param>
     /// <param name="config">Configuration (same reader as the queue gate).</param>
-    /// <param name="quelle">The source this answer is about.</param>
+    /// <param name="source">The source this answer is about.</param>
     /// <returns>True when this source still has something to do here.</returns>
     /// <summary>
     /// QA-04: the queue per source in the scan line — "61 tvsubtitles, 92 subdl" instead of a bare
@@ -1165,25 +1165,25 @@ public sealed class ScribeSeeder
             return string.Empty;
         }
 
-        var teile = snapshot.UploadBySource
+        var parts = snapshot.UploadBySource
             .OrderByDescending(paar => paar.Value.Count)
             .Select(paar => string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 "{0} {1}",
                 Api.Endpoints.Provenance.Name(paar.Key),
                 paar.Value.Count));
-        return " (" + string.Join(", ", teile) + ")";
+        return " (" + string.Join(", ", parts) + ")";
     }
 
     private bool UploadTodoFor(
         BaseItem item,
         string mediaPath,
         Configuration.PluginConfiguration config,
-        Configuration.SubtitleProvider quelle,
+        Configuration.SubtitleProvider source,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        List<(string Path, string langCode, bool HearingImpaired, bool Forced)>? loose = null,
         string? knownHash = null,
-        List<string>? ausstiege = null)
+        List<string>? dropouts = null)
     {
         try
         {
@@ -1191,20 +1191,20 @@ public sealed class ScribeSeeder
 
             // LG-09: every silent exit names its reason. Without this line, "0 upload
             // queued" cannot be told from "nothing to check".
-            // UP-49 (Betreiber 27.12.2026: "Ein Titel, bei dem nichts offen ist, soll im Seeder gar nicht
-            // auftauchen — keine Zeile, kein Auftrag"): the reason line is buffered while the sources are
+            // UP-49 (operator 27.12.2026: "A title where nothing is open should not appear in the seeder
+            // at all — no line, no task"): the reason line is buffered while the sources are
             // asked. Only when THIS item really has work (at least one source answers yes) the reasons of
             // the other sources are printed. An item with nothing to do leaves no line at all.
-            bool Nein(string grund, string datei)
+            bool Nein(string reason, string file)
             {
-                string zeile = "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [LG-09]";
-                if (ausstiege is not null)
+                string row = "[Sub Scribe-Seed] skip \"" + file + "\" — " + reason + " [LG-09]";
+                if (dropouts is not null)
                 {
-                    ausstiege.Add(zeile);
+                    dropouts.Add(row);
                 }
                 else
                 {
-                    LogUtil.Detail(_logger, zeile);
+                    LogUtil.Detail(_logger, row);
                 }
 
                 return false;
@@ -1245,7 +1245,7 @@ public sealed class ScribeSeeder
                     return true;
                 }
 
-                return SidecarsNeedWork(looseOnly, looseHash, quelle);
+                return SidecarsNeedWork(looseOnly, looseHash, source);
             }
 
             // CF-20: the media hash is computed ONCE per episode (caller) and only
@@ -1276,7 +1276,7 @@ public sealed class ScribeSeeder
                 .Where(p => p.Position >= 0)
                 .ToList();
             if (registry.IsCompleteFor(
-                    mediaHash, quelle, Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(seedPosen)))
+                    mediaHash, source, Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(seedPosen)))
             {
                 return Nein("file mark closed for this source (IsCompleteFor)", Path.GetFileName(mediaPath));
             }
@@ -1297,7 +1297,7 @@ public sealed class ScribeSeeder
             // ============================================================
             // CF-23: the check applies to every source that carries a CLOSED language list — the
             // source's language statement says so itself (SubDL carries none and stays open).
-            if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))?.Language?.Supported is not null)
+            if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(source))?.Language?.Supported is not null)
             {
                 bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));
                 bool anyCarried = textStreams.Any(s =>
@@ -1310,7 +1310,7 @@ public sealed class ScribeSeeder
                     string? mapped = LanguageMapper.MapToSubdl(s.Language) ?? s.Language;
                     // SR-15: the SOURCE's language statement, not its HTTP client's table.
                     return Sources.SourceLanguages.NimmtSprache(
-                        Api.Endpoints.SourceOrder.KeyOf(quelle), mapped);
+                        Api.Endpoints.SourceOrder.KeyOf(source), mapped);
                 });
                 if (!anyUntagged && !anyCarried)
                 {
@@ -1327,10 +1327,10 @@ public sealed class ScribeSeeder
             // TM-14: "settled" means "done for THIS source" — a terminal row reads
             // Status=Uploaded and thus "uploaded somewhere"; ArePositionsTerminalFor asks the
             // source's own mark (TM-12/TM-13) and lets a discarded track count for all.
-            if (registry.ArePositionsTerminalFor(mediaHash, textStreams.Select(s => allSubs.FindIndex(x => x == s)), quelle))
+            if (registry.ArePositionsTerminalFor(mediaHash, textStreams.Select(s => allSubs.FindIndex(x => x == s)), source))
             {
                 var looseHere = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
-                if (!SidecarsNeedWork(looseHere, mediaHash, quelle))
+                if (!SidecarsNeedWork(looseHere, mediaHash, source))
                 {
                     return Nein("every position terminal for this source, no sidecar open", Path.GetFileName(mediaPath));
                 }
@@ -1359,7 +1359,7 @@ public sealed class ScribeSeeder
                     }
                 }
 
-                if (registry.CountKnownPairsFor(mediaHash, quelle) >= needed.Count + untagged)
+                if (registry.CountKnownPairsFor(mediaHash, source) >= needed.Count + untagged)
                 {
                     return false;
                 }
@@ -1383,12 +1383,12 @@ public sealed class ScribeSeeder
     /// </summary>
     /// <param name="loose">Loose sidecars beside the media file.</param>
     /// <param name="mediaHash">Parent media hash.</param>
-    /// <param name="quelle">The source this answer is about (TM-14).</param>
+    /// <param name="source">The source this answer is about (TM-14).</param>
     /// <returns>True when this source still has work on a sidecar here.</returns>
     private bool SidecarsNeedWork(
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)> loose,
+        List<(string Path, string langCode, bool HearingImpaired, bool Forced)> loose,
         string mediaHash,
-        Configuration.SubtitleProvider quelle)
+        Configuration.SubtitleProvider source)
     {
         // QA-08 (finding 16.11.2026): the rule now stands ONCE in
         // <see cref="Pipeline.UploadPipeline.SidecarsNeedWorkFor"/> — the seeder queued items whose
@@ -1396,7 +1396,7 @@ public sealed class ScribeSeeder
         // looked at the embedded tracks (292 discards, 0 uploads in the 21:28 cycle). Two copies of the same
         // question would only have allowed the error again.
         return Pipeline.UploadPipeline.SidecarsNeedWorkFor(
-            loose, mediaHash, quelle, new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext));
+            loose, mediaHash, source, new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext));
     }
 
     private List<string> TargetLanguagesOf(Configuration.PluginConfiguration config)
@@ -1442,7 +1442,7 @@ public sealed class ScribeSeeder
         List<string> targets,
         bool onlyMissing,
         StreamProbe? probe = null,
-        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         // ST-07: one rule with the pipeline — a forced track does not make its language present.
         // The language-level stream evidence only counts when the configuration says embedded
@@ -1810,7 +1810,7 @@ public sealed class ScribeSeeder
     /// <returns>Number of rows created or changed (CF-21: nothing is renamed any more).</returns>
     private SidecarObservation ObserveSidecarFacts(
         string mediaPath,
-        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         try
         {
@@ -1987,9 +1987,9 @@ public sealed class ScribeSeeder
         public long LooseMs { get; set; }
 
         /// <summary>CF-20: the source check per item (UploadTodoSources).</summary>
-        public long QuellenMs { get; set; }
+        public long SourcesMs { get; set; }
 
-        /// <summary>LG-07: the part of <see cref="QuellenMs"/> that went into the media hash.</summary>
+        /// <summary>LG-07: the part of <see cref="SourcesMs"/> that went into the media hash.</summary>
         public long HashMs { get; set; }
 
         /// <summary>LG-07: the store counters when the scan started, for the difference.</summary>
@@ -2012,7 +2012,7 @@ public sealed class ScribeSeeder
             double jeItem = Items == 0 ? 0 : (double)LoopMs / Items;
             LogUtil.Normal(
                 logger,
-                "[Sub Scribe-Seed] scan profile ({Direction}, CF-18): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Quellen} ms)",
+                "[Sub Scribe-Seed] scan profile ({Direction}, CF-18): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Sources} ms)",
                 direction,
                 EnumerateMs,
                 Items,
@@ -2025,7 +2025,7 @@ public sealed class ScribeSeeder
                 UploadGateMs,
                 GateItems,
                 LooseMs,
-                QuellenMs);
+                SourcesMs);
             double allocMb = (GC.GetTotalAllocatedBytes(false) - AllocatedAtStart) / 1048576.0;
             LogUtil.Detail(
                 logger,
@@ -2039,16 +2039,16 @@ public sealed class ScribeSeeder
             // a LogDebug record before the sink, so the first version of this line reached no log on
             // production (measured 25.12.2026, 0 of 160,080 debug records written). The plugin's own
             // mode stays the switch — the line appears exactly when LogMode is Debug (ST-34).
-            var jetzt = Data.StoreProbe.Take();
-            var seitStart = jetzt.Minus(ProbeStart);
+            var now = Data.StoreProbe.Take();
+            var seitStart = now.Minus(ProbeStart);
             LogUtil.Detail(
                 logger,
-                "[Sub Scribe-Seed] scan detail ({Direction}, LG-07): media hash {Hash} ms, source check {Quellen} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
+                "[Sub Scribe-Seed] scan detail ({Direction}, LG-07): media hash {Hash} ms, source check {Sources} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
                 direction,
                 HashMs,
-                QuellenMs,
+                SourcesMs,
                 GateItems,
-                GateItems == 0 ? 0 : (double)QuellenMs / GateItems,
+                GateItems == 0 ? 0 : (double)SourcesMs / GateItems,
                 seitStart.MarkReads,
                 seitStart.MarkMs,
                 seitStart.MarkReads == 0 ? 0 : (double)seitStart.MarkMs / seitStart.MarkReads,

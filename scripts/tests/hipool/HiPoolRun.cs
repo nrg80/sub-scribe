@@ -58,7 +58,7 @@ internal static class HiPoolRun
         string pipe = Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs");
         if (!File.Exists(pipe))
         {
-            Console.WriteLine($">>> FEHLER: {pipe} nicht lesbar");
+            Console.WriteLine($">>> ERROR: {pipe} not readable");
             return 2;
         }
 
@@ -140,8 +140,8 @@ internal static class HiPoolRun
             Regex.IsMatch(fn, @"MarkDownloaded\([\s\S]{0,120}?lang, true,", RegexOptions.Singleline));
         Check("the SDH lines are NOT stripped on the way in",
             !Regex.IsMatch(fn, @"Strip(?!SiteBanner)|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
-        // SR-25: der HI-Abruf laesst seine Bytes an der einen Stelle vorbereiten (unsichtbare
-        // Cues weg, Bannerzeile der Sammelseiten weg) — SDH-Zeilen bleiben unangetastet.
+        // SR-25: the HI fetch prepares its bytes at the one place (invisible
+        // cues removed, banner line of aggregator pages removed) — SDH lines remain untouched.
         Check("the fetch prepares its bytes at the one place (correction + banner line)",
             fn.Contains("PrepareFetchedBytes(hiBytes, lang", StringComparison.Ordinal));
 

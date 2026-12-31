@@ -8,10 +8,10 @@ using Jellyfin.Plugin.SubScribe.Pipeline;
 namespace CountJournalRun;
 
 /// <summary>
-/// CF-16: das Zaehler-Journal am ECHTEN Store geprueft, nicht am Quelltext.
-/// Die Zweitmeinung hat genau diese Luecke benannt: Textpruefungen koennen nicht zeigen, dass ein
-/// wiederholter Vorgang einmal zaehlt, dass die Uebernahme des alten Stands nicht doppelt und dass
-/// ein Reset wirklich leert.
+/// CF-16: the counter journal checked on the REAL store, not the source code.
+/// The second opinion named exactly this gap: text checks cannot show that a
+/// repeated operation counts once, that adoption of the old state does not double and that
+/// a reset really empties.
 /// </summary>
 public static class Program
 {
@@ -39,24 +39,24 @@ public static class Program
             using var db = new ScribeDbContext(dir, null);
 
             StatisticsLedger.RecordAll(db, "op1", new[] { ("Uploaded", 2L), ("UploadedSubs", 2L) });
-            Check("CF-16: ein Vorgang landet im Journal",
+            Check("CF-16: one operation lands in the journal",
                 StatisticsLedger.Sum(db, "Uploaded") == 2 && StatisticsLedger.Sum(db, "UploadedSubs") == 2,
                 $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")}, UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")}");
 
             StatisticsLedger.RecordAll(db, "op1", new[] { ("Uploaded", 2L), ("UploadedSubs", 2L) });
-            Check("CF-16: ein wiederholter Vorgang zaehlt nicht doppelt",
+            Check("CF-16: a repeated operation does not count double",
                 StatisticsLedger.Sum(db, "Uploaded") == 2,
-                "Uploaded steht auf " + StatisticsLedger.Sum(db, "Uploaded"));
+                "Uploaded stands at " + StatisticsLedger.Sum(db, "Uploaded"));
 
             StatisticsLedger.RecordAll(db, "op2", new[] { ("Uploaded", 1L) });
-            Check("CF-16: ein neuer Vorgang zaehlt dazu",
+            Check("CF-16: a new operation adds to it",
                 StatisticsLedger.Sum(db, "Uploaded") == 3,
-                "Uploaded steht auf " + StatisticsLedger.Sum(db, "Uploaded"));
+                "Uploaded stands at " + StatisticsLedger.Sum(db, "Uploaded"));
 
 
-        // Die Zeile vollstaendig anlegen: status_stats hat NOT NULL-Spalten ohne Vorgabewert, ein
-        // Teil-INSERT wird von SQLite still verworfen (INSERT OR IGNORE) — genau das war im Prueflauf
-        // zu sehen. Deshalb werden alle Spalten aus der Tabelle selbst genommen.
+        // Create the row completely: status_stats has NOT NULL columns without default, a
+        // partial INSERT is silently dropped by SQLite (INSERT OR IGNORE) — exactly that was visible in the test run
+        // to see. Therefore all columns are taken from the table itself.
         var spalten = new System.Collections.Generic.List<string>();
         var werte = new System.Collections.Generic.List<string>();
         foreach (var name in db.ExecuteStringList("SELECT name AS Value FROM pragma_table_info('status_stats');"))
@@ -65,7 +65,7 @@ public static class Program
             werte.Add(name switch
             {
                 "Id" => "'status'",
-                // ExecuteSql formatiert die Anweisung — geschweifte Klammern muessen verdoppelt werden.
+                // ExecuteSql formats the statement — curly braces must be doubled.
                 "RejectedReasons" => "'{{}}'",
                 _ => name is "SinceUtc" or "Updated" ? "'" + DateTime.UtcNow.ToString("O") + "'" : "0"
             });
@@ -75,34 +75,34 @@ public static class Program
         db.ExecuteSql("UPDATE status_stats SET Uploaded = 7, UploadedSubs = 5 WHERE Id = 'status';");
         StatisticsLedger.EnsureBaseline(db);
             StatisticsLedger.EnsureBaseline(db);
-                Check("CF-16: der alte Stand wird genau einmal uebernommen",
+                Check("CF-16: the old state is adopted exactly once",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 && StatisticsLedger.Sum(db, "UploadedSubs") == 2 + 5,
-                $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")} (erwartet 10), UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")} (erwartet 7)");
+                $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")} (expected 10), UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")} (expected 7)");
 
-            // CF-16 (Befund 13.12.2026, 18:34): zwei Laeufe im SELBEN Zyklus. Vorher trugen beide
-            // dieselbe Kennung ("cycle-<start>"), der zweite Satz fiel stillschweigend weg.
+            // CF-16 (Finding 13.12.2026, 18:34): two runs in the SAME cycle. Previously both carried
+            // the same identifier ("cycle-<start>"), the second set fell away silently.
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|1", "Uploaded", 40);
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
-            Check("CF-16: zwei Laeufe desselben Zyklus zaehlen beide",
+            Check("CF-16: two runs of the same cycle both count",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
-                "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " (erwartet " + (3 + 7 + 40 + 28) + ")");
+                "sum " + StatisticsLedger.Sum(db, "Uploaded") + " (expected " + (3 + 7 + 40 + 28) + ")");
 
             StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
-            Check("CF-16: derselbe Lauf zweimal gemeldet zaehlt einmal",
+            Check("CF-16: the same run reported twice counts once",
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
-                "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " nach der Wiederholung");
+                "sum " + StatisticsLedger.Sum(db, "Uploaded") + " after the repetition");
 
             StatisticsLedger.Clear(db);
-            Check("CF-16: ein Reset leert das Journal",
+            Check("CF-16: a reset empties the journal",
                 StatisticsLedger.Sum(db, "Uploaded") == 0 && StatisticsLedger.Sum(db, "UploadedSubs") == 0,
-                "nach dem Reset steht Uploaded auf " + StatisticsLedger.Sum(db, "Uploaded"));
+                "after the reset Uploaded stands at " + StatisticsLedger.Sum(db, "Uploaded"));
         }
         finally
         {
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> ZAEHLER-JOURNAL OK" : $">>> ZAEHLER-JOURNAL: {fehler} Fehler");
+        Console.WriteLine(fehler == 0 ? ">>> COUNTER JOURNAL OK" : $">>> COUNTER JOURNAL: {fehler} errors");
         return fehler == 0 ? 0 : 1;
     }
 }

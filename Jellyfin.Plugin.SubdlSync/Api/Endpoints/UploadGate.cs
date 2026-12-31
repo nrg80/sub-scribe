@@ -55,17 +55,17 @@ public static class UploadGate
 
         var offen = new List<UploadTarget>();
         var darf = new List<string>();
-        foreach (var ziel in targets)
+        foreach (var target in targets)
         {
-            if (!ziel.SwitchedOn)
+            if (!target.SwitchedOn)
             {
                 continue;
             }
 
-            offen.Add(ziel);
-            if (herkunftErlaubt && !ziel.AlreadyThere)
+            offen.Add(target);
+            if (herkunftErlaubt && !target.AlreadyThere)
             {
-                darf.Add(ziel.Key);
+                darf.Add(target.Key);
             }
         }
 
@@ -90,7 +90,7 @@ public static class UploadGate
         // Otherwise the open sources already have the text — only they are named, because a
         // switched-off source is not "already uploaded" but off.
         return new UploadGateResult(
-            Array.Empty<string>(), "already-uploaded:" + string.Join("+", offen.Select(ziel => ziel.Key)));
+            Array.Empty<string>(), "already-uploaded:" + string.Join("+", offen.Select(target => target.Key)));
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public static class UploadGate
         Func<string, bool> alreadyThere,
         Func<string, bool>? alsoTakes = null)
     {
-        var ziele = new List<UploadTarget>();
+        var targets = new List<UploadTarget>();
         foreach (var engine in sources.Engines)
         {
             var faehig = engine.Capabilities;
@@ -131,10 +131,10 @@ public static class UploadGate
 
             var key = faehig.Key;
             var an = switchedOn(key) && (alsoTakes is null || alsoTakes(key));
-            ziele.Add(new UploadTarget(key, an, alreadyThere(key)));
+            targets.Add(new UploadTarget(key, an, alreadyThere(key)));
         }
 
-        return ziele;
+        return targets;
     }
 
     /// <summary>

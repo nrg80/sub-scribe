@@ -15,10 +15,10 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-// RS-05: operator order 28.12.2026: "der api limit reached bei subdl ist anders,
-// der geht direkt ins daily recovery". A 429 whose body names the daily allowance
-// skips the retry ladder and is handed to the caller immediately so that the
-// source engine can read /api/v2/me and schedule the daily-recovery fire.
+// RS-05: operator order 28.12.2026: "the API limit reached at subdl is different, it goes straight
+// into daily recovery". A 429 whose body names the daily allowance skips the retry ladder and is
+// handed to the caller immediately so that the source engine can read /api/v2/me and schedule the
+// daily-recovery fire.
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
@@ -98,7 +98,7 @@ public sealed class PacingHandler : DelegatingHandler
                 bool isDailyLimit = bodyText.Contains("daily_limit", StringComparison.OrdinalIgnoreCase);
                 if (isDailyLimit)
                 {
-                    Log?.Invoke($"429 von {host} — daily_limit, keine Wiederholung (RS-05)");
+                    Log?.Invoke($"429 from {host} — daily_limit, no retry (RS-05)");
                     return response;
                 }
 
@@ -107,7 +107,7 @@ public sealed class PacingHandler : DelegatingHandler
                 {
                     bool canRetry = attempt < maxAttempts;
                     int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
-                    Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (RS-05/RS-05)");
+                    Log?.Invoke($"429 from {host} — attempt {attempt} of {maxAttempts}, wait tier {waitMs} ms{(canRetry ? ", retrying" : ", returning to caller")} (RS-05/RS-05)");
 
                     if (!canRetry)
                     {

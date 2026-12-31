@@ -63,42 +63,42 @@ Style: Default,Arial,20
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """;
 
-// 1. Erkennung
-Check(SubtitleFormats.Sniff(AssKopf + "\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hallo\n") == SubtitleFormat.SubStationAlpha,
-      "ASS wird am Kopf erkannt");
-Check(SubtitleFormats.Sniff("1\n00:00:01,000 --> 00:00:02,000\nHallo\n") == SubtitleFormat.Srt,
-      "SRT wird am Zeitstempel erkannt");
-Check(SubtitleFormats.Sniff("{1}{1}25.0\n{25}{50}Hallo\n") == SubtitleFormat.MicroDvd,
-      "MicroDVD wird an den Frame-Klammern erkannt");
-Check(SubtitleFormats.Sniff("WEBVTT\n\n00:01.000 --> 00:02.000\nHallo\n") == SubtitleFormat.WebVtt,
-      "WebVTT wird am Kopf erkannt");
-Check(SubtitleFormats.Sniff("\0\0\0\0binär\0\0") == SubtitleFormat.Unknown
-      && !SubtitleFormats.TryConvert("\0\0\0\0binär\0\0", "x.sub", out _, out _, out _),
-      "Bilddaten bleiben unbekannt und unangetastet");
+// 1. Detection
+Check(SubtitleFormats.Sniff(AssKopf + "\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello\n") == SubtitleFormat.SubStationAlpha,
+      "ASS is detected by the header");
+Check(SubtitleFormats.Sniff("1\n00:00:01,000 --> 00:00:02,000\nHello\n") == SubtitleFormat.Srt,
+      "SRT is detected by the timestamp");
+Check(SubtitleFormats.Sniff("{1}{1}25.0\n{25}{50}Hello\n") == SubtitleFormat.MicroDvd,
+      "MicroDVD is detected by the frame braces");
+Check(SubtitleFormats.Sniff("WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n") == SubtitleFormat.WebVtt,
+      "WebVTT is detected by the header");
+Check(SubtitleFormats.Sniff("\0\0\0\0binary\0\0") == SubtitleFormat.Unknown
+      && !SubtitleFormats.TryConvert("\0\0\0\0binary\0\0", "x.sub", out _, out _, out _),
+      "Image data stays unknown and untouched");
 
-// 2. ASS: Zeiten, Markup, Kommentare
+// 2. ASS: times, markup, comments
 string ass = AssKopf
-    + "\nDialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\i1}Hallo{\\i0}\\NWelt\\hdu\n"
-    + "Comment: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,Kommentar\n";
+    + "\nDialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\i1}Hello{\\i0}\\NWorld\\hyou\n"
+    + "Comment: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,Comment\n";
 bool okAss = SubtitleFormats.TryConvert(ass, "folge.ass", out string assSrt, out int assIn, out int assOut);
-Check(okAss && assIn == 1 && assOut == 1 && !assSrt.Contains("Kommentar", StringComparison.Ordinal),
-      "ASS: die Dialogue-Zeile bleibt, der Comment fällt weg", $"{assIn} → {assOut}");
+Check(okAss && assIn == 1 && assOut == 1 && !assSrt.Contains("Comment", StringComparison.Ordinal),
+      "ASS: the dialogue line stays, the comment drops", $"{assIn} → {assOut}");
 Check(assSrt.Contains("00:00:01,500 --> 00:00:03,000", StringComparison.Ordinal),
-      "ASS: Zentisekunden werden zu Millisekunden", assSrt.Split('\n').Skip(1).FirstOrDefault() ?? "");
-Check(!assSrt.Contains('{') && !assSrt.Contains("\\N", StringComparison.Ordinal) && assSrt.Contains("Hallo\nWelt du", StringComparison.Ordinal),
-      "ASS: Markup weg, \\N zum Umbruch, \\h zum Leerzeichen");
+      "ASS: centiseconds become milliseconds", assSrt.Split('\n').Skip(1).FirstOrDefault() ?? "");
+Check(!assSrt.Contains('{') && !assSrt.Contains("\\N", StringComparison.Ordinal) && assSrt.Contains("Hello\nWorld you", StringComparison.Ordinal),
+      "ASS: markup gone, \\N to line break, \\h to space");
 
-// 3. ASS: Überlappung abschneiden statt verschmelzen
+// 3. ASS: cut overlap instead of merging
 string assUeberlapp = AssKopf
-    + "\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,Erster Satz\n"
-    + "Dialogue: 0,0:00:02.00,0:00:04.00,Default,,0,0,0,,Zweiter Satz\n";
+    + "\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,First sentence\n"
+    + "Dialogue: 0,0:00:02.00,0:00:04.00,Default,,0,0,0,,Second sentence\n";
 bool okUeber = SubtitleFormats.TryConvert(assUeberlapp, "x.ass", out string ueberSrt, out _, out int ueberOut);
 Check(okUeber && ueberOut == 2
       && ueberSrt.Contains("00:00:00,000 --> 00:00:02,000", StringComparison.Ordinal)
       && ueberSrt.Contains("00:00:02,000 --> 00:00:04,000", StringComparison.Ordinal),
-      "ASS: zwei gleichzeitige Zeilen werden zwei Cues, der erste wird gekürzt", ueberSrt.Replace("\n", " ⏎ "));
+      "ASS: two simultaneous lines become two cues, the first is shortened", ueberSrt.Replace("\n", " ⏎ "));
 
-// 4. Nicht-lateinische Schrift bleibt zeichengleich
+// 4. Non-Latin script stays character-identical
 string arabisch = "أنا أتحدث معك الآن";
 string chinesisch = "我因伤导致下肢瘫痪";
 string assFremd = AssKopf
@@ -106,34 +106,34 @@ string assFremd = AssKopf
     + "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,," + chinesisch + "\n";
 SubtitleFormats.TryConvert(assFremd, "x.ass", out string fremdSrt, out _, out _);
 Check(fremdSrt.Contains(arabisch, StringComparison.Ordinal) && fremdSrt.Contains(chinesisch, StringComparison.Ordinal),
-      "ASS: arabischer und chinesischer Text kommen zeichengleich heraus");
+      "ASS: Arabic and Chinese text come out character-identical");
 
-// 5. MicroDVD: nur mit belegter Bildrate
-string mdvd = "{1}{1}25.0\n{25}{50}Erste Zeile|Zweite Zeile\n";
+// 5. MicroDVD: only with given frame rate
+string mdvd = "{1}{1}25.0\n{25}{50}First line|Second line\n";
 bool okMdvd = SubtitleFormats.TryConvert(mdvd, "film_25fps.sub", out string mdvdSrt, out _, out int mdvdOut);
 Check(okMdvd && mdvdOut == 1 && mdvdSrt.Contains("00:00:01,000 --> 00:00:02,000", StringComparison.Ordinal),
-      "MicroDVD: Bildrate aus der Kopfzeile, Frame 25 = 1 s bei 25 fps", mdvdSrt.Split('\n').Skip(1).FirstOrDefault() ?? "");
+      "MicroDVD: frame rate from the header line, frame 25 = 1 s at 25 fps", mdvdSrt.Split('\n').Skip(1).FirstOrDefault() ?? "");
 Check(SubtitleFormats.TryConvert("{25}{50}Text\n", "film_23.976fps.sub", out string mdvdName, out _, out _)
       && mdvdName.Contains("00:00:01,04", StringComparison.Ordinal),
-      "MicroDVD: Bildrate aus dem Dateinamen (23.976 fps)");
+      "MicroDVD: frame rate from the file name (23.976 fps)");
 Check(!SubtitleFormats.TryConvert("{25}{50}Text\n", "Matrix-ru2.sub", out string mdvdOhne, out _, out _)
       && mdvdOhne == "{25}{50}Text\n",
-      "MicroDVD ohne Bildrate wird nicht umgewandelt");
+      "MicroDVD without frame rate is not converted");
 
 // 6. WebVTT
-string vtt = "WEBVTT\n\nNOTE das ist ein Hinweis\n\n00:01.000 --> 00:02.500 align:start position:0%\n<i>Hallo</i>\n\n";
+string vtt = "WEBVTT\n\nNOTE this is a hint\n\n00:01.000 --> 00:02.500 align:start position:0%\n<i>Hello</i>\n\n";
 bool okVtt = SubtitleFormats.TryConvert(vtt, "x.vtt", out string vttSrt, out _, out int vttOut);
 Check(okVtt && vttOut == 1 && vttSrt.Contains("00:00:01,000 --> 00:00:02,500", StringComparison.Ordinal),
-      "WebVTT: kurze Zeitform, Cue-Einstellungen und NOTE-Block werden verarbeitet", vttSrt.Replace("\n", " ⏎ "));
-Check(!vttSrt.Contains('<') && vttSrt.Contains("Hallo", StringComparison.Ordinal),
-      "WebVTT: Markup weg, Text bleibt");
+      "WebVTT: short time form, cue settings and NOTE block are processed", vttSrt.Replace("\n", " ⏎ "));
+Check(!vttSrt.Contains('<') && vttSrt.Contains("Hello", StringComparison.Ordinal),
+      "WebVTT: markup gone, text stays");
 
-// 7. SRT wird nicht angefasst
-string srt = "1\n00:00:01,000 --> 00:00:02,000\nHallo\n\n";
+// 7. SRT is not touched
+string srt = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n";
 Check(!SubtitleFormats.TryConvert(srt, "x.srt", out string srtOut, out _, out _) && srtOut == srt,
-      "SRT bleibt unverändert");
+      "SRT stays unchanged");
 
-// 8. Die Verdrahtung: die Umwandlung sitzt VOR dem ersten Gate
+// 8. The wiring: the conversion sits BEFORE the first gate
 string repo = args.Length > 0 ? args[0] : AppContext.BaseDirectory;
 string pipeline = Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs");
 if (!File.Exists(pipeline))
@@ -145,15 +145,15 @@ string quelle = File.ReadAllText(pipeline);
 int umwandlung = quelle.IndexOf("ConvertForeignContainer(raw, language, fileForLog)", StringComparison.Ordinal);
 int unsichtbar = quelle.IndexOf("CorrectInvisibleCues(raw, language);", StringComparison.Ordinal);
 Check(umwandlung >= 0 && unsichtbar > umwandlung,
-      "die Umwandlung steht in PrepareFetchedBytes vor dem Unsichtbar-Schnitt",
-      umwandlung < 0 ? "Aufruf fehlt" : $"{umwandlung} < {unsichtbar}");
+      "the conversion sits in PrepareFetchedBytes before the invisible cut",
+      umwandlung < 0 ? "call missing" : $"{umwandlung} < {unsichtbar}");
 
 Console.WriteLine();
 if (failures == 0)
 {
-    Console.WriteLine(">>> FORMATS OK: 17/17 Pruefungen bestanden");
+    Console.WriteLine(">>> FORMATS OK: 17/17 checks passed");
     return 0;
 }
 
-Console.WriteLine($">>> FORMATS FAIL: {failures} rot");
+Console.WriteLine($">>> FORMATS FAIL: {failures} red");
 return 1;

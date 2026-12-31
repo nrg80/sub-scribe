@@ -218,11 +218,11 @@ public static class DriftGate
         // DL-27: the all-caps rule applies only when the FILE uses lower-case letters at
         // all. Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
         // lower case; there the rule would discard every dialogue line as noise.
-        bool grossRegel = BenutztKleinbuchstaben(texte);
+        bool upperRule = UsesLowercase(texte);
         var weights = new List<double>(texte.Count);
         foreach (string text in texte)
         {
-            weights.Add(IsSpeechCue(text, grossRegel) ? 1.0 : 0.0);
+            weights.Add(IsSpeechCue(text, upperRule) ? 1.0 : 0.0);
         }
 
         var order = Enumerable.Range(0, starts.Count).OrderBy(i => starts[i]).ToArray();
@@ -239,14 +239,14 @@ public static class DriftGate
     /// <param name="texte">Cue texts of the file.</param>
     /// <returns>True when at least <see cref="CapsRuleMinLowercaseShare"/> of the lines carry a
     /// lower-case letter.</returns>
-    public static bool BenutztKleinbuchstaben(IReadOnlyList<string> texte)
+    public static bool UsesLowercase(IReadOnlyList<string> texte)
     {
         if (texte.Count == 0)
         {
             return true;
         }
 
-        int mitKlein = 0;
+        int withLower = 0;
         foreach (string text in texte)
         {
             // DL-27: markup and credit lines do not count. Measured on an Arabic file
@@ -256,11 +256,11 @@ public static class DriftGate
             string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
             if (ohneTags.Any(char.IsLower))
             {
-                mitKlein++;
+                withLower++;
             }
         }
 
-        return (double)mitKlein / texte.Count >= CapsRuleMinLowercaseShare;
+        return (double)withLower / texte.Count >= CapsRuleMinLowercaseShare;
     }
 
     /// <summary>
@@ -285,7 +285,7 @@ public static class DriftGate
     /// property of a sound word but the spelling of the whole file (DL-27).
     /// </param>
     /// <returns><c>true</c> when the line is dialogue.</returns>
-    public static bool IsSpeechCue(string text, bool grossRegel)
+    public static bool IsSpeechCue(string text, bool upperRule)
     {
         string t = Regex.Replace(text, "<[^>]*>", " ").Trim();
         if (t.Length == 0)
@@ -318,7 +318,7 @@ public static class DriftGate
 
         // A bare sound word: all capitals, no lower case letter at all. DL-27: only when the file
         // uses lower-case letters at all — otherwise that is the spelling, not a sound word.
-        if (grossRegel && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
+        if (upperRule && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
         {
             return false;
         }
@@ -362,7 +362,7 @@ public static class DriftGate
         // ceiling"): the envelope depends on file and track, not on the subtitle. It is therefore
         // stored ONCE per episode and read for the following candidates of the same episode — the
         // audio comparison cost 22 s median on 05.12.2026, and an episode has several candidates.
-        if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] zwischengespeichert))
+        if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] wasCached))
         {
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
@@ -370,8 +370,8 @@ public static class DriftGate
                 "[Sub Scribe-Cache] audio fit hit {File} ({Track}) — {N} frame(s), DL-19",
                 Path.GetFileName(mediaPath),
                 audioMap,
-                zwischengespeichert.Length);
-            return zwischengespeichert;
+                wasCached.Length);
+            return wasCached;
         }
 
         int frame = (int)Math.Round(SampleRate * FrameSec);

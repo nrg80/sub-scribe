@@ -72,7 +72,7 @@ public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status,
 public sealed record Addic7edResolve(string Kind, int Number, string Slug, int Status, string? Note)
 {
     /// <summary>Nothing found.</summary>
-    public static Addic7edResolve Nichts(int status, string? note) => new("none", 0, string.Empty, status, note);
+    public static Addic7edResolve Nothing(int status, string? note) => new("none", 0, string.Empty, status, note);
 
     /// <summary>Gets whether the search found anything at all.</summary>
     public bool Found => Kind is not "none";
@@ -154,12 +154,12 @@ public sealed class Addic7edClient
         "uploaded by <a href='/user/\\d+'\\s*>([^<]+)</a>", RegexOptions.IgnoreCase);
 
     /// <summary>One line of the flat result list (<c>serie/Show/1/1/Title</c>).</summary>
-    private static readonly Regex TrefferZeile = new(
+    private static readonly Regex HitRow = new(
         "href=\"serie/(?<slug>[^/\"]+)/(?<s>\\d+)/(?<e>\\d+)/[^\"]*\"[^>]*>(?<text>[^<]*)</a>",
         RegexOptions.IgnoreCase);
 
     /// <summary>The file name the site sends along with the body.</summary>
-    private static readonly Regex DateiName = new(
+    private static readonly Regex FileNameRegex = new(
         "filename=\"?([^\";]+)\"?", RegexOptions.IgnoreCase);
 
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.Singleline);
@@ -206,16 +206,16 @@ public sealed class Addic7edClient
         ResetStatus();
         if (string.IsNullOrWhiteSpace(name))
         {
-            return Addic7edResolve.Nichts(0, "no name");
+            return Addic7edResolve.Nothing(0, "no name");
         }
 
-        // SR-37 (operator order 23.12.2026: "Laesst sich das cachen?"): the site's OWN number for
+        // SR-37 (operator order 23.12.2026: "Can this be cached?"): the site's OWN number for
         // this name is remembered once — measured in one prod run: 43 requests of 10 to 38 s, all of
         // them the same series resolved again. Only a number the site really named is stored.
-        if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? gemerkt)
-            && !string.IsNullOrWhiteSpace(gemerkt))
+        if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? rememberedValue)
+            && !string.IsNullOrWhiteSpace(rememberedValue))
         {
-            string[] teile = gemerkt.Split('|');
+            string[] parts = rememberedValue.Split('|');
 
             // SR-36: the search page does not always hand over a series NUMBER — when it answers
             // the flat result list, the only lasting thing it names is the SLUG. That slug was
@@ -223,40 +223,40 @@ public sealed class Addic7edClient
             // (measured 24.12.2026: 793 searches for 66 titles, 213 of them real, median 7.1 s,
             // 31.6 s at the top — Star Trek Picard paid it once per episode). The slug addresses the
             // episode page just as well, so it is kept like the number.
-            if (teile.Length >= 2
-                && teile[0] == "slug"
-                && !string.IsNullOrWhiteSpace(teile[1]))
+            if (parts.Length >= 2
+                && parts[0] == "slug"
+                && !string.IsNullOrWhiteSpace(parts[1]))
             {
                 LastStatus = 200;
-                _trace?.Invoke($"addic7ed Kennung \"{teile[1]}\" für \"{name}\" aus dem Regal (SR-36)");
-                return new Addic7edResolve("slug", 0, teile[1], 200, "remembered (SR-36)");
+                _trace?.Invoke($"addic7ed identifier \"{parts[1]}\" for \"{name}\" from the shelf (SR-36)");
+                return new Addic7edResolve("slug", 0, parts[1], 200, "remembered (SR-36)");
             }
 
-            if (teile.Length >= 2
-                && teile[0] is "show" or "movie"
-                && int.TryParse(teile[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl)
-                && zahl > 0)
+            if (parts.Length >= 2
+                && parts[0] is "show" or "movie"
+                && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int number)
+                && number > 0)
             {
                 LastStatus = 200;
-                _trace?.Invoke($"addic7ed Nummer {zahl} für \"{name}\" aus dem Regal (SR-37)");
-                return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (SR-37)");
+                _trace?.Invoke($"addic7ed number {number} for \"{name}\" from the shelf (SR-37)");
+                return new Addic7edResolve(parts[0], number, parts.Length > 2 ? parts[2] : string.Empty, 200, "remembered (SR-37)");
             }
         }
 
-        string adresse = BaseUrl + "/search.php?search=" + Uri.EscapeDataString(name.Trim());
-        using HttpResponseMessage antwort = await SendeAsync(
-            adresse, BaseUrl + "/", HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
+        string url = BaseUrl + "/search.php?search=" + Uri.EscapeDataString(name.Trim());
+        using HttpResponseMessage response = await SendAsync(
+            url, BaseUrl + "/", HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
 
-        if (!antwort.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return Addic7edResolve.Nichts(LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
+            return Addic7edResolve.Nothing(LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        string pfad = antwort.RequestMessage?.RequestUri?.AbsolutePath ?? "/search.php";
+        string path = response.RequestMessage?.RequestUri?.AbsolutePath ?? "/search.php";
 
-        if (pfad.StartsWith(ShowPfad, StringComparison.Ordinal)
-            && int.TryParse(pfad[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
+        if (path.StartsWith(ShowPfad, StringComparison.Ordinal)
+            && int.TryParse(path[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
             && showId > 0)
         {
             // SR-37: the number the site named is kept — the next episode of this series reads it
@@ -265,8 +265,8 @@ public sealed class Addic7edClient
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (pfad.StartsWith(MoviePfad, StringComparison.Ordinal)
-            && int.TryParse(pfad[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
+        if (path.StartsWith(MoviePfad, StringComparison.Ordinal)
+            && int.TryParse(path[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
             SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // SR-37
@@ -274,33 +274,33 @@ public sealed class Addic7edClient
         }
 
         // The site answered the search page: the flat list of episodes (50 rows at most).
-        string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        string html = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
         if (!isSeries)
         {
             // The list carries episode lines; a film that lands here was not resolved to a film page.
-            return Addic7edResolve.Nichts(LastStatus, "the result list carries no film page");
+            return Addic7edResolve.Nothing(LastStatus, "the result list carries no film page");
         }
 
-        IReadOnlyList<(string Slug, int Season, int Episode, string Text)> zeilen = ParseSuche(html);
-        var passend = zeilen
+        IReadOnlyList<(string Slug, int Season, int Episode, string Text)> rows = ParseSuche(html);
+        var passend = rows
             .Where(z => z.Season == season && z.Episode == episode)
             .ToList();
 
         if (passend.Count == 0)
         {
-            return Addic7edResolve.Nichts(
+            return Addic7edResolve.Nothing(
                 LastStatus,
-                zeilen.Count.ToString(CultureInfo.InvariantCulture) + " result row(s), none for S"
+                rows.Count.ToString(CultureInfo.InvariantCulture) + " result row(s), none for S"
                 + season.ToString(CultureInfo.InvariantCulture) + "E" + episode.ToString(CultureInfo.InvariantCulture));
         }
 
         // Several series may carry the same S/E; the one whose line carries the wanted name wins,
         // otherwise the site's first. Compared in the punctuation-free form (SR-36): the printed row
         // carries the episode title behind a colon and a dash.
-        string gesucht = Addic7edLanguages.TitelForm(name);
+        string wasSearched = Addic7edLanguages.TitleForm(name);
         string slug = passend.FirstOrDefault(z =>
-            Addic7edLanguages.TitelForm(z.Text).Contains(gesucht, StringComparison.Ordinal)).Slug;
+            Addic7edLanguages.TitleForm(z.Text).Contains(wasSearched, StringComparison.Ordinal)).Slug;
         bool benannt = !string.IsNullOrEmpty(slug);
         if (!benannt)
         {
@@ -330,23 +330,23 @@ public sealed class Addic7edClient
     {
         ResetStatus();
         string langs = "|" + languageId + "|";
-        string adresse = BaseUrl + "/ajax_loadShow.php?show=" + showId.ToString(CultureInfo.InvariantCulture)
+        string url = BaseUrl + "/ajax_loadShow.php?show=" + showId.ToString(CultureInfo.InvariantCulture)
             + "&season=" + season.ToString(CultureInfo.InvariantCulture)
             + "&langs=" + Uri.EscapeDataString(langs)
             + "&hd=-1&hi=-1";
 
-        // SR-37 (Betreiber 23.12.2026: "Dann addicted verbessern"): the season table is a page about
-        // the SERIES and the season, not about the file — measured the same day: 6,3 s for German and
-        // 7,5 s for English, paid again for every single episode of that season. It therefore goes into
+        // SR-37 (operator 23.12.2026: "Then improve Addic7ed"): the season table is a page about
+        // the SERIES and the season, not about the file — measured the same day: 6.3 s for German and
+        // 7.5 s for English, paid again for every single episode of that season. It therefore goes into
         // the answer shelf (one hour, as every other page answer), and an episode of the same season
         // reads it instead of asking again.
-        string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|"
+        string pageKey = showId.ToString(CultureInfo.InvariantCulture) + "|"
             + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
 
         // SR-34: the season page is a page like any other — it goes through the one shelf, so the
         // private season scope of SR-37 is gone. The key is the URL, not a composed triple.
         string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
-        HtmlShelf.Fetch geholt = await SeiteMitRegalAsync(adresse, referer, ct).ConfigureAwait(false);
+        HtmlShelf.Fetch geholt = await FetchShelfPageAsync(url, referer, ct).ConfigureAwait(false);
         LastStatus = geholt.Status;
 
         if (geholt.Status < 200 || geholt.Status > 299 || geholt.Body is null)
@@ -355,7 +355,7 @@ public sealed class Addic7edClient
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} gelesen (SR-34)");
+        _trace?.Invoke($"addic7ed season page {pageKey} read (SR-34)");
         return new Addic7edAnswer(ParseStaffel(geholt.Body), LastStatus, null);
     }
 
@@ -374,8 +374,8 @@ public sealed class Addic7edClient
             return new Addic7edAnswer(Array.Empty<Addic7edRow>(), 0, "no page");
         }
 
-        string adresse = BaseUrl + pagePath;
-        HtmlShelf.Fetch geholt = await SeiteMitRegalAsync(adresse, BaseUrl + "/", ct).ConfigureAwait(false);
+        string url = BaseUrl + pagePath;
+        HtmlShelf.Fetch geholt = await FetchShelfPageAsync(url, BaseUrl + "/", ct).ConfigureAwait(false);
         LastStatus = geholt.Status;
 
         if (geholt.Status == (int)HttpStatusCode.NotFound)
@@ -410,12 +410,12 @@ public sealed class Addic7edClient
         }
 
         string referer = refererPath.StartsWith('/') ? BaseUrl + refererPath : BaseUrl + "/";
-        string adresse = BaseUrl + downloadPath;
-        using HttpResponseMessage antwort = await SendeAsync(
-            adresse, referer, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
+        string url = BaseUrl + downloadPath;
+        using HttpResponseMessage response = await SendAsync(
+            url, referer, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
 
-        if (!antwort.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
             return new Addic7edDownload(
                 Array.Empty<byte>(), string.Empty, LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
@@ -424,12 +424,12 @@ public sealed class Addic7edClient
         // SR-29: the site's content-type LIES — it says `text/srt; charset=` (empty) resp.
         // `charset=ASCII` on a file that is UTF-8 without a BOM. The bytes are therefore handed on
         // unchanged; the run's own decoder decides.
-        byte[] roh = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        byte[] roh = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
 
         string name = string.Empty;
-        if (antwort.Content.Headers.TryGetValues("Content-Disposition", out IEnumerable<string>? werte))
+        if (response.Content.Headers.TryGetValues("Content-Disposition", out IEnumerable<string>? values))
         {
-            Match m = DateiName.Match(string.Join(" ", werte));
+            Match m = FileNameRegex.Match(string.Join(" ", values));
             if (m.Success)
             {
                 name = m.Groups[1].Value.Trim();
@@ -447,15 +447,15 @@ public sealed class Addic7edClient
     /// <returns>One row per file, in the site's order.</returns>
     public static IReadOnlyList<Addic7edRow> ParseStaffel(string html)
     {
-        var zeilen = new List<Addic7edRow>();
+        var rows = new List<Addic7edRow>();
         if (string.IsNullOrEmpty(html))
         {
-            return zeilen;
+            return rows;
         }
 
-        foreach (Match treffer in TabellenZeile.Matches(html))
+        foreach (Match hit in TabellenZeile.Matches(html))
         {
-            var zellen = Zelle.Matches(treffer.Groups[1].Value)
+            var zellen = Zelle.Matches(hit.Groups[1].Value)
                 .Select(m => m.Groups[1].Value)
                 .ToList();
 
@@ -470,14 +470,14 @@ public sealed class Addic7edClient
                 continue;
             }
 
-            string pfad = "/" + link.Groups[1].Value;
-            zeilen.Add(new Addic7edRow(
+            string path = "/" + link.Groups[1].Value;
+            rows.Add(new Addic7edRow(
                 Zahl(zellen[0]),
                 Zahl(zellen[1]),
                 Text(zellen[3]),
                 Text(zellen[4]),
-                SubIdOf(pfad),
-                pfad,
+                SubIdOf(path),
+                path,
                 zellen[5].Contains("Completed", StringComparison.OrdinalIgnoreCase),
                 Haken(zellen[7]),
                 Haken(zellen[6]),
@@ -488,7 +488,7 @@ public sealed class Addic7edClient
                 string.Empty));
         }
 
-        return zeilen;
+        return rows;
     }
 
     /// <summary>
@@ -500,10 +500,10 @@ public sealed class Addic7edClient
     /// <returns>One row per file, in the site's order.</returns>
     public static IReadOnlyList<Addic7edRow> ParseSeite(string html)
     {
-        var zeilen = new List<Addic7edRow>();
+        var rows = new List<Addic7edRow>();
         if (string.IsNullOrEmpty(html))
         {
-            return zeilen;
+            return rows;
         }
 
         MatchCollection bloecke = Block.Matches(html);
@@ -519,18 +519,18 @@ public sealed class Addic7edClient
                 continue;
             }
 
-            string pfad = "/" + link.Groups[1].Value;
-            Match sprache = SprachZelle.Match(block);
+            string path = "/" + link.Groups[1].Value;
+            Match language = SprachZelle.Match(block);
             Match abrufe = Abrufe.Match(block);
             Match hochlader = Hochlader.Match(block);
 
-            zeilen.Add(new Addic7edRow(
+            rows.Add(new Addic7edRow(
                 0,
                 0,
-                sprache.Success ? WebUtility.HtmlDecode(sprache.Groups[1].Value.Trim()) : string.Empty,
+                language.Success ? WebUtility.HtmlDecode(language.Groups[1].Value.Trim()) : string.Empty,
                 Text(kopf.Groups[1].Value),
-                SubIdOf(pfad),
-                pfad,
+                SubIdOf(path),
+                path,
                 block.Contains("<b>Completed", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Corrected\"", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Hearing Impaired\"", StringComparison.OrdinalIgnoreCase),
@@ -538,7 +538,7 @@ public sealed class Addic7edClient
                 hochlader.Success ? WebUtility.HtmlDecode(hochlader.Groups[1].Value.Trim()) : string.Empty));
         }
 
-        return zeilen;
+        return rows;
     }
 
     /// <summary>
@@ -549,28 +549,28 @@ public sealed class Addic7edClient
     /// <returns>Slug, season, episode and the printed line.</returns>
     public static IReadOnlyList<(string Slug, int Season, int Episode, string Text)> ParseSuche(string html)
     {
-        var zeilen = new List<(string, int, int, string)>();
+        var rows = new List<(string, int, int, string)>();
         var gesehen = new HashSet<string>(StringComparer.Ordinal);
         if (string.IsNullOrEmpty(html))
         {
-            return zeilen;
+            return rows;
         }
 
-        foreach (Match m in TrefferZeile.Matches(html))
+        foreach (Match m in HitRow.Matches(html))
         {
             string slug = m.Groups["slug"].Value;
-            int staffel = Zahl(m.Groups["s"].Value);
-            int folge = Zahl(m.Groups["e"].Value);
+            int season = Zahl(m.Groups["s"].Value);
+            int episode = Zahl(m.Groups["e"].Value);
             string text = WebUtility.HtmlDecode(m.Groups["text"].Value.Trim());
-            if (slug.Length == 0 || !gesehen.Add(slug + "/" + staffel.ToString(CultureInfo.InvariantCulture) + "/" + folge.ToString(CultureInfo.InvariantCulture)))
+            if (slug.Length == 0 || !gesehen.Add(slug + "/" + season.ToString(CultureInfo.InvariantCulture) + "/" + episode.ToString(CultureInfo.InvariantCulture)))
             {
                 continue;
             }
 
-            zeilen.Add((slug, staffel, folge, text));
+            rows.Add((slug, season, episode, text));
         }
 
-        return zeilen;
+        return rows;
     }
 
     /// <summary>
@@ -629,43 +629,43 @@ public sealed class Addic7edClient
     /// SR-34: every page of this client goes through the one shelf. The season page and the episode
     /// page are the same kind of read — same URL, same lifetime, one row.
     /// </summary>
-    /// <param name="adresse">The full address.</param>
+    /// <param name="url">The full address.</param>
     /// <param name="referer">The referer the site expects.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The status and the page text.</returns>
-    private async Task<HtmlShelf.Fetch> SeiteMitRegalAsync(string adresse, string referer, CancellationToken ct)
+    private async Task<HtmlShelf.Fetch> FetchShelfPageAsync(string url, string referer, CancellationToken ct)
         => await HtmlShelf.GetAsync(
             "addic7ed",
-            adresse,
+            url,
             async token =>
             {
-                using HttpResponseMessage antwort = await SendeAsync(
-                    adresse, referer, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
-                int stand = (int)antwort.StatusCode;
-                if (!antwort.IsSuccessStatusCode)
+                using HttpResponseMessage response = await SendAsync(
+                    url, referer, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+                int stand = (int)response.StatusCode;
+                if (!response.IsSuccessStatusCode)
                 {
                     return new HtmlShelf.Fetch(stand, null);
                 }
 
-                return new HtmlShelf.Fetch(stand, await antwort.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                return new HtmlShelf.Fetch(stand, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
             },
             ct,
             _logger).ConfigureAwait(false);
 
-    private async Task<HttpResponseMessage> SendeAsync(
-        string adresse, string referer, HttpCompletionOption modus, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(
+        string url, string referer, HttpCompletionOption modus, CancellationToken ct)
     {
-        using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
         // The site answers a trimmed page without a browser user agent and needs no login for what this
         // source does; the referer is mandatory for a download (measured) and harmless elsewhere.
-        anfrage.Headers.TryAddWithoutValidation(
+        request.Headers.TryAddWithoutValidation(
             "User-Agent",
             "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36");
-        anfrage.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9,de;q=0.8");
-        anfrage.Headers.TryAddWithoutValidation("Referer", referer);
-        _trace?.Invoke("addic7ed GET " + adresse);
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9,de;q=0.8");
+        request.Headers.TryAddWithoutValidation("Referer", referer);
+        _trace?.Invoke("addic7ed GET " + url);
 
-        return await _http.SendAsync(anfrage, modus, ct).ConfigureAwait(false);
+        return await _http.SendAsync(request, modus, ct).ConfigureAwait(false);
     }
 }

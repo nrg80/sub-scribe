@@ -100,7 +100,7 @@ public sealed class OshashCache
 
     public void Store(string mediaPath, string hash, long size, long mtimeUnix)
     {
-        var zeile = new OshashEntity
+        var row = new OshashEntity
         {
             Id = mediaPath,
             Hash = hash,
@@ -108,11 +108,11 @@ public sealed class OshashCache
             MtimeUnix = mtimeUnix,
             Updated = DateTime.UtcNow
         };
-        _db.Oshashes.Upsert(zeile);
+        _db.Oshashes.Upsert(row);
 
         // ST-47: the seeder writes one hash row PER FILE and does not need it afterwards.
         // Without this hook every hash row sat in the context after a scan.
-        _db.Oshashes.ForgetAfterSave(zeile);
+        _db.Oshashes.ForgetAfterSave(row);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash store {Path} {Hash}", mediaPath, hash);
     }
 

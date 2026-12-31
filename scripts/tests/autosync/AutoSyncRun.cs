@@ -91,21 +91,21 @@ public static class AutoSyncRun
     }
 
     /// <summary>
-    /// Case 12 — UP-03: ein abgebrochener Lauf beendet ffmpeg WIRKLICH.
+    /// Case 12 — UP-03: a cancelled run really terminates ffmpeg.
     /// <para>
-    /// Operator-Zusage 18.11.2026 („Lauf starten, STOPP, `ps` muss leer sein"). Vorher brach nur das
-    /// Warten ab (`WaitForExitAsync(ct)`), der Prozess lief weiter und schrieb in ein Verzeichnis, das
-    /// der finally-Block bereits geloescht hatte. Beim regulaeren Lauf unsichtbar; mit dem vorgezogenen
-    /// Lauf (UP-03) waere es ein Waisenprozess, der die naechste Extraktion ueberholt.
+    /// Operator promise 18.11.2026 ("Start run, STOP, `ps` must be empty"). Before only the
+    /// wait broke (`WaitForExitAsync(ct)`), the process kept running and wrote into a directory that
+    /// the finally block had already deleted. Invisible in a normal run; with the early
+    /// run (UP-03) it would be an orphan process that overtakes the next extraction.
     /// </para>
     /// <para>
-    /// Geprueft wird am ECHTEN Prozess, nicht am Quelltext: Extraktion starten, warten bis ein
-    /// ffmpeg-Prozess laeuft, Token abbrechen, und danach muss die Prozesszahl wieder auf den
-    /// Ausgangswert fallen. Fehlt ffmpeg oder eine Mediendatei, sagt der Fall das und zaehlt nicht als
-    /// Fehler — ein Umgebungslueck ist kein Regressionsbefund.
+    /// Checked on the REAL process, not the source code: start extraction, wait until an
+    /// ffmpeg process is running, cancel the token, and afterwards the process count must return to the
+    /// starting value. If ffmpeg or a media file is missing, the case states that and does not count as a
+    /// regression finding — an environment gap is not a regression finding.
     /// </para>
     /// </summary>
-    /// <returns>Zahl der fehlgeschlagenen Pruefungen dieses Falls.</returns>
+    /// <returns>Number of failed checks in this case.</returns>
     private static int CancelledExtractionStopsFfmpeg()
     {
         int f = 0;
@@ -136,9 +136,9 @@ public static class AutoSyncRun
             return f;
         }
 
-        // Der erste Untertitel-Index ist nicht in jeder Datei vorhanden; ffmpeg bricht dann sofort ab
-        // (gemessen: exit 234, kein Prozess zu sehen). Deshalb werden Kandidaten durchprobiert, bis
-        // einer wirklich liest — ein Umgebungslueck darf den Fall nicht als Regression erscheinen lassen.
+        // The first subtitle index is not present in every file; ffmpeg then aborts immediately
+        // (measured: exit 234, no process visible). Therefore candidates are tried until
+        // one really reads — an environment gap must not make the case appear as a regression.
         var kandidaten = new System.Collections.Generic.List<string>();
         foreach (string wurzel in new[] { "/data/movies", "/media/films" })
         {
@@ -159,7 +159,7 @@ public static class AutoSyncRun
             return f;
         }
 
-        int vorher = FfmpegProzesse();
+        int beforeNow = FfmpegProcesses();
         System.Threading.CancellationTokenSource? cts = null;
         System.Threading.Tasks.Task<(System.Collections.Generic.Dictionary<int, string?> Texts, int ExitCode)>? lauf = null;
         bool lief = false;
@@ -177,7 +177,7 @@ public static class AutoSyncRun
             for (int i = 0; i < 15 && !lief; i++)
             {
                 System.Threading.Thread.Sleep(100);
-                lief = FfmpegProzesse() > vorher;
+                lief = FfmpegProcesses() > beforeNow;
             }
 
             if (lief)
@@ -191,7 +191,7 @@ public static class AutoSyncRun
                     new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration(),
                     cts.Token);
 
-                // Den Probeprozess beenden, dann neu messen: der Abbruch unten gilt dem zweiten Lauf.
+                // End the probe process, then measure again: the cancellation below applies to the second run.
                 versuch.Cancel();
                 try
                 {
@@ -199,10 +199,10 @@ public static class AutoSyncRun
                 }
                 catch (Exception)
                 {
-                    // Erwartet: der Probe-Lauf wird abgebrochen.
+                    // Expected: the probe run is cancelled.
                 }
 
-                for (int i = 0; i < 30 && FfmpegProzesse() > vorher; i++)
+                for (int i = 0; i < 30 && FfmpegProcesses() > beforeNow; i++)
                 {
                     System.Threading.Thread.Sleep(100);
                 }
@@ -210,7 +210,7 @@ public static class AutoSyncRun
                 for (int i = 0; i < 20 && !lief; i++)
                 {
                     System.Threading.Thread.Sleep(100);
-                    lief = FfmpegProzesse() > vorher;
+                    lief = FfmpegProcesses() > beforeNow;
                 }
 
                 break;
@@ -223,7 +223,7 @@ public static class AutoSyncRun
             return f;
         }
 
-        Check("the extraction really starts an ffmpeg process", lief, $"prozesse {FfmpegProzesse()} (vorher {vorher})");
+        Check("the extraction really starts an ffmpeg process", lief, $"processes {FfmpegProcesses()} (before {beforeNow})");
         f += lief ? 0 : 1;
 
         cts.Cancel();
@@ -233,7 +233,7 @@ public static class AutoSyncRun
         }
         catch (OperationCanceledException)
         {
-            // Der Abbruch ist der erwartete Ausgang.
+            // The cancellation is the expected outcome.
         }
         catch (Exception ex)
         {
@@ -241,23 +241,23 @@ public static class AutoSyncRun
             f++;
         }
 
-        int nachher = FfmpegProzesse();
-        for (int i = 0; i < 30 && nachher > vorher; i++)
+        int afterwards = FfmpegProcesses();
+        for (int i = 0; i < 30 && afterwards > beforeNow; i++)
         {
             System.Threading.Thread.Sleep(100);
-            nachher = FfmpegProzesse();
+            afterwards = FfmpegProcesses();
         }
 
-        int nachReset = nachher;
-        Check("after the cancellation no ffmpeg process is left behind", nachReset <= vorher, $"prozesse {nachReset} (vorher {vorher})");
-        f += nachReset <= vorher ? 0 : 1;
+        int afterReset = afterwards;
+        Check("after the cancellation no ffmpeg process is left behind", afterReset <= beforeNow, $"processes {afterReset} (before {beforeNow})");
+        f += afterReset <= beforeNow ? 0 : 1;
 
         return f;
     }
 
-    /// <summary>UP-03: laufende ffmpeg-Prozesse dieses Rechners.</summary>
-    /// <returns>Die Anzahl.</returns>
-    private static int FfmpegProzesse()
+    /// <summary>UP-03: running ffmpeg processes on this machine.</summary>
+    /// <returns>The count.</returns>
+    private static int FfmpegProcesses()
         => System.Diagnostics.Process.GetProcessesByName("ffmpeg").Length;
 
     /// <summary>
@@ -987,10 +987,10 @@ public static class AutoSyncRun
 
         // And the parser must read it as a normal sidecar: right language, no HI, NOT forced.
         var parsed = kept == null ? null : SidecarNaming.Parse(System.IO.Path.GetFileNameWithoutExtension(kept), baseName);
-        bool parsedOk = parsed != null && parsed.Value.Lang == "ENG"
+        bool parsedOk = parsed != null && parsed.Value.langCode == "ENG"
                         && !parsed.Value.HearingImpaired && !parsed.Value.Forced;
         Check("the name parses as EN, not HI, not forced", parsedOk,
-            parsed == null ? "(not parsed)" : $"{parsed.Value.Lang} hi={parsed.Value.HearingImpaired} forced={parsed.Value.Forced}");
+            parsed == null ? "(not parsed)" : $"{parsed.Value.langCode} hi={parsed.Value.HearingImpaired} forced={parsed.Value.Forced}");
         f += parsedOk ? 0 : 1;
 
         // Numbering runs UPWARD and stops at 99. 51, 52, 53 … never 100, never 49.
@@ -1068,13 +1068,13 @@ public static class AutoSyncRun
         var oldBare = SidecarNaming.Parse($"{baseName}.en", baseName);
         var oldOneDigit = SidecarNaming.Parse($"{baseName}.eng.2", baseName);
         Check("a pre-DL-20 name without a number still parses",
-            oldBare != null && oldBare.Value.Lang == "ENG" && !oldBare.Value.HearingImpaired,
+            oldBare != null && oldBare.Value.langCode == "ENG" && !oldBare.Value.HearingImpaired,
             oldBare?.ToString() ?? "null");
         Check("a pre-DL-20 one-digit slot still parses",
-            oldOneDigit != null && oldOneDigit.Value.Lang == "ENG",
+            oldOneDigit != null && oldOneDigit.Value.langCode == "ENG",
             oldOneDigit?.ToString() ?? "null");
-        f += (oldBare != null && oldBare.Value.Lang == "ENG") ? 0 : 1;
-        f += (oldOneDigit != null && oldOneDigit.Value.Lang == "ENG") ? 0 : 1;
+        f += (oldBare != null && oldBare.Value.langCode == "ENG") ? 0 : 1;
+        f += (oldOneDigit != null && oldOneDigit.Value.langCode == "ENG") ? 0 : 1;
 
         // THE POINT of the number: the order Jellyfin lists is the ORDER OF THE NAMES. Asserted on
         // the names, not on the files, because that is what the player sorts. Corrected slots must
@@ -1203,7 +1203,7 @@ public static class AutoSyncRun
         f += summaryClean ? 0 : 1;
 
         // 5. THE SURVIVORS — what the removal must NOT have taken.
-        // SR-27: die Verbrannt-Liste wird je Quelle gelesen — der Anker folgt dem neuen Namen.
+        // SR-27: the burned list is read per source — the anchor follows the new name.
         bool memoryKept = src.Contains("_qaFails.GetSkippedBySource(", StringComparison.Ordinal);
         Check("the walk still consults the burned-release memory", memoryKept,
             memoryKept ? "GetSkippedCandidates still filters the walk" : "the memory filter was removed too");
@@ -1388,9 +1388,9 @@ public static class AutoSyncRun
             "DL-03 step 1 — FPS pre-check",
             "if (bytes == null || bytes.Length < 100)",
             "Gate 2: language verification",
-            "DL-03 Stufe 2 (structure, fixed part)",
+            "DL-03 step 2 (structure, fixed part)",
             "Gate 1: minimum cue count",
-            "DL-03 Stufe 2 (runtime)",
+            "DL-03 step 2 (runtime)",
             "Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(",
         };
 
@@ -1736,9 +1736,9 @@ public static class AutoSyncRun
             string src = System.IO.File.ReadAllText(pipeline);
             int canonical = System.Text.RegularExpressions.Regex.Matches(
                 src, @"[Ww]riteBytes\s*=\s*ContentHashRegistry\.EncodeCanonical\(").Count;
-            // SR-25: die Bannerbereinigung im Speicherweg ist entfallen — sie schrieb ihre Bytes
-            // kanonisch, und diese dritte Stelle gibt es nicht mehr. Übrig sind die zwei Korrekturen
-            // der Tracks, die weiterhin kanonisch schreiben müssen.
+            // SR-25: the banner cleanup in the memory path has been dropped — it wrote its bytes
+            // canonical, and this third place no longer exists. What remains are the two corrections
+            // of the tracks, which must still write canonical.
             Check("all corrected-file writes still go out canonical (two corrections)", canonical == 2,
                 $"EncodeCanonical {canonical}/2");
             f += canonical == 2 ? 0 : 1;

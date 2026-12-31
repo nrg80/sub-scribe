@@ -27,7 +27,7 @@ public static class SubtitleTextDecoding
     /// </summary>
     private static Encoding StrictUtf8 => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private static readonly UTF8Encoding Utf8MitBom = new(encoderShouldEmitUTF8Identifier: true);
+    private static readonly UTF8Encoding Utf8WithBom = new(encoderShouldEmitUTF8Identifier: true);
 
     /// <summary>
     /// Decodes subtitle bytes: BOM first, then strict UTF-8, then the legacy codepage of the
@@ -148,13 +148,13 @@ public static class SubtitleTextDecoding
     private static string? LanguageFromFileName(string path)
     {
         string name = Path.GetFileNameWithoutExtension(path);
-        int punkt = name.LastIndexOf('.');
-        if (punkt < 0 || punkt == name.Length - 1)
+        int point = name.LastIndexOf('.');
+        if (point < 0 || point == name.Length - 1)
         {
             return null;
         }
 
-        string rest = name[(punkt + 1)..];
+        string rest = name[(point + 1)..];
         int weiterer = rest.IndexOf('.', StringComparison.Ordinal);
         string token = weiterer >= 0 ? rest[..weiterer] : rest;
         return token.Length is >= 2 and <= 12 ? token : null;
@@ -182,22 +182,22 @@ public static class SubtitleTextDecoding
                 continue;
             }
 
-            int wert = 0;
+            int value = 0;
             foreach (char c in text)
             {
                 if (char.IsLetter(c))
                 {
-                    wert += 2;
+                    value += 2;
                 }
                 else if (char.IsControl(c) && c != '\n' && c != '\r' && c != '\t')
                 {
-                    wert -= 5;
+                    value -= 5;
                 }
             }
 
-            if (wert > besterWert)
+            if (value > besterWert)
             {
-                besterWert = wert;
+                besterWert = value;
                 bestes = text;
             }
         }

@@ -16,7 +16,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// was unusable, and which number it has just resolved itself.
 /// <para>
 /// WHY THIS ANSWER EXISTS. These four facts stood in the run as comparisons against exactly one
-/// source (<c>quelle == TvSubtitles</c>, three times, plus the movie number of the movie URL) — but they are
+/// source (<c>source == TvSubtitles</c>, three times, plus the movie number of the movie URL) — but they are
 /// observations of the source about its own path, not decisions of the run. Whoever puts them behind
 /// this interface lets the run ask and the source answer: a fifth source with its own path brings
 /// its answer along, without the run having to know it.

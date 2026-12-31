@@ -83,8 +83,8 @@ public class ScribeRun : ControllerBase
 
         // The same barrier as in the schedule, but ONLY this one: a disabled direction does not start
         // by hand either — there is no fire in the way there, but an operator setting.
-        bool eingeschaltet = dir == "download" ? config.AnyDownloadEnabled : config.AnyUploadEnabled;
-        if (!eingeschaltet)
+        bool enabled = dir == "download" ? config.AnyDownloadEnabled : config.AnyUploadEnabled;
+        if (!enabled)
         {
             return Ok(new { ok = false, started = false, reason = "direction-disabled" });
         }
@@ -99,13 +99,13 @@ public class ScribeRun : ControllerBase
         // Since RS-22 was dropped (30.11.2026) there is no schedule pre-check left that would have to
         // tell a scheduled run apart from a manual one — the reason remains for the log.
         // SR-24: the manual run deliberately does NOT fetch a fire scope; it always asks all engines.
-        string grund = "manual-" + dir;
-        bool gestartet = dispatcher.TriggerCycle(grund);
-        if (gestartet)
+        string reason = "manual-" + dir;
+        bool hasStarted = dispatcher.TriggerCycle(reason);
+        if (hasStarted)
         {
             LogUtil.Normal(_logger,
                 "[Sub Scribe-D] {Direction} run started by hand ({Reason}).",
-                dir == "download" ? "download" : "upload", grund);
+                dir == "download" ? "download" : "upload", reason);
         }
         else
         {
@@ -113,9 +113,9 @@ public class ScribeRun : ControllerBase
             // reason in plain text instead of a silent button.
             LogUtil.Normal(_logger,
                 "[Sub Scribe-D] {Direction} run started by hand ({Reason}) — refused: a cycle is already running or this direction is queued.",
-                dir == "download" ? "download" : "upload", grund);
+                dir == "download" ? "download" : "upload", reason);
         }
 
-        return Ok(new { ok = true, started = gestartet, reason = gestartet ? grund : "cycle-busy" });
+        return Ok(new { ok = true, started = hasStarted, reason = hasStarted ? reason : "cycle-busy" });
     }
 }

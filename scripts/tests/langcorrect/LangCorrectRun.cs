@@ -167,7 +167,7 @@ internal static class LangCorrectRun
         Check(downloadGate.Contains("is discarded and the next candidate is tried"),
             "… and its description says what happens instead of claiming an upload");
 
-        // ── 7. UP-10: der Erkenner spricht die Hausform ─────────────────────────
+        // ── 7. UP-10: the detector speaks the house form ─────────────────────────
         Console.WriteLine();
         Console.WriteLine("7. UP-10: the detector answers in the house form");
         Check(QaGates.DetectLanguage(german) == "DEU", "German text is detected as DEU, not DE");

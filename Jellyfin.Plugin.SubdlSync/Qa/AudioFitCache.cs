@@ -101,7 +101,7 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Validity in days (operator specification 05.12.2026: "3 tage"). Comes from the configuration;
+    /// Validity in days (operator specification 05.12.2026: "3 days"). Comes from the configuration;
     /// if it is missing, the default of 3 applies.
     /// </summary>
     public static int TtlDays
@@ -177,20 +177,20 @@ public static class AudioFitCache
 
         try
         {
-            string schluessel = Key(mediaPath, audioMap);
+            string key = Key(mediaPath, audioMap);
             using var cn = Open(db);
             using var cmd = cn.CreateCommand();
             cmd.CommandText = "select written_utc, levels from audio_fit where key = $key";
-            cmd.Parameters.AddWithValue("$key", schluessel);
+            cmd.Parameters.AddWithValue("$key", key);
             using SqliteDataReader leser = cmd.ExecuteReader();
             if (!leser.Read())
             {
-                Note("read miss \"{Key}\" — no entry (LG-09)", schluessel);
+                Note("read miss \"{Key}\" — no entry (LG-09)", key);
                 return false;
             }
 
-            long geschrieben = leser.GetInt64(0);
-            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - geschrieben > TimeSpan.FromDays(TtlDays).TotalSeconds)
+            long writtenCounts = leser.GetInt64(0);
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - writtenCounts > TimeSpan.FromDays(TtlDays).TotalSeconds)
             {
                 return false;
             }
@@ -215,14 +215,14 @@ public static class AudioFitCache
             }
 
             Note("read hit \"{Key}\" — {Count} value(s), written {Age:0.0} d ago (LG-09)",
-                schluessel, count, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - geschrieben) / 86400.0);
-            var gelesen = new double[count];
+                key, count, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - writtenCounts) / 86400.0);
+            var readCounts = new double[count];
             for (int i = 0; i < count; i++)
             {
-                gelesen[i] = BinaryPrimitives.ReadSingleLittleEndian(blob.AsSpan(HeaderBytes + (i * 4), 4));
+                readCounts[i] = BinaryPrimitives.ReadSingleLittleEndian(blob.AsSpan(HeaderBytes + (i * 4), 4));
             }
 
-            levels = gelesen;
+            levels = readCounts;
             return true;
         }
         catch (Exception)
@@ -268,20 +268,20 @@ public static class AudioFitCache
             // size before packing.
             byte[] blob = Packen(roh);
 
-            string schluessel = Key(mediaPath, audioMap);
+            string key = Key(mediaPath, audioMap);
             using var cn = Open(db);
             using var cmd = cn.CreateCommand();
             cmd.CommandText =
-                "insert into audio_fit (key, written_utc, bytes, levels) values ($key, $zeit, $bytes, $levels) "
-                + "on conflict(key) do update set written_utc = $zeit, bytes = $bytes, levels = $levels";
-            cmd.Parameters.AddWithValue("$key", schluessel);
-            cmd.Parameters.AddWithValue("$zeit", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                "insert into audio_fit (key, written_utc, bytes, levels) values ($key, $time, $bytes, $levels) "
+                + "on conflict(key) do update set written_utc = $time, bytes = $bytes, levels = $levels";
+            cmd.Parameters.AddWithValue("$key", key);
+            cmd.Parameters.AddWithValue("$time", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             cmd.Parameters.AddWithValue("$bytes", blob.Length);
             cmd.Parameters.AddWithValue("$levels", blob);
             cmd.ExecuteNonQuery();
 
             Prune(cn);
-            Note("write \"{Key}\" — {Count} value(s), {Bytes} B packed (LG-09)", schluessel, levels.Length, blob.Length);
+            Note("write \"{Key}\" — {Count} value(s), {Bytes} B packed (LG-09)", key, levels.Length, blob.Length);
             return true;
         }
         catch (Exception)
@@ -300,28 +300,28 @@ public static class AudioFitCache
     {
         lock (Sync)
         {
-            int entfernt = 0;
+            int removed = 0;
             try
             {
                 long grenze = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)TimeSpan.FromDays(TtlDays).TotalSeconds;
-                using (var alt = cn.CreateCommand())
+                using (var previous = cn.CreateCommand())
                 {
-                    alt.CommandText = "delete from audio_fit where written_utc < $grenze";
-                    alt.Parameters.AddWithValue("$grenze", grenze);
-                    entfernt += alt.ExecuteNonQuery();
+                    previous.CommandText = "delete from audio_fit where written_utc < $grenze";
+                    previous.Parameters.AddWithValue("$grenze", grenze);
+                    removed += previous.ExecuteNonQuery();
                 }
 
-                long summe;
-                using (var gesamt = cn.CreateCommand())
+                long runningSum;
+                using (var total = cn.CreateCommand())
                 {
-                    gesamt.CommandText = "select coalesce(sum(bytes), 0) from audio_fit";
-                    summe = Convert.ToInt64(gesamt.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
+                    total.CommandText = "select coalesce(sum(bytes), 0) from audio_fit";
+                    runningSum = Convert.ToInt64(total.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
                 }
 
                 long grenzeBytes = MaxBytes;
-                while (summe > grenzeBytes)
+                while (runningSum > grenzeBytes)
                 {
-                    long weg;
+                    long way;
                     string key;
                     using (var aeltester = cn.CreateCommand())
                     {
@@ -333,15 +333,15 @@ public static class AudioFitCache
                         }
 
                         key = leser.GetString(0);
-                        weg = leser.GetInt64(1);
+                        way = leser.GetInt64(1);
                         leser.Close();
                     }
 
-                    using var loeschen = cn.CreateCommand();
-                    loeschen.CommandText = "delete from audio_fit where key = $key";
-                    loeschen.Parameters.AddWithValue("$key", key);
-                    entfernt += loeschen.ExecuteNonQuery();
-                    summe -= weg;
+                    using var deleteCommand = cn.CreateCommand();
+                    deleteCommand.CommandText = "delete from audio_fit where key = $key";
+                    deleteCommand.Parameters.AddWithValue("$key", key);
+                    removed += deleteCommand.ExecuteNonQuery();
+                    runningSum -= way;
                 }
             }
             catch (Exception)
@@ -349,7 +349,7 @@ public static class AudioFitCache
                 // A cleanup that fails is not a failure of the fetch.
             }
 
-            return entfernt;
+            return removed;
         }
     }
 
@@ -363,13 +363,13 @@ public static class AudioFitCache
     {
         try
         {
-            using var ziel = new MemoryStream();
-            using (var zip = new System.IO.Compression.GZipStream(ziel, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+            using var target = new MemoryStream();
+            using (var zip = new System.IO.Compression.GZipStream(target, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
             {
                 zip.Write(roh, 0, roh.Length);
             }
 
-            return ziel.ToArray();
+            return target.ToArray();
         }
         catch (Exception)
         {
@@ -392,11 +392,11 @@ public static class AudioFitCache
 
         try
         {
-            using var quelle = new MemoryStream(blob);
-            using var zip = new System.IO.Compression.GZipStream(quelle, System.IO.Compression.CompressionMode.Decompress);
-            using var ziel = new MemoryStream();
-            zip.CopyTo(ziel);
-            return ziel.ToArray();
+            using var source = new MemoryStream(blob);
+            using var zip = new System.IO.Compression.GZipStream(source, System.IO.Compression.CompressionMode.Decompress);
+            using var target = new MemoryStream();
+            zip.CopyTo(target);
+            return target.ToArray();
         }
         catch (Exception)
         {
@@ -458,7 +458,7 @@ public static class AudioFitCache
         }
 
         string db = Path.Combine(dataFolder, "audio-fit.sqlite");
-        bool weg = false;
+        bool way = false;
         foreach (string path in new[] { db, db + "-wal", db + "-shm" })
         {
             try
@@ -467,7 +467,7 @@ public static class AudioFitCache
                 {
                     File.Delete(path);
                     Note("delete \"{File}\" — reset cleared the store (LG-09)", Path.GetFileName(path));
-                    weg = true;
+                    way = true;
                 }
             }
             catch (Exception)
@@ -476,7 +476,7 @@ public static class AudioFitCache
             }
         }
 
-        return weg;
+        return way;
     }
 
     /// <summary>

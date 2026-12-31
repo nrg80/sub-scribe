@@ -111,7 +111,7 @@ internal static class Program
             File.WriteAllText(undName, "1\n00:00:01,000 --> 00:00:02,000\nx\n");
             Check(SidecarNaming.Parse("The_Rainmaker_S02E03-HDTV-X264-NGP.und.01",
                                       "The_Rainmaker_S02E03-HDTV-X264-NGP") is { } undParsed
-                  && undParsed.Lang == null,
+                  && undParsed.langCode == null,
                 "an .und.01 sidecar parses as a sidecar with NO language (not 'UN', not invisible)");
             Check(SidecarNaming.List(media).Any(
                       x => x.Path.EndsWith(".und.01.srt", StringComparison.OrdinalIgnoreCase)),

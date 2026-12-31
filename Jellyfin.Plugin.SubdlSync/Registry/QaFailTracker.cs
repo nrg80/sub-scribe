@@ -90,34 +90,34 @@ public sealed class QaFailTracker
     /// <returns>Source → spent identifiers.</returns>
     public Dictionary<string, HashSet<string>> GetSkippedBySource(string itemId, string language)
     {
-        var ergebnis = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
         if (subjekt == null)
         {
-            return ergebnis;
+            return result;
         }
 
         // The same selection as GetSkippedCandidates: a row without a report and without a measurement
         // (kind = empty) blocks nothing — otherwise a candidate would fall out because of a one-off failure.
-        foreach (var zeile in SourceStore.BadApplesOf(_db, subjekt, language)
+        foreach (var row in SourceStore.BadApplesOf(_db, subjekt, language)
                      .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null))
         {
-            string quelle = zeile.Source ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(quelle) || string.IsNullOrWhiteSpace(zeile.SourceId))
+            string source = row.Source ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(row.SourceId))
             {
                 continue;
             }
 
-            if (!ergebnis.TryGetValue(quelle, out HashSet<string>? ids))
+            if (!result.TryGetValue(source, out HashSet<string>? ids))
             {
                 ids = new HashSet<string>(StringComparer.Ordinal);
-                ergebnis[quelle] = ids;
+                result[source] = ids;
             }
 
-            ids.Add(zeile.SourceId);
+            ids.Add(row.SourceId);
         }
 
-        return ergebnis;
+        return result;
     }
 
     /// <summary>
@@ -183,13 +183,13 @@ public sealed class QaFailTracker
             // SR-27: the source belongs to the identifier, not to the run. Before, every row carried the
             // default value "subdl" — a tvst pack or a subsource number was thereby booked as SubDL
             // and later sent through the SubDL report path, which does not exist for them.
-            string quelle = source;
-            if (sources != null && sources.TryGetValue(id, out string? bekannt))
+            string entrySource = source;
+            if (sources != null && sources.TryGetValue(id, out string? knownSource))
             {
-                quelle = bekannt ?? string.Empty;
+                entrySource = knownSource ?? string.Empty;
             }
 
-            if (string.IsNullOrWhiteSpace(quelle))
+            if (string.IsNullOrWhiteSpace(entrySource))
             {
                 // No source, no claim. A guessed row later blocks foreign candidates
                 // with the same number — exactly the fault that SR-27 abolishes.
@@ -219,7 +219,7 @@ public sealed class QaFailTracker
             // SR-27: the source belongs in the comparison — otherwise a tvst row inherits the report note
             // of a SubDL row with the same number.
             var previous = SourceStore.BadApplesOf(_db, subjekt, language)
-                .FirstOrDefault(x => string.Equals(x.Source, quelle, StringComparison.Ordinal)
+                .FirstOrDefault(x => string.Equals(x.Source, entrySource, StringComparison.Ordinal)
                                      && string.Equals(x.SourceId, id, StringComparison.Ordinal));
             DateTime? reportedAt = previous?.ReportedAt;
             if (string.IsNullOrEmpty(nId))
@@ -248,11 +248,11 @@ public sealed class QaFailTracker
             // SR-27: "source" is the source of THIS identifier (see above), not the run default.
             // UP-51: the measured file comes along — `FileName` is the name in Jellyfin, `Path` the
             // fallback in case an older row does not carry it.
-            string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
+            string file = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
-                _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt,
+                _db, subjekt, entrySource, id, language, reason, finding, nId, release, kind, reportedAt,
                 member: member,
-                mediaFile: datei);
+                mediaFile: file);
             recorded++;
         }
 
@@ -289,8 +289,8 @@ public sealed class QaFailTracker
         int removed = 0;
         foreach (var subjekt in _db.BadApples.FindAll().Select(c => c.SubjectId).Distinct(StringComparer.Ordinal).ToList())
         {
-            var datei = _db.Files.FindOne(f => string.Equals(f.FileId, subjekt, StringComparison.Ordinal));
-            if (datei == null || !itemExists(datei.JellyfinItemId ?? string.Empty))
+            var file = _db.Files.FindOne(f => string.Equals(f.FileId, subjekt, StringComparison.Ordinal));
+            if (file == null || !itemExists(file.JellyfinItemId ?? string.Empty))
             {
                 removed += SourceStore.ForgetSubject(_db, subjekt);
             }

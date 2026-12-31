@@ -77,14 +77,14 @@ public class ScribeStatusController : ControllerBase
     /// <summary>
     /// : reads a direction's pending fire from recovery-fires.json.
     /// </summary>
-    /// <param name="richtung">"download" or "upload".</param>
+    /// <param name="moveDirection">"download" or "upload".</param>
     /// <param name="bis">The appointment, if one stands.</param>
-    /// <param name="grund">The reason token, if present.</param>
+    /// <param name="reason">The reason token, if present.</param>
     /// <returns>True when a fire stands in the file.</returns>
-    private bool TryReadFire(string richtung, out DateTime bis, out string? grund)
+    private bool TryReadFire(string moveDirection, out DateTime bis, out string? reason)
     {
         bis = default;
-        grund = null;
+        reason = null;
         try
         {
             if (!System.IO.File.Exists(_fireFile))
@@ -93,23 +93,23 @@ public class ScribeStatusController : ControllerBase
             }
 
             using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(_fireFile));
-            if (!doc.RootElement.TryGetProperty(richtung, out var zeit) || zeit.ValueKind != System.Text.Json.JsonValueKind.String)
+            if (!doc.RootElement.TryGetProperty(moveDirection, out var time) || time.ValueKind != System.Text.Json.JsonValueKind.String)
             {
                 return false;
             }
 
-            string roh = zeit.GetString() ?? string.Empty;
+            string roh = time.GetString() ?? string.Empty;
             if (roh.Length == 0
                 || !DateTime.TryParse(roh, System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.RoundtripKind, out DateTime gelesen))
+                    System.Globalization.DateTimeStyles.RoundtripKind, out DateTime readCounts))
             {
                 return false;
             }
 
-            bis = gelesen.ToUniversalTime();
-            if (doc.RootElement.TryGetProperty(richtung + "Why", out var warum) && warum.ValueKind == System.Text.Json.JsonValueKind.String)
+            bis = readCounts.ToUniversalTime();
+            if (doc.RootElement.TryGetProperty(moveDirection + "Why", out var warum) && warum.ValueKind == System.Text.Json.JsonValueKind.String)
             {
-                grund = warum.GetString();
+                reason = warum.GetString();
             }
 
             return true;
@@ -164,16 +164,16 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var abfragen = registry.Status.Select(async quelle =>
+            var abfragen = registry.Status.Select(async source =>
             {
                 using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(quelle.StatusTimeout); // SR-47: every lamp gets its own limit
+                eigenes.CancelAfter(source.StatusTimeout); // SR-47: every lamp gets its own limit
                 try
                 {
                     return (
-                        Quelle: quelle,
-                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false),
-                        Fehler: (string?)null);
+                        SourceInfo: source,
+                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await source.StatusAsync(eigenes.Token).ConfigureAwait(false),
+                        ErrorMessage: (string?)null);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -183,28 +183,28 @@ public class ScribeStatusController : ControllerBase
                 catch (Exception ex)
                 {
                     return (
-                        Quelle: quelle,
-                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
-                        Fehler: (string?)(ex is OperationCanceledException ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s" : Kurz(ex.Message)));
+                        SourceInfo: source,
+                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
+                        ErrorMessage: (string?)(ex is OperationCanceledException ? "timeout after " + (int)source.StatusTimeout.TotalSeconds + " s" : Short(ex.Message)));
                 }
             }).ToList();
 
-            foreach (var (quelle, antwort, fehler) in await Task.WhenAll(abfragen).ConfigureAwait(false))
+            foreach (var (source, response, error) in await Task.WhenAll(abfragen).ConfigureAwait(false))
             {
-                if (antwort == null)
+                if (response == null)
                 {
-                    lichter[quelle.Key] = new ApiStatusDto
+                    lichter[source.Key] = new ApiStatusDto
                     {
-                        Label = quelle.Key,
+                        Label = source.Key,
                         Configured = true,
                         Light = "red",
                         RateLimited = false,
-                        Message = fehler ?? "keine Antwort"
+                        Message = error ?? "no answer"
                     };
                     continue;
                 }
 
-                foreach (var licht in antwort.Lights)
+                foreach (var licht in response.Lights)
                 {
                     lichter[licht.Key] = Licht(licht);
                 }
@@ -242,7 +242,7 @@ public class ScribeStatusController : ControllerBase
 
             // The sixth source has neither account nor key: its tile is the reachability
             // of the site.
-            Subf2m = Kachel("subf2m", "subf2m.co Seite"),
+            Subf2m = Kachel("subf2m", "subf2m.co site"),
 
             // SR-29: addic7ed.com sits right below subf2m.co in the row (SR-30). It has neither
             // account nor key on the search path; the tile is the reachability of the site.
@@ -253,7 +253,7 @@ public class ScribeStatusController : ControllerBase
             Wyzie = Kachel("wyzie", "wyzie.io API"),
 
             // yts-subs.com has neither account nor key: its tile is the reachability of the site.
-            Yts = Kachel("yts", "yts-subs.com Seite"),
+            Yts = Kachel("yts", "yts-subs.com site"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -282,9 +282,9 @@ public class ScribeStatusController : ControllerBase
 
         var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
 
-        async Task ZeileAsync(object inhalt)
+        async Task ZeileAsync(object content)
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(inhalt, optionen) + "\n");
+            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(content, optionen) + "\n");
             await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
             await Response.Body.FlushAsync(ct).ConfigureAwait(false);
         }
@@ -313,18 +313,18 @@ public class ScribeStatusController : ControllerBase
                 return ("tmdb", lichter);
             }, ct));
 
-            foreach (var quelle in registry.Status)
+            foreach (var source in registry.Status)
             {
-                var ein = quelle;
+                var ein = source;
                 laeufe.Add(Task.Run(async () =>
                 {
                     using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     eigenes.CancelAfter(ein.StatusTimeout);
                     try
                     {
-                        var antwort = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                        var response = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
                         var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var licht in antwort.Lights)
+                        foreach (var licht in response.Lights)
                         {
                             lichter[licht.Key] = Licht(licht);
                         }
@@ -347,7 +347,7 @@ public class ScribeStatusController : ControllerBase
                                 RateLimited = false,
                                 Message = ex is OperationCanceledException
                                     ? "timeout after " + (int)ein.StatusTimeout.TotalSeconds + " s"
-                                    : Kurz(ex.Message),
+                                    : Short(ex.Message),
                             },
                         });
                     }
@@ -395,7 +395,7 @@ public class ScribeStatusController : ControllerBase
             });
         }
 
-        var antworten = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+        var responses = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
         {
             var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
@@ -409,24 +409,24 @@ public class ScribeStatusController : ControllerBase
             // LG-20: the lamp is named differently from the source (lamp "tvst", source "tvsubtitles").
             // Without this translation the single call answered 404 and the page painted exactly
             // those rows red that take longest (measured 18.12.2026 on 12.4.2.215).
-            var quellenSchluessel = key;
-            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "tvsubtitles"; }
-            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "moviesubtitles"; }
+            var sourceKeys = key;
+            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { sourceKeys = "tvsubtitles"; }
+            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { sourceKeys = "moviesubtitles"; }
 
-            var quelle = registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase));
-            if (quelle == null)
+            var source = registry.Status.FirstOrDefault(q => string.Equals(q.Key, sourceKeys, StringComparison.OrdinalIgnoreCase));
+            if (source == null)
             {
                 return NotFound(new { error = "unknown lamp '" + key + "'" });
             }
 
             using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            eigenes.CancelAfter(quelle.StatusTimeout);
+            eigenes.CancelAfter(source.StatusTimeout);
             try
             {
-                var antwort = await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false);
-                foreach (var licht in antwort.Lights)
+                var response = await source.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                foreach (var licht in response.Lights)
                 {
-                    antworten[licht.Key] = Licht(licht);
+                    responses[licht.Key] = Licht(licht);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -435,20 +435,20 @@ public class ScribeStatusController : ControllerBase
             }
             catch (Exception ex)
             {
-                antworten[key] = new ApiStatusDto
+                responses[key] = new ApiStatusDto
                 {
                     Label = key,
                     Configured = true,
                     Light = "red",
                     RateLimited = false,
                     Message = ex is OperationCanceledException
-                        ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s"
-                        : Kurz(ex.Message),
+                        ? "timeout after " + (int)source.StatusTimeout.TotalSeconds + " s"
+                        : Short(ex.Message),
                 };
             }
         }
 
-        return Ok(antworten);
+        return Ok(responses);
     }
 
     /// <summary>
@@ -470,7 +470,7 @@ public class ScribeStatusController : ControllerBase
             _ => "red",
         },
         RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-        Message = Kurz(licht.Message),
+        Message = Short(licht.Message),
     };
 
     /// <summary>
@@ -499,31 +499,31 @@ public class ScribeStatusController : ControllerBase
         // the statistics jumped in one go instead of working along. Counting happens only while the run
         // is running: after the end its numbers already stand in the row, a second addition would be
         // double.
-        var laufAbruf = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
-        var laufAbgabe = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
-        long laufendAbruf = laufAbruf.Running ? 1 : 0;
-        long laufendAbgabe = laufAbgabe.Running ? 1 : 0;
+        var runFetch = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
+        var runSubmission = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+        long runningFetch = runFetch.Running ? 1 : 0;
+        long runningSubmission = runSubmission.Running ? 1 : 0;
 
         // LG-03: the quality counters ride along with the volume counters.
         return Ok(new
         {
-            Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
-            Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
+            Uploaded = row.Uploaded + (runningSubmission * runSubmission.Uploaded),
+            Downloaded = row.Downloaded + (runningFetch * runFetch.Downloaded),
             // SR-34: files/subs — the live running run already carries its sub count.
-            DownloadedSubs = row.DownloadedSubs + (laufendAbruf * laufAbruf.DownloadedSubs),
-            RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
+            DownloadedSubs = row.DownloadedSubs + (runningFetch * runFetch.DownloadedSubs),
+            RejectedDownload = row.RejectedDownload + (runningFetch * runFetch.RejectedDownload),
             // SR-26: the sum alone left the question "what were the two?" open — here the
             // reasons stand alongside. Read from the row; a running run only enters its reasons at the end.
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
-            RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
-            FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
-            FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // UP-51
+            RejectedUpload = row.RejectedUpload + (runningSubmission * runSubmission.RejectedUpload),
+            FittedToAudio = row.FittedToAudio + (runningFetch * runFetch.FittedToAudio),
+            FittedToSubtitle = row.FittedToSubtitle + (runningFetch * runFetch.FittedToSubtitle), // UP-51
             BrokenReported = row.BrokenReported, // DL-16
-            SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // CF-17
-            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // CF-17
-            SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // SR-34
-            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (laufendAbgabe * laufAbgabe.SeasonPackSubsUploaded), // LG-05
-            UploadedSubs = row.UploadedSubs + (laufendAbgabe * laufAbgabe.UploadedSubs), //
+            SeasonPacksUploaded = row.SeasonPacksUploaded + (runningSubmission * runSubmission.SeasonPacksUploaded), // CF-17
+            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (runningFetch * runFetch.SeasonPacksDownloaded), // CF-17
+            SeasonPackSubs = row.SeasonPackSubs + (runningFetch * runFetch.SeasonPackSubs), // SR-34
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (runningSubmission * runSubmission.SeasonPackSubsUploaded), // LG-05
+            UploadedSubs = row.UploadedSubs + (runningSubmission * runSubmission.UploadedSubs), //
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -799,7 +799,7 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
-        // UP-33 (operator 21.12.2026, verbatim: "beides sollte reflektieren was gerade passiert"):
+        // UP-33 (operator 21.12.2026, verbatim: "both should reflect what is happening right now"):
         // while a direction works, its lamp IS the live state. The stored row is written when the run
         // ends — and a deferral can be stored while the queue is still being worked through — so the
         // page showed "defer" beside a moving bar on 21.12. The live progress is the truth for the
@@ -896,10 +896,10 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-        // RS-11-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
-        // oshash/postprocess/refetch); ein bool Respaced sagt, dass der Termin wegen Lock-Spacing
-        // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
-        // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
+        // RS-11-Nachtrag 5 (operator 29.12.2026): Kind stays the real type (day/hour/database/
+        // oshash/postprocess/refetch); a bool Respaced says that the appointment was shifted due to
+        // lock-spacing. Day/hour carry the token "respaced" (lock-busy/rate-limit respacing),
+        // the maintenance slots carry "lockbusy", and the refetch anchor from GetCycleDeferral is the
         // deferred cycle anchor.
         var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At, int RetryCount, int RetryLimit)>();
         try
@@ -1182,16 +1182,16 @@ public class ScribeStatusController : ControllerBase
     /// </summary>
     /// <param name="gespeichert">The stored JSON.</param>
     /// <returns>Reason → count, empty when nothing was recorded.</returns>
-    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? gespeichert)
+    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? storedValue)
     {
-        if (string.IsNullOrWhiteSpace(gespeichert))
+        if (string.IsNullOrWhiteSpace(storedValue))
         {
             return new Dictionary<string, int>();
         }
 
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert)
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(storedValue)
                 ?? new Dictionary<string, int>();
         }
         catch (System.Text.Json.JsonException)
@@ -1249,7 +1249,7 @@ public class ScribeStatusController : ControllerBase
         catch (Exception ex)
         {
             dto.Light = "red";
-            dto.Message = Kurz(ex.Message);
+            dto.Message = Short(ex.Message);
         }
 
         return dto;
@@ -1413,7 +1413,7 @@ public class ScribeStatusController : ControllerBase
         // inclucive system messages like the ssl connect...."): a system message is a state,
         // not a stack trace. Known cases get one word, everything else is truncated; the full text
         // still stands in the log, where one needs it.
-    private static string Kurz(string? text)
+    private static string Short(string? text)
         {
         if (string.IsNullOrWhiteSpace(text))
         {

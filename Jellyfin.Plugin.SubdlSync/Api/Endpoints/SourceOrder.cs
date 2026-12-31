@@ -124,33 +124,33 @@ public static class SourceOrder
 /// <returns>All source keys in display order.</returns>
     public static IReadOnlyList<string> DisplayKeys(PluginConfiguration? config)
     {
-        var reihe = new List<string>();
+        var row = new List<string>();
         foreach (SubtitleProvider anbieter in Parse(config?.SourceOrderList))
         {
             string key = KeyOf(anbieter);
-            if (!reihe.Contains(key, StringComparer.OrdinalIgnoreCase))
+            if (!row.Contains(key, StringComparer.OrdinalIgnoreCase))
             {
-                reihe.Add(key);
+                row.Add(key);
             }
         }
 
-        //  (Betreiberanweisung 20.12.2026: „yts subs in der endpoint order bitte wie gesagt vor
+        // (operator instruction 20.12.2026: "yts subs in endpoint order please as said before
         // moviesubtitles"): a source the stored list does not name takes its SEAT position, not the
         // end. Before, a list saved before a source existed pushed the new one behind opensubtitles,
         // although cards, lights and every run place it before moviesubtitles.
         var sitze = SourceRegistry.Seats.ToList();
         for (var i = 0; i < sitze.Count; i++)
         {
-            if (reihe.Contains(sitze[i].Key, StringComparer.OrdinalIgnoreCase))
+            if (row.Contains(sitze[i].Key, StringComparer.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var ziel = Math.Min(i, reihe.Count);
-            reihe.Insert(ziel, sitze[i].Key);
+            var target = Math.Min(i, row.Count);
+            row.Insert(target, sitze[i].Key);
         }
 
-        return reihe;
+        return row;
     }
 
     /// <summary>
@@ -176,16 +176,16 @@ public static class SourceOrder
 /// <returns>The providers; empty when nothing is stored.</returns>
     public static IReadOnlyList<SubtitleProvider> Parse(string? list)
     {
-        var ergebnis = new List<SubtitleProvider>();
-        foreach (string teil in Split(list))
+        var result = new List<SubtitleProvider>();
+        foreach (string part in Split(list))
         {
-            if (Provider(teil) is { } anbieter && !ergebnis.Contains(anbieter))
+            if (Provider(part) is { } anbieter && !result.Contains(anbieter))
             {
-                ergebnis.Add(anbieter);
+                result.Add(anbieter);
             }
         }
 
-        return ergebnis;
+        return result;
     }
 
     /// <summary>
@@ -204,19 +204,19 @@ public static class SourceOrder
     {
         ArgumentNullException.ThrowIfNull(seats);
 
-        var reihe = new List<SourceCapabilities>();
+        var row = new List<SourceCapabilities>();
         void Add(SourceCapabilities? seat)
         {
-            if (seat is not null && seat.Serves(isSeries) && !reihe.Any(r => r.Key == seat.Key))
+            if (seat is not null && seat.Serves(isSeries) && !row.Any(r => r.Key == seat.Key))
             {
-                reihe.Add(seat);
+                row.Add(seat);
             }
         }
 
         // 1. the operator's stored list, resolved to the seat that serves this media type.
-        foreach (string teil in Split(config?.SourceOrderList))
+        foreach (string part in Split(config?.SourceOrderList))
         {
-            Add(ResolveSeat(seats, teil, isSeries));
+            Add(ResolveSeat(seats, part, isSeries));
         }
 
         // 2. what the list does not name: the seat of the old two-value setting first, then the
@@ -227,23 +227,23 @@ public static class SourceOrder
             Add(lead);
         }
 
-        // 3. the rest.  (operator instruction 20.12.2026: „yts subs in der endpoint order
-        //    bitte wie gesagt vor moviesubtitles"): a source the stored list does NOT name takes its
+        // 3. the rest.  (operator instruction 20.12.2026: "yts subs in the endpoint order please, as said
+        //    before, before moviesubtitles"): a source the stored list does NOT name takes its
         //    SEAT position instead of the end. Measured on prod: the stored list named seven sources
         //    and not yts, so yts was asked AFTER moviesubtitles and opensubtitles, although cards,
         //    lights and the seat order place it before moviesubtitles. Only when no list is stored do
         //    the remaining seats follow in registry order (the old behaviour, unchanged).
         if (Split(config?.SourceOrderList).Any())
         {
-            // Der Platz wird unter den Quellen DIESER Medienart gezaehlt: eine Filmquelle, die bei
-            // Serien fehlt, verschiebt den Sitz der naechsten nicht (erster Versuch zaehlte im
-            // gesamten Register und setzte yts bei Filmen damit wieder hinter moviesubtitles).
+            // The position is counted among the sources of THIS media type: a film source that is
+            // missing for series does not shift the seat of the next one (the first attempt counted in
+            // the total registry and thus put yts behind moviesubtitles for films).
             var dienend = seats.Where(seat => seat.Serves(isSeries)).ToList();
             for (var i = 0; i < dienend.Count; i++)
             {
-                if (!reihe.Any(r => r.Key == dienend[i].Key))
+                if (!row.Any(r => r.Key == dienend[i].Key))
                 {
-                    reihe.Insert(Math.Min(i, reihe.Count), dienend[i]);
+                    row.Insert(Math.Min(i, row.Count), dienend[i]);
                 }
             }
         }
@@ -255,7 +255,7 @@ public static class SourceOrder
             }
         }
 
-        return reihe;
+        return row;
     }
 
     /// <summary>
@@ -288,7 +288,7 @@ public static class SourceOrder
         SourceRegistry registry, PluginConfiguration? config, bool isSeries, IReadOnlyCollection<string>? only = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        var alle = Sits(registry.Engines.Select(e => e.Capabilities).ToList(), config, isSeries)
+        var allItems = Sits(registry.Engines.Select(e => e.Capabilities).ToList(), config, isSeries)
             .Select(caps => registry.ByKey(caps.Key))
             .Where(engine => engine is not null)
             .Select(engine => engine!)
@@ -296,14 +296,14 @@ public static class SourceOrder
 
         if (only == null || only.Count == 0)
         {
-            return alle;
+            return allItems;
         }
 
-        var gefiltert = alle
+        var gefiltert = allItems
             .Where(engine => only.Contains(engine.Capabilities.Key, StringComparer.OrdinalIgnoreCase))
             .ToList();
 
-        return gefiltert.Count > 0 ? gefiltert : alle;
+        return gefiltert.Count > 0 ? gefiltert : allItems;
     }
 
     /// <summary>

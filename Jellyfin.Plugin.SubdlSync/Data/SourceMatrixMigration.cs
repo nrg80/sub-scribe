@@ -84,10 +84,10 @@ public static class SourceMatrixMigration
     /// <returns>What was done — with the real counts per kind.</returns>
     public static Outcome Run(string dbPath, ILogger? logger, bool backup = true)
     {
-        var leer = new Dictionary<string, int>(StringComparer.Ordinal);
+        var empty = new Dictionary<string, int>(StringComparer.Ordinal);
         if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath))
         {
-            return new Outcome(false, null, leer, leer, 0);
+            return new Outcome(false, null, empty, empty, 0);
         }
 
         try
@@ -104,7 +104,7 @@ public static class SourceMatrixMigration
             // came into being falls out here, and the construction below creates everything fresh.
             if (!TableExists(conn, "meta"))
             {
-                return new Outcome(false, null, leer, leer, 0);
+                return new Outcome(false, null, empty, empty, 0);
             }
 
             // ST-19: THE CONDITION IS THE CONTENT, NOT THE MARKER. As long as a wide
@@ -114,30 +114,30 @@ public static class SourceMatrixMigration
             // ST-19: the same applies to the last two remnants of a second legacy set — the legacy table
             // `source_marks` and the id column `SubdlId` on `embeds`/`sidecars`. If one of them still stands,
             // there is something to import, even when all wide columns have long fallen (the path 20 → 21).
-            var altspalten = LegacyColumns(conn);
-            bool markenTabelle = TableExists(conn, "source_marks");
-            if (altspalten.Count == 0 && !markenTabelle)
+            var oldColumns = LegacyColumns(conn);
+            bool marksTable = TableExists(conn, "source_marks");
+            if (oldColumns.Count == 0 && !marksTable)
             {
-                return new Outcome(false, null, leer, leer, 0);
+                return new Outcome(false, null, empty, empty, 0);
             }
 
             // The old columns that exist at all — the rows are made from them.
-            var zeilen = new Dictionary<string, SourceMatrixEntity>(StringComparer.Ordinal);
-            var gelesen = new Dictionary<string, int>(StringComparer.Ordinal);
-            int alteZeilen = 0;
+            var rows = new Dictionary<string, SourceMatrixEntity>(StringComparer.Ordinal);
+            var readCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            int oldRows = 0;
 
-            alteZeilen += LeseSpuren(conn, "embeds", false, zeilen, gelesen);
-            alteZeilen += LeseSpuren(conn, "sidecars", true, zeilen, gelesen);
-            alteZeilen += LeseDateien(conn, zeilen, gelesen);
-            alteZeilen += LesePacks(conn, zeilen, gelesen);
+            oldRows += LeseSpuren(conn, "embeds", false, rows, readCounts);
+            oldRows += LeseSpuren(conn, "sidecars", true, rows, readCounts);
+            oldRows += ReadLegacyRows(conn, rows, readCounts);
+            oldRows += LesePacks(conn, rows, readCounts);
 
             // ST-19: the two remnants that do NOT come from the wide columns. Reading happens BEFORE the
             // transaction (like everything else), writing happens inside it — after the fill, so that a
             // target row already stands and only its cell is filled.
-            var idWerte = altspalten.Any(a => a.Column == SubdlIdColumn)
+            var idWerte = oldColumns.Any(a => a.Column == SubdlIdColumn)
                 ? LeseSubdlIds(conn)
                 : new List<LegacyIdValue>();
-            var altMarken = markenTabelle ? LeseSourceMarks(conn) : new List<LegacyMark>();
+            var legacyMarks = marksTable ? LeseSourceMarks(conn) : new List<LegacyMark>();
 
             // BACKUP FIRST — before the first change to the file, and with the COMPLETE
             // legacy data in it (operator requirement 21.11.2026: "No duplicate data set … the
@@ -183,47 +183,47 @@ public static class SourceMatrixMigration
             // Only when track legacy columns are there: otherwise there would be nothing from which the positions arise.
             // ST-19: the condition now names the MARK columns explicitly — `SubdlId` alone says
             // nothing about a position and must not clear away a pair-wide bridge from schema 19.
-            if (altspalten.Any(a => a.Table is "embeds" or "sidecars" && MarkColumns.Contains(a.Column)))
+            if (oldColumns.Any(a => a.Table is "embeds" or "sidecars" && MarkColumns.Contains(a.Column)))
             {
-                using var weg = conn.CreateCommand();
-                weg.Transaction = tx;
-                weg.CommandText = "DELETE FROM source_matrix WHERE Kind IN ('track','track-hi') AND SubPos IS NULL;";
-                weg.ExecuteNonQuery();
+                using var way = conn.CreateCommand();
+                way.Transaction = tx;
+                way.CommandText = "DELETE FROM source_matrix WHERE Kind IN ('track','track-hi') AND SubPos IS NULL;";
+                way.ExecuteNonQuery();
             }
 
-            int marken = zeilen.Count;
-            int geschrieben = Schreibe(conn, tx, zeilen.Values);
+            int marks = rows.Count;
+            int writtenCounts = Schreibe(conn, tx, rows.Values);
 
             // ST-19: the two remnants of the second legacy set move into the matrix FIRST — the id column
             // and the legacy table —, and only then do they fall. Order and transaction are the
             // whole rule: what has not arrived is not deleted.
-            var (idsUebernommen, idKonflikte) = UebernimmSubdlIds(conn, tx, idWerte);
-            var (markenUebernommen, markenNeu) = UebernimmSourceMarks(conn, tx, altMarken);
-            int unplatziert = idWerte.Count(w => w.Unplaced) + altMarken.Count(m => m.Unplaced);
+            var (idsAdopted, idKonflikte) = AdoptSubdlIds(conn, tx, idWerte);
+            var (marksAdopted, marksNew) = AdoptSourceMarks(conn, tx, legacyMarks);
+            int unplatziert = idWerte.Count(w => w.Unplaced) + legacyMarks.Count(m => m.Unplaced);
 
             // ST-19: the legacy columns FALL — in the same transaction that wrote the marks.
             // After that every verdict exists exactly once: in `source_matrix`.
-            var gefallen = new List<string>();
-            foreach (var (table, column) in altspalten)
+            var dropped = new List<string>();
+            foreach (var (table, column) in oldColumns)
             {
                 using var drop = conn.CreateCommand();
                 drop.Transaction = tx;
                 drop.CommandText = "ALTER TABLE " + table + " DROP COLUMN " + column + ";";
                 drop.ExecuteNonQuery();
-                gefallen.Add(table + "." + column);
+                dropped.Add(table + "." + column);
             }
 
             // ST-19: the legacy table falls the same way — a mark table beside the matrix would be the
             // duplicate set that the operator requirement forbids.
-            if (markenTabelle)
+            if (marksTable)
             {
-                using var wegTabelle = conn.CreateCommand();
-                wegTabelle.Transaction = tx;
-                wegTabelle.CommandText = "DROP TABLE IF EXISTS source_marks;";
-                wegTabelle.ExecuteNonQuery();
+                using var wayTable = conn.CreateCommand();
+                wayTable.Transaction = tx;
+                wayTable.CommandText = "DROP TABLE IF EXISTS source_marks;";
+                wayTable.ExecuteNonQuery();
             }
 
-            var nachher = new Dictionary<string, int>(StringComparer.Ordinal);
+            var afterwards = new Dictionary<string, int>(StringComparer.Ordinal);
             using (var zaehl = conn.CreateCommand())
             {
                 zaehl.Transaction = tx;
@@ -231,56 +231,56 @@ public static class SourceMatrixMigration
                 using var r = zaehl.ExecuteReader();
                 while (r.Read())
                 {
-                    nachher[r.GetString(0) + "|" + r.GetString(1)] = r.GetInt32(2);
+                    afterwards[r.GetString(0) + "|" + r.GetString(1)] = r.GetInt32(2);
                 }
             }
 
             tx.Commit();
 
-            int zusammengelegt = alteZeilen - marken;
+            int wasMerged = oldRows - marks;
             logger?.LogInformation(
                 "[Sub Scribe] source matrix filled from the wide columns (ST-19): {Rows} mark(s) from {Old} old row(s), "
                 + "{Merged} merged, {Dropped} wide column(s) dropped, backup {Backup}.",
-                geschrieben,
-                alteZeilen,
-                zusammengelegt,
-                gefallen.Count,
+                writtenCounts,
+                oldRows,
+                wasMerged,
+                dropped.Count,
                 sicherung == null ? "none" : Path.GetFileName(sicherung));
 
-            if (idsUebernommen > 0 || markenUebernommen > 0 || unplatziert > 0)
+            if (idsAdopted > 0 || marksAdopted > 0 || unplatziert > 0)
             {
                 logger?.LogInformation(
                     "[Sub Scribe] second store folded in (ST-19): {Ids} id value(s) of the SubdlId column, "
                     + "{Marks} row(s) of the old source_marks table ({New} of them needed a new mark) — {Unplaced} "
                     + "without an anchor (kept in the backup), {Conflicts} id(s) whose cell was already taken by another.",
-                    idsUebernommen,
-                    markenUebernommen,
-                    markenNeu,
+                    idsAdopted,
+                    marksAdopted,
+                    marksNew,
                     unplatziert,
                     idKonflikte);
             }
 
-            foreach (string quelle in SourceStore.Sources)
+            foreach (string source in SourceStore.Sources)
             {
                 foreach (string art in MarkKind.All)
                 {
-                    string k = quelle + "|" + art;
-                    if (!gelesen.ContainsKey(k) && !nachher.ContainsKey(k))
+                    string k = source + "|" + art;
+                    if (!readCounts.ContainsKey(k) && !afterwards.ContainsKey(k))
                     {
                         continue;
                     }
 
                     logger?.LogInformation(
                         "[Sub Scribe] source matrix: {Source} {Kind} — {Read} old row(s) → {Written} mark(s).",
-                        quelle,
+                        source,
                         art,
-                        gelesen.TryGetValue(k, out int g) ? g : 0,
-                        nachher.TryGetValue(k, out int n) ? n : 0);
+                        readCounts.TryGetValue(k, out int g) ? g : 0,
+                        afterwards.TryGetValue(k, out int n) ? n : 0);
                 }
             }
 
-            return new Outcome(true, sicherung, gelesen, nachher, zusammengelegt,
-                idsUebernommen, markenUebernommen, unplatziert, idKonflikte, markenNeu);
+            return new Outcome(true, sicherung, readCounts, afterwards, wasMerged,
+                idsAdopted, marksAdopted, unplatziert, idKonflikte, marksNew);
         }
         catch (Exception ex)
         {
@@ -290,7 +290,7 @@ public static class SourceMatrixMigration
             logger?.LogWarning(
                 "[Sub Scribe] could not fill the source matrix from the wide columns (continuing): {Msg}",
                 ex.Message);
-            return new Outcome(false, null, leer, leer, 0);
+            return new Outcome(false, null, empty, empty, 0);
         }
     }
 
@@ -320,8 +320,8 @@ public static class SourceMatrixMigration
         SqliteConnection conn,
         string table,
         bool sidecar,
-        Dictionary<string, SourceMatrixEntity> zeilen,
-        Dictionary<string, int> gelesen)
+        Dictionary<string, SourceMatrixEntity> rows,
+        Dictionary<string, int> readCounts)
     {
         if (!TableExists(conn, table))
         {
@@ -333,7 +333,7 @@ public static class SourceMatrixMigration
 
         string Select(string column, string alias = "e") => ColumnExists(conn, table, column) ? alias + "." + column : "NULL";
 
-        var spalten = new List<(string Name, string Expr)>
+        var columns = new List<(string Name, string Expr)>
         {
             ("Id", Select("Id")),
             ("MediaHash", Select("MediaHash")),
@@ -348,20 +348,20 @@ public static class SourceMatrixMigration
             ("Episode", sidecar ? Select("Episode") : (hatMedia ? "m.Episode" : "NULL")),
         };
 
-        foreach (string quelle in SourceStore.Sources)
+        foreach (string source in SourceStore.Sources)
         {
-            string prefix = PrefixOf(quelle);
+            string prefix = PrefixOf(source);
             if (!ColumnExists(conn, table, prefix + "UploadedAt"))
             {
                 continue;
             }
 
-            spalten.Add((prefix + "DownloadId", Select(prefix + "DownloadId")));
-            spalten.Add((prefix + "UploadId", Select(prefix + "UploadId")));
-            spalten.Add((prefix + "UploadedAt", Select(prefix + "UploadedAt")));
+            columns.Add((prefix + "DownloadId", Select(prefix + "DownloadId")));
+            columns.Add((prefix + "UploadId", Select(prefix + "UploadId")));
+            columns.Add((prefix + "UploadedAt", Select(prefix + "UploadedAt")));
         }
 
-        string sql = "SELECT " + string.Join(", ", spalten.Select(s => s.Expr)) + " FROM " + table + " e" + join + ";";
+        string sql = "SELECT " + string.Join(", ", columns.Select(s => s.Expr)) + " FROM " + table + " e" + join + ";";
 
         int n = 0;
         using (var cmd = conn.CreateCommand())
@@ -370,58 +370,58 @@ public static class SourceMatrixMigration
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                var werte = new Dictionary<string, object?>(StringComparer.Ordinal);
-                for (int i = 0; i < spalten.Count; i++)
+                var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+                for (int i = 0; i < columns.Count; i++)
                 {
-                    werte[spalten[i].Name] = ReadValue(r, i);
+                    values[columns[i].Name] = ReadValue(r, i);
                 }
 
-                string language = werte["Language"] as string ?? string.Empty;
-                bool? hi = werte["HearingImpaired"] is long h ? h != 0 : werte["HearingImpaired"] is bool b ? b : null;
-                string mediaHash = werte["MediaHash"] as string ?? string.Empty;
+                string language = values["Language"] as string ?? string.Empty;
+                bool? hi = values["HearingImpaired"] is long h ? h != 0 : values["HearingImpaired"] is bool b ? b : null;
+                string mediaHash = values["MediaHash"] as string ?? string.Empty;
                 // ST-19: a schema 17 row has NO position — then it stays null and the mark
                 // is the pair-wide bridge that a reader without a position still finds.
                 int? subPos = sidecar
                     ? SourceStore.SidecarPosition
-                    : AsInt(werte["SubPos"]);
+                    : AsInt(values["SubPos"]);
 
-                foreach (string quelle in SourceStore.Sources)
+                foreach (string source in SourceStore.Sources)
                 {
-                    string prefix = PrefixOf(quelle);
-                    if (!werte.ContainsKey(prefix + "UploadedAt"))
+                    string prefix = PrefixOf(source);
+                    if (!values.ContainsKey(prefix + "UploadedAt"))
                     {
                         continue;
                     }
 
-                    var zeit = werte[prefix + "UploadedAt"] as DateTime?;
-                    string? abrufId = werte[prefix + "DownloadId"] as string;
-                    string? einsendeId = werte[prefix + "UploadId"] as string;
+                    var time = values[prefix + "UploadedAt"] as DateTime?;
+                    string? abrufId = values[prefix + "DownloadId"] as string;
+                    string? einsendeId = values[prefix + "UploadId"] as string;
 
                     // ST-19: a row is a mark even when it only carries a submission id
                     // (schema 11 knew no upload time). Until now it counted via the column; now
                     // the id itself counts — what stands here would otherwise be lost with the column.
-                    if (zeit == null && string.IsNullOrEmpty(abrufId) && string.IsNullOrEmpty(einsendeId))
+                    if (time == null && string.IsNullOrEmpty(abrufId) && string.IsNullOrEmpty(einsendeId))
                     {
                         continue;
                     }
 
                     n++;
                     string art = MarkKind.ForTrack(hi == true);
-                    gelesen[quelle + "|" + art] = gelesen.TryGetValue(quelle + "|" + art, out int g) ? g + 1 : 1;
+                    readCounts[source + "|" + art] = readCounts.TryGetValue(source + "|" + art, out int g) ? g + 1 : 1;
 
-                    Lege(zeilen, new SourceMatrixEntity
+                    Lege(rows, new SourceMatrixEntity
                     {
                         MediaHash = mediaHash,
-                        ImdbId = werte["ImdbId"] as string ?? string.Empty,
-                        TmdbId = werte["TmdbId"] as string ?? string.Empty,
-                        Source = quelle,
+                        ImdbId = values["ImdbId"] as string ?? string.Empty,
+                        TmdbId = values["TmdbId"] as string ?? string.Empty,
+                        Source = source,
                         Kind = art,
                         Language = SourceStore.Normalise(language),
-                        Season = AsInt(werte["Season"]),
-                        Episode = AsInt(werte["Episode"]),
+                        Season = AsInt(values["Season"]),
+                        Episode = AsInt(values["Episode"]),
                         SubPos = subPos,
                         HearingImpaired = hi,
-                        ClosedAt = zeit,
+                        ClosedAt = time,
                         SourceId = abrufId,
                         UploadId = einsendeId,
                     }, LegacyMatrixKeys.AnchorOf(mediaHash, null));
@@ -433,15 +433,15 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>Reads the attachment stamps of the media rows as <c>file</c> marks (UP-36).</summary>
-    private static int LeseDateien(
-        SqliteConnection conn, Dictionary<string, SourceMatrixEntity> zeilen, Dictionary<string, int> gelesen)
+    private static int ReadLegacyRows(
+        SqliteConnection conn, Dictionary<string, SourceMatrixEntity> rows, Dictionary<string, int> readCounts)
     {
         if (!TableExists(conn, "media"))
         {
             return 0;
         }
 
-        var spalten = new List<(string Name, string Expr)>
+        var columns = new List<(string Name, string Expr)>
         {
             ("Id", "Id"),
             ("ImdbId", ColumnExists(conn, "media", "ImdbId") ? "ImdbId" : "NULL"),
@@ -450,19 +450,19 @@ public static class SourceMatrixMigration
             ("Episode", ColumnExists(conn, "media", "Episode") ? "Episode" : "NULL"),
         };
 
-        foreach (string quelle in SourceStore.Sources)
+        foreach (string source in SourceStore.Sources)
         {
-            string spalte = quelle switch
+            string column = source switch
             {
                 SourceStore.Subdl => "CompleteSubdl",
                 SourceStore.TvSubtitles => "CompleteTvSubtitles",
                 _ => "CompleteMsub",
             };
 
-            spalten.Add((spalte, ColumnExists(conn, "media", spalte) ? spalte : "NULL"));
+            columns.Add((column, ColumnExists(conn, "media", column) ? column : "NULL"));
         }
 
-        string sql = "SELECT " + string.Join(", ", spalten.Select(s => s.Expr)) + " FROM media;";
+        string sql = "SELECT " + string.Join(", ", columns.Select(s => s.Expr)) + " FROM media;";
         int n = 0;
 
         using var cmd = conn.CreateCommand();
@@ -470,44 +470,44 @@ public static class SourceMatrixMigration
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
-            var werte = new Dictionary<string, object?>(StringComparer.Ordinal);
-            for (int i = 0; i < spalten.Count; i++)
+            var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+            for (int i = 0; i < columns.Count; i++)
             {
-                werte[spalten[i].Name] = ReadValue(r, i);
+                values[columns[i].Name] = ReadValue(r, i);
             }
 
-            string mediaHash = werte["Id"] as string ?? string.Empty;
+            string mediaHash = values["Id"] as string ?? string.Empty;
 
-            foreach (string quelle in SourceStore.Sources)
+            foreach (string source in SourceStore.Sources)
             {
-                string spalte = quelle switch
+                string column = source switch
                 {
                     SourceStore.Subdl => "CompleteSubdl",
                     SourceStore.TvSubtitles => "CompleteTvSubtitles",
                     _ => "CompleteMsub",
                 };
 
-                var zeit = werte[spalte] as DateTime?;
-                if (zeit == null)
+                var time = values[column] as DateTime?;
+                if (time == null)
                 {
                     continue;
                 }
 
                 n++;
-                string k = quelle + "|" + MarkKind.File;
-                gelesen[k] = gelesen.TryGetValue(k, out int g) ? g + 1 : 1;
+                string k = source + "|" + MarkKind.File;
+                readCounts[k] = readCounts.TryGetValue(k, out int g) ? g + 1 : 1;
 
-                Lege(zeilen, new SourceMatrixEntity
+                Lege(rows, new SourceMatrixEntity
                 {
                     MediaHash = mediaHash,
-                    ImdbId = werte["ImdbId"] as string ?? string.Empty,
-                    TmdbId = werte["TmdbId"] as string ?? string.Empty,
-                    Source = quelle,
+                    ImdbId = values["ImdbId"] as string ?? string.Empty,
+                    TmdbId = values["TmdbId"] as string ?? string.Empty,
+                    Source = source,
                     Kind = MarkKind.File,
                     Language = string.Empty,
-                    Season = AsInt(werte["Season"]),
-                    Episode = AsInt(werte["Episode"]),
-                    ClosedAt = zeit,
+                    Season = AsInt(values["Season"]),
+                    Episode = AsInt(values["Episode"]),
+                    ClosedAt = time,
                 }, LegacyMatrixKeys.AnchorOf(mediaHash, null));
             }
         }
@@ -517,7 +517,7 @@ public static class SourceMatrixMigration
 
     /// <summary>Reads the pack rows as <c>pack</c> marks — proof, fingerprint and rejection.</summary>
     private static int LesePacks(
-        SqliteConnection conn, Dictionary<string, SourceMatrixEntity> zeilen, Dictionary<string, int> gelesen)
+        SqliteConnection conn, Dictionary<string, SourceMatrixEntity> rows, Dictionary<string, int> readCounts)
     {
         if (!TableExists(conn, "packs"))
         {
@@ -525,7 +525,7 @@ public static class SourceMatrixMigration
         }
 
         string S(string column) => ColumnExists(conn, "packs", column) ? column : "NULL";
-        var spalten = new List<(string Name, string Expr)>
+        var columns = new List<(string Name, string Expr)>
         {
             ("ImdbId", S("ImdbId")),
             ("Season", S("Season")),
@@ -540,7 +540,7 @@ public static class SourceMatrixMigration
             ("UploadedAt", S("UploadedAt")),
         };
 
-        string sql = "SELECT " + string.Join(", ", spalten.Select(s => s.Expr)) + " FROM packs;";
+        string sql = "SELECT " + string.Join(", ", columns.Select(s => s.Expr)) + " FROM packs;";
         int n = 0;
 
         using var cmd = conn.CreateCommand();
@@ -548,13 +548,13 @@ public static class SourceMatrixMigration
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
-            var werte = new Dictionary<string, object?>(StringComparer.Ordinal);
-            for (int i = 0; i < spalten.Count; i++)
+            var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+            for (int i = 0; i < columns.Count; i++)
             {
-                werte[spalten[i].Name] = ReadValue(r, i);
+                values[columns[i].Name] = ReadValue(r, i);
             }
 
-            string imdb = werte["ImdbId"] as string ?? string.Empty;
+            string imdb = values["ImdbId"] as string ?? string.Empty;
             if (string.IsNullOrEmpty(imdb))
             {
                 // Without a series no anchor and thus no row — the same rule as ST-17: without a
@@ -562,30 +562,30 @@ public static class SourceMatrixMigration
                 continue;
             }
 
-            int season = AsInt(werte["Season"]) ?? 0;
-            bool? hi = werte["HearingImpaired"] is long h ? h != 0 : (werte["HearingImpaired"] is bool b ? b : null);
+            int season = AsInt(values["Season"]) ?? 0;
+            bool? hi = values["HearingImpaired"] is long h ? h != 0 : (values["HearingImpaired"] is bool b ? b : null);
             // SR-05: a row from the time before the source column belonged to SubDL — back then SubDL
             // was the only source with containers.
-            string quelle = werte["Source"] as string is { Length: > 0 } s ? s : SourceStore.Subdl;
+            string source = values["Source"] as string is { Length: > 0 } s ? s : SourceStore.Subdl;
 
             n++;
-            string k = quelle + "|" + MarkKind.Pack;
-            gelesen[k] = gelesen.TryGetValue(k, out int g) ? g + 1 : 1;
+            string k = source + "|" + MarkKind.Pack;
+            readCounts[k] = readCounts.TryGetValue(k, out int g) ? g + 1 : 1;
 
-            Lege(zeilen, new SourceMatrixEntity
+            Lege(rows, new SourceMatrixEntity
             {
                 ImdbId = imdb,
-                Source = quelle,
+                Source = source,
                 Kind = MarkKind.Pack,
-                Language = SourceStore.Normalise(werte["Language"] as string),
+                Language = SourceStore.Normalise(values["Language"] as string),
                 Season = season,
                 HearingImpaired = hi,
-                ClosedAt = werte["UploadedAt"] as DateTime?,
-                Fingerprint = werte["Fingerprint"] as string,
-                SourceId = werte["PackId"] as string,
-                RefusalReason = werte["RefusalReason"] as string,
-                RefusedAt = werte["RefusedAt"] as DateTime?,
-                RefusalSignature = werte["RefusedSignature"] as string,
+                ClosedAt = values["UploadedAt"] as DateTime?,
+                Fingerprint = values["Fingerprint"] as string,
+                SourceId = values["PackId"] as string,
+                RefusalReason = values["RefusalReason"] as string,
+                RefusedAt = values["RefusedAt"] as DateTime?,
+                RefusalSignature = values["RefusedSignature"] as string,
             }, LegacyMatrixKeys.AnchorOf(null, imdb, season));
         }
 
@@ -659,7 +659,7 @@ public static class SourceMatrixMigration
     /// </summary>
     private static List<LegacyIdValue> LeseSubdlIds(SqliteConnection conn)
     {
-        var werte = new List<LegacyIdValue>();
+        var values = new List<LegacyIdValue>();
         bool hatMedia = TableExists(conn, "media");
 
         foreach (var (table, sidecar) in new[] { ("embeds", false), ("sidecars", true) })
@@ -686,7 +686,7 @@ public static class SourceMatrixMigration
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                werte.Add(new LegacyIdValue(
+                values.Add(new LegacyIdValue(
                     r.IsDBNull(0) ? string.Empty : r.GetString(0),
                     AsInt(ReadValue(r, 1)) ?? SourceStore.SidecarPosition,
                     r.IsDBNull(2) ? string.Empty : Convert.ToString(r.GetValue(2), CultureInfo.InvariantCulture) ?? string.Empty,
@@ -700,7 +700,7 @@ public static class SourceMatrixMigration
             }
         }
 
-        return werte;
+        return values;
     }
 
     /// <summary>
@@ -710,17 +710,17 @@ public static class SourceMatrixMigration
     /// </summary>
     private static List<LegacyMark> LeseSourceMarks(SqliteConnection conn)
     {
-        var marken = new List<LegacyMark>();
+        var marks = new List<LegacyMark>();
         if (!TableExists(conn, "source_marks"))
         {
-            return marken;
+            return marks;
         }
 
         bool hatEmbeds = TableExists(conn, "embeds");
         bool hatSidecars = TableExists(conn, "sidecars");
         bool hatMedia = TableExists(conn, "media");
 
-        var spalten = new List<(string Name, string Expr)>
+        var columns = new List<(string Name, string Expr)>
         {
             ("Source", "s.Source"),
             ("DownloadId", ColumnExists(conn, "source_marks", "DownloadId") ? "s.DownloadId" : "NULL"),
@@ -740,7 +740,7 @@ public static class SourceMatrixMigration
             ("Episode", hatMedia ? "m.Episode" : "NULL"),
         };
 
-        string sql = "SELECT " + string.Join(", ", spalten.Select(s => s.Expr)) + " FROM source_marks s"
+        string sql = "SELECT " + string.Join(", ", columns.Select(s => s.Expr)) + " FROM source_marks s"
                      + (hatEmbeds ? " LEFT JOIN embeds e ON e.Id = s.OwnerKey" : string.Empty)
                      + (hatSidecars ? " LEFT JOIN sidecars c ON c.Id = s.OwnerKey" : string.Empty)
                      + (hatMedia ? " LEFT JOIN media m ON m.Id = COALESCE(e.MediaHash, c.MediaHash)" : string.Empty)
@@ -751,50 +751,50 @@ public static class SourceMatrixMigration
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
-            var werte = new Dictionary<string, object?>(StringComparer.Ordinal);
-            for (int i = 0; i < spalten.Count; i++)
+            var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+            for (int i = 0; i < columns.Count; i++)
             {
-                werte[spalten[i].Name] = ReadValue(r, i);
+                values[columns[i].Name] = ReadValue(r, i);
             }
 
-            string embedHash = werte["EmbedHash"] as string ?? string.Empty;
-            string sideHash = werte["SideHash"] as string ?? string.Empty;
-            bool aufSpur = !string.IsNullOrEmpty(embedHash);
+            string embedHash = values["EmbedHash"] as string ?? string.Empty;
+            string sideHash = values["SideHash"] as string ?? string.Empty;
+            bool onTrack = !string.IsNullOrEmpty(embedHash);
 
-            marken.Add(new LegacyMark(
-                werte["Source"] as string ?? string.Empty,
-                werte["DownloadId"] as string,
-                werte["UploadId"] as string,
-                werte["UploadedAt"] as DateTime?,
-                werte["CompletedAt"] as DateTime?,
-                aufSpur ? embedHash : sideHash,
-                aufSpur ? AsInt(werte["EmbedPos"]) ?? SourceStore.SidecarPosition : SourceStore.SidecarPosition,
-                (aufSpur ? werte["EmbedLang"] as string : werte["SideLang"] as string) ?? string.Empty,
-                AsHi(aufSpur ? werte["EmbedHi"] : werte["SideHi"]),
-                AlsText(werte["ImdbId"]),
-                AlsText(werte["TmdbId"]),
-                AsInt(werte["Season"]),
-                AsInt(werte["Episode"])));
+            marks.Add(new LegacyMark(
+                values["Source"] as string ?? string.Empty,
+                values["DownloadId"] as string,
+                values["UploadId"] as string,
+                values["UploadedAt"] as DateTime?,
+                values["CompletedAt"] as DateTime?,
+                onTrack ? embedHash : sideHash,
+                onTrack ? AsInt(values["EmbedPos"]) ?? SourceStore.SidecarPosition : SourceStore.SidecarPosition,
+                (onTrack ? values["EmbedLang"] as string : values["SideLang"] as string) ?? string.Empty,
+                AsHi(onTrack ? values["EmbedHi"] : values["SideHi"]),
+                AlsText(values["ImdbId"]),
+                AlsText(values["TmdbId"]),
+                AsInt(values["Season"]),
+                AsInt(values["Episode"])));
         }
 
-        return marken;
+        return marks;
     }
 
-    private static (int Taken, int Conflicts) UebernimmSubdlIds(
-        SqliteConnection conn, SqliteTransaction tx, List<LegacyIdValue> werte)
+    private static (int Taken, int Conflicts) AdoptSubdlIds(
+        SqliteConnection conn, SqliteTransaction tx, List<LegacyIdValue> values)
     {
         int genommen = 0, konflikte = 0;
-        foreach (var wert in werte)
+        foreach (var value in values)
         {
-            if (wert.Unplaced)
+            if (value.Unplaced)
             {
                 continue;
             }
 
-            bool hi = wert.HearingImpaired == true;
+            bool hi = value.HearingImpaired == true;
             string key = LegacyMatrixKeys.KeyOf(
-                LegacyMatrixKeys.AnchorOf(wert.MediaHash, null), SourceStore.Subdl,
-                MarkKind.ForTrack(hi), wert.Language, hi, wert.SubPos);
+                LegacyMatrixKeys.AnchorOf(value.MediaHash, null), SourceStore.Subdl,
+                MarkKind.ForTrack(hi), value.Language, hi, value.SubPos);
             if (string.IsNullOrEmpty(key))
             {
                 continue;
@@ -804,7 +804,7 @@ public static class SourceMatrixMigration
             // submission (UP-14/UploadId). Everything else is a FIND (download, rejected candidate)
             // and belongs into `SourceId` as the entry id — the direction in which the old column
             // was written is thereby preserved.
-            bool eingesendet = string.Equals(wert.Status, "uploaded", StringComparison.Ordinal);
+            bool eingesendet = string.Equals(value.Status, "uploaded", StringComparison.Ordinal);
             string primaer = eingesendet ? "UploadId" : "SourceId";
             string sekundaer = eingesendet ? "SourceId" : "UploadId";
 
@@ -813,22 +813,22 @@ public static class SourceMatrixMigration
             {
                 // No mark present: the id itself is the proof. The timestamp stays empty —
                 // nothing is invented; for `uploaded` the submission id closes the mark (Mark.IsClosed).
-                FuegeZeileEin(conn, tx, key, wert, primaer);
+                FuegeZeileEin(conn, tx, key, value, primaer);
                 genommen++;
                 continue;
             }
 
-            string? belegt = primaer == "UploadId" ? uploadId : sourceId;
-            if (string.IsNullOrEmpty(belegt) || IstEigeneMarke(belegt))
+            string? occupied = primaer == "UploadId" ? uploadId : sourceId;
+            if (string.IsNullOrEmpty(occupied) || IstEigeneMarke(occupied))
             {
                 // Empty or only a self-assigned mark (`own:…`): the real identifier wins — it
                 // is the only one with which the entry can be addressed at the source.
-                SetzeZelle(conn, tx, key, primaer, wert.Value);
+                SetzeZelle(conn, tx, key, primaer, value.Value);
                 genommen++;
                 continue;
             }
 
-            if (string.Equals(belegt, wert.Value, StringComparison.Ordinal))
+            if (string.Equals(occupied, value.Value, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -838,12 +838,12 @@ public static class SourceMatrixMigration
             {
                 // The other cell of the same mark is free: two identifiers of the same submission are
                 // no contradiction (UP-14: upload and entry id lie in different ranges).
-                SetzeZelle(conn, tx, key, sekundaer, wert.Value);
+                SetzeZelle(conn, tx, key, sekundaer, value.Value);
                 genommen++;
                 continue;
             }
 
-            if (string.Equals(frei, wert.Value, StringComparison.Ordinal))
+            if (string.Equals(frei, value.Value, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -856,21 +856,21 @@ public static class SourceMatrixMigration
         return (genommen, konflikte);
     }
 
-    private static (int Taken, int New) UebernimmSourceMarks(
-        SqliteConnection conn, SqliteTransaction tx, List<LegacyMark> marken)
+    private static (int Taken, int New) AdoptSourceMarks(
+        SqliteConnection conn, SqliteTransaction tx, List<LegacyMark> marks)
     {
-        int genommen = 0, neu = 0;
-        foreach (var marke in marken)
+        int genommen = 0, fresh = 0;
+        foreach (var mark in marks)
         {
-            if (marke.Unplaced || string.IsNullOrEmpty(marke.Source))
+            if (mark.Unplaced || string.IsNullOrEmpty(mark.Source))
             {
                 continue;
             }
 
-            bool hi = marke.HearingImpaired == true;
+            bool hi = mark.HearingImpaired == true;
             string key = LegacyMatrixKeys.KeyOf(
-                LegacyMatrixKeys.AnchorOf(marke.MediaHash, null), marke.Source,
-                MarkKind.ForTrack(hi), marke.Language, hi, marke.SubPos);
+                LegacyMatrixKeys.AnchorOf(mark.MediaHash, null), mark.Source,
+                MarkKind.ForTrack(hi), mark.Language, hi, mark.SubPos);
             if (string.IsNullOrEmpty(key))
             {
                 continue;
@@ -878,7 +878,7 @@ public static class SourceMatrixMigration
 
             // The completion time of the legacy table is the submission; `CompletedAt` is the second
             // proof of the same source and only steps in when no submission time stands.
-            DateTime? geschlossen = marke.UploadedAt ?? marke.CompletedAt;
+            DateTime? isClosed = mark.UploadedAt ?? mark.CompletedAt;
 
             bool hatteZeile = LadeZellen(conn, tx, key).Existiert;
 
@@ -894,29 +894,29 @@ public static class SourceMatrixMigration
                 + "SourceId = COALESCE(NULLIF(source_matrix.SourceId, ''), excluded.SourceId), "
                 + "UploadId = COALESCE(NULLIF(source_matrix.UploadId, ''), excluded.UploadId);";
             cmd.Parameters.AddWithValue("$Id", key);
-            cmd.Parameters.AddWithValue("$MediaHash", marke.MediaHash);
-            cmd.Parameters.AddWithValue("$ImdbId", marke.ImdbId ?? string.Empty);
-            cmd.Parameters.AddWithValue("$TmdbId", marke.TmdbId ?? string.Empty);
-            cmd.Parameters.AddWithValue("$Source", marke.Source);
+            cmd.Parameters.AddWithValue("$MediaHash", mark.MediaHash);
+            cmd.Parameters.AddWithValue("$ImdbId", mark.ImdbId ?? string.Empty);
+            cmd.Parameters.AddWithValue("$TmdbId", mark.TmdbId ?? string.Empty);
+            cmd.Parameters.AddWithValue("$Source", mark.Source);
             cmd.Parameters.AddWithValue("$Kind", MarkKind.ForTrack(hi));
-            cmd.Parameters.AddWithValue("$Language", SourceStore.Normalise(marke.Language));
-            cmd.Parameters.AddWithValue("$Season", (object?)marke.Season ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$Episode", (object?)marke.Episode ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$SubPos", marke.SubPos);
+            cmd.Parameters.AddWithValue("$Language", SourceStore.Normalise(mark.Language));
+            cmd.Parameters.AddWithValue("$Season", (object?)mark.Season ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$Episode", (object?)mark.Episode ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$SubPos", mark.SubPos);
             cmd.Parameters.AddWithValue("$HearingImpaired", hi ? 1 : 0);
-            cmd.Parameters.AddWithValue("$ClosedAt", MomentOderNull(geschlossen));
-            cmd.Parameters.AddWithValue("$SourceId", LeerOderWert(marke.DownloadId));
-            cmd.Parameters.AddWithValue("$UploadId", LeerOderWert(marke.UploadId));
+            cmd.Parameters.AddWithValue("$ClosedAt", MomentOderNull(isClosed));
+            cmd.Parameters.AddWithValue("$SourceId", EmptyOrValue(mark.DownloadId));
+            cmd.Parameters.AddWithValue("$UploadId", EmptyOrValue(mark.UploadId));
             cmd.Parameters.AddWithValue("$Written", DateTime.UtcNow);
             cmd.ExecuteNonQuery();
             genommen++;
             if (!hatteZeile)
             {
-                neu++;
+                fresh++;
             }
         }
 
-        return (genommen, neu);
+        return (genommen, fresh);
     }
 
     /// <summary>Reads the two id cells of a matrix row; <c>Existiert</c> distinguishes "no row" from "empty cell".</summary>
@@ -938,22 +938,22 @@ public static class SourceMatrixMigration
             r.IsDBNull(1) ? null : r.GetString(1));
     }
 
-    private static void SetzeZelle(SqliteConnection conn, SqliteTransaction tx, string id, string spalte, string wert)
+    private static void SetzeZelle(SqliteConnection conn, SqliteTransaction tx, string id, string column, string value)
     {
-        // `spalte` is one of the two constants from this caller — no text from foreign hands.
+        // `column` is one of the two constants from this caller — no text from foreign hands.
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "UPDATE source_matrix SET " + spalte + " = $wert, Written = $written WHERE Id = $id;";
-        cmd.Parameters.AddWithValue("$wert", wert);
+        cmd.CommandText = "UPDATE source_matrix SET " + column + " = $value, Written = $written WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$value", value);
         cmd.Parameters.AddWithValue("$written", DateTime.UtcNow);
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
     }
 
     private static void FuegeZeileEin(
-        SqliteConnection conn, SqliteTransaction tx, string id, LegacyIdValue wert, string spalte)
+        SqliteConnection conn, SqliteTransaction tx, string id, LegacyIdValue value, string column)
     {
-        bool hi = wert.HearingImpaired == true;
+        bool hi = value.HearingImpaired == true;
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText =
@@ -962,18 +962,18 @@ public static class SourceMatrixMigration
             + "VALUES ($Id, $MediaHash, $ImdbId, $TmdbId, $Source, $Kind, $Language, $Season, $Episode, $SubPos, "
             + "$HearingImpaired, $SourceId, $UploadId, $Written);";
         cmd.Parameters.AddWithValue("$Id", id);
-        cmd.Parameters.AddWithValue("$MediaHash", wert.MediaHash);
-        cmd.Parameters.AddWithValue("$ImdbId", wert.ImdbId ?? string.Empty);
-        cmd.Parameters.AddWithValue("$TmdbId", wert.TmdbId ?? string.Empty);
+        cmd.Parameters.AddWithValue("$MediaHash", value.MediaHash);
+        cmd.Parameters.AddWithValue("$ImdbId", value.ImdbId ?? string.Empty);
+        cmd.Parameters.AddWithValue("$TmdbId", value.TmdbId ?? string.Empty);
         cmd.Parameters.AddWithValue("$Source", SourceStore.Subdl);
         cmd.Parameters.AddWithValue("$Kind", MarkKind.ForTrack(hi));
-        cmd.Parameters.AddWithValue("$Language", SourceStore.Normalise(wert.Language));
-        cmd.Parameters.AddWithValue("$Season", (object?)wert.Season ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$Episode", (object?)wert.Episode ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$SubPos", wert.SubPos);
+        cmd.Parameters.AddWithValue("$Language", SourceStore.Normalise(value.Language));
+        cmd.Parameters.AddWithValue("$Season", (object?)value.Season ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$Episode", (object?)value.Episode ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$SubPos", value.SubPos);
         cmd.Parameters.AddWithValue("$HearingImpaired", hi ? 1 : 0);
-        cmd.Parameters.AddWithValue("$SourceId", spalte == "SourceId" ? wert.Value : DBNull.Value);
-        cmd.Parameters.AddWithValue("$UploadId", spalte == "UploadId" ? wert.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$SourceId", column == "SourceId" ? value.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$UploadId", column == "UploadId" ? value.Value : DBNull.Value);
         cmd.Parameters.AddWithValue("$Written", DateTime.UtcNow);
         cmd.ExecuteNonQuery();
     }
@@ -982,21 +982,21 @@ public static class SourceMatrixMigration
     private static bool IstEigeneMarke(string? id)
         => id != null && id.StartsWith("own:", StringComparison.Ordinal);
 
-    private static object LeerOderWert(string? wert)
-        => string.IsNullOrEmpty(wert) ? DBNull.Value : wert;
+    private static object EmptyOrValue(string? value)
+        => string.IsNullOrEmpty(value) ? DBNull.Value : value;
 
-    private static string? AlsText(object? wert)
-        => wert switch
+    private static string? AlsText(object? value)
+        => value switch
         {
             null => null,
             string s => s.Length == 0 ? null : s,
             long l => l.ToString(CultureInfo.InvariantCulture),
             int i => i.ToString(CultureInfo.InvariantCulture),
-            _ => Convert.ToString(wert, CultureInfo.InvariantCulture),
+            _ => Convert.ToString(value, CultureInfo.InvariantCulture),
         };
 
-    private static bool? AsHi(object? wert)
-        => wert switch
+    private static bool? AsHi(object? value)
+        => value switch
         {
             null => null,
             long l => l != 0,
@@ -1014,88 +1014,88 @@ public static class SourceMatrixMigration
     /// a missing identifier is completed. Nothing that already says something is overwritten.
     /// </summary>
     private static void Lege(
-        Dictionary<string, SourceMatrixEntity> zeilen, SourceMatrixEntity neu, string anchor)
+        Dictionary<string, SourceMatrixEntity> rows, SourceMatrixEntity fresh, string anchor)
     {
         // ST-19: the position is part of the key of the track kinds; `file`/`pack` carry none.
         string key = LegacyMatrixKeys.KeyOf(
-            anchor, neu.Source, neu.Kind, neu.Language, neu.HearingImpaired == true, neu.SubPos);
+            anchor, fresh.Source, fresh.Kind, fresh.Language, fresh.HearingImpaired == true, fresh.SubPos);
         if (string.IsNullOrEmpty(key))
         {
             return;
         }
 
-        neu.Id = key;
-        if (neu.SourceId != null && neu.SourceId.Length == 0)
+        fresh.Id = key;
+        if (fresh.SourceId != null && fresh.SourceId.Length == 0)
         {
-            neu.SourceId = null;
+            fresh.SourceId = null;
         }
 
-        if (neu.Fingerprint != null && neu.Fingerprint.Length == 0)
+        if (fresh.Fingerprint != null && fresh.Fingerprint.Length == 0)
         {
-            neu.Fingerprint = null;
+            fresh.Fingerprint = null;
         }
 
-        neu.Written = DateTime.UtcNow;
+        fresh.Written = DateTime.UtcNow;
 
-        if (neu.UploadId != null && neu.UploadId.Length == 0)
+        if (fresh.UploadId != null && fresh.UploadId.Length == 0)
         {
-            neu.UploadId = null;
+            fresh.UploadId = null;
         }
 
-        if (neu.RefusalSignature != null && neu.RefusalSignature.Length == 0)
+        if (fresh.RefusalSignature != null && fresh.RefusalSignature.Length == 0)
         {
-            neu.RefusalSignature = null;
+            fresh.RefusalSignature = null;
         }
 
-        if (!zeilen.TryGetValue(key, out var vorhanden))
+        if (!rows.TryGetValue(key, out var isPresent))
         {
-            zeilen[key] = neu;
+            rows[key] = fresh;
             return;
         }
 
-        if (neu.ClosedAt != null && (vorhanden.ClosedAt == null || neu.ClosedAt > vorhanden.ClosedAt))
+        if (fresh.ClosedAt != null && (isPresent.ClosedAt == null || fresh.ClosedAt > isPresent.ClosedAt))
         {
-            vorhanden.ClosedAt = neu.ClosedAt;
+            isPresent.ClosedAt = fresh.ClosedAt;
 
             // The id belongs to the verdict: the mark was closed at THIS time by THIS
             // entry. An id from the earlier timestamp next to the later date would be false
             // information — which is why it moves along (entry id and submission id).
-            if (!string.IsNullOrEmpty(neu.SourceId))
+            if (!string.IsNullOrEmpty(fresh.SourceId))
             {
-                vorhanden.SourceId = neu.SourceId;
+                isPresent.SourceId = fresh.SourceId;
             }
 
-            if (!string.IsNullOrEmpty(neu.UploadId))
+            if (!string.IsNullOrEmpty(fresh.UploadId))
             {
-                vorhanden.UploadId = neu.UploadId;
+                isPresent.UploadId = fresh.UploadId;
             }
         }
 
-        vorhanden.SourceId ??= neu.SourceId;
-        vorhanden.UploadId ??= neu.UploadId;
-        vorhanden.Fingerprint ??= neu.Fingerprint;
-        vorhanden.MtimeUnix ??= neu.MtimeUnix;
-        vorhanden.RefusalReason ??= neu.RefusalReason;
-        vorhanden.RefusedAt ??= neu.RefusedAt;
-        vorhanden.RefusalSignature ??= neu.RefusalSignature;
-        if (string.IsNullOrEmpty(vorhanden.ImdbId))
+        isPresent.SourceId ??= fresh.SourceId;
+        isPresent.UploadId ??= fresh.UploadId;
+        isPresent.Fingerprint ??= fresh.Fingerprint;
+        isPresent.MtimeUnix ??= fresh.MtimeUnix;
+        isPresent.RefusalReason ??= fresh.RefusalReason;
+        isPresent.RefusedAt ??= fresh.RefusedAt;
+        isPresent.RefusalSignature ??= fresh.RefusalSignature;
+        if (string.IsNullOrEmpty(isPresent.ImdbId))
         {
-            vorhanden.ImdbId = neu.ImdbId;
+            isPresent.ImdbId = fresh.ImdbId;
         }
 
-        if (string.IsNullOrEmpty(vorhanden.TmdbId))
+        if (string.IsNullOrEmpty(isPresent.TmdbId))
         {
-            vorhanden.TmdbId = neu.TmdbId;
+            isPresent.TmdbId = fresh.TmdbId;
         }
 
-        if (string.IsNullOrEmpty(vorhanden.MediaHash))
+        if (string.IsNullOrEmpty(isPresent.MediaHash))
         {
-            vorhanden.MediaHash = neu.MediaHash;
+            isPresent.MediaHash = fresh.MediaHash;
         }
     }
 
     /// <summary>Writes the rows in one pass. <c>INSERT OR IGNORE</c> — an existing mark wins.</summary>
-    private static int Schreibe(SqliteConnection conn, SqliteTransaction tx, IEnumerable<SourceMatrixEntity> zeilen)
+    private static int Schreibe(SqliteConnection conn, SqliteTransaction tx, IEnumerable<SourceMatrixEntity> rows)
     {
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
@@ -1122,7 +1122,7 @@ public static class SourceMatrixMigration
         }
 
         int n = 0;
-        foreach (var z in zeilen)
+        foreach (var z in rows)
         {
             p["$Id"].Value = z.Id;
             p["$MediaHash"].Value = z.MediaHash;
@@ -1150,13 +1150,13 @@ public static class SourceMatrixMigration
         return n;
     }
 
-    private static object MomentOderNull(object? wert)
-        => wert switch
+    private static object MomentOderNull(object? value)
+        => value switch
         {
             null => DBNull.Value,
             DateTime dt => dt,
             string s when s.Length == 0 => DBNull.Value,
-            _ => wert,
+            _ => value,
         };
 
     // ---------------------------------------------------------------------------------------------
@@ -1195,7 +1195,7 @@ public static class SourceMatrixMigration
     /// <returns>The columns to take over and to drop.</returns>
     public static List<(string Table, string Column)> LegacyColumns(SqliteConnection conn)
     {
-        var gefunden = new List<(string, string)>();
+        var found = new List<(string, string)>();
         foreach (var (table, columns) in LegacyColumnsByTable)
         {
             if (!TableExists(conn, table))
@@ -1207,12 +1207,12 @@ public static class SourceMatrixMigration
             {
                 if (ColumnExists(conn, table, column))
                 {
-                    gefunden.Add((table, column));
+                    found.Add((table, column));
                 }
             }
         }
 
-        return gefunden;
+        return found;
     }
 
     /// <summary>
@@ -1254,10 +1254,10 @@ public static class SourceMatrixMigration
     /// <returns>Marks per "source|kind" and the number of legacy columns and tables still present.</returns>
     public static (Dictionary<string, int> Marks, int LegacyColumns) Inspect(string path)
     {
-        var marken = new Dictionary<string, int>(StringComparer.Ordinal);
+        var marks = new Dictionary<string, int>(StringComparer.Ordinal);
         if (!File.Exists(path))
         {
-            return (marken, 0);
+            return (marks, 0);
         }
 
         using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -1272,7 +1272,7 @@ public static class SourceMatrixMigration
 
         if (!TableExists(conn, "source_matrix"))
         {
-            return (marken, reste);
+            return (marks, reste);
         }
 
         using var cmd = conn.CreateCommand();
@@ -1280,10 +1280,10 @@ public static class SourceMatrixMigration
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
-            marken[r.GetString(0) + "|" + r.GetString(1)] = r.GetInt32(2);
+            marks[r.GetString(0) + "|" + r.GetString(1)] = r.GetInt32(2);
         }
 
-        return (marken, reste);
+        return (marks, reste);
     }
 
     /// <summary>The column prefix of a source in the wide columns.</summary>
@@ -1294,8 +1294,8 @@ public static class SourceMatrixMigration
         _ => "Moviesubtitles",
     };
 
-    private static int? AsInt(object? wert)
-        => wert switch
+    private static int? AsInt(object? value)
+        => value switch
         {
             null => null,
             long l => (int)l,
@@ -1316,18 +1316,18 @@ public static class SourceMatrixMigration
             return null;
         }
 
-        object wert = reader.GetValue(ordinal);
-        if (wert is string text)
+        object value = reader.GetValue(ordinal);
+        if (value is string text)
         {
-            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit))
+            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
             {
-                return zeit;
+                return time;
             }
 
             return text;
         }
 
-        return wert;
+        return value;
     }
 
     private static bool TableExists(SqliteConnection conn, string table)

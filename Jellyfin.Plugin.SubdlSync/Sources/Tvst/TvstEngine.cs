@@ -233,15 +233,15 @@ public sealed class TvstEngine : ISourceEngine
                 "tvsubtitles.net is searched by name — the request carries none"));
         }
 
-        if (request.Season is not { } staffel || staffel < 1 || staffel > TvSubtitlesClient.MaxSeason)
+        if (request.Season is not { } season || season < 1 || season > TvSubtitlesClient.MaxSeason)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "tvsubtitles.net is addressed per season; the request names none in 1.." +
                 TvSubtitlesClient.MaxSeason.ToString(CultureInfo.InvariantCulture)));
         }
 
-        int? folge = request.Episode;
-        if (folge is not { } nummer || nummer < 1 || nummer > TvSubtitlesClient.MaxEpisode)
+        int? episode = request.Episode;
+        if (episode is not { } number || number < 1 || number > TvSubtitlesClient.MaxEpisode)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "tvsubtitles.net is addressed per episode; the request names none in 1.." +
@@ -257,25 +257,25 @@ public sealed class TvstEngine : ISourceEngine
         // hours) — the client keeps it, because it is the place where the handle fails.
         _client.SeasonMissTtl = request.SeasonMissTtl;
 
-        var kandidaten = new List<SourceCandidate>();
-        foreach (string sprache in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
+        var candidates = new List<SourceCandidate>();
+        foreach (string language in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
         {
-            string code = SourceNeutral.MapLanguages(new[] { sprache }, TvSubtitlesClient.SiteLanguage)
+            string code = SourceNeutral.MapLanguages(new[] { language }, TvSubtitlesClient.SiteLanguage)
                 .FirstOrDefault() ?? string.Empty;
             if (code.Length == 0)
             {
                 // If the site does not carry the language, that is a RESULT and not an error — exactly the
                 // sentence this source's path already throws.
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                    "tvsubtitles.net has no language '" + sprache + "'"));
+                    "tvsubtitles.net has no language '" + language + "'"));
             }
 
-            IReadOnlyList<Api.Endpoints.SubtitleHit> treffer;
+            IReadOnlyList<Api.Endpoints.SubtitleHit> hit;
             try
             {
-                treffer = await _weg.SearchAsync(
+                hit = await _weg.SearchAsync(
                     new Api.Endpoints.SubtitleQuery(
-                        request.Name, null, request.TmdbId, staffel, nummer, code,
+                        request.Name, null, request.TmdbId, season, number, code,
                         Year: request.Year ?? 0,
                         PreferSeasonZip: PreferSeasonZip),
                     ct).ConfigureAwait(false);
@@ -291,7 +291,7 @@ public sealed class TvstEngine : ISourceEngine
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
-            foreach (Api.Endpoints.SubtitleHit h in treffer)
+            foreach (Api.Endpoints.SubtitleHit h in hit)
             {
                 // ST-26: the release name with the same fallback as before (Rip), the language in
                 // our spelling, the container mark from the id itself.
@@ -299,7 +299,7 @@ public sealed class TvstEngine : ISourceEngine
                     ? h.Release
                     : Api.Endpoints.Provenance.Name(Configuration.SubtitleProvider.TvSubtitles) + " " + h.Rip;
 
-                kandidaten.Add(new SourceCandidate(
+                candidates.Add(new SourceCandidate(
                     h.Id,
                     SourceNeutral.CandidateLanguage(h.Language, IsoOf),
                     h.HearingImpaired,
@@ -307,8 +307,8 @@ public sealed class TvstEngine : ISourceEngine
                     Api.Endpoints.TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
                         h.Id, out _, out _, out _, out _))
                 {
-                    Season = staffel,
-                    Episode = nummer,
+                    Season = season,
+                    Episode = number,
                     EntryId = h.Id,
                     Address = h.Id,
                     ReportId = h.Id,
@@ -317,7 +317,7 @@ public sealed class TvstEngine : ISourceEngine
             }
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <inheritdoc />
@@ -334,7 +334,7 @@ public sealed class TvstEngine : ISourceEngine
         // or a member of the season ZIP. Both go through the SAME path as before; the old
         // spelling with <c>s:</c> is still read, so that a handle from before does not suddenly
         // become unreadable.
-        string kennung = request.Handle.StartsWith(HandlePrefix, StringComparison.Ordinal)
+        string identifier = request.Handle.StartsWith(HandlePrefix, StringComparison.Ordinal)
             ? request.Handle[HandlePrefix.Length..]
             : request.Handle;
 
@@ -343,7 +343,7 @@ public sealed class TvstEngine : ISourceEngine
             Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
                 new Api.Endpoints.SubtitleHit(
                     Configuration.SubtitleProvider.TvSubtitles,
-                    kennung,
+                    identifier,
                     string.Empty,
                     string.Empty,
                     string.Empty,
@@ -358,7 +358,7 @@ public sealed class TvstEngine : ISourceEngine
             return new SourceFetchAnswer(
                 payload.Content,
                 payload.FileName,
-                kennung,
+                identifier,
                 SourceNeutral.ContentHash(payload.Content))
             {
                 Status = _client.LastStatus,
@@ -385,8 +385,8 @@ public sealed class TvstEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        string? sprache = TvSubtitlesClient.SiteLanguage(request.Language);
-        if (sprache is null)
+        string? language = TvSubtitlesClient.SiteLanguage(request.Language);
+        if (language is null)
         {
             return SourceSendAnswer.Rejected("language unknown to the page: " + request.Language);
         }
@@ -405,25 +405,25 @@ public sealed class TvstEngine : ISourceEngine
                 request.Target.MediaId,
                 NumberStyles.Integer,
                 CultureInfo.InvariantCulture,
-                out int vorhandene)
-                && vorhandene > 0
-                ? vorhandene
+                out int presentItems)
+                && presentItems > 0
+                ? presentItems
                 : null;
 
             // SR-14: if "create the title" stands in the request, that is the site's series question — list,
             // create, look up. The flow writes the id into the inventory; here it is used
             // and reported back.
-            SourceTitleAnswer titel = SourceTitleAnswer.NotAsked;
+            SourceTitleAnswer title = SourceTitleAnswer.NotAsked;
             if (request.EnsureTitle)
             {
                 if (showId is not null)
                 {
-                    titel = new SourceTitleAnswer(
+                    title = new SourceTitleAnswer(
                         SourceTitleState.Ready, showId.Value.ToString(CultureInfo.InvariantCulture));
                 }
                 else
                 {
-                    titel = await new Api.Endpoints.TvstShowLookup(_client, _context.Logger)
+                    title = await new Api.Endpoints.TvstShowLookup(_client, _context.Logger)
                         .FindOrCreateAsync(
                             request.Target.Title,
                             request.Target.Year,
@@ -433,16 +433,16 @@ public sealed class TvstEngine : ISourceEngine
                             ct)
                         .ConfigureAwait(false);
 
-                    showId = int.TryParse(titel.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int neu)
-                             && neu > 0
-                        ? neu
+                    showId = int.TryParse(title.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fresh)
+                             && fresh > 0
+                        ? fresh
                         : null;
 
-                    if (!titel.Resolved)
+                    if (!title.Resolved)
                     {
                         return SourceSendAnswer
-                            .Rejected(titel.Reason ?? "the show is not on the page: " + request.Target.Title)
-                            with { Title = titel };
+                            .Rejected(title.Reason ?? "the show is not on the page: " + request.Target.Title)
+                            with { Title = title };
                     }
                 }
             }
@@ -453,19 +453,19 @@ public sealed class TvstEngine : ISourceEngine
                 {
                     return SourceSendAnswer
                         .Rejected("the show is not on the page: " + request.Target.Title)
-                        with { Title = titel };
+                        with { Title = title };
                 }
             }
 
-            long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long zahl)
-                ? zahl
+            long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number)
+                ? number
                 : null;
 
             TvSubtitlesUpload payload = request.AsPack
                 ? TvSubtitlesClient.BuildSeasonPack(
                     showId.Value,
                     request.Target.Season ?? 0,
-                    sprache,
+                    language,
                     request.FileName,
                     request.Bytes,
                     rip: request.Quality,
@@ -479,7 +479,7 @@ public sealed class TvstEngine : ISourceEngine
                     showId.Value,
                     request.Target.Season ?? 0,
                     request.Target.Episode ?? 0,
-                    sprache,
+                    language,
                     request.FileName,
                     request.Bytes,
                     rip: request.Quality,
@@ -498,11 +498,11 @@ public sealed class TvstEngine : ISourceEngine
                     episodeTitle: request.EpisodeTitle,
                     year: request.Target.Year ?? 0);
 
-            TvSubtitlesUploadResult ergebnis = await _client
+            TvSubtitlesUploadResult result = await _client
                 .UploadAsync(payload, dryRun: false, ct)
                 .ConfigureAwait(false);
 
-            return Verdict(ergebnis) with { Title = titel };
+            return Verdict(result) with { Title = title };
         }
         catch (OperationCanceledException)
         {
@@ -532,16 +532,16 @@ public sealed class TvstEngine : ISourceEngine
 
         try
         {
-            ScribeReportResult ergebnis = await _client
+            ScribeReportResult result = await _client
                 .ReportBadAsync(request.RemoteId, request.Text, ct)
                 .ConfigureAwait(false);
 
             // SR-33: the reason comes from the attempt itself.
-            return ergebnis.Outcome switch
+            return result.Outcome switch
             {
                 ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
-                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, ergebnis.Detail ?? "HTTP 429"),
-                _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the page did not confirm the report"),
+                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, result.Detail ?? "HTTP 429"),
+                _ => SourceReportAnswer.Failed(result.Detail ?? "the page did not confirm the report"),
             };
         }
         catch (OperationCanceledException)
@@ -561,31 +561,31 @@ public sealed class TvstEngine : ISourceEngine
     /// stored number hangs on the media hash.
     /// </summary>
     /// <param name="name">The name, as it is written.</param>
-    /// <param name="jahr">The year, when the request knows one.</param>
+    /// <param name="year">The year, when the request knows one.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site's series number, or null.</returns>
-    private async Task<int?> ResolveShowAsync(string? name, int? jahr, CancellationToken ct)
+    private async Task<int?> ResolveShowAsync(string? name, int? year, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             return null;
         }
 
-        if (SiteNumberCache.TryGet("tvst", name, jahr, out int gemerkt))
+        if (SiteNumberCache.TryGet("tvst", name, year, out int rememberedValue))
         {
-            return gemerkt;
+            return rememberedValue;
         }
 
         // SR-38: a fresh "asked and found nothing" is respected — the site is not asked again on the
         // next episode of a series it does not know.
-        if (SiteNumberCache.IsKnownMissing("tvst", name, jahr))
+        if (SiteNumberCache.IsKnownMissing("tvst", name, year))
         {
             return null;
         }
 
-        int? nummer = await ResolveShowFromSiteAsync(name, jahr, ct).ConfigureAwait(false);
-        SiteNumberCache.Put("tvst", name, jahr, nummer);
-        return nummer;
+        int? number = await ResolveShowFromSiteAsync(name, year, ct).ConfigureAwait(false);
+        SiteNumberCache.Put("tvst", name, year, number);
+        return number;
     }
 
     /// <summary>
@@ -593,37 +593,37 @@ public sealed class TvstEngine : ISourceEngine
     /// comparison is the same narrow one both times (case and whitespace do not count).
     /// </summary>
     /// <param name="name">The name, as it is written.</param>
-    /// <param name="jahr">The year, when the request knows one.</param>
+    /// <param name="year">The year, when the request knows one.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site's series number, or null.</returns>
-    private async Task<int?> ResolveShowFromSiteAsync(string? name, int? jahr, CancellationToken ct)
+    private async Task<int?> ResolveShowFromSiteAsync(string? name, int? year, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             return null;
         }
 
-        var liste = await _client.ShowsAsync(ct).ConfigureAwait(false);
-        var genau = TvSubtitlesClient.ResolveShow(liste, name);
+        var list = await _client.ShowsAsync(ct).ConfigureAwait(false);
+        var exact = TvSubtitlesClient.ResolveShow(list, name);
 
         // SR-27/SR-46: the series list carries NO year — "Trinity" from 2009 and "Trinity" from 2026 look
         // the same there. Only the site search adds the period; only it can say whether the
         // namesake starts in our year. If it does not, there is NO upload: that
         // would be a foreign series (measured 03.12.2026: "Trinity Blood" was given the year 2026 this way).
-        // SR-37 (Betreiber 23.12.2026: "Ok"): the years table answers the common case without any
+        // SR-37 (operator 23.12.2026: "Ok"): the years table answers the common case without any
         // search. Measured: one fetch of tvshows.html (12,1 s, 2.825 series with years) instead of a
         // 5–10 s search per series. Only the CLEAR case is taken here — the series stands in the list
         // and its first air year IS our year. Everything else (a namesake, a different first year, a
         // series the table does not carry) keeps the old way below, because that is where the
         // first-year rule of SR-27/SR-46 lives.
-        if (jahr is int unserJahr && genau is int ausListe)
+        if (year is int unserJahr && exact is int fromList)
         {
             try
             {
-                var jahre = await _client.ShowYearsAsync(ct).ConfigureAwait(false);
-                if (jahre.TryGetValue(ausListe, out ShowYears? eintrag) && eintrag.First == unserJahr)
+                var years = await _client.ShowYearsAsync(ct).ConfigureAwait(false);
+                if (years.TryGetValue(fromList, out ShowYears? entry) && entry.First == unserJahr)
                 {
-                    return ausListe;
+                    return fromList;
                 }
             }
             catch (OperationCanceledException)
@@ -632,17 +632,17 @@ public sealed class TvstEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                _context.Logger?.LogDebug("tvst: die Jahresliste antwortet nicht: {Msg} (SR-37)", ex.Message);
+                _context.Logger?.LogDebug("tvst: the years table does not respond: {Msg} (SR-37)", ex.Message);
             }
         }
 
-        if (jahr is int unser)
+        if (year is int unser)
         {
-            var mitJahr = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
-            var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, unser);
-            if (nummer is not null)
+            var withYear = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
+            var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, unser);
+            if (number is not null)
             {
-                return nummer;
+                return number;
             }
 
             // SR-27/SR-46: no hit starts in our year — do not fall back to the name-only list,
@@ -650,22 +650,22 @@ public sealed class TvstEngine : ISourceEngine
             return null;
         }
 
-        if (genau is not null)
+        if (exact is not null)
         {
-            return genau;
+            return exact;
         }
 
         // TM-10: the site search is soft — its result goes through the same narrow comparison.
-        var gesucht = await _client.SearchShowsAsync(name, cancellationToken: ct).ConfigureAwait(false);
-        return TvSubtitlesClient.ResolveShow(gesucht, name);
+        var wasSearched = await _client.SearchShowsAsync(name, cancellationToken: ct).ConfigureAwait(false);
+        return TvSubtitlesClient.ResolveShow(wasSearched, name);
     }
 
     /// <summary>TM-10/TM-15: the ISO code for a site code, when the table knows it.</summary>
     /// <param name="siteCode">The site's code.</param>
     /// <returns>The ISO-639-2/B code, or null.</returns>
     private static string? IsoOf(string? siteCode)
-        => !string.IsNullOrWhiteSpace(siteCode) && TvSubtitlesClient.Languages.TryGetValue(siteCode, out var sprache)
-            ? sprache.Iso3
+        => !string.IsNullOrWhiteSpace(siteCode) && TvSubtitlesClient.Languages.TryGetValue(siteCode, out var language)
+            ? language.Iso3
             : null;
 
     /// <summary>
@@ -674,53 +674,53 @@ public sealed class TvstEngine : ISourceEngine
     /// disabled" and "season must be 1..22" mean rejected (in the site's wording), a 429 means
     /// busy, a login error (401/403) or a server error means failed.
     /// </summary>
-    /// <param name="ergebnis">The site's response.</param>
+    /// <param name="result">The site's response.</param>
     /// <returns>The boundary's response.</returns>
-    private static SourceSendAnswer Verdict(TvSubtitlesUploadResult ergebnis)
-        => Translate(ergebnis);
+    private static SourceSendAnswer Verdict(TvSubtitlesUploadResult result)
+        => Translate(result);
 
     /// <summary>
     /// ST-35: the translation itself — as a pure function, so that it can be checked without a network.
     /// </summary>
-    /// <param name="ergebnis">The site's response.</param>
+    /// <param name="result">The site's response.</param>
     /// <returns>The boundary's response.</returns>
-    public static SourceSendAnswer Translate(TvSubtitlesUploadResult ergebnis)
+    public static SourceSendAnswer Translate(TvSubtitlesUploadResult result)
     {
-        ArgumentNullException.ThrowIfNull(ergebnis);
+        ArgumentNullException.ThrowIfNull(result);
 
-        if (!ergebnis.Sent)
+        if (!result.Sent)
         {
             // Nothing went out: there is no response from the site, hence no outcome either.
             return SourceSendAnswer.Failed("nothing was sent");
         }
 
-        if (ergebnis.Status is 429)
+        if (result.Status is 429)
         {
             // The site names no waiting time — then none stands on the outcome (ST-35).
             return SourceSendAnswer.Busy(null, "HTTP 429");
         }
 
-        if (ergebnis.Status is 401 or 403)
+        if (result.Status is 401 or 403)
         {
-            return SourceSendAnswer.Failed("HTTP " + ergebnis.Status?.ToString(CultureInfo.InvariantCulture));
+            return SourceSendAnswer.Failed("HTTP " + result.Status?.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (ergebnis.Status is null or 0 or >= 500)
+        if (result.Status is null or 0 or >= 500)
         {
-            return SourceSendAnswer.Failed("HTTP " + (ergebnis.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
+            return SourceSendAnswer.Failed("HTTP " + (result.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
         }
 
-        if (Refusal(ergebnis.Response) is { } absage)
+        if (Refusal(result.Response) is { } absage)
         {
             return SourceSendAnswer.Rejected(absage);
         }
 
-        if (ergebnis.Status is >= 200 and < 300)
+        if (result.Status is >= 200 and < 300)
         {
             return SourceSendAnswer.Accepted();
         }
 
-        return SourceSendAnswer.Rejected(Text(ergebnis.Response, ergebnis.Status));
+        return SourceSendAnswer.Rejected(Text(result.Response, result.Status));
     }
 
     /// <summary>
@@ -747,9 +747,9 @@ public sealed class TvstEngine : ISourceEngine
             return null;
         }
 
-        foreach (string satz in Refusals)
+        foreach (string sentence in Refusals)
         {
-            if (response.Contains(satz, StringComparison.OrdinalIgnoreCase))
+            if (response.Contains(sentence, StringComparison.OrdinalIgnoreCase))
             {
                 return response.Trim();
             }

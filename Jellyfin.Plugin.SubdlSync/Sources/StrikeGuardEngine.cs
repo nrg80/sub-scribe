@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// SR-41 (operator order 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
+/// SR-41 (operator order 26.12.2026: "the 3-strikes-in-60-seconds rule"): a source that does not
 /// answer three times within the strike window is put aside for the rest of the run.
 ///  (operator order 28.12.2026): the client timeout is 30 s and the window is two minutes —
 /// with a 90 s timeout the three strikes could never fall inside a one-minute window, so a dead
@@ -16,10 +16,9 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// RS-06 (operator order 28.12.2026): the strike window is 500× the API pace, because the 5/25/125
 /// retry ladder (62.5 s at the third retry) does not fit into a fixed 120 s window. With the default
 /// 0.5 s pace the window is 250 s.
-/// RS-06 (operator order 28.12.2026, verbatim: "Ok. 1000xtakt"): the strike window is 1000× the
+/// RS-06 (operator order 28.12.2026, verbatim: "Ok. 1000x pace"): the strike window is 1000× the
 /// API pace. With the default 0.5 s pace the window is 500 s; three strikes span about 405 s because
 /// each fault is spread by two attempts plus the retry ladder.
-/// RS-06: a timeout is one fault immediately; a 429 still walks its ladder first.
 /// RS-06: a thrown network failure (timeout, socket error, HttpRequestException — anything
 /// <see cref="TransientRetryHandler.IsTransient"/> classifies as transient) counts as a strike just
 /// like a returned Transient fault. Caller cancellation is rethrown and is not a strike.
@@ -74,10 +73,10 @@ public sealed class StrikeGuardEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
     {
-        SourceFetchAnswer antwort;
+        SourceFetchAnswer response;
         try
         {
-            antwort = await _inner.FetchAsync(request, ct).ConfigureAwait(false);
+            response = await _inner.FetchAsync(request, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -87,15 +86,15 @@ public sealed class StrikeGuardEngine : ISourceEngine
         catch (Exception ex) when (TransientRetryHandler.IsTransient(ex, ct.IsCancellationRequested))
         {
             // RS-06: a thrown transient network failure counts exactly like a returned Transient fault.
-            antwort = SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+            response = SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        if (antwort.Fault is { Kind: SourceFault.Transient })
+        if (response.Fault is { Kind: SourceFault.Transient })
         {
             Note();
         }
 
-        return antwort;
+        return response;
     }
 
     /// <inheritdoc />
@@ -115,10 +114,10 @@ public sealed class StrikeGuardEngine : ISourceEngine
                 "the source stands aside for the rest of this run (three faults within the strike window, SR-41)"));
         }
 
-        SourceSearchAnswer antwort;
+        SourceSearchAnswer response;
         try
         {
-            antwort = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
+            response = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -129,15 +128,15 @@ public sealed class StrikeGuardEngine : ISourceEngine
         {
             // RS-06: a thrown transient network failure counts exactly like a returned Transient fault,
             // so the existing strike path (log line, SetAside, hour-fire in the download path) takes over.
-            antwort = SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+            response = SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        if (antwort.Fault is { Kind: SourceFault.Transient })
+        if (response.Fault is { Kind: SourceFault.Transient })
         {
             Note();
         }
 
-        return antwort;
+        return response;
     }
 
     private void Note()
@@ -150,9 +149,9 @@ public sealed class StrikeGuardEngine : ISourceEngine
                 return;
             }
 
-            DateTimeOffset jetzt = _clock();
-            _faults.Enqueue(jetzt);
-            while (_faults.Count > 0 && jetzt - _faults.Peek() > Window)
+            DateTimeOffset now = _clock();
+            _faults.Enqueue(now);
+            while (_faults.Count > 0 && now - _faults.Peek() > Window)
             {
                 _faults.Dequeue();
             }

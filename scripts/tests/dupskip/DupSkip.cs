@@ -10,25 +10,24 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T113 (ST-11): ein duplicate-content-Skip darf eine bereits vorhandene uploaded-Marke NICHT
-// ueberschreiben.
+// T113 (ST-11): a duplicate-content skip must NOT overwrite an already existing uploaded mark.
 //
-// Nachgestellt wird der Prod-Fall vom 06.10.2026 (Lanterns S01E08 "Dirt and Stars"):
-//   1. Der Upload laeuft und die Sprache landet als "uploaded" in der Registry.
-//   2. Ein spaeterer Seeder-Lauf schreibt Sprach-Tags in den Container; die Datei bekommt einen
-//      NEUEN Media-Hash, und ReplaceMediaIdentity traegt die Zeilen auf die neue Identitaet um.
-//   3. Der naechste Upload-Lauf sieht denselben Inhalt, IsContentKnown() meldet "bekannt" (eine
-//      rejected-Zeile zaehlt dort genauso wie eine uploaded-Zeile) und der Skip schrieb "rejected"
-//      ueber die mitgenommene uploaded-Marke. Ergebnis auf prod: 39x rejected, 0x uploaded — die
-//      Datei galt als unerledigt und wurde in jedem weiteren Lauf neu extrahiert und neu abgelehnt.
+// Reproduced is the prod case from 06.10.2026 (Lanterns S01E08 "Dirt and Stars"):
+//   1. The upload runs and the language lands as "uploaded" in the registry.
+//   2. A later seeder run writes language tags into the container; the file gets a
+//      NEW media hash, and ReplaceMediaIdentity migrates the rows to the new identity.
+//   3. The next upload run sees the same content, IsContentKnown() reports "known" (a
+//      rejected row counts there just like an uploaded row) and the skip wrote "rejected"
+//      over the carried uploaded mark. Result on prod: 39x rejected, 0x uploaded — the
+//      file was considered unfinished and was newly extracted and newly rejected in every further run.
 //
-// Der Test faehrt die ECHTE Entscheidung (ContentHashRegistry.RecordSkippedContent), nicht eine
-// Kopie davon. Zwei Faelle:
-//   A) Inhalt ist nachweislich oben  -> die Marke bleibt "uploaded", nichts wird gezaehlt.
-//   B) Inhalt ist NICHT oben (nur eine rejected-Zeile) -> die Ablehnung wird geschrieben wie bisher.
+// The test drives the REAL decision (ContentHashRegistry.RecordSkippedContent), not a
+// copy of it. Two cases:
+//   A) Content is demonstrably up  -> the mark stays "uploaded", nothing is counted.
+//   B) Content is NOT up (only a rejected row) -> the rejection is written as before.
 //
-// Fall B ist die Absicherung: ohne ihn wuerde ein Fix, der einfach jeden duplicate-content-Skip
-// als uploaded verbucht, hier ebenfalls "OK" melden — und luegen.
+// Case B is the safeguard: without it a fix that simply books every duplicate-content skip
+// as uploaded would also report "OK" here — and lie.
 using System;
 using System.IO;
 using System.Linq;
@@ -49,7 +48,7 @@ internal static class DupSkip
             || Directory.Exists(Path.Combine(root, ".git"))
             || File.Exists(Path.Combine(root, ".gitignore")))
         {
-            Console.WriteLine($">>> FEHLER: '{root}' ist ein Repository, kein Arbeitsverzeichnis — dieser Lauf loescht dort alle Dateien.");
+            Console.WriteLine($">>> ERROR: '{root}' is a repository, not a working directory — this run deletes all FileList there.");
             return 3;
         }
 
@@ -65,35 +64,35 @@ internal static class DupSkip
         string text = "\uFEFF1\r\n00:00:01,000 --> 00:00:03,000\r\nHello there.\r\n\r\n";
         string contentHash = ContentHashRegistry.ComputeHash(text);
 
-        // ---- Zustand vor dem Tag-Schreiben: die Sprache ist oben und als uploaded vermerkt.
+        // ---- State before tag writing: the language is up and recorded as uploaded.
         reg.EnsureFile(oldHash, "tt1234567", "/media/films/Lanterns/S01/Lanterns.S01E08.mkv");
         reg.MarkEmbed(oldHash, 0, lang, false, SubtitleStatus.Uploaded, contentHash: contentHash);
-        Console.WriteLine("Schritt 1  alt=" + oldHash + " uploaded-Zeilen=" + UploadedRows(db, contentHash));
+        Console.WriteLine("Step 1  old=" + oldHash + " uploaded-rows=" + UploadedRows(db, contentHash));
 
         int moved = reg.ReplaceMediaIdentity(oldHash, newHash);
-        Console.WriteLine("Schritt 2  identity moved, " + moved + " Zeile(n) umgetragen -> " + newHash);
-        Console.WriteLine("           uploaded-Zeilen unter neuer Identitaet=" + UploadedRows(db, contentHash));
+        Console.WriteLine("Step 2  identity moved, " + moved + " row(s) migrated -> " + newHash);
+        Console.WriteLine("           uploaded-rows under new identity=" + UploadedRows(db, contentHash));
 
-        // ---- Schritt 3a: der naechste Lauf sieht denselben Inhalt und ueberspringt ihn.
-        // IsContentKnown() ist hier true — eine rejected-Zeile zaehlte genauso, deshalb feuert der Skip
-        // auch dann, wenn der Inhalt laengst oben ist. Genau das war die Falle.
+        // ---- Step 3a: the next run sees the same content and skips it.
+        // IsContentKnown() is true here — a rejected row counted the same, so the skip fires
+        // even when the content has long been up. Exactly that was the trap.
         Console.WriteLine();
-        Console.WriteLine("Schritt 3  Inhalt bekannt (IsContentKnown) = " + reg.IsContentKnown(contentHash));
+        Console.WriteLine("Step 3  content known (IsContentKnown) = " + reg.IsContentKnown(contentHash));
         bool settled = reg.RecordSkippedContent(
             newHash, false, 0, lang, false, false, contentHash, RejectReason.DuplicateContent,
             new[] { SubtitleProvider.Subdl });
 
-        string statusAfter = reg.GetEmbed(newHash, 0)?.Status ?? "<keine Zeile>";
-        Console.WriteLine("           RecordSkippedContent -> settled=" + settled + ", Status danach=" + statusAfter);
-        Console.WriteLine("           uploaded-Zeilen=" + UploadedRows(db, contentHash));
+        string statusAfter = reg.GetEmbed(newHash, 0)?.Status ?? "<no row>";
+        Console.WriteLine("           RecordSkippedContent -> settled=" + settled + ", status after=" + statusAfter);
+        Console.WriteLine("           uploaded-rows=" + UploadedRows(db, contentHash));
 
         bool caseA = settled
             && statusAfter == SubtitleStatus.Uploaded
             && UploadedRows(db, contentHash) == 1;
 
-        // ---- Fall B: Inhalt ist NICHT oben. Nur eine rejected-Zeile existiert (fremde Ablehnung,
-        // z.B. duplicate-remote). Hier muss die Ablehnung stehen bleiben — sonst behauptet der Fix
-        // einen Upload, den es nie gab.
+        // ---- Case B: content is NOT up. Only a rejected row exists (foreign rejection,
+        // e.g. duplicate-remote). Here the rejection must stay — otherwise the fix claims
+        // an upload that never happened.
         string otherText = "1\n00:00:05,000 --> 00:00:07,000\nSome other line.\n\n";
         string otherHash = ContentHashRegistry.ComputeHash(otherText);
         reg.MarkEmbed(newHash, 3, "DE", false, SubtitleStatus.Rejected,
@@ -103,23 +102,23 @@ internal static class DupSkip
             newHash, false, 4, "DE", false, false, otherHash, RejectReason.DuplicateContent,
             new[] { SubtitleProvider.Subdl });
 
-        string otherStatus = reg.GetEmbed(newHash, 4)?.Status ?? "<keine Zeile>";
-        string otherReason = reg.GetEmbed(newHash, 4)?.Reason ?? "<kein Grund>";
+        string otherStatus = reg.GetEmbed(newHash, 4)?.Status ?? "<no row>";
+        string otherReason = reg.GetEmbed(newHash, 4)?.Reason ?? "<no reason>";
         Console.WriteLine();
-        Console.WriteLine("Fall B     Inhalt NICHT oben: settled=" + otherSettled + ", Status=" + otherStatus + ", Grund=" + otherReason);
+        Console.WriteLine("Case B     content NOT up: settled=" + otherSettled + ", status=" + otherStatus + ", reason=" + otherReason);
         bool caseB = !otherSettled && otherStatus == SubtitleStatus.Rejected
             && otherReason == RejectReason.DuplicateContent;
 
-        // ---- ST-40 / ST-40_T: das gemerkte NEIN einer Quelle schliesst die SPUR dieser Quelle.
-        // Gemessen am 24.11.2026 an "Resident.Evil.2026": mst lehnt mit "film-source-id-not-usa" ab,
-        // die Spur blieb offen, und die Datei wurde um 06:30, 08:12, 09:04 und 09:52 je erneut
-        // entpackt und in einem ffmpeg-Pass ausgelesen — 37 Spuren, 112 DUE-Zeilen, 0 Uploads.
+        // ---- ST-40 / ST-40_T: the remembered NO of a source closes the TRACK of this source.
+        // Measured on 24.11.2026 on "Resident.Evil.2026": mst refused with "film-source-id-not-usa",
+        // the track stayed open, and the file was unpacked and read in an ffmpeg pass again at 06:30, 08:12, 09:04 and 09:52 —
+        // 37 tracks, 112 DUE rows, 0 uploads.
         SourceRefusalStore.Attach(db.Context);
         const string refusedText = "1\r\n00:00:10,000 --> 00:00:12,000\r\nRefused line.\r\n\r\n";
         string refusedHash = ContentHashRegistry.ComputeHash(refusedText);
-        // UP-42: die Quittung gilt je Paar (Medium, Sprache, Quelle) — eine eigene Datei fuer diesen
-        // Abschnitt, sonst erledigt die EN-Marke aus Fall A die Spur fuer SubDL und der Test prueft
-        // nicht mehr das Nein der Quelle.
+        // UP-42: the receipt applies per pair (medium, language, source) — a separate file for this
+        // section, otherwise the EN mark from case A handles the track for SubDL and the test no longer
+        // checks the source's no.
         const string refusedMedia = "af31c0d7e2b45819";
         reg.EnsureFile(refusedMedia, "tt1234567", "/media/films/Refused/Refused.mkv");
         reg.MarkEmbed(refusedMedia, 7, "EN", false, SubtitleStatus.Observed, contentHash: refusedHash);
@@ -137,20 +136,20 @@ internal static class DupSkip
         reg.MarkEmbed(refusedMedia, 8, "EN", false, SubtitleStatus.Observed, contentHash: changedHash);
         bool newTextClosedByFileRefusal = reg.IsEmbedTerminalFor(refusedMedia, 8, SubtitleProvider.MovieSubtitles);
 
-        // Der Seitenwagen (Position -1) haengt an derselben Regel — sonst bleibt eine Datei offen,
-        // weil mst sie nie bekommt ("Sister.Act.2 ... still open: moviesubtitles").
-        // Eigener Text, der im Store NICHT bekannt ist — sonst erledigt die Regel "Inhalt bekannt"
-        // (TM-13) den Seitenwagen fuer jede Quelle, und der Test pruefte nicht mehr das Nein.
+        // The sidecar (position -1) follows the same rule — otherwise a file stays open
+        // because mst never gets it ("Sister.Act.2 ... still open: moviesubtitles").
+        // Own text that is NOT known to the store — otherwise the "content known" rule
+        // (TM-13) handles the sidecar for every source, and the test no longer checked the no.
         string looseText = "1\r\n00:00:20,000 --> 00:00:22,000\r\nSidecar line.\r\n\r\n";
         string looseRefusedHash = ContentHashRegistry.ComputeHash(looseText);
         string loosePath = Path.Combine(root, "Loose.en.srt");
         File.WriteAllText(loosePath, looseText);
-        var loose = new System.Collections.Generic.List<(string Path, string Lang, bool HearingImpaired, bool Forced)>
+        var loose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
         {
             (loosePath, "EN", false, false),
         };
-        // Eigenes Medium: auf `newHash` traegt Fall A bereits die EN-Marke fuer SubDL, und die
-        // Paar-Frage wuerde den Seitenwagen fuer SubDL erledigen — der Test prueft dann nicht mehr das Nein.
+        // Own medium: on `newHash` case A already carries the EN mark for SubDL, and the
+        // pair question would handle the sidecar for SubDL — the test then no longer checks the no.
         const string looseMedia = "b41d0c7a55e21f83";
         reg.EnsureFile(looseMedia, "tt1234567", "/media/films/Loose/Loose.mkv");
         SourceRefusalStore.Put(looseMedia, -1, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
@@ -160,11 +159,11 @@ internal static class DupSkip
         bool looseOpenForSubdl = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
             loose, looseMedia, SubtitleProvider.Subdl, reg);
 
-        // ---- UP-19 / ST-40_T: der Reup-Riegel. Ein Seitenwagen, dessen INHALT dieses Plugin geholt hat,
-        // ist an KEINE Quelle zurueckzugeben. Das behaltene Original (Slot 51–99) faellt schon beim
-        // Einreihen durch seinen Namen heraus (DL-20); sein korrigierter Zwilling traegt andere Bytes
-        // und braucht darum die Frage auf dem Inhalt. Geprueft wird der Inhalt, nicht die Quelle —
-        // eine Sperre, die nur die eigene Quelle nennt, laesst die Kreuzkontamination durch (TM-13).
+        // ---- UP-19 / ST-40_T: the re-up lock. A sidecar whose CONTENT this plugin fetched
+        // must NOT be returned to any source. The kept original (slot 51–99) already drops out when
+        // queued by name (DL-20); its corrected twin carries different bytes and therefore needs the
+        // content question. What is checked is the content, not the source — a lock that only names
+        // its own source lets cross-contamination through (TM-13).
         string dlText = "1\r\n00:00:30,000 --> 00:00:32,000\r\nDownloaded line.\r\n\r\n";
         string dlHash = ContentHashRegistry.ComputeHash(dlText);
         const string dlMedia = "c9f2a1b7d0e45836";
@@ -174,7 +173,7 @@ internal static class DupSkip
             origin: "subdl", originId: "12345");
         bool dlLockedAnySource = reg.IsDownloadedFromAnySource(dlHash);
 
-        // Der korrigierte Zwilling: eigene Bytes, eigene Zeile, ebenfalls als Fund vermerkt (TM-12).
+        // The corrected twin: own bytes, own row, also recorded as a find (TM-12).
         string corrText = "1\r\n00:00:30,500 --> 00:00:32,500\r\nDownloaded line.\r\n\r\n";
         string corrHash = ContentHashRegistry.ComputeHash(corrText);
         reg.MarkDownloaded(corrHash, dlMedia, "EN", fileName: "Downloaded.en.01.srt",
@@ -182,10 +181,10 @@ internal static class DupSkip
             origin: "subdl", originId: "12345");
         bool correctedLockedToo = corrHash != dlHash && reg.IsDownloadedFromAnySource(corrHash);
 
-        // Die Gegenprobe: ein Inhalt, den WIR hochgeladen haben, darf der Riegel nicht treffen.
+        // The control: a content that WE uploaded must not be caught by the lock.
         bool uploadedNotLocked = !reg.IsDownloadedFromAnySource(contentHash);
 
-        // Und die 5xer sind ueber ihren NAMEN ausgenommen, nicht ueber den Inhalt.
+        // And the 5x are excluded by their NAME, not by content.
         bool reservedByName = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSlot(51)
             && Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSlot(99)
             && !Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSlot(1);
@@ -198,30 +197,30 @@ internal static class DupSkip
         }
 
         Console.WriteLine();
-        Case(closedForMst, "ST-40_T: mst-Nein schliesst die Spur fuer mst");
-        Case(stillOpenForSubdl, "ST-40_T: dieselbe Spur bleibt fuer SubDL offen");
-        Case(newTextClosedByFileRefusal, "UP-40: eine gemerkte Absage schliesst auch einen neuen Text auf einer anderen Spur");
-        Case(looseClosedForMst, "ST-40_T: Seitenwagen (Position -1) schliesst fuer mst");
-        Case(looseOpenForSubdl, "ST-40_T: Seitenwagen bleibt fuer SubDL offen");
-        Case(dlLockedAnySource, "UP-19: ein Fund ist an jede Quelle gesperrt (Inhalt, nicht Quelle)");
-        Case(correctedLockedToo, "UP-19: der korrigierte 0x aus dem 5x ist ebenso gesperrt");
-        Case(uploadedNotLocked, "UP-19: Gegenprobe — selbst Hochgeladenes bleibt frei");
-        Case(reservedByName, "UP-19: die 5xer sind ueber den Namen ausgenommen (51-99, nicht 1)");
+        Case(closedForMst, "ST-40_T: the mst-no closes the track for mst");
+        Case(stillOpenForSubdl, "ST-40_T: the same track stays open for SubDL");
+        Case(newTextClosedByFileRefusal, "UP-40: a remembered refusal also closes a new text on another track");
+        Case(looseClosedForMst, "ST-40_T: sidecar (position -1) closes for mst");
+        Case(looseOpenForSubdl, "ST-40_T: sidecar stays open for SubDL");
+        Case(dlLockedAnySource, "UP-19: a find is locked to every source (content, not source)");
+        Case(correctedLockedToo, "UP-19: the corrected 0x from the 5x is locked too");
+        Case(uploadedNotLocked, "UP-19: control — self-uploaded remains free");
+        Case(reservedByName, "UP-19: the 5x are excluded by name (51-99, not 1)");
 
         Console.WriteLine();
-        Console.WriteLine("Fall A (Inhalt oben -> uploaded bleibt): " + (caseA ? "OK" : "FEHLER"));
-        Console.WriteLine("Fall B (Inhalt nicht oben -> rejected):  " + (caseB ? "OK" : "FEHLER"));
+        Console.WriteLine("Case A (content up -> uploaded stays): " + (caseA ? "OK" : "ERROR"));
+        Console.WriteLine("Case B (content not up -> rejected):  " + (caseB ? "OK" : "ERROR"));
         Console.WriteLine();
         bool all = caseA && caseB && checks == 9;
         Console.WriteLine(all
-            ? ">>> OK: ein duplicate-content-Skip loescht keine uploaded-Marke, erfindet aber auch keine;"
-              + " das Nein einer Quelle schliesst die Spur dieser Quelle; kein Fund geht zurueck (ST-11, ST-40, UP-19)"
-            : ">>> FEHLER: ST-11/ST-40/UP-19 nicht erfuellt");
+            ? ">>> OK: a duplicate-content skip does not delete any uploaded mark, but also does not invent one;"
+              + " the no of a source closes the track of this source; no find goes back (ST-11, ST-40, UP-19)"
+            : ">>> ERROR: ST-11/ST-40/UP-19 not fulfilled");
         Console.WriteLine("dupskip: " + (checks + 2) + " checks");
         return all ? 0 : 1;
     }
 
-    /// <summary>Zaehlt die uploaded-Zeilen zu diesem Inhalt im ganzen Bestand.</summary>
+    /// <summary>Counts the uploaded rows for this content in the whole inventory.</summary>
     private static int UploadedRows(ScribeDbContext db, string contentHash)
     {
         int n = db.Tracks.FindAll().Count(x => x.ContentHash == contentHash && x.Status == SubtitleStatus.Uploaded);

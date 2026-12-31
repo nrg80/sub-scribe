@@ -900,7 +900,7 @@ public sealed class ScribeApiClient
         if (!resp.IsSuccessStatusCode)
         {
             return new ScribeReportResult(
-                ScribeReportOutcome.Failed, $"HTTP {(int)resp.StatusCode}: {Kurz(body)}");
+                ScribeReportOutcome.Failed, $"HTTP {(int)resp.StatusCode}: {Short(body)}");
         }
 
         try
@@ -908,26 +908,26 @@ public sealed class ScribeApiClient
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.True
                 ? new ScribeReportResult(ScribeReportOutcome.Accepted)
-                : new ScribeReportResult(ScribeReportOutcome.Failed, $"answer without success: {Kurz(body)}");
+                : new ScribeReportResult(ScribeReportOutcome.Failed, $"answer without success: {Short(body)}");
         }
         catch (JsonException)
         {
-            return new ScribeReportResult(ScribeReportOutcome.Failed, $"answer is not JSON: {Kurz(body)}");
+            return new ScribeReportResult(ScribeReportOutcome.Failed, $"answer is not JSON: {Short(body)}");
         }
     }
 
     /// <summary>SR-33: an answer in one line, so that the reason stays readable.</summary>
     /// <param name="body">The body of the answer.</param>
     /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
-    private static string Kurz(string? body)
+    private static string Short(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
             return "(empty body)";
         }
 
-        string eine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return eine.Length <= 120 ? eine : eine[..120] + "…";
+        string line = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return line.Length <= 120 ? line : line[..120] + "…";
     }
 
     public async Task<UploadResult> UploadSubtitleAsync(
@@ -1622,29 +1622,29 @@ public sealed class ScribeApiClient
                             cand = null;
                         }
 
-                        var auffaellig = JsonAnomalies.Take();
-                        if (falsch.Count > 0 || auffaellig.Count > 0)
+                        var notable = JsonAnomalies.Take();
+                        if (falsch.Count > 0 || notable.Count > 0)
                         {
                             string version = typeof(ScribeApiClient).Assembly.GetName().Version?.ToString() ?? string.Empty;
                             foreach (var f in falsch)
                             {
-                                var meldung = Pipeline.MetadataMismatchReports.Build(
+                                var message = Pipeline.MetadataMismatchReports.Build(
                                     f, ident.SubId, ident.Name, ident.Language, version);
                                 befund.Add(new JsonAnomalyRecord(
                                     f.Path, f.Received, f.Kind, f.Documented, ident.SubId, ident.Name, ident.Language));
-                                if (meldung == null)
+                                if (message == null)
                                 {
                                     continue;
                                 }
 
-                                LogInfo($"[Sub Scribe] {meldung.Comment}");
+                                LogInfo($"[Sub Scribe] {message.Comment}");
                                 if (!string.IsNullOrWhiteSpace(ident.NId))
                                 {
-                                    _pendingFormatReports.Add((ident.NId, meldung.Category, meldung.Comment));
+                                    _pendingFormatReports.Add((ident.NId, message.Category, message.Comment));
                                 }
                             }
 
-                            befund.AddRange(auffaellig);
+                            befund.AddRange(notable);
                             LastRejectedByFormat++;
                             continue;
                         }
@@ -1664,7 +1664,7 @@ public sealed class ScribeApiClient
                     LastJsonMismatches = befund;
                     if (befund.Count > 0)
                     {
-                        LogInfo($"[Sub Scribe] {LastRejectedByFormat} Treffer verworfen — Feldgestalt nicht wie dokumentiert: "
+                        LogInfo($"[Sub Scribe] {LastRejectedByFormat} hits discarded — field shape not as documented: "
                             + string.Join("; ", JsonAnomalies.Lines(befund)));
                     }
                 }

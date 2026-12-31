@@ -51,16 +51,20 @@ public sealed class Subf2mClient
         "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"
     };
 
-    private static readonly Regex TrefferLink = new(
+    private static readonly Regex HitLinkRegex = new(
         "href=[\"'](/subtitles/[a-z0-9_\\-]+)[\"'][^>]*>(.*?)</a>", RegexOptions.Singleline);
 
-    private static readonly Regex TrefferLinkNur = new("href=[\"'](/subtitles/[a-z0-9_\\-]+)[\"']");
+    private static readonly Regex HitLinkOnly = new("href=[\"'](/subtitles/[a-z0-9_\\-]+)[\"']");
 
-    private static readonly Regex FolgeMuster = new(@"[Ss](\d{1,2})[\s._-]?[Ee](\d{1,3})|(\d{1,2})x(\d{2})");
+    private static readonly Regex EpisodePattern = new(@"[Ss](\d{1,2})[\s._-]?[Ee](\d{1,3})|(\d{1,2})x(\d{2})");
 
-    private static readonly Regex PackMuster = new(
+    private static readonly Regex SeasonPackPattern = new(
         @"S\d{1,2}\s*COMPLETE|COMPLETE\s*SEASON|SEASON\s*\d|COMPLETE\.|\bS\d{1,2}\b(?!E)",
         RegexOptions.IgnoreCase);
+
+    private static readonly Regex NamePattern = new("<li>([^<]{3,200})</li>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex RatingPattern = new("class='rate ([a-z ]+)'", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex LanguagePattern = new("class='language[^']*'>([^<]+)<", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private readonly HttpClient _http;
     private readonly Action<string>? _trace;
@@ -92,15 +96,15 @@ public sealed class Subf2mClient
     /// Searches target pages for a search term — free text or IMDb id. The order is the
     /// site's order.
     /// </summary>
-    /// <param name="begriff">Search term (prefers <c>tt…</c>).</param>
+    /// <param name="query">Search term (prefers <c>tt…</c>).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The target pages; empty when the search finds nothing.</returns>
-    public async Task<IReadOnlyList<Subf2mTreffer>> SearchAsync(string begriff, CancellationToken ct)
+    public async Task<IReadOnlyList<Subf2mHit>> SearchAsync(string query, CancellationToken ct)
     {
-        string adresse = BaseUrl + "/subtitles/searchbytitle?query="
-            + Uri.EscapeDataString(begriff.Trim());
-        string? html = await GetStringAsync(adresse, ct).ConfigureAwait(false);
-        return html is null ? Array.Empty<Subf2mTreffer>() : ParseTreffer(html);
+        string url = BaseUrl + "/subtitles/searchbytitle?query="
+            + Uri.EscapeDataString(query.Trim());
+        string? html = await GetStringAsync(url, ct).ConfigureAwait(false);
+        return html is null ? Array.Empty<Subf2mHit>() : ParseHits(html);
     }
 
     /// <summary>
@@ -109,54 +113,54 @@ public sealed class Subf2mClient
     /// </summary>
     /// <param name="html">The page.</param>
     /// <returns>The hits in the site's order.</returns>
-    public static IReadOnlyList<Subf2mTreffer> ParseTreffer(string html)
+    public static IReadOnlyList<Subf2mHit> ParseHits(string html)
     {
-        var treffer = new List<Subf2mTreffer>();
-        var gesehen = new HashSet<string>(StringComparer.Ordinal);
-        string[] bloecke = Regex.Split(html, "<h2[^>]*>");
-        foreach (string block in bloecke.Skip(1))
+        var hit = new List<Subf2mHit>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        string[] blocks = Regex.Split(html, "<h2[^>]*>");
+        foreach (string block in blocks.Skip(1))
         {
             int ende = block.IndexOf("</h2>", StringComparison.Ordinal);
             string art = ende > 0 ? OhneMarkup(block[..ende]) : string.Empty;
-            foreach (Match m in TrefferLink.Matches(block))
+            foreach (Match m in HitLinkRegex.Matches(block))
             {
                 string slug = m.Groups[1].Value[(m.Groups[1].Value.LastIndexOf('/') + 1)..];
-                if (!gesehen.Add(slug))
+                if (!seen.Add(slug))
                 {
                     continue;
                 }
 
                 string name = OhneMarkup(m.Groups[2].Value);
-                treffer.Add(new Subf2mTreffer(slug, name.Length > 0 ? name : slug, art));
+                hit.Add(new Subf2mHit(slug, name.Length > 0 ? name : slug, art));
             }
         }
 
-        if (treffer.Count == 0)
+        if (hit.Count == 0)
         {
             // Fallback: all links of the page, without structure.
-            foreach (Match m in TrefferLinkNur.Matches(html))
+            foreach (Match m in HitLinkOnly.Matches(html))
             {
                 string slug = m.Groups[1].Value[(m.Groups[1].Value.LastIndexOf('/') + 1)..];
-                if (slug != "search" && gesehen.Add(slug))
+                if (slug != "search" && seen.Add(slug))
                 {
-                    treffer.Add(new Subf2mTreffer(slug, slug, string.Empty));
+                    hit.Add(new Subf2mHit(slug, slug, string.Empty));
                 }
             }
         }
 
-        return treffer;
+        return hit;
     }
 
     /// <summary>
     /// Picks the page for the wanted season from the hits. The site names seasons and
     /// returns them in arbitrary order — first the digit counts, then the ordinal word.
     /// </summary>
-    /// <param name="treffer">The hits of the search.</param>
-    /// <param name="staffel">The season, or null for a movie.</param>
+    /// <param name="hit">The hits of the search.</param>
+    /// <param name="season">The season, or null for a movie.</param>
     /// <param name="name">The title name — for the fallback when no season page fits.</param>
     /// <returns>The slug of the target page, or null.</returns>
-    public static string? SeiteWaehlen(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
-        => SeitenKandidaten(treffer, staffel, name).FirstOrDefault();
+    public static string? SelectPage(IReadOnlyList<Subf2mHit> hit, int? season, string name)
+        => PageCandidates(hit, season, name).FirstOrDefault();
 
     /// <summary>
     /// All pages that can carry the wanted movie, in the order in which they are to be
@@ -166,28 +170,28 @@ public sealed class Subf2mClient
     /// Arabic, 4 Russian, 100 English and 4 German. The search lists the empty shell first,
     /// which is why a single slug is not enough (SR-26).
     /// </summary>
-    /// <param name="treffer">The hits of the search.</param>
-    /// <param name="staffel">The season, or null for a movie.</param>
+    /// <param name="hit">The hits of the search.</param>
+    /// <param name="season">The season, or null for a movie.</param>
     /// <param name="name">The title name.</param>
     /// <returns>The slugs in question order; empty when none fits.</returns>
-    public static IReadOnlyList<string> SeitenKandidaten(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
+    public static IReadOnlyList<string> PageCandidates(IReadOnlyList<Subf2mHit> hit, int? season, string name)
     {
-        if (treffer.Count == 0)
+        if (hit.Count == 0)
         {
             return Array.Empty<string>();
         }
 
-        if (staffel is not { } nummer || nummer < 1)
+        if (season is not { } number || number < 1)
         {
-            var liste = new List<string>();
-            string genau = Normalisiert(name);
+            var list = new List<string>();
+            string exact = Normalisiert(name);
 
             // 1. The slug that is the title without a year: the full page, not the shell.
-            foreach (Subf2mTreffer t in treffer)
+            foreach (Subf2mHit t in hit)
             {
-                if (genau.Length > 0 && t.Slug.Equals(genau, StringComparison.OrdinalIgnoreCase) && !liste.Contains(t.Slug))
+                if (exact.Length > 0 && t.Slug.Equals(exact, StringComparison.OrdinalIgnoreCase) && !list.Contains(t.Slug))
                 {
-                    liste.Add(t.Slug);
+                    list.Add(t.Slug);
                 }
             }
 
@@ -195,39 +199,39 @@ public sealed class Subf2mClient
             // 09.12.2026: for "Matrix" the site names "matrix-runs-on-windows-xp", "matrix-dezionized"
             // and "the-matrix-1999"; the full page is called "the-matrix" and is the shortest slug with
             // the word in the name. The page order misleads here, the length does not.
-            foreach (Subf2mTreffer t in treffer
-                .Where(t => Aehnlich(t.Slug, name) && !liste.Contains(t.Slug))
+            foreach (Subf2mHit t in hit
+                .Where(t => Aehnlich(t.Slug, name) && !list.Contains(t.Slug))
                 .OrderBy(t => t.Slug.Length)
-                .ThenBy(t => treffer.ToList().IndexOf(t)))
+                .ThenBy(t => hit.ToList().IndexOf(t)))
             {
-                liste.Add(t.Slug);
+                list.Add(t.Slug);
             }
 
             // 3. Last the rest in page order (SR-26): the query used the IMDb id,
             // so the site has already answered. The name only orders now, it discards nothing —
             // otherwise a correct page would drop out merely because its slug is spelled differently from the title.
-            foreach (Subf2mTreffer t in treffer.Where(t => !liste.Contains(t.Slug)))
+            foreach (Subf2mHit t in hit.Where(t => !list.Contains(t.Slug)))
             {
-                liste.Add(t.Slug);
+                list.Add(t.Slug);
             }
 
-            return liste.Take(4).ToList();
+            return list.Take(4).ToList();
         }
 
-        foreach (Subf2mTreffer t in treffer)
+        foreach (Subf2mHit t in hit)
         {
-            if (t.Slug.Contains("-season-" + nummer.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            if (t.Slug.Contains("-season-" + number.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
             {
                 return new[] { t.Slug };
             }
         }
 
-        if (nummer <= Ordinal.Length)
+        if (number <= Ordinal.Length)
         {
-            string wort = "-" + Ordinal[nummer - 1] + "-season";
-            foreach (Subf2mTreffer t in treffer)
+            string word = "-" + Ordinal[number - 1] + "-season";
+            foreach (Subf2mHit t in hit)
             {
-                if (t.Slug.Contains(wort, StringComparison.Ordinal))
+                if (t.Slug.Contains(word, StringComparison.Ordinal))
                 {
                     return new[] { t.Slug };
                 }
@@ -268,14 +272,14 @@ public sealed class Subf2mClient
     /// <para>
     /// An unknown slug returns the whole movie list: the reader checks the path
     /// (<c>&lt;slug&gt;/&lt;language&gt;/&lt;id&gt;</c>) and finds no entry there, and the
-    /// spelled-out language name must match the wanted language (<see cref="SprachePasst"/>).
+    /// spelled-out language name must match the wanted language (<see cref="LanguageMatches"/>).
     /// </para>
     /// </summary>
     /// <param name="slug">The slug of the movie or season page.</param>
     /// <param name="siteCode">The language code in the path.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries; empty when the page carries nothing for this language.</returns>
-    public async Task<IReadOnlyList<Subf2mEintrag>> EntriesAsync(
+    public async Task<IReadOnlyList<Subf2mEntry>> EntriesAsync(
         string slug, string siteCode, CancellationToken ct)
     {
         // SR-34: the language page is served by the one shelf inside GetStringAsync — the private
@@ -283,166 +287,159 @@ public sealed class Subf2mClient
         string html = await GetStringAsync(
             BaseUrl + "/subtitles/" + slug + "/" + siteCode, ct).ConfigureAwait(false) ?? string.Empty;
 
-        return ParseEintraege(html, slug, siteCode);
+        return ParseEntries(html, slug, siteCode);
     }
 
-    /// <summary>
-    /// Reads the entries from the HTML of a language page.
-    /// </summary>
+    /// <summary>Reads the entries from the HTML of a language page.</summary>
     /// <param name="html">The page.</param>
     /// <param name="slug">The slug of the movie or season page.</param>
     /// <param name="siteCode">The language code in the path.</param>
     /// <returns>The entries in the site's order.</returns>
-    /// <summary>UP-46: the site's three fixed patterns — built once.</summary>
-    private static readonly Regex NamenMuster = new("<li>([^<]{3,200})</li>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-    private static readonly Regex BewertungMuster = new("class='rate ([a-z ]+)'", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-    private static readonly Regex SpracheMuster = new("class='language[^']*'>([^<]+)<", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    public static IReadOnlyList<Subf2mEintrag> ParseEintraege(string html, string slug, string siteCode)
+    public static IReadOnlyList<Subf2mEntry> ParseEntries(string html, string slug, string siteCode)
     {
-        var liste = new List<Subf2mEintrag>();
-        string kennungsMuster = "/subtitles/" + Regex.Escape(slug) + "/" + Regex.Escape(siteCode) + "/(\\d+)";
-        var kennung = new Regex(kennungsMuster, RegexOptions.None, TimeSpan.FromSeconds(1));
-        var namen = NamenMuster; // UP-46
-        var bewertung = BewertungMuster;
-        var sprache = SpracheMuster;
+        var list = new List<Subf2mEntry>();
+        string identifierPattern = "/subtitles/" + Regex.Escape(slug) + "/" + Regex.Escape(siteCode) + "/(\\d+)";
+        var identifier = new Regex(identifierPattern, RegexOptions.None, TimeSpan.FromSeconds(1));
+        var names = NamePattern; // UP-46
+        var rating = RatingPattern;
+        var language = LanguagePattern;
 
-        string[] bloecke = Regex.Split(html, "<li class='item");
-        foreach (string block in bloecke.Skip(1))
+        string[] blocks = Regex.Split(html, "<li class='item");
+        foreach (string block in blocks.Skip(1))
         {
-            Match id = kennung.Match(block);
+            Match id = identifier.Match(block);
             if (!id.Success)
             {
                 continue;
             }
 
-            var releases = namen.Matches(block)
+            var releases = names.Matches(block)
                 .Select(m => Regex.Replace(m.Groups[1].Value, "\\s+", " ").Trim())
                 .Where(n => n.Length > 0)
                 .ToList();
-            Match note = bewertung.Match(block);
-            Match sprachName = sprache.Match(block);
-            var folgen = releases.SelectMany(FolgenAus).Distinct(StringComparer.Ordinal)
+            Match note = rating.Match(block);
+            Match languageName = language.Match(block);
+            var episodes = releases.SelectMany(EpisodesFrom).Distinct(StringComparer.Ordinal)
                 .OrderBy(f => f, StringComparer.Ordinal).ToList();
 
-            liste.Add(new Subf2mEintrag(
+            list.Add(new Subf2mEntry(
                 id.Groups[1].Value,
                 slug,
                 siteCode,
                 releases,
                 note.Success ? note.Groups[1].Value.Trim() : string.Empty,
-                sprachName.Success ? sprachName.Groups[1].Value.Trim() : string.Empty)
+                languageName.Success ? languageName.Groups[1].Value.Trim() : string.Empty)
             {
-                Folgen = folgen,
-                PackHinweis = PackMuster.IsMatch(string.Join(' ', releases)),
+                Episodes = episodes,
+                SeasonPackHint = SeasonPackPattern.IsMatch(string.Join(' ', releases)),
             });
         }
 
-        return liste;
+        return list;
     }
 
     /// <summary>
     /// Does the entries' spelled-out language name match the wanted language?
     /// </summary>
-    /// <param name="eintraege">The entries read.</param>
+    /// <param name="entries">The entries read.</param>
     /// <param name="siteCode">The wanted code in the path.</param>
     /// <returns>True when the page carries this language (also for an empty list).</returns>
-    public static bool SprachePasst(IReadOnlyList<Subf2mEintrag> eintraege, string siteCode)
+    public static bool LanguageMatches(IReadOnlyList<Subf2mEntry> entries, string siteCode)
     {
-        if (eintraege.Count == 0)
+        if (entries.Count == 0)
         {
             return true;
         }
 
-        string? gewuenscht = Subf2mLanguages.FromSite(siteCode);
-        var angezeigt = eintraege
-            .Where(e => e.SpracheText.Length > 0)
+        string? requested = Subf2mLanguages.FromSite(siteCode);
+        var displayed = entries
+            .Where(e => e.LanguageText.Length > 0)
             .Select(e => e.LanguageOf())
             .Where(iso => iso is not null)
             .ToHashSet(StringComparer.Ordinal);
 
-        return angezeigt.Count == 0 || (gewuenscht is not null && angezeigt.Contains(gewuenscht));
+        return displayed.Count == 0 || (requested is not null && displayed.Contains(requested));
     }
 
     /// <summary>
     /// Fetches the download of an entry. It is a ZIP (one or more subtitles) or — rarely —
     /// a loose file; the content decides, not the extension.
     /// </summary>
-    /// <param name="eintrag">The entry.</param>
+    /// <param name="entry">The entry.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The subtitle files (name, bytes), the number of ZIP entries, the status — and the RAW
     /// container bytes as soon as it was a real ZIP with more than one file (SR-29 l: only then can the
     /// engine place it in the shared store; a single fetch gets <c>null</c> here).
     /// </returns>
-    public async Task<(IReadOnlyList<Subf2mDatei> Dateien, int ImZip, int Status, byte[]? Archiv)> DownloadAsync(
-        Subf2mEintrag eintrag, CancellationToken ct)
+    public async Task<(IReadOnlyList<Subf2mFile> files, int InZip, int Status, byte[]? Archive)> DownloadAsync(
+        Subf2mEntry entry, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(eintrag);
-        string adresse = BaseUrl + "/subtitles/" + eintrag.Slug + "/" + eintrag.SiteCode + "/"
-            + eintrag.Id + "/download";
-        using var antwort = await SendeAsync(adresse, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
-        if (!antwort.IsSuccessStatusCode)
+        ArgumentNullException.ThrowIfNull(entry);
+        string url = BaseUrl + "/subtitles/" + entry.Slug + "/" + entry.SiteCode + "/"
+            + entry.Id + "/download";
+        using var response = await SendeAsync(url, ct).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
+        if (!response.IsSuccessStatusCode)
         {
-            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
+            return (Array.Empty<Subf2mFile>(), 0, LastStatus, null);
         }
 
         // QA-06: a limit instead of unthrottled reading — a 2 GB body kills the process.
-        byte[]? roh = await Jellyfin.Plugin.SubScribe.Api.BodyLimit.ReadAsync(
-            antwort, Jellyfin.Plugin.SubScribe.Api.BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
-        if (roh is null)
+        byte[]? raw = await Jellyfin.Plugin.SubScribe.Api.BodyLimit.ReadAsync(
+            response, Jellyfin.Plugin.SubScribe.Api.BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
+        if (raw is null)
         {
-            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
+            return (Array.Empty<Subf2mFile>(), 0, LastStatus, null);
         }
 
-        if (roh.Length == 0)
+        if (raw.Length == 0)
         {
-            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
+            return (Array.Empty<Subf2mFile>(), 0, LastStatus, null);
         }
 
-        if (roh.Length > 1 && roh[0] == (byte)'P' && roh[1] == (byte)'K')
+        if (raw.Length > 1 && raw[0] == (byte)'P' && raw[1] == (byte)'K')
         {
             try
             {
-                using var archiv = new ZipArchive(new MemoryStream(roh), ZipArchiveMode.Read);
-                var dateien = new List<Subf2mDatei>();
+                using var archiv = new ZipArchive(new MemoryStream(raw), ZipArchiveMode.Read);
+                var files = new List<Subf2mFile>();
                 int imZip = 0;
-                foreach (ZipArchiveEntry eintragImZip in archiv.Entries)
+                foreach (ZipArchiveEntry entryInZip in archiv.Entries)
                 {
                     imZip++;
-                    if (eintragImZip.FullName.EndsWith('/'))
+                    if (entryInZip.FullName.EndsWith('/'))
                     {
                         continue;
                     }
 
-                    if (!IstUntertitel(eintragImZip.Name))
+                    if (!IsSubtitle(entryInZip.Name))
                     {
                         continue;
                     }
 
-                    using Stream strom = await eintragImZip.OpenAsync(ct).ConfigureAwait(false);
+                    using Stream strom = await entryInZip.OpenAsync(ct).ConfigureAwait(false);
                     using var puffer = new MemoryStream();
                     await strom.CopyToAsync(puffer, ct).ConfigureAwait(false);
-                    dateien.Add(new Subf2mDatei(eintragImZip.Name, puffer.ToArray()));
+                    files.Add(new Subf2mFile(entryInZip.Name, puffer.ToArray()));
                 }
 
-                return (dateien, imZip, LastStatus, imZip > 1 ? roh : null);
+                return (files, imZip, LastStatus, imZip > 1 ? raw : null);
             }
             catch (InvalidDataException)
             {
                 // Not a readable ZIP: treat as a loose file, the content decides.
-                return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
+                return (new[] { new Subf2mFile(entry.DefaultLabel(), raw) }, 1, LastStatus, null);
             }
         }
 
-        return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
+        return (new[] { new Subf2mFile(entry.DefaultLabel(), raw) }, 1, LastStatus, null);
     }
 
     /// <summary>Is the extension a subtitle file?</summary>
     /// <param name="name">The file name.</param>
     /// <returns>True for srt, ass, ssa, sub, vtt, smi, txt.</returns>
-    public static bool IstUntertitel(string name)
+    public static bool IsSubtitle(string name)
     {
         string endung = Path.GetExtension(name ?? string.Empty).ToLowerInvariant();
         return endung is ".srt" or ".ass" or ".ssa" or ".sub" or ".vtt" or ".smi" or ".idx" or ".txt";
@@ -451,14 +448,14 @@ public sealed class Subf2mClient
     /// <summary>All episode codes of a release name as <c>S01E03</c>.</summary>
     /// <param name="text">The release name.</param>
     /// <returns>The codes in the order of the text.</returns>
-    public static IEnumerable<string> FolgenAus(string? text)
+    public static IEnumerable<string> EpisodesFrom(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             yield break;
         }
 
-        foreach (Match m in FolgeMuster.Matches(text).ToList())
+        foreach (Match m in EpisodePattern.Matches(text).ToList())
         {
             if (m.Groups[1].Success)
             {
@@ -478,8 +475,8 @@ public sealed class Subf2mClient
     {
         try
         {
-            using var antwort = await SendeAsync(BaseUrl + "/", ct).ConfigureAwait(false);
-            LastStatus = (int)antwort.StatusCode;
+            using var response = await SendeAsync(BaseUrl + "/", ct).ConfigureAwait(false);
+            LastStatus = (int)response.StatusCode;
             return LastStatus;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -502,31 +499,31 @@ public sealed class Subf2mClient
             return false;
         }
 
-        string[] worte = name.ToLowerInvariant()
+        string[] words = name.ToLowerInvariant()
             .Split(new[] { ' ', '-', ':', '.', ',', '\'' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(w => w.Length > 2)
             .Take(2)
             .ToArray();
-        return worte.Length > 0 && worte.All(w => slug.Contains(w, StringComparison.Ordinal));
+        return words.Length > 0 && words.All(w => slug.Contains(w, StringComparison.Ordinal));
     }
 
-    private async Task<string?> GetStringAsync(string adresse, CancellationToken ct)
+    private async Task<string?> GetStringAsync(string url, CancellationToken ct)
     {
         // SR-34: every HTML read of this client goes through the one shelf — the search page was
         // the last one that asked the site on every call.
         HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
             "subf2m",
-            adresse,
+            url,
             async token =>
             {
-                using var antwort = await SendeAsync(adresse, token).ConfigureAwait(false);
-                int stand = (int)antwort.StatusCode;
-                if (!antwort.IsSuccessStatusCode)
+                using var response = await SendeAsync(url, token).ConfigureAwait(false);
+                int stand = (int)response.StatusCode;
+                if (!response.IsSuccessStatusCode)
                 {
                     return new HtmlShelf.Fetch(stand, null);
                 }
 
-                return new HtmlShelf.Fetch(stand, await antwort.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                return new HtmlShelf.Fetch(stand, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
             },
             ct,
             _logger).ConfigureAwait(false);
@@ -535,19 +532,19 @@ public sealed class Subf2mClient
         return geholt.Body;
     }
 
-    private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendeAsync(string url, CancellationToken ct)
     {
         // QA-05 (CodeQL cs/local-not-disposed): the request was never released. After
         // SendAsync completes it holds only headers and address — exactly then it is
         // dispensable, and `using` releases it.
-        using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         // Without a browser user agent the site serves a different version; measured, this one is workable.
-        anfrage.Headers.TryAddWithoutValidation(
+        request.Headers.TryAddWithoutValidation(
             "User-Agent",
             "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36");
-        anfrage.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
-        _trace?.Invoke("subf2m GET " + adresse);
-        return await _http.SendAsync(anfrage, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
+        _trace?.Invoke("subf2m GET " + url);
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
     }
 }
 
@@ -555,32 +552,32 @@ public sealed class Subf2mClient
     /// <param name="Slug">The slug of the movie or season page.</param>
     /// <param name="Name">The name as the site writes it.</param>
     /// <param name="Art">The heading of the block (<c>Exact</c>, <c>Popular</c>).</param>
-public sealed record Subf2mTreffer(string Slug, string Name, string Art);
+public sealed record Subf2mHit(string Slug, string Name, string Art);
 
 /// <summary>An entry of a language page.</summary>
-public sealed class Subf2mEintrag
+public sealed class Subf2mEntry
 {
-    /// <summary>Initializes a new instance of the <see cref="Subf2mEintrag"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="Subf2mEntry"/> class.</summary>
     /// <param name="id">The code in the download's path.</param>
     /// <param name="slug">The slug of the movie or season page.</param>
     /// <param name="siteCode">The language code in the path.</param>
     /// <param name="releases">The names the entry lists.</param>
-    /// <param name="bewertung">The site's rating (<c>good</c>, <c>bad</c>, empty).</param>
-    /// <param name="spracheText">The language spelled out as the site names it.</param>
-    public Subf2mEintrag(
+    /// <param name="rating">The site's rating (<c>good</c>, <c>bad</c>, empty).</param>
+    /// <param name="languageText">The language spelled out as the site names it.</param>
+    public Subf2mEntry(
         string id,
         string slug,
         string siteCode,
         IReadOnlyList<string> releases,
-        string bewertung,
-        string spracheText)
+        string rating,
+        string languageText)
     {
         Id = id;
         Slug = slug;
         SiteCode = siteCode;
         Releases = releases;
-        Bewertung = bewertung;
-        SpracheText = spracheText;
+        Rating = rating;
+        LanguageText = languageText;
     }
 
     /// <summary>Gets the code in the download's path.</summary>
@@ -596,32 +593,32 @@ public sealed class Subf2mEintrag
     public IReadOnlyList<string> Releases { get; }
 
     /// <summary>Gets the site's rating (<c>good</c>, <c>bad</c> or empty).</summary>
-    public string Bewertung { get; }
+    public string Rating { get; }
 
     /// <summary>Gets the language spelled out as the site names it.</summary>
-    public string SpracheText { get; }
+    public string LanguageText { get; }
 
     /// <summary>Gets or sets the episode codes of the names (<c>S01E03</c>).</summary>
-    public IReadOnlyList<string> Folgen { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> Episodes { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// Gets or sets a hint at a container — MORE THAN ONE NAME or a season word. The
     /// proof is only the ZIP (more than one subtitle file); the hint decides nothing.
     /// </summary>
-    public bool PackHinweis { get; init; }
+    public bool SeasonPackHint { get; init; }
 
     /// <summary>Gets the entry's language as the store's ISO code.</summary>
     /// <returns>The code, or null.</returns>
     public string? LanguageOf()
-        => Subf2mLanguages.FromSite(SpracheText.Length > 0 ? SpracheText : SiteCode);
+        => Subf2mLanguages.FromSite(LanguageText.Length > 0 ? LanguageText : SiteCode);
 
     /// <summary>A name for log lines when the site carries no release name.</summary>
     /// <returns>The first release name or the code.</returns>
-    public string Labelfrei()
+    public string DefaultLabel()
         => Releases.Count > 0 ? Releases[0] : Slug + " " + Id;
 }
 
     /// <summary>A subtitle file from a download.</summary>
     /// <param name="Name">The name inside the archive.</param>
     /// <param name="Bytes">The content, unchanged.</param>
-public sealed record Subf2mDatei(string Name, byte[] Bytes);
+public sealed record Subf2mFile(string Name, byte[] Bytes);

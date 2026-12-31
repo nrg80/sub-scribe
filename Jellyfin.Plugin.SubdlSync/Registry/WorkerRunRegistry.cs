@@ -55,7 +55,7 @@ public sealed class WorkerRunRegistry
 
     /// <summary>Outcome values stored in <see cref="WorkerRunEntity.Outcome"/>.</summary>
     /// <remarks>
-    /// One word each, and the GUI shows that word verbatim: "ein worker, eine ampel, ein datum, ein
+    /// One word each, and the GUI shows that word verbatim: "one worker, one light, one date, one
     /// end status" (user, 30.09.2026). Do not turn these into sentences.
     /// </remarks>
     public static class Outcome
@@ -211,7 +211,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
-            _db.SaveNow(); // CF-18: das Ende muss in der Datei stehen, nicht nur im Kontext
+            _db.SaveNow(); // CF-18: the end must be in the file, not only in the context
         }
         catch (Exception ex)
         {
@@ -444,7 +444,7 @@ public sealed class WorkerRunRegistry
         }
 
         // GREEN: the work ran, and the row states ITS OWN result. Operator order 08.10.2026:
-        // "jeder worker meldet nur sich selbst". The green fallback used to hand the SEEDER's string
+        // "every worker reports only itself". The green fallback used to hand the SEEDER's string
         // to EVERY direction row, so `Seeder` and `Upload` carried the identical sentence on the live
         // endpoint while the upload row never said what the upload did — measured on prod, two rows,
         // one string. The seeder's numbers belong on the seeder's row and nowhere else.

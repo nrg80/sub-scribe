@@ -207,10 +207,10 @@ public static class TitleFailureStore
                 // (also from the store, so that the count does not keep running).
                 if (EvidenceReasons.Any(e => string.Equals(e, row.Reason, StringComparison.OrdinalIgnoreCase)))
                 {
-                    var alt = db.TitleFailureRows.FirstOrDefault(r => r.Id == id);
-                    if (alt != null)
+                    var previous = db.TitleFailureRows.FirstOrDefault(r => r.Id == id);
+                    if (previous != null)
                     {
-                        db.TitleFailureRows.Remove(alt);
+                        db.TitleFailureRows.Remove(previous);
                         db.SaveChanges();
                     }
 

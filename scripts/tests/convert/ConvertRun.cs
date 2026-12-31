@@ -44,7 +44,7 @@ internal static class ConvertRun
 
         public string Media { get; set; } = string.Empty;
 
-        public string Lang { get; set; } = string.Empty;
+        public string langCode { get; set; } = string.Empty;
 
         /// <summary>Gets or sets the audio stream map, e.g. <c>0:a:0</c>.</summary>
         public string AudioMap { get; set; } = "0:a:0";
@@ -126,11 +126,11 @@ internal static class ConvertRun
             await Console.Out.WriteLineAsync(string.Format(
                 CultureInfo.InvariantCulture,
                 "{0,-7} {1,-50} restored={2,-5} {3,-5} shift {4,7}  cues {5,5} moved {6,5}  {7,5:0.0}s  {8}",
-                j.Lang, Path.GetFileName(j.Srt), wasRestored, r.Applied,
+                j.langCode, Path.GetFileName(j.Srt), wasRestored, r.Applied,
                 r.ShiftSec.ToString("+0.00;-0.00", CultureInfo.InvariantCulture),
                 cues, moved, sw.Elapsed.TotalSeconds, r.Reason));
             csv.Append(CultureInfo.InvariantCulture,
-                $"{Path.GetFileName(j.Srt)},{j.Lang},{Path.GetFileName(j.Media)},{r.Applied},"
+                $"{Path.GetFileName(j.Srt)},{j.langCode},{Path.GetFileName(j.Media)},{r.Applied},"
                 + $"{r.ShiftSec:0.00},{cues},{moved},\"{r.Reason}\"\n");
 
             if (r.Applied)

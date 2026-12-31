@@ -221,7 +221,7 @@ public static class SubtitleSync
     /// the score the measurement reached.
     /// <para>
     /// TWO classes, and the difference decides whether another candidate is fetched (operator order
-    /// 18.10.2026): "statistisch nicht ausreichend belegt" is NOT "no proven gain". A correction that
+    /// 18.10.2026): "statistically insufficiently evidenced" is NOT "no proven gain". A correction that
     /// improves the score but cannot prove it (<c>NotSignificant</c>) is a verdict about the EVIDENCE,
     /// not a statement that the subtitle is right — the original is kept in the reserved block and the
     /// next candidate is pulled. <c>no proven gain</c> stays for the three cases where the file really
@@ -309,7 +309,7 @@ public static class SubtitleSync
         // of the same file. It is the same witness as the candidate — time stamps for spoken lines — and
         // needs no audio. If a text track is there, IT alone decides — the audio is asked
         // only when the file has no usable text track (operator decision 06.12.2026).
-        string dateiName = System.IO.Path.GetFileName(mediaPath);
+        string fileName = System.IO.Path.GetFileName(mediaPath);
         string? referenz = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
@@ -350,7 +350,7 @@ public static class SubtitleSync
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0)
                     {
                         double[] jeZeile = AnchorFit.ShiftsPerCue(fst.Length, refFit);
-                        var (ok, verschoben, warumNicht) = ShiftByStaircasePerCue(srtText, jeZeile);
+                        var (ok, postponed, warumNicht) = ShiftByStaircasePerCue(srtText, jeZeile);
                         if (!ok)
                         {
                             return new Result(false, 0, srtText, null, "not applied: " + warumNicht);
@@ -378,9 +378,9 @@ public static class SubtitleSync
                             Configuration.LogLevelMode.Debug,
                             logger,
                             "[Sub Scribe-D] {File} — fit against the first embedded subtitle (DL-19)",
-                            dateiName);
+                            fileName);
 
-                        string wie = refFit.SegmentOffsetsSec.Count == 1
+                        string how = refFit.SegmentOffsetsSec.Count == 1
                             ? "constant "
                               + refFit.SegmentOffsetsSec[0].ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
                             : refFit.SegmentOffsetsSec.Count.ToString(CultureInfo.InvariantCulture) + " segments ("
@@ -390,9 +390,9 @@ public static class SubtitleSync
                         return new Result(
                             true,
                             groesste,
-                            verschoben,
+                            postponed,
                             null,
-                            "corrected " + wie + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture)
+                            "corrected " + how + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture)
                             + " cue(s) moved, t = "
                             + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
                             + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture)
@@ -439,7 +439,7 @@ public static class SubtitleSync
                 }
                 catch (Exception ex)
                 {
-                    logger.LogDebug(ex, "[Sub Scribe] auto-sync: reference fit threw for {File}", dateiName);
+                    logger.LogDebug(ex, "[Sub Scribe] auto-sync: reference fit threw for {File}", fileName);
                 }
             }
         }

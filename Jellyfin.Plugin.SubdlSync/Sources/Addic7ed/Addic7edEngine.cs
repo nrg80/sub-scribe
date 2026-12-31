@@ -191,13 +191,13 @@ public sealed class Addic7edEngine : ISourceEngine
 
         if (request.IsSeries)
         {
-            if (request.Season is not { } staffel || staffel < 1)
+            if (request.Season is not { } season || season < 1)
             {
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                     "addic7ed.com is addressed per season; the request names none"));
             }
 
-            if (request.Episode is not { } folge || folge < 1)
+            if (request.Episode is not { } episode || episode < 1)
             {
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                     "addic7ed.com is addressed per episode; the request names none"));
@@ -206,21 +206,21 @@ public sealed class Addic7edEngine : ISourceEngine
 
         // The languages are translated BEFORE anything is asked: a code the site does not carry is a
         // result of its own (as with tvsubtitles), and it must not cost a request.
-        var sprachen = new List<(string Iso, string Id)>();
-        foreach (string sprache in request.Languages)
+        var languages = new List<(string Iso, string Id)>();
+        foreach (string language in request.Languages)
         {
-            string iso = SourceNeutral.IsoLanguage(sprache);
-            string? id = Addic7edLanguages.ToSite(sprache);
+            string iso = SourceNeutral.IsoLanguage(language);
+            string? id = Addic7edLanguages.ToSite(language);
             if (id is null)
             {
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                    "addic7ed.com has no language '" + sprache + "'"));
+                    "addic7ed.com has no language '" + language + "'"));
             }
 
-            sprachen.Add((iso, id));
+            languages.Add((iso, id));
         }
 
-        if (sprachen.Count == 0)
+        if (languages.Count == 0)
         {
             // The site is addressed per language and answers a language it does not know with its WHOLE
             // list — so a question without a language cannot be answered honestly.
@@ -233,28 +233,28 @@ public sealed class Addic7edEngine : ISourceEngine
         string merkKey = SiteNumberCache.Fold(request.Name) + "|" + (request.IsSeries
             ? "S" + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture)
             : "film");
-        if (_ohneFund.TryGetValue(merkKey, out int leer) && leer >= OhneFundGrenze)
+        if (_ohneFund.TryGetValue(merkKey, out int empty) && empty >= OhneFundGrenze)
         {
             _context.Trace?.Invoke(
-                $"addic7ed \"{request.Name}\" — zweimal leer, für diesen Lauf nicht mehr gefragt (SR-38)");
+                $"addic7ed \"{request.Name}\" — twice empty, no longer asked for this run (SR-38)");
             return SourceSearchAnswer.Empty;
         }
 
-        void Verbuchen(int treffer)
+        void Verbuchen(int hit)
         {
-            if (treffer > 0)
+            if (hit > 0)
             {
                 _ohneFund.TryRemove(merkKey, out _);
                 return;
             }
 
-            _ohneFund.AddOrUpdate(merkKey, 1, (_, alt) => alt + 1);
+            _ohneFund.AddOrUpdate(merkKey, 1, (_, previous) => previous + 1);
         }
 
-        Addic7edResolve ziel;
+        Addic7edResolve target;
         try
         {
-            ziel = await _client
+            target = await _client
                 .ResolveAsync(request.Name, request.IsSeries, request.Season ?? 0, request.Episode ?? 0, ct)
                 .ConfigureAwait(false);
         }
@@ -268,95 +268,95 @@ public sealed class Addic7edEngine : ISourceEngine
         }
 
         _context.Trace?.Invoke(
-            $"addic7ed Suche \"{request.Name}\" — {ziel.Kind} {ziel.Note} (HTTP {ziel.Status})");
+            $"addic7ed search \"{request.Name}\" — {target.Kind} {target.Note} (HTTP {target.Status})");
 
-        if (ziel.Status is 429 or 503)
+        if (target.Status is 429 or 503)
         {
-            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(null, ziel.Note));
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(null, target.Note));
         }
 
-        if (ziel.Status == 0)
+        if (target.Status == 0)
         {
-            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ziel.Note));
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(target.Note));
         }
 
-        if (!ziel.Found)
+        if (!target.Found)
         {
             // The site's own statement about its holdings is no fault of ours: no candidates, no strike.
             Verbuchen(0);
             return SourceSearchAnswer.Empty;
         }
 
-        var kandidaten = new List<SourceCandidate>();
+        var candidates = new List<SourceCandidate>();
 
-        if (ziel.Kind == "movie")
+        if (target.Kind == "movie")
         {
             // ONE page carries every language of a film — the language is filtered while reading.
-            string seite = Addic7edClient.MoviePfad + ziel.Number.ToString(CultureInfo.InvariantCulture);
-            Addic7edAnswer antwort = await SeiteAsync(seite, ct).ConfigureAwait(false);
-            if (antwort.Error is not null)
+            string page = Addic7edClient.MoviePfad + target.Number.ToString(CultureInfo.InvariantCulture);
+            Addic7edAnswer response = await SeiteAsync(page, ct).ConfigureAwait(false);
+            if (response.Error is not null)
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
             }
 
-            foreach ((string iso, _) in sprachen)
+            foreach ((string iso, _) in languages)
             {
-                kandidaten.AddRange(Kandidaten(antwort.Rows, iso, 0, 0, seite));
+                candidates.AddRange(Candidates(response.Rows, iso, 0, 0, page));
             }
 
             _context.Trace?.Invoke(
-                $"addic7ed Seite {seite} — {antwort.Rows.Count} Block/Blöcke, {kandidaten.Count} Kandidat(en)");
-            Verbuchen(kandidaten.Count);
-            return new SourceSearchAnswer(kandidaten);
+                $"addic7ed Seite {page} — {response.Rows.Count} block(s), {candidates.Count} candidate(s)");
+            Verbuchen(candidates.Count);
+            return new SourceSearchAnswer(candidates);
         }
 
-        foreach ((string iso, string id) in sprachen)
+        foreach ((string iso, string id) in languages)
         {
-            IReadOnlyList<Addic7edRow> zeilen;
-            string seite;
+            IReadOnlyList<Addic7edRow> rows;
+            string page;
 
-            if (ziel.Kind == "show")
+            if (target.Kind == "show")
             {
                 // One request for the whole season; the episode is filtered while reading.
-                seite = Addic7edClient.ShowPfad + ziel.Number.ToString(CultureInfo.InvariantCulture);
-                Addic7edAnswer antwort = await _client
-                    .SeasonAsync(ziel.Number, request.Season ?? 0, id, ct)
+                page = Addic7edClient.ShowPfad + target.Number.ToString(CultureInfo.InvariantCulture);
+                Addic7edAnswer response = await _client
+                    .SeasonAsync(target.Number, request.Season ?? 0, id, ct)
                     .ConfigureAwait(false);
-                if (antwort.Error is not null)
+                if (response.Error is not null)
                 {
-                    return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+                    return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
                 }
 
-                zeilen = antwort.Rows;
+                rows = response.Rows;
             }
             else
             {
                 // The fallback out of the result list: the episode page needs its language segment.
-                seite = "/serie/" + Uri.EscapeDataString(ziel.Slug) + "/"
+                page = "/serie/" + Uri.EscapeDataString(target.Slug) + "/"
                     + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture) + "/"
                     + (request.Episode ?? 0).ToString(CultureInfo.InvariantCulture) + "/" + id;
-                Addic7edAnswer antwort = await SeiteAsync(seite, ct).ConfigureAwait(false);
-                if (antwort.Error is not null)
+                Addic7edAnswer response = await SeiteAsync(page, ct).ConfigureAwait(false);
+                if (response.Error is not null)
                 {
-                    return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+                    return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
                 }
 
                 // The fallback page names neither season nor episode in its rows — they stand in the
                 // address we asked, and only there.
-                zeilen = antwort.Rows
+                rows = response.Rows
                     .Select(r => r with { Season = request.Season ?? 0, Episode = request.Episode ?? 0 })
                     .ToList();
             }
 
-            IReadOnlyList<SourceCandidate> teil = Kandidaten(
-                zeilen, iso, request.Season ?? 0, request.Episode ?? 0, seite);
+            IReadOnlyList<SourceCandidate> part = Candidates(
+                rows, iso, request.Season ?? 0, request.Episode ?? 0, page);
             _context.Trace?.Invoke(
-                $"addic7ed {seite} [{iso} über {id}] — {zeilen.Count} Zeile(n), {teil.Count} Kandidat(en)");
-            kandidaten.AddRange(teil);
+                $"addic7ed {page} [{iso} via {id}] — {rows.Count} row(s), {part.Count} candidate(s)");
+            candidates.AddRange(part);
         }
 
-        Verbuchen(kandidaten.Count);
-        return new SourceSearchAnswer(kandidaten);
+        Verbuchen(candidates.Count);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <inheritdoc />
@@ -364,26 +364,26 @@ public sealed class Addic7edEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryParseGriff(request.Handle, out string seite, out string datei))
+        if (!TryParseGriff(request.Handle, out string page, out string file))
         {
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
         // SR-34: a row IS one file, so the shared archive serves it too — the same file asked twice
         // must not cost a second request.
-        string cacheSchluessel = "addic7ed-" + Addic7edClient.SubIdOf(datei) + "-"
-            + (datei.Split('/').LastOrDefault() ?? "0") + ".srt";
+        string cacheKey = "addic7ed-" + Addic7edClient.SubIdOf(file) + "-"
+            + (file.Split('/').LastOrDefault() ?? "0") + ".srt";
         if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
-            && ausCache is { Length: > 0 })
+            && ablage.TryGetBody(cacheKey, out byte[]? fromCache, out _)
+            && fromCache is { Length: > 0 })
         {
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] hit \"{cacheSchluessel}\" — {ausCache.Length} B, Datei aus der Ablage");
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromCache.Length} B, file from the archive");
             return new SourceFetchAnswer(
-                ausCache,
-                cacheSchluessel,
-                Addic7edClient.SubIdOf(datei),
-                SourceNeutral.ContentHash(ausCache))
+                fromCache,
+                cacheKey,
+                Addic7edClient.SubIdOf(file),
+                SourceNeutral.ContentHash(fromCache))
             {
                 Status = 200,
                 ServedFromCache = true,
@@ -393,7 +393,7 @@ public sealed class Addic7edEngine : ISourceEngine
         Addic7edDownload geholt;
         try
         {
-            geholt = await _client.LadenAsync(datei, seite, ct).ConfigureAwait(false);
+            geholt = await _client.LadenAsync(file, page, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -412,19 +412,19 @@ public sealed class Addic7edEngine : ISourceEngine
                   ?? SourceFaultInfo.Transient(geholt.Error));
         }
 
-        string name = geholt.FileName.Length > 0 ? geholt.FileName : cacheSchluessel;
+        string name = geholt.FileName.Length > 0 ? geholt.FileName : cacheKey;
 
         if (_context.ArchiveCache is { } speicher)
         {
-            speicher.PutBody(cacheSchluessel, geholt.Bytes, name);
+            speicher.PutBody(cacheKey, geholt.Bytes, name);
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] stored \"{cacheSchluessel}\" — {geholt.Bytes.Length} B");
+                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {geholt.Bytes.Length} B");
         }
 
         return new SourceFetchAnswer(
             geholt.Bytes,
             name,
-            Addic7edClient.SubIdOf(datei),
+            Addic7edClient.SubIdOf(file),
             SourceNeutral.ContentHash(geholt.Bytes))
         {
             Status = geholt.Status,
@@ -436,7 +436,7 @@ public sealed class Addic7edEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null, "addic7ed.com has no route to create a title")
             : SourceTitleAnswer.NotAsked;
@@ -444,7 +444,7 @@ public sealed class Addic7edEngine : ISourceEngine
         // Measured: /upload.php and /add.php answer 404 "You shouldn't be here"; an upload needs an
         // account of its own, and this source has none.
         return Task.FromResult(SourceSendAnswer.Failed(
-            "addic7ed.com offers no upload route — this source only downloads") with { Title = titel });
+            "addic7ed.com offers no upload route — this source only downloads") with { Title = title });
     }
 
     /// <inheritdoc />
@@ -464,56 +464,56 @@ public sealed class Addic7edEngine : ISourceEngine
     /// <param name="episode">The wanted episode (0 = no sieve).</param>
     /// <param name="pagePath">The page the rows came from — it becomes part of the handle.</param>
     /// <returns>The candidates, in the site's order.</returns>
-    public static IReadOnlyList<SourceCandidate> Kandidaten(
+    public static IReadOnlyList<SourceCandidate> Candidates(
         IReadOnlyList<Addic7edRow> rows, string iso, int season, int episode, string pagePath)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
-        string gewuenscht = SourceNeutral.IsoLanguage(iso);
-        var kandidaten = new List<SourceCandidate>();
+        string requested = SourceNeutral.IsoLanguage(iso);
+        var candidates = new List<SourceCandidate>();
 
-        foreach (Addic7edRow zeile in rows)
+        foreach (Addic7edRow row in rows)
         {
-            if (season > 0 && zeile.Season != season)
+            if (season > 0 && row.Season != season)
             {
                 continue;
             }
 
-            if (episode > 0 && zeile.Episode != episode)
+            if (episode > 0 && row.Episode != episode)
             {
                 continue;
             }
 
             // THE check of this source (see the summary): the language of the ROW decides, never the
             // language of the question.
-            string? sprache = Addic7edLanguages.FromSite(zeile.Printed);
-            if (sprache is null
-                || !string.Equals(SourceNeutral.IsoLanguage(sprache), gewuenscht, StringComparison.Ordinal))
+            string? language = Addic7edLanguages.FromSite(row.Printed);
+            if (language is null
+                || !string.Equals(SourceNeutral.IsoLanguage(language), requested, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            string release = zeile.Version.Length > 0
-                ? zeile.Version
-                : Api.Endpoints.Provenance.Name(Configuration.SubtitleProvider.Addic7ed) + " " + zeile.Printed;
+            string release = row.Version.Length > 0
+                ? row.Version
+                : Api.Endpoints.Provenance.Name(Configuration.SubtitleProvider.Addic7ed) + " " + row.Printed;
 
-            kandidaten.Add(new SourceCandidate(
-                HandlePrefix + pagePath + "|" + zeile.DownloadPath,
-                sprache,
-                zeile.HearingImpaired,
+            candidates.Add(new SourceCandidate(
+                HandlePrefix + pagePath + "|" + row.DownloadPath,
+                language,
+                row.HearingImpaired,
                 release,
                 false)
             {
-                Season = zeile.Season,
-                Episode = zeile.Episode,
-                Downloads = zeile.Downloads,
-                Author = zeile.Uploader.Length > 0 ? zeile.Uploader : null,
-                EntryId = zeile.SubId.Length > 0 ? zeile.SubId : null,
-                Address = zeile.DownloadPath,
+                Season = row.Season,
+                Episode = row.Episode,
+                Downloads = row.Downloads,
+                Author = row.Uploader.Length > 0 ? row.Uploader : null,
+                EntryId = row.SubId.Length > 0 ? row.SubId : null,
+                Address = row.DownloadPath,
             });
         }
 
-        return kandidaten;
+        return candidates;
     }
 
     /// <summary>

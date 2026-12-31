@@ -19,10 +19,10 @@ using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 
-// LG-10: welche Zeile erscheint bei welchem LogLevelMode?
+// LG-10: which line appears for which LogLevelMode?
 internal static class LogRun
 {
-    // Sammelt jede Zeile mit ihrem Textmarker — genau wie Jellyfin sie schreiben wuerde.
+    // Collects every line with its text marker — exactly as Jellyfin would write it.
     internal sealed class Cap : Microsoft.Extensions.Logging.ILogger
     {
         public readonly List<(Microsoft.Extensions.Logging.LogLevel Lvl, string Msg)> Lines = new();
@@ -35,15 +35,15 @@ internal static class LogRun
     private static int Main(string[] args)
     {
         string media = args[0], root = args[1], ffmpeg = args[2];
-        // RT-09: die Dry-Run-Faelle mitmessen. Erwartung: erkannt wird, GESCHRIEBEN wird nicht.
+        // RT-09: measure the dry-run cases too. Expectation: detected, but NOT WRITTEN.
         var cases = new List<(string Name, LogLevelMode Mode, bool UpDry, bool DownDry, bool ExpectWrite)>
         {
-            ("Normal  (kein Dry-Run)", LogLevelMode.Normal,  false, false, true),
-            ("Verbose (kein Dry-Run)", LogLevelMode.Verbose, false, false, true),
-            ("Debug   (kein Dry-Run)", LogLevelMode.Debug,   false, false, true),
+            ("Normal  (no dry-run)", LogLevelMode.Normal,  false, false, true),
+            ("Verbose (no dry-run)", LogLevelMode.Verbose, false, false, true),
+            ("Debug   (no dry-run)", LogLevelMode.Debug,   false, false, true),
             ("Normal  + DRYRUN UPLOAD", LogLevelMode.Normal,  true,  false, false),
             ("Normal  + DRYRUN DOWNLOAD", LogLevelMode.Normal, false, true,  false),
-            ("Verbose + DRYRUN BEIDE", LogLevelMode.Verbose,  true,  true,  false),
+            ("Verbose + DRYRUN BOTH", LogLevelMode.Verbose,  true,  true,  false),
         };
 
         int fails = 0;
@@ -79,18 +79,18 @@ internal static class LogRun
             bool fileChanged = h1 != h2 || sz1 != new FileInfo(work).Length || mt1 != new FileInfo(work).LastWriteTimeUtc.Ticks;
             int normalLines = cap.Lines.Count(l => l.Msg.StartsWith("[N] ", StringComparison.Ordinal));
 
-            Console.WriteLine("===== " + name + "  (erkannt: " + res.Wanted.Count + ", geschrieben: " + res.Written + ") =====");
+            Console.WriteLine("===== " + name + "  (detected: " + res.Wanted.Count + ", written: " + res.Written + ") =====");
             foreach (var (lvl, msg) in cap.Lines)
                 Console.WriteLine("  [" + Level(lvl) + "] " + msg);
-            Console.WriteLine("  -> Datei geaendert? " + (fileChanged ? "JA" : "nein")
-                + "   Normal-Zeilen: " + normalLines
-                + "   Hash " + (h1 == h2 ? "gleich" : "anders"));
+            Console.WriteLine("  -> file entry changed? " + (fileChanged ? "YES" : "no")
+                + "   normal lines: " + normalLines
+                + "   hash " + (h1 == h2 ? "same" : "different"));
             bool ok = wrote == expectWrite && fileChanged == expectWrite && normalLines == (expectWrite ? 1 : 0);
             if (!ok) fails++;
-            Console.WriteLine("  -> " + (ok ? "OK" : "FAIL — erwartet: geschrieben=" + expectWrite));
+            Console.WriteLine("  -> " + (ok ? "OK" : "FAIL — expected: written=" + expectWrite));
             Console.WriteLine();
         }
-        Console.WriteLine(fails == 0 ? "ALLE DRY-RUN-FAELLE GRUEN" : fails + " FEHLER");
+        Console.WriteLine(fails == 0 ? "ALL DRY-RUN CASES GREEN" : fails + " ERRORS");
         return fails == 0 ? 0 : 1;
     }
 
@@ -114,7 +114,7 @@ internal static class LogRun
             var streams = Probe(work);
             var res = gate.RunAsync(work, streams, ffmpeg, CancellationToken.None).GetAwaiter().GetResult();
 
-            Console.WriteLine("===== LogMode = " + mode + "  (geschrieben: " + res.Written + ") =====");
+            Console.WriteLine("===== LogMode = " + mode + "  (writtenCounts: " + res.Written + ") =====");
             foreach (var (lvl, msg) in cap.Lines)
                 Console.WriteLine("  [" + Level(lvl) + "] " + msg);
             Console.WriteLine();
@@ -130,7 +130,7 @@ internal static class LogRun
         _ => l.ToString().Substring(0, 3).ToUpperInvariant()
     };
 
-    // ffprobe -> MediaStream-Liste, gleiche Spaltenlogik wie der Seeder-Harness
+    // ffprobe -> MediaStream list, same column logic as the seeder harness
     private static List<MediaBrowser.Model.Entities.MediaStream> Probe(string media)
     {
         var psi = new System.Diagnostics.ProcessStartInfo { FileName = "/usr/bin/ffprobe", RedirectStandardOutput = true, UseShellExecute = false };

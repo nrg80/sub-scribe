@@ -26,16 +26,16 @@ using Jellyfin.Plugin.SubScribe.Data;
 bool quick = args.Contains("--quick");
 var workdir = args.First(a => !a.StartsWith("--", StringComparison.Ordinal));
 
-// T178 wie in storex: dieser Lauf LOESCHT jede Datei in seinem Arbeitsverzeichnis. Ein
-// Repository-Root, versehentlich als Arbeitsverzeichnis uebergeben, kostet die Wurzeldateien
-// (build.yaml, manifest.json, logo.*, README …) — am 18.11.2026 genau so passiert, als ein
-// Alle-Suiten-Skript jeder Suite denselben Pfad gab. Ein Verzeichnis mit Repo-Marker ist
-// kein Arbeitsverzeichnis.
+// T178 as in storex: this run DELETES every file in its working directory. A
+// repository root, accidentally passed as working directory, costs the root files
+// (build.yaml, manifest.json, logo.*, README …) — exactly what happened on 18.11.2026 when an
+// all-suites script gave the same path to every suite. A directory with a repo marker is
+// not a working directory.
 if (File.Exists(Path.Combine(workdir, "build.yaml"))
     || Directory.Exists(Path.Combine(workdir, ".git"))
     || File.Exists(Path.Combine(workdir, ".gitignore")))
 {
-    Console.WriteLine($">>> FEHLER: '{workdir}' ist ein Repository, kein Arbeitsverzeichnis — dieser Lauf loescht dort alle Dateien.");
+    Console.WriteLine($">>> ERROR: '{workdir}' is a repository, not a working directory — this run would delete all FileList there.");
     return 3;
 }
 

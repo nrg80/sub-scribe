@@ -116,36 +116,36 @@ public static class TextFold
             return string.Empty;
         }
 
-        bool innen = false;
+        bool inside = false;
         for (int i = start; i <= ende; i++)
         {
             if (char.IsWhiteSpace(folded[i]))
             {
-                innen = true;
+                inside = true;
                 break;
             }
         }
 
-        if (start == 0 && ende == folded.Length - 1 && !innen)
+        if (start == 0 && ende == folded.Length - 1 && !inside)
         {
             return folded;
         }
 
         var sb = new StringBuilder(ende - start + 1);
-        bool leerzeichen = false;
+        bool space = false;
         for (int i = start; i <= ende; i++)
         {
             char c = folded[i];
             if (char.IsWhiteSpace(c))
             {
-                leerzeichen = true;
+                space = true;
                 continue;
             }
 
-            if (leerzeichen)
+            if (space)
             {
                 sb.Append(' ');
-                leerzeichen = false;
+                space = false;
             }
 
             sb.Append(c);

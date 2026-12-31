@@ -150,9 +150,9 @@ public sealed class DownloadSearchTracker
             return true;
         }
 
-        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
         TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
-        string sprachen = Normalize(currentLanguages);
+        string languages = Normalize(currentLanguages);
 
         if (stand.Count == 0)
         {
@@ -162,12 +162,12 @@ public sealed class DownloadSearchTracker
         if (sourceKeys is not { Count: > 0 })
         {
             // Without a source directory, what counts is whether any note is still within the window.
-            return stand.Values.All(z => Faellig(z, frist, sprachen));
+            return stand.Values.All(z => Faellig(z, frist, languages));
         }
 
         foreach (string key in sourceKeys)
         {
-            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, sprachen))
+            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, languages))
             {
                 return true;
             }
@@ -179,11 +179,11 @@ public sealed class DownloadSearchTracker
     /// <summary>RS-19: is a single source note due?</summary>
     /// <param name="zettel">Timestamp and language list of the note.</param>
     /// <param name="frist">The window (cadence minus tolerance).</param>
-    /// <param name="sprachen">The language list set today.</param>
+    /// <param name="languages">The language list set today.</param>
     /// <returns>True when this source is due again.</returns>
-    private static bool Faellig((DateTime Wann, string Sprachen) zettel, TimeSpan frist, string sprachen)
-        => !string.Equals(zettel.Sprachen, sprachen, StringComparison.OrdinalIgnoreCase)
-            || DateTime.UtcNow - zettel.Wann >= frist;
+    private static bool Faellig((DateTime NoteTicks, string LanguageList) zettel, TimeSpan frist, string languages)
+        => !string.Equals(zettel.LanguageList, languages, StringComparison.OrdinalIgnoreCase)
+            || DateTime.UtcNow - zettel.NoteTicks >= frist;
 
     /// <summary>
     /// RS-17: the tolerance before the deadline expires — three hours (operator instruction
@@ -213,7 +213,7 @@ public sealed class DownloadSearchTracker
             return;
         }
 
-        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
         stand[sourceKey] = (DateTime.UtcNow, Normalize(languages ?? new List<string>()));
         media.LastSearchPerSource = WritePerSource(stand);
         _db.Files.Update(media);
@@ -237,24 +237,24 @@ public sealed class DownloadSearchTracker
         }
 
         TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
-        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
         return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, frist, Normalize(languages ?? new List<string>()));
     }
 
     /// <summary>Reads the source timestamps from the stored form.</summary>
     /// <param name="gespeichert">The stored form, e.g. <c>tvst=638...;os=638...</c>.</param>
     /// <returns>Per source key the timestamp (UTC).</returns>
-    private static Dictionary<string, (DateTime Wann, string Sprachen)> ParsePerSource(string? gespeichert)
+    private static Dictionary<string, (DateTime NoteTicks, string LanguageList)> ParsePerSource(string? storedValue)
     {
-        var stand = new Dictionary<string, (DateTime Wann, string Sprachen)>(StringComparer.Ordinal);
-        if (string.IsNullOrWhiteSpace(gespeichert))
+        var stand = new Dictionary<string, (DateTime NoteTicks, string LanguageList)>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(storedValue))
         {
             return stand;
         }
 
-        foreach (string teil in gespeichert.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in storedValue.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
-            int gleich = teil.IndexOf('=', StringComparison.Ordinal);
+            int gleich = part.IndexOf('=', StringComparison.Ordinal);
             if (gleich <= 0)
             {
                 continue;
@@ -262,16 +262,16 @@ public sealed class DownloadSearchTracker
 
             // RS-19: the note reads "ticks|LANGS"; the old form without languages is still read
             // and counts as "other languages" — such entries are asked afresh once.
-            string wert = teil[(gleich + 1)..];
-            int trenner = wert.IndexOf('|', StringComparison.Ordinal);
-            string zahl = trenner < 0 ? wert : wert[..trenner];
-            string sprachen = trenner < 0 ? string.Empty : wert[(trenner + 1)..];
-            if (!long.TryParse(zahl, out long ticks))
+            string value = part[(gleich + 1)..];
+            int trenner = value.IndexOf('|', StringComparison.Ordinal);
+            string number = trenner < 0 ? value : value[..trenner];
+            string languages = trenner < 0 ? string.Empty : value[(trenner + 1)..];
+            if (!long.TryParse(number, out long ticks))
             {
                 continue;
             }
 
-            stand[teil[..gleich]] = (new DateTime(ticks, DateTimeKind.Utc), sprachen);
+            stand[part[..gleich]] = (new DateTime(ticks, DateTimeKind.Utc), languages);
         }
 
         return stand;
@@ -282,8 +282,8 @@ public sealed class DownloadSearchTracker
     /// <returns>The form for the column.</returns>
     /// <param name="stand">Per source key timestamp and language list.</param>
     /// <returns>The form for the column.</returns>
-    private static string WritePerSource(Dictionary<string, (DateTime Wann, string Sprachen)> stand)
-        => string.Join(';', stand.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value.Wann.Ticks}|{x.Value.Sprachen}"));
+    private static string WritePerSource(Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand)
+        => string.Join(';', stand.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value.NoteTicks.Ticks}|{x.Value.LanguageList}"));
 
     /// <summary>Is this item due, ignoring the language list.</summary>
     /// <param name="itemId">Jellyfin item id.</param>

@@ -67,8 +67,8 @@ internal static class PhaseProbe
     {
         long heap = GC.GetTotalMemory(false);
         long alloc = GC.GetTotalAllocatedBytes(false);
-        long jetzt = System.Diagnostics.Stopwatch.GetTimestamp();
-        long ms = (long)((jetzt - _takt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        long ms = (long)((now - _takt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         long deltaMb = Megabyte(heap - _heap);
         double allocMb = (alloc - _alloc) / 1048576.0;
         LogUtil.Detail(
@@ -82,7 +82,7 @@ internal static class PhaseProbe
             Rows());
         _heap = heap;
         _alloc = alloc;
-        _takt = jetzt;
+        _takt = now;
     }
 
     private static long Megabyte(long bytes)

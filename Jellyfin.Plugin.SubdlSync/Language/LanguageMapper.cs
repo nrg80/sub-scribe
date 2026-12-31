@@ -122,10 +122,10 @@ public static class LanguageMapper
         {
             foreach (string form in new[] { "nob", "nno" })
             {
-                if (ByThreeLetter.TryGetValue(form, out LanguageTable.Row teil))
+                if (ByThreeLetter.TryGetValue(form, out LanguageTable.Row part))
                 {
-                    ByThreeLetter[teil.Bibliographic] = norwegisch;
-                    ByThreeLetter[teil.Terminologic] = norwegisch;
+                    ByThreeLetter[part.Bibliographic] = norwegisch;
+                    ByThreeLetter[part.Terminologic] = norwegisch;
                 }
             }
         }
@@ -158,9 +158,9 @@ public static class LanguageMapper
             return "POR";
         }
 
-        if (Knowledge(trimmed) is { } zeile)
+        if (Knowledge(trimmed) is { } row)
         {
-            return zeile.Terminologic.ToUpperInvariant();
+            return row.Terminologic.ToUpperInvariant();
         }
 
         return trimmed.ToUpperInvariant();
@@ -232,9 +232,9 @@ public static class LanguageMapper
         }
 
         string key = code.Trim();
-        if (Knowledge(key) is { } zeile)
+        if (Knowledge(key) is { } row)
         {
-            return zeile.Bibliographic.ToLowerInvariant();
+            return row.Bibliographic.ToLowerInvariant();
         }
 
         return key.Length is >= 2 and <= 3 && char.IsLetter(key[0])
@@ -272,9 +272,9 @@ public static class LanguageMapper
             return eigene;
         }
 
-        if (ByThreeLetter.TryGetValue(key, out LanguageTable.Row zeile))
+        if (ByThreeLetter.TryGetValue(key, out LanguageTable.Row row))
         {
-            return zeile.TwoLetter.Length == 2 ? zeile.TwoLetter.ToUpperInvariant() : null;
+            return row.TwoLetter.Length == 2 ? row.TwoLetter.ToUpperInvariant() : null;
         }
 
         return ByTwoLetter.TryGetValue(key, out LanguageTable.Row zwei)
@@ -327,7 +327,7 @@ public static class LanguageMapper
 
             if (LegacyBtoT.TryGetValue(code, out string? terminologisch))
             {
-                return ByThreeLetter.TryGetValue(terminologisch, out LanguageTable.Row alt) ? alt : null;
+                return ByThreeLetter.TryGetValue(terminologisch, out LanguageTable.Row previous) ? previous : null;
             }
         }
 

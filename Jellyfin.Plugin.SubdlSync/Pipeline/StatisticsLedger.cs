@@ -66,7 +66,7 @@ public static class StatisticsLedger
     /// <param name="operationId">Key of the operation.</param>
     /// <param name="deltas">Column and delta per entry.</param>
     /// <returns>True when at least one delta was booked as new.</returns>
-    public static bool RecordAll(ScribeDbContext db, string operationId, IEnumerable<(string Spalte, long Wert)> deltas)
+    public static bool RecordAll(ScribeDbContext db, string operationId, IEnumerable<(string column, long Wert)> deltas)
     {
         if (db == null || string.IsNullOrWhiteSpace(operationId))
         {
@@ -74,13 +74,13 @@ public static class StatisticsLedger
         }
 
         var schritte = new List<(string Sql, object?[] Args)>();
-        foreach (var (spalte, wert) in deltas)
+        foreach (var (column, value) in deltas)
         {
-            if (wert != 0 && Array.IndexOf(Columns, spalte) >= 0)
+            if (value != 0 && Array.IndexOf(Columns, column) >= 0)
             {
                 schritte.Add((
                     "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, {1}, {2}, {3});",
-                    new object?[] { operationId + "|" + spalte, spalte, wert, DateTime.UtcNow }));
+                    new object?[] { operationId + "|" + column, column, value, DateTime.UtcNow }));
             }
         }
 
@@ -89,9 +89,9 @@ public static class StatisticsLedger
             return false;
         }
 
-        var ergebnisse = db.ExecuteSqlAtomically(schritte.ToArray());
+        var results = db.ExecuteSqlAtomically(schritte.ToArray());
         var etwas = false;
-        foreach (var betroffen in ergebnisse)
+        foreach (var betroffen in results)
         {
             etwas |= betroffen > 0;
         }
@@ -133,11 +133,11 @@ public static class StatisticsLedger
         // nothing in the probe run (ReadFresh did not see the row that had just been written), and a
         // takeover depending on it would lose the whole history at the switch.
         bool etwas = false;
-        foreach (var spalte in Columns)
+        foreach (var column in Columns)
         {
-            long alt = db.ExecuteScalar(
-                "SELECT IFNULL(" + spalte + ", 0) AS Value FROM status_stats WHERE Id = 'status';");
-            if (alt == 0)
+            long previous = db.ExecuteScalar(
+                "SELECT IFNULL(" + column + ", 0) AS Value FROM status_stats WHERE Id = 'status';");
+            if (previous == 0)
             {
                 continue;
             }
@@ -146,8 +146,8 @@ public static class StatisticsLedger
             // remaining columns (second-opinion objection: "partial migration is sticky").
             etwas |= db.ExecuteSql(
                 "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, 'baseline', {1}, {2});",
-                BaselineScope + "|" + spalte,
-                alt,
+                BaselineScope + "|" + column,
+                previous,
                 DateTime.UtcNow) > 0;
         }
 

@@ -54,15 +54,15 @@ internal static class FitRun
         BracketGroupChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== UP-51_T3: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (UP-51) ===");
+        Console.WriteLine("=== UP-51_T3: a leftover residual over three minutes is found locally (UP-51) ===");
         LocalResidualChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== DL-09_T: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (DL-09) ===");
+        Console.WriteLine("=== DL-09_T: legacy encodings are read back, not to replacement characters (DL-09) ===");
         EncodingFallbackChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== DL-27_T: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (DL-27) ===");
+        Console.WriteLine("=== DL-27_T: the uppercase rule only applies when the file knows lowercase (DL-27) ===");
         CasingRuleChecks();
 
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
@@ -138,10 +138,10 @@ internal static class FitRun
         var fit = OffsetFit.Fit(st, en, level, null, null);
         double first = fit.Segments > 0 ? -fit.SegmentOffsetsSec[0] : 0.0;
         bool kept = Math.Abs(first) <= 1.0;
-        Console.WriteLine($"   [{(kept ? "PASS" : "FAIL")}] erster Shift {first:+0.00;-0.00}s (erwartet ~0) bei {fit.Segments} Segment(en), vetoed {fit.VetoedSegments}");
-        Console.WriteLine($"   -> {fit.VetoedSegments} Segment(e) zurueckgenommen, Score {fit.ScoreBefore:F4} -> {fit.ScoreAfter:F4}, t = {fit.TMoved:F2}");
+        Console.WriteLine($"   [{(kept ? "PASS" : "FAIL")}] first shift {first:+0.00;-0.00}s (expected ~0) with {fit.Segments} segment(s), vetoed {fit.VetoedSegments}");
+        Console.WriteLine($"   -> {fit.VetoedSegments} segment(s) taken back, score {fit.ScoreBefore:F4} -> {fit.ScoreAfter:F4}, t = {fit.TMoved:F2}");
 
-        // Ohne den Song darf derselbe Aufbau nicht vetoed werden.
+        // Without the song the same setup must not be vetoed.
         var levelNoSong = new double[Frames];
         for (int i = 0; i < Frames; i++)
         {
@@ -151,7 +151,7 @@ internal static class FitRun
 
         var fit2 = OffsetFit.Fit(st, en, levelNoSong, null, null);
         bool quiet = fit2.VetoedSegments == 0;
-        Console.WriteLine($"   [{(quiet ? "PASS" : "FAIL")}] ohne Song: vetoed {fit2.VetoedSegments} (erwartet 0), Shift {(-(fit2.Segments > 0 ? fit2.SegmentOffsetsSec[0] : 0.0)):+0.00;-0.00}s");
+        Console.WriteLine($"   [{(quiet ? "PASS" : "FAIL")}] without song: vetoed {fit2.VetoedSegments} (expected 0), shift {(-(fit2.Segments > 0 ? fit2.SegmentOffsetsSec[0] : 0.0)):+0.00;-0.00}s");
     }
 
     /// <summary>
@@ -507,28 +507,28 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// UP-51_T3: der Betreiber hoerte bei Minute 53 „about a second or little more out of
-    /// sync". Der Hauptweg kann das nicht finden — sein kleinstes Segment ist ein Zwölftel der
-    /// Zeilen, hier also mehrere Minuten — und er verwirft die ganze Datei, wenn der Beweis fehlt.
-    /// Der Restabgleich sucht danach in Fenstern von drei Minuten, verlangt aber, dass ZWEI
-    /// überlappende Fenster denselben Versatz sehen.
+    /// UP-51_T3: the operator heard at minute 53 "about a second or little more out of
+    /// sync". The main path cannot find it — its smallest segment is one twelfth of the
+    /// cues, so several minutes here — and it discards the whole file if the proof is missing.
+    /// The residual fit looks for it in three-minute windows, but requires that TWO
+    /// overlapping windows see the same offset.
     /// </summary>
     private static void LocalResidualChecks()
     {
         const double Frame = 0.02;
         const int Frames = 180000;                // 60 min
 
-        // Unregelmaessige Sprech-Inseln, wie Dialog sie hat: eine feste Periode waere hier
-        // toedlich — bei gleichmaessigem Takt passt eine verschobene Zeile genauso gut wie eine
-        // richtige, und dann ist jeder Versatz gleich plausibel.
+        // Irregular speech islands, like dialogue has: a fixed period would be
+        // fatal here — with uniform beat a shifted line fits as well as a
+        // correct one, and then every offset is equally plausible.
         var sprech = new List<(double Ab, double Bis)>();
         uint saat = 12345;
         double uhr = 20.0;
         while (uhr < 3560.0)
         {
             saat = (saat * 1664525u) + 1013904223u;
-            double dauer = 0.8 + ((saat >> 16) % 140) / 100.0;      // 0,8 .. 2,2 s
-            double pause = 0.5 + ((saat >> 8) % 220) / 100.0;       // 0,5 .. 2,7 s
+            double dauer = 0.8 + ((saat >> 16) % 140) / 100.0;      // 0.8 .. 2.2 s
+            double pause = 0.5 + ((saat >> 8) % 220) / 100.0;       // 0.5 .. 2.7 s
             sprech.Add((uhr, uhr + dauer));
             uhr += dauer + pause;
         }
@@ -541,16 +541,16 @@ internal static class FitRun
 
         foreach ((double inselAb, double inselBis) in sprech)
         {
-            int von = (int)(inselAb / Frame);
+            int startingAt = (int)(inselAb / Frame);
             int bisIdx = Math.Min(Frames - 1, (int)(inselBis / Frame));
-            for (int i = von; i <= bisIdx; i++)
+            for (int i = startingAt; i <= bisIdx; i++)
             {
                 level[i] = 63.0;
             }
         }
 
-        // Die Zeilen sitzen auf den Sprech-Anfaengen, ausser in [1800 s, 1980 s): dort sind sie
-        // eine Sekunde ZU SPAET — genau der Fehler, den der Betreiber hoert.
+        // The cues sit on the speech starts, except in [1800 s, 1980 s): there they are
+        // one second TOO LATE — exactly the error the operator hears.
         var starts = new List<double>();
         var ends = new List<double>();
         for (int k = 0; k < sprech.Count; k++)
@@ -566,14 +566,14 @@ internal static class FitRun
         double[] en = ends.ToArray();
         var fit = OffsetFit.Fit(st, en, level, null, null);
 
-        Check(fit.Residual, "der Restabgleich greift, wenn der Hauptweg nichts beweisen kann");
-        // Toleranz 0,25 s: der Rasterpunkt kommt aus der Tabelle (0,05 s) und die Weichzeichnung
-        // (SlackSec) verschiebt die Spitze um eine Stufe — gemessen im synthetischen Fall -1,25 s,
-        // auf dem echten Material (BCS S05E10) genau -1,00 s.
+        Check(fit.Residual, "the residual fit takes over when the main path cannot prove anything");
+        // Tolerance 0.25 s: the grid point comes from the table (0.05 s) and the blur
+        // (SlackSec) shifts the peak by one step — measured in the synthetic case -1.25 s,
+        // on real material (BCS S05E10) exactly -1.00 s.
         Check(Math.Abs(Math.Abs(fit.SegmentOffsetsSec.FirstOrDefault()) - 1.0) <= 0.25,
-            "er verschiebt um eine Sekunde (Segment " + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")");
+            "it shifts by one second (segment " + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")");
         double ab = fit.SegmentStartTimesSec.FirstOrDefault();
-        Check(ab > 1750 && ab < 2000, $"er trifft den verspaeteten Abschnitt (ab {ab:0} s)");
+        Check(ab > 1750 && ab < 2000, $"it hits the delayed section (from {ab:0} s)");
         int daneben = 0;
         for (int c = 0; c < st.Length; c++)
         {
@@ -584,12 +584,12 @@ internal static class FitRun
             }
         }
 
-        Check(daneben == 0, $"er laesst alles andere stehen ({daneben} Zeilen ausserhalb bewegt)");
-        Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"er bewegt {fit.MovedCues} Zeilen, nicht die halbe Folge");
-        Check(fit.TMoved >= OffsetFit.DeployZ, $"sein t traegt das Urteil (t = {fit.TMoved:+0.00;-0.00})");
+        Check(daneben == 0, $"it leaves everything else alone ({daneben} cues moved outside)");
+        Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"it moves {fit.MovedCues} cues, not half the episode");
+        Check(fit.TMoved >= OffsetFit.DeployZ, $"its t carries the verdict (t = {fit.TMoved:+0.00;-0.00})");
 
-        // UP-51: zwei bestaetigte Fenster duerfen sich um eine Stufe unterscheiden — die Zeilen
-        // des Abschnitts tragen trotzdem EINEN Versatz.
+        // UP-51: two confirmed windows may differ by one step — the cues
+        // of the section still carry ONE offset.
         var werte = new List<double>();
         for (int c = 0; c < st.Length; c++)
         {
@@ -600,7 +600,7 @@ internal static class FitRun
         }
 
         Check(werte.Distinct().Count() == 1,
-            "die Zeilen des Abschnitts tragen einen Versatz (" + string.Join(" / ", werte.Distinct()) + ")");
+            "the cues of the section carry one offset (" + string.Join(" / ", werte.Distinct()) + ")");
 
         // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
         var sauber = new List<double>();
@@ -613,7 +613,7 @@ internal static class FitRun
 
         var fitSauber = OffsetFit.Fit(sauber.ToArray(), sauberEnde.ToArray(), level, null, null);
         Check(!fitSauber.Residual && fitSauber.MovedCues == 0,
-            "eine Datei, die sitzt, bekommt keinen lokalen Eingriff");
+            "a file that sits gets no local intervention");
 
         // Gegenprobe 2: nur EIN Fenster sieht etwas -> kein Eingriff (Stetigkeitsregel).
         var einzeln = new List<double>();
@@ -626,59 +626,59 @@ internal static class FitRun
         }
 
         var fitEinzeln = OffsetFit.Fit(einzeln.ToArray(), einzelnEnde.ToArray(), level, null, null);
-        Check(!fitEinzeln.Residual, "ein einzelnes Fenster ohne Nachbarn reicht nicht");
+        Check(!fitEinzeln.Residual, "a single window without neighbours is not enough");
     }
 
     /// <summary>
-    /// DL-09_T: Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
-    /// Leser muss sie zurueckgewinnen, sonst verliert die Geraeuschregel die Buchstaben und der
-    /// Textweg findet keine Anker — gemessen an einer russischen Datei: 1.547 Zeilen, 31 Anker.
+    /// DL-09_T: sidecars from the library often sit in a legacy encoding. The
+    /// reader must recover them, otherwise the sound rule loses the letters and the
+    /// text path finds no anchors — measured on a Russian file: 1,547 cues, 31 anchors.
     /// </summary>
     private static void EncodingFallbackChecks()
     {
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         const string Gruss = "\u041f\u0440\u0438\u0432\u0435\u0442, \u043a\u0430\u043a \u0434\u0435\u043b\u0430?";
 
-        // 1. cp1251 wird als Kyrillisch zurueckgewonnen, nicht als Ersatzzeichen.
+        // 1. cp1251 is recovered as Cyrillic, not as replacement characters.
         byte[] cp1251 = System.Text.Encoding.GetEncoding(1251).GetBytes(Gruss);
         string ausCp1251 = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(cp1251, "ru");
         Check(ausCp1251 == Gruss && !ausCp1251.Contains('\uFFFD', StringComparison.Ordinal),
-            "cp1251 wird zu echtem Kyrillisch (kein Ersatzzeichen)");
+            "cp1251 becomes real Cyrillic (no replacement character)");
 
-        // 2. UTF-8 geht unveraendert durch.
+        // 2. UTF-8 passes unchanged.
         byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(Gruss);
         Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(utf8, "ru") == Gruss,
-            "UTF-8 bleibt unveraendert");
+            "UTF-8 stays unchanged");
 
-        // 3. UTF-8 mit BOM: das BOM darf nicht im Text landen.
+        // 3. UTF-8 with BOM: the BOM must not land in the text.
         byte[] mitBom = new byte[utf8.Length + 3];
         mitBom[0] = 0xEF; mitBom[1] = 0xBB; mitBom[2] = 0xBF;
         utf8.CopyTo(mitBom, 3);
         Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(mitBom) == Gruss,
-            "UTF-8 mit BOM wird ohne BOM gelesen");
+            "UTF-8 with BOM is read back without BOM");
 
-        // 4. UTF-16LE mit BOM.
+        // 4. UTF-16LE with BOM.
         byte[] utf16 = System.Text.Encoding.Unicode.GetPreamble()
             .Concat(System.Text.Encoding.Unicode.GetBytes(Gruss)).ToArray();
         Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(utf16) == Gruss,
-            "UTF-16LE mit BOM wird gelesen");
+            "UTF-16LE with BOM is read back");
 
-        // 5. Die Zuordnung Sprache -> Codepage, samt Mehrbyte-Kodierungen.
-        int[] erwartet = [1251, 1250, 1253, 1256, 1252, 932, 949, 936, 950, 874];
-        string[] sprachen = ["ru", "pl", "el", "ar", "de", "ja", "ko", "zh", "zh-tw", "th"];
-        bool zuordnung = true;
-        for (int i = 0; i < sprachen.Length; i++)
+        // 6. The language -> codepage mapping, including multi-byte encodings.
+        int[] expected = [1251, 1250, 1253, 1256, 1252, 932, 949, 936, 950, 874];
+        string[] languages = ["ru", "pl", "el", "ar", "de", "ja", "ko", "zh", "zh-tw", "th"];
+        bool mapping = true;
+        for (int i = 0; i < languages.Length; i++)
         {
-            if (Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor(sprachen[i]) != erwartet[i])
+            if (Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor(languages[i]) != expected[i])
             {
-                zuordnung = false;
+                mapping = false;
             }
         }
 
-        Check(zuordnung, "Sprache -> Codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252, ja 932, ko 949, zh 936, zh-tw 950, th 874");
+        Check(mapping, "language -> codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252, ja 932, ko 949, zh 936, zh-tw 950, th 874");
 
-        // 5a. Mehrbyte-Kodierungen: Japanisch, Koreanisch, Chinesisch, Thai.
-        (string Sprache, int Seite, string Wort)[] fernost =
+        // 5a. Multi-byte encodings: Japanese, Korean, Chinese, Thai.
+        (string Language, int Page, string Word)[] fernost =
         [
             ("ja", 932, "\u3053\u3093\u306b\u3061\u306f"),
             ("ko", 949, "\uc548\ub155\ud558\uc138\uc694"),
@@ -686,20 +686,20 @@ internal static class FitRun
             ("th", 874, "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35"),
         ];
         bool fernostOk = true;
-        foreach ((string sprache, int seite, string wort) in fernost)
+        foreach ((string language, int page, string word) in fernost)
         {
-            byte[] roh = System.Text.Encoding.GetEncoding(seite).GetBytes(wort);
-            string zurueck = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(roh, sprache);
-            if (zurueck != wort)
+            byte[] raw = System.Text.Encoding.GetEncoding(page).GetBytes(word);
+            string backResult = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(raw, language);
+            if (backResult != word)
             {
                 fernostOk = false;
-                Console.WriteLine($"      {sprache} (cp{seite}): erwartet \"{wort}\", bekommen \"{zurueck}\"");
+                Console.WriteLine($"      {language} (cp{page}): expected \"{word}\", got \"{backResult}\"");
             }
         }
 
-        Check(fernostOk, "japanisch, koreanisch, chinesisch und thai kommen aus ihrer Kodierung zurueck");
+        Check(fernostOk, "japanese, korean, chinese and thai come back from their encoding");
 
-        // 5b. Eine Datei ohne Kleinbuchstaben liefert Anker — der Fall, der die Testbank auffiel.
+        // 5b. A file without lowercase letters yields anchors — the case that caught the test bank.
         string cjk = string.Empty;
         for (int i = 0; i < 30; i++)
         {
@@ -707,49 +707,49 @@ internal static class FitRun
         }
 
         Check(Jellyfin.Plugin.SubScribe.Qa.EmbeddedSubtitleReference.BuildAnchors(cjk).Length == 30,
-            "30 chinesische Zeilen ergeben 30 Anker");
+            "30 chinese lines yield 30 anchors");
 
-        // 6. Ohne Sprachangabe entscheidet der Dateiname.
-        string pfad = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".ru.srt");
+        // 7. Without a language hint the file name decides.
+        string path = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".ru.srt");
         try
         {
-            File.WriteAllBytes(pfad, cp1251);
-            string gelesen = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
-                .ReadAsync(pfad, null, CancellationToken.None).GetAwaiter().GetResult();
-            Check(gelesen == Gruss, "Dateiname nennt die Sprache: .ru.srt wird als cp1251 gelesen");
+            File.WriteAllBytes(path, cp1251);
+            string readBack = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                .ReadAsync(path, null, CancellationToken.None).GetAwaiter().GetResult();
+            Check(readBack == Gruss, "file name names the language: .ru.srt is read back as cp1251");
         }
         finally
         {
-            if (File.Exists(pfad))
+            if (File.Exists(path))
             {
-                File.Delete(pfad);
+                File.Delete(path);
             }
         }
 
-        // 7. Westliche Sprache in cp1252 (DL-09). Gemessen am 09.12.2026 an einer deutschen Datei
-        // von subf2m.co (43.312 B, 195 Umlaute): die verlustbehaftete UTF-8-Dekodierung machte aus
-        // jedem Umlaut ein Ersatzzeichen. Der Weg ueber die Sprache muss die Umlaute erhalten.
-        const string Deutsch = "Gr\u00fc\u00dfe, wie geht es dir? \u00c4pfel und \u00d6l f\u00fcr Herrn M\u00fcller.";
-        byte[] cp1252 = System.Text.Encoding.GetEncoding(1252).GetBytes(Deutsch);
-        string ausCp1252 = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(cp1252, "DEU");
-        Check(ausCp1252 == Deutsch && !ausCp1252.Contains('\uFFFD', StringComparison.Ordinal),
-            "cp1252 als westliche Sprache kommt mit Umlauten zurueck (kein Ersatzzeichen: "
-            + ausCp1252.Count(c => c == '\uFFFD') + ")");
+        // 8. Western language in cp1252 (DL-09). Measured on 09.12.2026 on a German file
+        // from subf2m.co (43,312 B, 195 umlauts): the lossy UTF-8 decoding turned
+        // every umlaut into a replacement character. The path via the language must preserve the umlauts.
+        const string GermanText = "Gr\u00fc\u00dfe, wie geht es dir? \u00c4pfel und \u00d6l f\u00fcr Herrn M\u00fcller.";
+        byte[] cp1252 = System.Text.Encoding.GetEncoding(1252).GetBytes(GermanText);
+        string fromCp1252 = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(cp1252, "DEU");
+        Check(fromCp1252 == GermanText && !fromCp1252.Contains('\uFFFD', StringComparison.Ordinal),
+            "cp1252 as western language comes back with umlauts (no replacement character: "
+            + fromCp1252.Count(c => c == '\uFFFD') + ")");
 
-        // 8. Dieselbe Datei ueber den Dateinamen statt ueber die Sprachangabe.
-        string dePfad = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".de.srt");
+        // 8. The same file via the file name instead of the language hint.
+        string dePath = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".de.srt");
         try
         {
-            File.WriteAllBytes(dePfad, cp1252);
-            string deutschGelesen = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
-                .ReadAsync(dePfad, null, CancellationToken.None).GetAwaiter().GetResult();
-            Check(deutschGelesen == Deutsch, "Dateiname nennt die Sprache: .de.srt wird als cp1252 gelesen");
+            File.WriteAllBytes(dePath, cp1252);
+            string germanReadBack = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                .ReadAsync(dePath, null, CancellationToken.None).GetAwaiter().GetResult();
+            Check(germanReadBack == GermanText, "file name names the language: .de.srt is read back as cp1252");
         }
         finally
         {
-            if (File.Exists(dePfad))
+            if (File.Exists(dePath))
             {
-                File.Delete(dePfad);
+                File.Delete(dePath);
             }
         }
 
@@ -761,62 +761,62 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// DL-27_T: Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
-    /// Kleinschreibung. Die Regel „kein Kleinbuchstabe = Lautwort" verwirft dort jede Dialogzeile.
-    /// Gemessen an einer arabischen Datei: 1.407 Zeilen, 1 Anker — nach der Aenderung 1.407 Anker.
+    /// DL-27_T: Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
+    /// lowercase. The rule "no lowercase letter = sound word" discards every dialogue line there.
+    /// Measured on an Arabic file: 1,407 cues, 1 anchor — after the change 1,407 anchors.
     /// </summary>
     private static void CasingRuleChecks()
     {
-        // 1. Dateiprofil: Kleinbuchstaben vorhanden oder nicht.
-        var mitKlein = new List<string> { "Hello there.", "How are you?", "Fine." };
+        // 1. File profile: lowercase present or not.
+        var withLower = new List<string> { "Hello there.", "How are you?", "Fine." };
         var ohneKlein = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
-        Check(DriftGate.BenutztKleinbuchstaben(mitKlein) && !DriftGate.BenutztKleinbuchstaben(ohneKlein),
-            "Dateiprofil erkennt Kleinbuchstaben richtig");
+        Check(DriftGate.UsesLowercase(withLower) && !DriftGate.UsesLowercase(ohneKlein),
+            "file profile detects lowercase correctly");
 
-        // 2. Eine Datei ohne Kleinbuchstaben: Lautwort-Regel ausser Kraft, alle Zeilen sind Dialog.
-        string arabisch = BaueSrt(ohneKlein);
-        (_, _, double[] ag) = DriftGate.ParseCuesWeighted(arabisch);
+        // 2. A file without lowercase letters: sound-word rule off, all lines are dialogue.
+        string arabic = BuildSrt(ohneKlein);
+        (_, _, double[] ag) = DriftGate.ParseCuesWeighted(arabic);
         Check(ag.Length == 3 && ag.All(w => w == 1.0),
-            "arabische Datei: alle Zeilen gelten als Dialog");
+            "arabic file: all lines count as dialogue");
 
-        // 3. Dieselbe Datei, Regel eingeschaltet: nur die Zeile mit Klammer bleibt Geraeusch.
+        // 3. Same file, rule on: only the line with brackets stays sound.
         Check(DriftGate.IsSpeechCue("\u0645\u0631\u062d\u0628\u0627", false)
               && !DriftGate.IsSpeechCue("[door slams]", false),
-            "Regel aus: Klammer-Laut bleibt Geraeusch, arabischer Dialog zaehlt");
+            "rule off: bracket sound stays sound, arabic dialogue counts");
 
-        // 4. Eine gemischt geschriebene Datei behaelt die Regel: GUNSHOT fliegt raus.
-        string gemischt = BaueSrt(new List<string> { "Hello there.", "GUNSHOT", "How are you?" });
-        (_, _, double[] mg) = DriftGate.ParseCuesWeighted(gemischt);
+        // 4. A mixed-case file keeps the rule: GUNSHOT drops out.
+        string mixed = BuildSrt(new List<string> { "Hello there.", "GUNSHOT", "How are you?" });
+        (_, _, double[] mg) = DriftGate.ParseCuesWeighted(mixed);
         Check(mg.Length == 3 && mg[0] == 1.0 && mg[1] == 0.0 && mg[2] == 1.0,
-            "gemischte Datei: GUNSHOT bleibt ohne Stimme");
+            "mixed file: GUNSHOT stays voiceless");
 
-        // 4a. Auszeichnung zaehlt nicht: arabischer Dialog mit lateinischen <font>-Attributen bleibt
-        //     eine Datei ohne Kleinbuchstaben (gemessen: roh 27 Prozent, nach Abzug 0 Prozent).
+        // 4a. Markup does not count: Arabic dialogue with Latin <font> attributes stays
+        //     a file without lowercase (measured: raw 27 percent, after deduction 0 percent).
         var mitAuszeichnung = new List<string>
         {
             "<font color=\"#fcc800\">\u0645\u0631\u062d\u0628\u0627</font>",
             "<i>\u0643\u064a\u0641 \u062d\u0627\u0644\u0643</i>",
             "\u0628\u062e\u064a\u0631",
         };
-        Check(!DriftGate.BenutztKleinbuchstaben(mitAuszeichnung),
-            "lateinische Auszeichnung kippt das Dateiprofil nicht");
+        Check(!DriftGate.UsesLowercase(mitAuszeichnung),
+            "latin markup does not tip the file profile");
 
-        // 5. Die Schwelle liegt zwischen den Lagern: 20 Prozent Kleinbuchstaben gilt als
-        //    Grossschreibung, 30 Prozent nicht mehr.
+        // 5. The threshold sits between the camps: 20 percent lowercase counts as
+        //    upper-case, 30 percent no longer.
         var zwanzig = Enumerable.Range(0, 10).Select(i => i < 2 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
         var dreissig = Enumerable.Range(0, 10).Select(i => i < 3 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
-        Check(!DriftGate.BenutztKleinbuchstaben(zwanzig) && DriftGate.BenutztKleinbuchstaben(dreissig),
-            "Schwelle 25 Prozent trennt 20 von 30 Prozent");
+        Check(!DriftGate.UsesLowercase(zwanzig) && DriftGate.UsesLowercase(dreissig),
+            "threshold 25 percent separates 20 from 30 percent");
     }
 
-    private static string BaueSrt(IReadOnlyList<string> texte)
+    private static string BuildSrt(IReadOnlyList<string> texts)
     {
         var sb = new StringBuilder();
-        for (int i = 0; i < texte.Count; i++)
+        for (int i = 0; i < texts.Count; i++)
         {
             sb.Append(i + 1).Append('\n')
               .Append(Fmt(10 + (i * 3))).Append(" --> ").Append(Fmt(12 + (i * 3))).Append('\n')
-              .Append(texte[i]).Append("\n\n");
+              .Append(texts[i]).Append("\n\n");
         }
 
         return sb.ToString();

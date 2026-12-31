@@ -112,20 +112,20 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
         // no download takes place — retention time 65 days for every state, done or not.
         try
         {
-            var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
-            meldungen.Ensure();
-            int weg = meldungen.PurgeExpired(DateTime.UtcNow);
+            var messages = new Data.ReportStore(plugin.DataFolderPath, _logger);
+            messages.Ensure();
+            int way = messages.PurgeExpired(DateTime.UtcNow);
             // UP-41: the candidate locks ("content already known") live in the same file and
             // share the retention time — they are cleared here as well.
-            int sperren = meldungen.PurgeDuplicates(DateTime.UtcNow);
-            (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
+            int sperren = messages.PurgeDuplicates(DateTime.UtcNow);
+            (int offen, int erledigt, int givenUp) = messages.Counts();
             LogUtil.Normal(_logger,
-                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Blocks} Kandidatensperre(n) abgeräumt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (SR-28, UP-41).",
-                weg, sperren, offen, erledigt, aufgegeben);
+                "[Sub Scribe-Refresh] report database: {Gone} expired removed, {Blocks} candidate lock(s) cleared, {Open} open, {Done} done, {Failed} abandoned (SR-28, UP-41).",
+                way, sperren, offen, erledigt, givenUp);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning("[Sub Scribe-Refresh] Meldedatenbank nicht gepflegt: {Msg}", ex.Message);
+            _logger.LogWarning("[Sub Scribe-Refresh] report database not maintained: {Msg}", ex.Message);
         }
 
         string dataDir;
@@ -187,7 +187,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     {
                         System.IO.File.Delete(legacy);
                         _logger.LogInformation(
-                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite entfernt (7 Tage nach dem Umzug, TM-20).");
+                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite removed (7 days after the migration, TM-20).");
                     }
                     catch (Exception ex)
                     {
@@ -196,14 +196,14 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 }
 
                 _logger.LogInformation(
-                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, Antworten {Answers} (DL-19).",
+                    "[Sub Scribe-Refresh] stores cleaned up: Audio {Audio} removed, Archive {Archiv}, Answers {Answers} (DL-19).",
                     audioWeg,
                     archivWeg,
                     tmdbWeg);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("[Sub Scribe-Refresh] Ablagen nicht aufgeräumt: {Msg}", ex.Message);
+                _logger.LogWarning("[Sub Scribe-Refresh] stores not cleaned up: {Msg}", ex.Message);
             }
 
             // ---- Phase 0: fail-safe probes (unknown ≠ deleted) ----------------------
@@ -571,10 +571,10 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         // ST-48: first the ids of the rows that say nothing yet (filtered in the database),
         // then fetch each one individually. Before that all 1,833 attachments lay in the context.
-        var ohneAussage = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
-        foreach (string kennung in ohneAussage)
+        var inconclusive = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
+        foreach (string identifier in inconclusive)
         {
-            var row = db.Sidecars.FindById(kennung);
+            var row = db.Sidecars.FindById(identifier);
             if (row == null)
             {
                 continue;

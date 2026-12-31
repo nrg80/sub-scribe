@@ -29,7 +29,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     private readonly string _lightKey;
     private readonly string _label;
     private readonly string _url;
-    private readonly Func<string?>? _zusatz;
+    private readonly Func<string?>? _suffix;
     private readonly TimeSpan? _zeitlimit;
 
     /// <summary>
@@ -40,7 +40,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// <param name="label">The label in plain text.</param>
     /// <param name="baseUrl">The address that is requested.</param>
     /// <param name="context">What the plugin passes in (HttpClient, Logger).</param>
-    /// <param name="zeitlimit">
+    /// <param name="timeLimit">
     /// SR-47: this indicator's own time limit; without a value the 20 s of the interface apply.
     /// </param>
     /// <param name="zusatz">
@@ -54,8 +54,8 @@ public sealed class ReachabilityStatus : ISourceStatus
         string label,
         string baseUrl,
         SourceEngineContext context,
-        Func<string?>? zusatz = null,
-        TimeSpan? zeitlimit = null)
+        Func<string?>? suffix = null,
+        TimeSpan? timeLimit = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(lightKey);
@@ -68,8 +68,8 @@ public sealed class ReachabilityStatus : ISourceStatus
         _label = label;
         _url = baseUrl.TrimEnd('/') + "/";
         _context = context;
-        _zusatz = zusatz;
-        _zeitlimit = zeitlimit;
+        _suffix = suffix;
+        _zeitlimit = timeLimit;
     }
 
     /// <inheritdoc />
@@ -87,12 +87,12 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// SR-23: the state of the address and the state of the last question stand in ONE line, separated
     /// by " · ". When the suffix is missing, the line stays as it was.
     /// </summary>
-    /// <param name="meldung">What the probe returned.</param>
+    /// <param name="message">What the probe returned.</param>
     /// <returns>The message, with the source's suffix where there is one.</returns>
-    private string MitZusatz(string meldung)
+    private string WithSuffix(string message)
     {
-        string? zusatz = _zusatz?.Invoke();
-        return string.IsNullOrWhiteSpace(zusatz) ? meldung : meldung + " · " + zusatz;
+        string? suffix = _suffix?.Invoke();
+        return string.IsNullOrWhiteSpace(suffix) ? message : message + " · " + suffix;
     }
 
     /// <inheritdoc />
@@ -123,7 +123,7 @@ public sealed class ReachabilityStatus : ISourceStatus
                 Configured: true,
                 // ST-34: "reachable" means reachable — the code belongs to it only when it has
                 // something to say.
-                Message: MitZusatz(resp.IsSuccessStatusCode ? "reachable" : $"HTTP {code}"));
+                Message: WithSuffix(resp.IsSuccessStatusCode ? "reachable" : $"HTTP {code}"));
         }
         catch (OperationCanceledException)
         {
@@ -132,7 +132,7 @@ public sealed class ReachabilityStatus : ISourceStatus
         catch (Exception ex)
         {
             _context.Logger.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-            licht = new SourceStatusLight(_lightKey, _label, SourceHealth.Bad, Configured: true, Message: MitZusatz(ex.Message));
+            licht = new SourceStatusLight(_lightKey, _label, SourceHealth.Bad, Configured: true, Message: WithSuffix(ex.Message));
         }
 
         uhr.Stop();

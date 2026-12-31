@@ -49,7 +49,7 @@ public static class WyzieQuotaState
     }
 
     /// <summary>What the file holds.</summary>
-    public sealed class Zustand
+    public sealed class Condition
     {
         /// <summary>
         /// Gets or sets the window the probe belongs to — the first second of the UTC DAY it was made in
@@ -73,11 +73,11 @@ public static class WyzieQuotaState
     /// 23.12.). A probe gated on <c>reset_at</c> never fires and the day is lost.
     /// </para>
     /// </summary>
-    /// <param name="jetzt">The moment of the question.</param>
-    /// <returns>The window mark of the day that contains <paramref name="jetzt"/>.</returns>
-    public static long Fenster(DateTimeOffset jetzt)
+    /// <param name="now">The moment of the question.</param>
+    /// <returns>The window mark of the day that contains <paramref name="now"/>.</returns>
+    public static long Fenster(DateTimeOffset now)
     {
-        DateOnly tag = DateOnly.FromDateTime(jetzt.UtcDateTime);
+        DateOnly tag = DateOnly.FromDateTime(now.UtcDateTime);
         return new DateTimeOffset(tag.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
     }
 
@@ -85,13 +85,13 @@ public static class WyzieQuotaState
     /// The decision itself — pure, no file and no network, so the test bench can hand it cases.
     /// </summary>
     /// <param name="balance">The remaining requests as <c>/usage</c> reports them.</param>
-    /// <param name="jetzt">The moment of the question.</param>
+    /// <param name="now">The moment of the question.</param>
     /// <param name="held">Whether the key is on hold — that stays a hard block.</param>
     /// <param name="probeFenster">The day a probe was already made for, null when none was made.</param>
     /// <param name="probePending">Whether that probe is still owed (written, not yet sent).</param>
-    /// <param name="letzterTag">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
+    /// <param name="lastDay">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
     /// <returns>Free, blocked, or allowed to probe once.</returns>
-    public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, bool probePending, DateOnly? letzterTag)
+    public static Entscheid Entscheide(int balance, DateTimeOffset now, bool held, long? probeFenster, bool probePending, DateOnly? lastDay)
     {
         if (held)
         {
@@ -104,8 +104,8 @@ public static class WyzieQuotaState
         }
 
         // The counter names TODAY: the pool really is spent for this day, nothing to probe.
-        DateOnly heute = DateOnly.FromDateTime(jetzt.UtcDateTime);
-        if (letzterTag is { } tag && tag >= heute)
+        DateOnly heute = DateOnly.FromDateTime(now.UtcDateTime);
+        if (lastDay is { } tag && tag >= heute)
         {
             return Entscheid.Gesperrt;
         }
@@ -114,7 +114,7 @@ public static class WyzieQuotaState
         // Exactly one billed request per day may go out and trigger it.
         // SR-38: a marker that is still PENDING is an owed probe, not a spent one — reading the quota
         // row (admin page, status call) must not burn the day without a request ever leaving.
-        if (probeFenster == Fenster(jetzt) && !probePending)
+        if (probeFenster == Fenster(now) && !probePending)
         {
             return Entscheid.Gesperrt;
         }
@@ -123,55 +123,55 @@ public static class WyzieQuotaState
     }
 
     /// <summary>The path of the state file inside the plugin's data folder.</summary>
-    /// <param name="ordner">The data folder.</param>
+    /// <param name="folder">The data folder.</param>
     /// <returns>The full path.</returns>
-    public static string PathFor(string ordner)
-        => Path.Combine(ordner, FileName);
+    public static string PathFor(string folder)
+        => Path.Combine(folder, FileName);
 
     /// <summary>
     /// Reads the state file. Anything unreadable counts as "no probe was made" — the probe is then
     /// allowed once, which is the harmless direction: one request, not a lost day.
     /// </summary>
-    /// <param name="ordner">The data folder.</param>
+    /// <param name="folder">The data folder.</param>
     /// <returns>The state, never null.</returns>
-    public static Zustand Lies(string ordner)
+    public static Condition Lies(string folder)
     {
         try
         {
-            string pfad = PathFor(ordner);
-            if (!File.Exists(pfad))
+            string path = PathFor(folder);
+            if (!File.Exists(path))
             {
-                return new Zustand();
+                return new Condition();
             }
 
-            var gelesen = JsonSerializer.Deserialize<Zustand>(File.ReadAllText(pfad));
-            return gelesen ?? new Zustand();
+            var readCounts = JsonSerializer.Deserialize<Condition>(File.ReadAllText(path));
+            return readCounts ?? new Condition();
         }
         catch (IOException)
         {
-            return new Zustand();
+            return new Condition();
         }
         catch (UnauthorizedAccessException)
         {
-            return new Zustand();
+            return new Condition();
         }
         catch (JsonException)
         {
-            return new Zustand();
+            return new Condition();
         }
     }
 
     /// <summary>Writes the state file through a temporary file, so a crash never leaves half a sentence.</summary>
-    /// <param name="ordner">The data folder.</param>
-    /// <param name="zustand">What to remember.</param>
-    public static void Schreib(string ordner, Zustand zustand)
+    /// <param name="folder">The data folder.</param>
+    /// <param name="state">What to remember.</param>
+    public static void Schreib(string folder, Condition state)
     {
         try
         {
-            string pfad = PathFor(ordner);
-            string temp = pfad + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(zustand));
-            File.Move(temp, pfad, overwrite: true);
+            string path = PathFor(folder);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(state));
+            File.Move(temp, path, overwrite: true);
         }
         catch (IOException)
         {

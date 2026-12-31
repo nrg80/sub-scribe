@@ -101,10 +101,10 @@ public static class EmbeddedSubtitleReference
             return [];
         }
 
-        var ziele = new string[spuren];
+        var targets = new string[spuren];
         for (int i = 0; i < spuren; i++)
         {
-            ziele[i] = Path.Combine(Path.GetTempPath(), "sub-scribe-ref-" + Guid.NewGuid().ToString("N") + ".srt");
+            targets[i] = Path.Combine(Path.GetTempPath(), "sub-scribe-ref-" + Guid.NewGuid().ToString("N") + ".srt");
         }
 
         try
@@ -129,7 +129,7 @@ public static class EmbeddedSubtitleReference
                 psi.ArgumentList.Add("0:s:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add("-f");
                 psi.ArgumentList.Add("srt");
-                psi.ArgumentList.Add(ziele[i]);
+                psi.ArgumentList.Add(targets[i]);
             }
 
             using Process? proc = Process.Start(psi);
@@ -142,19 +142,19 @@ public static class EmbeddedSubtitleReference
             var texte = new string?[spuren];
             for (int i = 0; i < spuren; i++)
             {
-                if (!File.Exists(ziele[i]))
+                if (!File.Exists(targets[i]))
                 {
                     continue;
                 }
 
-                string inhalt = await File.ReadAllTextAsync(ziele[i], ct).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(inhalt))
+                string content = await File.ReadAllTextAsync(targets[i], ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(content))
                 {
                     continue;
                 }
 
-                texte[i] = inhalt;
-                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, inhalt);
+                texte[i] = content;
+                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, content);
             }
 
             Pipeline.LogUtil.Detail(
@@ -168,11 +168,11 @@ public static class EmbeddedSubtitleReference
         }
         finally
         {
-            foreach (string ziel in ziele)
+            foreach (string target in targets)
             {
                 try
                 {
-                    File.Delete(ziel);
+                    File.Delete(target);
                 }
                 catch (Exception)
                 {
@@ -214,16 +214,16 @@ public static class EmbeddedSubtitleReference
 
             string bericht = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-            int zahl = 0;
-            foreach (string zeile in bericht.Split('\n'))
+            int number = 0;
+            foreach (string row in bericht.Split('\n'))
             {
-                if (zeile.Contains(": Subtitle: ", StringComparison.Ordinal))
+                if (row.Contains(": Subtitle: ", StringComparison.Ordinal))
                 {
-                    zahl++;
+                    number++;
                 }
             }
 
-            return zahl;
+            return number;
         }
         catch (OperationCanceledException)
         {
@@ -252,22 +252,22 @@ public static class EmbeddedSubtitleReference
         // a subtitle track from a container — is already cached by the upload path
         // (ExtractedTrackStore, CF-22). Measured on 06.12.2026, one extraction cost 14.9 / 30.2 /
         // 28.2 s per run; without the cache it was repeated for EVERY candidate of the same episode.
-        if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0, out string? ausCache)
-            && !string.IsNullOrWhiteSpace(ausCache))
+        if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0, out string? fromCache)
+            && !string.IsNullOrWhiteSpace(fromCache))
         {
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
                 logger,
                 "[Sub Scribe-Cache] reference track hit {File} (DL-19)",
                 Path.GetFileName(mediaPath));
-            return ausCache;
+            return fromCache;
         }
 
         // No hit: fetch ALL tracks in one go and fill the cache on the way. The first track
         // is the reference; the others are then ready without decoding again.
-        string?[] alle = await ReadAllSubtitlesAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
+        string?[] allItems = await ReadAllSubtitlesAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
-        return alle.Length > 0 ? alle[0] : null;
+        return allItems.Length > 0 ? allItems[0] : null;
     }
 
     /// <summary>
@@ -342,9 +342,9 @@ public static class EmbeddedSubtitleReference
 
         foreach ((double start, double end) in sprech)
         {
-            int von = Math.Clamp((int)Math.Floor(start / DriftGate.FrameSec), 0, frames - 1);
+            int startingAt = Math.Clamp((int)Math.Floor(start / DriftGate.FrameSec), 0, frames - 1);
             int bis = Math.Clamp((int)Math.Ceiling(end / DriftGate.FrameSec), 0, frames - 1);
-            for (int i = von; i <= bis; i++)
+            for (int i = startingAt; i <= bis; i++)
             {
                 levels[i] = LoudDb;
             }
