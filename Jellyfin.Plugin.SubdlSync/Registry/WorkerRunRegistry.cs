@@ -477,7 +477,7 @@ public sealed class WorkerRunRegistry
         (DownloadWorkerKey, "Download"),
         (AutoSyncWorkerKey, "Auto-Sync"),
         (UploadWorkerKey, "Upload"),
-        ("SubDLPostprocessTask", "Upl. Postproc."),
+        ("SubDLPostprocessTask", "Postproc"),
         ("SubdlSyncDatabaseRefreshTask", "Database"),
         ("SubdlSyncOshashRefreshTask", "OSHash"),
     ];

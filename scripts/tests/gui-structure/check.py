@@ -911,7 +911,7 @@ def main():
           '"Autosync"' not in worker_src,
           "the worker row still carries the old spelling")
     check("the postprocessing row is named for the upload direction",
-          '"Upl. Postproc."' in worker_src and '"Postproc."' not in worker_src,
+          '"Postproc"' in worker_src and '"Upl. Postproc."' not in worker_src,
           "postprocessing row not renamed")
 
     # DL-25 (operator order 08.10.2026, corrected the same day): the auto-sync's light lives in the
@@ -1825,7 +1825,7 @@ def main():
           'id="RunPostprocessNow"' in html)
     # DL-18 (08.10.2026): the button starts the TASK, not the endpoint. The endpoint ran the work but
     # wrote no status row, so the operator saw an empty list and reported the run as not having happened
-    # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Upl. Postproc."
+    # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Postproc"
     # row, so the task route is the one that leaves evidence.
     # DL-18: the literal in the page is tied to the task's own Name — read from the source, not
     # repeated here. A hardcoded copy passes every green build while the browser answers
@@ -3413,18 +3413,19 @@ def main():
           and 'x.Respaced' in html
           and "(x.Respaced ? ' spaced' : '')" in html
           and "'1d-rec'" in html
-          and "'1d-recovery'" in html
+          and "'Seeder · 1d recovery'" in html
           and "'1h-rec'" in html
-          and "'1h-recovery'" in html
-          and "'db refr.'" in html
-          and "'db refresh'" in html
-          and "'osh. r.'" in html
-          and "'oshash refresh'" in html
-          and "'postpr.'" in html
-          and "'postprocess'" in html
-          and "'refetch'" in html
-          and "'ids'" in html
-          and "'library ids'" in html
+          and "'Seeder · 1h recovery'" in html
+          and "'Database'" in html
+          and "'Database'" in html
+          and "'OSHash'" in html
+          and "'OSHash'" in html
+          and "'Postproc'" in html
+          and "'Postproc'" in html
+          and "'Seeder'" in html
+          and "'Seeder · refetch'" in html
+          and "'IDs'" in html
+          and "'IDs'" in html
           and "return [k, k]" in html)
     check('RS-11-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
           "' spaced'" in html
@@ -3473,10 +3474,10 @@ def main():
     check('RS-11-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
           "case 'day':" in html
           and "'1d-rec'" in html
-          and "'1d-recovery'" in html
+          and "'Seeder · 1d recovery'" in html
           and "case 'hour':" in html
           and "'1h-rec'" in html
-          and "'1h-recovery'" in html)
+          and "'Seeder · 1h recovery'" in html)
     check('RS-11-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
     check('RS-11-Nachtrag 5/T774 (c): die Kurzform rechnet Monat/Tag ohne Jahr und ohne Felder',

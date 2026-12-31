@@ -108,7 +108,7 @@ worker that never ran reads `never` with an empty start (LG-16, LG-16).
 | `Download` | the download run's own work | the download run, from the moment its queue is prepared |
 | `Auto-Sync` | the alignment of the fetched files onto their own embedded subtitle, and onto the audio only when there is no text track | the download run that feeds it |
 | `Upload` | the upload run's own work | the upload run, from the moment its queue is prepared |
-| `Upl. Postproc.` | moving stored upload ids to the published entry ids | the postprocessing task |
+| `Postproc` | moving stored upload ids to the published entry ids | the postprocessing task |
 | `Database` | checking the stored state against the filesystem | the database refresh task |
 | `OSHash` | recomputing expired or changed hashes | the hash refresh task |
 

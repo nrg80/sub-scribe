@@ -8837,19 +8837,22 @@ internal static class Program
             seite1213n5.Contains("var subdlKindPair = function", StringComparison.Ordinal)
             && seite1213n5.Contains("'day'", StringComparison.Ordinal)
             && seite1213n5.Contains("'1d-rec'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'1d-recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · 1d recovery'", StringComparison.Ordinal)
             && seite1213n5.Contains("'hour'", StringComparison.Ordinal)
             && seite1213n5.Contains("'1h-rec'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'1h-recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · 1h recovery'", StringComparison.Ordinal)
             && seite1213n5.Contains("'database'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'db refr.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'db refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Database'", StringComparison.Ordinal)
             && seite1213n5.Contains("'oshash'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'osh. r.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'oshash refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'OSHash'", StringComparison.Ordinal)
             && seite1213n5.Contains("'postprocess'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postpr.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'refetch'", StringComparison.Ordinal),
+            && seite1213n5.Contains("'Postproc'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'refetch'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'Seeder · refetch'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'ids'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'IDs'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'arrival'", StringComparison.Ordinal),
             "subdlKindPair kennt ein Label nicht");
 
         // RS-11-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,

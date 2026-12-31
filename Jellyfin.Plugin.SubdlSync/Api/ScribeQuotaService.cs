@@ -298,7 +298,7 @@ public class ScribeQuota : ControllerBase
                 // DL-23 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
                 // postprocessing order has its OWN line on the page ("Postprocessing due <when>", UP-27),
                 // so it must not be repeated here — the same moment stood twice, once as "Postprocessing
-                // due 9:04 PM" and once as "Upl. Postproc.: schedule — next attempt Wed 9:04 PM".
+                // due 9:04 PM" and once as "Postproc.: schedule — next attempt Wed 9:04 PM".
                 // UP-32 had given it the word "schedule" on this line; that turned a duplicate into a
                 // duplicate with a nicer word. The schedule is the other line's job. What stays is the one
                 // thing this line alone can say: a FAILED postprocessing run, whose cause would otherwise
