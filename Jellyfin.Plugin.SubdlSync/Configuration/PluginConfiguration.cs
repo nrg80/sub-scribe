@@ -1165,6 +1165,13 @@ public class PluginConfiguration : BasePluginConfiguration
         Array.Exists(Enum.GetValues<SubtitleProvider>(), IsUploadEnabled);
 
     /// <summary>
+    /// TM-28: a cycle may run for a direction OR for the library id correction worker.
+    /// This is the single gate the scheduler and the task pre-checks ask.
+    /// </summary>
+    public bool AnyCycleEnabled =>
+        AnyDownloadEnabled || AnyUploadEnabled || CorrectLibraryIdsEnabled;
+
+    /// <summary>
     /// CF-13: is the UPLOAD direction on for this source? Same answering order as
     /// <see cref="IsDownloadEnabled"/>: provider switch first, legacy <see cref="UploadEnabled"/> as fallback.
     /// </summary>

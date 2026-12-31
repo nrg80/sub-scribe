@@ -105,6 +105,10 @@ Check("seeder off when both directions and id correction are off", WorkerOffStat
 Check("seeder stays on while id correction is enabled even if both directions are off", !WorkerOffState.Applies(SD, Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = true; })));
 Check("seeder stays on as soon as one direction is on", !WorkerOffState.Applies(SD, Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = false; })));
 
+// TM-28: AnyCycleEnabled is the single gate for starting a cycle.
+Check("a cycle has a reason when ids are on and both directions are off", Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = true; }).AnyCycleEnabled);
+Check("a cycle has no reason when everything including ids is off", !Mutate(c => { c.DownloadEnabled = false; c.TvSubtitlesDownloadEnabled = false; c.MovieSubtitlesDownloadEnabled = false; c.UploadEnabled = false; c.CorrectLibraryIdsEnabled = false; }).AnyCycleEnabled);
+
 // --- download: four independent hard stops ----------------------------------
 // TM-14: „alles aus" verlangt auch den Schalter der dritten Quelle — sie ist im ungesetzten Fall an.
 Check("download off when the toggle is off", Off(DL, c =>

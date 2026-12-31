@@ -89,7 +89,10 @@ public class ScribeUploadTask : IScheduledTask
         // marks itself when its own run begins (ScribeEventDispatcher.MarkDirectionRunning); this
         // task only records the outcome it waited for.
         var config = plugin.Configuration;
-        if (!config.AnyUploadEnabled)
+        // TM-28: the library id correction worker needs the seeder even when both directions
+        // are switched off, so the task starts the cycle whenever EITHER a direction or the ids
+        // worker has work. The dispatcher then decides what actually runs.
+        if (!config.AnyUploadEnabled && !config.CorrectLibraryIdsEnabled)
         {
             // LG-16: no row for a direction that ran nothing — the lamps have no "disabled".
             LogUtil.Normal(_logger, "[Sub Scribe] Upload inactive (UploadEnabled=false) — run skipped, no worker row (LG-16).");

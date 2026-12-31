@@ -827,7 +827,7 @@ internal static class Program
         var taskSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDownloadTask.cs"));
         var offStateSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/WorkerOffState.cs"));
         Check("the download task asks whether ANY source downloads, not whether SubDL does",
-            taskSource.Contains("if (!config.AnyDownloadEnabled)", StringComparison.Ordinal)
+            taskSource.Contains("config.AnyDownloadEnabled", StringComparison.Ordinal)
             && !taskSource.Contains("IsDownloadEnabled(SubtitleProvider.Subdl)", StringComparison.Ordinal));
 
         // SR-24 (Betreiber-Entscheid 30.11.2026: „nur diejenigen engines refiren die ins quota gelaufen
@@ -7589,6 +7589,27 @@ internal static class Program
             idWorkerSource.Contains("ILibraryManager", StringComparison.Ordinal)
             && idWorkerSource.Contains("UpdateItemAsync(item, null", StringComparison.Ordinal)
             && idWorkerSource.Contains("ItemUpdateType.MetadataEdit", StringComparison.Ordinal));
+
+        // TM-28: both directions off + library ids on still runs the seeder (and the ids worker),
+        // but no direction pipeline starts.
+        var downloadTaskSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDownloadTask.cs"));
+        var uploadTaskSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeUploadTask.cs"));
+        var coordSourceTm28 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check(
+            "TM-28: the download task lets the cycle start when only library ids are enabled",
+            downloadTaskSourceTm28.Contains("!config.AnyDownloadEnabled && !config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-28: the upload task lets the cycle start when only library ids are enabled",
+            uploadTaskSourceTm28.Contains("!config.AnyUploadEnabled && !config.CorrectLibraryIdsEnabled", StringComparison.Ordinal));
+        Check(
+            "TM-28: the dispatcher seeds once for ids-only and skips the direction pipelines",
+            dispSource.Contains("!configForCycle.AnyDownloadEnabled && !configForCycle.AnyUploadEnabled && configForCycle.CorrectLibraryIdsEnabled", StringComparison.Ordinal)
+            && dispSource.Contains("SeedAsync(trigger, onlyLibs, CycleDirection.Both", StringComparison.Ordinal)
+            && dispSource.Contains("scan finished (ids)", StringComparison.Ordinal));
+        Check(
+            "TM-28: the refetch cycle is armed when only library ids are enabled",
+            coordSourceTm28.Contains("idsOnlyCycle", StringComparison.Ordinal)
+            && coordSourceTm28.Contains("downloadJoins || idsOnlyCycle", StringComparison.Ordinal));
 
         // Laufzeit-Checks gegen den Controller.
         var dbConsoleDir = Path.Combine(Path.GetTempPath(), "scribe-lg23-" + Guid.NewGuid().ToString("N"));

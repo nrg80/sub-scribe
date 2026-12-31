@@ -829,6 +829,22 @@ public sealed class ScribeEventDispatcher : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] download held back this cycle — {Reason} (DL-07).", _downloadAllowanceHeld);
             }
         }
+
+        // TM-28: both directions are off but the library id correction worker is on. Run exactly
+        // ONE seed (full walk, Both direction) so the ids worker gets its candidates; no direction
+        // pipeline may start. This path is separate so the normal direction gating stays untouched.
+        if (!configForCycle.AnyDownloadEnabled && !configForCycle.AnyUploadEnabled && configForCycle.CorrectLibraryIdsEnabled)
+        {
+            bool seeded = await SeedAsync(trigger, onlyLibs, CycleDirection.Both, precheck: arrivalScoped, onlyItems, downloadAllowed: true).ConfigureAwait(false);
+            if (seeded)
+            {
+                LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] scan finished (ids) — {Candidates} candidate(s) for the library ids (TM-28).", _lastSeedNewItems);
+            }
+
+            LogCycleEnd(trigger, dir);
+            return;
+        }
+
         if (dir != CycleDirection.UploadOnly
             && !await SeedAndMaybeRunAsync(trigger, onlyLibs, configForCycle, upload: false, scopedOnly: arrivalScoped, onlyItems: onlyItems).ConfigureAwait(false))
         {

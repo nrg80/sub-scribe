@@ -287,11 +287,17 @@ Every request to tvsubtitles.net carries the query parameter `client=sub-scribe-
 
 ## TM-27 — Library id correction
 
-When enabled, a dedicated worker tests every Jellyfin library item's IMDb/TMDb ids against TMDb by title and year. If TMDb finds an exact match whose ids differ, the corrected ids are written back into the Jellyfin library via `ILibraryManager.UpdateItemAsync`. The worker runs before the upload/download pipelines of the same cycle so those pipelines see the corrected ids. The feature is opt-in and default off, controlled by a checkbox in Expert → General (`Correct IMDb / TMDb ids from TMDb`).
-
-The seeder also keeps walking the library while the id correction worker is enabled, even when both download and upload directions are switched off, because the seeder is what triggers the id correction worker.
+When enabled, a dedicated worker tests every Jellyfin library item's IMDb/TMDb ids against TMDb by title and year. If TMDb finds an exact match whose ids differ, the corrected ids are written back into the Jellyfin library via `ILibraryManager.UpdateItemAsync`. The worker runs before the upload/download pipelines of the same cycle so those pipelines see the corrected ids. The feature is opt-in and default off, controlled by a checkbox in Essential → Library IDs (`Correct IMDb / TMDb ids from TMDb`).
 
 **Why** — Keeping library ids in sync with TMDb prevents stale or mismatched ids from flowing into subtitle search, upload matching and report metadata.
 
 **Ohne Test** — Bound by the `endpoints` suite (`TM-27_T`), the `gui-structure` suite (`TM-27_T2`) and the `offstate` suite (`TM-27_T3`).
+
+## TM-28 — Seeder and library id correction run when both directions are off
+
+When `CorrectLibraryIdsEnabled` is on, a cycle starts through the normal task and refetch triggers even if both download and upload directions are switched off. The seeder performs exactly one walk over the selected libraries, the library id correction worker runs on the resulting candidates, and no download or upload pipeline starts. Direction rows stay untouched (a switched-off direction has not run). When at least one direction is enabled, the cycle behaves exactly as before.
+
+**Why** — The seeder is the only component that can feed candidates to the library id correction worker, so the worker must not depend on a download or upload run being enabled.
+
+**Ohne Test** — Bound by the `endpoints` suite (`TM-28_T`) and the `offstate` suite (`TM-28_T2`).
 

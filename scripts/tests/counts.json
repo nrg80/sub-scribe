@@ -254,6 +254,18 @@
    "requirement": "TM-27",
    "title": "Seeder stays on while library id correction is enabled even if both directions are off"
   },
+  "TM-28_T2": {
+   "suite": "offstate",
+   "checks": 5,
+   "requirement": "TM-28",
+   "title": "Seeder and AnyCycleEnabled behave correctly when directions are off and ids are on"
+  },
+  "TM-28_T": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "TM-28",
+   "title": "Directions off + ids on still start the cycle, ids-only seeds once, pipelines stay off"
+  },
   "TM-27_T5": {
    "suite": "endpoints",
    "checks": 1,

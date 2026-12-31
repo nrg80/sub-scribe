@@ -112,7 +112,8 @@ slot is caught up rather than stacked.
 A fourth worker is not a Jellyfin task either. The **library id correction worker** is started by the seeder after
 its walk when **Essential → Library IDs → Correct IMDb / TMDb ids from TMDb** is on. It runs before the queues are
 merged, tests every item's ids against TMDb by title and year, writes corrections back into the Jellyfin library, and
-has its own `IDs` row in the worker list. See [docs/ID-CORRECTION.md](ID-CORRECTION.md).
+has its own `IDs` row in the worker list. See [docs/ID-CORRECTION.md](ID-CORRECTION.md). The seeder runs this walk
+even when both download and upload directions are switched off, as long as the id correction worker is enabled.
 
 The seeder is the producer in front of both pipelines. One pass over the selected libraries turns every movie and
 episode with a media file on disk into a queue candidate, and the dispatcher merges that snapshot into the persisted
