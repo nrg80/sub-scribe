@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.40"
+version: "12.4.4.41"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.41: a source's upload and download switches now show what the run actually does, so a card can no longer say off while that direction works
   v12.4.4.40: the Library IDs worker checks and corrects the ids even when download and upload are both off — the seeder scans, neither pipeline runs
   v12.4.4.39: title locks on moviesubtitles and tvsubtitles last 12, 50 and 156 hours instead of days, the subdl login is required while upload is on, and a new Library IDs worker corrects IMDb and TMDb ids from TMDb before the runs
   v12.4.4.38: SubDL asks its source card for the access data first and the old configuration fields only when the card is missing — uploads and downloads no longer stand still as "not configured"
