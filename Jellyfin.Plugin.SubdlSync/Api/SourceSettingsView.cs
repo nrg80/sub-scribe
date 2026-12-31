@@ -168,9 +168,16 @@ public static class SourceSettingsView
     /// <param name="dataDir">The plugin's data folder.</param>
     /// <returns>One entry per source.</returns>
     public static IReadOnlyList<SourceEntryView> Build(SourceRegistry registry, string? dataDir)
+        => Build(registry, dataDir, Plugin.Instance?.Configuration);
+
+    /// <summary>
+    /// ST-28/ST-32: builds the list with an explicit configuration for tests and for callers that
+    /// already hold the configuration. The running plugin uses the parameter-less overload.
+    /// </summary>
+    public static IReadOnlyList<SourceEntryView> Build(SourceRegistry registry, string? dataDir, PluginConfiguration? config)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        return registry.Engines.Select(e => Entry(registry, e, dataDir)).ToList();
+        return registry.Engines.Select(e => Entry(registry, e, dataDir, config)).ToList();
     }
 
     /// <summary>
@@ -377,6 +384,9 @@ public static class SourceSettingsView
     }
 
     private static SourceEntryView Entry(SourceRegistry registry, ISourceEngine engine, string? dataDir)
+        => Entry(registry, engine, dataDir, Plugin.Instance?.Configuration);
+
+    private static SourceEntryView Entry(SourceRegistry registry, ISourceEngine engine, string? dataDir, PluginConfiguration? config)
     {
         string key = engine.Capabilities.Key;
         SourceSettings settings = SourceSettingsFile.Load(dataDir, key, engine.Fields);
@@ -401,8 +411,9 @@ public static class SourceSettingsView
             }
         }
 
-        // ST-32: does this source take part in the run? The file says so (switches ask the file first
-        // and fall back to the legacy value) — exactly as the run decides.
+        // ST-32: does this source take part in the run? The effective direction decides — file first,
+        // then the legacy value, then the source default — exactly as the run decides via
+        // SourceSwitches.UploadOn / SourceSwitches.DownloadOn.
         //
         // SR-24 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
         // off, the order indicator green anyway): a direction may only count if the source
@@ -411,8 +422,8 @@ public static class SourceSettingsView
         // a yes and kept the indicator green although both existing directions were off. The card said
         // "Download off", the order said "on": two statements about the same source.
         bool kannUpload = engine.Capabilities.CanUpload;
-        bool uploadRichtung = kannUpload && (SourceSwitches.Flag(key, SourceSwitches.UploadField) ?? true);
-        bool downloadRichtung = SourceSwitches.Flag(key, SourceSwitches.DownloadField) ?? true;
+        bool uploadRichtung = kannUpload && SourceSwitches.UploadOn(key, config);
+        bool downloadRichtung = SourceSwitches.DownloadOn(key, config);
         bool richtung = uploadRichtung || downloadRichtung;
 
         return new SourceEntryView(
@@ -424,7 +435,7 @@ public static class SourceSettingsView
             hinweis,
             RelativeFile(key),
             Capabilities(engine.Capabilities),
-            Fields(settings),
+            Fields(settings, key, config),
             SourceTraffic.For(key).Snapshot());
     }
 
@@ -457,11 +468,29 @@ public static class SourceSettingsView
             sprachen);
     }
 
-    private static IReadOnlyList<SourceFieldView> Fields(SourceSettings settings)
+    private static IReadOnlyList<SourceFieldView> Fields(SourceSettings settings, string key, PluginConfiguration? config)
         => settings.Schema.Select(feld =>
         {
             // THE rule: a secret is not delivered — only whether one is stored.
             bool gesetzt = settings.Has(feld.Key);
+
+            // ST-28/ST-32: the two direction switches on the card show the effective value the run
+            // uses, not only what the file stores. The run resolves file → legacy → source default
+            // through SourceSwitches.UploadOn / DownloadOn.
+            string? value;
+            if (feld.Key == SourceSwitches.UploadField)
+            {
+                value = SourceSwitches.UploadOn(key, config) ? "true" : "false";
+            }
+            else if (feld.Key == SourceSwitches.DownloadField)
+            {
+                value = SourceSwitches.DownloadOn(key, config) ? "true" : "false";
+            }
+            else
+            {
+                value = feld.IsSecret ? null : settings.Text(feld.Key);
+            }
+
             return new SourceFieldView(
                 feld.Key,
                 feld.Label,
@@ -469,7 +498,7 @@ public static class SourceSettingsView
                 feld.Required,
                 feld.Help,
                 feld.IsSecret ? null : feld.Default,
-                feld.IsSecret ? null : settings.Text(feld.Key),
+                value,
                 gesetzt,
                 feld.Kind == SourceFieldKind.Number ? feld.Min : null,
                 feld.Kind == SourceFieldKind.Number ? feld.Max : null,

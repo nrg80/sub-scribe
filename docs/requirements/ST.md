@@ -309,6 +309,7 @@ A source's direction switches, its access credentials and its source-specific sw
 - SubDL's API key, email and password move to the SubDL card.
 - The two daily-limit switches and the AI switch become SubDL source fields.
 - The `SubDL only` badge and marker fall away.
+- The card shows the effective direction value — the source file first, then the legacy configuration, then the source default.
 
 ## ST-29 — Source cards show four capability switches
 

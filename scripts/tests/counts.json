@@ -1104,7 +1104,7 @@
   },
   "ST-28_T3": {
    "suite": "sources",
-   "checks": 2,
+   "checks": 4,
    "requirement": "ST-28"
   },
   "ST-28_T4": {
