@@ -145,7 +145,7 @@ public static class SourceSwitches
     /// <returns>True when the download of this source can step up.</returns>
     public static bool ReadyForDownload(string key, PluginConfiguration? config) => key switch
     {
-        SubdlEngine.SourceKey => config is not null && !string.IsNullOrWhiteSpace(config.ApiKey),
+        SubdlEngine.SourceKey => SubdlReadyForDownload(config),
         _ => SourceRegistry.Seat(key) is not null,
     };
 
@@ -158,11 +158,40 @@ public static class SourceSwitches
     /// <returns>True when the upload of this source can step up.</returns>
     public static bool ReadyForUpload(string key, PluginConfiguration? config) => key switch
     {
-        SubdlEngine.SourceKey => config is not null
-            && !string.IsNullOrWhiteSpace(config.Username)
-            && !string.IsNullOrWhiteSpace(config.Password),
+        SubdlEngine.SourceKey => SubdlReadyForUpload(config),
         _ => SourceRegistry.Seat(key) is not null,
     };
+
+    /// <summary>
+    /// SR-05: does SubDL have what its DOWNLOAD needs? The source card answers first; only when it
+    /// says nothing does the legacy configuration field stand.
+    /// </summary>
+    private static bool SubdlReadyForDownload(PluginConfiguration? config)
+    {
+        SourceSettings s = SourceSettingsFile.Load(DataFolder(), SubdlEngine.SourceKey, SubdlEngine.Declared);
+        if (!string.IsNullOrWhiteSpace(s.Secret(SubdlEngine.FieldApiKey)))
+        {
+            return true;
+        }
+
+        return config?.HasSubdlApiKey() ?? false;
+    }
+
+    /// <summary>
+    /// SR-05: does SubDL have what its UPLOAD needs? The source card answers first; only when it
+    /// says nothing does the legacy login pair stand.
+    /// </summary>
+    private static bool SubdlReadyForUpload(PluginConfiguration? config)
+    {
+        SourceSettings s = SourceSettingsFile.Load(DataFolder(), SubdlEngine.SourceKey, SubdlEngine.Declared);
+        if (!string.IsNullOrWhiteSpace(s.Text(SubdlEngine.FieldAccount))
+            && !string.IsNullOrWhiteSpace(s.Secret(SubdlEngine.FieldPassword)))
+        {
+            return true;
+        }
+
+        return config?.HasSubdlLogin() ?? false;
+    }
 
     /// <summary>
     /// ST-28: the key under which the engine of this source keeps its file. The mapping stands

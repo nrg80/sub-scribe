@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.37",
-        "changelog": "v12.4.4.37: a paused title no longer counts as a refusal — the file stays open for that source and comes back when the pause ends, so the delayed uploads after a created title are asked again",
+        "version": "12.4.4.38",
+        "changelog": "v12.4.4.38: SubDL asks its source card for the access data first and the old configuration fields only when the card is missing — uploads and downloads no longer stand still as \"not configured\"",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.37/Jellyfin.Plugin.SubdlSync_12.4.4.37.zip",
-        "checksum": "a6d08e1882588bbb570797d798f4ac9e",
-        "timestamp": "2026-12-30T11:19:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.38-dev/Jellyfin.Plugin.SubdlSync_12.4.4.38.zip",
+        "checksum": "62a413c2d74e32b63e232b7f0f908af9",
+        "timestamp": "2026-12-31T08:35:10Z"
       }
     ]
   }

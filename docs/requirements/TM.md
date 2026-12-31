@@ -13,13 +13,15 @@ The TMDb API key is mandatory and a run refuses to start in either direction wit
 **Details**
 - Card text: `Sub Scribe brings SubDL.com to Jellyfin: it downloads missing subtitles for the languages and libraries you pick and uploads your own. Download is on by default; upload is off — enable at your choice. Requires a SubDL login and API Key plus a TMDb API Key.`
 
-## TM-02 — Credentials are configurable and redacted in logs
+## TM-02 — Credentials live on the source card and are redacted in logs
 
-Credentials are configurable in the plugin configuration. Passwords, API keys and tokens are redacted before writing so they never appear in logs at any level, including Debug.
+Credentials live on each source's own card under `sources/<key>.json`; only the operator of that Jellyfin instance can read them there. The three legacy fields in the plugin configuration (`ApiKey`, `Username`, `Password`) remain as a fallback for inventories that do not yet have a card. Passwords, API keys and tokens are redacted before writing so they never appear in logs at any level, including Debug.
 
-**Why** — because plain credentials in logs would leak operator secrets.
+A source is ready when the fields of its card are set; when the card is missing, the old configuration field stands.
 
-**Ohne Test** — Bound by the `apiclient` suite (`TM-03_T`) and logging checks, which assert credentials are redacted in every emitted line.
+**Why** — because the source card is the only place the operator maintains accesses for each source, while the legacy fields keep old inventories working; plain credentials in logs would leak operator secrets.
+
+**Ohne Test** — Bound by the `apiclient` suite (`TM-03_T`) and logging checks, which assert credentials are redacted in every emitted line; the source-card readiness is covered by the `sources` suite (`ST-27_T4`).
 
 ## TM-03 — SubDL and TMDb calls carry the integration name and a Bearer token
 

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.37"
+version: "12.4.4.38"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.38: SubDL asks its source card for the access data first and the old configuration fields only when the card is missing — uploads and downloads no longer stand still as "not configured"
   v12.4.4.37: a paused title no longer counts as a refusal — the file stays open for that source and comes back when the pause ends, so the delayed uploads after a created title are asked again
   v12.4.4.36: documentation and numbering merged into one system — 306 rules, tests named after their rule; behaviour unchanged
   v12.4.4.35: a source that has said no once is not asked again for that file, whatever its answer was worded, and a text already uploaded there counts as done for that source

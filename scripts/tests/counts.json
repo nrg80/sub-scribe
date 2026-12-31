@@ -1020,6 +1020,12 @@
    "checks": 2,
    "requirement": "ST-27"
   },
+  "ST-27_T4": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "ST-27",
+   "title": "Bereitschaft liest die Quellen-Karte; Rueckfall auf die Altfelder bleibt"
+  },
   "ST-28_T": {
    "suite": "sources",
    "checks": 19,
