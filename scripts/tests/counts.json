@@ -1049,6 +1049,12 @@
    "requirement": "ST-27",
    "title": "Bereitschaft liest die Quellen-Karte; Rueckfall auf die Altfelder bleibt"
   },
+  "ST-27_T5": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "ST-27",
+   "title": "Bedingte Pflichtfelder: SubDL verlangt Login-Daten nur bei eingeschaltetem Upload"
+  },
   "ST-28_T": {
    "suite": "sources",
    "checks": 19,

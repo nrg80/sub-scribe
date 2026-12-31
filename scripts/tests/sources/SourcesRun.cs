@@ -474,6 +474,64 @@ internal static class Program
                     ? string.Join(", ", sicht.Select(e => e.Key + "=" + e.Fields.Count))
                     : string.Join(" | ", feldFehler));
 
+            // ST-27: bedingte Pflichtfelder — SubDL verlangt Email/Passwort nur, wenn Upload an ist.
+            string subdlTestDir = Path.Combine(Path.GetTempPath(), "sub-scribe-upload-required-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(subdlTestDir, "sources"));
+            var subdlTestRegistry = SourceRegistry.Build(
+                new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System, DataFolder: subdlTestDir),
+                new PluginConfiguration());
+            Func<string?> vorherDataFolder = SourceSwitches.DataFolder;
+            SourceSwitches.DataFolder = () => subdlTestDir;
+            try
+            {
+                // (1) API-Key da, Upload aus, kein Login -> configured und nimmt teil.
+                SourceSettingsFile.Save(subdlTestDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [SubdlEngine.FieldApiKey] = PruefSchluessel,
+                    [SubdlEngine.FieldUploadEnabled] = "false",
+                    [SubdlEngine.FieldDownloadEnabled] = "true",
+                });
+                var subdlEintragUploadAus = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(subdlTestRegistry, subdlTestDir)
+                    .Single(e => e.Key == SubdlEngine.SourceKey);
+                Check(subdlEintragUploadAus.Configured && subdlEintragUploadAus.Participates,
+                    "ST-27: SubDL mit API-Key, Upload aus, kein Login ist configured und nimmt teil",
+                    "Configured=" + subdlEintragUploadAus.Configured + " Participates=" + subdlEintragUploadAus.Participates);
+
+                // (2) API-Key da, Upload an, Email/Passwort leer -> not configured, Hinweis auf Feld, participates false.
+                SourceSettingsFile.Save(subdlTestDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [SubdlEngine.FieldApiKey] = PruefSchluessel,
+                    [SubdlEngine.FieldUploadEnabled] = "true",
+                    [SubdlEngine.FieldDownloadEnabled] = "true",
+                });
+                var subdlEintragUploadAnOhneLogin = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(subdlTestRegistry, subdlTestDir)
+                    .Single(e => e.Key == SubdlEngine.SourceKey);
+                Check(!subdlEintragUploadAnOhneLogin.Configured && !subdlEintragUploadAnOhneLogin.Participates
+                      && (subdlEintragUploadAnOhneLogin.Hint ?? string.Empty).Contains("'Email' is empty", StringComparison.Ordinal),
+                    "ST-27: SubDL mit API-Key, Upload an, Email/Passwort leer ist nicht configured und meldet das Feld",
+                    "Configured=" + subdlEintragUploadAnOhneLogin.Configured + " Participates=" + subdlEintragUploadAnOhneLogin.Participates + " Hint=" + subdlEintragUploadAnOhneLogin.Hint);
+
+                // (3) API-Key da, Upload an, Email/Passwort gesetzt -> configured.
+                SourceSettingsFile.Save(subdlTestDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [SubdlEngine.FieldApiKey] = PruefSchluessel,
+                    [SubdlEngine.FieldAccount] = "konto@example.org",
+                    [SubdlEngine.FieldPassword] = "geheim-123",
+                    [SubdlEngine.FieldUploadEnabled] = "true",
+                    [SubdlEngine.FieldDownloadEnabled] = "true",
+                });
+                var subdlEintragUploadAnMitLogin = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(subdlTestRegistry, subdlTestDir)
+                    .Single(e => e.Key == SubdlEngine.SourceKey);
+                Check(subdlEintragUploadAnMitLogin.Configured,
+                    "ST-27: SubDL mit API-Key, Upload an, Email/Passwort gesetzt ist configured",
+                    "Configured=" + subdlEintragUploadAnMitLogin.Configured);
+            }
+            finally
+            {
+                SourceSwitches.DataFolder = vorherDataFolder;
+                try { Directory.Delete(subdlTestDir, recursive: true); } catch (IOException) { }
+            }
+
             var feldStand = registry.Engines
                 .SelectMany(e => e.Fields.Select(f => e.Capabilities.Key + " " + f.Key + " = "
                     + (f.Default.Length == 0 ? "[leer]" : f.Default)))

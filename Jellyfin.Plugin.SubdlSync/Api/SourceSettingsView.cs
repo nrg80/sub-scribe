@@ -31,6 +31,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <param name="Max">Upper bound of a number, or null.</param>
 /// <param name="Options">The choices of a selection.</param>
 /// <param name="VisibleWhen">The condition under which the field is visible, or null.</param>
+/// <param name="RequiredWhen">The condition under which the field is required, or null.</param>
 public sealed record SourceFieldView(
     string Key,
     string Label,
@@ -44,6 +45,7 @@ public sealed record SourceFieldView(
     double? Max,
     IReadOnlyList<string> Options,
     SourceFieldVisibility? VisibleWhen,
+    SourceFieldVisibility? RequiredWhen,
     string? Group,
     string? HelpUrl,
     string? HelpLink);
@@ -261,7 +263,8 @@ public static class SourceSettingsView
             geschrieben.Add(feld.Key);
         }
 
-        foreach (SourceField feld in schema.Where(f => f.Required && !geloescht.Contains(f.Key)))
+        var mergedSettings = new SourceSettings(key, schema, merged, null, null);
+        foreach (SourceField feld in schema.Where(f => IsRequired(mergedSettings, f) && !geloescht.Contains(f.Key)))
         {
             string wert = merged.TryGetValue(feld.Key, out string? vorhanden) ? vorhanden : feld.Default;
             if (wert.Length == 0)
@@ -323,6 +326,56 @@ public static class SourceSettingsView
         return wert.Length == 0 ? (null, "nothing stored for '" + feld.Key + "'") : (wert, null);
     }
 
+    /// <summary>
+    /// ST-27: a field is mandatory if it is unconditionally required, or if its conditional
+    /// requirement is met. The condition speaks the same language as <see cref="SourceFieldVisibility">:
+    /// for a switch <c>true</c>/<c>false</c>, for a secret <c>set</c>/<c>not set</c>.
+    /// </summary>
+    /// <param name="settings">The current settings of the source.</param>
+    /// <param name="field">The declared field.</param>
+    /// <returns>True when this field must have a value for the source to be configured.</returns>
+    private static bool IsRequired(SourceSettings settings, SourceField field)
+    {
+        if (field.Required)
+        {
+            return true;
+        }
+
+        if (field.RequiredWhen is not { } bedingung)
+        {
+            return false;
+        }
+
+        SourceField? steuernd = settings.Field(bedingung.Field);
+        if (steuernd is null)
+        {
+            return false;
+        }
+
+        if (steuernd.Kind == SourceFieldKind.Switch)
+        {
+            bool an = settings.Switch(bedingung.Field);
+            return string.Equals(bedingung.Value, "true", StringComparison.OrdinalIgnoreCase)
+                ? an
+                : string.Equals(bedingung.Value, "false", StringComparison.OrdinalIgnoreCase)
+                    ? !an
+                    : false;
+        }
+
+        if (steuernd.IsSecret)
+        {
+            bool gesetzt = settings.Has(bedingung.Field);
+            return string.Equals(bedingung.Value, "set", StringComparison.OrdinalIgnoreCase)
+                ? gesetzt
+                : string.Equals(bedingung.Value, "not set", StringComparison.OrdinalIgnoreCase)
+                    ? !gesetzt
+                    : false;
+        }
+
+        string wert = settings.Text(bedingung.Field);
+        return string.Equals(wert, bedingung.Value, StringComparison.Ordinal);
+    }
+
     private static SourceEntryView Entry(SourceRegistry registry, ISourceEngine engine, string? dataDir)
     {
         string key = engine.Capabilities.Key;
@@ -340,7 +393,7 @@ public static class SourceSettingsView
         else
         {
             SourceField? fehlend = engine.Fields
-                .FirstOrDefault(f => f.Required && (settings.Has(f.Key) ? settings.Text(f.Key) : f.Default).Length == 0);
+                .FirstOrDefault(f => IsRequired(settings, f) && (settings.Has(f.Key) ? settings.Text(f.Key) : f.Default).Length == 0);
             if (fehlend is not null)
             {
                 eingerichtet = false;
@@ -422,6 +475,7 @@ public static class SourceSettingsView
                 feld.Kind == SourceFieldKind.Number ? feld.Max : null,
                 feld.Kind == SourceFieldKind.Choice ? feld.Options ?? Array.Empty<string>() : Array.Empty<string>(),
                 feld.VisibleWhen,
+                feld.RequiredWhen,
                 feld.Group,
                 feld.HelpUrl,
                 feld.HelpLink);

@@ -353,6 +353,7 @@ The light of a source stands only in its row of the Endpoint order and depends o
 - `Participates` means configured AND at least one direction is enabled.
 - The order is redrawn from the save response so the light updates immediately.
 - The tab strip redraws from the same response to keep the tab lamp consistent.
+- A required field can be bound to a direction: SubDL requires the `Email` and `Password` fields only while `Upload` is enabled.
 
 ## ST-33 — Save only what moved and every switch has an evidenced effect
 
