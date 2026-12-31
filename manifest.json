@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.40",
-        "changelog": "v12.4.4.40: the Library IDs worker checks and corrects the ids even when download and upload are both off — the seeder scans, neither pipeline runs",
+        "version": "12.4.4.41",
+        "changelog": "v12.4.4.41: a source's upload and download switches now show what the run actually does, so a card can no longer say off while that direction works",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.40-dev/Jellyfin.Plugin.SubdlSync_12.4.4.40.zip",
-        "checksum": "86146a06d28835a4fa8dd9434fe780e7",
-        "timestamp": "2026-12-31T11:31:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.41-dev/Jellyfin.Plugin.SubdlSync_12.4.4.41.zip",
+        "checksum": "e3aea49416c0883376ae4691ce2d5e14",
+        "timestamp": "2026-12-31T12:12:44Z"
       }
     ]
   }
