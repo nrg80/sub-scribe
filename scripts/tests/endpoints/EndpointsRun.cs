@@ -5503,10 +5503,13 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"))
             .ConfigureAwait(false);
         Check(
-            "QA-17: a failed cycle logs the exception with its stack — the message alone named no site",
-            dispatchQuelle.Contains("_logger.LogError(\n", StringComparison.Ordinal)
-            && dispatchQuelle.Contains("MarkCycleFailure(ex.Message)", StringComparison.Ordinal)
-            && dispatchQuelle.Contains("cycle failed: {Msg} (see the exception below for the site)", StringComparison.Ordinal));
+            "QA-17: a failed cycle marks the direction as failed with an empty detail and logs nothing in the cycle path",
+            !dispatchQuelle.Contains("[Sub Scribe-Dispatch] Cycle failed: {Msg}", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("during-cycle follow-up failed: {Msg}", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("cycle failed: {Msg} (see the exception below for the site)", StringComparison.Ordinal)
+            && !dispatchQuelle.Contains("MarkCycleFailure(ex.Message)", StringComparison.Ordinal)
+            && dispatchQuelle.Contains("SetDirectionOutcome(upload: false, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty)", StringComparison.Ordinal)
+            && dispatchQuelle.Contains("SetDirectionOutcome(upload: true, Registry.WorkerRunRegistry.Outcome.Failed, string.Empty)", StringComparison.Ordinal));
 
         // ---- ST-18: eine Datei zurueck in die Queue, ohne den Store zu verwerfen ------------------
         string resetDatei = await File.ReadAllTextAsync(

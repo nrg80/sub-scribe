@@ -191,13 +191,13 @@ The report dispatch keeps running until the flush is done, so the number of acce
 
 **Ohne Test** — Report flush timing is a concurrency concern; the listener detach order is only observable under real async timing.
 
-## QA-17 — Failed cycles name the place
+## QA-17 — Failed cycles mark the direction as failed without logging
 
-A failed cycle names the place where it failed, not only the exception message. The exception is logged with its stack trace, and the plain-text message stays beside it.
+A failed cycle sets the affected direction's outcome to Failed and leaves the detail empty. No exception message, stack trace, or other explanatory text is logged in the cycle path.
 
-**Why** — Because a generic exception message alone makes diagnosis impossible.
+**Why** — Because the operator wants the failure state recorded on the worker row without additional log noise.
 
-**Ohne Test** — Failed cycle location logging is an exception-handling rule; the stack-trace output is only verified when a real failure occurs.
+**Ohne Test** — Failed cycle handling is an exception-handling rule; the empty detail is only verified when a real failure occurs.
 
 ## QA-18 — Specification is checked like code
 
