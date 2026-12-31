@@ -5932,6 +5932,45 @@ internal static class Program
             typWechsel.Corrected && !typWechsel.IsSeries,
             "Corrected=" + typWechsel.Corrected + " IsSeries=" + typWechsel.IsSeries);
 
+        // Befund 31.12.2026: 431 Episoden verloren ihre IMDb-Id, weil bei gleicher TMDb-Id die
+        // leere TMDb-Antwort die bestehende IMDb-Id ueberschrieben hat. Neu: gleiche TMDb-Id +
+        // keine IMDb-Id von TMDb -> Jellyfins IMDb-Id bleibt, keine Korrektur.
+        var gleichOhneImdb = Jellyfin.Plugin.SubScribe.Api.TmdbImdbResolver.MergeVerifiedIds(
+            "tt36885662", "291084", null, "291084", true, true);
+        Check(
+            "TM-07: gleiche TMDb-Id und keine IMDb-Id von TMDb -> Jellyfins IMDb bleibt stehen, keine Korrektur",
+            !gleichOhneImdb.Corrected
+            && string.Equals(gleichOhneImdb.Imdb, "tt36885662", StringComparison.Ordinal)
+            && string.Equals(gleichOhneImdb.Tmdb, "291084", StringComparison.Ordinal),
+            $"imdb={gleichOhneImdb.Imdb ?? "null"} tmdb={gleichOhneImdb.Tmdb} corrected={gleichOhneImdb.Corrected}");
+
+        // Rueckholen der 431: ein Item mit TMDb-Id und ohne IMDb-Id bekommt die IMDb-Id ueber
+        // ResolveImdbAsync wieder, und MergeVerifiedIds meldet Corrected=true.
+        var recoverResolver = new TmdbImdbResolver(new HttpClient(new RecoverImdbTmdbHandler()), "recover-key");
+        string? recoveredImdb = await recoverResolver.ResolveImdbAsync("291084", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ResolveImdbAsync liefert die IMDb-Id aus /external_ids, wenn das Detail-Endpoint keine nennt",
+            string.Equals(recoveredImdb, "tt36885662", StringComparison.Ordinal),
+            "recovered=" + (recoveredImdb ?? "null"));
+
+        var recoveredMerge = Jellyfin.Plugin.SubScribe.Api.TmdbImdbResolver.MergeVerifiedIds(
+            null, "291084", recoveredImdb, "291084", true, true);
+        Check(
+            "TM-07: Item ohne IMDb bekommt die gelieferte IMDb-Id gesetzt und meldet Corrected=true",
+            recoveredMerge.Corrected
+            && string.Equals(recoveredMerge.Imdb, "tt36885662", StringComparison.Ordinal),
+            $"imdb={recoveredMerge.Imdb ?? "null"} corrected={recoveredMerge.Corrected}");
+
+        // Leere Cache-Werte duerfen nicht als Antwort geliefert werden: ein leerer erster Aufruf
+        // wird nicht gecacht, der zweite Aufruf holt frisch.
+        var emptyCacheResolver = new TmdbImdbResolver(new HttpClient(new EmptyCacheTmdbHandler()), "empty-cache-key");
+        string? firstEmpty = await emptyCacheResolver.ResolveImdbAsync("291085", true, CancellationToken.None).ConfigureAwait(false);
+        string? secondFull = await emptyCacheResolver.ResolveImdbAsync("291085", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ein leerer Cache-Wert wird nicht zurueckgegeben; der zweite Aufruf holt frisch",
+            string.IsNullOrWhiteSpace(firstEmpty) && string.Equals(secondFull, "tt36885663", StringComparison.Ordinal),
+            $"first={firstEmpty ?? "null"} second={secondFull ?? "null"}");
+
 #pragma warning disable CA1849 // Pruefpfad, kein Serverpfad: die Dateien werden je einmal gelesen.
         var resolverQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TmdbImdbResolver.cs"));
         var resetQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
@@ -10294,6 +10333,84 @@ internal static class Program
                     Encoding.UTF8,
                     "application/json"),
             });
+    }
+
+    /// <summary>
+    /// TM-07 (31.12.2026): TMDb-Fixture fuer das Rueckholen der IMDb-Id. Das Detail-Endpoint
+    /// liefert fuer die Serie keine imdb_id, /external_ids dagegen schon — genau der Fall, der
+    /// die 431 geloeschten Episoden-IMDb-Ids verursacht hat.
+    /// </summary>
+    private sealed class RecoverImdbTmdbHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("/tv/291084/external_ids", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"imdb_id\":\"tt36885662\"}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291084", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"id\":291084,\"imdb_id\":null}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
+
+    /// <summary>
+    /// TM-07 (31.12.2026): TMDb-Fixture fuer das Cache-Verhalten. Der erste Durchlauf liefert
+    /// fuer beide Endpunkte keine imdb_id; weil leere Antworten nicht gecacht werden, holt der
+    /// zweite Durchlauf frisch und bekommt die IMDb-Id.
+    /// </summary>
+    private sealed class EmptyCacheTmdbHandler : HttpMessageHandler
+    {
+        private int _count;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (url.Contains("/tv/291085/external_ids", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"imdb_id\":null}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291085", StringComparison.Ordinal))
+            {
+                _count++;
+                string imdb = _count == 1 ? "null" : "\"tt36885663\"";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        $"{{\"id\":291085,\"imdb_id\":{imdb}}}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
     }
 
     /// <summary>TM-14: liest die Spaltenliste einer Tabelle — die Gegenprobe zur Migration.</summary>

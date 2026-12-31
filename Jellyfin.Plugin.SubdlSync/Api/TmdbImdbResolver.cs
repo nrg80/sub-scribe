@@ -658,6 +658,13 @@ public sealed class TmdbImdbResolver
             }
 
             IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={strict.Tmdb} imdb={strict.Imdb ?? "-"} — using the TMDb id.");
+            if (!string.Equals(strict.Tmdb, jfTmdb, StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(entschiedenOhneLaufzeit.Imdb)
+                && !string.IsNullOrWhiteSpace(jfImdb))
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {strict.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+            }
+
             Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschiedenOhneLaufzeit.Tmdb} imdb {entschiedenOhneLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
             return entschiedenOhneLaufzeit;
         }
@@ -687,6 +694,13 @@ public sealed class TmdbImdbResolver
             }
 
             IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={bestaetigt.Tmdb} imdb={bestaetigt.Imdb ?? "-"} — using the TMDb id.");
+            if (!string.Equals(bestaetigt.Tmdb, jfTmdb, StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(entschieden.Imdb)
+                && !string.IsNullOrWhiteSpace(jfImdb))
+            {
+                Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {bestaetigt.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+            }
+
             Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
             return entschieden;
         }
@@ -746,17 +760,26 @@ public sealed class TmdbImdbResolver
         }
 
         IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's runtime match says tmdb={chosen.Tmdb} imdb={chosen.Imdb ?? "-"} — using the TMDb id.");
+        if (!string.Equals(chosen.Tmdb, jfTmdb, StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(entschiedenLaufzeit.Imdb)
+            && !string.IsNullOrWhiteSpace(jfImdb))
+        {
+            Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) tmdb changed to {chosen.Tmdb}, TMDb provides no IMDb id — dropping Jellyfin's imdb {jfImdb}");
+        }
+
         Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) file {fileRuntime / 60.0:F1} min → tmdb {entschiedenLaufzeit.Tmdb} imdb {entschiedenLaufzeit.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
         return entschiedenLaufzeit;
     }
 
     /// <summary>
     /// TM-07: what becomes of Jellyfin's ids and TMDb's counter-answer — as pure arithmetic, so
-    /// the rule is testable. Three sentences: (1) TMDb wins. (2) **A pair stays a pair:** if the
-    /// hit has no IMDb id, Jellyfin's IMDb is not carried over but **discarded** —
-    /// otherwise the series of one title would stand next to the id of another. (3) `Corrected` means
-    /// "what comes out differs from what came in" — not "TMDb had a different
-    /// id"; before, callers reported a correction where nothing changed.
+    /// the rule is testable. Four sentences: (1) TMDb wins on its own id and on the media kind.
+    /// (2) **A pair stays a pair when the TMDb id does not change:** if the hit has the same
+    /// TMDb id but no IMDb id, Jellyfin's existing IMDb id is kept — nothing is corrected and
+    /// nothing is deleted. (3) **A pair is rebuilt when the TMDb id changes:** if the new TMDb hit
+    /// carries no IMDb id, Jellyfin's old IMDb id is discarded (otherwise it would stand next to
+    /// the wrong TMDb id). (4) `Corrected` means "what comes out differs from what came in" — not
+    /// "TMDb had a different id"; before, callers reported a correction where nothing changed.
     /// </summary>
     /// <param name="jfImdb">IMDb id that Jellyfin carries.</param>
     /// <param name="jfTmdb">TMDb id that Jellyfin carries.</param>
@@ -768,10 +791,25 @@ public sealed class TmdbImdbResolver
     public static (string? Imdb, string? Tmdb, bool IsSeries, bool Corrected) MergeVerifiedIds(
         string? jfImdb, string? jfTmdb, string? strictImdb, string? strictTmdb, bool strictIsSeries, bool isSeries)
     {
-        string? imdb = string.IsNullOrWhiteSpace(strictImdb) ? null : strictImdb;
+        bool tmdbChanged = !string.Equals(strictTmdb, jfTmdb, StringComparison.Ordinal);
+        bool typeChanged = strictIsSeries != isSeries;
+
+        string? imdb;
+        if (!tmdbChanged
+            && string.IsNullOrWhiteSpace(strictImdb)
+            && !string.IsNullOrWhiteSpace(jfImdb))
+        {
+            // Same TMDb id, TMDb provides no IMDb id, Jellyfin has one → keep Jellyfin's id.
+            imdb = jfImdb;
+        }
+        else
+        {
+            imdb = string.IsNullOrWhiteSpace(strictImdb) ? null : strictImdb;
+        }
+
         bool corrected = !string.Equals(imdb, jfImdb, StringComparison.Ordinal)
-                         || !string.Equals(strictTmdb, jfTmdb, StringComparison.Ordinal)
-                         || strictIsSeries != isSeries;
+                         || tmdbChanged
+                         || typeChanged;
         return (imdb, strictTmdb, strictIsSeries, corrected);
     }
 
@@ -793,7 +831,7 @@ public sealed class TmdbImdbResolver
         var key = ("id:" + tmdbId, isSeries);
         lock (_cache)
         {
-            if (TryCache(key, out var cached))
+            if (TryCache(key, out var cached) && !string.IsNullOrWhiteSpace(cached))
             {
                 return cached;
             }
@@ -859,9 +897,12 @@ public sealed class TmdbImdbResolver
             // network/API error → null (caller keeps waiting or skips); cached negative too
         }
 
-        lock (_cache)
+        if (!string.IsNullOrWhiteSpace(imdb))
         {
-            SetCache(key, imdb);
+            lock (_cache)
+            {
+                SetCache(key, imdb);
+            }
         }
 
         return imdb;

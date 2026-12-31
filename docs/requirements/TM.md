@@ -68,9 +68,9 @@ An identifier quality gate runs before every search and every upload without a U
 
 ## TM-07 — Media kind and identity come from evidence
 
-Media kind and identity come from evidence rather than from the library. For a download the file name decides type, title and episode. The seeder reads the media kind from the TMDb-corrected plugin database, with Jellyfin's type only as fallback. An identity check decides on the title-and-year pair rather than on a single identifier.
+Media kind and identity come from evidence rather than from the library. For a download the file name decides type, title and episode. The seeder reads the media kind from the TMDb-corrected plugin database, with Jellyfin's type only as fallback. An identity check decides on the title-and-year pair rather than on a single identifier. When TMDb confirms the same TMDb id but provides no IMDb id, Jellyfin's existing IMDb id is kept. Nothing is corrected and nothing is deleted. Only when the TMDb id itself changes and the new TMDb hit carries no IMDb id is the old IMDb id dropped; a log line then notes that the IMDb id is missing.
 
-**Why** — because Jellyfin may type an episode as a film or hold mismatched identifiers, so the actual file and TMDb-corrected data decide.
+**Why** — because Jellyfin may type an episode as a film or hold mismatched identifiers, so the actual file and TMDb-corrected data decide. Keeping an IMDb id next to a confirmed TMDb id is safe; keeping it next to a changed TMDb id would pair one title with another title's identifier.
 
 ## TM-08 — Search is narrowed to the one episode
 
