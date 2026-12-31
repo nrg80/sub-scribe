@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.39",
-        "changelog": "v12.4.4.39: title locks on moviesubtitles and tvsubtitles last 12, 50 and 156 hours instead of days, the subdl login is required while upload is on, and a new Library IDs worker corrects IMDb and TMDb ids from TMDb before the runs",
+        "version": "12.4.4.40",
+        "changelog": "v12.4.4.40: the Library IDs worker checks and corrects the ids even when download and upload are both off — the seeder scans, neither pipeline runs",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.39-dev/Jellyfin.Plugin.SubdlSync_12.4.4.39.zip",
-        "checksum": "9768d0a7e091f74d82b0bf29eb6582d0",
-        "timestamp": "2026-12-31T11:01:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.40-dev/Jellyfin.Plugin.SubdlSync_12.4.4.40.zip",
+        "checksum": "86146a06d28835a4fa8dd9434fe780e7",
+        "timestamp": "2026-12-31T11:31:20Z"
       }
     ]
   }
