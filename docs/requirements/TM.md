@@ -295,7 +295,7 @@ When enabled, a dedicated worker tests every Jellyfin library item's IMDb/TMDb i
 
 ## TM-28 — Seeder and library id correction run when both directions are off
 
-When `CorrectLibraryIdsEnabled` is on, a cycle starts through the normal task and refetch triggers even if both download and upload directions are switched off. The seeder performs exactly one walk over the selected libraries, the library id correction worker runs on the resulting candidates, and no download or upload pipeline starts. Direction rows stay untouched (a switched-off direction has not run). When at least one direction is enabled, the cycle behaves exactly as before.
+When `CorrectLibraryIdsEnabled` is on, a cycle starts through the normal task and refetch triggers even if both download and upload directions are switched off. The seeder performs exactly one walk over the selected libraries, the library id correction worker runs on the resulting candidates, and no download or upload pipeline starts. Direction rows stay untouched (a switched-off direction has not run). When at least one direction is enabled, the cycle behaves exactly as before. The **Next activities** table shows the cycle as a `refetch` row and, while the library id worker is enabled, an additional `ids` row with the same timestamp, so the operator sees when the worker will run.
 
 **Why** — The seeder is the only component that can feed candidates to the library id correction worker, so the worker must not depend on a download or upload run being enabled.
 

@@ -5861,18 +5861,28 @@ internal static class Program
             statusDatei.Contains("fireNextItems.Add((\"upload\", \"postprocess\", ppRespaced, ppFire.Value, ppRetry.RetryCount, ppRetry.RetryLimit))", StringComparison.Ordinal),
             "postprocessing still carries 'both'");
         Check(
-            "RS-11-Nachtrag 6: the regular refetch anchor takes its direction from the switches",
+            "RS-11-Nachtrag 6: the regular refetch anchor takes its direction from the switches and falls back to both when only library ids are enabled",
             statusDatei.Contains("refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? \"both\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyDownloadEnabled ? \"download\"", StringComparison.Ordinal)
             && statusDatei.Contains("cfg.AnyUploadEnabled ? \"upload\"", StringComparison.Ordinal)
+            && statusDatei.Contains("cfg.CorrectLibraryIdsEnabled ? \"both\"", StringComparison.Ordinal)
             && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"refetch\", false, refetchFire.Value, refetchRetry.RetryCount, refetchRetry.RetryLimit))", StringComparison.Ordinal),
-            "refetch direction is not derived from the switches");
+            "refetch direction is not derived from the switches or ids-only fallback is missing");
         Check(
             "RS-11-Nachtrag 6: refetch is omitted when neither direction is enabled",
             statusDatei.Contains("refetchDirection != null", StringComparison.Ordinal)
             && statusDatei.Contains("if (refetchDirection != null && refetchFire.HasValue)", StringComparison.Ordinal)
             && statusDatei.Contains("if (refetchDirection != null && cycleDeferral.DueUtc.HasValue)", StringComparison.Ordinal),
             "refetch row is not gated by direction switches");
+        Check(
+            "TM-28: the ids worker is listed in Next activities with the same refetch anchor",
+            statusDatei.Contains("if (cfg.CorrectLibraryIdsEnabled)", StringComparison.Ordinal)
+            && statusDatei.Contains("fireNextItems.Add((refetchDirection, \"ids\", false, refetchFire.Value, 0, 0))", StringComparison.Ordinal),
+            "ids row is missing from the regular refetch anchor");
+        Check(
+            "TM-28: the ids worker is listed in Next activities for the deferred cycle too",
+            statusDatei.Contains("fireNextItems.Add((refetchDirection, \"ids\", true, cycleDeferral.DueUtc.Value, 0, 0))", StringComparison.Ordinal),
+            "ids row is missing from the deferred cycle");
 
         // RS-11-Nachtrag 6: arrival already latches the direction at arm time; verify the gate.
         string dispDatei = await File.ReadAllTextAsync(

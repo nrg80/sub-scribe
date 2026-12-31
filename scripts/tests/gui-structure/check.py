@@ -3423,6 +3423,8 @@ def main():
           and "'postpr.'" in html
           and "'postprocess'" in html
           and "'refetch'" in html
+          and "'ids'" in html
+          and "'library ids'" in html
           and "return [k, k]" in html)
     check('RS-11-Tabelle: das Anzeigewort lautet "spaced", "respaced" steht nicht mehr im Anzeigetext',
           "' spaced'" in html

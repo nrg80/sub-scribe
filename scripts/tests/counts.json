@@ -262,7 +262,7 @@
   },
   "TM-28_T": {
    "suite": "endpoints",
-   "checks": 4,
+   "checks": 7,
    "requirement": "TM-28",
    "title": "Directions off + ids on still start the cycle, ids-only seeds once, pipelines stay off"
   },
