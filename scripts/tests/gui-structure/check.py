@@ -3300,6 +3300,22 @@ def main():
           'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
           'Default fehlt in der Beschreibung')
 
+    # LG-23 (Betreiberanweisung 31.12.2026): der Database-Console-Schalter steht direkt unter dem
+    # Memory-Schalter, wird geladen und gespeichert, und die Beschreibung nennt Default off.
+    check('LG-23: die Database console steht im Expert-Reiter unter General',
+          'id="DatabaseConsoleEnabled"' in general_block
+          and '<span>Database console</span>' in general_block
+          and 'Read and write the plugin\'s SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.' in general_block,
+          'Checkbox fehlt oder steht ausserhalb von Expert/General')
+    check('LG-23: der Schalter wird geladen und gespeichert',
+          "dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true;" in html
+          and "config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked;" in html
+          and html.count("document.querySelector('#DatabaseConsoleEnabled')") == 2,
+          'Lade- oder Speicherzeile fehlt')
+    check('LG-23: die Beschreibung nennt den Default off',
+          'Default: off.' in general_block.split('id="DatabaseConsoleEnabled"')[1][:500],
+          'Default fehlt in der Beschreibung')
+
     # LG-20 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
     # Felder klein, die Einzelabrufe gross. Die Seite muss beide lesen, sonst bleibt jede Lampe
     # auf "Checking..." stehen, obwohl die Zeilen ankommen.

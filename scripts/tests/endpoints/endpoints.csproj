@@ -38,6 +38,10 @@
     <Reference Include="Microsoft.EntityFrameworkCore.Relational"><HintPath>$(JellyfinDir)/Microsoft.EntityFrameworkCore.Relational.dll</HintPath></Reference>
     <Reference Include="Microsoft.EntityFrameworkCore.Sqlite"><HintPath>$(JellyfinDir)/Microsoft.EntityFrameworkCore.Sqlite.dll</HintPath></Reference>
     <Reference Include="Microsoft.Data.Sqlite"><HintPath>$(JellyfinDir)/Microsoft.Data.Sqlite.dll</HintPath></Reference>
+    <Reference Include="Microsoft.AspNetCore.Mvc.Core"><HintPath>$(JellyfinDir)/Microsoft.AspNetCore.Mvc.Core.dll</HintPath></Reference>
+    <Reference Include="Microsoft.AspNetCore.Mvc.Abstractions"><HintPath>$(JellyfinDir)/Microsoft.AspNetCore.Mvc.Abstractions.dll</HintPath></Reference>
+    <Reference Include="Microsoft.AspNetCore.Http"><HintPath>$(JellyfinDir)/Microsoft.AspNetCore.Http.dll</HintPath></Reference>
+    <Reference Include="Microsoft.AspNetCore.Http.Abstractions"><HintPath>$(JellyfinDir)/Microsoft.AspNetCore.Http.Abstractions.dll</HintPath></Reference>
     <Reference Include="SQLitePCLRaw.core"><HintPath>$(JellyfinDir)/SQLitePCLRaw.core.dll</HintPath></Reference>
     <Reference Include="SQLitePCLRaw.provider.e_sqlite3"><HintPath>$(JellyfinDir)/SQLitePCLRaw.provider.e_sqlite3.dll</HintPath></Reference>
     <Reference Include="SQLitePCLRaw.batteries_v2"><HintPath>$(JellyfinDir)/SQLitePCLRaw.batteries_v2.dll</HintPath></Reference>

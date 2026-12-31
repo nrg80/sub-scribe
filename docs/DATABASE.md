@@ -12,3 +12,10 @@ name are the same word, that is the rule and not a coincidence (ST-21).
 
 The rules stand in the chapter files beside this one, one topic per file. This page names them and
 keeps the entry point stable; a rule has exactly one home.
+
+## Console access
+
+A browser-accessible SQLite console is available at `Plugins/SubdlSync/Database`. It is gated by the
+`DatabaseConsoleEnabled` switch in Expert → General and defaults to off; when disabled the endpoint
+returns 404. See [ENDPOINTS.md](ENDPOINTS.md) for the exact paths, allowed statements and the list
+of exposed databases. The switch is documented as LG-23.

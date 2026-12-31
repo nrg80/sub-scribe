@@ -974,6 +974,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool MemoryReportEnabled { get; set; } = false;
 
+    /// <summary>
+    /// LG-23 (operator instruction 31.12.2026): read/write access to the plugin's SQLite databases.
+    /// Default off. When off, <c>/Plugins/SubdlSync/Database</c> answers 404 for GET and POST.
+    /// Allowed databases: main (sub-scribe.sqlite), reports (sub-scribe-reports.sqlite),
+    /// search-cache (api-search-cache.sqlite), audio-fit (audio-fit.sqlite).
+    /// </summary>
+    public bool DatabaseConsoleEnabled { get; set; } = false;
+
     public bool QaValidateSrt { get; set; } = true;
 
     /// <summary>

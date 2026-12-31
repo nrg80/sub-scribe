@@ -384,6 +384,14 @@
                             </label>
                             <div class="fieldDescription">Process memory at /Plugins/SubdlSync/Memory. Off: HTTP 404. Default: off.</div>
                         </div>
+                        <!-- LG-23 (Betreiberanweisung 31.12.2026): Lese-/Schreib-Endpunkt fuer die SQLite-Datenbanken des Plugins. Default aus. -->
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="DatabaseConsoleEnabled" name="DatabaseConsoleEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Database console</span>
+                            </label>
+                            <div class="fieldDescription">Read and write the plugin's SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.</div>
+                        </div>
 <!-- DL-24: der Download-Tab liest in der Reihenfolge des Zyklus: Weiter-nach-Tageslimit, Nachlauf-Runden, Automatische Synchronisierung — alle drei über den Quality Gates. CF-13: jede Gate-Beschriftung nennt ihre eigene Aktion, Upload und Download teilen keine Formulierung. -->
 <h3>Rate Limit</h3>
                         <div class="inputContainer">
@@ -1515,6 +1523,9 @@
                         // LG-22: null-sicher — eine fehlende Kennung darf die Ladereihe nicht abreissen.
                         var memorySwitch = document.querySelector('#MemoryReportEnabled');
                         if (memorySwitch) { memorySwitch.checked = config.MemoryReportEnabled === true; }
+                        // LG-23: null-sicher wie LG-22.
+                        var dbConsoleSwitch = document.querySelector('#DatabaseConsoleEnabled');
+                        if (dbConsoleSwitch) { dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true; }
                         document.querySelector('#OshashRefresh').value = config.OshashRefresh || 'Monthly';
         document.querySelector('#PruneMode').value = config.PruneMode || 'Weekly';
         document.querySelector('#UploadPostprocessDelayMinutes').value = config.UploadPostprocessDelayMinutes ?? 30;
@@ -2457,6 +2468,9 @@ workers.forEach(function (w) {
                         config.QaValidateSrt = document.querySelector('#QaValidateSrt').checked;
                         var memorySwitchSave = document.querySelector('#MemoryReportEnabled');
                         if (memorySwitchSave) { config.MemoryReportEnabled = memorySwitchSave.checked; }
+                        // LG-23: Schalter mit null-sicherem Speichern.
+                        var dbConsoleSwitchSave = document.querySelector('#DatabaseConsoleEnabled');
+                        if (dbConsoleSwitchSave) { config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked; }
                         config.QaCheckSync = document.querySelector('#QaCheckSync').checked;
                         config.QaVerifyLanguage = document.querySelector('#QaVerifyLanguage').checked;
                         config.UploadResolveUnd = document.querySelector('#UploadResolveUnd').checked;

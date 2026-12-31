@@ -255,3 +255,19 @@ The memory report lives on the Expert tab as a switch that defaults to off; when
 - When the switch is off the `/Plugins/SubdlSync/Memory` endpoint returns 404 and the status response carries no `Memory` field.
 - When the switch is on the endpoint returns heap, working set, private bytes and GC counters alongside the plugin's `TrackedRows`.
 - `TrackedRows` is accompanied by `TrackedByArea`, a descending list of counts per entity name, read under the same lock as `TrackedRows`.
+
+## LG-23 — Database console switch
+
+The database console lives on the Expert tab as a switch that defaults to off. When enabled it offers a read/write endpoint for the plugin's SQLite databases.
+
+**Why** — because direct database access is an expert diagnostic tool and should not be exposed by default.
+
+**Details**
+- When the switch is off the `/Plugins/SubdlSync/Database` endpoint returns 404 for both GET and POST.
+- When the switch is on GET accepts a single read-only statement per request and POST accepts a single write statement (INSERT/UPDATE/DELETE) with optional positional parameters.
+- Allowed databases are fixed: `main` (`sub-scribe.sqlite`), `reports` (`sub-scribe-reports.sqlite`), `search-cache` (`api-search-cache.sqlite`) and `audio-fit` (`audio-fit.sqlite`). Anything else returns 400.
+- GET allows only statements whose first keyword is `SELECT`, `WITH`, `PRAGMA` or `EXPLAIN`; POST allows only `INSERT`, `UPDATE` or `DELETE`. DDL, `ATTACH`/`DETACH` and `PRAGMA` writes are rejected with 400.
+- Only one statement per request is allowed; a semicolon anywhere in the SQL returns 400.
+- GET caps the result at 500 rows and sets `truncated: true` when the cap is hit.
+- POST logs one line: `[Sub Scribe-DB] write {db}: {rowsAffected} row(s)`, without the SQL text.
+- NULL values are returned as `null`; BLOBs are returned as Base64 strings.

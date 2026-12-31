@@ -36,15 +36,23 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 using Jellyfin.Plugin.SubScribe.Sources;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class Program
 {
@@ -7457,6 +7465,174 @@ internal static class Program
             && diag1043.Contains("plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null", StringComparison.Ordinal),
             "der Schalter wird nicht ausgewertet");
 
+        // LG-23 (Betreiberanweisung 31.12.2026: Lese-/Schreib-Endpunkt fuer die SQLite-Datenbanken).
+        var cfgDbConsole = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        var guiDbConsole = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        var dbCtrlSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDatabaseController.cs"));
+        Check(
+            "LG-23: der Database-Console-Schalter ist standardmaessig aus",
+            cfgDbConsole.Contains("public bool DatabaseConsoleEnabled { get; set; } = false;", StringComparison.Ordinal));
+        Check(
+            "LG-23: der Schalter steht im Expert-Reiter unter General",
+            guiDbConsole.Contains("id=\"DatabaseConsoleEnabled\"", StringComparison.Ordinal)
+            && guiDbConsole.Contains("<span>Database console</span>", StringComparison.Ordinal)
+            && guiDbConsole.Contains("Read and write the plugin's SQLite databases at /Plugins/SubdlSync/Database. Off: HTTP 404. Default: off.", StringComparison.Ordinal));
+        Check(
+            "LG-23: die Seite laedt und speichert den Schalter",
+            guiDbConsole.Contains("dbConsoleSwitch.checked = config.DatabaseConsoleEnabled === true;", StringComparison.Ordinal)
+            && guiDbConsole.Contains("config.DatabaseConsoleEnabled = dbConsoleSwitchSave.checked;", StringComparison.Ordinal));
+        Check(
+            "LG-23: der Controller traegt Route und Authorize",
+            dbCtrlSource.Contains("[Route(\"Plugins/SubdlSync\")]", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[Authorize]", StringComparison.Ordinal));
+        Check(
+            "LG-23: aus heisst 404 fuer GET und POST",
+            CountOccurrences(dbCtrlSource, "return NotFound(new { error = \"database console is disabled (LG-23)\" })") == 2,
+            "404 wird nicht fuer beide Methoden ausgeworfen");
+        Check(
+            "LG-23: nur die vier erlaubten Datenbanken sind erreichbar",
+            dbCtrlSource.Contains("[\"main\"] = \"sub-scribe.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"reports\"] = \"sub-scribe-reports.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"search-cache\"] = \"api-search-cache.sqlite\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[\"audio-fit\"] = \"audio-fit.sqlite\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: Pfadzeichen im db-Namen werden zurueckgewiesen",
+            dbCtrlSource.Contains("db.Contains('/', StringComparison.Ordinal)", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("db.Contains('\\\\', StringComparison.Ordinal)", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("db.Contains(\"..\", StringComparison.Ordinal)", StringComparison.Ordinal));
+        Check(
+            "LG-23: GET erlaubt nur SELECT/WITH/PRAGMA/EXPLAIN",
+            dbCtrlSource.Contains("AllowedReadStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"SELECT\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"WITH\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"PRAGMA\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"EXPLAIN\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST erlaubt nur INSERT/UPDATE/DELETE",
+            dbCtrlSource.Contains("AllowedWriteStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"INSERT\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"UPDATE\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DELETE\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST verbietet DDL, ATTACH/DETACH und PRAGMA",
+            dbCtrlSource.Contains("ForbiddenWriteStarts", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"CREATE\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DROP\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"ALTER\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"VACUUM\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"REINDEX\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"ATTACH\"", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("\"DETACH\"", StringComparison.Ordinal));
+        Check(
+            "LG-23: nur ein Statement pro Aufruf",
+            dbCtrlSource.Contains("only one statement is allowed", StringComparison.Ordinal));
+        Check(
+            "LG-23: GET liest read-only und beschneidet auf 500 Zeilen",
+            dbCtrlSource.Contains("Mode = SqliteOpenMode.ReadOnly", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("RowLimit = 500", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST schreibt read-write und loggt ohne SQL-Text",
+            dbCtrlSource.Contains("Mode = SqliteOpenMode.ReadWriteCreate", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("[Sub Scribe-DB] write {Db}: {RowsAffected} row(s)", StringComparison.Ordinal));
+        Check(
+            "LG-23: POST verwendet nur Parameter, kein String-Kleben",
+            dbCtrlSource.Contains("public List<JsonElement> Params", StringComparison.Ordinal)
+            && dbCtrlSource.Contains("@p", StringComparison.Ordinal));
+
+        // Laufzeit-Checks gegen den Controller.
+        var dbConsoleDir = Path.Combine(Path.GetTempPath(), "scribe-lg23-" + Guid.NewGuid().ToString("N"));
+        var dbConsolePlugin = CreateTestPlugin(dbConsoleDir);
+        SetDatabaseControllerTestPlugin(dbConsolePlugin);
+        try
+        {
+            var dbConsoleCtrl = NewDatabaseController();
+
+            dbConsolePlugin.Configuration.DatabaseConsoleEnabled = false;
+            var getOff = await dbConsoleCtrl.Query("main", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: GET liefert 404 wenn der Schalter aus ist", getOff is NotFoundObjectResult);
+            var postOff = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "SELECT 1" }).ConfigureAwait(false);
+            Check("LG-23: POST liefert 404 wenn der Schalter aus ist", postOff is NotFoundObjectResult);
+
+            dbConsolePlugin.Configuration.DatabaseConsoleEnabled = true;
+            var getMain = await dbConsoleCtrl.Query("main", "SELECT name FROM sqlite_master WHERE type='table'").ConfigureAwait(false);
+            Check(
+                "LG-23: GET liefert Spalten und Zeilen aus main",
+                getMain is OkObjectResult okMain
+                && okMain.Value is ScribeDatabaseController.DatabaseConsoleResponse respMain
+                && respMain.Columns.Contains("name")
+                && respMain.Rows.Count >= 0
+                && respMain.Truncated == false);
+
+            var getUnknown = await dbConsoleCtrl.Query("nope", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: unbekannter db-Name liefert 400", getUnknown is BadRequestObjectResult);
+
+            var getTraversal = await dbConsoleCtrl.Query("../main", "SELECT 1").ConfigureAwait(false);
+            Check("LG-23: Pfad-Traversal im db-Namen liefert 400", getTraversal is BadRequestObjectResult);
+
+            var getDelete = await dbConsoleCtrl.Query("main", "DELETE FROM sqlite_master").ConfigureAwait(false);
+            Check("LG-23: GET mit DELETE liefert 400", getDelete is BadRequestObjectResult);
+
+            var getTwo = await dbConsoleCtrl.Query("main", "SELECT 1; SELECT 2").ConfigureAwait(false);
+            Check("LG-23: GET mit zwei Statements liefert 400", getTwo is BadRequestObjectResult);
+
+            var postDrop = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "DROP TABLE IF EXISTS x" }).ConfigureAwait(false);
+            Check("LG-23: POST mit DROP liefert 400", postDrop is BadRequestObjectResult);
+            var postPragma = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "PRAGMA journal_mode = DELETE" }).ConfigureAwait(false);
+            Check("LG-23: POST mit PRAGMA liefert 400", postPragma is BadRequestObjectResult);
+            var postAttach = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest { Db = "main", Sql = "ATTACH DATABASE ':memory:' AS aux" }).ConfigureAwait(false);
+            Check("LG-23: POST mit ATTACH liefert 400", postAttach is BadRequestObjectResult);
+
+            var testDbPath = Path.Combine(dbConsolePlugin.DataFolderPath, "sub-scribe.sqlite");
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={testDbPath}"))
+            {
+                await conn.OpenAsync().ConfigureAwait(false);
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "CREATE TABLE IF NOT EXISTS lg23_test (id INTEGER PRIMARY KEY, value TEXT)";
+                await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+
+            var postInsert = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "INSERT INTO lg23_test (value) VALUES (@p0)",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement("hello") }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST INSERT liefert 200 und rowsAffected=1",
+                postInsert is OkObjectResult okInsert
+                && okInsert.Value is ScribeDatabaseController.DatabaseConsoleResponse respInsert
+                && respInsert.RowsAffected == 1);
+
+            var postUpdate = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "UPDATE lg23_test SET value = @p0 WHERE id = @p1",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement("world"), JsonSerializer.SerializeToElement(1) }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST UPDATE liefert 200 und rowsAffected=1",
+                postUpdate is OkObjectResult okUpdate
+                && okUpdate.Value is ScribeDatabaseController.DatabaseConsoleResponse respUpdate
+                && respUpdate.RowsAffected == 1);
+
+            var postDelete = await dbConsoleCtrl.Execute(new ScribeDatabaseController.DatabaseConsoleRequest
+            {
+                Db = "main",
+                Sql = "DELETE FROM lg23_test WHERE id = @p0",
+                Params = new List<JsonElement> { JsonSerializer.SerializeToElement(1) }
+            }).ConfigureAwait(false);
+            Check(
+                "LG-23: POST DELETE liefert 200 und rowsAffected=1",
+                postDelete is OkObjectResult okDelete
+                && okDelete.Value is ScribeDatabaseController.DatabaseConsoleResponse respDelete
+                && respDelete.RowsAffected == 1);
+        }
+        finally
+        {
+            SetDatabaseControllerTestPlugin(null);
+            try { Directory.Delete(dbConsoleDir, recursive: true); } catch { }
+        }
+
 
         // SR-40 (Betreiberbefund 15.12.2026: „no hour or day..... wtf soll das sein?"): die Zeile
         // eines echten Kontingents nennt das Fenster, das die Quelle selbst mitliefert.
@@ -9519,6 +9695,61 @@ internal static class Program
 
     /// <summary>Liest eine Datei in einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static string ReadText(string path) => File.ReadAllText(path);
+
+    // LG-23: minimaler Jellyfin-Stub, um den Database-Console-Controller ohne Server zu fuettern.
+    private sealed class TestAppPaths : IApplicationPaths
+    {
+        private readonly string _base;
+        public TestAppPaths(string b) => _base = b;
+        public string ProgramDataPath => _base;
+        public string ProgramSystemPath => _base;
+        public string DataPath => _base;
+        public string VirtualDataPath => _base;
+        public string PluginsPath => Path.Combine(_base, "plugins");
+        public string PluginConfigurationsPath => Path.Combine(_base, "configs");
+        public string CachePath => Path.Combine(_base, "cache");
+        public string LogDirectoryPath => Path.Combine(_base, "logs");
+        public string WebPath => Path.Combine(_base, "web");
+        public string ImageCachePath => Path.Combine(_base, "imagecache");
+        public string ConfigurationDirectoryPath => Path.Combine(_base, "config");
+        public string SystemConfigurationFilePath => Path.Combine(_base, "config", "system.xml");
+        public string TempDirectory => Path.Combine(_base, "temp");
+        public string TrickplayPath => Path.Combine(_base, "trickplay");
+        public string BackupPath => Path.Combine(_base, "backup");
+        public void MakeSanityCheckOrThrow() { }
+        public void CreateAndCheckMarker(string markerName, string markerValue, bool ignoreIfExists) { }
+    }
+
+    private sealed class TestXmlSerializer : IXmlSerializer
+    {
+        public object DeserializeFromFile(Type type, string file) => Activator.CreateInstance(type)!;
+        public object DeserializeFromStream(Type type, Stream stream) => Activator.CreateInstance(type)!;
+        public object DeserializeFromBytes(Type type, byte[] buffer) => Activator.CreateInstance(type)!;
+        public void SerializeToFile(object obj, string file) { }
+        public void SerializeToStream(object obj, Stream stream) { }
+    }
+
+    private static Plugin CreateTestPlugin(string dataDir)
+    {
+        Directory.CreateDirectory(dataDir);
+        return new Plugin(new TestAppPaths(dataDir), new TestXmlSerializer(), NullLoggerFactory.Instance);
+    }
+
+    private static void SetDatabaseControllerTestPlugin(Plugin? plugin)
+    {
+        var prop = typeof(ScribeDatabaseController).GetProperty("TestPlugin", BindingFlags.NonPublic | BindingFlags.Static);
+        prop?.SetValue(null, plugin);
+    }
+
+    private static ScribeDatabaseController NewDatabaseController()
+    {
+        var controller = new ScribeDatabaseController(NullLogger<ScribeDatabaseController>.Instance);
+        controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+        return controller;
+    }
 
     /// <summary>
     /// The text between two markers, or empty when either is missing — a check that slices a method

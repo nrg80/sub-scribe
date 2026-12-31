@@ -139,3 +139,34 @@ It drives the tvsubtitles side over a faked HTTP handler against the real pages 
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly ST-22, DL-21, CF-13, TM-10, TM-10, TM-11, TM-11, TM-12, TM-12, TM-12, TM-13, TM-13, TM-14, TM-14 and TM-14; T204 runs in `endpoints`.
+
+## Database console
+
+`Plugins/SubdlSync/Database` is a read/write SQLite console for the plugin's own databases. It is gated by the `DatabaseConsoleEnabled` switch in Expert → General; when the switch is off both methods return 404.
+
+| `db` value | File |
+|---|---|
+| `main` | `sub-scribe.sqlite` |
+| `reports` | `sub-scribe-reports.sqlite` |
+| `search-cache` | `api-search-cache.sqlite` |
+| `audio-fit` | `audio-fit.sqlite` |
+
+Any other name, or a name containing `/`, `\` or `..`, returns 400.
+
+### GET `Plugins/SubdlSync/Database?db=<name>&sql=<statement>`
+
+Read-only access. The connection is opened with `Mode=ReadOnly`. Allowed first keywords (case-insensitive, after comments/whitespace) are `SELECT`, `WITH`, `PRAGMA` and `EXPLAIN`. Exactly one statement is allowed; a `;` anywhere in the text returns 400. Results are capped at 500 rows; `truncated` is `true` when the cap is hit. Command timeout is 15 seconds.
+
+Response: `{ "db": "...", "columns": ["..."], "rows": [[...]], "rowsAffected": 0, "truncated": false }`.
+
+### POST `Plugins/SubdlSync/Database`
+
+Body: `{ "db": "<name>", "sql": "<statement>", "params": [ ... ] }`. `params` is optional; values are bound positionally as `@p0`, `@p1`, etc.
+
+Read-write access. Allowed first keywords are `INSERT`, `UPDATE` and `DELETE`. DDL (`CREATE`, `DROP`, `ALTER`, `VACUUM`, `REINDEX`), `ATTACH`/`DETACH` and `PRAGMA` are rejected with 400. Exactly one statement is allowed.
+
+Response: `{ "db": "...", "columns": [], "rows": [], "rowsAffected": N, "truncated": false }`.
+
+Each successful write logs one line at Normal level: `[Sub Scribe-DB] write {db}: {rowsAffected} row(s)`. The SQL text is never logged.
+
+Both endpoints require an authenticated Jellyfin user (`[Authorize]`).

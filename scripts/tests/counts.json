@@ -3546,6 +3546,18 @@
    "checks": 6,
    "requirement": "UP-43",
    "title": "SelfEcho wird zur geschlossenen Spur: Quittung der haltenden Quelle kopieren; ClearVerdictsWithoutEvidence laesst sie stehen, DuplicateContent ohne Herkunft faellt"
+  },
+  "LG-23_T": {
+   "suite": "endpoints",
+   "checks": 20,
+   "requirement": "LG-23",
+   "title": "Database console: read/write SQLite endpoint, Expert/General toggle, default off, 404 when disabled"
+  },
+  "LG-23_T2": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "LG-23",
+   "title": "Database console checkbox in Expert/General, loaded and saved, default off in description"
   }
  }
 }
