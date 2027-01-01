@@ -119,7 +119,7 @@ SubDL and none from tvst to tvst, while neither source blocks the other; `Upload
 
 ## Upload: both endpoints in a chain
 
-The upload no longer chooses its target at the start but walks a chain: source A is tried, then source B, in the configured download order, and a separate upload order does not exist. Before every endpoint its toggle is checked; off means skip this source and name it in the log, not end the chain. Two gates decide per source: "this source already has it" via its own id and timestamp fields, and the origin via `Provenance.MayUploadTo`, where known means the own source only and unknown means anywhere, so a forbidden target is skipped as `cross-source` or `already-uploaded:<Quelle>`. An error at A does not prevent B, because priority always wins. Afterwards both fields carry their mark, as far as the respective source took the upload; before, exactly one did.
+The upload no longer chooses its target at the start but walks a chain: source A is tried, then source B, in the configured download order, and a separate upload order does not exist. Before every endpoint its toggle is checked; off means skip this source and name it in the log, not end the chain. Two gates decide per source: "this source already has it" via its own id and timestamp fields, and the origin via `Provenance.MayUploadTo`, where known means the own source only and unknown means anywhere, so a forbidden target is skipped as `cross-source` or `already-uploaded:<source>`. An error at A does not prevent B, because priority always wins. Afterwards both fields carry their mark, as far as the respective source took the upload; before, exactly one did.
 
 ## What is not wired yet
 

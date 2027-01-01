@@ -60,7 +60,7 @@ aber nur die freien voreingestellt und die anderen mit pro gekennzeichnet").
 | `apiKey` | API key | empty | the free key from `sub.wyzie.io/redeem` |
 | `charlie` … `xray` | the codename | **on** | the four libraries a free key may query |
 | `foxtrot` … `delta` | the codename | **off** | the nine libraries that need a Pro key |
-| `aiTranslations` | KI-Übersetzungen | **off** | takes machine-translated rows along |
+| `aiTranslations` | AI translations | **off** | takes machine-translated rows along |
 
 The four free switches are on because they are the part of this interface a free key can actually use.
 The nine Pro switches are off because a free key cannot query them and every name in a search costs a

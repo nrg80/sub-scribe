@@ -1,86 +1,79 @@
-# Die Marken — eine Stelle für beide Richtungen
+# The Marks — one place for both directions
 
-Diese Seite ist die zentrale Fassung für die Frage „was merkt sich das Plugin, und was macht es beim
-nächsten Lauf damit". Sie gilt für **Download und Upload**. Wo eine ältere Nummer etwas anderes sagt,
-gilt diese Seite; die Nummern bleiben als Geschichte stehen.
+This page is the central version of the question "what does the plugin remember, and what does it do with it on the
+next run". It applies to **download and upload**. Where an older number says something different, this page applies;
+the numbers remain only as history.
 
-## 1. Die Upload-Quittung
+## 1. The upload receipt
 
-**Eine Quittung je Folge, Sprache und Quelle.** Leer = nicht hochgeladen, gefüllt = hochgeladen.
-**Geschrieben wird wie bei den anderen Quellen** — Zeitpunkt und/oder Kennung; liefert die Quelle
-keine Kennung, wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben (TM-12/TM-13).
-**Gelesen wird relaxed** — jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert; eine leere Zeile
-oder eine Ablehnung ist keine Quittung (UP-42/UP-42).
-**Der Zeitpunkt steht mit der Annahme, die echte Kennung wird nachgetragen** — die Quittung wird
-sofort nach dem erfolgreichen Markieren geflusht, bevor der nächste Kandidat geprüft wird
-(UP-42). **Innerhalb eines Items merkt sich der Lauf die bereits akzeptierten Content-Hashes;**
-eine spätere Spur mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den
-Netzaufruf (UP-41). Zwei verschiedene Übersetzungen derselben Sprache bleiben zwei
-berechtigte Einträge — der Schlüssel ist der Text-Hash, nicht die Sprache.
+**One receipt per episode, language and source.** Empty = not uploaded, filled = uploaded.
+**Writing is like the other sources** — timestamp and/or identifier; if the source delivers no identifier, the plugin's
+own identifier `own:` is written with the timestamp (TM-12/TM-13).
+**Reading is relaxed** — any non-refusal value qualifies; an empty row or a refusal is not a receipt (UP-42/UP-42).
+**The timestamp is written at acceptance, the real identifier is filled in later** — the receipt is flushed immediately
+after the successful mark, before the next candidate is checked (UP-42). **Within an item the run remembers the already
+accepted content hashes;** a later track with identical text gets the same receipt copied and skips the network call
+(UP-41). Two different translations of the same language remain two legitimate entries — the key is the text hash, not
+the language.
 
-Gelesen wird mit demselben Schlüssel, mit dem geschrieben wird: `e:<IMDb>|<Staffel>x<Nummer>|<Variante>|<Sprache>`.
-Ausführlich: [QUITTUNG.md](QUITTUNG.md) und der Einzelupload in [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md).
+Read with the same key as written: `e:<IMDb>|<Season>x<Episode>|<Variant>|<Language>`.
+Details: [QUITTUNG.md](QUITTUNG.md) and the single upload in [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md).
 
-## 2. Die Download-Marke
+## 2. The download mark
 
-Ein Abruf, der geschrieben wurde, ist eine **Seitenwagen-Zeile** mit Status `downloaded`, geschlüsselt
-über den **Inhalts-Hash** des Untertitels (`ContentHashRegistry.MarkDownloaded`). Sie sagt: diesen Text
-gibt es auf der Platte.
+A fetch that has been written is a **sidecar row** with status `downloaded`, keyed on the **content hash** of the
+subtitle (`ContentHashRegistry.MarkDownloaded`). It says: this text exists on disk.
 
-- **Gelesen** wird sie über denselben Inhalts-Hash — vor jedem Abruf, und beim Hochladen (was wir selbst
-  geholt haben, gilt als bekannt und wird nicht zurückgeschickt).
-- **Ein Treffer heißt: nicht noch einmal holen.** Sie ist kein Urteil über die Folge, nur über den Text.
-- Sie verschwindet nicht, wenn die Datei gelöscht wird — der Text bleibt bekannt (ST-12).
+- **Read** through the same content hash — before every fetch, and during upload (what we fetched ourselves counts as
+  known and is not sent back).
+- **A hit means: do not fetch again.** It is not a verdict about the episode, only about the text.
+- It does not disappear when the file is deleted — the text stays known (ST-12).
 
-## 3. Wann ein Kandidat verbrannt ist
+## 3. When a candidate is burned
 
-Ein Kandidat wird **erst geprüft, dann gezählt**:
+A candidate is **checked first, then counted**:
 
-1. Er wird geholt (ein Abruf, ein Budgetposten) und durch die Tore geschickt: Fit, Qualität, Sprachprobe.
-2. Fällt er durch, kostet er einen von **drei** Fit-Versuchen (`DownloadQaRetryLimit`, Vorgabe 3; DL-21).
-3. Ist die Grenze erreicht, wird er als **verbrannt** gemerkt — geschlüsselt über Datei + Quelle +
-   Kennung des Kandidaten (`QaFailTracker`, ST-12). Er wird **nie wieder geholt**, auch nicht im
-   nächsten Lauf.
-4. Ein Paket, dessen Dateien alle durchgefallen sind, wird als Ganzes verbrannt (DL-17).
+1. It is fetched (one fetch, one budget item) and run through the gates: fit, quality, language check.
+2. If it fails, it costs one of **three** fit attempts (`DownloadQaRetryLimit`, default 3; DL-21).
+3. Once the limit is reached, it is remembered as **burned** — keyed on file + source + candidate identifier
+   (`QaFailTracker`, ST-12). It is **never fetched again**, not in the next run either.
+4. A pack whose files all fail is burned as a whole (DL-17).
 
-Verbrannt heißt **nicht**: die Folge ist erledigt. Das Paar bleibt fällig, der nächste Lauf sucht einen
-**anderen** Kandidaten.
+Burned does **not** mean: the episode is done. The pair stays due, the next run looks for a **different** candidate.
 
-## 4. Wie oft gefragt wird, wann pausiert wird
+## 4. How often it is asked, when it pauses
 
-- **Je Kandidat:** höchstens drei Fit-Versuche, dann verbrannt (siehe 3).
-- **Je Quelle und Lauf:** drei **Striche**, wenn sie nicht antwortet (RS-06). Strich 1 und 2: sie behält
-  ihren Platz. Strich 3: sie verlässt den Lauf und setzt ein Stundenfeuer (SR-24). Die drei Striche
-  müssen innerhalb des Strike-Fensters liegen — das Fenster ist **1200 × API-Takt**, bei der Vorgabe
-  von 0,5 s also **600 s** (RS-06). Liegt der Fensterbeginn länger zurück, beginnt die Leiter von vorn.
-- **Sofort aus dem Lauf** nimmt nur eine Quelle, die ihr Kontingent bestätigt aufgebraucht hat, sich
-  selbst pausiert meldet oder deren Schlüssel abgelehnt wird — ohne Strich (UP-39, SR-28, SR-24).
-- **Kein Kontingent, aber Stille:** Vor dem Stricheverteilen wird das Abruf-Kontingent gelesen. Steht dort
-  `Spent` oder `Paused`, ist die Quelle für den Rest des Laufs draußen, ohne Strich, und ein genannter
-  Termin wird zum Wiederanlauf-Feuer (RS-16).
+- **Per candidate:** at most three fit attempts, then burned (see 3).
+- **Per source and run:** three **strikes** when it does not answer (RS-06). Strike 1 and 2: it keeps its place. Strike 3:
+  it leaves the run and sets an hour fire (SR-24). The three strikes must lie inside the strike window — the window is
+  **1200 × API tick**, with the default of 0.5 s therefore **600 s** (RS-06). If the window start is further back, the
+  ladder starts over.
+- **Out of the run immediately** goes only a source that has confirmed its quota spent, reports itself paused, or whose
+  key is rejected — without a strike (UP-39, SR-28, SR-24).
+- **No quota, but silence:** before strikes are handed out, the download allowance is read. If it says `Spent` or
+  `Paused`, the source is out for the rest of the run, without a strike, and a given time becomes the recovery fire
+  (RS-16).
 
-## 5. Das Wiederanlauf-Feuer fragt nur die schuldigen Engines
+## 5. The recovery fire asks only the engines that caused it
 
-Ein Feuer, das eine Quelle wegen ihres Kontingents anfordert, trägt **ihre Kennung** mit (SR-24). Der
-Lauf, der daraufhin startet, fragt **nur diese Quellen** — im Log: `run scope: {Sources} only — the
-engines that ran into their quota (SR-24)`. Der Umfang gilt für genau einen Lauf und ist danach
-verbraucht. Ein Feuer ohne Kennung (z. B. nach einer reinen Sperre) ist richtungsweit.
+A fire that a source requests because of its quota carries **its identifier** (SR-24). The run that then starts asks
+**only these sources** — in the log: `run scope: {Sources} only — the engines that ran into their quota (SR-24)`. The
+scope applies to exactly one run and is consumed afterwards. A fire without an identifier (e.g. after a pure lock) is
+direction-wide.
 
-## 6. Das Licht in der Oberfläche
+## 6. The lights in the interface
 
-Die Zeilen im Status-Reiter heißen **Licht** (früher „Ampel"):
+The rows in the Status tab are called **lights** (formerly "traffic light"):
 
-- **Jede Zeile malt ihre eigene Antwort.** Sie fragt selbst und färbt sich selbst; der laufende Strom
-  färbt nur nach (LG-20). Ein hängender Strom lässt keine Zeile auf „Checking…" stehen.
-- **Gefragt wird parallel**, jede Quelle mit eigenem Zeitlimit — eine lahme färbt die anderen nicht rot
-  (SR-47).
-- **Eine Zeile, ein Zustand, ein Wort.** Keine Systemmeldung in voller Länge; lange Meldungen gehen durch
-  die Kurzform (SR-43).
-- **Farbe:** grün = erreichbar, gelb = vorübergehend (z. B. `defer`), rot = Fehler. Rot ist für
-  zerstörende und fehlgeschlagene Zustände reserviert (CF-09).
+- **Every row paints its own answer.** It asks itself and colours itself; the running stream only follows (LG-20). A
+  hanging stream leaves no row on "Checking…".
+- **Asking is parallel**, each source with its own time limit — a slow one does not turn the others red (SR-47).
+- **One row, one state, one word.** No system message in full length; long messages go through the short form (SR-43).
+- **Colour:** green = reachable, yellow = temporary (e.g. `defer`), red = error. Red is reserved for destructive and failed
+  states (CF-09).
 
-## Was NICHT dazugehört
+## What does NOT belong
 
-- Kein zweiter Beleg an anderer Stelle (Datei-Hash, Trackposition, Pack) für dieselbe Frage.
-- Kein Abgleich gegen alle eigenen Uploads.
-- Keine Ablehnung als Quittung: eine Ablehnung wird gelöscht, nicht gemerkt.
+- No second proof elsewhere (file hash, track position, pack) for the same question.
+- No comparison against all our own uploads.
+- No rejection as a receipt: a rejection is deleted, not remembered.

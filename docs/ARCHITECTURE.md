@@ -6,8 +6,8 @@ does it go?** **What unit does it work on?** The three diagrams are the same sys
 ## Zoom 1 — the trigger, and nothing else
 
 ```
-Auslöser
-   │   manuell · Zeitplan · Ankunft
+Trigger
+   │   manual · schedule · arrival
    ▼
 Dispatcher
    │
@@ -15,7 +15,7 @@ Dispatcher
 Seeder
    │
    ▼
-Warteschlange
+Queue
 ```
 
 A run exists because something asked for it: a person pressed a button, a slot fell due, or a file appeared. The
@@ -28,7 +28,7 @@ looks at the ids that arrived. That is why the trigger does not appear again in 
 ## Zoom 2 — the direction
 
 ```
-Warteschlange
+Queue
    │        │
    ▼        ▼
 Download  Upload
@@ -45,18 +45,18 @@ Download            Upload
    │                   │
  ┌─┴──┐            ┌───┴──┐
  ▼    ▼            ▼      ▼
-Einzel Pack      Einzel  Pack
+Single Pack      Single  Pack
 ```
 
-Inside a direction there are exactly two units. **Einzel** works on one file: one language to fetch, or the text
+Inside a direction there are exactly two units. **Single** works on one file: one language to fetch, or the text
 tracks of one file to send. **Pack** works on a whole season: one archive to unpack, or one container per language
 carrying all episodes. That is the last branch — deeper there is only the leaf itself.
 
 | Direction | Unit | What it works on | Paper |
 | --- | --- | --- | --- |
-| Download | Einzel | one language of one media file | [SINGLE-DOWNLOAD.md](SINGLE-DOWNLOAD.md) |
+| Download | Single | one language of one media file | [SINGLE-DOWNLOAD.md](SINGLE-DOWNLOAD.md) |
 | Download | Pack | one season archive of a site | [SEASON-PACK-DOWNLOAD.md](SEASON-PACK-DOWNLOAD.md) |
-| Upload | Einzel | the text tracks of one media file | [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md) |
+| Upload | Single | the text tracks of one media file | [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md) |
 | Upload | Pack | one language across one season | [SEASON-PACK-UPLOAD.md](SEASON-PACK-UPLOAD.md) |
 
 ## What is the same in all three zooms
