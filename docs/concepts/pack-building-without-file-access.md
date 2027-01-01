@@ -1,7 +1,7 @@
 # Pack building without file access
 
-Concept paper. Order of the operator 13.12.2026: "Erarbeite ein neues Konzept für Packbildung mit GPT zusammen.
-Effizienz, wenig bis keine IO Zugriffe."
+Concept paper. Order of the operator 13.12.2026: work out a new pack-building concept together with GPT.
+Efficiency, little to no IO access.
 
 ## Why
 

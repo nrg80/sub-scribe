@@ -55,7 +55,6 @@ internal static class MediaNameParser
         @"[\.\s_-][Ss](?<season>\d{1,2})[Ee](?<episode>\d{1,3})(?:[\.\s_-]|$)",
         RegexOptions.Compiled);
 
-    /// <summary>UP-06: the "1x01" spelling of season/episode (also "01x01", "2x8"). Common in
     /// Italian and older scene releases; read as a series marker like SxxExx.</summary>
     private static readonly Regex SeasonXEpisodePattern = new(
         @"(?<![\d])(?:^|[\.\s_\[\(])(?<season>[1-9]\d?)[xX](?<episode>\d{1,3})(?:[\.\s_\-\)\]]|$)",
@@ -129,14 +128,7 @@ internal static class MediaNameParser
     internal static ParsedMediaName Parse(string fileName)
     {
 
-        // TM-25 (11.10.2026, operator decision): names that dress their letters in presentation forms
-        // ("[𝐜𝐅𝐩𝐑] 𝐃𝐀𝐅𝐓 𝐒𝐓𝐀𝐓𝐄 (𝟐𝟎𝟐𝟒)") hide EVERYTHING from the parser — the bold digits are not a year
-        // to any of the patterns below, so such a name yielded the whole string as title and no year
-        // (measured: 0 of 12 resolved). Folding is applied only when such a character is present, so
-        // ordinary names pass through byte-identical and nothing else can shift.
-        // ST-41 (24.11.2026): the same fold the archive side reads with (Text.TextFold) replaces the
-        // old Unicode normalization — that one needs ICU, so on a host without it this branch did
-        // nothing at all and the parser saw the dressed name anyway.
+// ST-41, TM-25
         fileName = TextFold.Normalize(fileName);
         if (string.IsNullOrWhiteSpace(fileName))
         {
@@ -272,9 +264,9 @@ internal static class MediaNameParser
         string title = NormalizeTitle(head);
 
         // Drop trailing quality tags that survived parsing.
-        foreach (var tag in TrailingTitleStrip)
+        foreach (var dayName in TrailingTitleStrip)
         {
-            int idx = title.LastIndexOf(tag, StringComparison.OrdinalIgnoreCase);
+            int idx = title.LastIndexOf(dayName, StringComparison.OrdinalIgnoreCase);
             if (idx > 3)
             {
                 title = title[..idx].TrimEnd(" ._-".ToCharArray());
@@ -329,17 +321,17 @@ internal static class MediaNameParser
         var kept = new List<string>();
         foreach (var word in words)
         {
-            bool isTag = false;
-            foreach (var tag in TitleEndTokens)
+            bool isDay = false;
+            foreach (var dayName in TitleEndTokens)
             {
-                if (word.Equals(tag, StringComparison.OrdinalIgnoreCase))
+                if (word.Equals(dayName, StringComparison.OrdinalIgnoreCase))
                 {
-                    isTag = true;
+                    isDay = true;
                     break;
                 }
             }
 
-            if (isTag)
+            if (isDay)
             {
                 break;
             }

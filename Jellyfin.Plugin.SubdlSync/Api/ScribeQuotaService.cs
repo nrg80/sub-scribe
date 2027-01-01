@@ -54,10 +54,7 @@ public class ScribeQuota : ControllerBase
     // different path (quota query per source instead of one /me call) — and with the same
     // five-minute deadline, so that reloading the page triggers no third-party calls.
     //
-    // SR-42 (operator order 20.12.2026: "es wird anscheinend gewartet bis antworten von allen apis
-    // vorliegen und dann gezeichnet. das einfach pro source pollen und dann einzeln zeichnen"):
-    // the cache is per SOURCE, not one list for everything. A page that asks one source at a time
-    // draws each bar as soon as that source answers, instead of waiting for the slowest one.
+// SR-42
     private static readonly System.Collections.Generic.Dictionary<string, (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)> _cachedRows =
         new(StringComparer.Ordinal);
 
@@ -98,14 +95,14 @@ public class ScribeQuota : ControllerBase
         // SR-22: the rows of all sources stand beside the old answer. They are fetched BEFORE the lock
         // — an await in a lock body is not allowed in C# (CS1996), and the lock should
         // anyway protect only the cache, not wrap a network call.
-        var zeilen = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false);
 
         lock (CacheLock)
         {
             if (_cached.HasValue && _cached.Value.ExpiresUtc > DateTime.UtcNow
                 && string.Equals(_cached.Value.Key, key, StringComparison.Ordinal))
             {
-                return Ok(WrapWithSources(_cached.Value.Body, _cached.Value.FetchedUtc, cached: true, zeilen));
+                return Ok(WrapWithSources(_cached.Value.Body, _cached.Value.FetchedUtc, cached: true, rows));
             }
         }
 
@@ -131,7 +128,7 @@ public class ScribeQuota : ControllerBase
                 _cached = (DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow, key, root);
             }
 
-            return Ok(WrapWithSources(root, DateTime.UtcNow, cached: false, zeilen));
+            return Ok(WrapWithSources(root, DateTime.UtcNow, cached: false, rows));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -195,9 +192,7 @@ public class ScribeQuota : ControllerBase
             return coord.PendingFireReason(upload: true);
         }
 
-        // UP-29 (operator order 15.11.2026, "that should have been the case long ago"): the maintenance slots carry
-        // their reason the same way. They deferred for one cause only — a busy run lock — but they used
-        // to print the previous run's text beside a fresh moment, exactly like the direction rows did.
+// UP-29
         if (string.Equals(workerKey, "SubdlSyncDatabaseRefreshTask", StringComparison.Ordinal))
         {
             return coord.PendingMaintenanceReason("refresh");
@@ -220,10 +215,7 @@ public class ScribeQuota : ControllerBase
     {
         var entries = new System.Collections.Generic.List<object>();
 
-        // LG-17 (operator order 19.10.2026): the switched-off directions belong on the SAME line as the
-        // deferral ("as status text where the deferred fire at x pm also stands"), so they travel in the
-        // same payload. Read before any early return — a page with nothing deferred still has to state
-        // that a direction is off.
+// LG-17
         var offEntries = StatusNotes();
         try
         {
@@ -253,23 +245,13 @@ public class ScribeQuota : ControllerBase
                     Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
                     StringComparison.Ordinal);
 
-                // UP-24 (operator decision 04.11.2026): a failure keeps its voice until the worker's
-                // NEXT run succeeds — not only while a retry happens to be pending. The row's own red
-                // lamp says "failed" (or yellow "defer" while a fire waits) but it never carries the
-                // cause, so without this the reason vanishes the moment the fire is consumed.
-                // A worker with nothing to report stays silent: no fire and no failure, no entry.
+// UP-24
                 if (!hasFire && !isFailed)
                 {
                     continue;
                 }
 
-                // UP-29 (operator finding 15.11.2026, "defer by 15 min appears nowhere,
-                // instead defer to the old anchor"): the reason is taken from the PENDING FIRE,
-                // not from the worker row. The row is the last run's verdict and — by design, UP-24 —
-                // keeps its text until the next successful run; pairing it with a fresh moment printed
-                // "download quota/rate limit — rescheduled — next attempt 4:24 AM" while the real wait
-                // was the library scan that had just deferred the seed by 15 minutes. The direction
-                // mapping lives in the helper, so this loop stays direction-blind (UP-24).
+// UP-24, UP-29
                 var fireReason = PendingReasonForWorker(coord, worker.Key);
 
                 var reason = string.Empty;
@@ -295,14 +277,7 @@ public class ScribeQuota : ControllerBase
                     reason = fireReason ?? string.Empty;
                 }
 
-                // DL-23 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
-                // postprocessing order has its OWN line on the page ("Postprocessing due <when>", UP-27),
-                // so it must not be repeated here — the same moment stood twice, once as "Postprocessing
-                // due 9:04 PM" and once as "Postproc.: schedule — next attempt Wed 9:04 PM".
-                // UP-32 had given it the word "schedule" on this line; that turned a duplicate into a
-                // duplicate with a nicer word. The schedule is the other line's job. What stays is the one
-                // thing this line alone can say: a FAILED postprocessing run, whose cause would otherwise
-                // vanish (UP-24).
+// DL-23, UP-24, UP-27, UP-32
                 if (string.Equals(worker.Key, Jellyfin.Plugin.SubScribe.Registry.WorkerOffState.PostprocessWorkerKey, StringComparison.Ordinal)
                     && !isFailed)
                 {
@@ -313,7 +288,7 @@ public class ScribeQuota : ControllerBase
                 // it showed only the earlier one (SR-24) — the daily fire was thereby invisible, although it stood
                 // in the file and the worker line carried it. The direction assignment lives in the helper,
                 // so that this loop stays direction-blind (UP-24, DL-23).
-                var zweites = SecondFireForWorker(coord, worker.Key);
+                var secondEntry = SecondFireForWorker(coord, worker.Key);
 
                 entries.Add(new
                 {
@@ -323,8 +298,8 @@ public class ScribeQuota : ControllerBase
                     due = hasFire
                         ? due.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
                         : string.Empty,
-                    due2 = zweites.Iso,
-                    due2Kind = zweites.Kind
+                    due2 = secondEntry.Iso,
+                    due2Kind = secondEntry.Kind
                 });
             }
         }
@@ -365,23 +340,23 @@ public class ScribeQuota : ControllerBase
         }
 
         if (!upload.HasValue
-            || !coord.TryDirectionFires(upload.Value, out DateTime topfTag, out DateTime topfStunde)
-            || topfTag == default
-            || topfStunde == default)
+            || !coord.TryDirectionFires(upload.Value, out DateTime potDay, out DateTime potHour)
+            || potDay == default
+            || potHour == default)
         {
             return (string.Empty, string.Empty);
         }
 
-        bool tagIstSpaeter = topfTag > topfStunde;
-        DateTime spaeter = tagIstSpaeter ? topfTag : topfStunde;
-        return (spaeter.ToString("O", System.Globalization.CultureInfo.InvariantCulture), tagIstSpaeter ? "daily" : "hourly");
+        bool dayIsLater = potDay > potHour;
+        DateTime later = dayIsLater ? potDay : potHour;
+        return (later.ToString("O", System.Globalization.CultureInfo.InvariantCulture), dayIsLater ? "daily" : "hourly");
     }
 
     /// <summary>
     /// SR-42 (operator instruction 02.12.2026: "Recovery fire (latest of the single daily recovery fires
     /// including jitter from ss, os, subdl)"): the ONE restart fire of the fetch, as the
     /// schedule keeps it — the collector keeps the latest of all pending appointments (SR-24),
-    /// and every source brings its rolled extra along (30..300 min, SR-24). The bars show
+    /// and every source brings its rolled extra langs (30..300 min, SR-24). The bars show
     /// by contrast only what the source reports itself: its counter and its own deadline.
     /// </summary>
     /// <returns>The point in time in UTC, or null when no fire is pending.</returns>
@@ -430,10 +405,7 @@ public class ScribeQuota : ControllerBase
                 notes.Add("upload manual");
             }
 
-            // LG-17 (operator order 19.10.2026, "Upload Postprocessing off please replace completely with manual
-            // setting"): the postprocessing has exactly ONE wording
-            // is off or the cadence sits on Manual, the fact is the same: it does not run by itself, and
-            // its button does. No "off" for this worker.
+// LG-17
             if (!config.IsUploadEnabled(SubtitleProvider.Subdl) || manual(postKey, config))
             {
                 notes.Add("upload postprocessing manual");
@@ -452,6 +424,17 @@ public class ScribeQuota : ControllerBase
             if (off(Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.LibraryIdsWorkerKey, config))
             {
                 notes.Add("library ids off");
+            }
+
+            // Status notes for operator-visible toggle defaults (operator request 01.01.2027).
+            if (config.QaDownloadAutoSync == false)
+            {
+                notes.Add("auto-sync off");
+            }
+
+            if (config.AllocateMissingLanguageCodes != true)
+            {
+                notes.Add("language code allocation off");
             }
         }
         catch
@@ -490,8 +473,8 @@ public class ScribeQuota : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <returns>One row per counter and source; empty as long as the registry does not stand.</returns>
     /// <summary>
-    /// SR-42 (operator order 20.12.2026: „das einfach pro source pollen und dann einzeln
-    /// zeichnen"): the rows of ONE source. The page asks source by source and draws each bar the
+    /// SR-42 (operator order 20.12.2026: "just poll per source and then draw individually"):
+    /// the rows of ONE source. The page asks source by source and draws each bar the
     /// moment its answer is there — before, one answer carried every source and the page waited
     /// for the slowest one before it drew anything.
     /// </summary>
@@ -508,7 +491,7 @@ public class ScribeQuota : ControllerBase
         }
 
         var rows = await QuotaRowsForSourceAsync(key, cancellationToken).ConfigureAwait(false);
-        return Ok(new { key, name = QuelleName(key), cached = true, rows });
+        return Ok(new { key, name = SourceName(key), cached = true, rows });
     }
 
     /// <summary>
@@ -528,19 +511,14 @@ public class ScribeQuota : ControllerBase
         return rows;
     }
 
-    // SR-30 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
-    // the order subsouce, subdl, os"): the bars follow the same order as cards, tabs and runs — the
-    // operator's stored list, otherwise the seats. The order of the self-report is NOT authoritative
-    // for that: it leads with SubDL, because that is where the account sits, and the bars would
-    // thereby lag behind the page.
-    // SR-42: wyzie.io stands BEFORE opensubtitles.com, exactly like its light on the page.
+// SR-30, SR-42
     private static System.Collections.Generic.List<string> QuotaOrder()
     {
         var plugin = Plugin.Instance;
-        var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
+        var row = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
             .DisplayKeys(plugin?.Configuration)
             .ToList();
-        return reihe;
+        return row;
     }
 
     /// <summary>
@@ -577,14 +555,14 @@ public class ScribeQuota : ControllerBase
                     DataFolder: plugin.DataFolderPath),
                 plugin.Configuration ?? new PluginConfiguration());
 
-            foreach (var quelle in registry.Status.Where(q => string.Equals(q.Key, key, StringComparison.Ordinal)))
+            foreach (var source in registry.Status.Where(q => string.Equals(q.Key, key, StringComparison.Ordinal)))
             {
-                foreach (var richtung in new[] { true, false })
+                foreach (var moveDirection in new[] { true, false })
                 {
-                    Jellyfin.Plugin.SubScribe.Sources.SourceQuotaAnswer antwort;
+                    Jellyfin.Plugin.SubScribe.Sources.SourceQuotaAnswer response;
                     try
                     {
-                        antwort = await quelle.QuotaAsync(richtung, ct).ConfigureAwait(false);
+                        response = await source.QuotaAsync(moveDirection, ct).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
@@ -592,15 +570,15 @@ public class ScribeQuota : ControllerBase
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", quelle.Key, richtung ? "downloads" : "requests", ex.Message);
+                        _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", source.Key, moveDirection ? "downloads" : "requests", ex.Message);
                         // SR-40: an error while reading is no statement about the quota — the
                         // row stays and names it. Before, the whole block of the source disappeared
                         // together with the exception.
                         rows.Add(new
                         {
-                            key = quelle.Key,
-                            name = quelle.Name,
-                            direction = richtung ? "downloads" : "requests",
+                            key = source.Key,
+                            name = source.Name,
+                            direction = moveDirection ? "downloads" : "requests",
                             plan = (string?)null,
                             state = "Unreadable",
                             limit = 0,
@@ -615,7 +593,7 @@ public class ScribeQuota : ControllerBase
                     // SR-40: only a source WITHOUT a quota gets no row. One that keeps one and just
                     // cannot read it at the moment keeps its row — otherwise a failed login
                     // (HTTP 503, measured 30.11.2026) takes the bar with it.
-                    if (!antwort.KeepsQuota)
+                    if (!response.KeepsQuota)
                     {
                         continue;
                     }
@@ -623,31 +601,31 @@ public class ScribeQuota : ControllerBase
                     // SR-40: the row shows the truth of ITS pot. When the verdict belongs to the
                     // other pot, the answer carries the row's own numbers in `BarRow` — the run
                     // keeps reading the verdict above.
-                    var reihe = antwort.BarRow ?? antwort;
+                    var row = response.BarRow ?? response;
                     rows.Add(new
                     {
-                        key = quelle.Key,
-                        name = quelle.Name,
+                        key = source.Key,
+                        name = source.Name,
                         // SR-40: a source without its own fetch quota names its row after the
                         // window of its rate ("requests (hour)"), not after a direction that does
                         // not exist there.
                         // SR-40: a real quota keeps its direction and gets the window
                         // behind it ("downloads (day)") — the earlier form put the window IN PLACE OF
                         // the direction, which at subdl.com would have turned "downloads" into "requests".
-                        direction = antwort.Window is { Length: > 0 } fenster839
-                            ? "requests (" + fenster839 + ")"
-                            : (richtung ? "downloads" : "requests")
-                                + (antwort.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
-                        plan = antwort.Plan,
+                        direction = response.Window is { Length: > 0 } window839
+                            ? "requests (" + window839 + ")"
+                            : (moveDirection ? "downloads" : "requests")
+                                + (response.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
+                        plan = response.Plan,
                         // SR-40: the row shows the truth of ITS pot. When the verdict belongs to
                         // the other pot, the answer carries the row's own numbers in `BarRow` —
                         // the run keeps reading the verdict above.
-                        state = reihe.State.ToString(),
-                        limit = reihe.Limit,
-                        remaining = reihe.Remaining,
-                        used = reihe.Limit > 0 && reihe.Remaining >= 0 ? reihe.Limit - reihe.Remaining : 0,
-                        resetAtUtc = reihe.ResetAtUtc?.ToString("O"),
-                        reason = reihe.Reason
+                        state = row.State.ToString(),
+                        limit = row.Limit,
+                        remaining = row.Remaining,
+                        used = row.Limit > 0 && row.Remaining >= 0 ? row.Limit - row.Remaining : 0,
+                        resetAtUtc = row.ResetAtUtc?.ToString("O"),
+                        reason = row.Reason
                     });
                 }
             }
@@ -676,7 +654,7 @@ public class ScribeQuota : ControllerBase
     /// </summary>
     /// <param name="key">The source key.</param>
     /// <returns>The name the source carries in the status list, or the key itself.</returns>
-    private static string QuelleName(string key)
+    private static string SourceName(string key)
     {
         try
         {
@@ -715,17 +693,17 @@ public class ScribeQuota : ControllerBase
     // step — the new rows stand beside them.
     private static object WrapWithSources(JsonElement me, DateTime fetchedUtc, bool cached, System.Collections.Generic.List<object> rows)
     {
-        var alt = (System.Collections.Generic.IDictionary<string, object?>)ToDictionary(Wrap(me, fetchedUtc, cached));
-        alt["sources"] = rows;
-        return alt;
+        var previous = (System.Collections.Generic.IDictionary<string, object?>)ToDictionary(Wrap(me, fetchedUtc, cached));
+        previous["sources"] = rows;
+        return previous;
     }
 
     private static System.Collections.Generic.Dictionary<string, object?> ToDictionary(object anonym)
     {
         var map = new System.Collections.Generic.Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var feld in anonym.GetType().GetProperties())
+        foreach (var field in anonym.GetType().GetProperties())
         {
-            map[feld.Name] = feld.GetValue(anonym);
+            map[field.Name] = field.GetValue(anonym);
         }
 
         return map;
@@ -757,12 +735,12 @@ public class ScribeQuota : ControllerBase
     /// SR-30: the place of a source in the display order; what the order does not name
     /// stands at the back.
     /// </summary>
-    /// <param name="reihe">The display order as keys.</param>
+    /// <param name="row">The display order as keys.</param>
     /// <param name="key">The key of the source.</param>
     /// <returns>The place, or <see cref="int.MaxValue"/>.</returns>
-    private static int Rang(System.Collections.Generic.List<string> reihe, string key)
+    private static int Rang(System.Collections.Generic.List<string> row, string key)
     {
-        int platz = reihe.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
-        return platz < 0 ? int.MaxValue : platz;
+        int slot = row.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        return slot < 0 ? int.MaxValue : slot;
     }
 }

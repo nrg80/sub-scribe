@@ -206,7 +206,7 @@ public static class FfmpegTools
     /// <param name="proc">The running process.</param>
     /// <param name="logger">Log for the case that it does not work.</param>
     /// <param name="mediaPath">For the message only.</param>
-    private static void BeendeHart(Process proc, ILogger logger, string mediaPath)
+    private static void FinishHart(Process proc, ILogger logger, string mediaPath)
     {
         try
         {
@@ -292,11 +292,7 @@ public static class FfmpegTools
                 return (result, -1);
             }
 
-            // UP-03 (operator approval 18.11.2026, "yes"): a cancellation now REALLY ends ffmpeg.
-            // Previously only the wait broke off (`WaitForExitAsync(ct)`), the process kept running and
-            // wrote into a directory that the finally block had just deleted — invisible in the
-            // regular run, with the lookahead run (ExtractionLookahead) it would be an
-            // orphan process that overtakes the next extraction.
+// UP-03
             string stderr;
             try
             {
@@ -305,7 +301,7 @@ public static class FfmpegTools
             }
             catch (OperationCanceledException)
             {
-                BeendeHart(proc, logger, mediaPath);
+                FinishHart(proc, logger, mediaPath);
                 throw;
             }
 
@@ -457,7 +453,7 @@ public static class FfmpegTools
                 psi.ArgumentList.Add("language=" + kv.Value);
             }
 
-            // ST-06: the forced disposition rides along with an ADDITIVE tag. `+forced` is applied on
+            // ST-06: the forced disposition rides langs with an ADDITIVE tag. `+forced` is applied on
             // top of what the stream already has; the bare `forced` would RESET the stream's whole
             // disposition set (measured: default=1 became default=0), so a rewrite meant to add a
             // language would quietly strip a default flag. Only positions already measured as forced
@@ -635,9 +631,9 @@ public static class FfmpegTools
             }
 
             // Collect (global index, tag, forced) triples, then renumber by order of the global index.
-            var raw = new List<(int ContainerIndex, string? Tag, bool Forced)>();
+            var raw = new List<(int ContainerIndex, string? TrackDay, bool Forced)>();
             int current = -1;
-            string? currentTag = null;
+            string? currentDay = null;
             bool currentForced = false;
             foreach (var lineRaw in stdout.Split('\n'))
             {
@@ -646,16 +642,16 @@ public static class FfmpegTools
                 {
                     if (current >= 0)
                     {
-                        raw.Add((current, currentTag, currentForced));
+                        raw.Add((current, currentDay, currentForced));
                     }
 
                     current = int.TryParse(line[6..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : -1;
-                    currentTag = null;
+                    currentDay = null;
                     currentForced = false;
                 }
                 else if (line.StartsWith("TAG:language=", StringComparison.Ordinal) && current >= 0)
                 {
-                    currentTag = line[13..].Trim();
+                    currentDay = line[13..].Trim();
                 }
                 else if (line.Equals("DISPOSITION:forced=1", StringComparison.OrdinalIgnoreCase))
                 {
@@ -665,7 +661,7 @@ public static class FfmpegTools
 
             if (current >= 0)
             {
-                raw.Add((current, currentTag, currentForced));
+                raw.Add((current, currentDay, currentForced));
             }
 
             raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));
@@ -673,9 +669,9 @@ public static class FfmpegTools
             var forced = new HashSet<int>();
             for (int pos = 0; pos < raw.Count; pos++)
             {
-                if (!string.IsNullOrEmpty(raw[pos].Tag))
+                if (!string.IsNullOrEmpty(raw[pos].TrackDay))
                 {
-                    tags[pos] = raw[pos].Tag!;
+                    tags[pos] = raw[pos].TrackDay!;
                 }
 
                 if (raw[pos].Forced)
@@ -764,7 +760,7 @@ public static class FfmpegTools
             bool currentForced = false;
             string currentCodec = string.Empty;
 
-            void Schliesse()
+            void Close()
             {
                 if (current >= 0)
                 {
@@ -777,7 +773,7 @@ public static class FfmpegTools
                 var line = lineRaw.Trim();
                 if (line.StartsWith("index=", StringComparison.Ordinal))
                 {
-                    Schliesse();
+                    Close();
                     current = int.TryParse(line[6..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : -1;
                     currentLanguage = null;
                     currentTitle = null;
@@ -802,16 +798,16 @@ public static class FfmpegTools
                 }
             }
 
-            Schliesse();
+            Close();
             raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));
 
-            var liste = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);
+            var list = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);
             for (int pos = 0; pos < raw.Count; pos++)
             {
-                liste.Add((pos, raw[pos].Language, raw[pos].Title, raw[pos].Forced, raw[pos].Codec));
+                list.Add((pos, raw[pos].Language, raw[pos].Title, raw[pos].Forced, raw[pos].Codec));
             }
 
-            return liste;
+            return list;
         }
         catch (OperationCanceledException)
         {

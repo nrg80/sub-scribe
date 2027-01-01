@@ -10,10 +10,8 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// DL-22 (operator order 08.10.2026): the auto-sync is a WORKER of its own.
+// DL-22
 //
-// THE CONTRACT, in the operator's words: "Then it is handed the sub and it gives status
-// and output back" — it is handed the subtitle, and it hands back a status and its output.
 //
 // WHAT THIS TYPE IS. A worker, not a helper: it owns the decision of what happened per file, it
 // reports its own status and detail, and the caller does not have to re-derive the rules to read
@@ -29,10 +27,7 @@
 // fit path cannot bypass the stopwatch by forgetting to wrap it. The caller keeps the accounting
 // (limiter + run total), because those are the run's books.
 //
-// WHAT IS DELIBERATELY NOT HERE. No file writing, no slot numbering, no statistics counters, no
-// hunt decision across candidates — the operator's own cut. A correction that filed itself into
-// 01/99 would be two writers for one directory, and the count of what was really MOVED (DL-25)
-// is the run's number, not the worker's.
+// DL-25
 
 using System;
 using System.Diagnostics;
@@ -138,8 +133,7 @@ public static class AutoSyncWorker
     {
         if (!switchedOn)
         {
-            // Standing down is not a failure: the operator turned the switch off, so nothing was
-            // asked of this worker and nothing is broken (LG-17: grey, not red).
+// LG-17
             return new Outcome(
                 Statuses.Disabled, false, srtText, "alignment switched off", 0, false, false);
         }

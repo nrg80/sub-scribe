@@ -29,7 +29,6 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// foreign field we cannot read must cost one candidate, never the cycle.
 /// </para>
 /// <para>
-/// The same read also notes WHAT arrived, because "our parser was intolerant" and "the field came
 /// back as a fraction" are different facts and only the second one is reportable to SubDL.
 /// </para>
 /// </summary>

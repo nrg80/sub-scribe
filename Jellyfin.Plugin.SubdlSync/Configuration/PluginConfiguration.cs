@@ -122,7 +122,6 @@ public enum PruneMode
     Manual
 }
 
-
 /// <summary>
 /// Log verbosity (LG-01).
 /// </summary>
@@ -262,15 +261,7 @@ public class PluginConfiguration : BasePluginConfiguration
     {
         // CF-01: default = NO library selected (explicit opt-in)
         SelectedLibraries = new List<string>();
-        // RS-01 (03.10.2026, user decision): the transfer RATE per hour, clamped 100-500. It paces
-        // the interval between two real transfers (3600/rate, ±30 %, RS-03) — it is NOT a ceiling.
-        // The plugin kept a per-run hourly call bucket here until 03.10.2026 and could stop a run on
-        // it; SubDL publishes DAILY counters only, so that budget was our own invention and stopped
-        // runs the server would have allowed. Removed.
-        // (17.09.2026): default raised 100 -> 400, range 100-500 (user decision, Matrix DM)
-        // Operator order 18.11.2026: range 50-500, default 450 — SubDL allows 500 uploads or
-        // downloads per hour, so the ceiling of the range IS the server's own limit and the
-        // default sits just below it (RS-01).
+// RS-01, RS-03
         UploadsPerHour = 450;
         // UP-25: default DryRun OFF — user explicitly wants uploads to run live when enabled.
         DryRun = false;
@@ -360,15 +351,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// is worse than none, because it claims a choice that does not exist.
     /// </summary>
     /// <summary>
-    /// Gets or sets a value indicating whether the UPLOAD pipeline also runs on
     /// new media arrivals (user decision 09.09.2026, symmetric to DownloadOnArrival).
     /// Independent of the scheduled rhythm below. DEFAULT ON (user decision 09.09.2026).
     /// </summary>
     public bool UploadOnArrival { get; set; } = true;
 
-
     /// <summary>
-    /// Gets or sets a value indicating whether the DOWNLOAD pipeline also runs on
     /// new media arrivals (user decision 09.09.2026) — independent of the upload
     /// direction's OnArrival mode; combines with DownloadRefetchInterval (the
     /// per-item refetch gap still applies, new arrivals always pass immediately).
@@ -462,8 +450,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// still uploads). The legacy <see cref="UploadEnabled"/> does NOT answer here (CF-13).
     /// </summary>
     public bool? TvSubtitlesUploadEnabled { get; set; }
-
-
 
     #endregion
 
@@ -789,7 +775,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// QA-02 (user decision 30.09.2026): allocate missing language codes to the media files
     /// themselves. Expert / General.
     /// <para>
-    /// A subtitle track with no language tag, or the literal <c>und</c>/<c>undefined</c>, cannot be
     /// mapped: <see cref="LanguageMapper.MapToSubdl"/> invents the code <c>UN</c> through its
     /// two-letter fallback, and a null tag produces no registry row at all. Either way every reader
     /// of the embedded area is answered from nothing — the language reads as absent for a track
@@ -847,8 +832,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// digging is opt-in. Clamp 1–100.
     /// </summary>
     public int SearchMaxPages { get; set; } = 3;
-
-
 
     /// <summary>Gets or sets a value indicating whether the download pipeline runs in dry-run mode (no file writes, no external subs placed).</summary>
     public bool DownloadDryRun { get; set; } = false;
@@ -1122,10 +1105,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QaOwnUploadCheck { get; set; } = true;
 
     /// <summary>
-    /// UP-11 (user decision 10.09.2026): resolve 'und' (undefined-language) subtitle
     /// streams via language detection before upload. ON: the detected language replaces
     /// the tag and the stream uploads normally; detection failure → skip. OFF: every
-    /// 'und' stream is removed from the upload set (skip, logged). Default: on.
     /// </summary>
     public bool UploadResolveUnd { get; set; } = true;
 
@@ -1239,7 +1220,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// in both cases. A third value would be a position for an address, and the addresses are not
     /// sources.
     /// </para>
-    /// </summary>
     public enum DownloadSourceOrder
     {
         /// <summary>SubDL first, the tvst family (its page for this media type) when SubDL has nothing.</summary>

@@ -119,13 +119,11 @@ public static class BrokenSubtitleReports
         {
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
-            // UP-51 (operator instruction 07.12.2026: "also the tolerance"): the gate's bracket is
-            // part of the measurement. A recipient who only reads "2394s vs. 1290s" cannot judge
-            // whether that is within range — the tolerance tells them, without them knowing the setting.
-            int? toleranz = NumberAfter(text, "tolerance ±");
+// UP-51
+            int? tolerance = NumberAfter(text, "tolerance ±");
             if (span != null && runtime != null)
             {
-                return RuntimeMismatch(span.Value, runtime.Value, toleranz);
+                return RuntimeMismatch(span.Value, runtime.Value, tolerance);
             }
 
             return null;
@@ -212,7 +210,7 @@ public static class BrokenSubtitleReports
             return null;
         }
 
-        string datei = (mediaFile ?? string.Empty).Trim();
+        string file = (mediaFile ?? string.Empty).Trim();
         string subject = listedUnderLanguage
             ? "Package " + id + " ('" + release + "')"
             : "Package " + id + " ('" + release + "', " + lang + ")";
@@ -220,9 +218,9 @@ public static class BrokenSubtitleReports
         // UP-51: the measured file comes BEFORE the finding — without it, a report about a
         // season pack does not say which episode is affected. The name goes in completely, unabridged:
         // a truncated file cannot be found again by the recipient.
-        if (datei.Length > 0)
+        if (file.Length > 0)
         {
-            subject += " — for \"" + datei + "\"";
+            subject += " — for \"" + file + "\"";
         }
 
         string category;

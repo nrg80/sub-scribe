@@ -60,27 +60,7 @@ public sealed class SourceRegistry
     /// </para>
     /// </summary>
     public static IReadOnlyList<SourceCapabilities> Seats { get; } =
-        // SR-29 (operator announcement 30.11.2026: "please sort subsource to pos 3 in the
-        // order by default"): subsource.net sits on the third seat, behind SubDL and
-        // tvsubtitles, ahead of moviesubtitles and opensubtitles. The line here is the order —
-        // cards, registers and the query fallback read it (CF-22/SR-05).
-        // SR-30 (operator announcement 30.11.2026: "Ss is no.1. subdl is no. 2. Tvst is no. 3. Mst is no.4.
-        // os is no. 5"): the default order is set anew — the fifth source leads.
-        // SR-29 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
-        // tvsubtitles.net, that is in place 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
-        // moviesubtitles.org, opensubtitles.com.
-        // SR-32 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
-        // vorletzter vor os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
-        // SR-29 (operator instruction 20.12.2026: "bitte einbauen, vor moviesubtitles"):
-        // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
-        // far more films there, but its strength is English, so it must not stand before the
-        // German-carrying sources.
-        // SR-29 (operator instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"): addic7ed.com sits
-        // directly in front of tvsubtitles.net — both media types, German included, but it is addressed
-        // by NAME only, so a run that knows just an id cannot enter it and it must not lead.
-        // SR-30 (Bedieneranweisung 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
-        // 5: yts-subs, 6: mst, 7: subdl 8: os, 9: wyzie" — die Vorgabe der Reihenfolge, nicht die
-        // gespeicherte Liste des Bedieners (die weiter Vorrang hat).
+// CF-22, SR-05, SR-29, SR-30, SR-32
         new[] { SubsourceEngine.Seat, Subf2mEngine.Seat, Addic7edEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, SubdlEngine.Seat, OsEngine.Seat, Wyzie.WyzieEngine.Seat };
 
     /// <summary>SR-05: the seat of a source, or null for a name this build does not know.</summary>
@@ -189,39 +169,38 @@ public sealed class SourceRegistry
         SourceSettingsSeed.Ensure(context.DataFolder, config);
 
         // ST-28: carry over the direction switches where they still sit in the plugin configuration.
-        // A marker of its own so that the carry-over also reaches an instance whose migration
         // (ST-27) ran long ago.
-        var richtungen = SourceSettingsSeed.EnsureDirectionSwitches(context.DataFolder, config);
+        var moveDirections = SourceSettingsSeed.EnsureDirectionSwitches(context.DataFolder, config);
         _ = SourceSettingsSeed.EnsureSubdlSwitches(context.DataFolder, config);   // ST-28
-        if (richtungen.Count > 0)
+        if (moveDirections.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the upload/download switch of {Count} source(s) now lives in their own file "
                 + "(ST-28): {Keys}",
-                richtungen.Count,
-                string.Join(", ", richtungen));
+                moveDirections.Count,
+                string.Join(", ", moveDirections));
         }
 
         // ST-28: carry over the account password (old value from the plugin configuration), marker of its own.
-        var zugang = SourceSettingsSeed.EnsureCredentials(context.DataFolder, config);
-        if (zugang.Count > 0)
+        var credentials = SourceSettingsSeed.EnsureCredentials(context.DataFolder, config);
+        if (credentials.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the account password of {Count} source(s) now lives in their own file "
                 + "(ST-28): {Keys}",
-                zugang.Count,
-                string.Join(", ", zugang));
+                credentials.Count,
+                string.Join(", ", credentials));
         }
 
         // ST-29: the same carry-over for packs and report, marker of its own.
-        var faehigkeiten = SourceSettingsSeed.EnsureCapabilitySwitches(context.DataFolder, config);
-        if (faehigkeiten.Count > 0)
+        var capabilities = SourceSettingsSeed.EnsureCapabilitySwitches(context.DataFolder, config);
+        if (capabilities.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own file "
                 + "(ST-29): {Keys}",
-                faehigkeiten.Count,
-                string.Join(", ", faehigkeiten));
+                capabilities.Count,
+                string.Join(", ", capabilities));
         }
 
         // SR-05: SubDL always sits in the pack slot — this source's switch decides one level
@@ -245,10 +224,6 @@ public sealed class SourceRegistry
         var msub = new MsubEngine(
             context.Msub, context, Settings(context, MsubEngine.SourceKey, MsubEngine.Declared));
 
-        // The fourth source: it reads its credentials (consumer key, account, password) from its
-        // own file and is handed the run's HttpClient — it builds neither client nor
-        // connection itself. It knows no operator upload switch in the plugin configuration;
-        // its switch sits in its own file, as with the others.
         var os = new OsEngine(context, Settings(context, OsEngine.SourceKey, OsEngine.Declared));
 
         // The fifth source: it reads its key from its own file and is handed the run's
@@ -298,37 +273,37 @@ public sealed class SourceRegistry
         // : the run's target languages. The wrapper asks the source for them ONCE and filters
         // out what is ordered for each request afterwards — so a query with fewer
         // languages meets the answer of the broader query.
-        var ziele = (config.DownloadLanguages ?? string.Empty)
+        var targets = (config.DownloadLanguages ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(l => l.ToUpperInvariant())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var gehoert = new ISourceEngine[]
+        var belongs = new ISourceEngine[]
         {
             // SR-29: the order in which the sources are asked is the seat row — this list is the
             // second bearer of the same statement (the check run compares both lists, T476).
             // SR-30: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
             // msub, subdl, os, wyzie.
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode)), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode)), context.Logger, targets), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode)), context.Logger, targets), config),
         };
 
         // SR-12: the account upkeep stands next to the four jobs. Today only SubDL can do it —
         // tvsubtitles carries no submission list, moviesubtitles has no upload.
-        var pflege = new ISourceMaintenance[]
+        var care = new ISourceMaintenance[]
         {
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
-        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings), wyzie);
+        return new SourceRegistry(belongs, care, StatusEngines(context, subdlSettings), wyzie);
     }
 
     /// <summary>
@@ -344,13 +319,13 @@ public sealed class SourceRegistry
         ArgumentNullException.ThrowIfNull(context);
 
         var subdlSettings = Settings(context, SubdlEngine.SourceKey, SubdlEngine.Declared);
-        var pflege = new ISourceMaintenance[]
+        var care = new ISourceMaintenance[]
         {
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
         _ = config;
-        return new SourceRegistry(Array.Empty<ISourceEngine>(), pflege, StatusEngines(context, subdlSettings));
+        return new SourceRegistry(Array.Empty<ISourceEngine>(), care, StatusEngines(context, subdlSettings));
     }
 
     /// <summary>
@@ -445,7 +420,7 @@ public sealed class SourceRegistry
             // other lights that is too tight, so exactly this light gets its own limit.
             new ReachabilityStatus(
                 Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context,
-                zeitlimit: TimeSpan.FromSeconds(40)),
+                timeLimit: TimeSpan.FromSeconds(40)),
             // SR-23: mst carries movies only — the line therefore names what the source answered last
             // ("films only", an error of the site, or nothing).
             new ReachabilityStatus(
@@ -454,8 +429,8 @@ public sealed class SourceRegistry
                 "mst (moviesubtitles.org)",
                 Api.MovieSubtitlesClient.BaseUrl,
                 context,
-                zusatz: () => Msub.MsubEngine.LetzteAntwort,
-                zeitlimit: TimeSpan.FromSeconds(25)),
+                suffix: () => Msub.MsubEngine.LastAnswer,
+                timeLimit: TimeSpan.FromSeconds(25)),
             // The fourth source alone carries an ACCOUNT and can name its quota itself; it
             // reads its credentials from the same file as its four jobs (ST-27), which is why the
             // file is read a second time here and not passed through.
@@ -473,7 +448,7 @@ public sealed class SourceRegistry
                 "subf2m (subf2m.co)",
                 Subf2m.Subf2mClient.BaseUrl,
                 context,
-                zeitlimit: TimeSpan.FromSeconds(25)),
+                timeLimit: TimeSpan.FromSeconds(25)),
 
             // SR-29: addic7ed.com sits between subf2m.co and tvsubtitles.net (SR-30). No account,
             // no key on the search path — the light knocks at the site. Its pages are the slowest in the
@@ -484,7 +459,7 @@ public sealed class SourceRegistry
                 "addic7ed (addic7ed.com)",
                 Addic7ed.Addic7edClient.BaseUrl,
                 context,
-                zeitlimit: TimeSpan.FromSeconds(40)),
+                timeLimit: TimeSpan.FromSeconds(40)),
 
             // yts-subs.com: no account, no key — a light that knocks at the site.
             new ReachabilityStatus(
@@ -493,7 +468,7 @@ public sealed class SourceRegistry
                 "yts-subs (yts-subs.com)",
                 Yts.YtsClient.BaseUrl,
                 context,
-                zeitlimit: TimeSpan.FromSeconds(25)),
+                timeLimit: TimeSpan.FromSeconds(25)),
 
             // wyzie.io answers with one light and one counter: GET /usage is free on every key and
             // names balance, day limit and reset — a real quota, unlike the pure rate windows of
@@ -544,12 +519,7 @@ public sealed class SourceRegistry
 
             SourceCapabilities caps = inner.Capabilities;
 
-            // RS-16 (operator instruction 09.12.2026: "f2m and mst need none either"): "ready" asks
-            // for what THIS source needs — not whether there is an account for it. The rule
-            // stands in SourceSwitches since SR-05: only the main search demands its key, every
-            // other one reads publicly or carries its credentials in its own file. Via
-            // `IsConfiguredForDownload(provider)` all sources without an account entry counted as "not
-            // ready" — measured on 09.12.2026, tvsubtitles, subf2m and moviesubtitles needed none.
+// RS-16, SR-05
             Capabilities = caps with
             {
                 DownloadEnabled = SourceSwitches.DownloadOn(caps.Key, config),
@@ -618,11 +588,11 @@ public sealed class SourceRegistry
             // Engine<T>() would look straight through it into nothing (measured on 12.12.2026: NullReferenceException
             // in the sources run at the first line that expects a concrete engine).
             .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
-            // SR-41: der Waechter der Aussetzer sitzt zwischen Antwort-Speicher und Protokoll.
-            // Ohne diesen Schritt faende Engine<T>() die konkrete Quelle nicht mehr (gemessen
-            // 26.12.2026: NullReferenceException im sources-Lauf, 33 statt 616 Pruefungen).
-            .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
-            .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
+            // SR-41: the strike guard sits between the answer cache and the logging wrapper.
+            // Without this step Engine<T>() would no longer find the concrete source (measured
+            // 26.12.2026: NullReferenceException in the sources run, 33 instead of 616 checks).
+            .Select(e => e is StrikeGuardEngine guard ? guard.Inner : e)
+            .Select(e => e is AuditedSourceEngine handlerStub ? handlerStub.Inner : e)
             .OfType<T>()
             .FirstOrDefault();
 
@@ -634,6 +604,7 @@ public sealed class SourceRegistry
             ? null
             : _engines.FirstOrDefault(e => string.Equals(e.Capabilities.Key, key, StringComparison.Ordinal));
 
+    /// <summary>
     /// ST-26: the engines that report a capability — in question order. The flow works through this
     /// list instead of having a branch per source.
     /// </summary>

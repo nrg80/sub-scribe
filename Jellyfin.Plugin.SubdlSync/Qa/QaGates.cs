@@ -50,7 +50,6 @@ public static class QaGates
         /// <summary>Longest cue duration in ms.</summary>
         public long MaxCueMs;
 
-
     }
 
     /// <summary>
@@ -61,7 +60,6 @@ public static class QaGates
     /// useless as a condition. Measured 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
     /// `www.moviesubtitles.org` — exactly one such line per file, as the last block.
     /// <para>
-    /// SR-25 (operator instruction 02.12.2026: "Please also remove Addicte7ed.com together with the mst and
     /// tvst banners"): addic7ed.com stands as the third host on the list. Measured
     /// 02.12.2026 on 31 stored subtitles from opensubtitles.com: exactly one carried such a
     /// line (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). It is recognised like the
@@ -97,19 +95,19 @@ public static class QaGates
     /// An unusable pattern is discarded ON ITS OWN, not the whole list: a typo in
     /// line 3 must not mean that lines 1 and 2 stop matching.
     /// </summary>
-    /// <param name="muster">Patterns, one per line.</param>
+    /// <param name="patterns">Patterns, one per line.</param>
     /// <returns>The usable expressions; empty when none is left.</returns>
-    public static Regex[]? CompileBannerPatterns(IEnumerable<string>? muster)
+    public static Regex[]? CompileBannerPatterns(IEnumerable<string>? patterns)
     {
-        if (muster is null)
+        if (patterns is null)
         {
             return null;
         }
 
-        var liste = new List<Regex>();
-        foreach (string zeile in muster)
+        var list = new List<Regex>();
+        foreach (string row in patterns)
         {
-            string m = (zeile ?? string.Empty).Trim();
+            string m = (row ?? string.Empty).Trim();
             if (m.Length == 0)
             {
                 continue;
@@ -117,7 +115,7 @@ public static class QaGates
 
             try
             {
-                liste.Add(new Regex(m, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                list.Add(new Regex(m, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
                     TimeSpan.FromMilliseconds(250)));
             }
             catch (ArgumentException)
@@ -126,13 +124,13 @@ public static class QaGates
             }
         }
 
-        return liste.ToArray();
+        return list.ToArray();
     }
 
     /// <summary>SR-25: the default as expressions.</summary>
     public static IReadOnlyList<Regex> DefaultBannerPatterns => DefaultBannerRegex;
 
-    private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
+    private static readonly Regex DayRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
 
     private static readonly Regex CueRegex = new(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", RegexOptions.Compiled);
 
@@ -184,9 +182,9 @@ public static class QaGates
     /// SR-25: the same question with a pattern list supplied from outside (setting).
     /// </summary>
     /// <param name="text">The text of the cue.</param>
-    /// <param name="muster">The compiled patterns.</param>
+    /// <param name="patterns">The compiled patterns.</param>
     /// <returns>True when one of the patterns matches the text without markup.</returns>
-    public static bool IsBannerCue(string? text, IEnumerable<Regex> muster)
+    public static bool IsBannerCue(string? text, IEnumerable<Regex> patterns)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -197,10 +195,10 @@ public static class QaGates
         // entirely in markup (`<font …>[ wWw.F2M.Top ]</font>`); the cleanup takes the `[…]`
         // away with it, after which only whitespace is left — a pattern on the host would NEVER have matched
         // there and would be a dead entry in the list. Measured 08.12.2026 on the real line.
-        string klar = TagRegex.Replace(text, " ");
-        foreach (Regex ausdruck in muster)
+        string clear = DayRegex.Replace(text, " ");
+        foreach (Regex printout in patterns)
         {
-            if (ausdruck.IsMatch(klar) || ausdruck.IsMatch(text))
+            if (printout.IsMatch(clear) || printout.IsMatch(text))
             {
                 return true;
             }
@@ -222,62 +220,62 @@ public static class QaGates
     /// SR-25: the same cleanup with a pattern list supplied from outside (setting).
     /// </summary>
     /// <param name="content">The SRT as text.</param>
-    /// <param name="muster">The compiled patterns.</param>
+    /// <param name="patterns">The compiled patterns.</param>
     /// <returns>The cleaned text and the number of removed blocks.</returns>
-    public static (string Content, int Removed) StripBanners(string content, IEnumerable<Regex> muster)
+    public static (string Content, int Removed) StripBanners(string content, IEnumerable<Regex> patterns)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
             return (content ?? string.Empty, 0);
         }
 
-        string[] blöcke = Regex.Split(content.Replace("\r\n", "\n", StringComparison.Ordinal), @"\n\s*\n");
-        var behalten = new List<string>(blöcke.Length);
-        int entfernt = 0;
-        foreach (string block in blöcke)
+        string[] blocks = Regex.Split(content.Replace("\r\n", "\n", StringComparison.Ordinal), @"\n\s*\n");
+        var keep = new List<string>(blocks.Length);
+        int removed = 0;
+        foreach (string block in blocks)
         {
             if (string.IsNullOrWhiteSpace(block))
             {
                 continue;
             }
 
-            string[] zeilen = block.Split('\n');
-            int zeit = Array.FindIndex(zeilen, z => z.Contains("-->", StringComparison.Ordinal));
-            if (zeit >= 0 && IsBannerCue(string.Join("\n", zeilen.Skip(zeit + 1)), muster))
+            string[] rows = block.Split('\n');
+            int time = Array.FindIndex(rows, z => z.Contains("-->", StringComparison.Ordinal));
+            if (time >= 0 && IsBannerCue(string.Join("\n", rows.Skip(time + 1)), patterns))
             {
-                entfernt++;
+                removed++;
                 continue;
             }
 
-            behalten.Add(block);
+            keep.Add(block);
         }
 
-        if (entfernt == 0)
+        if (removed == 0)
         {
             return (content, 0);
         }
 
-        var neu = new System.Text.StringBuilder(content.Length);
-        for (int i = 0; i < behalten.Count; i++)
+        var fresh = new System.Text.StringBuilder(content.Length);
+        for (int i = 0; i < keep.Count; i++)
         {
-            string block = behalten[i];
-            string[] zeilen = block.Split('\n');
-            int zeit = Array.FindIndex(zeilen, z => z.Contains("-->", StringComparison.Ordinal));
-            if (zeit > 0)
+            string block = keep[i];
+            string[] rows = block.Split('\n');
+            int time = Array.FindIndex(rows, z => z.Contains("-->", StringComparison.Ordinal));
+            if (time > 0)
             {
-                zeilen[zeit - 1] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                rows[time - 1] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
-            else if (zeit == 0)
+            else if (time == 0)
             {
-                zeilen = new[] { (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) }
-                    .Concat(zeilen).ToArray();
+                rows = new[] { (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) }
+                    .Concat(rows).ToArray();
             }
 
-            neu.Append(string.Join("\n", zeilen));
-            neu.Append("\n\n");
+            fresh.Append(string.Join("\n", rows));
+            fresh.Append("\n\n");
         }
 
-        return (neu.ToString().TrimEnd() + "\n", entfernt);
+        return (fresh.ToString().TrimEnd() + "\n", removed);
     }
 
     private static long ToMs(Match m, int offset) =>
@@ -318,18 +316,18 @@ public static class QaGates
 
     private static global::LanguageDetection.LanguageDetector Detector()
     {
-        if (_detector is { } vorhanden)
+        if (_detector is { } isPresent)
         {
-            return vorhanden;
+            return isPresent;
         }
 
-        var gebaut = new global::LanguageDetection.LanguageDetector
+        var builtDetector = new global::LanguageDetection.LanguageDetector
         {
             RandomSeed = 0, // deterministic — same text always same verdict
         };
-        gebaut.AddAllLanguages();
-        _detector = gebaut;
-        return gebaut;
+        builtDetector.AddAllLanguages();
+        _detector = builtDetector;
+        return builtDetector;
     }
 
     public static string? DetectLanguage(string content)
@@ -418,10 +416,10 @@ public static class QaGates
     /// <param name="tag">The language tag the container gave the stream.</param>
     /// <param name="content">The subtitle text.</param>
     /// <returns>Replacement language, or null when the tag stands.</returns>
-    public static string? CorrectedLanguage(string tag, string content)
+    public static string? CorrectedLanguage(string dayName, string content)
     {
         string? detected = DetectLanguage(content);
-        if (detected == null || IsFamilyMatch(tag, detected))
+        if (detected == null || IsFamilyMatch(dayName, detected))
         {
             return null;
         }
@@ -435,20 +433,20 @@ public static class QaGates
     {
         // UP-10: both sides are translated before they are compared. A caller may still hand in a
         // two-letter tag or a library code; without this the comparison is false and silent.
-        string? links = LanguageMapper.Canonical(lang);
-        string? rechts = LanguageMapper.Canonical(detected);
-        if (links == null || rechts == null)
+        string? left = LanguageMapper.Canonical(lang);
+        string? right = LanguageMapper.Canonical(detected);
+        if (left == null || right == null)
         {
             return false;
         }
 
-        if (string.Equals(links, rechts, StringComparison.Ordinal))
+        if (string.Equals(left, right, StringComparison.Ordinal))
         {
             return true;
         }
 
-        return LangFamilyMap.TryGetValue(links, out var fam)
-            && fam.Contains(rechts, StringComparer.Ordinal);
+        return LangFamilyMap.TryGetValue(left, out var fam)
+            && fam.Contains(right, StringComparer.Ordinal);
     }
 
     /// <summary>

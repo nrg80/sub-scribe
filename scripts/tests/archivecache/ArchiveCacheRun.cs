@@ -8,10 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T161 / ST-04, ST-04: an archive is fetched once — for the whole run AND for the next run.
-// There is ONE cache since the operator order of 02.11.2026 ("nur noch den Platten-Cache"): the
-// disk cache. The run-scoped layer that used to sit in front of it is gone, so these checks
-// prove the remaining single layer covers both cases:
+// ST-04
 //
 //   inside a run   the second pass of the same archive is a hit, no second quota unit
 //   across runs    the same hit survives a new cache instance pointed at the same folder
@@ -50,8 +47,8 @@ internal static class Program
     /// <summary>A body that passes the ZIP signature check the cache applies.</summary>
     private static byte[] Zip(int n) => new byte[] { 0x50, 0x4B, 3, 4 }.Concat(Bytes(n)).ToArray();
 
-    /// <summary>SR-34: ein echter Behaelter mit zwei Untertitel-Eintraegen.</summary>
-    private static byte[] ZweierZip()
+    /// <summary>SR-34: a real container with two subtitle entries.</summary>
+    private static byte[] PairZip()
     {
         using var ms = new System.IO.MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
@@ -60,8 +57,8 @@ internal static class Program
             {
                 var e = zip.CreateEntry(name);
                 using var es = e.Open();
-                byte[] inhalt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\n" + name + "\r\n");
-                es.Write(inhalt, 0, inhalt.Length);
+                byte[] content = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\n" + name + "\r\n");
+                es.Write(content, 0, content.Length);
             }
         }
 
@@ -72,7 +69,7 @@ internal static class Program
     {
         var root = args.Length > 0 ? args[0] : ScribeRepoPaths.Root;
         var dir = Path.Combine(Path.GetTempPath(), "archivecache-" + Guid.NewGuid().ToString("N")[..8]);
-        string InCache(string d) => Path.Combine(d, "archive-cache"); // Configure legt diesen Unterordner an
+        string InCache(string d) => Path.Combine(d, "archive-cache"); // Configure creates this subdirectory
 
         var cache = new ArchiveDiskCache();
         cache.Configure(dir, 14, 512);
@@ -227,8 +224,8 @@ internal static class Program
             "a hit is visible without being counted as a download");
         // DL-17 moved the fetch into GetArchiveBodyAsync, which every reader shares; the store
         // happens there, so both the entry download and the sibling retry fill the one cache.
-        // SR-29: die Ablage kommt vom Aufrufer (der Engine) herein, nicht mehr aus dem Client.
-        Check(api.Contains("StoreArchive(ablage, key, fetched.Content)", StringComparison.Ordinal),
+        // SR-29: the cache comes from the caller (the engine), no longer from the client.
+        Check(api.Contains("StoreArchive(cacheStore, key, fetched.Content)", StringComparison.Ordinal),
             "a fetch fills the cache (in the shared body reader)");
         Check(api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
             "the entry download and the member retry go through that one reader");
@@ -268,30 +265,30 @@ internal static class Program
               && page.Contains("config.DownloadArchiveCacheMaxMb ?? 256", StringComparison.Ordinal),
             "the page falls back to the new defaults, 15 days and 256 MB (UP-26)");
 
-        // ── : untere und obere Grenze fuer den Datei-Cache ──────────────
+        // ── : lower and upper bound for the file cache ──────────────
         Console.WriteLine("Bounds for the file cache");
-        var grenzen = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
-        Check(grenzen.Contains("MinDays = 2", StringComparison.Ordinal)
-              && grenzen.Contains("MaxDays = 90", StringComparison.Ordinal)
-              && grenzen.Contains("MinMb = 16", StringComparison.Ordinal)
-              && grenzen.Contains("MaxMb = 1024", StringComparison.Ordinal),
-            ": die Grenzen stehen als Konstanten (2/90 Tage, 16/1024 MB)");
+        var limits = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
+        Check(limits.Contains("MinDays = 2", StringComparison.Ordinal)
+              && limits.Contains("MaxDays = 90", StringComparison.Ordinal)
+              && limits.Contains("MinMb = 16", StringComparison.Ordinal)
+              && limits.Contains("MaxMb = 1024", StringComparison.Ordinal),
+            ": the bounds are constants (2/90 days, 16/1024 MB)");
         Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 2
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(91) == 90
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 16
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(2048) == 1024,
-            ": Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
+            ": values outside the bounds are clamped to the bound");
         Check(pipe.Contains("ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays)", StringComparison.Ordinal)
               && pipe.Contains("ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb)", StringComparison.Ordinal),
-            ": der Download-Lauf gibt die gedeckelten Werte an die Ablage");
+            ": the download run passes the clamped values to the cache");
         Check(page.Contains("min=\"2\" max=\"90\"", StringComparison.Ordinal)
               && page.Contains("min=\"16\" max=\"1024\"", StringComparison.Ordinal),
-            ": die beiden Felder tragen die Grenzen als min/max");
+            ": both fields carry the bounds as min/max");
         Check(page.Contains("extracted subtitle tracks", StringComparison.Ordinal)
               && page.Contains("packs and extracts", StringComparison.Ordinal),
-            ": der GUI-Text nennt die Extrakte als Mitverbraucher");
+            ": the GUI text names the extracts as co-consumers");
 
-        // ── UP-26: der DB-Reset purgt die Ablage mit ──────────────────────────
+        // ── UP-26: the DB reset purges the cache with ──────────────────────────
         Console.WriteLine("Purge with the database reset");
         var purgeDir = Path.Combine(Path.GetTempPath(), "archivecache-purge-" + Guid.NewGuid().ToString("N")[..8]);
         var purgeCache = new ArchiveDiskCache();
@@ -333,16 +330,14 @@ internal static class Program
             "DL-15: pick by name, then the episode match — one shared order instead of one per route");
         string pipeSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
 
-        // DL-10 (operator order 12.11.2026: "Archiv immer als ganzes. In den cache, dann entpacken.
-        // Wege auf v2 harmonisieren"): every fetch goes through ONE helper, the archive is fetched
-        // whole, and no route fetches a single member url any more.
+// DL-10
         Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(Sources.SourceCapabilities caps, SubtitleCandidate cand, CancellationToken ct", StringComparison.Ordinal),
             "DL-10: one helper owns the way to the bytes");
-        // SR-18: der Weg bleibt EINE Helferstelle, und er fragt weiter die Eintrags-Kennung — jetzt
-        // zusammen mit dem Griff der Suche, der bei SubDL GENAU diese Kennung in der Form n:<id> ist.
-        // Die Adresse ist damit kein Weg mehr, sondern nur noch der Rueckfall der Alt-Clients.
+        // SR-18: the path stays ONE helper, and it still asks for the entry id — now
+        // together with the search handle, which at SubDL is EXACTLY this id in the form n:<id>.
+        // The address is therefore no longer a path, only the fallback of old clients.
         Check(pipeSource.Contains("FetchArchiveAsync(caps, cand, ct, season, episode, want?.Name)", StringComparison.Ordinal),
-            "DL-10/SR-29: die Hauptstrecke holt ueber die Engine der Quelle");
+            "DL-10/SR-29: the main route fetches via the engine of the source info");
         Check(pipeSource.Contains("FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null)", StringComparison.Ordinal),
             "DL-10/SR-29: the hearing-impaired variant takes the same way (it used the member url before)");
         Check(pipeSource.Contains("return DownloadOutcome.None(\"no-entry-id\");", StringComparison.Ordinal),
@@ -351,15 +346,11 @@ internal static class Program
             "DL-10: one address — the pipeline no longer calls the v1 route at all");
         Check(!pipeSource.Contains("DownloadSubtitleFileAsync(want.Url", StringComparison.Ordinal),
             "DL-10: no member url is fetched on its own");
-        // DL-28 (operator order 12.11.2026): "Nach Abschluss des download runs, wenn ein sub für die
-        // betreffende lib herunterladen wurde, bitte die Funktion nach neuen und aktualisierten subs
-        // für die lib antriggern (kein Vollständiger jf database scan)." The run reports the files it
-        // wrote to the monitor, which makes the server look for new and updated files in exactly
-        // those paths — and it never starts the full database scan.
+// DL-28
         Check(pipeSource.Contains("TriggerLibraryRefreshForSavedSubtitles(summary);", StringComparison.Ordinal),
             "DL-28: the run end triggers the library update");
-        // SR-23: ein Behälter zählt in `SeasonPacksDownloaded`, nicht in `Downloaded` — die Bedingung
-        // nennt beide Töpfe, sonst bekäme ein Lauf aus lauter Staffelpacks keinen Refresh.
+        // SR-23: a container counts in `SeasonPacksDownloaded`, not in `Downloaded` — the condition
+        // names both pots, otherwise a run of nothing but season packs would get no refresh.
         Check(pipeSource.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal)
               && !pipeSource.Contains("summary.IsDryRun || summary.Downloaded <= 0 ||", StringComparison.Ordinal),
             "DL-28: only a run that really saved asks for the scan — a dry run writes nothing");
@@ -376,8 +367,6 @@ internal static class Program
             "DL-28: nothing is replaced or force-saved — only new and updated files are looked at");
         Check(pipeSource.Contains("scan for new and updated files queued", StringComparison.Ordinal),
             "DL-28: the run says which library it queued");
-        // Betreiberentscheidung 15.12.2026 („Jetzt als festes Feature, nicht mehr tooglebar"):
-        // der Schalter ist weg — der Hand-over ist keine Einstellung mehr.
         Check(!pipeSource.Contains("RefreshLibraryAfterDownload", StringComparison.Ordinal),
             "DL-28: the hand-over is fixed, no switch decides about it");
         Check(!pipeSource.Contains("archiveRoute", StringComparison.Ordinal),
@@ -386,124 +375,119 @@ internal static class Program
             "DL-10: no single-file shape behind the archive — a refused archive is the finding");
 
         Console.WriteLine();
-        // CF-22 (Bediener 26.11.2026: „Dann bitte ein umfangreiches debug logging fuer alle cache
-        // Operationen einfuehren"): JEDE Operation der Ablage sagt eine Zeile — Treffer, Fehltreffer mit
-        // Grund, Ablage mit Grund, Aufraeumen, Purge. Vorher sagte sie nichts: der SubDL-Client hatte
-        // zwei Zeilen auf einem Kanal, den Jellyfin nicht schreibt, der tvst-Client gar keine.
+// CF-22
         Console.WriteLine("CF-22: every cache operation is logged");
         string logBasis = Path.Combine(Path.GetTempPath(), "cache-log-" + Guid.NewGuid().ToString("N")[..8]);
         var logRec = new Rec();
         var logCache = new ArchiveDiskCache(logRec);
         logCache.Configure(logBasis, 7, 8);
         Check(logRec.Lines.Any(x => x.Contains("configured", StringComparison.Ordinal)),
-            "CF-22: das Einschalten nennt Ordner, Frist und Groesse (" + logRec.Join() + ")");
+            "CF-22: enabling names folder, retention and size (" + logRec.Join() + ")");
 
-        byte[] einZip = Zip(64 * 1024);
-        string einSchluessel = ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9001.zip")!;
-        logCache.Put(einSchluessel, einZip);
+        byte[] oneZip = Zip(64 * 1024);
+        string oneKey = ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9001.zip")!;
+        logCache.Put(oneKey, oneZip);
         Check(logRec.Lines.Any(x => x.Contains("stored", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
-            "CF-22: eine Ablage nennt Schluessel, Bytes und den Stand der Ablage (" + logRec.Join() + ")");
+            "CF-22: a store names key, bytes and the state of the cache (" + logRec.Join() + ")");
 
-        logCache.TryGet(einSchluessel, out _);
+        logCache.TryGet(oneKey, out _);
         Check(logRec.Lines.Any(x => x.Contains("hit", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
-            "CF-22: ein Treffer nennt Schluessel, Bytes und Alter (" + logRec.Join() + ")");
+            "CF-22: a hit names key, bytes and age (" + logRec.Join() + ")");
 
         logCache.TryGet(ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9002.zip"), out _);
         Check(logRec.Lines.Any(x => x.Contains("miss", StringComparison.Ordinal) && x.Contains("no archive on disk", StringComparison.Ordinal)),
-            "CF-22: ein Fehltreffer nennt den Grund (keine Datei) (" + logRec.Join() + ")");
+            "CF-22: a miss names the reason (no file entry) (" + logRec.Join() + ")");
 
         logCache.Put(ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9003.zip"), System.Text.Encoding.UTF8.GetBytes("kein zip"));
         Check(logRec.Lines.Any(x => x.Contains("not stored", StringComparison.Ordinal) && x.Contains("not a ZIP", StringComparison.Ordinal)),
-            "CF-22: eine abgelehnte Ablage nennt den Grund (kein ZIP) (" + logRec.Join() + ")");
+            "CF-22: a refused store names the reason (not a ZIP) (" + logRec.Join() + ")");
 
-        // Frist: eine alte ZIP faellt beim Lesen und nennt Grund und Alter.
-        string altPfad = Path.Combine(logBasis, "archive-cache", "9001.zip");
-        File.SetLastWriteTimeUtc(altPfad, DateTime.UtcNow.AddDays(-30));
+        // Expiry: an old ZIP drops on read and names reason and age.
+        string oldPath = Path.Combine(logBasis, "archive-cache", "9001.zip");
+        File.SetLastWriteTimeUtc(oldPath, DateTime.UtcNow.AddDays(-30));
         logRec.Lines.Clear();
-        logCache.TryGet(einSchluessel, out _);
+        logCache.TryGet(oneKey, out _);
         Check(logRec.Lines.Any(x => x.Contains("expired", StringComparison.Ordinal) && x.Contains("removed", StringComparison.Ordinal)),
-            "CF-22: eine abgelaufene ZIP wird als abgelaufen gemeldet und als entfernt (" + logRec.Join() + ")");
+            "CF-22: an expired ZIP is reported as expired and as removed (" + logRec.Join() + ")");
 
-        // Aufraeumen: Decke von 1 MB, zwei Archive a 700 KB — das aeltere geht, mit Zeile.
+        // Cleanup: ceiling of 1 MB, two archives of 700 KB — the older one goes, with a line.
         logRec.Lines.Clear();
-        var kleinBasis = Path.Combine(Path.GetTempPath(), "cache-log-klein-" + Guid.NewGuid().ToString("N")[..8]);
-        var kleinRec = new Rec();
-        var klein = new ArchiveDiskCache(kleinRec);
-        klein.Configure(kleinBasis, 7, 1);
-        klein.Put(ArchiveKey.ForTvstSeason(11, 1, "en"), Zip(700 * 1024));
-        File.SetLastWriteTimeUtc(Path.Combine(kleinBasis, "archive-cache", "tvst.11.1.en.zip"), DateTime.UtcNow.AddMinutes(-30));
-        klein.Put(ArchiveKey.ForTvstSeason(11, 2, "en"), Zip(700 * 1024));
-        kleinRec.Lines.Clear();
-        klein.Trim();
-        Check(kleinRec.Lines.Any(x => x.Contains("trim", StringComparison.Ordinal) && x.Contains("evicted for the size ceiling", StringComparison.Ordinal)),
-            "CF-22: das Aufraeumen nennt Abgelaufenes, Verdrangtes und den Stand (" + kleinRec.Join() + ")");
+        var smallBasis = Path.Combine(Path.GetTempPath(), "cache-log-small-" + Guid.NewGuid().ToString("N")[..8]);
+        var smallRec = new Rec();
+        var small = new ArchiveDiskCache(smallRec);
+        small.Configure(smallBasis, 7, 1);
+        small.Put(ArchiveKey.ForTvstSeason(11, 1, "en"), Zip(700 * 1024));
+        File.SetLastWriteTimeUtc(Path.Combine(smallBasis, "archive-cache", "tvst.11.1.en.zip"), DateTime.UtcNow.AddMinutes(-30));
+        small.Put(ArchiveKey.ForTvstSeason(11, 2, "en"), Zip(700 * 1024));
+        smallRec.Lines.Clear();
+        small.Trim();
+        Check(smallRec.Lines.Any(x => x.Contains("trim", StringComparison.Ordinal) && x.Contains("evicted for the size ceiling", StringComparison.Ordinal)),
+            "CF-22: the cleanup names expired, evicted and the state (" + smallRec.Join() + ")");
 
         // Purge (ohne Instanz) — auch die nennt ihre Zahl.
         logRec.Lines.Clear();
         ArchiveDiskCache.PurgeDirectory(logBasis, logRec);
         Check(logRec.Lines.Any(x => x.Contains("purge", StringComparison.Ordinal)),
-            "CF-22: auch das Purge ohne laufende Instanz sagt, was es entfernt hat (" + logRec.Join() + ")");
+            "CF-22: also the purge without a running instance says what it removed (" + logRec.Join() + ")");
 
-        // CF-22: der Logger haengt VOR dem ersten Zugriff. Auf jf-test gemessen (26.11.2026): stand das
-        // Attach hinter Configure/Trim, fehlten im Lauf genau die zwei Zeilen, die den Anfang machen.
-        string pipelineQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
-        int iAttach = pipelineQuelle.IndexOf("ArchiveDiskCache.Attach", StringComparison.Ordinal);
-        int iConfigure = pipelineQuelle.IndexOf("ArchiveDiskCache.Configure", StringComparison.Ordinal);
-        int iTrim = pipelineQuelle.IndexOf("ArchiveDiskCache.Trim", StringComparison.Ordinal);
+        // CF-22: the logger attaches BEFORE the first access. Measured on jf-test (26.11.2026): if the
+        // attach stood behind Configure/Trim, exactly the two lines that open the run were missing.
+        string pipelineSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
+        int iAttach = pipelineSourceFile.IndexOf("ArchiveDiskCache.Attach", StringComparison.Ordinal);
+        int iConfigure = pipelineSourceFile.IndexOf("ArchiveDiskCache.Configure", StringComparison.Ordinal);
+        int iTrim = pipelineSourceFile.IndexOf("ArchiveDiskCache.Trim", StringComparison.Ordinal);
         Check(iAttach >= 0 && iConfigure > iAttach && iTrim > iAttach,
-            "CF-22: der Logger haengt vor dem ersten Zugriff (Attach " + iAttach + " vor Configure " + iConfigure + " und Trim " + iTrim + ")");
+            "CF-22: the logger attaches before the first access (Attach " + iAttach + " before Configure " + iConfigure + " and Trim " + iTrim + ")");
 
-        // Ohne Logger schweigt die Ablage — nichts faellt um.
-        var stumm = new ArchiveDiskCache();
-        stumm.Configure(kleinBasis, 7, 1);
-        Check(stumm.Enabled, "CF-22: ohne Logger arbeitet die Ablage weiter, sie sagt nur nichts");
+        // Without a logger the cache stays silent — nothing falls over.
+        var silent = new ArchiveDiskCache();
+        silent.Configure(smallBasis, 7, 1);
+        Check(silent.Enabled, "CF-22: without a logger the cache keeps working, it just says nothing");
 
-        // ── 7. SR-34: ALLES wird abgelegt — auch eine einzelne SRT ────────────────
-        // Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs, was
-        // nicht gezippt ist wird gezippt. Alles was wir runterladen."
+// SR-34
         Console.WriteLine("7. SR-34: a plain body is wrapped and served again");
-        var alles = new ArchiveDiskCache();
-        alles.Configure(dir + "-alles", 14, 512);
-        byte[] einzelneSrt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\nHallo\r\n");
-        Check(alles.PutBody("os-4711", einzelneSrt, "os-4711.srt"), "SR-34: eine einzelne SRT wird abgelegt");
-        Check(alles.TryGetBody("os-4711", out byte[]? wieder, out int subs1) && wieder != null,
-            "SR-34: und beim naechsten Mal aus der Ablage gelesen");
-        Check(wieder != null && wieder.SequenceEqual(einzelneSrt),
-            "SR-34: der Leser bekommt die Bytes zurueck, die die Quelle geschickt hat (Ein-Eintrag-Behälter wird entpackt)");
-        Check(subs1 == 1, "SR-34: eine einzelne Datei zaehlt als EIN Untertitel");
-        Check(ArchiveDiskCache.CountSubtitleEntries(einzelneSrt) == 1,
-            "SR-34: auch ohne Ablage zaehlt ein flacher Koerper als ein Untertitel");
+        var all = new ArchiveDiskCache();
+        all.Configure(dir + "-alles", 14, 512);
+        byte[] singleSrt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\nHallo\r\n");
+        Check(all.PutBody("os-4711", singleSrt, "os-4711.srt"), "SR-34: a single SRT is stored");
+        Check(all.TryGetBody("os-4711", out byte[]? againNow, out int subs1) && againNow != null,
+            "SR-34: and next time read from the cache");
+        Check(againNow != null && againNow.SequenceEqual(singleSrt),
+            "SR-34: the reader gets the bytes back that the source sent (single-entry container is unpacked)");
+        Check(subs1 == 1, "SR-34: a single file entry counts as ONE subtitle");
+        Check(ArchiveDiskCache.CountSubtitleEntries(singleSrt) == 1,
+            "SR-34: even without cache a flat body counts as one subtitle");
 
-        // Ein Behaelter mit mehreren SRT: eine DATEI, mehrere SUBS.
-        byte[] zwei = ZweierZip();
-        Check(ArchiveDiskCache.CountSubtitleEntries(zwei) == 2,
-            "SR-34: ein Behaelter mit zwei SRT zaehlt als EINE Datei mit ZWEI Untertiteln (files/subs laufen auseinander)");
-        Check(alles.PutBody("msub-99", zwei, null), "SR-34: ein Behaelter wird unveraendert abgelegt");
-        Check(alles.TryGetBody("msub-99", out byte[]? beide, out int subs2) && beide != null && beide.Length == zwei.Length,
-            "SR-34: ein Mehrfach-Behälter kommt als Behälter zurueck (nicht entpackt)");
-        Check(subs2 == 2, "SR-34: und meldet seine zwei Untertitel");
+        // A container with several SRTs: one FILE, several SUBS.
+        byte[] twoCount = PairZip();
+        Check(ArchiveDiskCache.CountSubtitleEntries(twoCount) == 2,
+            "SR-34: a container with two SRTs counts as ONE file entry with TWO subtitles (files/subs diverge)");
+        Check(all.PutBody("msub-99", twoCount, null), "SR-34: a container is stored unchanged");
+        Check(all.TryGetBody("msub-99", out byte[]? both, out int subs2) && both != null && both.Length == twoCount.Length,
+            "SR-34: a multi-container comes back as container (not unpacked)");
+        Check(subs2 == 2, "SR-34: and reports its two subtitles");
 
-        // ── 8. SR-35: der Dateiname ist plattformunabhaengig ──────────────────────
+        // ── 8. SR-35: the file name is portable ──────────────────────
         Console.WriteLine("8. SR-35: portable file names");
-        var namen = new ArchiveDiskCache();
-        namen.Configure(dir + "-namen", 14, 512);
-        Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "SR-35: unbedenklicher Schluessel wird geschrieben");
-        string namenOrdner = namen.DirectoryPath ?? (dir + "-namen");
-        string[] dateien = System.IO.Directory.GetFiles(namenOrdner);
-        Check(dateien.Length == 1 && dateien[0].EndsWith("os-1.zip", StringComparison.Ordinal),
-            "SR-35: ein Schluessel aus Buchstaben und Ziffern behaelt seinen Namen");
-        Check(namen.PutBody("os:f:4711", einzelneSrt, "x.srt"),
-            "SR-35: ein Schluessel MIT Doppelpunkt wird ebenfalls abgelegt");
-        dateien = System.IO.Directory.GetFiles(namenOrdner);
-        string mitDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
-        Check(mitDoppelpunkt.Length > 0,
-            "SR-35: der Doppelpunkt wird im Dateinamen ersetzt");
-        Check(!mitDoppelpunkt.Contains(':', StringComparison.Ordinal),
-            "SR-35: kein Doppelpunkt im Dateinamen — Windows und manche SMB-Freigaben lehnen ihn ab");
-        Check(mitDoppelpunkt.Contains('-', StringComparison.Ordinal) && mitDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
-            "SR-35: der bereinigte Name traegt einen Kurz-Hash, damit zwei Schluessel nicht auf eine Datei fallen");
-        Check(namen.TryGetBody("os:f:4711", out byte[]? ueberPunkt, out _) && ueberPunkt != null,
-            "SR-35: derselbe Schluessel findet seinen Eintrag wieder (Lesen und Schreiben rechnen gleich)");
+        var nameList = new ArchiveDiskCache();
+        nameList.Configure(dir + "-namen", 14, 512);
+        Check(nameList.PutBody("os-1", singleSrt, "x.srt"), "SR-35: harmless key is written");
+        string namesFolder = nameList.DirectoryPath ?? (dir + "-namen");
+        string[] filePaths = System.IO.Directory.GetFiles(namesFolder);
+        Check(filePaths.Length == 1 && filePaths[0].EndsWith("os-1.zip", StringComparison.Ordinal),
+            "SR-35: a key of letters and digits keeps its name");
+        Check(nameList.PutBody("os:f:4711", singleSrt, "x.srt"),
+            "SR-35: a key WITH colon is also stored");
+        filePaths = System.IO.Directory.GetFiles(namesFolder);
+        string withColon = filePaths.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
+        Check(withColon.Length > 0,
+            "SR-35: the colon is replaced in the file name");
+        Check(!withColon.Contains(':', StringComparison.Ordinal),
+            "SR-35: no colon in the file name — Windows and some SMB shares reject it");
+        Check(withColon.Contains('-', StringComparison.Ordinal) && withColon.EndsWith(".zip", StringComparison.Ordinal),
+            "SR-35: the sanitized name carries a short hash so two keys do not fall on one file entry");
+        Check(nameList.TryGetBody("os:f:4711", out byte[]? overPunkt, out _) && overPunkt != null,
+            "SR-35: the same key finds its entry again (read and write compute the same)");
 
         Console.WriteLine(Failures.Count == 0
             ? $"archivecache: {_checks} checks, all green."
@@ -512,12 +496,12 @@ internal static class Program
     }
 }
 
-/// <summary>CF-22: ein Logger, der die Zeilen mitschreibt — damit die Suite die Meldungen pruefen kann.</summary>
+/// <summary>CF-22: a logger that records the lines — so the suite can check the messages.</summary>
 internal sealed class Rec : Microsoft.Extensions.Logging.ILogger
 {
     public System.Collections.Generic.List<string> Lines { get; } = new();
 
-    public string Join() => Lines.Count == 0 ? "keine Zeile" : string.Join(" | ", Lines.Take(3));
+    public string Join() => Lines.Count == 0 ? "no line" : string.Join(" | ", Lines.Take(3));
 
     public IDisposable BeginScope<TState>(TState state) where TState : notnull => new Nichts();
 

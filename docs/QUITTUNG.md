@@ -1,83 +1,88 @@
-# Die Quittung — eine Regel, ein Feld
+# The Receipt — one rule, one field
 
-Zentrale Übersicht beider Richtungen: [MARKEN.md](MARKEN.md). Diese Seite ist die verbindliche Fassung
-für den Upload. Wo ältere Nummern (ST-19, UP-42, UP-43, UP-44,
-UP-52, UP-44, UP-42, UP-44, UP-44) etwas anderes sagen, gilt diese Seite; die Nummern bleiben nur als Geschichte
-stehen.
+Central overview of both directions: [MARKEN.md](MARKEN.md). This page is the binding version
+for the upload. Where older numbers (ST-19, UP-42, UP-43, UP-44,
+UP-52, UP-44, UP-42, UP-44, UP-44) say something different, this page applies; the numbers remain only as history.
 
-## Die Regel
+## The rule
 
-**Eine Quittung je Folge, Sprache und Quelle.** Nicht je Datei, nicht je Spur, nicht je Hash.
+**One receipt per episode, language and source.** Not per file, not per track, not per hash.
 
-- **Leer** — nicht hochgeladen.
-- **Gefüllt** (Zeitpunkt oder Id) — hochgeladen.
+- **Empty** — not uploaded.
+- **Filled** (timestamp or id) — uploaded.
 
-Geschrieben wird wie bei den anderen Quellen: **Zeitpunkt und/oder Kennung** — keine Sonderform,
-kein eigener Marker, kein Ersatzwert nur damit etwas drinsteht. Liefert die Quelle keine Kennung,
-wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben, wie bisher (TM-12/TM-13).
-**Gelesen wird relaxed:** jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert (UP-42/UP-42).
-**Die Reihenfolge:** der Zeitpunkt der Annahme wird direkt nach dem erfolgreichen Markieren in den
-Store geschrieben (`Registry.Flush()` in `UploadPipeline.cs:3069`). Bis 12.4.4.30 hielt der
-Laufende-Batch der Pipeline (ST-16) die Zeile bis zum Laufende fest. Eine zweite Spur derselben
-Sprache im selben Item fand die Quittung nicht und lud erneut hoch. Die echte SubDL-Id
-und andere nachträgliche Kennungen werden weiterhin einmal am Laufende nachgetragen.
+Writing is like the other sources: **timestamp and/or identifier** — no special form, no own marker, no substitute
+value just so something is in it. If the source delivers no identifier, the plugin's own identifier `own:` is written
+with the timestamp, as before (TM-12/TM-13).
+**Reading is relaxed:** any non-refusal value qualifies (UP-42/UP-42).
+**The order:** the acceptance timestamp is written to the store directly after the successful mark
+(`Registry.Flush()` in `UploadPipeline.cs:3069`). Until 12.4.4.30 the running batch of the pipeline (ST-16) held the
+row until the end of the run. A second track of the same language in the same item did not find the receipt and
+uploaded again. The real SubDL id and other subsequent identifiers are still filled in once at the end of the run.
 
-Gelesen wird mit demselben Schlüssel, mit dem geschrieben wurde: Folge (Serie, Staffel, Nummer) +
-Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zweiten Beleg.
+Read with the same key as written: episode (series, season, number) +
+language (+ HI variant) + source. There is exactly **one** field for it, no second proof.
 
-## Was daraus folgt
+## What follows from it
 
-1. **Vor dem Upload fragen, nach dem Upload schreiben.** Beides über den Folgenschlüssel. Kein
-   Nachschlagen über Medien-Hash, Datei-Hash oder Trackposition.
-2. **Kein Treffer heißt: hochladen.** Ein fehlender Eintrag ist keine Ablehnung.
-3. **Zwei Spuren derselben Sprache in einer Folge sind EINE Quittung.** Wer EN in zwei Spuren hat,
-   lädt EN einmal hoch — die zweite Spur fragt dieselbe Quittung und findet sie gefüllt.
-4. **Fehlt die Zeile, wird sie angelegt** — nicht die Quittung verworfen. Eine Quittung, die nicht
-   geschrieben werden kann, ist der Fehler, nicht der Normalfall.
-5. **Die Position ist kein Teil des Schlüssels.** Sie hat den Schlüssel am 21.11.2026 (Schema 20)
-   gesprengt: eine Quittung je Spur statt je Folge und Sprache, dazu Zeilen ohne Kennung, die nie
-   gefunden wurden. Das wird zurückgenommen.
-6. **Schreiben bleibt normal, Lesen bleibt relaxed.** Die Quittung wird wie bei den anderen
-   Quellen geschrieben — Zeitpunkt und/oder Kennung, der Zeitpunkt mit der Annahme, die Kennung
-   nachgetragen (UP-42). Nur das Lesen ist relaxed: ein eingetragener Wert gilt, eine leere Zeile
-   oder eine Ablehnung ist keine Quittung (UP-42/UP-42).
+1. **Ask before upload, write after upload.** Both via the episode key. No lookup by media hash, file hash or track
+   position.
+2. **No hit means: upload.** A missing entry is not a refusal.
+3. **Two tracks of the same language in one episode are ONE receipt.** Whoever has EN in two tracks uploads EN once
+   — the second track asks the same receipt and finds it filled.
+4. **If the row is missing, it is created** — the receipt is not discarded. A receipt that cannot be written is the
+   error, not the normal case.
+5. **Position is not part of the key.** It blew the key on 21.11.2026 (schema 20): one receipt per track instead of per
+   episode and language, plus rows without identifier that were never found. That is reversed.
+6. **Writing stays normal, reading stays relaxed.** The receipt is written like the other sources — timestamp and/or
+   identifier, the timestamp at acceptance, the identifier filled in later (UP-42). Only reading is relaxed: a recorded
+   value counts, an empty row or a refusal is not a receipt (UP-42/UP-42).
 
-## Je Quelle (UP-42)
+## Per source (UP-42)
 
-| Quelle | Was die Quelle liefert | Was in der Quittung steht | Ort | Gelesen |
+| Source | What the source returns | What is in the receipt | Location | Read |
 | --- | --- | --- | --- | --- |
-| SubDL | `subtitle_id` / `sd_id` aus der Upload-Antwort, falls vorhanden; sonst keine Kennung | echte Kennung oder `own:` + Zeitpunkt | `ScribeApiClient.UploadSubtitleAsync`/`PackIdOf` → `SubdlEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
-| tvsubtitles.net | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `TvSubtitlesUploadResult` → `TvstEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
-| moviesubtitles.org | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `MovieSubtitlesUploadResult` → `MsubEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
-| opensubtitles.com | HTTP 200/201/409 + Grundtext, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `OsUploadResult` → `OsEngine.Translate` → `UploadPipeline.MarkSourceUploadNow` | relaxed |
+| SubDL | `subtitle_id` / `sd_id` from the upload response, if present; otherwise no identifier | real identifier or `own:` + timestamp | `ScribeApiClient.UploadSubtitleAsync`/`PackIdOf` → `SubdlEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| tvsubtitles.net | HTTP 200 + text, but **no** upload identifier | `own:` + timestamp | `TvSubtitlesUploadResult` → `TvstEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| moviesubtitles.org | HTTP 200 + text, but **no** upload identifier | `own:` + timestamp | `MovieSubtitlesUploadResult` → `MsubEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| opensubtitles.com | HTTP 200/201/409 + reason text, but **no** upload identifier | `own:` + timestamp | `OsUploadResult` → `OsEngine.Translate` → `UploadPipeline.MarkSourceUploadNow` | relaxed |
 
-Alle vier Quellen schreiben also eine Quittung; bei fehlender Kennung wird die eigene `own:`-Kennung mit demselben Zeitstempel verwendet (TM-12/TM-13). SubDL ist der einzige Fall, der regelmäßig eine echte Kennung zurückliefern kann.
+All four sources therefore write a receipt; when no identifier is returned the plugin's own `own:` identifier is used
+with the same timestamp (TM-12/TM-13). SubDL is the only case that regularly returns a real identifier.
 
-**Gelesen wird für alle vier Quellen auf dieselbe Weise:** `Mark.IsClosed` in `Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs:1837`. Jeder eingetragene Nicht-Ablehnungs-Wert (Zeitstempel, SourceId, UploadId, Fingerprint oder MtimeUnix) qualifiziert; eine leere Zeile oder eine Ablehnung ist keine Quittung. Es gibt keinen Sonderweg je Engine und keine Formatprüfung, die eine Quelle anders lesen würde als die anderen — der Upload-Gate sowie jede Lesestelle gehen über `SourceStore.TrackMarkAt`/`TrackMark` → `MarkOf` → `Mark.IsClosed`.
+**Reading is the same for all four sources:** `Mark.IsClosed` in `Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs:1837`.
+Every recorded non-refusal value (timestamp, SourceId, UploadId, Fingerprint or MtimeUnix) qualifies; an empty row or a
+refusal is not a receipt. There is no special path per engine and no format check that would read one source differently
+from the others — the upload gate and every reading position go via `SourceStore.TrackMarkAt`/`TrackMark` → `MarkOf` →
+`Mark.IsClosed`.
 
-**UP-41:** Innerhalb eines Laufs merkt sich die Pipeline je Item (je Mediendatei) die Content-Hashes, die sie schon angenommen hat. Eine spätere Spur desselben Items mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den Netzaufruf. Für den nächsten Lauf bleibt der Store die alleinige Wahrheit; das Item-Gedächtnis ist nur eine Abkürzung innerhalb eines Laufs.
-Beleg Bench 12.4.4.32 auf `Buddy.2026`: 6 Uploads, 1 `SKIP` (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); auf der Gegenseite 3 offene Einreichungen = 1× French, 2× English — jeder Text genau einmal.
+**UP-41:** Within a run the pipeline remembers per item (per media file) the content hashes it has already accepted. A
+later track of the same item with identical text gets the same receipt copied and skips the network call. For the next
+run the store remains the only truth; the item memory is only a shortcut within a run.
+Evidence: bench 12.4.4.32 on `Buddy.2026`: 6 uploads, 1 `SKIP` (`already-uploaded:moviesubtitles+subdl … FR (registry
+gate)`); on the other side 3 open submissions = 1× French, 2× English — each text exactly once.
 
-**UP-43:** SelfEcho ist keine Ablehnung. Wenn dieselbe (Sprache, Variante) bereits von einer Quelle gehalten wird, wird deren Quittung auf die eigene Position kopiert und als `uploaded` geschrieben — damit ist die Position terminal und hat einen nachweisbaren Beleg. Alte `duplicate-self-echo`-Zeilen bleiben nur stehen, solange eine Quelle das Paar hält; sonst fallen sie wie bisher unter ST-02.
+**UP-43:** SelfEcho is not a rejection. When the same (language, variant) is already held by a source, its receipt is
+copied to the current position and written as `uploaded` — the position is therefore terminal and has a verifiable proof.
+Old `duplicate-self-echo` rows remain only as long as a source holds the pair; otherwise they fall under ST-02 as before.
 
-## Drei Zustände je Quelle — hochgeladen, abgelehnt, pausiert
+## Three states per source — uploaded, rejected, paused
 
-Für jede Quelle gibt es drei Zustände, und sie liegen in drei Speichern mit verschiedener Reichweite:
+For every source there are three states, and they live in three stores with different reach:
 
-- **hochgeladen** — die Quittung (dieses Feld), je Folge, Sprache und Quelle.
-- **abgelehnt** — `SourceRefusalStore`, Schlüssel Medien-Hash + Position + Sprache + Quelle; gilt für
-  immer, bis ein Erfolg oder geänderter Text sie löst. Jede substanzielle Absage schließt die ganze
-  Datei für diese Quelle, Grund egal (UP-40).
-- **pausiert** — `TitleFailureStore`, Schlüssel Quelle + Titel, mit Stufe und Fälligkeit (5/30/90
-  Tage; 12/50/156 Stunden, wenn die Seite den Titel ohne Kennung angelegt hat).
+- **uploaded** — the receipt (this field), per episode, language and source.
+- **rejected** — `SourceRefusalStore`, key media hash + position + language + source; lasts forever, until a success or
+  changed text lifts it. Every substantial refusal closes the whole file for this source, reason irrelevant (UP-40).
+- **paused** — `TitleFailureStore`, key source + title, with stage and due date (5/30/90 days; 12/50/156 hours when the
+  site created the title without identifier).
 
-Die Pause hängt am Titel (alle Spuren, alle Sprachen), Quittung und Absage an der Spur. **Eine Pause
-schreibt keine Absage:** sie ist in diesem Durchgang nur ein Skip, die Datei bleibt für diese Quelle
-offen und kommt nach Ablauf der Pause wieder auf die Liste, wo der Lauf erneut fragt. Stand die
-Pause fälschlich im Absage-Speicher, war die Datei endgültig zu und die Wartezeit lief leer (UP-40).
+The pause hangs on the title (all tracks, all languages), receipt and refusal on the track. **A pause writes no
+rejection:** in this pass it is only a skip, the file stays open for this source and comes back onto the list after the
+pause expires, where the run asks again. If the pause was wrongly in the refusal store, the file was closed for good and
+the wait ran empty (UP-40).
 
-## Was NICHT dazugehört
+## What does NOT belong
 
-- Kein Abgleich gegen alle eigenen Uploads (kostete 18 s je Zeile und fand nie etwas).
-- Kein zweiter Beleg an einer anderen Stelle (Datei-Hash, Trackzeile, Pack).
-- Keine Ablehnung als Quittung: eine Ablehnung wird gelöscht, nicht gemerkt.
+- No comparison against all our own uploads (cost 18 s per row and never found anything).
+- No second proof at another place (file hash, track row, pack).
+- No rejection as a receipt: a rejection is deleted, not remembered.

@@ -106,8 +106,8 @@ public static class SubsourceLanguages
         }
 
         // The base code before region or script.
-        int schnitt = text.IndexOf('_', StringComparison.Ordinal);
-        var basis = schnitt > 0 ? text[..schnitt] : text;
+        int cut = text.IndexOf('_', StringComparison.Ordinal);
+        var basis = cut > 0 ? text[..cut] : text;
 
         // Chinese without a specifier is the simplified variant — the same decision as with the
         // other sources (<c>zh-cn</c>).
@@ -150,8 +150,8 @@ public static class SubsourceLanguages
         }
 
         // No entry in the table: the English name of the official list.
-        return LanguageMapper.MapToSubdlName(text.Replace('_', ' ')) is { } zwei
-            ? LanguageMapper.Canonical(zwei)
+        return LanguageMapper.MapToSubdlName(text.Replace('_', ' ')) is { } twoCount
+            ? LanguageMapper.Canonical(twoCount)
             : null;
     }
 
@@ -162,7 +162,7 @@ public static class SubsourceLanguages
     /// <returns>The table.</returns>
     private static IReadOnlyDictionary<string, string> BuildBySite()
     {
-        var tafel = new Dictionary<string, string>(StringComparer.Ordinal)
+        var panel = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // Measured (30.11.2026) — the core.
             ["english"] = "eng",
@@ -249,7 +249,7 @@ public static class SubsourceLanguages
             ["scottish_gaelic"] = "gla",
         };
 
-        return tafel;
+        return panel;
     }
 
     /// <summary>
@@ -260,22 +260,22 @@ public static class SubsourceLanguages
     /// <returns>ISO 639-2/T in upper case → site name.</returns>
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
-        var karte = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        var mapTable = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            if (LanguageMapper.Canonical(paar.Value) is { } iso)
+            if (LanguageMapper.Canonical(pairItem.Value) is { } iso)
             {
-                karte.TryAdd(iso, paar.Key);
+                mapTable.TryAdd(iso, pairItem.Key);
             }
         }
 
         // The exceptions in which the regional form is the language.
-        karte["POB"] = "brazilian_portuguese";
-        karte["POR"] = "portuguese";
-        karte["ZHO"] = "chinese_bg_code";
-        karte["FRA"] = "french";
-        karte["SPA"] = "spanish";
+        mapTable["POB"] = "brazilian_portuguese";
+        mapTable["POR"] = "portuguese";
+        mapTable["ZHO"] = "chinese_bg_code";
+        mapTable["FRA"] = "french";
+        mapTable["SPA"] = "spanish";
 
-        return karte;
+        return mapTable;
     }
 }

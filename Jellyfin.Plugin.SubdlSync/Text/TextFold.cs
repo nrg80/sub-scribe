@@ -43,7 +43,6 @@ namespace Jellyfin.Plugin.SubScribe.Text;
 /// the italic small h U+210E, the fullwidth forms U+FF01–U+FF5E, circled letters U+24B6–U+24E9,
 /// squared letters U+1F130–U+1F149, superscript/subscript DIGITS only, and the small capitals
 /// (a scattered set, mapped slot by slot). NOT covered on purpose: the modifier letters
-/// U+02B0–U+02FF — "ᵃ"/"ʸ" also stand for phonetic notation, so folding them would read a
 /// pronunciation hint as a letter.
 /// </para>
 /// </remarks>
@@ -100,52 +99,52 @@ public static class TextFold
 
         // Discard leading and trailing whitespace, then check whether anything inside needs collapsing.
         int start = 0;
-        int ende = folded.Length - 1;
-        while (start <= ende && char.IsWhiteSpace(folded[start]))
+        int endTicks = folded.Length - 1;
+        while (start <= endTicks && char.IsWhiteSpace(folded[start]))
         {
             start++;
         }
 
-        while (ende >= start && char.IsWhiteSpace(folded[ende]))
+        while (endTicks >= start && char.IsWhiteSpace(folded[endTicks]))
         {
-            ende--;
+            endTicks--;
         }
 
-        if (start > ende)
+        if (start > endTicks)
         {
             return string.Empty;
         }
 
-        bool innen = false;
-        for (int i = start; i <= ende; i++)
+        bool inside = false;
+        for (int i = start; i <= endTicks; i++)
         {
             if (char.IsWhiteSpace(folded[i]))
             {
-                innen = true;
+                inside = true;
                 break;
             }
         }
 
-        if (start == 0 && ende == folded.Length - 1 && !innen)
+        if (start == 0 && endTicks == folded.Length - 1 && !inside)
         {
             return folded;
         }
 
-        var sb = new StringBuilder(ende - start + 1);
-        bool leerzeichen = false;
-        for (int i = start; i <= ende; i++)
+        var sb = new StringBuilder(endTicks - start + 1);
+        bool space = false;
+        for (int i = start; i <= endTicks; i++)
         {
             char c = folded[i];
             if (char.IsWhiteSpace(c))
             {
-                leerzeichen = true;
+                space = true;
                 continue;
             }
 
-            if (leerzeichen)
+            if (space)
             {
                 sb.Append(' ');
-                leerzeichen = false;
+                space = false;
             }
 
             sb.Append(c);

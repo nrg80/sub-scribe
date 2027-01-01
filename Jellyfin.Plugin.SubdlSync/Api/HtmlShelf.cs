@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// SR-34 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
+/// SR-34 (operator order 25.12.2026: "Advantage would be that everything would first have to hit the cache requests"):
 /// ONE shelf for every HTML page the plugin reads. Until here each scraper carried its own scope and
 /// its own lifetime, and eleven fetch sites carried none at all — a page was fetched again although
 /// the same page already sat in the store, simply because that path did not know about the shelf.
@@ -58,26 +58,26 @@ public static class HtmlShelf
             return string.Empty;
         }
 
-        int frage = url.IndexOf('?', StringComparison.Ordinal);
-        if (frage < 0)
+        int question = url.IndexOf('?', StringComparison.Ordinal);
+        if (question < 0)
         {
             return url.Trim();
         }
 
-        string pfad = url[..frage];
-        string[] teile = url[(frage + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries);
+        string path = url[..question];
+        string[] parts = url[(question + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries);
         var rest = new System.Collections.Generic.List<string>();
-        foreach (string teil in teile)
+        foreach (string part in parts)
         {
-            if (teil.StartsWith("client=", StringComparison.OrdinalIgnoreCase))
+            if (part.StartsWith("client=", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            rest.Add(teil);
+            rest.Add(part);
         }
 
-        return rest.Count == 0 ? pfad : pfad + "?" + string.Join("&", rest);
+        return rest.Count == 0 ? path : path + "?" + string.Join("&", rest);
     }
 
     /// <summary>Reads a page from the shelf. Misses and disabled store both answer false.</summary>
@@ -122,22 +122,22 @@ public static class HtmlShelf
     {
         ArgumentNullException.ThrowIfNull(hole);
 
-        if (TryGet(url, out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        if (TryGet(url, out string? rememberedValue) && !string.IsNullOrWhiteSpace(rememberedValue))
         {
-            Log(logger, "read hit", site, url, gemerkt.Length, 0);
-            return new Fetch(200, gemerkt);
+            Log(logger, "read hit", site, url, rememberedValue.Length, 0);
+            return new Fetch(200, rememberedValue);
         }
 
         Log(logger, "read miss", site, url, 0, 0);
 
-        Fetch antwort = await hole(ct).ConfigureAwait(false);
-        if (antwort.Status == 200 && !string.IsNullOrWhiteSpace(antwort.Body))
+        Fetch response = await hole(ct).ConfigureAwait(false);
+        if (response.Status == 200 && !string.IsNullOrWhiteSpace(response.Body))
         {
-            Put(url, antwort.Body, lifetime);
-            Log(logger, "write", site, url, antwort.Body.Length, (int)(lifetime ?? Lifetime).TotalMinutes);
+            Put(url, response.Body, lifetime);
+            Log(logger, "write", site, url, response.Body.Length, (int)(lifetime ?? Lifetime).TotalMinutes);
         }
 
-        return antwort;
+        return response;
     }
 
     private static void Log(Microsoft.Extensions.Logging.ILogger? logger, string was, string site, string url, int bytes, int minutes)
@@ -147,13 +147,13 @@ public static class HtmlShelf
             return;
         }
 
-        string kopf = "[Sub Scribe-Page] " + was + " " + Scope + " \"" + site + " " + KeyOf(url) + "\"";
+        string headerValue = "[Sub Scribe-Page] " + was + " " + Scope + " \"" + site + " " + KeyOf(url) + "\"";
         string rest = minutes > 0
             ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B, " + minutes.ToString(CultureInfo.InvariantCulture) + " min (SR-34)"
             : bytes > 0
                 ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B (SR-34)"
                 : " — asking the site (SR-34)";
 
-        Pipeline.LogUtil.Detail(logger, kopf + rest);
+        Pipeline.LogUtil.Detail(logger, headerValue + rest);
     }
 }

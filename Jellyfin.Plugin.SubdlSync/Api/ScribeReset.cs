@@ -120,24 +120,20 @@ public class ScribeReset : ControllerBase
                     }
                 }
 
-                // UP-26 (operator order 03.11.2026): the archive cache goes with the database. A reset
-                // says "forget everything"; keeping hundreds of megabytes of fetched archives behind
-                // would mean the next run serves files from a state that no longer exists anywhere.
+// UP-26
                 int purgedArchives = ArchiveDiskCache.PurgeDirectory(dataDir, _logger);
 
                 // TM-20: a reset means "forget everything" — the TMDb store is a file and is
-                // deleted along with it.
+                // deleted langs with it.
                 ApiSearchCache.Clear();
 
-                // LG-03 (operator order 12.12.2026: "Close gaps"): the measurement store of the
-                // audio matching previously sat in NO reset — the refresh pruned only expired rows,
-                // a "Reset all" left up to 128 MB of measurements behind. It now goes along.
-                bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
+// LG-03
+                bool audioFitPath = Qa.AudioFitCache.Clear(dataDir);
 
                 // LG-03: the list of entries that disappeared from the library (purged-items.json)
                 // was likewise on no route — neither reset nor refresh. After "forget everything" it must
                 // not keep claiming that a title is gone for good.
-                int vergessen = ClearPurgedItems(dataDir);
+                int forgotten = ClearPurgedItems(dataDir);
 
 
                 Plugin.Instance.RecreateDbContext();
@@ -149,11 +145,11 @@ public class ScribeReset : ControllerBase
                 Plugin.Instance.ResetStatusStats();
                 // SR-28: the report inventory lives in its own file and belongs to the full reset
                 // — otherwise reports would stay open whose finding nobody can retrace any more.
-                int gemeldet = ClearReportStore();
+                int reported = ClearReportStore();
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared, audio fit store {Audio}, {Purged} forgotten purged item(s) (LG-03).",
-                    purgedArchives, gemeldet, audioFitWeg ? "deleted" : "absent", vergessen);
+                    purgedArchives, reported, audioFitPath ? "deleted" : "absent", forgotten);
             }
             else if (scope.Equals("upload", StringComparison.OrdinalIgnoreCase))
             {
@@ -189,19 +185,19 @@ public class ScribeReset : ControllerBase
                 // id, the old rows are unreachable, but they block every look
                 // into the table. Without `imdb` all verdicts fall, with `imdb` (and optionally
                 // `season`) only those of one series.
-                int vergessen = string.IsNullOrWhiteSpace(imdb)
+                int forgotten = string.IsNullOrWhiteSpace(imdb)
                     ? Registry.PackSeasonStore.ClearAll()
                     : Registry.PackSeasonStore.ClearSeason(imdb, season);
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Reset \"pack\": {Count} stored season verdict(s) forgotten{Scope}.",
-                    vergessen,
+                    forgotten,
                     string.IsNullOrWhiteSpace(imdb) ? string.Empty : $" for {imdb} S{season}");
                 return Ok(new
                 {
                     ok = true,
                     scope = "pack",
-                    forgotten = vergessen,
+                    forgotten = forgotten,
                     imdb = string.IsNullOrWhiteSpace(imdb) ? null : imdb,
                     season = season > 0 ? season : (int?)null,
                     backup = System.IO.Path.GetFileName(backupPath),
@@ -213,23 +209,23 @@ public class ScribeReset : ControllerBase
                 // marks, references, containers, verdicts, aired episodes, refusals and
                 // title exhaustion. Emptying individual tables leaves the rest behind, and the next
                 // run keeps behaving as if the season were done. `dry=true` only counts.
-                var (zahlen, geloescht) = Registry.SeasonPurge.Purge(imdb, season, dry);
+                var (numbers, deleted) = Registry.SeasonPurge.Purge(imdb, season, dry);
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Reset \"season\" {Mode}: {Imdb} S{Season} — {Zahlen}.",
-                    dry ? "counted" : (geloescht ? "deleted" : "failed"),
+                    dry ? "counted" : (deleted ? "deleted" : "failed"),
                     imdb,
                     season,
-                    string.Join(", ", zahlen.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + k.Value)));
+                    string.Join(", ", numbers.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + k.Value)));
                 return Ok(new
                 {
-                    ok = geloescht || dry,
+                    ok = deleted || dry,
                     scope = "season",
                     imdb,
                     season,
                     dry,
-                    deleted = geloescht,
-                    rows = zahlen,
+                    deleted = deleted,
+                    rows = numbers,
                     backup = System.IO.Path.GetFileName(backupPath),
                 });
             }
@@ -245,7 +241,7 @@ public class ScribeReset : ControllerBase
                 // though its tracker type is deleted: that is the ONLY place those orphaned rows can be
                 // cleared, and a later reader who finds the prefix "unused" must not delete the clause.
                 db.Counters.DeleteMany(x => x.Key.StartsWith("qa-fail:") || x.Key.StartsWith("id-not-found:") || x.Key.StartsWith("file-retry:"));
-                // RS-19: an entry becomes due via its source notes — the reset takes them along.
+                // RS-19: an entry becomes due via its source notes — the reset takes them langs.
                 // The old columns are only emptied now, so that no leftovers from earlier versions
                 // remain.
                 foreach (var media in db.Files.Find(x =>
@@ -270,8 +266,8 @@ public class ScribeReset : ControllerBase
             else if (scope.Equals("reports", StringComparison.OrdinalIgnoreCase))
             {
                 // SR-28: its own scope for the report database — reports gone, everything else stays.
-                int gemeldet = ClearReportStore();
-                LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (SR-28).", gemeldet);
+                int reported = ClearReportStore();
+                LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (SR-28).", reported);
             }
             else
             {
@@ -298,12 +294,12 @@ public class ScribeReset : ControllerBase
     {
         var store = new Data.ReportStore(Plugin.Instance?.DataFolderPath ?? string.Empty, _logger);
         store.Ensure();
-        // UP-41: the candidate locks live in the same file — the reset takes them along, otherwise
+        // UP-41: the candidate locks live in the same file — the reset takes them langs, otherwise
         // after a reset a lock still stands in the way whose cause has been deleted.
-        int sperren = store.ClearDuplicates();
-        if (sperren > 0)
+        int seal = store.ClearDuplicates();
+        if (seal > 0)
         {
-            LogUtil.Normal(_logger, "[Sub Scribe] reset: {N} Kandidatensperre(n) aus der Meldedatenbank entfernt (UP-41).", sperren);
+            LogUtil.Normal(_logger, "[Sub Scribe] reset: {N} candidate lock(s) removed from the report database (UP-41).", seal);
         }
 
         return store.Clear();
@@ -357,8 +353,8 @@ public class ScribeReset : ControllerBase
             return Ok(new { ok = false, error = "confirmation-missing" });
         }
 
-        var vorher = ApiSearchCache.Stats();
-        long rows = vorher.BodyRows + vorher.FactRows;
+        var beforeNow = ApiSearchCache.Stats();
+        long rows = beforeNow.BodyRows + beforeNow.FactRows;
         ApiSearchCache.Clear();
         _logger.LogInformation(
             "[Sub Scribe] answer shelf cleared on request — {Rows} row(s) removed, the file starts empty and grows again (ST-18)",
@@ -477,18 +473,16 @@ public class ScribeReset : ControllerBase
         // stamps <-> track verdicts; the verdicts of the pack phase lived in a third store that
         // no value reached. Now selectable: stamps, verdicts, pack — individually or joined with '+',
         // `both` keeps the old meaning (stamps and track verdicts).
-        var teile = (what ?? string.Empty)
+        var parts = (what ?? string.Empty)
             .Split(new[] { '+', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(t => t.Trim().ToLowerInvariant())
             .ToHashSet();
-        bool stempel = teile.Count == 0 || teile.Contains("both") || teile.Contains("stamps");
-        bool urteile = teile.Count == 0 || teile.Contains("both") || teile.Contains("verdicts");
-        bool staffel = teile.Contains("pack");
+        bool stempel = parts.Count == 0 || parts.Contains("both") || parts.Contains("stamps");
+        bool verdicts = parts.Count == 0 || parts.Contains("both") || parts.Contains("verdicts");
+        bool season = parts.Contains("pack");
 
-        // ST-43 (operator instruction 24.11.2026): "all entries of the file" — the only route that
-        // ALSO takes completed verdicts and the sidecars. `all` includes the other axes;
-        // afterwards the next scan sees the file as new.
-        bool alles = teile.Contains("all") || teile.Contains("everything") || teile.Contains("file");
+// ST-43
+        bool all = parts.Contains("all") || parts.Contains("everything") || parts.Contains("file");
 
         try
         {
@@ -515,49 +509,47 @@ public class ScribeReset : ControllerBase
                 return Ok(new { ok = false, error = "path-unknown", path });
             }
 
-            int stempelGesamt = 0;
-            int urteileGesamt = 0;
-            int packAbsagen = 0;
-            int staffelUrteile = 0;
-            int spurZeilen = 0;
-            int wagenZeilen = 0;
-            int markenGesamt = 0;
+            int stampTotal = 0;
+            int verdictsTotal = 0;
+            int packRejects = 0;
+            int seasonVerdicts = 0;
+            int trackRowList = 0;
+            int forgottenSidecarCount = 0;
+            int marksTotal = 0;
             // ST-43: the FIND numbers. "0 deleted" alone did not say whether there was nothing to delete or
             // whether the key did not match — the open S01 question hung exactly on that.
-            int spurGefunden = 0;
-            int wagenGefunden = 0;
-            int dateienUnbekannt = 0;
+            int trackFound = 0;
+            int rowFound = 0;
+            int filesUnknown = 0;
             foreach (string hash in hashes)
             {
-                if (alles)
+                if (all)
                 {
-                    var (spurenWeg, wagenWeg, stempelWeg, markenWeg, gefundenSpuren, gefundenWagen, bekannt) =
+                    var (tracksPath, rowPath, stempelPath, marksWay, foundTracks, foundWagon, known) =
                         registry.ForgetMedia(hash);
-                    spurZeilen += spurenWeg;
-                    wagenZeilen += wagenWeg;
-                    spurGefunden += gefundenSpuren;
-                    wagenGefunden += gefundenWagen;
-                    if (!bekannt)
+                    trackRowList += tracksPath;
+                    forgottenSidecarCount += rowPath;
+                    trackFound += foundTracks;
+                    rowFound += foundWagon;
+                    if (!known)
                     {
-                        dateienUnbekannt++;
+                        filesUnknown++;
                     }
-                    stempelGesamt += stempelWeg;
-                    markenGesamt += markenWeg;
-                    packAbsagen += registry.ReopenPackRefusals(hash);
-                    staffelUrteile += registry.ReopenSeasonVerdicts(hash);
+                    stampTotal += stempelPath;
+                    marksTotal += marksWay;
+                    packRejects += registry.ReopenPackRefusals(hash);
+                    seasonVerdicts += registry.ReopenSeasonVerdicts(hash);
                     continue;
                 }
 
-                var (s, v) = registry.ReopenForRetry(hash, stempel, urteile);
-                stempelGesamt += s;
-                urteileGesamt += v;
-                // SR-06: the reset applies to the FILE and the season it sits in — a remembered
-                // refusal of the season pack falls with it. Otherwise the episode would go up again and the pack
-                // would stay stuck on a refusal the operator has just withdrawn.
-                packAbsagen += registry.ReopenPackRefusals(hash);
-                if (staffel)
+                var (s, v) = registry.ReopenForRetry(hash, stempel, verdicts);
+                stampTotal += s;
+                verdictsTotal += v;
+// SR-06
+                packRejects += registry.ReopenPackRefusals(hash);
+                if (season)
                 {
-                    staffelUrteile += registry.ReopenSeasonVerdicts(hash);
+                    seasonVerdicts += registry.ReopenSeasonVerdicts(hash);
                 }
             }
 
@@ -565,37 +557,37 @@ public class ScribeReset : ControllerBase
                 _logger,
                 "[Sub Scribe] reset path {File} — {Stamps} stamp(s) and {Verdicts} rejected verdict(s) cleared; the next scan queues it again (ST-18).",
                 System.IO.Path.GetFileName(path),
-                stempelGesamt,
-                urteileGesamt);
+                stampTotal,
+                verdictsTotal);
 
-            if (packAbsagen > 0)
+            if (packRejects > 0)
             {
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] reset path {File} — {Count} refused season pack(s) of this season are open again (SR-06).",
                     System.IO.Path.GetFileName(path),
-                    packAbsagen);
+                    packRejects);
             }
 
-            if (staffel && !alles)
+            if (season && !all)
             {
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] reset path {File} — {Count} season verdict(s) of the pack phase cleared; the plan examines this season again (ST-18).",
                     System.IO.Path.GetFileName(path),
-                    staffelUrteile);
+                    seasonVerdicts);
             }
 
-            if (alles)
+            if (all)
             {
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] reset path {File} — forgot EVERYTHING about it: {Tracks} track row(s), {Sidecars} sidecar row(s), {Stamps} stamp(s), {Marks} mark(s) (ST-43).",
                     System.IO.Path.GetFileName(path),
-                    spurZeilen,
-                    wagenZeilen,
-                    stempelGesamt,
-                    markenGesamt);
+                    trackRowList,
+                    forgottenSidecarCount,
+                    stampTotal,
+                    marksTotal);
             }
 
             ScheduledTasks.ScribeEventDispatcher.Instance?.ReloadQueues();
@@ -604,16 +596,16 @@ public class ScribeReset : ControllerBase
                 ok = true,
                 path,
                 media = hashes.Count,
-                stamps = stempelGesamt,
-                verdicts = urteileGesamt,
-                packRefusals = packAbsagen,
-                seasonVerdicts = staffelUrteile,
-                forgottenTracks = spurZeilen,
-                forgottenSidecars = wagenZeilen,
-                forgottenMarks = markenGesamt,
-                foundTracks = spurGefunden,
-                foundSidecars = wagenGefunden,
-                unknownFiles = dateienUnbekannt,
+                stamps = stampTotal,
+                verdicts = verdictsTotal,
+                packRefusals = packRejects,
+                seasonVerdicts = seasonVerdicts,
+                forgottenTracks = trackRowList,
+                forgottenSidecars = forgottenSidecarCount,
+                forgottenMarks = marksTotal,
+                foundTracks = trackFound,
+                foundSidecars = rowFound,
+                unknownFiles = filesUnknown,
             });
         }
         catch (Exception ex)
@@ -657,20 +649,20 @@ public class ScribeReset : ControllerBase
     private static int ClearPurgedItems(string dataDir)
     {
         string path = Path.Combine(dataDir, "purged-items.json");
-        int anzahl = 0;
+        int count = 0;
         try
         {
             if (System.IO.File.Exists(path))
             {
-                string roh = System.IO.File.ReadAllText(path);
+                string raw = System.IO.File.ReadAllText(path);
                 try
                 {
-                    var liste = System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(roh);
-                    anzahl = liste?.Count ?? 0;
+                    var list = System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(raw);
+                    count = list?.Count ?? 0;
                 }
                 catch (System.Text.Json.JsonException)
                 {
-                    anzahl = 0; // unreadable is forgotten too
+                    count = 0; // unreadable is forgotten too
                 }
 
                 System.IO.File.Delete(path);
@@ -687,7 +679,7 @@ public class ScribeReset : ControllerBase
             // A locked file is no reason to lose the reset.
         }
 
-        return anzahl;
+        return count;
     }
 
     private static IReadOnlyList<string> GetLegacyStateFiles() => new[]
@@ -699,7 +691,7 @@ public class ScribeReset : ControllerBase
         "download-search-meta.json",
         "id-not-found-state.json",
         "qa-fail-state.json",
-        // SR-38: the wyzie probe belongs to a reset window — a plugin reset takes it along.
+        // SR-38: the wyzie probe belongs to a reset window — a plugin reset takes it langs.
         "wyzie-quota-state.json"
 
         // LG-03: "cycle-queues.json" is NO longer listed here. The file is not legacy data but
@@ -716,7 +708,7 @@ public class ScribeReset : ControllerBase
     /// <returns>True when a file was removed.</returns>
     private static bool ClearQueueFile(string dataDir)
     {
-        bool weg = false;
+        bool way = false;
         foreach (string name in new[] { "cycle-queues.json", "cycle-queues.json.tmp" })
         {
             try
@@ -725,7 +717,7 @@ public class ScribeReset : ControllerBase
                 if (System.IO.File.Exists(path))
                 {
                     System.IO.File.Delete(path);
-                    weg = true;
+                    way = true;
                 }
             }
             catch (Exception)
@@ -734,6 +726,6 @@ public class ScribeReset : ControllerBase
             }
         }
 
-        return weg;
+        return way;
     }
 }

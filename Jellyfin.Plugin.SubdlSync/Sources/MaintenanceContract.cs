@@ -278,24 +278,20 @@ public sealed record SourceQuotaAnswer(
     int Remaining = -1,
     DateTimeOffset? ResetAtUtc = null,
     string? Reason = null,
-    // SR-22 (operator task 29.11.2026: "now SubDL needs plan: free, Opensubtitles plan: XXX"):
-    // Every source names its plan ITSELF — "Sub leecher" at opensubtitles.com, "Free" at subdl.com.
-    // The name is not invented in the UI and not looked up from a list in the plugin:
-    // it is what the source says about the account that delivered the numbers. null means "this
-    // source names no plan" — then none stands there either.
+// SR-22
     string? Plan = null)
 {
     /// <summary>
     /// SR-40: Does this source keep a quota at all? Only then does its row belong on the page —
     /// even when the number cannot be read at the moment (for instance because the login fails with
     /// HTTP 503). Before, "unreadable and no limit" alone decided about omitting, and with that the
-    /// whole bar block of opensubtitles.com disappeared along with the failed login (measured
+    /// whole bar block of opensubtitles.com disappeared langs with the failed login (measured
     /// 30.11.2026 on prod). A source without a quota still reports no row at all.
     /// </summary>
     public bool KeepsQuota { get; init; }
 
     /// <summary>
-    /// SR-40 (operator 25.12.2026, on the subsource bars: "Nur für subsource ist das so",
+    /// SR-40 (operator 25.12.2026, on the subsource bars: "Only for subsource it is like this",
     /// after the day row had reported "state Spent, 5186/7200 left, next 2026-12-25 06:00"):
     /// what the BAR of this direction shows when the verdict belongs to the OTHER pot. The
     /// answer keeps its own state — the run must still leave the source alone for this cycle —
@@ -325,7 +321,6 @@ public sealed record SourceQuotaAnswer(
 
 /// <summary>
 /// SR-13: the THIRD, narrow contract — the self-report of a source. Operator decision
-/// 24.11.2026: "That could also be brought into the maintenance/status engine." Until then the
 /// status page built its clients itself and read the credentials from the plugin configuration; now
 /// it asks every source how it stands and only paints tiles.
 /// <para>
@@ -347,7 +342,6 @@ public interface ISourceStatus
     /// that then reads differently from the tile next to it.
     /// </summary>
     string Name { get; }
-
 
     /// <summary>
     /// Gets this light's own timeout (SR-47).

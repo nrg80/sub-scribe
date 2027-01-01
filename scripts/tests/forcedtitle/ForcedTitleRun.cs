@@ -101,9 +101,9 @@ internal static class Program
         Check(!present.Contains("eng") && !present.Contains("EN"), "EN is NOT present from the forced-titled track");
         Check(present.Contains("ger") || present.Contains("DE"), "DE stays present from the plain ger track");
 
-        var coverage = SubtitleCoverage.Read(null, "/kein/solcher/pfad/The.Deputy.mkv", present);
+        var coverage = SubtitleCoverage.Read(null, "/kein/solcher/path/The.Deputy.mkv", present);
         var open = coverage.Open(SubtitleRef.Required(new[] { "EN", "DE" }, false));
-        // UP-08: gefragt wird zweistellig ("EN"), geantwortet wird im Kanon ("ENG").
+        // UP-08: the request is two-digit ("EN"), the answer is in the canon ("ENG").
         Check(open.Any(r => r.Language == "ENG"), "ENG is OPEN — the download pipeline will search for it");
         Check(!open.Any(r => r.Language == "DE"), "DE is closed — nothing to fetch");
 

@@ -25,9 +25,9 @@ declares) and register it in `SourceRegistry`. Rules that already exist and are 
 
 ## 3. The two stores — every new engine goes through both
 
-Betreiber-Regel 12.12.2026: **jede neue Quelle legt sich in beide Ablagen** — gleich, ob sie eine API hat
-oder HTML liest. Das ist keine Kür und keine Frage der Bauart. Wer diese Zeile nicht erfüllt, fragt die
-Quelle bei jedem Lauf erneut und ist damit fertig, bevor er angefangen hat.
+Operator rule 12.12.2026: **every new source enters both stores** — whether it has an API or reads HTML.
+It is no shortcut and no question of construction. A source that does not satisfy this line asks the
+source again on every run and is finished before it has started.
 
 - **The files → the file cache** (`ArchiveDiskCache`, SR-34). Every fetched body is stored under a key
   that names the FILE, never a shared page: `os-<file_id>`, `msub-<entry>`, `subsource-<entry>`,

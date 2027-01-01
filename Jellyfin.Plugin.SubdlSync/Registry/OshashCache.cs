@@ -66,9 +66,7 @@ public sealed class OshashCache
             return null;
         }
 
-        // UP-05 (operator order 02.11.2026): one line per file, not one per stream. A single
-        // episode was logged 215 times in one cycle — the run looked like it was doing nothing but
-        // looking things up.
+// UP-05
         bool firstHit;
         lock (LoggedHits)
         {
@@ -100,7 +98,7 @@ public sealed class OshashCache
 
     public void Store(string mediaPath, string hash, long size, long mtimeUnix)
     {
-        var zeile = new OshashEntity
+        var row = new OshashEntity
         {
             Id = mediaPath,
             Hash = hash,
@@ -108,11 +106,11 @@ public sealed class OshashCache
             MtimeUnix = mtimeUnix,
             Updated = DateTime.UtcNow
         };
-        _db.Oshashes.Upsert(zeile);
+        _db.Oshashes.Upsert(row);
 
         // ST-47: the seeder writes one hash row PER FILE and does not need it afterwards.
         // Without this hook every hash row sat in the context after a scan.
-        _db.Oshashes.ForgetAfterSave(zeile);
+        _db.Oshashes.ForgetAfterSave(row);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash store {Path} {Hash}", mediaPath, hash);
     }
 
@@ -130,10 +128,7 @@ public sealed class OshashCache
     {
         if (libraryRoots == null || libraryRoots.Count == 0)
         {
-            // LG-09: until now the cleanup only reported through its return value what it had done — and the
-            // caller writes that number into a line that is easily overlooked. Now the debug log says
-            // why NOTHING happened: without a root there would be nothing to check, and a silent null
-            // looks like an empty cache (operator 14.12.2026: "Why is the oshash cache empty?").
+// LG-09
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash prune skipped — no library root to verify against");
             return 0;
         }

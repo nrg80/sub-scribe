@@ -53,27 +53,21 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             _loggerFactory?.CreateLogger("SubDL-Lock")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
-        // LG-15 (operator instruction 19.11.2026): the same dead-run thought for the worker rows. The
-        // end of a row is written only by Finish and MarkCancelled, and both need the running
-        // process: if Jellyfin died in the middle of a run (19.11.2026, 04:36:40, download at item 1015/1417),
-        // "Ended" stayed empty and "Outcome" stayed at "run" — the display reported "running", and the stop button
-        // answered "no cycle active", because there was no cycle left that it could have aborted.
-        // Explicitly NO user stop (LG-15): the outcome is "failed", the detail names the
-        // reason, otherwise an operator would be credited with a button press that nobody made.
+// LG-15
         try
         {
-            int beendet = WorkerRuns.CloseOpenRunsOnStartup(
+            int ended = WorkerRuns.CloseOpenRunsOnStartup(
                 // CF-18: honest wording. "process ended mid-run" claimed an abort that the
                 // cleanup cannot see — on 13.12. it stood on a run that had finished at 15:02
                 // and simply had not been ticked off.
                 "the row was still open at the next start — no end was recorded");
-            if (beendet > 0)
+            if (ended > 0)
             {
                 Pipeline.LogUtil.Normal(
                     _loggerFactory?.CreateLogger("SubDL-Start")
                         ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                     "[Sub Scribe] closed {Count} worker row(s) a previous process left open — nothing was running any more (LG-15).",
-                    beendet);
+                    ended);
             }
         }
         catch (Exception ex)
@@ -83,17 +77,13 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 ex.Message);
         }
 
-        // QA-15: the tvst findings report through the same path as everything else — one reporting point.
-        // LG-09 (operator 19.12.2026: "Debug for the whole write / fetch chain"): the
-        // marker store keeps no logger of its own. The hook hangs here so that every row lands in the
-        // same log as the run that caused it — key and result per
-        // write and read operation.
-        var markenLog = _loggerFactory?.CreateLogger("SubDL-Mark");
+// LG-09, QA-15
+        var marksLog = _loggerFactory?.CreateLogger("SubDL-Mark");
         Jellyfin.Plugin.SubScribe.Data.SourceStore.Trace = msg =>
         {
             if ((Instance?.Configuration?.LogMode ?? Jellyfin.Plugin.SubScribe.Configuration.LogLevelMode.Normal) != Jellyfin.Plugin.SubScribe.Configuration.LogLevelMode.Normal)
             {
-                markenLog?.LogInformation("[Sub Scribe-Mark] {Msg}", msg);
+                marksLog?.LogInformation("[Sub Scribe-Mark] {Msg}", msg);
             }
         };
 
@@ -107,53 +97,53 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // count as not configured.
         try
         {
-            var uebernommen = Sources.SourceSettingsSeed.Ensure(DataFolderPath, Configuration);
-            if (uebernommen.Count > 0)
+            var adopted = Sources.SourceSettingsSeed.Ensure(DataFolderPath, Configuration);
+            if (adopted.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the settings of {Count} source(s) were moved into their own file: {Keys} (ST-27).",
-                    uebernommen.Count,
-                    string.Join(", ", uebernommen));
+                    adopted.Count,
+                    string.Join(", ", adopted));
             }
 
             // ST-28: adding the account password afterwards — its own mark.
-            var zugang = Sources.SourceSettingsSeed.EnsureCredentials(DataFolderPath, Configuration);
-            if (zugang.Count > 0)
+            var credentials = Sources.SourceSettingsSeed.EnsureCredentials(DataFolderPath, Configuration);
+            if (credentials.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the account password of {Count} source(s) now lives in their own file: "
                     + "{Keys} (ST-28).",
-                    zugang.Count,
-                    string.Join(", ", zugang));
+                    credentials.Count,
+                    string.Join(", ", credentials));
             }
 
             // ST-29: the same addition for packs and reporting — its own mark.
-            var faehigkeiten = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
-            if (faehigkeiten.Count > 0)
+            var capabilities = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
+            if (capabilities.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own "
                     + "file: {Keys} (ST-29).",
-                    faehigkeiten.Count,
-                    string.Join(", ", faehigkeiten));
+                    capabilities.Count,
+                    string.Join(", ", capabilities));
             }
 
             // ST-28: adding the direction switches afterwards. Its own mark, its own call — the migration from
             // ST-27 has long run on a live instance, but this addition has not.
-            var richtungen = Sources.SourceSettingsSeed.EnsureDirectionSwitches(DataFolderPath, Configuration);
+            var moveDirections = Sources.SourceSettingsSeed.EnsureDirectionSwitches(DataFolderPath, Configuration);
 
             // ST-28: migrating the earlier "SubDL only" settings into the source file.
             _ = Sources.SourceSettingsSeed.EnsureSubdlSwitches(DataFolderPath, Configuration);
-            if (richtungen.Count > 0)
+            if (moveDirections.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the upload/download switch of {Count} source(s) now lives in their own file: "
                     + "{Keys} (ST-28).",
-                    richtungen.Count,
-                    string.Join(", ", richtungen));
+                    moveDirections.Count,
+                    string.Join(", ", moveDirections));
             }
 
-            // RS-11 Nachtrag 5: the  recovery-fire toggles are retired — a cap of 0 now
+            // RS-11 addendum 5: the  recovery-fire toggles are retired — a cap of 0 now
             // means "no fires". Translate a stored-off switch into zero caps once, then drop it.
             Configuration.MigrateRecoveryFireSwitches();
         }
@@ -174,10 +164,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
-        // LG-03 (operator finding 12.12.2026: "Lots of zeros for yesterday 2 pm"): read fresh from the
-        // file. The row store of the area keeps its instances for life, and the statistics
-        // are written only once per run — the page therefore read the state that an
-        // earlier context had loaded.
+// LG-03
         var db = SharedDbContext;
         var row = db.StatusStats.ReadFresh("status");
         if (row == null)
@@ -194,7 +181,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // migration, then the sum — and if the journal knows nothing at all, the row remains the
         // answer, as before.
         Pipeline.StatisticsLedger.EnsureBaseline(db);
-        if (!Pipeline.StatisticsLedger.HatEreignisse(db))
+        if (!Pipeline.StatisticsLedger.HasEvents(db))
         {
             return row;
         }
@@ -262,28 +249,28 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // forward DIRECTLY via SQL: the increment is the statement that was executed, and the cross-read
         // afterwards is the probe on it.
         var db = SharedDbContext;
-        var jetzt = DateTime.UtcNow;
-        var vorher = db.StatusStats.ReadFresh("status");
-        if (vorher == null)
+        var now = DateTime.UtcNow;
+        var beforeNow = db.StatusStats.ReadFresh("status");
+        if (beforeNow == null)
         {
             db.ExecuteSql(
                 "INSERT OR IGNORE INTO status_stats (Id, SinceUtc, Updated, RejectedReasons) VALUES ('status', {0}, {1}, '');",
-                jetzt,
-                jetzt);
+                now,
+                now);
         }
 
-        string? gruende = null;
+        string? reasons = null;
         if (rejectedReasons is { Count: > 0 })
         {
-            // SR-26: the reasons count along — as JSON beside the sum.
-            gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
+            // SR-26: the reasons count langs — as JSON beside the sum.
+            reasons = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(beforeNow?.RejectedReasons, rejectedReasons));
         }
 
         // CF-16: every delta is booked as an event FIRST. If the same operation reports its numbers
         // a second time (retry, restart in the middle of writing), the primary key
         // creates no second row — and the sum row is then not touched at all.
-        string vorgang = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
-        var deltas = new (string Spalte, long Wert)[]
+        string operation = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
+        var deltas = new (string column, long DeltaValue)[]
         {
             ("Uploaded", uploaded), ("Downloaded", downloaded),
             ("RejectedDownload", rejectedDownload), ("RejectedUpload", rejectedUpload),
@@ -299,20 +286,20 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // forward. Every delta is a row in the journal; the answer is the sum over it. That makes
         // the whole apparatus of cross-reading, repeating and healing unnecessary — there is nothing that
         // could drift between two steps.
-        bool neuGebucht = Pipeline.StatisticsLedger.RecordAll(db, vorgang, deltas);
+        bool newlyBooked = Pipeline.StatisticsLedger.RecordAll(db, operation, deltas);
 
-        if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
+        if (!newlyBooked && !string.IsNullOrWhiteSpace(operationId))
         {
             var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
             replayLog.LogInformation(
                 "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, nothing is counted twice",
-                vorgang);
+                operation);
         }
 
         db.FlushPending();
         var row = db.StatusStats.ReadFresh("status")
-            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = jetzt, Updated = jetzt };
+            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = now, Updated = now };
 
         var statsLog = _loggerFactory?.CreateLogger("SubDL-Stats")
             ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
@@ -334,23 +321,23 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// replaced, so the sum in <see cref="Data.StatusStatsEntity.RejectedDownload"/> and the parts
     /// keep the same total.
     /// </summary>
-    /// <param name="gespeichert">The stored JSON, or an empty/invalid string.</param>
-    /// <param name="dazu">The reasons this run contributed.</param>
+    /// <param name="storedValue">The stored JSON, or an empty/invalid string.</param>
+    /// <param name="added">The reasons this run contributed.</param>
     /// <returns>The merged breakdown.</returns>
     private static Dictionary<string, int> MergeRejectedReasons(
-        string? gespeichert, IReadOnlyDictionary<string, int> dazu)
+        string? storedValue, IReadOnlyDictionary<string, int> added)
     {
         var stand = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (!string.IsNullOrWhiteSpace(gespeichert))
+        if (!string.IsNullOrWhiteSpace(storedValue))
         {
             try
             {
-                var alt = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert);
-                if (alt is not null)
+                var previous = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(storedValue);
+                if (previous is not null)
                 {
-                    foreach (var paar in alt)
+                    foreach (var pairItem in previous)
                     {
-                        stand[paar.Key] = paar.Value;
+                        stand[pairItem.Key] = pairItem.Value;
                     }
                 }
             }
@@ -360,9 +347,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             }
         }
 
-        foreach (var paar in dazu)
+        foreach (var pairItem in added)
         {
-            stand[paar.Key] = (stand.TryGetValue(paar.Key, out int bisher) ? bisher : 0) + paar.Value;
+            stand[pairItem.Key] = (stand.TryGetValue(pairItem.Key, out int soFar) ? soFar : 0) + pairItem.Value;
         }
 
         return stand;
@@ -444,11 +431,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             changed = true;
         }
 
-        // UP-30 (operator order 10.10.2026): "Never / manual for all 3 jobs resolve to manual".
-        // The three cadence menus had two spellings for ONE setting — the label read Manual while the
-        // stored value was Never — because the value had been frozen to avoid resetting a choice
-        // already made. Now the page offers Manual as the VALUE, so a file still carrying Never is
-        // read as Manual here, on every load.
+// UP-30
         //
         // Deliberately NOT written back, and deliberately NOT `changed = true`: these are USER fields
         // and this plugin persists only its own (CF-05), so the file keeps Never until its owner
@@ -523,8 +506,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture);
             // UP-26: the postprocessing watermark is plugin state like the anchors — written through the
             // same partial writer so an empty in-memory configuration can never erase user settings.
-            mine["PostprocessWatermarkUtc"] = cfg.PostprocessWatermarkUtc is { } wasserstandWert
-                ? Sources.UtcGuard.ToUtc(wasserstandWert)
+            mine["PostprocessWatermarkUtc"] = cfg.PostprocessWatermarkUtc is { } waterLevelValue
+                ? Sources.UtcGuard.ToUtc(waterLevelValue)
                     .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture)
                 : null;
 
@@ -736,10 +719,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <param name="configuration">The new state that Jellyfin wants to write.</param>
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
-        Configuration.PluginConfiguration? vorher = Configuration;
+        Configuration.PluginConfiguration? beforeNow = Configuration;
         base.UpdateConfiguration(configuration);
         Jellyfin.Plugin.SubScribe.Configuration.SettingsChangeLog.PluginSettings(
-            _loggerFactory?.CreateLogger("Sub Scribe-Settings"), vorher, Configuration);
+            _loggerFactory?.CreateLogger("Sub Scribe-Settings"), beforeNow, Configuration);
     }
 
     public override string Name => "Sub Scribe";
@@ -920,11 +903,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             new PluginPageInfo
             {
                 Name = Name,
-                // SR-28 (operator request 03.12.2026: "In the menu. In the menu on the left side"):
-                // the page now hangs as its own item in the administration menu, instead of having to
-                // be searched for via Plugins -> All -> Sub Scribe. The four fields are the whole
-                // Mechanismus (Jellyfin.Model 12.1.0: PluginPageInfo.EnableInMainMenu/MenuSection/
-                // MenuIcon/DisplayName); without them the server registers only a configuration page.
+// SR-28
                 DisplayName = "Sub Scribe",
                 EnableInMainMenu = true,
                 MenuSection = "Plugins",

@@ -87,7 +87,7 @@ Check(seenUri!.Contains("client=other", StringComparison.Ordinal), "the search c
 
 // The parameter must be ADDITIVE. Every part the search sent before is still required, so an
 // edit that replaced a parameter instead of appending one fails here rather than at SubDL.
-foreach (var part in new[] { "imdb_id=tt0137523", "type=movie", "languages=en", "unpack=1", "page=1" })
+foreach (var part in new[] { "imdbid=tt0137523", "type=movie", "languages=en", "unpack=1", "page=1" })
 {
     Check(seenUri.Contains(part, StringComparison.Ordinal), "the search still carries " + part);
 }

@@ -24,7 +24,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// ST-28: the two direction switches of a source — <c>uploadEnabled</c> and
 /// <c>downloadEnabled</c> —, read from this source's OWN file.
 /// <para>
-/// Operator statement 22.11.2026: "Enable upload/download per source then please also into the source field".
 /// Until then they stood as <c>SubdlUploadEnabled</c>/<c>TvSubtitlesUploadEnabled</c>/… in the
 /// plugin configuration — that is, in a place that belongs to no source. Now every engine declares the
 /// two switches itself (<see cref="UploadField"/>, <see cref="DownloadField"/>), and the card in the

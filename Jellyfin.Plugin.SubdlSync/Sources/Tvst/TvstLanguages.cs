@@ -20,7 +20,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Tvst;
 /// <para>
 /// The place is the source, not the fetch: the table is a data value of the site and changes when
 /// the site changes — it is no affair of the HTTP code. The fetch receives it through
-/// <see cref="TvSubtitlesClient.SiteLanguage"/> (SR-15, bridge), the computation happens here.
+/// <see cref="Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.SiteLanguage"/> (SR-15, bridge), the computation happens here.
 /// </para>
 /// </summary>
 public static class TvstLanguages
@@ -75,13 +75,13 @@ public static class TvstLanguages
     /// Jellyfin delivers languages as THREE-letter codes (<c>gre</c>, <c>cze</c>, <c>chi</c>,
     /// <c>jpn</c>), the configuration and the target languages partly as TWO-letter codes
     /// (<c>el</c>, <c>cs</c>, <c>zh</c>, <c>ja</c>) — both forms used to end up in the check of
-    /// <see cref="BuildUpload"/> and the upload was rejected with "language must be one of the site's codes"
+    /// <see cref="Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.BuildUpload"/> and the upload was rejected with "language must be one of the site's codes"
     /// Hence the four deviations in both forms, plus the common
     /// ISO 639-2 forms (/B and /T) of the remaining site languages.
     /// </para>
     /// <para>
     /// What deliberately does NOT happen here: no shared table with SubDL (operator instruction
-    /// above — SubDL maps in <see cref="ScribeApiClient"/>), no guessing outside the list
+    /// above — SubDL maps in <see cref="Jellyfin.Plugin.SubScribe.Api.ScribeApiClient"/>), no guessing outside the list
     /// (unknown means null), and the site's own abbreviations remain valid unchanged.
     /// </para>
     /// </summary>

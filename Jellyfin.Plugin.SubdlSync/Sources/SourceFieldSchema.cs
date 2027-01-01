@@ -21,7 +21,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// </summary>
 public enum SourceFieldKind
 {
-    /// <summary>Freier Text.</summary>
+    /// <summary>Free text.</summary>
     Text,
 
     /// <summary>
@@ -33,7 +33,7 @@ public enum SourceFieldKind
     /// <summary>A number, with bounds (<see cref="SourceField.Min"/>/<see cref="SourceField.Max"/>).</summary>
     Number,
 
-    /// <summary>Ein Schalter (wahr/falsch).</summary>
+    /// <summary>A switch (true/false).</summary>
     Switch,
 
     /// <summary>A choice from <see cref="SourceField.Options"/>.</summary>
@@ -58,7 +58,7 @@ public sealed record SourceFieldVisibility(string Field, string Value);
 
 /// <summary>
 /// ST-27: ONE field of a source, as the engine declares it — stable key (the storage name),
-/// German label, kind, default, required, help text, bounds, choices and the
+/// label, kind, default, required, help text, bounds, choices and the
 /// condition under which it is visible at all.
 /// <para>
 /// The ORDER of the declared fields is the order in which they appear — there is no
@@ -71,7 +71,7 @@ public sealed record SourceFieldVisibility(string Field, string Value);
 /// </para>
 /// </summary>
 /// <param name="Key">The stable key — at the same time the name in the engine's file.</param>
-/// <param name="Label">The German label, short and factual.</param>
+/// <param name="Label">The label, short and factual.</param>
 /// <param name="Kind">The kind of the field.</param>
 /// <param name="Default">The default as text (for <see cref="SourceFieldKind.Switch"/> "true"/"false").</param>
 /// <param name="Required">Must the field have a value for the source to be ready?</param>
@@ -149,7 +149,7 @@ public sealed record SourceField(
         clean = (raw ?? string.Empty).Trim();
         if (Required && clean.Length == 0)
         {
-            return "Pflichtfeld '" + Key + "' fehlt";
+            return "Required field '" + Key + "' missing";
         }
 
         switch (Kind)
@@ -161,22 +161,22 @@ public sealed record SourceField(
                 }
 
                 if (!double.TryParse(clean, System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture, out double zahl))
+                        System.Globalization.CultureInfo.InvariantCulture, out double number))
                 {
-                    return "Feld '" + Key + "' ist keine Zahl";
+                    return "Field '" + Key + "' is not a number";
                 }
 
-                if (Min is { } min && zahl < min)
+                if (Min is { } min && number < min)
                 {
-                    return "Feld '" + Key + "' liegt unter " + min.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    return "Field '" + Key + "' is below " + min.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                if (Max is { } max && zahl > max)
+                if (Max is { } max && number > max)
                 {
                     return "field '" + Key + "' is above " + max.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                clean = zahl.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                clean = number.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
                 return null;
 
             case SourceFieldKind.Switch:
@@ -197,15 +197,15 @@ public sealed record SourceField(
                     return null;
                 }
 
-                return "Feld '" + Key + "' ist kein Schalter (true/false)";
+                return "Field '" + Key + "' is not a switch (true/false)";
 
             case SourceFieldKind.Choice:
-                if (clean.Length == 0 || (Options is { } optionen && optionen.Contains(clean, StringComparer.Ordinal)))
+                if (clean.Length == 0 || (Options is { } options && options.Contains(clean, StringComparer.Ordinal)))
                 {
                     return null;
                 }
 
-                return "Feld '" + Key + "' kennt '" + clean + "' nicht";
+                return "Field '" + Key + "' does not allow '" + clean + "'";
 
             case SourceFieldKind.Url:
                 if (clean.Length == 0)
@@ -213,10 +213,10 @@ public sealed record SourceField(
                     return null;
                 }
 
-                if (!Uri.TryCreate(clean, UriKind.Absolute, out Uri? adresse)
-                    || (adresse.Scheme != Uri.UriSchemeHttps && adresse.Scheme != Uri.UriSchemeHttp))
+                if (!Uri.TryCreate(clean, UriKind.Absolute, out Uri? requestUrl)
+                    || (requestUrl.Scheme != Uri.UriSchemeHttps && requestUrl.Scheme != Uri.UriSchemeHttp))
                 {
-                    return "Feld '" + Key + "' ist keine http(s)-Adresse";
+                    return "Field '" + Key + "' is not an http(s) address";
                 }
 
                 clean = clean.TrimEnd('/');

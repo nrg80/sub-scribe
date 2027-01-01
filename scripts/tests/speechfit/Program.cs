@@ -39,7 +39,7 @@ namespace SpeechFitTest
 
             Console.WriteLine("ffmpeg=" + ffmpeg);
             SubtitleSync.Result r = await SubtitleSync.SyncAsync(
-                media, text, "0:a:0", ffmpeg, KonsoleLogger.Instance, default).ConfigureAwait(false);
+                media, text, "0:a:0", ffmpeg, ConsoleLogger.Instance, default).ConfigureAwait(false);
 
             Console.WriteLine("applied=" + r.Applied + " | " + r.Reason);
             if (r.Applied && !string.IsNullOrEmpty(r.Corrected))
@@ -54,10 +54,10 @@ namespace SpeechFitTest
         }
     }
 
-    /// <summary>Schreibt die Detailzeilen auf die Konsole — nur für Messläufe.</summary>
-    internal sealed class KonsoleLogger : Microsoft.Extensions.Logging.ILogger
+    /// <summary>Writes the detail lines to the console — for measurement runs only.</summary>
+    internal sealed class ConsoleLogger : Microsoft.Extensions.Logging.ILogger
     {
-        public static readonly KonsoleLogger Instance = new();
+        public static readonly ConsoleLogger Instance = new();
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 

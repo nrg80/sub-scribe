@@ -55,7 +55,7 @@ public sealed class WorkerRunRegistry
 
     /// <summary>Outcome values stored in <see cref="WorkerRunEntity.Outcome"/>.</summary>
     /// <remarks>
-    /// One word each, and the GUI shows that word verbatim: "ein worker, eine ampel, ein datum, ein
+    /// One word each, and the GUI shows that word verbatim: "one worker, one light, one date, one
     /// end status" (user, 30.09.2026). Do not turn these into sentences.
     /// </remarks>
     public static class Outcome
@@ -211,7 +211,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
-            _db.SaveNow(); // CF-18: das Ende muss in der Datei stehen, nicht nur im Kontext
+            _db.SaveNow(); // CF-18: the end must be in the file, not only in the context
         }
         catch (Exception ex)
         {
@@ -283,10 +283,10 @@ public sealed class WorkerRunRegistry
     {
         try
         {
-            var offen = _db.WorkerRuns.FindAll()
+            var pendingList = _db.WorkerRuns.FindAll()
                 .Where(r => string.Equals(r.Outcome, Outcome.Running, StringComparison.Ordinal))
                 .ToList();
-            if (offen.Count == 0)
+            if (pendingList.Count == 0)
             {
                 return 0;
             }
@@ -294,7 +294,7 @@ public sealed class WorkerRunRegistry
             // Ended = now: when the process really died, nobody knows any more at start. The value
             // is the moment the corpse was found, and the detail says exactly that.
             var now = DateTime.UtcNow;
-            foreach (var row in offen)
+            foreach (var row in pendingList)
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
@@ -305,16 +305,10 @@ public sealed class WorkerRunRegistry
                 _db.WorkerRuns.Upsert(row);
             }
 
-            // LG-15 (operator finding 15.12.2026: "The run end state still is not
-            // persisted in a way that it survives the restart"): WITHOUT this call the cleanup stayed
-            // in the context. `Upsert` only notes an intent to write (RequestSave); if the
-            // process dies before another path saves, the file still says "run" with an empty
-            // end — and the next start finds the same corpse again. Proven on 15.12.2026 on
-            // jf-test: at 03:51 and 04:12 the start reported "closed 1 worker row(s)", the file
-            // afterwards showed `Outcome='run'`, `Ended=NULL`, and the run had long been over at 03:17.
+// LG-15
             _db.SaveNow();
 
-            return offen.Count;
+            return pendingList.Count;
         }
         catch (Exception ex)
         {
@@ -443,11 +437,6 @@ public sealed class WorkerRunRegistry
             return (Outcome.Skipped, Fallback(seederDetail));
         }
 
-        // GREEN: the work ran, and the row states ITS OWN result. Operator order 08.10.2026:
-        // "jeder worker meldet nur sich selbst". The green fallback used to hand the SEEDER's string
-        // to EVERY direction row, so `Seeder` and `Upload` carried the identical sentence on the live
-        // endpoint while the upload row never said what the upload did — measured on prod, two rows,
-        // one string. The seeder's numbers belong on the seeder's row and nowhere else.
         return (Outcome.Ok, string.IsNullOrWhiteSpace(directionDetail) ? "cycle finished" : directionDetail!);
     }
 

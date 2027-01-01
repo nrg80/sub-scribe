@@ -25,7 +25,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 /// with a hand-kept list drifts apart from the store with the next language that is added there.
 /// </para>
 /// <para>
-/// Two measured details of the API: <c>language=fil</c> (Filipino) also returns native Tagalog
 /// (<c>tl</c>), and an unknown code is not refused — it answers rows in whatever language, so every
 /// hit's own <c>language</c> field is checked.
 /// </para>
@@ -53,13 +52,13 @@ public static class WyzieLanguages
             return null;
         }
 
-        string? kanonisch = LanguageMapper.Canonical(code);
-        if (kanonisch is null)
+        string? canonical = LanguageMapper.Canonical(code);
+        if (canonical is null)
         {
             return null;
         }
 
-        return ToSiteMap.TryGetValue(kanonisch, out string? seite) ? seite : null;
+        return ToSiteMap.TryGetValue(canonical, out string? page) ? page : null;
     }
 
     /// <summary>
@@ -74,57 +73,57 @@ public static class WyzieLanguages
             return null;
         }
 
-        return FromSiteMap.TryGetValue(site.Trim().ToLowerInvariant(), out string? kanonisch)
-            ? kanonisch
+        return FromSiteMap.TryGetValue(site.Trim().ToLowerInvariant(), out string? canonical)
+            ? canonical
             : LanguageMapper.Canonical(site);
     }
 
     private static IReadOnlyDictionary<string, string> BuildToSite()
     {
-        var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var mapTable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (LanguageTable.Row zeile in LanguageTable.Rows)
+        foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
-            if (zeile.TwoLetter.Length != 2)
+            if (row.TwoLetter.Length != 2)
             {
                 continue;
             }
 
             // Bokmål and Nynorsk are ONE language in this house (ST-07): the API carries it as `no`.
-            string seite = zeile.TwoLetter.ToLowerInvariant();
-            if (zeile.Terminologic is "nob" or "nno" || zeile.Bibliographic is "nob" or "nno")
+            string page = row.TwoLetter.ToLowerInvariant();
+            if (row.Terminologic is "nob" or "nno" || row.Bibliographic is "nob" or "nno")
             {
-                seite = "no";
+                page = "no";
             }
 
-            karte[LanguageMapper.Canonical(zeile.Terminologic) ?? zeile.Terminologic.ToUpperInvariant()] = seite;
-            karte[LanguageMapper.Canonical(zeile.Bibliographic) ?? zeile.Bibliographic.ToUpperInvariant()] = seite;
+            mapTable[LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant()] = page;
+            mapTable[LanguageMapper.Canonical(row.Bibliographic) ?? row.Bibliographic.ToUpperInvariant()] = page;
         }
 
-        return karte;
+        return mapTable;
     }
 
     private static IReadOnlyDictionary<string, string> BuildFromSite()
     {
-        var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var mapTable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (LanguageTable.Row zeile in LanguageTable.Rows)
+        foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
-            if (zeile.TwoLetter.Length != 2)
+            if (row.TwoLetter.Length != 2)
             {
                 continue;
             }
 
-            string seite = zeile.TwoLetter.ToLowerInvariant();
-            if (zeile.Terminologic is "nob" or "nno" || zeile.Bibliographic is "nob" or "nno")
+            string page = row.TwoLetter.ToLowerInvariant();
+            if (row.Terminologic is "nob" or "nno" || row.Bibliographic is "nob" or "nno")
             {
-                seite = "no";
+                page = "no";
             }
 
-            string kanonisch = LanguageMapper.Canonical(zeile.Terminologic) ?? zeile.Terminologic.ToUpperInvariant();
-            karte.TryAdd(seite, kanonisch);
+            string canonical = LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant();
+            mapTable.TryAdd(page, canonical);
         }
 
-        return karte;
+        return mapTable;
     }
 }

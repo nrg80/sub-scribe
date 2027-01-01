@@ -42,13 +42,7 @@ public sealed class ScribeApiClient
     public const string ApiBase = "https://api.subdl.com";
     private readonly HttpClient _http;
 
-    // ST-04/ST-04 (operator order 02.11.2026: "only the disk cache from now on"): ONE archive cache,
-    // and it is the disk cache. It answers inside a run as well — the pack is fetched once and
-    // every further episode of it is a read from disk — so the run-scoped layer that used to sit
-    // in front of it was removed rather than kept alongside. Two layers meant two code paths and
-    // a summary line whose second number was always 0 in practice.
-    // Disabled until the pipeline configures it (days and megabytes, either at 0 = off); while
-    // it is off nothing is cached, not even within a run.
+// ST-04
     private readonly ArchiveDiskCache _archiveDiskCache = new();
     private string? _token;
 
@@ -149,8 +143,6 @@ public sealed class ScribeApiClient
     /// "check credentials" error, not treat it as a rate/limit problem.
     /// </summary>
     public bool AuthBroken { get; private set; }
-
-
 
     /// <summary>
     /// RS-07: server-reported UTC time when the daily download quota resets
@@ -552,9 +544,7 @@ public sealed class ScribeApiClient
     /// <returns>The client, owned by the caller.</returns>
     public static HttpClient NewHttpClient(TimeSpan? timeout = null)
     {
-        // SR-22 (operator instruction 29.11.2026: "The api rate limit on the api calls, the other
-        // limit on upload/download" and "like the others too"): the throttling belongs on the
-        // API call, not on the fetch — and it belongs in THIS one place.
+// SR-22
         //
         // What was measured was the opposite: the chain built from the registration (SubDL, TMDb) carried
         // `PacingHandler`, none of the chains built here did — so tvsubtitles, moviesubtitles AND the
@@ -564,15 +554,7 @@ public sealed class ScribeApiClient
         // the one chain. That is why the pause now sits here: whoever builds a client gets it,
         // and a fifth source inherits it without knowing about it.
         //
-        // The pause is `MinCallPauseSec` (default 0.5 s) and pulls AFTER every external answer. The
-        // daily quota stays untouched by it: it hangs on fetch and submission (`WaitOutDailyLimitAsync`
-        // or the quota of the source), not on the pacing of the requests.
-        // The inner handler stays the one `new HttpClient()` would have taken: only the pause is
-        // added, nothing else changes (cookies, redirects, compression, timeout). That is the
-        // operator's condition of 29.11.2026: "Please break nothing". The three legacy clients read and
-        // set their cookies themselves via headers anyway (ST-25), they do not depend on the handler.
-        // TM-20: the one response store sits in THIS chain — every source that builds its client here
-        // inherits it without knowing about it. Only addresses with an entry in the policy are answered.
+// ST-25, TM-20
         var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
@@ -662,12 +644,9 @@ public sealed class ScribeApiClient
     private void Trace(string method, string url, int status, string? detail = null)
         => TraceResponse(method, url, status, detail);
 
-
-
     /// <summary>
     /// Logs in with username/password (password grants upload rights). Returns the bearer token.
     /// The API key alone is NOT sufficient for uploads — login is mandatory (verified 07.09.2026).
-    /// DL-07 (09.09.2026): the login endpoint is also affected by transient server
     /// overloads — during the 09.09.2026 post-reset run it answered a 429 with a
     /// NON-JSON body ("Invalid..." plain text), which crashed the upload task with
     /// JsonReaderException. Now every call is retried up to 3 times: 429 → wait
@@ -723,7 +702,6 @@ public sealed class ScribeApiClient
             throw new InvalidOperationException("SubDL login failed: 429 persisted after retries.");
         }
 
-        // DL-07: the overload also produces non-JSON bodies (plain-text error pages)
         // → old code crashed with JsonReaderException. Retry those like a 5xx.
         bool jsonOk = false;
         try
@@ -787,8 +765,6 @@ public sealed class ScribeApiClient
 
         throw new InvalidOperationException("SubDL login failed: retries exhausted.");
     }
-
-
 
     /// <summary>
     /// Performs the 3-step upload: getNId → uploadSingleSubtitle → uploadSubtitle (UP-14).
@@ -900,7 +876,7 @@ public sealed class ScribeApiClient
         if (!resp.IsSuccessStatusCode)
         {
             return new ScribeReportResult(
-                ScribeReportOutcome.Failed, $"HTTP {(int)resp.StatusCode}: {Kurz(body)}");
+                ScribeReportOutcome.Failed, $"HTTP {(int)resp.StatusCode}: {Short(body)}");
         }
 
         try
@@ -908,26 +884,26 @@ public sealed class ScribeApiClient
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.True
                 ? new ScribeReportResult(ScribeReportOutcome.Accepted)
-                : new ScribeReportResult(ScribeReportOutcome.Failed, $"answer without success: {Kurz(body)}");
+                : new ScribeReportResult(ScribeReportOutcome.Failed, $"answer without success: {Short(body)}");
         }
         catch (JsonException)
         {
-            return new ScribeReportResult(ScribeReportOutcome.Failed, $"answer is not JSON: {Kurz(body)}");
+            return new ScribeReportResult(ScribeReportOutcome.Failed, $"answer is not JSON: {Short(body)}");
         }
     }
 
     /// <summary>SR-33: an answer in one line, so that the reason stays readable.</summary>
     /// <param name="body">The body of the answer.</param>
     /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
-    private static string Kurz(string? body)
+    private static string Short(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
             return "(empty body)";
         }
 
-        string eine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return eine.Length <= 120 ? eine : eine[..120] + "…";
+        string line = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return line.Length <= 120 ? line : line[..120] + "…";
     }
 
     public async Task<UploadResult> UploadSubtitleAsync(
@@ -1057,7 +1033,7 @@ public sealed class ScribeApiClient
         };
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
-            meta["imdb_id"] = imdbId;
+            meta["imdbid"] = imdbId;
         }
         if (!string.IsNullOrWhiteSpace(tmdbId))
         {
@@ -1276,7 +1252,7 @@ public sealed class ScribeApiClient
         };
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
-            meta["imdb_id"] = imdbId;
+            meta["imdbid"] = imdbId;
         }
 
         if (!string.IsNullOrWhiteSpace(tmdbId))
@@ -1449,7 +1425,7 @@ public sealed class ScribeApiClient
 
     /// <summary>
     /// Searches SubDL for subtitle candidates (DL-29/DL-02, TM-08).
-    /// GET /api/v1/subtitles with api_key + imdb_id/tmdb_id
+    /// GET /api/v1/subtitles with api_key + imdbid/tmdb_id
     /// AND the verified server-side filters season_number, episode_number, languages.
     /// All filters are STRICT (user decision 08.09.2026 — no fallbacks): what the API
     /// returns is authoritative. Search errors still fail-open (TM-08).
@@ -1480,7 +1456,7 @@ public sealed class ScribeApiClient
             string url = $"{ApiBase}/api/v1/subtitles?api_key={Uri.EscapeDataString(apiKey)}";
             if (!string.IsNullOrWhiteSpace(imdbId))
             {
-                url += $"&imdb_id={Uri.EscapeDataString(imdbId)}";
+                url += $"&imdbid={Uri.EscapeDataString(imdbId)}";
             }
             else if (!string.IsNullOrWhiteSpace(tmdbId))
             {
@@ -1529,19 +1505,13 @@ public sealed class ScribeApiClient
             }
 
             // DL-11: ask SubDL to unpack season/range packs. With unpack=1 every
-            // candidate also carries "unpack_files" — the list of the individual
             // episode files inside the archive, each with its own season/episode and
             // a ready single-file url. Without it a pack is opaque, and the ZIP path
             // can only take the FIRST .srt — which is how one episode's subtitle
             // ended up written next to six different episodes (26.09.2026).
             url += "&unpack=1";
 
-            // TM-03 (operator order 10.10.2026): name the integration. Verified live before the
-            // change went in — the same search with and without this parameter returned an
-            // IDENTICAL payload (HTTP 200, status true, 10 candidates, same content signature),
-            // and an unknown value (client=bogus_wert) was accepted just as silently, so the
-            // documented value list is a convention rather than a server-side check. Our value
-            // cannot break a call, whatever SubDL does with it.
+// TM-03
             url += $"&client={Uri.EscapeDataString(IntegrationClient)}";
 
             url += $"&page={page}";
@@ -1598,7 +1568,7 @@ public sealed class ScribeApiClient
                 if (root.TryGetProperty("subtitles", out var subsEl) && subsEl.ValueKind == JsonValueKind.Array)
                 {
                     batch = new List<SubtitleCandidate>();
-                    var befund = new List<JsonAnomalyRecord>();
+                    var finding = new List<JsonAnomalyRecord>();
                     foreach (var s in subsEl.EnumerateArray())
                     {
                         // QA-15/QA-15: a hit whose field shape the documentation does not allow is
@@ -1610,7 +1580,7 @@ public sealed class ScribeApiClient
                         // named (sub + attribute), the hit falls, the run continues.
                         JsonAnomalies.Take();
                         var ident = ScribeFieldSchema.Identity(s);
-                        var falsch = ScribeFieldSchema.Check(s);
+                        var wrong = ScribeFieldSchema.Check(s);
 
                         SubtitleCandidate? cand;
                         try
@@ -1622,29 +1592,29 @@ public sealed class ScribeApiClient
                             cand = null;
                         }
 
-                        var auffaellig = JsonAnomalies.Take();
-                        if (falsch.Count > 0 || auffaellig.Count > 0)
+                        var notable = JsonAnomalies.Take();
+                        if (wrong.Count > 0 || notable.Count > 0)
                         {
                             string version = typeof(ScribeApiClient).Assembly.GetName().Version?.ToString() ?? string.Empty;
-                            foreach (var f in falsch)
+                            foreach (var f in wrong)
                             {
-                                var meldung = Pipeline.MetadataMismatchReports.Build(
+                                var message = Pipeline.MetadataMismatchReports.Build(
                                     f, ident.SubId, ident.Name, ident.Language, version);
-                                befund.Add(new JsonAnomalyRecord(
+                                finding.Add(new JsonAnomalyRecord(
                                     f.Path, f.Received, f.Kind, f.Documented, ident.SubId, ident.Name, ident.Language));
-                                if (meldung == null)
+                                if (message == null)
                                 {
                                     continue;
                                 }
 
-                                LogInfo($"[Sub Scribe] {meldung.Comment}");
+                                LogInfo($"[Sub Scribe] {message.Comment}");
                                 if (!string.IsNullOrWhiteSpace(ident.NId))
                                 {
-                                    _pendingFormatReports.Add((ident.NId, meldung.Category, meldung.Comment));
+                                    _pendingFormatReports.Add((ident.NId, message.Category, message.Comment));
                                 }
                             }
 
-                            befund.AddRange(auffaellig);
+                            finding.AddRange(notable);
                             LastRejectedByFormat++;
                             continue;
                         }
@@ -1661,11 +1631,11 @@ public sealed class ScribeApiClient
                     // QA-15: one line per search — how many hits fell because of it and which
                     // field arrived in which shape. The sub is named alongside, so that the spot stays findable;
                     // nothing is reported individually, it is counted.
-                    LastJsonMismatches = befund;
-                    if (befund.Count > 0)
+                    LastJsonMismatches = finding;
+                    if (finding.Count > 0)
                     {
-                        LogInfo($"[Sub Scribe] {LastRejectedByFormat} Treffer verworfen — Feldgestalt nicht wie dokumentiert: "
-                            + string.Join("; ", JsonAnomalies.Lines(befund)));
+                        LogInfo($"[Sub Scribe] {LastRejectedByFormat} hits discarded — field shape not as documented: "
+                            + string.Join("; ", JsonAnomalies.Lines(finding)));
                     }
                 }
             }
@@ -1714,10 +1684,6 @@ public sealed class ScribeApiClient
         return result;
     }
 
-
-
-
-
     /// <summary>
     /// V2 single-file download by nId — GET /api/v2/subtitles/{nId}/download?format=file
     /// (Bearer auth). Same retry contract as v1 downloads (429/5xx backoff, TM-04/DL-07).
@@ -1762,7 +1728,7 @@ public sealed class ScribeApiClient
         // SR-29: the cache is HANDED IN by the engine that calls this, like every other source
         // does with `context.ArchiveCache`. The client keeps a fallback instance only for a caller
         // that has none (the standalone probes), so the store has one owner: the run's context.
-        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
+        ArchiveDiskCache cacheStore = cache ?? _archiveDiskCache;
 
         string apiKey = ApiKey ?? throw new InvalidOperationException("Download requires the SubDL API key");
 
@@ -1775,7 +1741,7 @@ public sealed class ScribeApiClient
         string? key = ArchiveKey.FromUrl(zipUrl);
         DownloadOutcome attempt;
         bool fromCache = false;
-        if (key != null && ablage.TryGet(key, out byte[]? cached) && cached is { Length: > 0 })
+        if (key != null && cacheStore.TryGet(key, out byte[]? cached) && cached is { Length: > 0 })
         {
             Trace("GET", zipUrl, 200, "archive cache hit (disk)");
             attempt = new DownloadOutcome
@@ -1793,7 +1759,7 @@ public sealed class ScribeApiClient
             attempt = await V2DownloadAttemptAsync(nId, "zip", apiKey, ct).ConfigureAwait(false);
             if (attempt.HasContent)
             {
-                StoreArchive(ablage, key, attempt.Content);
+                StoreArchive(cacheStore, key, attempt.Content);
             }
         }
 
@@ -1809,7 +1775,7 @@ public sealed class ScribeApiClient
                 DownloadOutcome fresh = await V2DownloadAttemptAsync(nId, "zip", apiKey, ct).ConfigureAwait(false);
                 if (fresh.HasContent)
                 {
-                    StoreArchive(ablage, key, fresh.Content);
+                    StoreArchive(cacheStore, key, fresh.Content);
                     (member, memberEntry) = await ResolveMemberAsync(fresh.Content!, zipSeason, zipEpisode, ct, memberName).ConfigureAwait(false);
                 }
             }
@@ -1841,9 +1807,7 @@ public sealed class ScribeApiClient
             return attempt with { Content = null };
         }
 
-        // DL-10 (operator order 12.11.2026, "archive always as a whole"): no second shape. If the
-        // archive itself was refused, that refusal IS the finding — asking for a single file would
-        // spend another quota unit on a shape that cannot hold more than the archive does.
+// DL-10
         return attempt with { Content = null };
     }
 
@@ -2129,7 +2093,6 @@ public sealed class ScribeApiClient
 
                 // The API serves the same full list for every page number, so a page that yields
                 // no new ids means we have seen everything: stop instead of re-reading it.
-                // This also covers the normal case of a short last page (< perPage).
                 if (added == 0 || subsEl.GetArrayLength() < perPage)
                 {
                     if (sawDuplicate)
@@ -2151,7 +2114,6 @@ public sealed class ScribeApiClient
 
         return result;
     }
-
 
     /// <summary>
     /// UP-27-b: fetch exactly one page of /user/mySubtitles for diagnostics.
@@ -2291,7 +2253,6 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"download attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // QA-06: the older route also reads only up to the limit.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -2368,7 +2329,7 @@ public sealed class ScribeApiClient
     /// <returns>What this attempt produced, with its own status — never state on the client.</returns>
     public async Task<DownloadOutcome> DownloadSubtitleFileAsync(string dlUrl, CancellationToken ct, int zipSeason = 0, int zipEpisode = 0, string? memberName = null, ArchiveDiskCache? cache = null)
     {
-        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
+        ArchiveDiskCache cacheStore = cache ?? _archiveDiskCache;
         string fullUrl = NormalizeDlUrl(dlUrl);
 
         // ST-04/ST-04: one quota unit per ARCHIVE, not per entry. SubDL hands out one URL per
@@ -2377,7 +2338,7 @@ public sealed class ScribeApiClient
         // 0p9xSnSU4g/… nine times, BlwZSYtLaU/… seven times — and no cache hit, because the key
         // was the full URL). The key comes from the URL alone, so the cache can answer without a
         // request; the bytes live on disk (ST-04: one layer, not two).
-        var (attempt, fromCache) = await GetArchiveBodyAsync(fullUrl, ct, ablage).ConfigureAwait(false);
+        var (attempt, fromCache) = await GetArchiveBodyAsync(fullUrl, ct, cacheStore).ConfigureAwait(false);
 
         if (!attempt.HasContent)
         {
@@ -2397,7 +2358,7 @@ public sealed class ScribeApiClient
             string? key = ArchiveKey.FromUrl(fullUrl);
             if (fresh.HasContent)
             {
-                StoreArchive(ablage, key, fresh.Content);
+                StoreArchive(cacheStore, key, fresh.Content);
                 (srt, srtEntry) = await ResolveMemberAsync(fresh.Content!, zipSeason, zipEpisode, ct, memberName).ConfigureAwait(false);
             }
 
@@ -2447,9 +2408,9 @@ public sealed class ScribeApiClient
     /// <returns>The body as an outcome of its own, and whether it came from the cache.</returns>
     private async Task<(DownloadOutcome Outcome, bool FromCache)> GetArchiveBodyAsync(string fullUrl, CancellationToken ct, ArchiveDiskCache? cache = null)
     {
-        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
+        ArchiveDiskCache cacheStore = cache ?? _archiveDiskCache;
         string? key = ArchiveKey.FromUrl(fullUrl);
-        if (key != null && ablage.TryGet(key, out byte[]? diskBytes) && diskBytes is { Length: > 0 })
+        if (key != null && cacheStore.TryGet(key, out byte[]? diskBytes) && diskBytes is { Length: > 0 })
         {
             Trace("GET", fullUrl, 200, "archive cache hit (disk)");
             return (new DownloadOutcome
@@ -2465,7 +2426,7 @@ public sealed class ScribeApiClient
         DownloadOutcome fetched = await FetchArchiveAsync(fullUrl, ct).ConfigureAwait(false);
         if (fetched.HasContent)
         {
-            StoreArchive(ablage, key, fetched.Content);
+            StoreArchive(cacheStore, key, fetched.Content);
         }
 
         return (fetched, false);
@@ -2536,7 +2497,7 @@ public sealed class ScribeApiClient
     /// </summary>
     /// <param name="key">Archive key from <see cref="ArchiveKey.FromUrl"/>.</param>
     /// <param name="bytes">Archive body.</param>
-    private static void StoreArchive(ArchiveDiskCache ablage, string? key, byte[]? bytes)
+    private static void StoreArchive(ArchiveDiskCache cacheStore, string? key, byte[]? bytes)
     {
         if (key == null || bytes == null || bytes.Length == 0)
         {
@@ -2552,7 +2513,7 @@ public sealed class ScribeApiClient
             return;
         }
 
-        ablage.Put(key, bytes);
+        cacheStore.Put(key, bytes);
     }
 
     /// <summary>
@@ -2765,7 +2726,6 @@ public sealed class SubtitleCandidate
     /// <summary>Gets or sets the target frame rate of the conversion (that of the video file).</summary>
     public double ConvertToFps { get; set; }
 
-
     /// <summary>Gets or sets the season (0 when absent).</summary>
     public int Season { get; set; }
 
@@ -2793,7 +2753,7 @@ public sealed class SubtitleCandidate
     public double? FpsLiteral { get; set; }
 
     /// <summary>
-    /// Gets the real FPS (DL-03 Stufe 1): the literal the API sent when present, else the rate
+    /// Gets the real FPS (DL-03 step 1): the literal the API sent when present, else the rate
     /// belonging to the framerate code. 0 when neither is known.
     /// </summary>
     public double Fps
@@ -2982,9 +2942,9 @@ public sealed class SubtitleCandidate
             {
                 return;
             }
-            if (film.TryGetProperty("imdb_id", out var imEl) && imEl.ValueKind == JsonValueKind.String)
+            if (film.TryGetProperty("imdbid", out var inEl) && inEl.ValueKind == JsonValueKind.String)
             {
-                imdb = imEl.GetString();
+                imdb = inEl.GetString();
             }
 
             if (film.TryGetProperty("tmdb_id", out var tmEl) && tmEl.ValueKind == JsonValueKind.Number)
@@ -3082,7 +3042,6 @@ public sealed class SubtitleCandidate
 
     /// <summary>Extracts an episode number from a file name — S01E06, s01.e06, 1x06,
     /// SubDL's S0106 style, and the bare "season.episode" form ("6.10 Pam Freakin' Staggs.srt").
-    /// Returns 0 when nothing is recognisable, and also 0 when the
     /// named season contradicts <paramref name="season"/>, so a same-numbered episode of
     /// another season is never picked.</summary>
     /// <param name="name">File name of the pack entry.</param>
@@ -3139,7 +3098,6 @@ public sealed class SubtitleCandidate
 
         return 0;
     }
-
 
     private static int GetInt(JsonElement el, string name)
     {
@@ -3297,9 +3255,9 @@ public sealed class OwnSubtitleEntry
             e.NId = nIdEl.GetString() ?? string.Empty;
         }
 
-        if (sub.TryGetProperty("imdb_id", out var imEl) && imEl.ValueKind == JsonValueKind.String)
+        if (sub.TryGetProperty("imdbid", out var inEl) && inEl.ValueKind == JsonValueKind.String)
         {
-            e.ImdbId = imEl.GetString();
+            e.ImdbId = inEl.GetString();
         }
 
         if (sub.TryGetProperty("tmdb_id", out var tmEl))

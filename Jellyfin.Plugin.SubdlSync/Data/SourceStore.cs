@@ -33,10 +33,10 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// </summary>
 public static class MarkKind
 {
-    /// <summary>Spur, normale Fassung.</summary>
+    /// <summary>Track, normal version.</summary>
     public const string Track = "track";
 
-    /// <summary>Spur, hearing-impaired / SDH.</summary>
+    /// <summary>Track, hearing-impaired / SDH.</summary>
     public const string TrackHi = "track-hi";
 
     /// <summary>The file is closed for this source (closure stamp per source, UP-36).</summary>
@@ -80,10 +80,8 @@ public static class MarkKind
 /// </summary>
 public static class SourceStore
 {
-    /// <summary>Source name, as <see cref="PackEntity.SubdlSource"/> also carries it.</summary>
     public const string Subdl = "subdl";
 
-    /// <summary>Source name, as <see cref="PackEntity.TvSubtitlesSource"/> also carries it.</summary>
     public const string TvSubtitles = "tvsubtitles";
 
     /// <summary>The third source. The same value as <c>Api.Endpoints.Provenance.MovieSubtitles</c> — the store layer names it itself so that it does not depend on the API layer.</summary>
@@ -221,7 +219,7 @@ public static class SourceStore
     /// <param name="logger">Optional logger.</param>
     public static void EnsureBadAppleColumns(ScribeSqliteContext db, ILogger? logger = null)
     {
-        var vorhanden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var isPresent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var cmd = db.Database.GetDbConnection().CreateCommand())
         {
             if (cmd!.Connection!.State != System.Data.ConnectionState.Open)
@@ -233,7 +231,7 @@ public static class SourceStore
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                vorhanden.Add(reader.GetString(1));
+                isPresent.Add(reader.GetString(1));
             }
         }
 
@@ -248,7 +246,7 @@ public static class SourceStore
                      ("ReportState", "ALTER TABLE badapple ADD COLUMN ReportState TEXT NOT NULL DEFAULT 'open';"),
                  })
         {
-            if (vorhanden.Count > 0 && !vorhanden.Contains(name))
+            if (isPresent.Count > 0 && !isPresent.Contains(name))
             {
                 db.Database.ExecuteSqlRaw(ddl);
                 logger?.LogInformation("[Sub Scribe] data file: column {Column} added to badapple.", name);
@@ -294,8 +292,8 @@ public static class SourceStore
     /// <returns>The subject ids, never null.</returns>
     public static List<string> SubjectsAt(ScribeDbContext db, string? mediaHash, int subPos)
     {
-        var datei = FileByHash(db, mediaHash);
-        if (datei == null)
+        var file = FileByHash(db, mediaHash);
+        if (file == null)
         {
             return new List<string>();
         }
@@ -303,10 +301,10 @@ public static class SourceStore
         if (subPos == SidecarPosition)
         {
             // ST-48: FileId is derived from the TrackId and not a column — the prefix is the query.
-            return db.Sidecars.Project(s => s.TrackId.StartsWith(datei.FileId), s => s.TrackId);
+            return db.Sidecars.Project(s => s.TrackId.StartsWith(file.FileId), s => s.TrackId);
         }
 
-        return db.Tracks.Project(t => t.TrackId.StartsWith(datei.FileId) && t.SubPos == subPos, t => t.TrackId);
+        return db.Tracks.Project(t => t.TrackId.StartsWith(file.FileId) && t.SubPos == subPos, t => t.TrackId);
     }
 
     /// <summary>ST-20: the first sidecar of a file — the fixed position is its address.</summary>
@@ -333,8 +331,8 @@ public static class SourceStore
     public static List<string> SubjectsOf(
         ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired, bool loose)
     {
-        var datei = FileByHash(db, mediaHash);
-        if (datei == null)
+        var file = FileByHash(db, mediaHash);
+        if (file == null)
         {
             return new List<string>();
         }
@@ -343,23 +341,23 @@ public static class SourceStore
         // the few hits. Before, every call fetched the WHOLE table as tracked objects
         // (13,431 tracks, 1,833 sidecars) — during the run the context accumulated them to 28,000 rows.
         // FileId is not a column but derived from the TrackId; the prefix IS the query.
-        string gesucht = Normalise(language);
+        string sought = Normalise(language);
         if (loose)
         {
             return db.Sidecars
                 .Project(
-                    s => s.TrackId.StartsWith(datei.FileId) && (s.HearingImpaired ?? false) == hearingImpaired,
+                    s => s.TrackId.StartsWith(file.FileId) && (s.HearingImpaired ?? false) == hearingImpaired,
                     s => new { s.TrackId, s.Language })
-                .Where(s => string.Equals(Normalise(s.Language), gesucht, StringComparison.Ordinal))
+                .Where(s => string.Equals(Normalise(s.Language), sought, StringComparison.Ordinal))
                 .Select(s => s.TrackId)
                 .ToList();
         }
 
         return db.Tracks
             .Project(
-                t => t.TrackId.StartsWith(datei.FileId) && (t.HearingImpaired ?? false) == hearingImpaired,
+                t => t.TrackId.StartsWith(file.FileId) && (t.HearingImpaired ?? false) == hearingImpaired,
                 t => new { t.TrackId, t.Language })
-            .Where(t => string.Equals(Normalise(t.Language), gesucht, StringComparison.Ordinal))
+            .Where(t => string.Equals(Normalise(t.Language), sought, StringComparison.Ordinal))
             .Select(t => t.TrackId)
             .ToList();
     }
@@ -386,11 +384,11 @@ public static class SourceStore
             return null;
         }
 
-        string gesucht = Normalise(language);
+        string sought = Normalise(language);
         return (packs ?? Array.Empty<PackEntity>())
             .Where(p => string.Equals(p.ImdbId, file.ImdbId, StringComparison.Ordinal)
                         && p.Season == file.Season
-                        && string.Equals(Normalise(p.Language), gesucht, StringComparison.Ordinal)
+                        && string.Equals(Normalise(p.Language), sought, StringComparison.Ordinal)
                         && (p.HearingImpaired ?? false) == hearingImpaired)
             .Where(p => file.Episode == null || Carries(p.Episodes, file.Episode.Value))
             .OrderBy(p => string.IsNullOrWhiteSpace(p.Source) ? PackEntity.SubdlSource : p.Source, StringComparer.Ordinal)
@@ -411,9 +409,9 @@ public static class SourceStore
             return true;
         }
 
-        foreach (string teil in episodes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string part in episodes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (int.TryParse(teil, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n)
+            if (int.TryParse(part, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n)
                 && n == episode)
             {
                 return true;
@@ -448,18 +446,18 @@ public static class SourceStore
     /// <returns>The distinct file ids of its members.</returns>
     public static List<string> FilesOfPack(ScribeDbContext db, string? packId)
     {
-        var dateien = new HashSet<string>(StringComparer.Ordinal);
-        var spuren = db?.Tracks.FindAll().ToList() ?? new List<TrackEntity>();
+        var files = new HashSet<string>(StringComparer.Ordinal);
+        var trackList = db?.Tracks.FindAll().ToList() ?? new List<TrackEntity>();
         foreach (string trackId in TracksOfPack(db, packId))
         {
-            var spur = spuren.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
-            if (spur != null && !string.IsNullOrEmpty(spur.FileId))
+            var trackRow = trackList.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
+            if (trackRow != null && !string.IsNullOrEmpty(trackRow.FileId))
             {
-                dateien.Add(spur.FileId);
+                files.Add(trackRow.FileId);
             }
         }
 
-        return dateien.ToList();
+        return files.ToList();
     }
 
     /// <summary>ST-19: the container this track is a member of — or null.</summary>
@@ -531,14 +529,14 @@ public static class SourceStore
             return string.Empty;
         }
 
-        var datei = db.Files.FindOne(f => string.Equals(f.JellyfinItemId, itemId, StringComparison.Ordinal));
-        if (datei == null)
+        var file = db.Files.FindOne(f => string.Equals(f.JellyfinItemId, itemId, StringComparison.Ordinal));
+        if (file == null)
         {
             return string.Empty;
         }
 
-        string name = (datei.FileName ?? string.Empty).Trim();
-        return name.Length > 0 ? name : System.IO.Path.GetFileName(datei.Path ?? string.Empty);
+        string name = (file.FileName ?? string.Empty).Trim();
+        return name.Length > 0 ? name : System.IO.Path.GetFileName(file.Path ?? string.Empty);
     }
 
     /// <summary>Normalises a language statement the way the store compares it (ISO 639-2, upper case).</summary>
@@ -547,7 +545,7 @@ public static class SourceStore
     public static string Normalise(string? language)
         => Language.LanguageMapper.Canonical(language) ?? (language ?? string.Empty).Trim().ToUpperInvariant();
 
-    // ------------------------------------------------------------------ Lesen
+    // ------------------------------------------------------------------ reading
 
     /// <summary>The row of a mark, or null. <paramref name="subjectId"/> is the id of its own.</summary>
     /// <param name="db">The plugin's data context.</param>
@@ -564,23 +562,23 @@ public static class SourceStore
         // ST-50: while an item's marks are loaded, the answer comes from that one load.
         // Measured 25.12.2026 (LG-07): 26,028 single lookups per scan, 12.3 ms each — 320 of the
         // 464 seconds of the source check. The index was right, the CALL COUNT was not.
-        string schluessel = subjectId + "|" + source;
+        string key = subjectId + "|" + source;
 
-        // UP-49: steht der scan-weite Index, antwortet er — ohne Abfrage, ohne Item-Fenster.
-        var weit = _scanMarks;
-        if (weit != null)
+        // UP-49: if the scan-wide index exists, it responds — without query, without item window.
+        var wide = _scanMarks;
+        if (wide != null)
         {
             StoreProbe.MarkHit();
-            return weit.TryGetValue(schluessel, out var ausScan) ? ausScan : Mark.Empty(source, MarkKind.Track);
+            return wide.TryGetValue(key, out var fromScan) ? fromScan : Mark.Empty(source, MarkKind.Track);
         }
 
-        var lager = _itemMarks;
-        if (lager != null && GehoertZumFenster(subjectId))
+        var store = _itemMarks;
+        if (store != null && BelongsToWindow(subjectId))
         {
-            if (lager.TryGetValue(schluessel, out var bekannt))
+            if (store.TryGetValue(key, out var known))
             {
                 StoreProbe.MarkHit();
-                return bekannt;
+                return known;
             }
 
             StoreProbe.MarkHit();
@@ -589,12 +587,12 @@ public static class SourceStore
 
         // LG-07: the mark read is counted (count and time), because the scan cannot say
         // how much of its "sources" phase is marks until somebody counts them.
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
 
         // ST-49: reading a mark does not mean loading the area.
-        var upload = db.Uploads.FindByIdDetached(schluessel);
-        var reference = db.References.FindByIdDetached(schluessel);
-        StoreProbe.MarkRead(StoreProbe.Stop(uhr));
+        var upload = db.Uploads.FindByIdDetached(key);
+        var reference = db.References.FindByIdDetached(key);
+        StoreProbe.MarkRead(StoreProbe.Stop(clockWatch));
         return Merge(upload, reference, source);
     }
 
@@ -614,7 +612,7 @@ public static class SourceStore
         EndItemMarks();
         if (_scanMarks != null)
         {
-            // UP-49: der scan-weite Index steht schon — das Fenster je Datei wäre Doppelarbeit.
+            // UP-49: the scan-wide index already exists — the per-file window would be duplicate work.
             return 0;
         }
 
@@ -623,84 +621,84 @@ public static class SourceStore
             return 0;
         }
 
-        // Drei Praefixe gehoeren zu EINEM Titel, weil es drei Arten von Gegenstandsschluessel gibt:
-        // h:<hash>| für den Anker, e:<imdb>| für die Folge (gilt fuer alle Folgen einer Serie) und
-        // #<fileid> für Spur und Sidecar. Der erste Versuch lud nur den Hash-Praefix und traf keinen
-        // einzigen Schluessel — gemessen 25.12.2026: 26.028 Markenlesungen blieben 26.028.
-        var datei = FileByHash(db, mediaHash);
-        var praefixe = new List<string> { "h:" + mediaHash.ToLowerInvariant() + "|" };
-        if (datei != null)
+        // Three prefixes belong to ONE title, because there are three kinds of subject keys:
+        // h:<hash>| for the anchor, e:<imdb>| for the episode (applies to all episodes of a series) and
+        // #<fileid> for track and sidecar. The first attempt loaded only the hash prefix and hit no
+        // single key — measured 25.12.2026: 26,028 mark reads stayed 26,028.
+        var file = FileByHash(db, mediaHash);
+        var prefixes = new List<string> { "h:" + mediaHash.ToLowerInvariant() + "|" };
+        if (file != null)
         {
-            if (!string.IsNullOrEmpty(datei.FileId))
+            if (!string.IsNullOrEmpty(file.FileId))
             {
-                praefixe.Add(datei.FileId);
+                prefixes.Add(file.FileId);
             }
 
-            if (!string.IsNullOrEmpty(datei.ImdbId))
+            if (!string.IsNullOrEmpty(file.ImdbId))
             {
-                praefixe.Add("e:" + datei.ImdbId + "|");
+                prefixes.Add("e:" + file.ImdbId + "|");
             }
         }
 
         var uploads = new List<UploadEntity>();
-        var referenzen = new List<ReferenceEntity>();
-        foreach (var praefix in praefixe)
+        var references = new List<ReferenceEntity>();
+        foreach (var prefix in prefixes)
         {
-            // Obergrenze ist das Zeichen U+FFFF: alle unsere Schluessel sind ASCII, also liegt
-            // jeder Nachfolger eines Praefixes darunter. So bleibt es eine Index-Range.
-            string ende = praefix + "\uffff";
-            uploads.AddRange(db.Uploads.LoadRange(praefix, ende));
-            referenzen.AddRange(db.References.LoadRange(praefix, ende));
+            // Upper bound is the U+FFFF character: all our keys are ASCII, so every successor
+            // of a prefix lies below it. Thus it stays an index range.
+            string end = prefix + "\uffff";
+            uploads.AddRange(db.Uploads.LoadRange(prefix, end));
+            references.AddRange(db.References.LoadRange(prefix, end));
         }
 
-        var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
+        var store = new Dictionary<string, Mark>(StringComparer.Ordinal);
         foreach (var u in uploads)
         {
-            lager[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
+            store[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
         }
 
-        foreach (var r in referenzen)
+        foreach (var r in references)
         {
             string k = r.SubjectId + "|" + r.Source;
-            lager.TryGetValue(k, out var bestehend);
-            var nurReferenz = Merge(null, r, r.Source);
+            store.TryGetValue(k, out var existing);
+            var referenceOnly = Merge(null, r, r.Source);
 
-            // ST-50: eine Referenz ohne Beleg ist der Normalfall (nur ein Fund, keine Abgabe).
-            // Der Zugriff auf das fehlende Beleg-Objekt hat den ersten Lauf abgebrochen —
-            // gemessen 25.12.2026: "Library scan failed: Object reference not set to an instance of an object"
-            // nach zehn Sekunden.
-            lager[k] = bestehend == null
-                ? nurReferenz
-                : nurReferenz with
+            // ST-50: a reference without receipt is the normal case (only a find, no submission).
+            // Accessing the missing receipt object aborted the first run —
+            // measured 25.12.2026: "Library scan failed: Object reference not set to an instance of an object"
+            // after ten seconds.
+            store[k] = existing == null
+                ? referenceOnly
+                : referenceOnly with
                 {
-                    ClosedAt = bestehend.ClosedAt,
-                    Fingerprint = bestehend.Fingerprint,
-                    MtimeUnix = bestehend.MtimeUnix,
-                    RefusalReason = bestehend.RefusalReason,
-                    RefusedAt = bestehend.RefusedAt,
-                    RefusalSignature = bestehend.RefusalSignature,
+                    ClosedAt = existing.ClosedAt,
+                    Fingerprint = existing.Fingerprint,
+                    MtimeUnix = existing.MtimeUnix,
+                    RefusalReason = existing.RefusalReason,
+                    RefusedAt = existing.RefusedAt,
+                    RefusalSignature = existing.RefusalSignature,
                 };
         }
 
-        _itemPrefixes = praefixe;
-        _itemMarks = lager;
-        return lager.Count;
+        _itemPrefixes = prefixes;
+        _itemMarks = store;
+        return store.Count;
     }
 
     /// <summary>ST-50: does this subject key belong to the loaded item?</summary>
     /// <param name="subjectId">The subject key.</param>
     /// <returns>True when one of the loaded prefixes carries it.</returns>
-    private static bool GehoertZumFenster(string subjectId)
+    private static bool BelongsToWindow(string subjectId)
     {
-        var praefixe = _itemPrefixes;
-        if (praefixe == null)
+        var prefixes = _itemPrefixes;
+        if (prefixes == null)
         {
             return false;
         }
 
-        foreach (var praefix in praefixe)
+        foreach (var prefix in prefixes)
         {
-            if (subjectId.StartsWith(praefix, StringComparison.Ordinal))
+            if (subjectId.StartsWith(prefix, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -717,18 +715,18 @@ public static class SourceStore
     }
 
     /// <summary>
-    /// UP-49 (Betreiber 26.12.2026: "You build an index to speed things up"): lädt die Marken
-    /// EINMAL für den ganzen Scan statt je Datei.
+    /// UP-49 (operator 26.12.2026: "You build an index to speed things up"): loads the marks
+    /// loads the marks ONCE for the whole scan instead of per file.
     /// <para>
-    /// Gemessen am 26.12.2026 dauerte eine Upload-Seeding-Runde 236–272 s bei 2.947 Dateien — unabhängig
-    /// davon, ob 8 oder 211 Einträge warteten: 1,4 s Aufzählen, 83–91 s Beobachten, 129–134 s
-    /// Quellenprüfung, 33 s Ordner. Die Quellenprüfung las die Marken je Datei (drei Präfix-Bereiche
-    /// aus zwei Tabellen), also rund 11.000 Abfragen für einen Lauf.
+    /// Measured on 26.12.2026 an upload seeding round took 236–272 s for 2,947 files — regardless
+    /// of whether 8 or 211 entries waited: 1.4 s enumerating, 83–91 s observing, 129–134 s
+    /// source check, 33 s folder. The source check read the marks per file (three prefix ranges
+    /// from two tables), so about 11,000 queries for one run.
     /// </para>
     /// <para>
-    /// Das Fenster aus ST-50 war der richtige Gedanke, aber nur EINE Datei breit. Hier wird es der
-    /// ganze Lauf: beide Tabellen werden in je einer Bereichsabfrage gelesen und im Speicher
-    /// beantwortet. Die Antworten sind dieselben — Marken werden im Seeding nicht geschrieben.
+    /// The ST-50 window was the right idea, but only ONE file wide. Here it becomes the
+    /// whole run: both tables are read in one range query each and answered in memory.
+    /// The answers are the same — marks are not written during seeding.
     /// </para>
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -741,37 +739,37 @@ public static class SourceStore
             return 0;
         }
 
-        // Obergrenze U+FFFF: alle Schlüssel sind ASCII, damit deckt die Range die ganze Tabelle ab
-        // und bleibt ein Index-Scan.
+        // Upper limit U+FFFF: all keys are ASCII, so the range covers the whole table
+        // and stays an index scan.
         var uploads = db.Uploads.LoadRange(string.Empty, "\uffff");
-        var referenzen = db.References.LoadRange(string.Empty, "\uffff");
+        var references = db.References.LoadRange(string.Empty, "\uffff");
 
-        var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
+        var store = new Dictionary<string, Mark>(StringComparer.Ordinal);
         foreach (var u in uploads)
         {
-            lager[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
+            store[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
         }
 
-        foreach (var r in referenzen)
+        foreach (var r in references)
         {
             string k = r.SubjectId + "|" + r.Source;
-            lager.TryGetValue(k, out var bestehend);
-            var nurReferenz = Merge(null, r, r.Source);
-            lager[k] = bestehend == null
-                ? nurReferenz
-                : nurReferenz with
+            store.TryGetValue(k, out var existing);
+            var referenceOnly = Merge(null, r, r.Source);
+            store[k] = existing == null
+                ? referenceOnly
+                : referenceOnly with
                 {
-                    ClosedAt = bestehend.ClosedAt,
-                    Fingerprint = bestehend.Fingerprint,
-                    MtimeUnix = bestehend.MtimeUnix,
-                    RefusalReason = bestehend.RefusalReason,
-                    RefusedAt = bestehend.RefusedAt,
-                    RefusalSignature = bestehend.RefusalSignature,
+                    ClosedAt = existing.ClosedAt,
+                    Fingerprint = existing.Fingerprint,
+                    MtimeUnix = existing.MtimeUnix,
+                    RefusalReason = existing.RefusalReason,
+                    RefusedAt = existing.RefusedAt,
+                    RefusalSignature = existing.RefusalSignature,
                 };
         }
 
-        _scanMarks = lager;
-        return lager.Count;
+        _scanMarks = store;
+        return store.Count;
     }
 
     /// <summary>UP-49: closes the scan-wide index.</summary>
@@ -810,9 +808,9 @@ public static class SourceStore
     /// LG-09: one line per read — key and verdict.
     /// </summary>
     private static void TraceRead(string source, string? mediaHash, string? language, bool hi, int pos, Mark mark)
-        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.IsClosed ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
+        => Trace?.Invoke($"read {source} h={Short(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.IsClosed ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
 
-    private static string Kurz(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
+    private static string Short(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
 
     public static Mark TrackMarkAt(
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired, int subPos)
@@ -825,23 +823,23 @@ public static class SourceStore
 
         // UP-42: first the receipt of the EPISODE — independent of which release file the
         // subtitle comes from. Only then the file level.
-        string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);
-        if (folge1109 != null)
+        string? episode1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (episode1109 != null)
         {
-            Mark folgeMark = MarkOf(db, folge1109, source) with { Kind = kind };
-            if (folgeMark.IsClosed)
+            Mark episodeMark = MarkOf(db, episode1109, source) with { Kind = kind };
+            if (episodeMark.IsClosed)
             {
-                TraceRead(source, mediaHash, language, hearingImpaired, subPos, folgeMark);
-                return folgeMark;
+                TraceRead(source, mediaHash, language, hearingImpaired, subPos, episodeMark);
+                return episodeMark;
             }
         }
 
         var subjects = SubjectsAt(db, mediaHash, subPos);
-        Mark ergebnis = subjects.Count == 0
+        Mark result = subjects.Count == 0
             ? MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind }
             : MarkOf(db, subjects[0], source) with { Kind = kind };
-        TraceRead(source, mediaHash, language, hearingImpaired, subPos, ergebnis);
-        return ergebnis;
+        TraceRead(source, mediaHash, language, hearingImpaired, subPos, result);
+        return result;
     }
 
     /// <summary>
@@ -862,13 +860,13 @@ public static class SourceStore
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired)
     {
         string kind = MarkKind.ForTrack(hearingImpaired);
-        string? folge1111 = EpisodeKey(db, mediaHash, language, hearingImpaired);
-        if (folge1111 != null)
+        string? episode1111 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (episode1111 != null)
         {
-            Mark folgeMark = MarkOf(db, folge1111, source) with { Kind = kind };
-            if (folgeMark.IsClosed)
+            Mark episodeMark = MarkOf(db, episode1111, source) with { Kind = kind };
+            if (episodeMark.IsClosed)
             {
-                return folgeMark;
+                return episodeMark;
             }
         }
 
@@ -877,7 +875,6 @@ public static class SourceStore
             .ToList();
 
         // UP-44: if there is no row, the mark is read on the bare key — the same place
-        // where it is also written without a row.
         if (subjects.Count == 0)
         {
             return MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind };
@@ -894,10 +891,10 @@ public static class SourceStore
         }
 
         var marks = subjects.Select(s => MarkOf(db, s, source)).ToList();
-        var beste = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
+        var best = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
                      ?? marks.FirstOrDefault(m => m.IsClosed)
                      ?? Mark.Empty(source, kind);
-        return beste with { Kind = kind };
+        return best with { Kind = kind };
     }
 
     /// <summary>
@@ -947,10 +944,10 @@ public static class SourceStore
     /// <returns>One entry per pack and source.</returns>
     public static List<(PackEntity Pack, Mark Mark)> PackMarks(ScribeDbContext db, string? source)
     {
-        var liste = new List<(PackEntity, Mark)>();
+        var list = new List<(PackEntity, Mark)>();
         if (db == null)
         {
-            return liste;
+            return list;
         }
 
         var packs = db.Packs.FindAll().ToList();
@@ -968,10 +965,10 @@ public static class SourceStore
                 continue;
             }
 
-            liste.Add((pack, MarkOf(db, upload.SubjectId, upload.Source) with { Kind = MarkKind.Pack }));
+            list.Add((pack, MarkOf(db, upload.SubjectId, upload.Source) with { Kind = MarkKind.Pack }));
         }
 
-        return liste;
+        return list;
     }
 
     /// <summary>Counts the verdicts per kind and source — the check basis of migration and diagnostics.</summary>
@@ -979,10 +976,10 @@ public static class SourceStore
     /// <returns>"source|kind" → number of rows.</returns>
     public static Dictionary<string, int> CountByKind(ScribeDbContext db)
     {
-        var zaehler = new Dictionary<string, int>(StringComparer.Ordinal);
+        var counter = new Dictionary<string, int>(StringComparer.Ordinal);
         if (db == null)
         {
-            return zaehler;
+            return counter;
         }
 
         // ST-48: sets and mappings as information, not as objects.
@@ -996,11 +993,11 @@ public static class SourceStore
         // (`upload`) OR evidence (`reference`) OR a bad download. Whoever counts only `upload`
         // overlooks exactly the marks that carry nothing but an id (the legacy table
         // `source_marks` wrote such), and reports fewer marks after the migration than before.
-        var marken = db.Uploads.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)).ToList();
-        marken.AddRange(db.References.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)));
-        marken.AddRange(db.BadApples.FindAll().Select(r => (r.SubjectId, r.Source)));
+        var marks = db.Uploads.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)).ToList();
+        marks.AddRange(db.References.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)));
+        marks.AddRange(db.BadApples.FindAll().Select(r => (r.SubjectId, r.Source)));
 
-        foreach (var (subject, source) in marken.Distinct())
+        foreach (var (subject, source) in marks.Distinct())
         {
             var row = (SubjectId: subject, Source: source);
             string kind = packs.Contains(row.SubjectId)
@@ -1014,10 +1011,10 @@ public static class SourceStore
                             : MarkKind.Track;
 
             string key = row.Source + "|" + kind;
-            zaehler[key] = zaehler.TryGetValue(key, out int n) ? n + 1 : 1;
+            counter[key] = counter.TryGetValue(key, out int n) ? n + 1 : 1;
         }
 
-        return zaehler;
+        return counter;
     }
 
     /// <summary>
@@ -1029,12 +1026,12 @@ public static class SourceStore
     /// <returns>The ids, non-empty only.</returns>
     public static HashSet<string> TrackIds(ScribeDbContext db, string? source)
     {
-        var spurSubjekte = new HashSet<string>(db.Tracks.Project(t => t.TrackId), StringComparer.Ordinal);
-        spurSubjekte.UnionWith(db.Sidecars.Project(s => s.TrackId));
+        var trackSubjects = new HashSet<string>(db.Tracks.Project(t => t.TrackId), StringComparer.Ordinal);
+        trackSubjects.UnionWith(db.Sidecars.Project(s => s.TrackId));
 
         return db.References.Project(r => new { r.SubjectId, r.Source, r.DownloadSourceId, r.UploadedId })
             .Where(r => (source == null || string.Equals(r.Source, source, StringComparison.Ordinal))
-                        && spurSubjekte.Contains(r.SubjectId))
+                        && trackSubjects.Contains(r.SubjectId))
             .SelectMany(r => new[] { r.DownloadSourceId, r.UploadedId })
             .Where(id => !string.IsNullOrEmpty(id))
             .Select(id => id!)
@@ -1050,7 +1047,7 @@ public static class SourceStore
             .Count(r => (source == null || string.Equals(r.Source, source, StringComparison.Ordinal))
                         && (!string.IsNullOrEmpty(r.DownloadSourceId) || !string.IsNullOrEmpty(r.UploadedId)));
 
-    // ------------------------------------------------------------------ Schreiben
+    // ------------------------------------------------------------------ writing
 
     /// <summary>
     /// Writes the mark of ONE TRACK for ONE source. What comes in empty deletes nothing: an id without
@@ -1088,24 +1085,17 @@ public static class SourceStore
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
 
-        // UP-42 (operator 19.12.2026: "adapt the old working state again") —
-        // the pair rule applies again: if the position finds no row, the mark is written on the PAIR
-        // (medium, language, HI), exactly as before schema 20. Without this fallback the run wrote
-        // `subjects=0 → NOTHING` and the receipt was missing on the next run.
+// UP-42
         if (subjects.Count == 0)
         {
             subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
         }
 
-        // UP-44 (operator 19.12.2026: "read the old state, understand it, apply it") — before schema 20 the
-        // mark was a bare key (medium, kind, language, HI) and needed no row. If there is
-        // neither track nor file, it is stored under exactly this key instead of expiring.
-        // UP-42: the receipt hangs on the EPISODE. It is written in addition to the file subject,
-        // so that another release file of the same episode finds it too.
-        string? folge = EpisodeKey(db, mediaHash, language, hearingImpaired);
-        if (folge != null && !subjects.Contains(folge))
+// UP-42, UP-44
+        string? episode = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (episode != null && !subjects.Contains(episode))
         {
-            subjects.Add(folge);
+            subjects.Add(episode);
         }
 
         if (subjects.Count == 0)
@@ -1115,7 +1105,7 @@ public static class SourceStore
 
         // LG-09: without this line, "recorded right away" in the log cannot be told from "nothing written"
         // — with 0 subjects the loop below writes not a single entry.
-        Trace?.Invoke($"write {source} h={Kurz(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");
+        Trace?.Invoke($"write {source} h={Short(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");
 
         foreach (string subject in subjects)
         {
@@ -1287,17 +1277,17 @@ public static class SourceStore
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
 
-        int geschrieben = 0;
+        int written = 0;
         foreach (string subject in subjects)
         {
             var reference = db.References.FindById(subject + "|" + source) ?? NewReference(subject, source);
             reference.UploadedId = uploadId;
             reference.Written = DateTime.UtcNow;
             db.References.Upsert(reference);
-            geschrieben++;
+            written++;
         }
 
-        return geschrieben;
+        return written;
     }
 
     /// <summary>Takes back a file's closure stamps for ALL sources (file reset, ST-18).</summary>
@@ -1312,18 +1302,18 @@ public static class SourceStore
             return 0;
         }
 
-        int gefallen = 0;
+        int dropped = 0;
         foreach (string source in Sources)
         {
             var upload = db.Uploads.FindById(fileId + "|" + source);
             if (upload != null)
             {
                 db.Uploads.Delete(upload.Key);
-                gefallen++;
+                dropped++;
             }
         }
 
-        return gefallen;
+        return dropped;
     }
 
     /// <summary>
@@ -1348,14 +1338,14 @@ public static class SourceStore
 
         // ST-49: first the keys of the hits (information), then each row individually — the area stays
         // outside, and writing still happens on the tracked instance.
-        var treffer = db.Uploads
+        var hit = db.Uploads
             .Project(x => new { x.SubjectId, x.Source, x.RefusedReason })
             .Where(x => packs.Contains(x.SubjectId) && !string.IsNullOrWhiteSpace(x.RefusedReason))
             .Select(x => x.SubjectId + "|" + x.Source)
             .ToList();
 
-        int geloescht = 0;
-        foreach (string key in treffer)
+        int deleted = 0;
+        foreach (string key in hit)
         {
             var upload = db.Uploads.FindById(key);
             if (upload == null)
@@ -1368,10 +1358,10 @@ public static class SourceStore
             upload.RefusalSignature = null;
             upload.Written = DateTime.UtcNow;
             db.Uploads.Upsert(upload);
-            geloescht++;
+            deleted++;
         }
 
-        return geloescht;
+        return deleted;
     }
 
     /// <summary>
@@ -1394,14 +1384,14 @@ public static class SourceStore
         // ST-52: the database searches the id. `FindAll()` pulled the
         // WHOLE evidence table into the context for a few hits — the rows stayed because they are written right after.
         // Now the database delivers the keys of the hits, and only those are fetched.
-        int geaendert = 0;
-        var treffer = db.References
+        int changed = 0;
+        var hit = db.References
             .Project(x => x.UploadedId == oldId || x.DownloadSourceId == oldId,
                      x => new { x.SubjectId, x.Source })
             .ToList();
-        foreach (var kennung in treffer)
+        foreach (var identifier in hit)
         {
-            var row = db.References.FindById(kennung.SubjectId + "|" + kennung.Source);
+            var row = db.References.FindById(identifier.SubjectId + "|" + identifier.Source);
             if (row == null)
             {
                 continue;
@@ -1419,13 +1409,13 @@ public static class SourceStore
 
             row.Written = DateTime.UtcNow;
             db.References.Upsert(row);
-            geaendert++;
+            changed++;
         }
 
-        return geaendert;
+        return changed;
     }
 
-    // ------------------------------------------------------------------ schlechte Downloads
+    // ------------------------------------------------------------------ bad downloads
 
     /// <summary>
     /// Records a bad download: the number of the foreign entry, the reason and everything a
@@ -1474,14 +1464,14 @@ public static class SourceStore
             return null;
         }
 
-        string mitglied = member ?? string.Empty;
-        string key = subjectId + "|" + source + "|" + sourceId + "|" + mitglied;
+        string badMember = member ?? string.Empty;
+        string key = subjectId + "|" + source + "|" + sourceId + "|" + badMember;
         var row = db.BadApples.FindById(key) ?? new BadAppleEntity
         {
             SubjectId = subjectId!,
             Source = source,
             SourceId = sourceId,
-            Member = mitglied,
+            Member = badMember,
         };
 
         row.Language = (language ?? string.Empty).ToUpperInvariant();
@@ -1537,10 +1527,10 @@ public static class SourceStore
             return new List<BadAppleEntity>();
         }
 
-        string gesucht = (language ?? string.Empty).ToUpperInvariant();
+        string sought = (language ?? string.Empty).ToUpperInvariant();
         return db.BadApples.FindAll()
             .Where(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal)
-                        && string.Equals(x.Language, gesucht, StringComparison.OrdinalIgnoreCase))
+                        && string.Equals(x.Language, sought, StringComparison.OrdinalIgnoreCase))
             .ToList();
     }
 
@@ -1572,9 +1562,9 @@ public static class SourceStore
             return 0;
         }
 
-        string gesucht = (language ?? string.Empty).ToUpperInvariant();
+        string sought = (language ?? string.Empty).ToUpperInvariant();
         return db.BadApples.DeleteMany(
-            x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal) && x.Language == gesucht);
+            x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal) && x.Language == sought);
     }
 
     /// <summary>
@@ -1591,22 +1581,22 @@ public static class SourceStore
             return 0;
         }
 
-        var bekannt = new HashSet<string>(db.Files.Project(f => f.FileId), StringComparer.Ordinal);
-        bekannt.UnionWith(db.Tracks.Project(t => t.TrackId));
-        bekannt.UnionWith(db.Sidecars.Project(s => s.TrackId));
-        bekannt.UnionWith(db.Packs.Project(p => p.PackId));
+        var known = new HashSet<string>(db.Files.Project(f => f.FileId), StringComparer.Ordinal);
+        known.UnionWith(db.Tracks.Project(t => t.TrackId));
+        known.UnionWith(db.Sidecars.Project(s => s.TrackId));
+        known.UnionWith(db.Packs.Project(p => p.PackId));
 
-        int entfernt = 0;
+        int removed = 0;
         // ST-19: a membership without container or without track is none — the foreign keys of the
         // table say the same, and the cleanup keeps it true even when a row arose next to them.
-        entfernt += db.PackTracks.DeleteMany(x => !bekannt.Contains(x.PackId) || !bekannt.Contains(x.TrackId));
-        entfernt += db.Uploads.DeleteMany(x => !bekannt.Contains(x.SubjectId));
-        entfernt += db.References.DeleteMany(x => !bekannt.Contains(x.SubjectId));
-        entfernt += db.BadApples.DeleteMany(x => !bekannt.Contains(x.SubjectId));
-        return entfernt;
+        removed += db.PackTracks.DeleteMany(x => !known.Contains(x.PackId) || !known.Contains(x.TrackId));
+        removed += db.Uploads.DeleteMany(x => !known.Contains(x.SubjectId));
+        removed += db.References.DeleteMany(x => !known.Contains(x.SubjectId));
+        removed += db.BadApples.DeleteMany(x => !known.Contains(x.SubjectId));
+        return removed;
     }
 
-    // ------------------------------------------------------------------ Werkzeug
+    // ------------------------------------------------------------------ helpers
 
     /// <summary>
     /// ST-19: read the foreign id that stood on the row up to schema 22 (<c>OriginId</c>) from the
@@ -1664,14 +1654,14 @@ public static class SourceStore
             return 0;
         }
 
-        int entfernt = 0;
-        entfernt += db.PackTracks.DeleteMany(
+        int removed = 0;
+        removed += db.PackTracks.DeleteMany(
             x => string.Equals(x.TrackId, subjectId, StringComparison.Ordinal)
                  || string.Equals(x.PackId, subjectId, StringComparison.Ordinal));
-        entfernt += db.Uploads.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
-        entfernt += db.References.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
-        entfernt += db.BadApples.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
-        return entfernt;
+        removed += db.Uploads.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
+        removed += db.References.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
+        removed += db.BadApples.DeleteMany(x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal));
+        return removed;
     }
 
     /// <summary>
@@ -1692,14 +1682,14 @@ public static class SourceStore
             return 0;
         }
 
-        int entfernt = 0;
-        entfernt += db.Uploads.DeleteMany(
+        int removed = 0;
+        removed += db.Uploads.DeleteMany(
             x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal)
                  && string.Equals(x.Source, source, StringComparison.Ordinal));
-        entfernt += db.References.DeleteMany(
+        removed += db.References.DeleteMany(
             x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal)
                  && string.Equals(x.Source, source, StringComparison.Ordinal));
-        return entfernt;
+        return removed;
     }
 
     /// <summary>The source name from the field <c>Origin</c> of a row, as the value of the source tables.</summary>
@@ -1707,10 +1697,7 @@ public static class SourceStore
     /// <returns>One of <see cref="Sources"/>.</returns>
     public static string SourceNameOf(string origin)
     {
-        // SR-21 (operator request 30.11.2026: "please also check the download mark for os"): a provenance
-        // that already is a source key stays itself. Up to here everything that did not look like
-        // "tvsub" or "movie/msub" fell back to SubDL — so a provenance "os" wrote its
-        // fetch id into the row of subdl.com, and SubDL saw a find it never made.
+// SR-21
         if (Array.IndexOf(MarkSources, origin) >= 0)
         {
             return origin;
@@ -1757,16 +1744,16 @@ public static class SourceStore
     /// <returns>The episode key, or null when the episode is unknown.</returns>
     internal static string? EpisodeKey(ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired)
     {
-        var datei = FileByHash(db, mediaHash);
-        if (datei == null || string.IsNullOrEmpty(datei.ImdbId))
+        var file = FileByHash(db, mediaHash);
+        if (file == null || string.IsNullOrEmpty(file.ImdbId))
         {
             return null;
         }
 
-        string folge = datei.IsSeries
-            ? $"{datei.Season ?? 0}x{datei.Episode ?? 0}"
+        string episode = file.IsSeries
+            ? $"{file.Season ?? 0}x{file.Episode ?? 0}"
             : "film";
-        return $"e:{datei.ImdbId}|{folge}|{(hearingImpaired ? "hi" : "n")}|{Normalise(language)}";
+        return $"e:{file.ImdbId}|{episode}|{(hearingImpaired ? "hi" : "n")}|{Normalise(language)}";
     }
 
     internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)

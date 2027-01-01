@@ -84,14 +84,14 @@ public sealed class SourceSettings
     /// <param name="key">The field key.</param>
     /// <returns>True when a non-empty value is stored.</returns>
     public bool Has(string key)
-        => _stored.TryGetValue(key, out string? wert) && wert.Length > 0;
+        => _stored.TryGetValue(key, out string? value) && value.Length > 0;
 
     /// <summary>ST-27: a text field, with its default when nothing is stored.</summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective value.</returns>
     public string Text(string key)
-        => _stored.TryGetValue(key, out string? wert) && wert.Length > 0
-            ? wert
+        => _stored.TryGetValue(key, out string? value) && value.Length > 0
+            ? value
             : Field(key)?.Default ?? string.Empty;
 
     /// <summary>
@@ -101,36 +101,35 @@ public sealed class SourceSettings
     /// <param name="key">The field key.</param>
     /// <returns>The stored value, or empty.</returns>
     public string Secret(string key)
-        => _stored.TryGetValue(key, out string? wert) ? wert : string.Empty;
+        => _stored.TryGetValue(key, out string? value) ? value : string.Empty;
 
     /// <summary>ST-27: a number, with its default (0 when neither value nor default is a number).</summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective value.</returns>
     public double Number(string key)
-        => double.TryParse(Text(key), NumberStyles.Float, CultureInfo.InvariantCulture, out double zahl) ? zahl : 0;
+        => double.TryParse(Text(key), NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : 0;
 
     /// <summary>
     /// ST-27: a switch, with its default. What is stored is "true"/"false"; <c>1</c>/<c>0</c> and
-    /// <c>an</c>/<c>aus</c> are read as well, so that a hand-written file does not silently
     /// count as "off".
     /// </summary>
     /// <param name="key">The field key.</param>
     /// <returns>The effective value.</returns>
     public bool Switch(string key)
     {
-        string roh = Text(key).Trim();
-        if (roh.Length == 0)
+        string raw = Text(key).Trim();
+        if (raw.Length == 0)
         {
             return false;
         }
 
-        if (bool.TryParse(roh, out bool an))
+        if (bool.TryParse(raw, out bool an))
         {
             return an;
         }
 
-        return roh is "1" || string.Equals(roh, "an", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(roh, "yes", StringComparison.OrdinalIgnoreCase);
+        return raw is "1" || string.Equals(raw, "an", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -145,7 +144,7 @@ public sealed class SourceSettings
     /// <param name="key">The field key.</param>
     /// <returns>The declaration.</returns>
     public SourceField? Field(string key)
-        => _fields.TryGetValue(key, out SourceField? feld) ? feld : null;
+        => _fields.TryGetValue(key, out SourceField? field) ? field : null;
 
     /// <summary>
     /// ST-27: settings without a file — the defaults apply, nothing is stored. That is the

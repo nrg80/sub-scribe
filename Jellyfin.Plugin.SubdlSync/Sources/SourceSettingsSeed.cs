@@ -56,45 +56,43 @@ public static class SourceSettingsSeed
     /// <returns>The keys of the sources whose file was written in THIS call (empty if none).</returns>
     public static IReadOnlyList<string> Ensure(string? dataDir, PluginConfiguration? config)
     {
-        var geschrieben = new List<string>();
+        var writtenCounts = new List<string>();
         if (string.IsNullOrWhiteSpace(dataDir) || config is null)
         {
-            return geschrieben;
+            return writtenCounts;
         }
 
-        string ordner = SourceSettingsFile.DirIn(dataDir);
-        string marke = Path.Combine(ordner, MarkerName);
-        if (File.Exists(marke))
+        string folder = SourceSettingsFile.DirIn(dataDir);
+        string mark = Path.Combine(folder, MarkerName);
+        if (File.Exists(mark))
         {
-            return geschrieben;
+            return writtenCounts;
         }
 
-        Directory.CreateDirectory(ordner);
-        SourceSettingsFile.RestrictFolderToOwner(ordner);
+        Directory.CreateDirectory(folder);
+        SourceSettingsFile.RestrictFolderToOwner(folder);
 
         foreach ((string key, IReadOnlyList<SourceField> schema, Dictionary<string, string> legacy) in Plan(config))
         {
-            string datei = SourceSettingsFile.PathIn(dataDir, key);
-            if (File.Exists(datei))
+            string file = SourceSettingsFile.PathIn(dataDir, key);
+            if (File.Exists(file))
             {
-                // An existing file is an operator decision (or an earlier
-                // import) — it is not overwritten.
                 continue;
             }
 
-            var werte = SourceSettingsFile.Defaults(schema);
-            foreach (KeyValuePair<string, string> paar in legacy)
+            var values = SourceSettingsFile.Defaults(schema);
+            foreach (KeyValuePair<string, string> pairItem in legacy)
             {
-                werte[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
-            SourceSettingsFile.Save(dataDir, key, schema, werte);
-            geschrieben.Add(key);
+            SourceSettingsFile.Save(dataDir, key, schema, values);
+            writtenCounts.Add(key);
         }
 
-        File.WriteAllText(marke, "schema " + SourceSettingsFile.SchemaNumber);
-        SourceSettingsFile.RestrictToOwner(marke);
-        return geschrieben;
+        File.WriteAllText(mark, "schema " + SourceSettingsFile.SchemaNumber);
+        SourceSettingsFile.RestrictToOwner(mark);
+        return writtenCounts;
     }
 
     /// <summary>
@@ -113,9 +111,6 @@ public static class SourceSettingsSeed
                 [SubdlEngine.FieldAccount] = config.Username ?? string.Empty,
                 [SubdlEngine.FieldBaseUrl] = ScribeApiClient.ApiBase,
 
-                // "Prefer season zips" is new; there is no legacy value. The declaration's default
-                // is the value the operator named (on) — that is why it already stands here and
-                // not only once somebody reads the file.
                 [SubdlEngine.FieldPreferSeasonZip] = "true",
             }),
             (TvstEngine.SourceKey, TvstEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)
@@ -152,138 +147,137 @@ public static class SourceSettingsSeed
     /// <returns>The keys of the sources whose file was extended in THIS call.</returns>
     public static IReadOnlyList<string> EnsureDirectionSwitches(string? dataDir, PluginConfiguration? config)
     {
-        var ergaenzt = new List<string>();
+        var added = new List<string>();
         if (string.IsNullOrWhiteSpace(dataDir) || config is null)
         {
-            return ergaenzt;
+            return added;
         }
 
-        string ordner = SourceSettingsFile.DirIn(dataDir);
-        string marke = Path.Combine(ordner, DirectionMarkerName);
-        if (File.Exists(marke))
+        string folder = SourceSettingsFile.DirIn(dataDir);
+        string mark = Path.Combine(folder, DirectionMarkerName);
+        if (File.Exists(mark))
         {
-            return ergaenzt;
+            return added;
         }
 
         foreach ((SubtitleProvider provider, string key, IReadOnlyList<SourceField> schema) in DirectionPlan)
         {
-            string datei = SourceSettingsFile.PathIn(dataDir, key);
-            if (!File.Exists(datei))
+            string file = SourceSettingsFile.PathIn(dataDir, key);
+            if (!File.Exists(file))
             {
                 // No file: the engine's default applies, and that is exactly today's value.
                 continue;
             }
 
-            SourceSettings vorhanden = SourceSettingsFile.Load(dataDir, key, schema);
-            if (vorhanden.Problem is not null)
+            SourceSettings isPresent = SourceSettingsFile.Load(dataDir, key, schema);
+            if (isPresent.Problem is not null)
             {
                 // A broken file is no blank — it is not overwritten (ST-27).
                 continue;
             }
 
-            var werte = new Dictionary<string, string>(StringComparer.Ordinal);
-            bool fehltEtwas = false;
-            foreach (KeyValuePair<string, string> paar in vorhanden.Stored)
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            bool lacksEtwas = false;
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                werte[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
-            if (!vorhanden.Has(SourceSwitches.UploadField)
+            if (!isPresent.Has(SourceSwitches.UploadField)
                 && schema.Any(f => f.Key == SourceSwitches.UploadField))
             {
-                werte[SourceSwitches.UploadField] = config.IsUploadEnabled(provider) ? "true" : "false";
-                fehltEtwas = true;
+                values[SourceSwitches.UploadField] = config.IsUploadEnabled(provider) ? "true" : "false";
+                lacksEtwas = true;
             }
 
-            if (!vorhanden.Has(SourceSwitches.DownloadField)
+            if (!isPresent.Has(SourceSwitches.DownloadField)
                 && schema.Any(f => f.Key == SourceSwitches.DownloadField))
             {
-                werte[SourceSwitches.DownloadField] = config.IsDownloadEnabled(provider) ? "true" : "false";
-                fehltEtwas = true;
+                values[SourceSwitches.DownloadField] = config.IsDownloadEnabled(provider) ? "true" : "false";
+                lacksEtwas = true;
             }
 
-            if (!fehltEtwas)
+            if (!lacksEtwas)
             {
                 continue;
             }
 
-            SourceSettingsFile.Save(dataDir, key, schema, werte);
-            ergaenzt.Add(key);
+            SourceSettingsFile.Save(dataDir, key, schema, values);
+            added.Add(key);
         }
 
-        Directory.CreateDirectory(ordner);
-        SourceSettingsFile.RestrictFolderToOwner(ordner);
-        File.WriteAllText(marke, "directions " + SourceSettingsFile.SchemaNumber);
-        SourceSettingsFile.RestrictToOwner(marke);
-        return ergaenzt;
+        Directory.CreateDirectory(folder);
+        SourceSettingsFile.RestrictFolderToOwner(folder);
+        File.WriteAllText(mark, "directions " + SourceSettingsFile.SchemaNumber);
+        SourceSettingsFile.RestrictToOwner(mark);
+        return added;
     }
     /// ST-28: the addendum for the former "SubDL only" settings. They now stand as fields
     /// in the SubDL source's file (<see cref="SubdlEngine.Declared"/>); the UI shows them in
     /// the card. The imported value is the one that applies TODAY; an already stored file is
     /// only extended by the three missing fields, otherwise it is left
     /// untouched.
-    /// </summary>
     /// <param name="dataDir">The plugin's data folder (null/empty = do nothing).</param>
     /// <param name="config">The configuration of this run.</param>
     /// <returns>The keys of the sources whose file was extended in THIS call.</returns>
     public static IReadOnlyList<string> EnsureSubdlSwitches(string? dataDir, PluginConfiguration? config)
     {
-        var ergaenzt = new List<string>();
+        var added = new List<string>();
         if (string.IsNullOrWhiteSpace(dataDir) || config is null)
         {
-            return ergaenzt;
+            return added;
         }
 
-        string ordner = SourceSettingsFile.DirIn(dataDir);
-        string marke = Path.Combine(ordner, SubdlMarkerName);
-        if (File.Exists(marke))
+        string folder = SourceSettingsFile.DirIn(dataDir);
+        string mark = Path.Combine(folder, SubdlMarkerName);
+        if (File.Exists(mark))
         {
-            return ergaenzt;
+            return added;
         }
 
         string key = SubdlEngine.SourceKey;
         IReadOnlyList<SourceField> schema = SubdlEngine.Declared;
-        string datei = SourceSettingsFile.PathIn(dataDir, key);
-        if (File.Exists(datei))
+        string file = SourceSettingsFile.PathIn(dataDir, key);
+        if (File.Exists(file))
         {
-            SourceSettings vorhanden = SourceSettingsFile.Load(dataDir, key, schema);
-            if (vorhanden.Problem is null)
+            SourceSettings isPresent = SourceSettingsFile.Load(dataDir, key, schema);
+            if (isPresent.Problem is null)
             {
-                var werte = new Dictionary<string, string>(vorhanden.Stored, StringComparer.Ordinal);
-                bool fehltEtwas = false;
-                foreach ((string feld, bool wert) in new[]
+                var values = new Dictionary<string, string>(isPresent.Stored, StringComparer.Ordinal);
+                bool lacksEtwas = false;
+                foreach ((string field, bool value) in new[]
                 {
                     (SubdlEngine.FieldUploadContinueAfterLimit, config.UploadContinueAfterLimit),
                     (SubdlEngine.FieldDownloadContinueAfterLimit, config.DownloadContinueAfterLimit),
                     (SubdlEngine.FieldAllowAiTranslatedSubs, config.AllowAiTranslatedSubs),
                 })
                 {
-                    if (!vorhanden.Has(feld))
+                    if (!isPresent.Has(field))
                     {
-                        werte[feld] = wert ? "true" : "false";
-                        fehltEtwas = true;
+                        values[field] = value ? "true" : "false";
+                        lacksEtwas = true;
                     }
                 }
 
-                if (fehltEtwas)
+                if (lacksEtwas)
                 {
-                    SourceSettingsFile.Save(dataDir, key, schema, werte);
-                    ergaenzt.Add(key);
+                    SourceSettingsFile.Save(dataDir, key, schema, values);
+                    added.Add(key);
                 }
             }
         }
 
-        Directory.CreateDirectory(ordner);
-        SourceSettingsFile.RestrictFolderToOwner(ordner);
+        Directory.CreateDirectory(folder);
+        SourceSettingsFile.RestrictFolderToOwner(folder);
         try
         {
-            File.WriteAllText(marke, DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+            File.WriteAllText(mark, DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
         }
         catch (IOException)
         {
         }
 
-        return ergaenzt;
+        return added;
     }
 
     /// <summary>ST-28: this addendum's marker — its own, so that it still arrives on prod.</summary>
@@ -305,17 +299,17 @@ public static class SourceSettingsSeed
     /// <returns>The keys of the sources whose file was extended in THIS call.</returns>
     public static IReadOnlyList<string> EnsureCredentials(string? dataDir, PluginConfiguration? config)
     {
-        var ergaenzt = new List<string>();
+        var added = new List<string>();
         if (string.IsNullOrWhiteSpace(dataDir) || config is null)
         {
-            return ergaenzt;
+            return added;
         }
 
-        string ordner = SourceSettingsFile.DirIn(dataDir);
-        string marke = Path.Combine(ordner, CredentialMarkerName);
-        if (File.Exists(marke))
+        string folder = SourceSettingsFile.DirIn(dataDir);
+        string mark = Path.Combine(folder, CredentialMarkerName);
+        if (File.Exists(mark))
         {
-            return ergaenzt;
+            return added;
         }
 
         foreach ((SubtitleProvider provider, string key, IReadOnlyList<SourceField> schema) in DirectionPlan)
@@ -326,45 +320,45 @@ public static class SourceSettingsSeed
                 continue;
             }
 
-            string datei = SourceSettingsFile.PathIn(dataDir, key);
-            if (!File.Exists(datei))
+            string file = SourceSettingsFile.PathIn(dataDir, key);
+            if (!File.Exists(file))
             {
                 continue;
             }
 
-            SourceSettings vorhanden = SourceSettingsFile.Load(dataDir, key, schema);
-            if (vorhanden.Problem is not null)
+            SourceSettings isPresent = SourceSettingsFile.Load(dataDir, key, schema);
+            if (isPresent.Problem is not null)
             {
                 continue;
             }
 
-            if (vorhanden.Has(SubdlEngine.FieldPassword))
+            if (isPresent.Has(SubdlEngine.FieldPassword))
             {
                 continue;
             }
 
-            string? alt = config.Password;
-            if (string.IsNullOrWhiteSpace(alt))
+            string? previous = config.Password;
+            if (string.IsNullOrWhiteSpace(previous))
             {
                 continue;
             }
 
-            var werte = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> paar in vorhanden.Stored)
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                werte[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
-            werte[SubdlEngine.FieldPassword] = alt;
-            SourceSettingsFile.Save(dataDir, key, schema, werte);
-            ergaenzt.Add(key);
+            values[SubdlEngine.FieldPassword] = previous;
+            SourceSettingsFile.Save(dataDir, key, schema, values);
+            added.Add(key);
         }
 
-        Directory.CreateDirectory(ordner);
-        SourceSettingsFile.RestrictFolderToOwner(ordner);
-        File.WriteAllText(marke, "credentials " + SourceSettingsFile.SchemaNumber);
-        SourceSettingsFile.RestrictToOwner(marke);
-        return ergaenzt;
+        Directory.CreateDirectory(folder);
+        SourceSettingsFile.RestrictFolderToOwner(folder);
+        File.WriteAllText(mark, "credentials " + SourceSettingsFile.SchemaNumber);
+        SourceSettingsFile.RestrictToOwner(mark);
+        return added;
     }
 
     /// <summary>ST-29: the own marker of the addendum for packs and reporting.</summary>
@@ -386,79 +380,78 @@ public static class SourceSettingsSeed
     /// <returns>The keys of the sources whose file was extended in THIS call.</returns>
     public static IReadOnlyList<string> EnsureCapabilitySwitches(string? dataDir, PluginConfiguration? config)
     {
-        var ergaenzt = new List<string>();
+        var added = new List<string>();
         if (string.IsNullOrWhiteSpace(dataDir) || config is null)
         {
-            return ergaenzt;
+            return added;
         }
 
-        string ordner = SourceSettingsFile.DirIn(dataDir);
-        string marke = Path.Combine(ordner, CapabilityMarkerName);
-        if (File.Exists(marke))
+        string folder = SourceSettingsFile.DirIn(dataDir);
+        string mark = Path.Combine(folder, CapabilityMarkerName);
+        if (File.Exists(mark))
         {
-            return ergaenzt;
+            return added;
         }
 
         foreach ((SubtitleProvider provider, string key, IReadOnlyList<SourceField> schema) in DirectionPlan)
         {
-            string datei = SourceSettingsFile.PathIn(dataDir, key);
-            if (!File.Exists(datei))
+            string file = SourceSettingsFile.PathIn(dataDir, key);
+            if (!File.Exists(file))
             {
                 continue;
             }
 
-            SourceSettings vorhanden = SourceSettingsFile.Load(dataDir, key, schema);
-            if (vorhanden.Problem is not null)
+            SourceSettings isPresent = SourceSettingsFile.Load(dataDir, key, schema);
+            if (isPresent.Problem is not null)
             {
                 continue;
             }
 
-            var werte = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> paar in vorhanden.Stored)
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                werte[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
-            bool fehltEtwas = false;
+            bool lacksEtwas = false;
 
-            if (!vorhanden.Has(SourceSwitches.PacksField)
+            if (!isPresent.Has(SourceSwitches.PacksField)
                 && schema.Any(f => f.Key == SourceSwitches.PacksField))
             {
                 // Before ST-29 SubDL always sat in the pack slot, tvsubtitles only on its upload switch
                 // (SR-05/TM-14) — exactly that state is imported.
-                bool imSlot = provider == SubtitleProvider.Subdl
+                bool inSlot = provider == SubtitleProvider.Subdl
                     || config.IsUploadEnabled(SubtitleProvider.TvSubtitles);
-                werte[SourceSwitches.PacksField] = imSlot ? "true" : "false";
-                fehltEtwas = true;
+                values[SourceSwitches.PacksField] = inSlot ? "true" : "false";
+                lacksEtwas = true;
             }
 
-            if (!vorhanden.Has(SourceSwitches.ReportField)
+            if (!isPresent.Has(SourceSwitches.ReportField)
                 && schema.Any(f => f.Key == SourceSwitches.ReportField))
             {
-                werte[SourceSwitches.ReportField] = "true";
-                fehltEtwas = true;
+                values[SourceSwitches.ReportField] = "true";
+                lacksEtwas = true;
             }
 
-            if (!fehltEtwas)
+            if (!lacksEtwas)
             {
                 continue;
             }
 
-            SourceSettingsFile.Save(dataDir, key, schema, werte);
-            ergaenzt.Add(key);
+            SourceSettingsFile.Save(dataDir, key, schema, values);
+            added.Add(key);
         }
 
-        Directory.CreateDirectory(ordner);
-        SourceSettingsFile.RestrictFolderToOwner(ordner);
-        File.WriteAllText(marke, "badges " + SourceSettingsFile.SchemaNumber);
-        SourceSettingsFile.RestrictToOwner(marke);
-        return ergaenzt;
+        Directory.CreateDirectory(folder);
+        SourceSettingsFile.RestrictFolderToOwner(folder);
+        File.WriteAllText(mark, "badges " + SourceSettingsFile.SchemaNumber);
+        SourceSettingsFile.RestrictToOwner(mark);
+        return added;
     }
 
     /// ST-28: which source carries which key and which switch it declares — the basis of the
     /// addendum. The mapping stands here because <see cref="SourceSwitches"/> already holds
     /// it.
-    /// </summary>
     private static readonly (SubtitleProvider Provider, string Key, IReadOnlyList<SourceField> Schema)[] DirectionPlan =
     {
         (SubtitleProvider.Subdl, SubdlEngine.SourceKey, SubdlEngine.Declared),

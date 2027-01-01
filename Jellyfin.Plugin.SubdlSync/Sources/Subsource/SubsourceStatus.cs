@@ -68,11 +68,11 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         SourceStatusLight licht;
 
-        string schluessel = _settings.Secret(SubsourceEngine.FieldApiKey);
-        if (schluessel.Length == 0)
+        string key = _settings.Secret(SubsourceEngine.FieldApiKey);
+        if (key.Length == 0)
         {
             licht = new SourceStatusLight(LightKey, LightLabel, SourceHealth.Warn,
                 Configured: false, Message: NoKeyMessage);
@@ -82,7 +82,7 @@ public sealed class SubsourceStatus : ISourceStatus
             int status;
             try
             {
-                SubsourceClient client = Client(schluessel);
+                SubsourceClient client = Client(key);
                 status = await client.ProbeAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -109,72 +109,57 @@ public sealed class SubsourceStatus : ISourceStatus
                             : "HTTP " + status.ToString(CultureInfo.InvariantCulture));
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             new List<SourceStatusLight> { licht },
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
     public async Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
     {
-        var antwort = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
+        var response = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
 
-        // SR-24 (operator instruction 04.12.2026: "Yes, log it" — to the question whether the hour numbers should go
-        // into the log on every quota read): the display showed "4 of 1,800" in the hour,
-        // while the run had run into the wall exactly there minutes before. Without a history it was not
-        // possible to say which window had answered when with which numbers. Now every read stands
-        // in the log — window, verdict, numbers, appointment and the reason (which names the hour too).
+// SR-24
         _context.Logger?.LogInformation(
             "[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}",
             Key,
             forDownload ? "downloads" : "search",
-            string.IsNullOrEmpty(antwort.Window) ? "?" : antwort.Window,
-            antwort.State,
-            antwort.Remaining,
-            antwort.Limit,
-            antwort.ResetAtUtc is { } frist
-                ? frist.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            string.IsNullOrEmpty(response.Window) ? "?" : response.Window,
+            response.State,
+            response.Remaining,
+            response.Limit,
+            response.ResetAtUtc is { } deadlineValue
+                ? deadlineValue.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 : "none",
-            antwort.Reason ?? string.Empty);
+            response.Reason ?? string.Empty);
 
-        return antwort;
+        return response;
     }
 
     /// <summary>SR-24: the actual read — unchanged, only no longer the public entry.</summary>
     private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)
     {
-        // SR-24 (operator announcement 30.11.2026): the source does name its pots — in every answer
-        // stand x-ratelimit-remaining-hour and -day (measured: 1798/1800 and 6730/7200). Hour or day
-        // at 0 means: the source pauses for the rest of the run instead of waiting. The minute window
-        // does NOT count as exhausted here — it is waited out (plus 2 to 5 seconds of jitter).
-        // The counters apply globally to all endpoints (operator rule), so the direction does not matter.
+// SR-24
         _ = forDownload;
-        string schluessel = _settings.Secret(SubsourceEngine.FieldApiKey);
-        if (schluessel.Length == 0)
+        string key = _settings.Secret(SubsourceEngine.FieldApiKey);
+        if (key.Length == 0)
         {
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key stored");
         }
 
-        SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
+        SubsourceClient.SubsourceQuota pot = await Client(key).CountersAsync(ct).ConfigureAwait(false);
 
-        // SR-23 (operator announcement 01.12.2026: "Quota is exhausted why does it not say 1800/1800 there"):
-        // The three pots stand in EVERY answer of this client — the headers are read in AttemptAsync
-        // independently of the status code (measured on a 429: remaining-hour 0, limit-hour 1800,
-        // remaining-day 3592, limit-day 7200). That is why there is NO filtering by status code here:
-        // only an answer that really names no pot is "not readable". Before, the
-        // status filter threw the numbers away, the bar disappeared — and the run never learned that the hour
-        // is empty, but kept asking and collected 429 after 429 (measured: 298 titles with "did not
-        // answer", 0 saved).
-        if (topf.HourRemaining is null && topf.DayRemaining is null)
+// SR-23
+        if (pot.HourRemaining is null && pot.DayRemaining is null)
         {
             // Without a readable number, no zero but a statement (SR-13) — and the row stays
             // there (KeepsQuota) instead of disappearing with the answer.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
                 Reason: "no hour or day counter in this answer (HTTP "
-                        + topf.Status.ToString(CultureInfo.InvariantCulture) + ")")
+                        + pot.Status.ToString(CultureInfo.InvariantCulture) + ")")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -182,19 +167,19 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
+        DateTimeOffset? deadlineOffset = pot.ResetUtc is { } deadlineUtc ? new DateTimeOffset(deadlineUtc, TimeSpan.Zero) : null;
 
         // SR-40: the bar needs counter AND limit from the SAME pot. The source keeps three
         // (minute 60, hour 1800, day 7200, measured 30.11.2026). The page asks two
         // directions per source, so each gets its pot: the fetch the DAY pot, the search the HOUR pot.
         // Before, the answer carried the remainder of the one and the limit of the other pot — the bar
         // computed "used = limit - remainder" from that and showed -4,932 / 1,791 on prod.
-        int? rest = forDownload ? topf.DayRemaining : topf.HourRemaining;
-        int? grenze = forDownload ? topf.DayLimit : topf.HourLimit;
-        int zahlRest = rest ?? 0;
-        int zahlGrenze = grenze ?? 0;
+        int? rest = forDownload ? pot.DayRemaining : pot.HourRemaining;
+        int? boundaryValue = forDownload ? pot.DayLimit : pot.HourLimit;
+        int numberRest = rest ?? 0;
+        int numberLimit = boundaryValue ?? 0;
 
-        if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
+        if (pot.HourRemaining is 0 && pot.DayRemaining is not 0)
         {
             // SR-24 applied until 04.12.2026: "Subsource hourly quota exceeded: does not participate in
             // run, no recovery fire." The PARTICIPATION ban remains (the source drops out of
@@ -204,27 +189,17 @@ public sealed class SubsourceStatus : ISourceStatus
             // of the day shows 3,608/7,200, that of the hour 1,800/1,800. The verdict "Spent" applies to the
             // source, not to the individual pot; it decides the run, not the number at the bar.
             //
-            // SR-24 (operator instruction 04.12.2026: "And that running into the hourly quota of subsource can
-            // now also be delegated to the recovery fire. Plus 5 plus 15 minutes jitter", and after
-            // the integration: "And pause is wrong. I want a recovery fire, as for the daily limit
-            // too"): no special state any more. The empty hour reports "Spent" and carries an appointment like
-            // the daily limit — the next full hour; the extra of 5..15 minutes is added by the scheduler
-            // from `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
+// SR-24
             return new SourceQuotaAnswer(
-                // SR-24: the same answer as for the DAY budget — "Spent" and a fire. Operator:
-                // "And pause is wrong. I want a recovery fire, as for the daily limit too."
+// SR-24
                 SourceQuotaState.Spent,
-                Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
-                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // SR-24 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -> recovery
-                // at 16:05 to 16:35… flat according to this policy, without evaluating the reported time at the
-                // hour quota"): the anchor is the hour after next — flat, without a look at
-                // the reported time. The extra (5 fixed + up to 30 jitter) is added by the scheduler from
-                // `QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
+                Limit: (forDownload ? pot.DayLimit : pot.HourLimit) ?? 0,
+                Remaining: (forDownload ? pot.DayRemaining : pot.HourRemaining) ?? 0,
+// SR-24
                 ResetAtUtc: new DateTimeOffset(
                     Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor(_context.Clock),
                     TimeSpan.Zero),
-                Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                Reason: "hour budget spent (0 of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " left) — out for this run, one recovery fire after the full hour that follows")
             {
                 KeepsQuota = true,
@@ -237,11 +212,11 @@ public sealed class SubsourceStatus : ISourceStatus
                 BarRow = forDownload
                     ? new SourceQuotaAnswer(
                         SourceQuotaState.Available,
-                        Limit: topf.DayLimit ?? 0,
-                        Remaining: topf.DayRemaining ?? 0,
+                        Limit: pot.DayLimit ?? 0,
+                        Remaining: pot.DayRemaining ?? 0,
                         ResetAtUtc: null,
-                        Reason: "day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                                + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        Reason: "day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                                + " of " + (pot.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                                 + " left — the hour is empty, out for this run")
                     {
                         KeepsQuota = true,
@@ -252,7 +227,7 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        if (!forDownload && topf.HourRemaining is not 0)
+        if (!forDownload && pot.HourRemaining is not 0)
         {
             // SR-23: the HOUR row used to judge with the day. If only the day is empty, the
             // hour has done nothing wrong — it shows its own 1,800/1,800, its state is "Available"
@@ -261,11 +236,11 @@ public sealed class SubsourceStatus : ISourceStatus
             // fire at four o'clock, although the hour was full.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Available,
-                Limit: topf.HourLimit ?? 0,
-                Remaining: topf.HourRemaining ?? 0,
+                Limit: pot.HourLimit ?? 0,
+                Remaining: pot.HourRemaining ?? 0,
                 ResetAtUtc: null,
-                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+                Reason: "hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -273,33 +248,22 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        if (topf.HourRemaining is 0 || topf.DayRemaining is 0)
+        if (pot.HourRemaining is 0 || pot.DayRemaining is 0)
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
                 // SR-23: here too the number of the requested pot — if only the day is empty, the
                 // hour row shows its real remainder (SR-40: remainder and limit from the same pot).
-                Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
-                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // SR-23 (operator correction 01.12.2026: "But ss resets later actually"): subsource
-                // DOES name its daily appointment — it stands in `x-ratelimit-reset`. Measured 01.12.2026
-                // 18:39 UTC at day 0/7200: "2026-12-02T06:23:48Z", unchanged for over 75 s, hence the
-                // DAY window and not the minute. The assumption from SR-40 ("the source names no
-                // daily appointment") was wrong. Order as with os (SR-24): self-report of the source,
-                // then UTC midnight as emergency anchor; the extra of 30..300 min is added on top
-                // according to the operator rule (SR-24) and is rolled once per installation (SR-23).
-                // SR-42 (operator instruction 02.12.2026: "Bar chart net what was reported for the limit
-                // in each case"): the bar shows what the source reports ITSELF — its appointment from
-                // `x-ratelimit-reset`, and nothing else. The rolled extra (30..300 min) does not belong
-                // on the bar but on the single row "Recovery fire" (the latest of the three
-                // daily fires, including jitter).
-                ResetAtUtc: topf.ResetUtc is { } frist
-                    ? new DateTimeOffset(frist, TimeSpan.Zero)
+                Limit: forDownload ? (pot.DayLimit ?? 0) : (pot.HourLimit ?? 0),
+                Remaining: (forDownload ? pot.DayRemaining : pot.HourRemaining) ?? 0,
+// SR-23, SR-24, SR-40, SR-42
+                ResetAtUtc: pot.ResetUtc is { } deadlineValue
+                    ? new DateTimeOffset(deadlineValue, TimeSpan.Zero)
                     : null,
-                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+                Reason: "hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + ", day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -309,16 +273,16 @@ public sealed class SubsourceStatus : ISourceStatus
 
         return new SourceQuotaAnswer(
             SourceQuotaState.Available,
-            Limit: zahlGrenze,
-            Remaining: zahlRest,
+            Limit: numberLimit,
+            Remaining: numberRest,
             // SR-40: NO deadline. The only one the source names (x-ratelimit-reset) belongs to the
             // minute pot — as "resets" on a day or hour number it was simply wrong.
             ResetAtUtc: null,
-            Reason: (forDownload ? "day " : "hour ") + zahlRest.ToString(CultureInfo.InvariantCulture)
-                    + " of " + zahlGrenze.ToString(CultureInfo.InvariantCulture) + " left"
+            Reason: (forDownload ? "day " : "hour ") + numberRest.ToString(CultureInfo.InvariantCulture)
+                    + " of " + numberLimit.ToString(CultureInfo.InvariantCulture) + " left"
                     + (forDownload
-                        ? " · hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"
-                        : " · day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"))
+                        ? " · hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"
+                        : " · day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"))
         {
             KeepsQuota = true,
             Plan = "Free",

@@ -18,7 +18,7 @@
 // byte for byte with a name from the candidate list, so a styled entry was reported as "no bytes".
 //
 // THE RULES asserted here:
-//   1. one fold, one place (Text.TextFold, ueber den Paketen) — arithmetic, so it answers the same on every host;
+//   1. one fold, one place (Text.TextFold, across the packs) — arithmetic, so it answers the same on every host;
 //   2. every comparison folds BOTH sides, and nothing is stored folded;
 //   3. an ordinary name passes through byte-identical (same instance, no copy);
 //   4. what the fold cannot read, it must not pretend to read (modifier letters stay, and letters
@@ -264,28 +264,28 @@ internal static class Program
 
         // ---- SR-16: die eine Eingangsnormierung ------------------------------------------------
         Check(TextFold.Normalize("  Ｍｙ   Ｓｈｏｗ  ") == "My Show",
-            "SR-16: die Normierung faltet, trimmt und fasst inneren Weissraum zusammen",
+            "SR-16: normalization folds, trims and collapses inner whitespace",
             "[" + TextFold.Normalize("  Ｍｙ   Ｓｈｏｗ  ") + "]");
 
         Check(TextFold.Normalize(null) == string.Empty && TextFold.Normalize("   ") == string.Empty,
-            "SR-16: leerer Eingang bleibt leer und wird nie null",
+            "SR-16: empty input stays empty and is never null",
             "[" + TextFold.Normalize(null) + "]");
 
-        string sauber = "Show.S01E05.1080p.WEB-DL";
-        Check(ReferenceEquals(TextFold.Normalize(sauber), sauber),
-            "SR-16: ist nichts zu tun, kommt DIESELBE Instanz zurueck",
-            "instanzgleich=" + ReferenceEquals(TextFold.Normalize(sauber), sauber));
+        string clean = "Show.S01E05.1080p.WEB-DL";
+        Check(ReferenceEquals(TextFold.Normalize(clean), clean),
+            "SR-16: when there is nothing to do, the SAME instance comes back",
+            "sameinstance=" + ReferenceEquals(TextFold.Normalize(clean), clean));
 
         Check(TextFold.Same("Show ꜱ01ᴇ05", "show s01e05")
               && TextFold.Same("Ｍｙ  Ｓｈｏｗ", "my show")
               && !TextFold.Same("Show S01E05", "Show S01E06")
               && !TextFold.Same(null, "Show"),
-            "SR-16: Same normiert BEIDE Seiten — Schreibweise und Stil zaehlen nicht, der Inhalt schon",
+            "SR-16: Same normalizes BOTH sides — case and style do not matter, content does",
             "styled=" + TextFold.Same("Show ꜱ01ᴇ05", "show s01e05")
             + " fullwidth=" + TextFold.Same("Ｍｙ  Ｓｈｏｗ", "my show"));
 
         Check(TextFold.Normalize(TextFold.Normalize("  Ｓ01Ｅ05  ")) == TextFold.Normalize("  Ｓ01Ｅ05  "),
-            "SR-16: die Normierung ist idempotent (zweimal anwenden aendert nichts)",
+            "SR-16: normalization is idempotent (applying it twice changes nothing)",
             "[" + TextFold.Normalize(TextFold.Normalize("  Ｓ01Ｅ05  ")) + "]");
 
         Check(File.ReadAllText(mediaParser).Contains("TextFold.Normalize(", StringComparison.Ordinal)
@@ -293,8 +293,8 @@ internal static class Program
                   .Contains("TextFold.Normalize(entry.Name)", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeApiClient.cs"))
                   .Contains("TextFold.Same(", StringComparison.Ordinal),
-            "SR-16: die Routinen rufen die eine Normierung — Parser, Archivleser und Mitgliedersuche",
-            "Parser, tvst-Archiv und SubDL-Archiv nachgezogen");
+            "SR-16: the routines call the one normalization — parser, archive reader and member search",
+            "Parser, tvst archive and SubDL archive aligned");
 
         // The summary line carries the suite NAME: docs/counts binds the number from the requirements
         // document to exactly this line, so it must stay in the shape "<name>: <n> checks".

@@ -40,7 +40,7 @@ public sealed record SourceFieldView(
     string? Help,
     string? Default,
     string? Value,
-    bool Gesetzt,
+    bool IsSet,
     double? Min,
     double? Max,
     IReadOnlyList<string> Options,
@@ -96,7 +96,7 @@ public sealed record SourceCapabilityView(
 /// <summary>ST-27: ONE source, exactly as the endpoint delivers it.</summary>
 /// <param name="Key">The source key.</param>
 /// <param name="DisplayName">The display name.</param>
-/// <param name="Configured">May this source run along? (False with a broken file or a missing mandatory field.)</param>
+/// <param name="Configured">May this source run langs? (False with a broken file or a missing mandatory field.)</param>
 /// <param name="Hint">The plain-text hint why it is not configured — or null.</param>
 /// <param name="File">The file of this source, relative to the data folder.</param>
 /// <param name="Capabilities">Its capabilities.</param>
@@ -110,16 +110,11 @@ public sealed record SourceEntryView(
     string Key,
     string DisplayName,
 
-    // CF-14 (operator wish 25.11.2026: "We could introduce abbreviations for the tabs SubDL, tvst, mst"):
-    // the tab carries the source's abbreviation, the card header continues to carry the full name. It comes from
-    // the source's capabilities (SourceCapabilities.Tab), not from a list in the page.
+// CF-14
     string TabName,
     bool Configured,
 
-    // ST-32 (operator finding 22.11.2026: "The on under change order never goes off"): the indicator of the
-    // order showed "configured" — that is, only whether the file is complete. Whoever switches both directions
-    // of a source off still reads the file as complete, and the indicator stayed on "on".
-    // "Participates" is the right statement: configured AND at least one direction open.
+// ST-32
     bool Participates,
     string? Hint,
     string? File,
@@ -148,7 +143,7 @@ public sealed record SourceSaveResult(
 /// TWO RULES THAT STAND HERE AND NOWHERE ELSE:
 /// </para>
 /// <para>
-/// (1) <b>A secret never leaves the plugin.</b> For a secret field, <c>wert</c> and
+/// (1) <b>A secret never leaves the plugin.</b> For a secret field, <c>value</c> and
 /// <c>vorgabe</c> are always null; only <c>gesetzt</c> is answered. That holds for the read AND the
 /// write path — the response to a write does not show the value either.
 /// </para>
@@ -208,7 +203,7 @@ public static class SourceSettingsView
         ISourceEngine? engine = registry.ByKey(key);
         if (engine is null)
         {
-            return Fail("unbekannte Quelle '" + (key ?? string.Empty) + "'", key, logger);
+            return Fail("unknown source '" + (key ?? string.Empty) + "'", key, logger);
         }
 
         if (string.IsNullOrWhiteSpace(dataDir))
@@ -223,81 +218,72 @@ public static class SourceSettingsView
             .ToList();
         if (unknown.Count > 0)
         {
-            return new SourceSaveResult(false, "unbekannte Felder", unknown, Array.Empty<string>(), null);
+            return new SourceSaveResult(false, "unknown fields", unknown, Array.Empty<string>(), null);
         }
 
         // The state that applies: what the file carries — over it the passed fields.
         SourceSettings current = SourceSettingsFile.Load(dataDir, key, schema);
         var merged = new Dictionary<string, string>(current.Stored, StringComparer.Ordinal);
-        var geschrieben = new List<string>();
+        var writtenCounts = new List<string>();
 
-        // SR-20: what was explicitly cleared in THIS call. A mandatory field that the operator
-        // is deleting right now is therefore not "missing" but "gone" — the source then shows as not
-        // configured (`Configured: false`), and that is a valid statement, not an error.
-        var geloescht = new HashSet<string>(StringComparer.Ordinal);
+// SR-20
+        var deleted = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (KeyValuePair<string, string?> paar in updates ?? new Dictionary<string, string?>())
+        foreach (KeyValuePair<string, string?> pairItem in updates ?? new Dictionary<string, string?>())
         {
-            SourceField feld = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
+            SourceField field = schema.First(f => string.Equals(f.Key, pairItem.Key, StringComparison.Ordinal));
 
-            // SR-20 (operator instruction 29.11.2026: "Please fix secret fields"): a secret could
-            // NOT be deleted via this route — neither with `null` nor with `""`; both were
-            // silently ignored (`written: []`), the old value stayed in the file.
-            // Now two separate statements: `null` means "I say nothing about it" and leaves the value
-            // standing; the explicitly empty text means "delete it" and removes the entry. The page
-            // only ever sends a secret when something was really typed (ST-33/CF-15), so
-            // an empty field cannot come from there — but for scripts and the operator the way
-            // is open.
-            if (feld.IsSecret && paar.Value is null)
+// CF-15, SR-20, ST-33
+            if (field.IsSecret && pairItem.Value is null)
             {
                 continue;
             }
 
-            if (feld.IsSecret && paar.Value!.Length == 0)
+            if (field.IsSecret && pairItem.Value!.Length == 0)
             {
-                merged.Remove(feld.Key);
-                geloescht.Add(feld.Key);
-                geschrieben.Add(feld.Key);
+                merged.Remove(field.Key);
+                deleted.Add(field.Key);
+                writtenCounts.Add(field.Key);
                 continue;
             }
 
-            if (feld.Validate(paar.Value, out string clean) is { } fehler)
+            if (field.Validate(pairItem.Value, out string clean) is { } error)
             {
-                return Fail(fehler, key, logger);
+                return Fail(error, key, logger);
             }
 
-            merged[feld.Key] = clean;
-            geschrieben.Add(feld.Key);
+            merged[field.Key] = clean;
+            writtenCounts.Add(field.Key);
         }
 
         var mergedSettings = new SourceSettings(key, schema, merged, null, null);
-        foreach (SourceField feld in schema.Where(f => IsRequired(mergedSettings, f) && !geloescht.Contains(f.Key)))
+        foreach (SourceField field in schema.Where(f => IsRequired(mergedSettings, f) && !deleted.Contains(f.Key)))
         {
-            string wert = merged.TryGetValue(feld.Key, out string? vorhanden) ? vorhanden : feld.Default;
-            if (wert.Length == 0)
+            string value = merged.TryGetValue(field.Key, out string? isPresent) ? isPresent : field.Default;
+            if (value.Length == 0)
             {
-                return Fail("Pflichtfeld '" + feld.Label + "' fehlt", key, logger);
+                return Fail("Pflichtfeld '" + field.Label + "' missing", key, logger);
             }
         }
 
         SourceSettingsFile.Save(dataDir, key, schema, merged);
 
         // CF-15: what was written is stated by the line itself — source, field, old -> new.
-        foreach (string feldKey in geschrieben)
+        foreach (string fieldKey in writtenCounts)
         {
-            SourceField feld = schema.First(f => string.Equals(f.Key, feldKey, StringComparison.Ordinal));
+            SourceField field = schema.First(f => string.Equals(f.Key, fieldKey, StringComparison.Ordinal));
             Configuration.SettingsChangeLog.SourceField(
                 logger,
                 key,
-                feld,
-                current.Stored.TryGetValue(feldKey, out string? vorher) ? vorher : null,
-                // SR-20: a deleted field no longer stands in the state — `merged[feldKey]` threw
+                field,
+                current.Stored.TryGetValue(fieldKey, out string? beforeNow) ? beforeNow : null,
+                // SR-20: a deleted field no longer stands in the state — `merged[fieldKey]` threw
                 // KeyNotFoundException here, and the save ended as an exception instead of as a message.
-                merged.TryGetValue(feldKey, out string? nachher) ? nachher : null,
+                merged.TryGetValue(fieldKey, out string? afterwards) ? afterwards : null,
                 mode);
         }
 
-        return new SourceSaveResult(true, null, Array.Empty<string>(), geschrieben, Entry(registry, engine, dataDir));
+        return new SourceSaveResult(true, null, Array.Empty<string>(), writtenCounts, Entry(registry, engine, dataDir));
     }
 
     /// <summary>
@@ -316,21 +302,21 @@ public static class SourceSettingsView
             return (null, "no data folder — nothing to read");
         }
 
-        SourceField? feld = engine.Fields
+        SourceField? field = engine.Fields
             .FirstOrDefault(f => string.Equals(f.Key, fieldKey, StringComparison.Ordinal));
-        if (feld is null)
+        if (field is null)
         {
             return (null, "unknown field '" + (fieldKey ?? string.Empty) + "'");
         }
 
-        if (!feld.IsSecret)
+        if (!field.IsSecret)
         {
-            return (null, "'" + feld.Key + "' is not a secret field — the list already carries its value");
+            return (null, "'" + field.Key + "' is not a secret field — the list already carries its value");
         }
 
         SourceSettings settings = SourceSettingsFile.Load(dataDir, engine.Capabilities.Key, engine.Fields);
-        string wert = settings.Text(feld.Key);
-        return wert.Length == 0 ? (null, "nothing stored for '" + feld.Key + "'") : (wert, null);
+        string value = settings.Text(field.Key);
+        return value.Length == 0 ? (null, "nothing stored for '" + field.Key + "'") : (value, null);
     }
 
     /// <summary>
@@ -348,12 +334,12 @@ public static class SourceSettingsView
             return true;
         }
 
-        if (field.RequiredWhen is not { } bedingung)
+        if (field.RequiredWhen is not { } condition)
         {
             return false;
         }
 
-        SourceField? steuernd = settings.Field(bedingung.Field);
+        SourceField? steuernd = settings.Field(condition.Field);
         if (steuernd is null)
         {
             return false;
@@ -361,26 +347,26 @@ public static class SourceSettingsView
 
         if (steuernd.Kind == SourceFieldKind.Switch)
         {
-            bool an = settings.Switch(bedingung.Field);
-            return string.Equals(bedingung.Value, "true", StringComparison.OrdinalIgnoreCase)
+            bool an = settings.Switch(condition.Field);
+            return string.Equals(condition.Value, "true", StringComparison.OrdinalIgnoreCase)
                 ? an
-                : string.Equals(bedingung.Value, "false", StringComparison.OrdinalIgnoreCase)
+                : string.Equals(condition.Value, "false", StringComparison.OrdinalIgnoreCase)
                     ? !an
                     : false;
         }
 
         if (steuernd.IsSecret)
         {
-            bool gesetzt = settings.Has(bedingung.Field);
-            return string.Equals(bedingung.Value, "set", StringComparison.OrdinalIgnoreCase)
-                ? gesetzt
-                : string.Equals(bedingung.Value, "not set", StringComparison.OrdinalIgnoreCase)
-                    ? !gesetzt
+            bool wasSet = settings.Has(condition.Field);
+            return string.Equals(condition.Value, "set", StringComparison.OrdinalIgnoreCase)
+                ? wasSet
+                : string.Equals(condition.Value, "not set", StringComparison.OrdinalIgnoreCase)
+                    ? !wasSet
                     : false;
         }
 
-        string wert = settings.Text(bedingung.Field);
-        return string.Equals(wert, bedingung.Value, StringComparison.Ordinal);
+        string value = settings.Text(condition.Field);
+        return string.Equals(value, condition.Value, StringComparison.Ordinal);
     }
 
     private static SourceEntryView Entry(SourceRegistry registry, ISourceEngine engine, string? dataDir)
@@ -391,23 +377,21 @@ public static class SourceSettingsView
         string key = engine.Capabilities.Key;
         SourceSettings settings = SourceSettingsFile.Load(dataDir, key, engine.Fields);
 
-        string? hinweis = null;
-        bool eingerichtet = settings.IsConfigured;
+        string? hintText = null;
+        bool setup = settings.IsConfigured;
         if (!settings.IsConfigured)
         {
-            // ST-30 (operator announcement 22.11.2026: "Too much talk in sources gui description."): brief,
-            // english, without lecturing. The page is English; a German sentence in the middle of the card was
-            // the most conspicuous remnant of the old implementation.
-            hinweis = "Not configured: " + settings.Problem + ".";
+// ST-30
+            hintText = "Not configured: " + settings.Problem + ".";
         }
         else
         {
-            SourceField? fehlend = engine.Fields
+            SourceField? missing = engine.Fields
                 .FirstOrDefault(f => IsRequired(settings, f) && (settings.Has(f.Key) ? settings.Text(f.Key) : f.Default).Length == 0);
-            if (fehlend is not null)
+            if (missing is not null)
             {
-                eingerichtet = false;
-                hinweis = "Not configured: '" + fehlend.Label + "' is empty.";
+                setup = false;
+                hintText = "Not configured: '" + missing.Label + "' is empty.";
             }
         }
 
@@ -415,24 +399,19 @@ public static class SourceSettingsView
         // then the legacy value, then the source default — exactly as the run decides via
         // SourceSwitches.UploadOn / SourceSwitches.DownloadOn.
         //
-        // SR-24 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
-        // off, the order indicator green anyway): a direction may only count if the source
-        // has it AT ALL. The fifth source cannot upload (`CanUpload = false`), so it never
-        // writes an `uploadEnabled` into its file — the fallback "file says nothing = on" turned that into
-        // a yes and kept the indicator green although both existing directions were off. The card said
-        // "Download off", the order said "on": two statements about the same source.
-        bool kannUpload = engine.Capabilities.CanUpload;
-        bool uploadRichtung = kannUpload && SourceSwitches.UploadOn(key, config);
-        bool downloadRichtung = SourceSwitches.DownloadOn(key, config);
-        bool richtung = uploadRichtung || downloadRichtung;
+// SR-24
+        bool canUpload = engine.Capabilities.CanUpload;
+        bool uploadDirection = canUpload && SourceSwitches.UploadOn(key, config);
+        bool downloadDirection = SourceSwitches.DownloadOn(key, config);
+        bool moveDirection = uploadDirection || downloadDirection;
 
         return new SourceEntryView(
             key,
             engine.Capabilities.DisplayName,
             engine.Capabilities.Tab,
-            eingerichtet,
-            eingerichtet && richtung,
-            hinweis,
+            setup,
+            setup && moveDirection,
+            hintText,
             RelativeFile(key),
             Capabilities(engine.Capabilities),
             Fields(settings, key, config),
@@ -441,10 +420,10 @@ public static class SourceSettingsView
 
     private static SourceCapabilityView Capabilities(SourceCapabilities capabilities)
     {
-        var sprachen = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var languages = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (string iso in BridgeLanguages)
         {
-            sprachen[iso] = capabilities.Language?.ToSite(iso);
+            languages[iso] = capabilities.Language?.ToSite(iso);
         }
 
         return new SourceCapabilityView(
@@ -465,49 +444,49 @@ public static class SourceSettingsView
             capabilities.SearchesByName,
             capabilities.SearchesByHash,
             new SourcePaceView(capabilities.Pace.UploadsPerHour, capabilities.Pace.MinCallPauseSeconds),
-            sprachen);
+            languages);
     }
 
     private static IReadOnlyList<SourceFieldView> Fields(SourceSettings settings, string key, PluginConfiguration? config)
-        => settings.Schema.Select(feld =>
+        => settings.Schema.Select(field =>
         {
             // THE rule: a secret is not delivered — only whether one is stored.
-            bool gesetzt = settings.Has(feld.Key);
+            bool wasSet = settings.Has(field.Key);
 
             // ST-28/ST-32: the two direction switches on the card show the effective value the run
             // uses, not only what the file stores. The run resolves file → legacy → source default
             // through SourceSwitches.UploadOn / DownloadOn.
             string? value;
-            if (feld.Key == SourceSwitches.UploadField)
+            if (field.Key == SourceSwitches.UploadField)
             {
                 value = SourceSwitches.UploadOn(key, config) ? "true" : "false";
             }
-            else if (feld.Key == SourceSwitches.DownloadField)
+            else if (field.Key == SourceSwitches.DownloadField)
             {
                 value = SourceSwitches.DownloadOn(key, config) ? "true" : "false";
             }
             else
             {
-                value = feld.IsSecret ? null : settings.Text(feld.Key);
+                value = field.IsSecret ? null : settings.Text(field.Key);
             }
 
             return new SourceFieldView(
-                feld.Key,
-                feld.Label,
-                SourceField.KindName(feld.Kind),
-                feld.Required,
-                feld.Help,
-                feld.IsSecret ? null : feld.Default,
+                field.Key,
+                field.Label,
+                SourceField.KindName(field.Kind),
+                field.Required,
+                field.Help,
+                field.IsSecret ? null : field.Default,
                 value,
-                gesetzt,
-                feld.Kind == SourceFieldKind.Number ? feld.Min : null,
-                feld.Kind == SourceFieldKind.Number ? feld.Max : null,
-                feld.Kind == SourceFieldKind.Choice ? feld.Options ?? Array.Empty<string>() : Array.Empty<string>(),
-                feld.VisibleWhen,
-                feld.RequiredWhen,
-                feld.Group,
-                feld.HelpUrl,
-                feld.HelpLink);
+                wasSet,
+                field.Kind == SourceFieldKind.Number ? field.Min : null,
+                field.Kind == SourceFieldKind.Number ? field.Max : null,
+                field.Kind == SourceFieldKind.Choice ? field.Options ?? Array.Empty<string>() : Array.Empty<string>(),
+                field.VisibleWhen,
+                field.RequiredWhen,
+                field.Group,
+                field.HelpUrl,
+                field.HelpLink);
         }).ToList();
 
     private static string RelativeFile(string key)
@@ -517,17 +496,17 @@ public static class SourceSettingsView
     /// ST-34: a rejection — with a log line and a counter, so that it does not stand only in the endpoint's
     /// response. The line names source and reason, never a value.
     /// </summary>
-    /// <param name="grund">The plain-text reason.</param>
+    /// <param name="reason">The plain-text reason.</param>
     /// <param name="key">The source key.</param>
     /// <param name="logger">The logger, or null.</param>
     /// <returns>The rejecting result.</returns>
-    private static SourceSaveResult Fail(string grund, string? key, ILogger? logger)
+    private static SourceSaveResult Fail(string reason, string? key, ILogger? logger)
     {
         logger?.LogWarning(
             "[Sub Scribe-Q] {Source} Einstellungen abgewiesen: {Reason}",
             string.IsNullOrWhiteSpace(key) ? "?" : key,
-            grund);
-        SourceTraffic.For(key).CountFault(SourceFault.Rejected, grund);
-        return new(false, grund, Array.Empty<string>(), Array.Empty<string>(), null);
+            reason);
+        SourceTraffic.For(key).CountFault(SourceFault.Rejected, reason);
+        return new(false, reason, Array.Empty<string>(), Array.Empty<string>(), null);
     }
 }

@@ -75,11 +75,11 @@ public sealed class YtsClient
     public const string FileBase = "https://subtitles.yts-subs.com";
 
     /// <summary>One table row, from <c>data-id</c> to the closing tag.</summary>
-    private static readonly Regex Zeile = new(
+    private static readonly Regex RowText = new(
         "<tr\\s+data-id=\"(\\d+)\".*?</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>The language the row prints.</summary>
-    private static readonly Regex SprachName = new(
+    private static readonly Regex SpokeName = new(
         "<span class=\"sub-lang\">([^<]+)</span>", RegexOptions.IgnoreCase);
 
     /// <summary>The slug of the file.</summary>
@@ -87,7 +87,7 @@ public sealed class YtsClient
         "href=\"(/subtitles/[^\"]+)\"", RegexOptions.IgnoreCase);
 
     /// <summary>The site's own rating of the file.</summary>
-    private static readonly Regex Bewertung = new(
+    private static readonly Regex Rating = new(
         "<span class=\"label[^\"]*\">(\\d+)</span>", RegexOptions.IgnoreCase);
 
     /// <summary>Who uploaded the file.</summary>
@@ -130,16 +130,16 @@ public sealed class YtsClient
     public async Task<YtsAnswer> SearchAsync(string imdbId, CancellationToken ct)
     {
         ResetStatus();
-        string adresse = BaseUrl + "/movie-imdb/" + Uri.EscapeDataString(imdbId.Trim());
+        string url = BaseUrl + "/movie-imdb/" + Uri.EscapeDataString(imdbId.Trim());
 
         // SR-34: the film page goes through the one shelf — the same page is otherwise read again
         // on every run, although nothing about it changed within the hour.
-        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+        HtmlShelf.Fetch fetched = await HtmlShelf.GetAsync(
             "yts",
-            adresse,
+            url,
             async token =>
             {
-                using HttpResponseMessage a = await SendeAsync(adresse, token).ConfigureAwait(false);
+                using HttpResponseMessage a = await SendAsync(url, token).ConfigureAwait(false);
                 int stand = (int)a.StatusCode;
                 if (!a.IsSuccessStatusCode)
                 {
@@ -151,23 +151,23 @@ public sealed class YtsClient
             ct,
             _logger).ConfigureAwait(false);
 
-        LastStatus = geholt.Status;
+        LastStatus = fetched.Status;
 
-        if (geholt.Status == (int)System.Net.HttpStatusCode.NotFound)
+        if (fetched.Status == (int)System.Net.HttpStatusCode.NotFound)
         {
             // Not an error: the site simply carries no film under this id. A series id lands here
             // too — that is the measured behaviour and the engine reports it as such.
             return new YtsAnswer(Array.Empty<YtsRow>(), LastStatus, Found: false, Error: null);
         }
 
-        if (geholt.Status != 200 || geholt.Body is null)
+        if (fetched.Status != 200 || fetched.Body is null)
         {
             return new YtsAnswer(
                 Array.Empty<YtsRow>(), LastStatus, Found: false, Error: "yts-subs.com answered HTTP " + LastStatus);
         }
 
-        IReadOnlyList<YtsRow> zeilen = ParseFilmSeite(geholt.Body);
-        return new YtsAnswer(zeilen, LastStatus, Found: true, Error: null);
+        IReadOnlyList<YtsRow> rows = ParseFilmPage(fetched.Body);
+        return new YtsAnswer(rows, LastStatus, Found: true, Error: null);
     }
 
     /// <summary>
@@ -175,14 +175,14 @@ public sealed class YtsClient
     /// </summary>
     /// <param name="html">The page.</param>
     /// <returns>One row per file, in the site's order.</returns>
-    public static IReadOnlyList<YtsRow> ParseFilmSeite(string html)
+    public static IReadOnlyList<YtsRow> ParseFilmPage(string html)
     {
-        var zeilen = new List<YtsRow>();
-        var gesehen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match treffer in Zeile.Matches(html))
+        var rows = new List<YtsRow>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match hit in RowText.Matches(html))
         {
-            string block = treffer.Value;
-            Match sprache = SprachName.Match(block);
+            string block = hit.Value;
+            Match language = SpokeName.Match(block);
             Match link = Slug.Match(block);
             if (!link.Success)
             {
@@ -190,33 +190,33 @@ public sealed class YtsClient
             }
 
             string slug = link.Groups[1].Value["/subtitles/".Length..];
-            if (!gesehen.Add(slug))
+            if (!seen.Add(slug))
             {
                 continue;
             }
 
-            string gedruckt = sprache.Success ? sprache.Groups[1].Value.Trim() : string.Empty;
-            string code = YtsLanguages.FromSite(gedruckt) ?? string.Empty;
+            string printed = language.Success ? language.Groups[1].Value.Trim() : string.Empty;
+            string code = YtsLanguages.FromSite(printed) ?? string.Empty;
 
             // The printed name is the primary evidence; when it is missing or unknown the slug
             // carries the same word (<c>…-german-yify-119081</c>).
             if (code.Length == 0)
             {
-                code = YtsLanguages.FromSite(Sprachteil(slug)) ?? string.Empty;
+                code = YtsLanguages.FromSite(LanguagePart(slug)) ?? string.Empty;
             }
 
-            Match note = Bewertung.Match(block);
+            Match note = Rating.Match(block);
             Match hochlader = Hochlader.Match(block);
 
-            zeilen.Add(new YtsRow(
+            rows.Add(new YtsRow(
                 slug,
                 code,
-                gedruckt,
+                printed,
                 note.Success && int.TryParse(note.Groups[1].Value, out int n) ? n : 0,
                 hochlader.Success ? hochlader.Groups[1].Value.Trim() : string.Empty));
         }
 
-        return zeilen;
+        return rows;
     }
 
     /// <summary>
@@ -224,7 +224,7 @@ public sealed class YtsClient
     /// </summary>
     /// <param name="slug">The slug.</param>
     /// <returns>The site's spelling, or empty when the slug has none.</returns>
-    public static string Sprachteil(string slug)
+    public static string LanguagePart(string slug)
     {
         if (string.IsNullOrWhiteSpace(slug))
         {
@@ -232,16 +232,16 @@ public sealed class YtsClient
         }
 
         // The longest known spelling wins: "chinese-simplified" must not be read as "chinese".
-        foreach (string bekannt in YtsLanguages.Supported.OrderByDescending(k => k.Length))
+        foreach (string known in YtsLanguages.Supported.OrderByDescending(k => k.Length))
         {
-            if (slug.EndsWith("-" + bekannt + "-yify-" + Ziffern(slug), StringComparison.OrdinalIgnoreCase))
+            if (slug.EndsWith("-" + known + "-yify-" + Digits(slug), StringComparison.OrdinalIgnoreCase))
             {
-                return bekannt;
+                return known;
             }
         }
 
-        Match m = Regex.Match(slug, "-(?<wort>[a-z0-9\\-]+)-yify-\\d+$", RegexOptions.IgnoreCase);
-        return m.Success ? m.Groups["wort"].Value : string.Empty;
+        Match m = Regex.Match(slug, "-(?<word>[a-z0-9\\-]+)-yify-\\d+$", RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups["word"].Value : string.Empty;
     }
 
     /// <summary>
@@ -258,18 +258,18 @@ public sealed class YtsClient
             return new YtsDownload(Array.Empty<byte>(), string.Empty, 0, "no slug");
         }
 
-        string adresse = FileBase + "/subtitles/" + Uri.EscapeDataString(slug.Trim()) + ".zip";
-        using HttpResponseMessage antwort = await SendeAsync(adresse, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
-        if (!antwort.IsSuccessStatusCode)
+        string url = FileBase + "/subtitles/" + Uri.EscapeDataString(slug.Trim()) + ".zip";
+        using HttpResponseMessage response = await SendAsync(url, ct).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
+        if (!response.IsSuccessStatusCode)
         {
             return new YtsDownload(
                 Array.Empty<byte>(), string.Empty, LastStatus, "yts-subs.com answered HTTP " + LastStatus);
         }
 
-        byte[] roh = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-        (byte[] datei, string name) = Entpacke(roh);
-        return new YtsDownload(datei, name, LastStatus, datei.Length == 0 ? "no subtitle in the archive" : null);
+        byte[] raw = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        (byte[] file, string name) = Unpack(raw);
+        return new YtsDownload(file, name, LastStatus, file.Length == 0 ? "no subtitle in the archive" : null);
     }
 
     /// <summary>
@@ -277,34 +277,34 @@ public sealed class YtsClient
     /// passed through — the site has answered a plain file before on other paths, and a downloaded
     /// body is only discarded when it carries no subtitle at all.
     /// </summary>
-    /// <param name="roh">The body.</param>
+    /// <param name="raw">The body.</param>
     /// <returns>The file and its name.</returns>
-    public static (byte[] Bytes, string Name) Entpacke(byte[] roh)
+    public static (byte[] Bytes, string Name) Unpack(byte[] raw)
     {
-        if (roh.Length < 4 || roh[0] != (byte)'P' || roh[1] != (byte)'K')
+        if (raw.Length < 4 || raw[0] != (byte)'P' || raw[1] != (byte)'K')
         {
             // No ZIP. A body is only taken when it really IS a subtitle — the cue arrow or the
             // ASS header — so an error page or an empty answer never lands on disk as a file.
-            string anfang = System.Text.Encoding.UTF8.GetString(roh, 0, Math.Min(roh.Length, 4000));
-            bool untertitel = anfang.Contains("-->", StringComparison.Ordinal)
-                || anfang.Contains("[Script Info]", StringComparison.Ordinal);
-            return (untertitel ? roh : Array.Empty<byte>(), untertitel ? "download.srt" : string.Empty);
+            string start = System.Text.Encoding.UTF8.GetString(raw, 0, Math.Min(raw.Length, 4000));
+            bool subtitleText = start.Contains("-->", StringComparison.Ordinal)
+                || start.Contains("[Script Info]", StringComparison.Ordinal);
+            return (subtitleText ? raw : Array.Empty<byte>(), subtitleText ? "download.srt" : string.Empty);
         }
 
         try
         {
-            using var archiv = new ZipArchive(new MemoryStream(roh), ZipArchiveMode.Read);
-            foreach (ZipArchiveEntry eintrag in archiv.Entries)
+            using var archive = new ZipArchive(new MemoryStream(raw), ZipArchiveMode.Read);
+            foreach (ZipArchiveEntry entry in archive.Entries)
             {
-                if (eintrag.FullName.EndsWith('/') || !IstUntertitel(eintrag.Name))
+                if (entry.FullName.EndsWith('/') || !IsSubtitle(entry.Name))
                 {
                     continue;
                 }
 
-                using Stream strom = eintrag.Open();
+                using Stream strom = entry.Open();
                 using var puffer = new MemoryStream();
                 strom.CopyTo(puffer);
-                return (puffer.ToArray(), eintrag.Name);
+                return (puffer.ToArray(), entry.Name);
             }
 
             return (Array.Empty<byte>(), string.Empty);
@@ -318,7 +318,7 @@ public sealed class YtsClient
     /// <summary>Is this a subtitle file by its name?</summary>
     /// <param name="name">The name.</param>
     /// <returns>True for .srt, .ass, .ssa, .sub and .vtt.</returns>
-    public static bool IstUntertitel(string name)
+    public static bool IsSubtitle(string name)
     {
         string n = name.Trim().ToLowerInvariant();
         return n.EndsWith(".srt", StringComparison.Ordinal)
@@ -328,24 +328,24 @@ public sealed class YtsClient
             || n.EndsWith(".vtt", StringComparison.Ordinal);
     }
 
-    private static string Ziffern(string slug)
+    private static string Digits(string slug)
     {
         Match m = Regex.Match(slug, "-(\\d+)$");
         return m.Success ? m.Groups[1].Value : "\u0000";
     }
 
-    private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(string url, CancellationToken ct)
     {
-        using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
         // Without a browser user agent the site answers with a trimmed page; measured, this one is
         // workable and the site carries no login that could be forgotten.
-        anfrage.Headers.TryAddWithoutValidation(
+        request.Headers.TryAddWithoutValidation(
             "User-Agent",
             "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36");
-        anfrage.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9,de;q=0.8");
-        _trace?.Invoke("yts GET " + adresse);
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9,de;q=0.8");
+        _trace?.Invoke("yts GET " + url);
 
-        return await _http.SendAsync(anfrage, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
     }
 }

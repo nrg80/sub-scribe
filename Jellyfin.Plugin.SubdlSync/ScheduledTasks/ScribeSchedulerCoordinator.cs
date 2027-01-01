@@ -47,17 +47,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     public static ScribeSchedulerCoordinator? Instance { get; private set; }
 
     /// <summary>
-    /// RS-15-Nachtrag: single probe for the plugin data folder. Live it points at the plugin
+    /// RS-15 addendum: single probe for the plugin data folder. Live it points at the plugin
     /// instance's data folder; tests override it so the stop-marker directory is separate from the
     /// configuration directory that holds recovery-fires.json.
     /// </summary>
     public static Func<string?> DataFolder { get; set; } = () => Plugin.Instance?.DataFolderPath;
 
-    /// <summary>
     // RS-21: requirement marker added for traceability.
     /// LG-12 (rev.10): crypto-RNG uint32 for jitter dicing — every recovery
     /// fire rolls its own offset, direction-independent.
-    /// </summary>
     private static uint GetCryptoUInt32()
     {
         var buf = RandomNumberGenerator.GetBytes(4);
@@ -111,14 +109,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     public const int QuotaJitterLowMinutes = 30;
 
     /// <summary>
-    /// SR-38 (operator order 25.12.2026: "die 5 plus 20 Minuten"): lower addition of the wyzie reset
+    /// SR-38 (operator order 25.12.2026: "5 plus 20 minutes"): lower addition of the wyzie reset
     /// ping. The provider's own reset is at the day boundary; the ping waits this many minutes, so it
     /// does not race the reset itself.
     /// </summary>
     public const int WyziePingLowMinutes = 5;
 
     /// <summary>
-    /// SR-38 (operator correction 25.12.2026: "Plus 5 plus 10 Minuten"): upper addition of the wyzie
+    /// SR-38 (operator correction 25.12.2026: "plus 5 plus 10 minutes"): upper addition of the wyzie
     /// reset ping — 5 to 10 minutes after the reset.
     /// </summary>
     public const int WyziePingHighMinutes = 10;
@@ -141,12 +139,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private DateTime? _recoveryFireDownloadUtc;
     private DateTime? _recoveryFireUploadUtc;
 
-    // UP-29 (operator finding 15.11.2026, "a defer by 15 min shows up nowhere, instead the defer goes
-    // to the old anchor"): every pending fire carries WHY it waits. Until now the moment and the
-    // reason were read from two different places — the moment from the fire, the reason from the
-    // worker row — so a fresh deferral was printed with the PREVIOUS run's cause (live 15.11.2026
-    // 03:49: fire at 04:24 for a quota reset, while the real wait was the library scan that had
-    // just deferred the seed by 15 min).
+// UP-29
     //
     // A TOKEN, not a sentence: the fire file is a hand-rolled {"download":"…","upload":"…"} pair that
     // LoadRecoveryFires splits on ',' and ':' — a sentence containing either character would break
@@ -154,17 +147,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private string? _recoveryFireDownloadWhy;
     private string? _recoveryFireUploadWhy;
 
-    // SR-24 (operator decision 30.11.2026: "Then the function goes with it" + earlier "only those
-    // engines that ran into the quota refire"): the fire remembers WHICH sources requested it.
-    // The set travels with the due time, so that a run asks only those engines when it fires — the
-    // others have missed nothing in the meantime. Empty means "no restriction" (all engines);
-    // that is the normal case (anchor, arrival, manual run, deferral).
+// SR-24
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireUploadSources = new(StringComparer.Ordinal);
 
-    // SR-24 (operator instruction 04.12.2026: "Introduce a separate recovery fire for the hourly limit
-    // of subsource. Moment is the hour after next plus 5 min plus 35 min. So ss hourly exhausted at
-    // 13:22 -> recovery between 15:05 and 15:35"): there are TWO fire pools per direction.
+// SR-24
     //
     //  - DAY: the MAXIMUM of the reported deadlines is voted on — and WITHOUT jitter ("please with the
     //    metric daily limits without jitter. The jitter then on top"). Only on the winner comes ONE roll
@@ -193,7 +180,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private int _hourFiresUpload;
 
     // SR-24: the scope of the run that JUST fired. The tick deletes the due time BEFORE it queues
-    // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
+    // the task; the scope must therefore travel langs with the task. A one-time take-up, so that a second
     // run (manual run, arrival) does not run into the fire's restriction.
     private string[]? _firedScopeDownload;
     // SR-38: the day the wyzie reset ping was already tried (yyyyMMdd, UTC) — one attempt per day,
@@ -202,9 +189,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     private string[]? _firedScopeUpload;
 
-    // RS-15 (operator finding 29.12.2026): the recovery-fire fields are read, written and persisted
-    // from the API thread (Stop), the scheduler tick and pipeline threads. One lock keeps the in-memory
-    // state and the file in step: PersistRecoveryFires builds the snapshot and writes it inside the lock.
+// RS-15
     private readonly object _fireLock = new();
 
     // DL-28 (20.09.2026): one-time global catch-up. If any anchor window is
@@ -219,20 +204,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private DateTime _refetchDeferredUntil = DateTime.MinValue;
     private string? _lastPruneMarker; // Dedup for the weekly database refresh job
     private string? _lastOshashMarker; // ST-05: dedup for the weekly oshash-refresh job
-    // UP-27 (operator decision 02.11.2026): there is no fixed anchor and no marker any more. The
-    // postprocessing is ARMED — one timestamp, overwritten by every finished upload run ("the last
-    // order wins"). MinValue means nothing is armed, i.e. no upload run is waiting to be resolved.
+// UP-27
     private DateTime _postprocessArmUtc = DateTime.MinValue;
     // (user decision 14.09.2026): when the anchor fire defers on a busy
     // lock, back off JobSpacingMinutes instead of probing every 30 s — and the
     // reschedule is NOT bound to the 30-min anchor window anymore.
     private DateTime _pruneDeferredUntil = DateTime.MinValue;
     private DateTime _oshashDeferredUntil = DateTime.MinValue;
-    // UP-29 (operator order 15.11.2026, "that should have been the case long ago"): every slot's pending moment
-    // carries its own reason token, not just the two direction fires. Without it the status line paired
-    // a fresh attempt with the PREVIOUS run's cause — the defect the download deferral showed live on
-    // 15.11.2026 ("a defer by 15 min shows up nowhere, instead the defer goes to the old anchor").
-    // Tokens only: the state file splits on ',' and ':'.
+// UP-29
     private string? _refreshFireWhy;
     private string? _oshashFireWhy;
     private string? _postprocessFireWhy;
@@ -318,7 +297,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 7 (operator instruction 29.12.2026): the current reschedule count for a slot,
+    /// RS-11 addendum 7 (operator instruction 29.12.2026): the current reschedule count for a slot,
     /// read-only. Returns 0 when the slot has never been rescheduled today. The count is the number of
     /// reschedules already consumed; the next attempt is <c>count + 1</c> (capped at
     /// <see cref="MaxRescheduleAttempts"/>).
@@ -332,7 +311,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     /// <summary>
     /// Clears the reschedule budget for every slot once the UTC day rolls over — the same boundary
-    /// the SubDL quota reset uses. Called from the scheduler tick (so it also happens while nothing
     /// else is running) and from <see cref="TryCountReschedule"/> (so a trigger arriving right after
     /// midnight is never counted against yesterday's budget).
     /// <para>
@@ -398,14 +376,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             PersistRecoveryFires();
         }
 
-        // LG-16 (operator order 19.10.2026, "A. For upload and download"): the lamp must stop claiming a
-        // deferral it no longer has. Until now a stop only cleared the fire, so the row kept reading
-        // "defer" (live 19.10.2026 01:34: the fire was cancelled and the download row still said defer,
-        // detail "download limit spent (50/50)" from the evening before). The row now carries the
-        // cancellation: word "cancel", the moment it happened, and why. A stop is NOT a run, so it has a
-        // moment and no beginning/end — MarkCancelled stamps BOTH with now. Finish() would keep the old
-        // start (that is its job for real runs), and the display reads Started, so the cancellation would
-        // wear the previous run's date — exactly what happened on the test bench on 19.10.2026.
+// LG-16
         try
         {
             var row = CancelledRow(upload);
@@ -551,33 +522,33 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return; // SR-24
         }
 
-        DateTime feuer;
-        System.Collections.Generic.HashSet<string> quellen;
-        string? quelle;
+        DateTime fireUtc;
+        System.Collections.Generic.HashSet<string> sources;
+        string? requestingSource;
         DateTime basis;
         lock (_fireLock)
         {
-            var basisVorher = upload ? _hourBaseUploadUtc : _hourBaseDownloadUtc;
-            basis = basisVorher.HasValue && basisVorher.Value > anchorUtc ? basisVorher.Value : anchorUtc;
-            feuer = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
+            var previousBase = upload ? _hourBaseUploadUtc : _hourBaseDownloadUtc;
+            basis = previousBase.HasValue && previousBase.Value > anchorUtc ? previousBase.Value : anchorUtc;
+            fireUtc = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
 
-            quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
-            quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
-            if (quelle != null)
+            requestingSource = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+            sources = upload ? _hourFireUploadSources : _hourFireDownloadSources;
+            if (requestingSource != null)
             {
-                quellen.Add(quelle);
+                sources.Add(requestingSource);
             }
 
             if (upload)
             {
                 _hourBaseUploadUtc = basis;
-                _hourFireUploadUtc = feuer;
+                _hourFireUploadUtc = fireUtc;
                 _hourFireUploadWhy = "hourquota";
             }
             else
             {
                 _hourBaseDownloadUtc = basis;
-                _hourFireDownloadUtc = feuer;
+                _hourFireDownloadUtc = fireUtc;
                 _hourFireDownloadWhy = "hourquota";
             }
 
@@ -591,8 +562,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             TimeZoneInfo.ConvertTimeFromUtc(basis, TimeZoneInfo.Local),
             HourJitterLowMinutes,
             HourJitterHighMinutes,
-            TimeZoneInfo.ConvertTimeFromUtc(feuer, TimeZoneInfo.Local),
-            quellen.Count > 0 ? string.Join(", ", quellen) : "every source");
+            TimeZoneInfo.ConvertTimeFromUtc(fireUtc, TimeZoneInfo.Local),
+            sources.Count > 0 ? string.Join(", ", sources) : "every source");
     }
 
     /// <summary>
@@ -607,9 +578,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return low;
         }
 
-        var saat = slot + "|" + (upload ? "u" : "d") + "|" + basisUtc.ToString("O", CultureInfo.InvariantCulture);
+        var seed = slot + "|" + (upload ? "u" : "d") + "|" + basisUtc.ToString("O", CultureInfo.InvariantCulture);
         uint h = 2166136261;
-        foreach (var c in saat)
+        foreach (var c in seed)
         {
             h = (h ^ c) * 16777619;
         }
@@ -633,8 +604,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return; // SR-24
         }
 
-        // RS-14 (user decision 09.09.2026, "in such a case maybe trigger the retry
-        // triggern"): overload variant — a transient service_busy stop (NOT a quota
+        // RS-14 (user decision 09.09.2026, "in such a case maybe trigger the retry"):
+        // overload variant — a transient service_busy stop (NOT a quota
         // problem) gets a SHORT recovery window so the retry happens soon, not
         // tomorrow night. Same dedup (one pending fire per direction, first-wins);
         // a pending quota fire is NOT overwritten by an overload fire and vice versa.
@@ -659,8 +630,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             delay = 1440;
         }
 
-        // UP-27 (operator order 02.11.2026, "0 inaktiv"): a zero delay disables the postprocessing —
-        // no order is armed at all, and an order that is still open is cancelled.
+// UP-27
         if (delay <= 0)
         {
             CancelUploadPostprocessing($"delay is 0 — the postprocessing is inactive ({reason})");
@@ -903,14 +873,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // otherwise there would be a due time without a cause.
         lock (_fireLock)
         {
-            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            if (tag.HasValue && DateTime.UtcNow < tag.Value)
+            var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            if (dayName.HasValue && DateTime.UtcNow < dayName.Value)
             {
                 return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
             }
 
-            var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-            if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+            var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)
             {
                 return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
             }
@@ -920,7 +890,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 5 (operator finding 29.12.2026): the reason token for ONE pot of a direction,
+    /// RS-11-addendum 5 (operator finding 29.12.2026): the reason token for ONE pot of a direction,
     /// so the status table can label a respaced day/hour fire as <c>lock spacing</c>.
     /// </summary>
     /// <param name="upload">Direction: upload vs download.</param>
@@ -932,16 +902,16 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             if (isHour)
             {
-                var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-                if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+                var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+                if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)
                 {
                     return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
                 }
             }
             else
             {
-                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-                if (tag.HasValue && DateTime.UtcNow < tag.Value)
+                var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                if (dayName.HasValue && DateTime.UtcNow < dayName.Value)
                 {
                     return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
                 }
@@ -966,10 +936,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             if (string.IsNullOrEmpty(why))
             {
                 // A fire from an older state file carries no token — say that it is a retry, not why.
-                var irgendwas = upload
+                var anything = upload
                     ? (_recoveryFireUploadUtc.HasValue || _hourFireUploadUtc.HasValue)
                     : (_recoveryFireDownloadUtc.HasValue || _hourFireDownloadUtc.HasValue);
-                return irgendwas ? "retry scheduled (reason not recorded)" : null;
+                return anything ? "retry scheduled (reason not recorded)" : null;
             }
 
             return ReasonText(upload ? "upload" : "download", why);
@@ -1006,7 +976,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 5: the raw reason token for a maintenance slot, or null when nothing is pending.
+    /// RS-11-addendum 5: the raw reason token for a maintenance slot, or null when nothing is pending.
     /// The token is what decides whether the row is a lock-busy respacing ("lockbusy") or a normal
     /// scheduled moment (anything else / null).
     /// </summary>
@@ -1051,10 +1021,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return null;
         }
 
-        // UP-32 (operator finding 06.12.2026, verbatim: "The defer fire is still reported twice in the
-        // worker status line"): the reason names only the CAUSE. When the next attempt
-        // rises, the line says so itself at its end ("— next attempt …"); a "— rescheduled" or
-        // "retry in N min" in the reason was the second announcement of the same due time.
+// UP-32
         if (why.StartsWith("scan", StringComparison.Ordinal))
         {
             return "library scan running";
@@ -1081,18 +1048,17 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     public DateTime? GetPendingFireUtc(bool upload)
     {
-        // SR-24: a direction can now carry TWO fires (day and hour). To the outside the
-        // earlier due time counts — that is the next run the operator must see.
+// SR-24
         lock (_fireLock)
         {
-            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-            if (tag.HasValue && stunde.HasValue)
+            var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            if (dayName.HasValue && fireHour.HasValue)
             {
-                return tag.Value <= stunde.Value ? tag : stunde;
+                return dayName.Value <= fireHour.Value ? dayName : fireHour;
             }
 
-            return tag ?? stunde;
+            return dayName ?? fireHour;
         }
     }
 
@@ -1141,16 +1107,16 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             // SR-24: per direction the EARLIER of the two pools counts — the line promises the next
             // run, not the largest due time.
-            var downTag = _recoveryFireDownloadUtc;
-            var upTag = _recoveryFireUploadUtc;
-            var downStunde = _hourFireDownloadUtc;
-            var upStunde = _hourFireUploadUtc;
-            var down = downTag.HasValue && downStunde.HasValue
-                ? (downTag.Value <= downStunde.Value ? downTag : downStunde)
-                : (downTag ?? downStunde);
-            var up = upTag.HasValue && upStunde.HasValue
-                ? (upTag.Value <= upStunde.Value ? upTag : upStunde)
-                : (upTag ?? upStunde);
+            var downDay = _recoveryFireDownloadUtc;
+            var upDay = _recoveryFireUploadUtc;
+            var downHour = _hourFireDownloadUtc;
+            var upHour = _hourFireUploadUtc;
+            var down = downDay.HasValue && downHour.HasValue
+                ? (downDay.Value <= downHour.Value ? downDay : downHour)
+                : (downDay ?? downHour);
+            var up = upDay.HasValue && upHour.HasValue
+                ? (upDay.Value <= upHour.Value ? upDay : upHour)
+                : (upDay ?? upHour);
 
             // ST-01: a deadline that has already passed is NOT a pending fire.
             if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
@@ -1257,7 +1223,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 2: the next scheduled refetch anchor from the coordinator's rhythm.
+    /// RS-11-addendum 2: the next scheduled refetch anchor from the coordinator's rhythm.
     /// <para>
     /// Pure read: no marker, no state change, no log line. OnArrival and Manual mean no automatic
     /// refetch, so the method returns null. For every other interval the first future slot within
@@ -1296,11 +1262,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 3: the next scheduled database refresh from the coordinator's rhythm.
+    /// RS-11-addendum 3: the next scheduled database refresh from the coordinator's rhythm.
     /// <para>
     /// Pure read: no marker, no state change, no log line. Manual/Never means no scheduled refresh.
     /// A pending deferral wins over the anchor. For Weekly/Monthly/Yearly the first future weekly
-    /// slot that also satisfies the cadence (every 1st/4th/52nd ISO week) is returned in UTC.
     /// </para>
     /// </summary>
     /// <returns>The next database refresh fire in UTC, or null when none is scheduled.</returns>
@@ -1356,7 +1321,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 3: the next scheduled OSHash refresh from the coordinator's weekly anchor.
+    /// RS-11-addendum 3: the next scheduled OSHash refresh from the coordinator's weekly anchor.
     /// <para>
     /// Pure read: no marker, no state change, no log line. A pending deferral wins over the anchor.
     /// The first future weekly slot is returned in UTC.
@@ -1403,7 +1368,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// RS-11-Nachtrag 3: starting from <paramref name="now"/>, move to the next date whose
+    /// RS-11-addendum 3: starting from <paramref name="now"/>, move to the next date whose
     /// weekday matches the day number in a "D HH:mm" weekly spec (1=Monday..7=Sunday).
     /// </summary>
     /// <param name="spec">The weekly spec.</param>
@@ -1441,32 +1406,32 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     /// <param name="upload">True for the upload, false for the fetch.</param>
     /// <param name="tag">The day pool, if it lies in the future.</param>
-    /// <param name="stunde">The hour pool, if it lies in the future.</param>
+    /// <param name="fireHour">The hour pool, if it lies in the future.</param>
     /// <returns>True when at least one of the two is pending.</returns>
-    public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)
+    public bool TryDirectionFires(bool upload, out DateTime dayName, out DateTime fireHour)
     {
-        var jetzt = DateTime.UtcNow;
-        tag = default;
-        stunde = default;
+        var now = DateTime.UtcNow;
+        dayName = default;
+        fireHour = default;
 
         lock (_fireLock)
         {
-            var tagRoh = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            var dayRaw = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var rawHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
 
-            bool hatTag = tagRoh.HasValue && jetzt < tagRoh.Value;
-            bool hatStunde = stundeRoh.HasValue && jetzt < stundeRoh.Value;
-            if (hatTag)
+            bool hasDay = dayRaw.HasValue && now < dayRaw.Value;
+            bool hasHour = rawHour.HasValue && now < rawHour.Value;
+            if (hasDay)
             {
-                tag = tagRoh!.Value;
+                dayName = dayRaw!.Value;
             }
 
-            if (hatStunde)
+            if (hasHour)
             {
-                stunde = stundeRoh!.Value;
+                fireHour = rawHour!.Value;
             }
 
-            return hatTag || hatStunde;
+            return hasDay || hasHour;
         }
     }
 
@@ -1534,8 +1499,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return (null, null, 0);
         }
 
-        _rescheduleCounts.TryGetValue("refetch", out int versuche);
-        return (when, _refetchFireWhy ?? "retry scheduled", versuche);
+        _rescheduleCounts.TryGetValue("refetch", out int attemptCount);
+        return (when, _refetchFireWhy ?? "retry scheduled", attemptCount);
     }
 
     /// <summary>
@@ -1613,7 +1578,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         => existing is { } e && e >= candidate ? e : candidate;
 
     /// <summary>
-    /// SR-24 (operator instruction 02.12.2026, verbatim: "Arrivals also trigger no recovery runs. They
     /// simply run when the lock is free, otherwise delayed by job spacing. An already pending recovery
     /// stays untouched. So the only thing that triggers a recovery run on an exhausted daily quota
     /// is a scheduled run."): an arrival cycle NEVER queues a fire — no daily quota fire,
@@ -1667,8 +1631,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 return;
             }
 
-            string ergebnis = await wyzie.ResetPingAsync(CancellationToken.None).ConfigureAwait(false);
-            LogUtil.Normal(_logger, "[Sub Scribe] wyzie reset ping: {Result} (SR-38).", ergebnis);
+            string result = await wyzie.ResetPingAsync(CancellationToken.None).ConfigureAwait(false);
+            LogUtil.Normal(_logger, "[Sub Scribe] wyzie reset ping: {Result} (SR-38).", result);
         }
         catch (Exception ex)
         {
@@ -1710,17 +1674,17 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // that of another source, the run started while the other was still locked, and the
         // run hit the same wall. The decision is in <see cref="LaterFire"/> and is made below
         // after the jitter addition.
-        string? quelle;
+        string? requestingSource;
         DateTime fireAt;
         bool hasExisting;
         DateTime? previousUtc;
         bool keptLater;
         bool scopeAdded;
         bool movedLater;
-        System.Collections.Generic.HashSet<string> quellen;
-        DateTime gewaehlt;
-        DateTime tagesBasis;
-        DateTime? tagesBasisVorher;
+        System.Collections.Generic.HashSet<string> sources;
+        DateTime wasChosen;
+        DateTime dailyBasis;
+        DateTime? dailyBasisBefore;
         bool voteChanged;
         lock (_fireLock)
         {
@@ -1728,7 +1692,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             hasExisting = existing.HasValue;
             previousUtc = existing;
             fireAt = fireAtUtc;
-            tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;
+            dailyBasisBefore = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;
 
             // NOTE: the overload path (service_busy) and the respacing path
             // (alreadyJittered) are COUNTED by their public entry points
@@ -1736,27 +1700,25 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // request would consume two reschedule slots.
             if (!overload && !alreadyJittered)
             {
-                // SR-24 (operator instruction 04.12.2026): the reported deadline goes BARE into the vote.
-                // The winner is the maximum of all deadlines reported up to here; ONLY then comes ONE
-                // roll of 30..240 minutes.
-                tagesBasis = tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc
-                    ? tagesBasisVorher.Value
+// SR-24
+                dailyBasis = dailyBasisBefore.HasValue && dailyBasisBefore.Value > fireAtUtc
+                    ? dailyBasisBefore.Value
                     : fireAtUtc;
                 if (upload)
                 {
-                    _dayBaseUploadUtc = tagesBasis;
+                    _dayBaseUploadUtc = dailyBasis;
                 }
                 else
                 {
-                    _dayBaseDownloadUtc = tagesBasis;
+                    _dayBaseDownloadUtc = dailyBasis;
                 }
 
-                voteChanged = tagesBasisVorher.HasValue && tagesBasis > tagesBasisVorher.Value;
-                fireAt = tagesBasis.AddMinutes(StableOffset(upload, "day", tagesBasis, lowMinutes, highMinutes));
+                voteChanged = dailyBasisBefore.HasValue && dailyBasis > dailyBasisBefore.Value;
+                fireAt = dailyBasis.AddMinutes(StableOffset(upload, "day", dailyBasis, lowMinutes, highMinutes));
             }
             else
             {
-                tagesBasis = default;
+                dailyBasis = default;
                 voteChanged = false;
             }
 
@@ -1764,14 +1726,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // later due time never lies before the deadline of an earlier request — the maximum is the safe choice.
             // SR-24: the requesting source moves into this direction's set. It stays
             // there even when a LATER request pushes the due time back.
-            quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
-            quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+            requestingSource = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+            sources = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
 
-            gewaehlt = LaterFire(existing, fireAt);
-            keptLater = existing.HasValue && gewaehlt == existing.Value;
+            wasChosen = LaterFire(existing, fireAt);
+            keptLater = existing.HasValue && wasChosen == existing.Value;
             if (keptLater)
             {
-                scopeAdded = quelle != null && quellen.Add(quelle);
+                scopeAdded = requestingSource != null && sources.Add(requestingSource);
                 if (scopeAdded)
                 {
                     PersistRecoveryFires();
@@ -1784,11 +1746,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 scopeAdded = false;
                 movedLater = existing.HasValue;
-                fireAt = gewaehlt;
+                fireAt = wasChosen;
 
-                if (quelle != null)
+                if (requestingSource != null)
                 {
-                    quellen.Add(quelle);
+                    sources.Add(requestingSource);
                 }
 
                 if (upload)
@@ -1812,8 +1774,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _logger,
                 "[Sub Scribe] Day-limit vote ({Direction}): {Later:yyyy-MM-dd HH:mm} local beats {Earlier:yyyy-MM-dd HH:mm} local before the jitter (SR-24).",
                 upload ? "upload" : "download",
-                TimeZoneInfo.ConvertTimeFromUtc(tagesBasis, TimeZoneInfo.Local),
-                TimeZoneInfo.ConvertTimeFromUtc(tagesBasisVorher!.Value, TimeZoneInfo.Local));
+                TimeZoneInfo.ConvertTimeFromUtc(dailyBasis, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(dailyBasisBefore!.Value, TimeZoneInfo.Local));
         }
 
         if (keptLater)
@@ -1831,8 +1793,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                     _logger,
                     "[Sub Scribe] Recovery fire ({Direction}) also waits for {Source} — the run will ask {Sources} only (SR-24).",
                     upload ? "upload" : "download",
-                    quelle,
-                    string.Join(", ", quellen));
+                    source,
+                    string.Join(", ", sources));
             }
 
             return;
@@ -1845,10 +1807,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 "[Sub Scribe] Recovery fire ({Direction}) moved later: {Previous:yyyy-MM-dd HH:mm} local -> {Chosen:yyyy-MM-dd HH:mm} local — the later requirement wins (SR-24).",
                 upload ? "upload" : "download",
                 TimeZoneInfo.ConvertTimeFromUtc(previousUtc!.Value, TimeZoneInfo.Local),
-                TimeZoneInfo.ConvertTimeFromUtc(gewaehlt, TimeZoneInfo.Local));
+                TimeZoneInfo.ConvertTimeFromUtc(wasChosen, TimeZoneInfo.Local));
         }
 
-        if (quelle != null)
+        if (source != null)
         {
             // SR-24: a line that names the scope — otherwise one would have to guess which
             // engine triggered the fire.
@@ -1856,7 +1818,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}) is scoped to {Sources} — the engines that ran into their quota (SR-24).",
                 upload ? "upload" : "download",
-                string.Join(", ", quellen));
+                string.Join(", ", sources));
         }
 
         if (overload)
@@ -1980,8 +1942,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// reschedule counter), so an unregistered task leaves the slot claimable and
     /// the next 30-s tick retries it. Same guard class as the RS-10 recovery
     /// fires, which had it for download/upload only (UP-30).
-    /// </summary>
-    /// <summary>
     /// UP-29: true while Jellyfin is building or validating a library (or refreshing the metadata of
     /// freshly imported items). A scan creates the item first and attaches its media streams when its
     /// analysis runs — a seed that looks in between finds an item with no stream list at all.
@@ -2008,7 +1968,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     /// <summary>
     /// SR-24: fires a direction as soon as its DAY or its HOUR fire is due. Both carry
-    /// their own scope (SR-24); if both are due, the union goes along. The guards are the
+    /// their own scope (SR-24); if both are due, the union goes langs. The guards are the
     /// old ones: without a registered task the fire stays pending, a held run defers it.
     /// </summary>
     /// <param name="upload">The direction.</param>
@@ -2022,51 +1982,51 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // and fire it anyway.
         if (!RecoveryFiresEnabled(upload))
         {
-            bool tagOffen;
-            bool stundeOffen;
+            bool dayOpen;
+            bool hourOpen;
             lock (_fireLock)
             {
-                tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
-                stundeOffen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
-                if (tagOffen || stundeOffen)
+                dayOpen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
+                hourOpen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+                if (dayOpen || hourOpen)
                 {
                     ClearDirectionFire(upload);
                     PersistRecoveryFires();
                 }
             }
 
-            if (tagOffen || stundeOffen)
+            if (dayOpen || hourOpen)
             {
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Recovery fire ({Direction}) dropped: both caps are 0, the pending fire ({Scope}) is not served (RS-11).",
                     upload ? "upload" : "download",
-                    tagOffen && stundeOffen ? "day and hour" : tagOffen ? "day" : "hour");
+                    dayOpen && hourOpen ? "day and hour" : dayOpen ? "day" : "hour");
             }
 
             return false;
         }
 
         // Take a consistent snapshot of the due fires and the counters.
-        bool tagFaellig;
-        bool stundeFaellig;
-        int tagGefeuert;
-        int stundeGefeuert;
+        bool dayDue;
+        bool hourDue;
+        int dayFired;
+        int hourFired;
         lock (_fireLock)
         {
-            var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-            tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
-            stundeFaellig = stundenFeuer.HasValue && nowUtc >= stundenFeuer.Value;
-            (tagGefeuert, stundeGefeuert) = FireCounts(upload);
+            var dayFire = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var hourFire = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            dayDue = dayFire.HasValue && nowUtc >= dayFire.Value;
+            hourDue = hourFire.HasValue && nowUtc >= hourFire.Value;
+            (dayFired, hourFired) = FireCounts(upload);
         }
 
-        if (!tagFaellig && !stundeFaellig)
+        if (!dayDue && !hourDue)
         {
             return false;
         }
 
-        // RS-15-Nachtrag: a stop marker overrides any stored fire for this direction, but only when
+        // RS-15-addendum: a stop marker overrides any stored fire for this direction, but only when
         // a fire is actually due. When nothing is pending we already returned false so the tick
         // continues to the anchor jobs. The marker is NOT consumed here — it is removed by the next
         // run or by Resume.
@@ -2075,9 +2035,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             bool had;
             lock (_fireLock)
             {
-                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-                var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-                had = tag.HasValue || stunde.HasValue;
+                var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+                had = dayName.HasValue || fireHour.HasValue;
                 if (had)
                 {
                     ClearDirectionFire(upload);
@@ -2100,7 +2060,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // already stands at the cap is dropped — the direction waits for its next regular run
         // (on arrival, manual, refetch), which resets the counters. Both pots are judged
         // separately, the other one may still fire.
-        if (tagFaellig && !FireWithinCap(tagGefeuert, DayFireCap(upload)))
+        if (dayDue && !FireWithinCap(dayFired, DayFireCap(upload)))
         {
             lock (_fireLock)
             {
@@ -2124,12 +2084,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (RS-11).",
                 upload ? "upload" : "download",
-                tagGefeuert,
+                dayFired,
                 DayFireCap(upload));
-            tagFaellig = false;
+            dayDue = false;
         }
 
-        if (stundeFaellig && !FireWithinCap(stundeGefeuert, HourFireCap(upload)))
+        if (hourDue && !FireWithinCap(hourFired, HourFireCap(upload)))
         {
             lock (_fireLock)
             {
@@ -2153,12 +2113,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (RS-11).",
                 upload ? "upload" : "download",
-                stundeGefeuert,
+                hourFired,
                 HourFireCap(upload));
-            stundeFaellig = false;
+            hourDue = false;
         }
 
-        if (!tagFaellig && !stundeFaellig)
+        if (!dayDue && !hourDue)
         {
             return true; // both due fires were dropped at the cap
         }
@@ -2166,8 +2126,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // (14.09.2026): during early startup the TaskManager may not have registered the plugin tasks
         // yet — QueueScheduledTask then just logs 'Unable to find scheduled task' and drops the fire.
         // Guard: only fire when the task is registered; otherwise keep the fire pending.
-        bool registriert = upload ? IsTaskRegistered<ScribeUploadTask>() : IsTaskRegistered<ScribeDownloadTask>();
-        if (!registriert)
+        bool registered = upload ? IsTaskRegistered<ScribeUploadTask>() : IsTaskRegistered<ScribeDownloadTask>();
+        if (!registered)
         {
             return true; // fire stays pending, file stays as backup
         }
@@ -2180,22 +2140,22 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         // Consume the fire under lock. Re-check the due state because another thread may have
         // cancelled or deferred it while we were outside the lock.
-        var umfang = new List<string>();
-        var gruende = new List<string>();
-        string[]? umfangFest;
+        var scope = new List<string>();
+        var reasons = new List<string>();
+        string[]? scopeFest;
         lock (_fireLock)
         {
-            var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-            tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
-            stundeFaellig = stundenFeuer.HasValue && nowUtc >= stundenFeuer.Value;
+            var dayFire = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var hourFire = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+            dayDue = dayFire.HasValue && nowUtc >= dayFire.Value;
+            hourDue = hourFire.HasValue && nowUtc >= hourFire.Value;
 
-            if (tagFaellig)
+            if (dayDue)
             {
-                var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
-                umfang.AddRange(quellen);
-                quellen.Clear();
-                gruende.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
+                var sources = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+                scope.AddRange(sources);
+                sources.Clear();
+                reasons.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
                     ?? "quota window has reset");
                 if (upload)
                 {
@@ -2211,12 +2171,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 }
             }
 
-            if (stundeFaellig)
+            if (hourDue)
             {
-                var quellen = upload ? _hourFireUploadSources : _hourFireDownloadSources;
-                umfang.AddRange(quellen);
-                quellen.Clear();
-                gruende.Add("the hourly window has rolled on");
+                var sources = upload ? _hourFireUploadSources : _hourFireDownloadSources;
+                scope.AddRange(sources);
+                sources.Clear();
+                reasons.Add("the hourly window has rolled on");
                 if (upload)
                 {
                     _hourFireUploadUtc = null;
@@ -2231,27 +2191,27 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 }
             }
 
-            umfangFest = umfang.Distinct(StringComparer.Ordinal).ToArray();
+            scopeFest = scope.Distinct(StringComparer.Ordinal).ToArray();
             if (upload)
             {
-                _firedScopeUpload = umfangFest.Length > 0 ? umfangFest : null;
+                _firedScopeUpload = scopeFest.Length > 0 ? scopeFest : null;
             }
             else
             {
-                _firedScopeDownload = umfangFest.Length > 0 ? umfangFest : null;
+                _firedScopeDownload = scopeFest.Length > 0 ? scopeFest : null;
             }
 
-            var richtung = upload ? "upload" : "download";
-            ResetReschedule(richtung); // really fired — clear the 16x counter
+            var moveDirection = upload ? "upload" : "download";
+            ResetReschedule(moveDirection); // really fired — clear the 16x counter
             PersistRecoveryFires();
         }
 
-        var richtungName = upload ? "upload" : "download";
+        var directionName = upload ? "upload" : "download";
         LogUtil.Normal(
             _logger,
             "[Sub Scribe] Recovery fire: {Direction} — {Reason}; queueing {Direction} run (RS-10, UP-29, SR-24).",
-            richtungName,
-            string.Join("; ", gruende));
+            directionName,
+            string.Join("; ", reasons));
         if (upload)
         {
             _taskManager.QueueScheduledTask<ScribeUploadTask>(new TaskOptions());
@@ -2304,31 +2264,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // directions (GUI General). No per-direction scheduling anymore — one
         // rhythm drives the cycle tick (the dispatcher sequences seed→down→up).
         //
-        // The "no scheduled refetch fires" decision for OnArrival/Manual is applied
-        // AFTER the three independent anchor jobs below, NOT here. Those jobs — refresh,
-        // OSHash refresh and upload postprocessing — each have their OWN setting and
-        // their own diced anchor, and are documented as independent of the pipeline.
-        // Gating them on RefetchInterval silenced all three: with RefetchInterval=Manual
-        // the tick returned before reaching them, so not one anchor-driven run ever
-        // happened (measured 26.09.2026 over every log: 0 "Database refresh fire at", 0
-        // "OSHash-refresh fire at", 0 "Postprocessing fire at" — the only runs were
-        // manual API triggers and one lock-recovery start).
-        // SR-38 (operator order 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5
-        // plus 20 Minuten, falls wyzie konfiguriert ist", corrected the same night: "Plus 5 plus 10
-        // Minuten und ersatzweise weiterhin bei run..bitte nur triggern falls erforderlich. Dh wenn
-        // noch Kontingent frei nicht triggern."): the day counter of wyzie.io rolls over on the next
-        // BILLED request, not on the clock — until here the bar kept the old day until a run happened.
-        // One probe request 5..10 minutes after the reset settles that, and only when one is OWED: with
-        // a balance above zero the engine decides "Frei" and nothing goes out. The marker file in the
-        // plugin's data folder keeps it at ONE per day, so neither a restart nor this tick repeats it.
+// SR-38
         {
-            var tagBeginn = nowUtc.Date;
-            var pingFaellig = tagBeginn.AddMinutes(
-                StableOffset(upload: false, "wyzie", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes));
-            string tagMarke = tagBeginn.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-            if (nowUtc >= pingFaellig && !string.Equals(_wyziePingMarker, tagMarke, StringComparison.Ordinal))
+            var dayStart = nowUtc.Date;
+            var pingDue = dayStart.AddMinutes(
+                StableOffset(upload: false, "wyzie", dayStart, WyziePingLowMinutes, WyziePingHighMinutes));
+            string dayMark = dayStart.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            if (nowUtc >= pingDue && !string.Equals(_wyziePingMarker, dayMark, StringComparison.Ordinal))
             {
-                _wyziePingMarker = tagMarke;
+                _wyziePingMarker = dayMark;
                 _ = Task.Run(RunWyzieResetPingAsync);
             }
         }
@@ -2444,11 +2388,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
         }
 
-        // UP-27 (operator decision 02.11.2026): the fixed postprocessing anchor is GONE — no interval,
-        // no diced day+time, no minimum spacing. One armed moment decides, and every finished upload run
-        // re-arms it ("the last order wins"). Upload switched off means nothing is armed at all: the
-        // postprocessing resolves rejected uploads, work that only exists while the direction is on
-        // (UP-27).
+// UP-27
         if (Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue)
         {
             if (nowUtc >= _postprocessArmUtc)
@@ -2521,11 +2461,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 return;
             }
 
-            // SR-11 (operator order 21.11.2026, "Refetch counts the postprocessing too"): a pending
-            // or running upload postprocessing holds the refetch back like a held run lock — same deferral,
-            // same deadline, same 16× budget, and the marker is NOT consumed, so the slot is picked up once
-            // the postprocessing is done. It sits BEFORE the lock test on purpose: while the postprocessing
-            // runs it is the lock holder, and "run holds the lock" then named the wrong cause.
+// SR-11
             var postprocessHold = AnchorJobGate.UploadPostprocessHold(
                 nowUtc,
                 GetUploadPostprocessDue(),
@@ -2567,7 +2503,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // UP-30: during early startup the tasks may not be registered yet, and
             // QueueScheduledTask then drops the fire silently. Test this BEFORE the
             // marker is consumed so the slot stays claimable for the next tick.
-            // TM-28: the ids worker also needs a cycle, so at least one direction task
             // must be queued; when both directions are off we still need the seeder walk.
             bool idsOnlyCycle = config.CorrectLibraryIdsEnabled && !config.AnyDownloadEnabled && !config.AnyUploadEnabled;
             bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
@@ -2685,7 +2620,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         }
 
         var spaced = DateTime.UtcNow.AddMinutes(JobSpacing(Plugin.Instance!.Configuration));
-        var jetzt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
 
         // SR-24: what was due is what gets deferred. If only the hour fire is pending, it moves — otherwise
         // a held run would have put the day fire on a due time that never fired.
@@ -2693,13 +2628,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             if (upload)
             {
-                if (_recoveryFireUploadUtc is { } tagUp && jetzt >= tagUp)
+                if (_recoveryFireUploadUtc is { } dayUp && now >= dayUp)
                 {
                     _recoveryFireUploadUtc = spaced;
                     _recoveryFireUploadWhy = "respaced";
                 }
 
-                if (_hourFireUploadUtc is { } stundeUp && jetzt >= stundeUp)
+                if (_hourFireUploadUtc is { } fireHourUp && now >= fireHourUp)
                 {
                     _hourFireUploadUtc = spaced;
                     _hourFireUploadWhy = "respaced";
@@ -2707,13 +2642,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
             else
             {
-                if (_recoveryFireDownloadUtc is { } tagDown && jetzt >= tagDown)
+                if (_recoveryFireDownloadUtc is { } dayDown && now >= dayDown)
                 {
                     _recoveryFireDownloadUtc = spaced;
                     _recoveryFireDownloadWhy = "respaced";
                 }
 
-                if (_hourFireDownloadUtc is { } stundeDown && jetzt >= stundeDown)
+                if (_hourFireDownloadUtc is { } fireHourDown && now >= fireHourDown)
                 {
                     _hourFireDownloadUtc = spaced;
                     _hourFireDownloadWhy = "respaced";
@@ -2856,7 +2791,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return ParseHhMm(parts[1], now);
     }
 
-
     /// <summary>True when today's weekday matches the diced weekly anchor "D".</summary>
     private static bool IsWeeklyDay(PluginConfiguration config, DateTime now)
         => IsWeeklyDaySpec(config.RandomWeeklyTime, now);
@@ -2989,75 +2923,75 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                     // SR-24: the keys are compared EXACTLY. Before, `Contains` decided, and
                     // "downloadHour" contains "download" — the hour fire would have been loaded as a day fire
                     // and the separation of the two pools would be gone again at the first restart.
-                    var schluessel = kv[0].Trim().Trim('"');
-                    bool stunde = schluessel.Contains("Hour", StringComparison.OrdinalIgnoreCase);
-                    bool basis = schluessel.Contains("Base", StringComparison.OrdinalIgnoreCase);
-                    bool hoch = schluessel.Contains("upload", StringComparison.OrdinalIgnoreCase);
+                    var key = kv[0].Trim().Trim('"');
+                    bool fireHour = key.Contains("Hour", StringComparison.OrdinalIgnoreCase);
+                    bool basis = key.Contains("Base", StringComparison.OrdinalIgnoreCase);
+                    bool hoch = key.Contains("upload", StringComparison.OrdinalIgnoreCase);
 
                     // RS-11: the fire counters travel with the file — digits, not a date.
-                    if (schluessel.Contains("Count", StringComparison.OrdinalIgnoreCase))
+                    if (key.Contains("Count", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var anzahl))
+                        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
                         {
                             if (hoch)
                             {
-                                if (stunde)
+                                if (fireHour)
                                 {
-                                    _hourFiresUpload = anzahl;
+                                    _hourFiresUpload = count;
                                 }
                                 else
                                 {
-                                    _dayFiresUpload = anzahl;
+                                    _dayFiresUpload = count;
                                 }
                             }
-                            else if (stunde)
+                            else if (fireHour)
                             {
-                                _hourFiresDownload = anzahl;
+                                _hourFiresDownload = count;
                             }
                             else
                             {
-                                _dayFiresDownload = anzahl;
+                                _dayFiresDownload = count;
                             }
                         }
 
                         continue;
                     }
 
-                    if (schluessel.Contains("Why", StringComparison.OrdinalIgnoreCase))
+                    if (key.Contains("Why", StringComparison.OrdinalIgnoreCase))
                     {
-                        var grund = string.IsNullOrWhiteSpace(raw) ? null : raw;
-                        if (stunde && hoch)
+                        var reason = string.IsNullOrWhiteSpace(raw) ? null : raw;
+                        if (fireHour && hoch)
                         {
-                            _hourFireUploadWhy = grund;
+                            _hourFireUploadWhy = reason;
                         }
-                        else if (stunde)
+                        else if (fireHour)
                         {
-                            _hourFireDownloadWhy = grund;
+                            _hourFireDownloadWhy = reason;
                         }
                         else if (hoch)
                         {
-                            _recoveryFireUploadWhy = grund;
+                            _recoveryFireUploadWhy = reason;
                         }
                         else
                         {
-                            _recoveryFireDownloadWhy = grund;
+                            _recoveryFireDownloadWhy = reason;
                         }
 
                         continue;
                     }
 
-                    if (schluessel.Contains("Sources", StringComparison.OrdinalIgnoreCase))
+                    if (key.Contains("Sources", StringComparison.OrdinalIgnoreCase))
                     {
-                        var ziel = stunde
+                        var target = fireHour
                             ? (hoch ? _hourFireUploadSources : _hourFireDownloadSources)
                             : (hoch ? _recoveryFireUploadSources : _recoveryFireDownloadSources);
-                        ziel.Clear();
+                        target.Clear();
                         foreach (var name in raw.Split('+', StringSplitOptions.RemoveEmptyEntries))
                         {
-                            var sauber = name.Trim();
-                            if (sauber.Length > 0)
+                            var clean = name.Trim();
+                            if (clean.Length > 0)
                             {
-                                ziel.Add(sauber);
+                                target.Add(clean);
                             }
                         }
 
@@ -3066,41 +3000,41 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
                     if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when))
                     {
-                        var zeit = when.ToUniversalTime();
+                        var time = when.ToUniversalTime();
                         if (basis)
                         {
-                            if (stunde && hoch)
+                            if (fireHour && hoch)
                             {
-                                _hourBaseUploadUtc = zeit;
+                                _hourBaseUploadUtc = time;
                             }
-                            else if (stunde)
+                            else if (fireHour)
                             {
-                                _hourBaseDownloadUtc = zeit;
+                                _hourBaseDownloadUtc = time;
                             }
                             else if (hoch)
                             {
-                                _dayBaseUploadUtc = zeit;
+                                _dayBaseUploadUtc = time;
                             }
                             else
                             {
-                                _dayBaseDownloadUtc = zeit;
+                                _dayBaseDownloadUtc = time;
                             }
                         }
-                        else if (stunde && hoch)
+                        else if (fireHour && hoch)
                         {
-                            _hourFireUploadUtc = zeit;
+                            _hourFireUploadUtc = time;
                         }
-                        else if (stunde)
+                        else if (fireHour)
                         {
-                            _hourFireDownloadUtc = zeit;
+                            _hourFireDownloadUtc = time;
                         }
                         else if (hoch)
                         {
-                            _recoveryFireUploadUtc = zeit;
+                            _recoveryFireUploadUtc = time;
                         }
                         else
                         {
-                            _recoveryFireDownloadUtc = zeit;
+                            _recoveryFireDownloadUtc = time;
                         }
                     }
                 }
@@ -3149,23 +3083,23 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 // like a missed fire: 16:29 in the log was 17:29 local on 29.12.2026.
                 LogUtil.Normal(_logger,
                     "[Sub Scribe] Recovery fires restored from disk: download {D} local, upload {U} local, download hour {Dh} local, upload hour {Uh} local (RS-13, SR-24).",
-                    RestoreZeit(_recoveryFireDownloadUtc),
-                    RestoreZeit(_recoveryFireUploadUtc),
-                    RestoreZeit(_hourFireDownloadUtc),
-                    RestoreZeit(_hourFireUploadUtc));
+                    RestoreTime(_recoveryFireDownloadUtc),
+                    RestoreTime(_recoveryFireUploadUtc),
+                    RestoreTime(_hourFireDownloadUtc),
+                    RestoreTime(_hourFireUploadUtc));
             }
 
-            static string RestoreZeit(DateTime? utc)
+            static string RestoreTime(DateTime? utc)
             {
                 if (!utc.HasValue)
                 {
                     return "none";
                 }
 
-                var wert = utc.Value.Kind == DateTimeKind.Utc
+                var value = utc.Value.Kind == DateTimeKind.Utc
                     ? utc.Value
                     : DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc);
-                return TimeZoneInfo.ConvertTimeFromUtc(wert, TimeZoneInfo.Local)
+                return TimeZoneInfo.ConvertTimeFromUtc(value, TimeZoneInfo.Local)
                     .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             }
         }

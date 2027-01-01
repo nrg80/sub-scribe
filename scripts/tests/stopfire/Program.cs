@@ -23,7 +23,7 @@ Check("both directions armed", armed.ContainsKey("SubdlSyncDownloadTask") && arm
     string.Join(", ", armed.Keys));
 
 bool hadUpload = coord.CancelPendingFire(upload: true, reason: "stop marker upload");
-Check("cancel(upload) reports that a fire was pending", hadUpload, hadUpload.ToString());
+Check("cancel(upload) reports that a fire whatText pending", hadUpload, hadUpload.ToString());
 
 var after = coord.GetPendingFires();
 Check("upload fire is GONE after the stop", !after.ContainsKey("SubdlSyncUploadTask"), "upload present: " + after.ContainsKey("SubdlSyncUploadTask"));
@@ -36,7 +36,6 @@ bool hadDown = coord.CancelPendingFire(upload: false, reason: "stop marker downl
 Check("cancel(download) removes the last fire", hadDown && coord.GetPendingFires().Count == 0,
     $"had={hadDown}, left={coord.GetPendingFires().Count}");
 
-// Persisted: a restart must not resurrect a fire the operator cancelled.
 string file = Path.Combine(dir, "recovery-fires.json");
 string payload = File.Exists(file) ? File.ReadAllText(file) : "<missing>";
 Check("the cancellation is PERSISTED (a restart cannot resurrect it)",
@@ -68,7 +67,7 @@ string cancels = src.Substring(Math.Max(0, src.IndexOf("public bool CancelPendin
 Check("the row is written for a cancellation and NOT with a 'defer' outcome",
     cancels.Contains("CancelledRow(upload)", StringComparison.Ordinal)
     && !cancels.Contains("Outcome.Deferred, row.Detail", StringComparison.Ordinal), "cancelled-row write");
-Check("the row write happens only AFTER the fire was proven pending (the early return stays)",
+Check("the row write happens only AFTER the fire whatText proven pending (the early return stays)",
     cancels.IndexOf("if (!had)", StringComparison.Ordinal) < cancels.IndexOf("CancelledRow(upload)", StringComparison.Ordinal), "order vs early return");
 Check("a failing row write cannot make the stop fail", cancels.Contains("catch (Exception", StringComparison.Ordinal), "try/catch");
 Check("the cancellation goes through MarkCancelled, NOT through Finish (which would keep the old start)",
@@ -95,12 +94,7 @@ Check("the row's time column reads Started (that is why the cancellation must st
 Check("the row is written AFTER the cancellation is persisted",
     cancels.IndexOf("PersistRecoveryFires()", StringComparison.Ordinal) < cancels.IndexOf("CancelledRow(upload)", StringComparison.Ordinal), "order vs persist");
 
-// --- UP-29 (operator finding 15.11.2026): a library-scan deferral is a SCHEDULED FIRE ----------
-// "defer um 15 min taucht nirgendwo auf, stattdessen defer auf den alten anchor". What the user saw:
-// the page paired a FRESH attempt with the PREVIOUS run's cause, because the reason came from the
-// worker row while the moment came from the fire, and the 15-minute wait was an in-process timer that
-// re-ran the ARRIVAL cycle (measured live: fired 03:53:10 into "event — no arrivals collected — no
-// run" while the deferred download never resumed).
+// UP-29
 string dir2 = Path.Combine(Path.GetTempPath(), "scandefer-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir2);
 var c2 = new ScribeSchedulerCoordinator(null, new TestPaths(dir2), NullLogger<ScribeSchedulerCoordinator>.Instance);
@@ -167,8 +161,8 @@ Check("the status line takes the reason from the pending fire, not from the work
     quotaSvc.Contains("fireReason ?? row!.Detail", StringComparison.Ordinal), "row detail still wins");
 Check("the reason token is persisted next to the moment",
     src.Contains("downloadWhy", StringComparison.Ordinal) && src.Contains("uploadWhy", StringComparison.Ordinal), "persist keys");
-// SR-24: eine Richtung traegt jetzt zwei Töpfe — der Text nennt die Richtung ueber den Platzhalter,
-// damit Tag- und Stundenfeuer dieselbe Zeile schreiben und der Grund nicht verloren geht.
+// SR-24: one direction now carries two pots — the text names the direction via the placeholder,
+// so day and hour fires write the same line and the reason is not lost.
 Check("the fire log names the actual reason instead of claiming a quota reset",
     src.Contains("Recovery fire: {Direction} — {Reason}", StringComparison.Ordinal), "log text");
 // Bench 15.11.2026: the fire armed at 04:02:31 and fired at 04:07:35, and the log said "retry scheduled
@@ -176,18 +170,15 @@ Check("the fire log names the actual reason instead of claiming a quota reset",
 // "nothing pending" for an elapsed deadline (ST-01). A consumed fire must still be able to say why.
 Check("a fire that is being consumed reads its reason WITHOUT the elapsed-deadline guard",
     src.Contains("ReasonText(upload ? \"upload\" : \"download\", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)", StringComparison.Ordinal), "consumption reads the token");
-// SR-24: eine Richtung traegt zwei Töpfe — der Zugriff nennt den anstehenden, und ein ABGELAUFENER
-// Termin ist weiterhin kein anstehendes Feuer (ST-01): der Vergleich lautet jetzt „vorhanden UND noch
-// nicht abgelaufen", je Topf.
+// SR-24: one direction carries two pots — the accessor names the pending one, and an EXPIRED
+// deadline is still not a pending fire (ST-01): the comparison is now "present AND not yet
+// expired", per pot.
 Check("the status accessor still refuses an elapsed deadline (ST-01 stays intact)",
-    src.Contains("if (tag.HasValue && DateTime.UtcNow < tag.Value)", StringComparison.Ordinal)
-    && src.Contains("if (stunde.HasValue && DateTime.UtcNow < stunde.Value)", StringComparison.Ordinal)
+    src.Contains("if (dayName.HasValue && DateTime.UtcNow < dayName.Value)", StringComparison.Ordinal)
+    && src.Contains("if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)", StringComparison.Ordinal)
     && !src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 
-// --- UP-29: the SAME rule for the maintenance slots -------------------------------------------
-// Operator order 15.11.2026: "das sollte längst so sein". Database refresh, OSHash refresh and the
-// upload postprocessing defer for one cause — a busy run lock — and they wore the previous run's text
-// beside a fresh moment just like the direction rows did.
+// UP-29
 string dir3 = Path.Combine(Path.GetTempPath(), "maintfire-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir3);
 var c4 = new ScribeSchedulerCoordinator(null, new TestPaths(dir3), NullLogger<ScribeSchedulerCoordinator>.Instance);
@@ -239,20 +230,20 @@ Check("the maintenance tokens are persisted next to their moments",
     src.Contains("refreshWhy", StringComparison.Ordinal) && src.Contains("oshashWhy", StringComparison.Ordinal)
     && src.Contains("postprocessWhy", StringComparison.Ordinal), "persist keys");
 
-// --- RS-11: der Deckel je Richtung und Topf ------------------------------------------------
-Check("RS-11: unter dem Deckel darf ein Feuer, am Deckel nicht",
+// --- RS-11: the cap per direction and pot ------------------------------------------------
+Check("RS-11: below the cap a fire is allowed, at the cap not",
     ScribeSchedulerCoordinator.FireWithinCap(5, 6) && ScribeSchedulerCoordinator.FireWithinCap(0, 6)
     && !ScribeSchedulerCoordinator.FireWithinCap(6, 6) && !ScribeSchedulerCoordinator.FireWithinCap(0, 0),
-    "die Grenze stimmt nicht");
-var (tag0, stunde0) = coord.FireCounts(upload: false);
-var (upTag0, upStunde0) = coord.FireCounts(upload: true);
-Check("RS-11: ein frischer Koordinator zaehlt null", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
-    $"{tag0}/{stunde0} und {upTag0}/{upStunde0}");
+    "the limit is wrong");
+var (day0, stunde0) = coord.FireCounts(upload: false);
+var (upDay0, upStunde0) = coord.FireCounts(upload: true);
+Check("RS-11: a fresh coordinator counts zero", day0 == 0 && stunde0 == 0 && upDay0 == 0 && upStunde0 == 0,
+    $"{day0}/{stunde0} and {upDay0}/{upStunde0}");
 coord.ResetFireCounts(upload: false);
-string zahlDatei = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
-Check("RS-11: die Zaehler reisen in recovery-fires.json",
-    zahlDatei.Contains("downloadDayCount", StringComparison.Ordinal) && zahlDatei.Contains("uploadHourCount", StringComparison.Ordinal),
-    zahlDatei.Length > 200 ? "Schluessel fehlen" : zahlDatei);
+string countFile = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
+Check("RS-11: the counters travel in recovery-fires.json",
+    countFile.Contains("downloadDayCount", StringComparison.Ordinal) && countFile.Contains("uploadHourCount", StringComparison.Ordinal),
+    countFile.Length > 200 ? "keys missing" : countFile);
 
 // --- RS-15 (29.12.2026): a stop marker beats the persisted fire file -------------------------
 // Case 1: a cancelled fire is gone from the file, and a new coordinator does not resurrect it.

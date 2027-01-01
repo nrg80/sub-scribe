@@ -103,7 +103,7 @@ public static class LanguageTable
 }
 '''
     ziel.write_text(kopf + rumpf + fuss, encoding="utf-8")
-    print(f"{ziel}: {len(zeilen)} Zeilen, {mit_eins} mit Zweisteller, {abweichend} B!=T")
+    print(f"{targetValue}: {len(lines)} Zeilen, {mit_eins} mit Zweisteller, {abweichend} B!=T")
     return 0
 
 

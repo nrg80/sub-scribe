@@ -47,7 +47,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// carries its language itself — it is therefore ALWAYS checked on the entry.</description></item>
 /// <item><description>There is NO episode parameter: <c>episode=1</c> and <c>episode=6</c> return
 /// the same rows. The episode stands in the release name (<c>releaseInfo[0]</c>, e.g.
-/// <c>06 In der Hoehle des Loewen</c>) — that is where <see cref="SubsourceEngine"/> reads it.</description></item>
 /// <item><description>A season pack is NOT recognisable from <c>files</c> (there it reads <c>null</c>
 /// even for a real pack); the feature is the release name, which names a season and no
 /// episode.</description></item>
@@ -125,50 +124,50 @@ public sealed class SubsourceClient
         // SR-41: the search starts without a status — "0 hits" and "no response" remain two statements.
         LastStatus = 0;
 
-        string pfad = string.IsNullOrWhiteSpace(imdbId)
+        string path = string.IsNullOrWhiteSpace(imdbId)
             ? "/movies/search?searchType=text&q=" + Uri.EscapeDataString((name ?? string.Empty).Trim())
             : "/movies/search?searchType=imdb&imdb=" + Uri.EscapeDataString(imdbId.Trim());
 
-        Raw antwort = await SendAsync(pfad, ct).ConfigureAwait(false);
-        if (antwort.Status is < 200 or >= 300)
+        Raw response = await SendAsync(path, ct).ConfigureAwait(false);
+        if (response.Status is < 200 or >= 300)
         {
-            return new SubsourceLookup(false, antwort.Status, Array.Empty<SubsourceTitle>(), antwort.Reason);
+            return new SubsourceLookup(false, response.Status, Array.Empty<SubsourceTitle>(), response.Reason);
         }
 
-        var titel = new List<SubsourceTitle>();
+        var title = new List<SubsourceTitle>();
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(antwort.Body);
+            using JsonDocument doc = JsonDocument.Parse(response.Body);
             if (!doc.RootElement.TryGetProperty("data", out JsonElement data)
                 || data.ValueKind != JsonValueKind.Array)
             {
-                return new SubsourceLookup(true, antwort.Status, titel, null);
+                return new SubsourceLookup(true, response.Status, title, null);
             }
 
-            foreach (JsonElement eintrag in data.EnumerateArray())
+            foreach (JsonElement entry in data.EnumerateArray())
             {
-                int movieId = Zahl(eintrag, "movieId");
+                int movieId = NumberOf(entry, "movieId");
                 if (movieId <= 0)
                 {
                     continue;
                 }
 
-                titel.Add(new SubsourceTitle(
+                title.Add(new SubsourceTitle(
                     movieId,
-                    Text(eintrag, "title") ?? string.Empty,
-                    Text(eintrag, "type") ?? string.Empty,
-                    Zahl(eintrag, "season"),
-                    Text(eintrag, "imdbId"),
-                    Zahl(eintrag, "releaseYear"),
-                    Zahl(eintrag, "subtitleCount")));
+                    Text(entry, "title") ?? string.Empty,
+                    Text(entry, "type") ?? string.Empty,
+                    NumberOf(entry, "season"),
+                    Text(entry, "imdbId"),
+                    NumberOf(entry, "releaseYear"),
+                    NumberOf(entry, "subtitleCount")));
             }
         }
         catch (JsonException ex)
         {
-            return new SubsourceLookup(false, antwort.Status, Array.Empty<SubsourceTitle>(), ex.Message);
+            return new SubsourceLookup(false, response.Status, Array.Empty<SubsourceTitle>(), ex.Message);
         }
 
-        return new SubsourceLookup(true, antwort.Status, titel, null);
+        return new SubsourceLookup(true, response.Status, title, null);
     }
 
     /// <summary>
@@ -186,66 +185,66 @@ public sealed class SubsourceClient
         // SR-41: the page starts without a status; what it does not fetch is no response.
         LastStatus = 0;
 
-        var pfad = new StringBuilder("/subtitles?movieId=")
+        var path = new StringBuilder("/subtitles?movieId=")
             .Append(movieId.ToString(CultureInfo.InvariantCulture))
             .Append("&page=").Append(Math.Max(1, page).ToString(CultureInfo.InvariantCulture))
             .Append("&limit=").Append(Math.Clamp(limit, 1, 50).ToString(CultureInfo.InvariantCulture));
 
         if (!string.IsNullOrWhiteSpace(siteLanguage))
         {
-            pfad.Append("&language=").Append(Uri.EscapeDataString(siteLanguage.Trim()));
+            path.Append("&language=").Append(Uri.EscapeDataString(siteLanguage.Trim()));
         }
 
-        Raw antwort = await SendAsync(pfad.ToString(), ct).ConfigureAwait(false);
-        if (antwort.Status is < 200 or >= 300)
+        Raw response = await SendAsync(path.ToString(), ct).ConfigureAwait(false);
+        if (response.Status is < 200 or >= 300)
         {
-            return new SubsourcePage(false, antwort.Status, Array.Empty<SubsourceEntry>(), 0, antwort.Reason);
+            return new SubsourcePage(false, response.Status, Array.Empty<SubsourceEntry>(), 0, response.Reason);
         }
 
-        var eintraege = new List<SubsourceEntry>();
-        int seiten = 0;
+        var entries = new List<SubsourceEntry>();
+        int pages = 0;
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(antwort.Body);
+            using JsonDocument doc = JsonDocument.Parse(response.Body);
             JsonElement root = doc.RootElement;
 
             if (root.TryGetProperty("pagination", out JsonElement pagination)
                 && pagination.ValueKind == JsonValueKind.Object)
             {
-                seiten = Zahl(pagination, "pages");
+                pages = NumberOf(pagination, "pages");
             }
 
             if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
             {
-                return new SubsourcePage(true, antwort.Status, eintraege, seiten, null);
+                return new SubsourcePage(true, response.Status, entries, pages, null);
             }
 
-            foreach (JsonElement eintrag in data.EnumerateArray())
+            foreach (JsonElement entry in data.EnumerateArray())
             {
-                int subtitleId = Zahl(eintrag, "subtitleId");
+                int subtitleId = NumberOf(entry, "subtitleId");
                 if (subtitleId <= 0)
                 {
                     continue;
                 }
 
-                eintraege.Add(new SubsourceEntry(
+                entries.Add(new SubsourceEntry(
                     subtitleId,
-                    Zahl(eintrag, "movieId"),
-                    Text(eintrag, "language") ?? string.Empty,
-                    Lesen(eintrag, "releaseInfo"),
-                    eintrag.TryGetProperty("hearingImpaired", out JsonElement hi)
+                    NumberOf(entry, "movieId"),
+                    Text(entry, "language") ?? string.Empty,
+                    ReadFrom(entry, "releaseInfo"),
+                    entry.TryGetProperty("hearingImpaired", out JsonElement hi)
                         && hi.ValueKind == JsonValueKind.True,
-                    Zahl(eintrag, "files"),
-                    Rate(eintrag, "framerate"),
-                    Zahl(eintrag, "downloads")));
+                    NumberOf(entry, "files"),
+                    Rate(entry, "framerate"),
+                    NumberOf(entry, "downloads")));
             }
         }
         catch (JsonException ex)
         {
-            return new SubsourcePage(false, antwort.Status, Array.Empty<SubsourceEntry>(), 0, ex.Message);
+            return new SubsourcePage(false, response.Status, Array.Empty<SubsourceEntry>(), 0, ex.Message);
         }
 
-        return new SubsourcePage(true, antwort.Status, eintraege, seiten, null);
+        return new SubsourcePage(true, response.Status, entries, pages, null);
     }
 
     /// <summary>
@@ -263,14 +262,14 @@ public sealed class SubsourceClient
             return new SubsourceFile(0, Array.Empty<byte>(), null, "no subtitle id");
         }
 
-        string pfad = "/subtitles/" + subtitleId.ToString(CultureInfo.InvariantCulture) + "/download";
-        Raw antwort = await SendAsync(pfad, ct).ConfigureAwait(false);
-        if (antwort.Status is < 200 or >= 300)
+        string path = "/subtitles/" + subtitleId.ToString(CultureInfo.InvariantCulture) + "/download";
+        Raw response = await SendAsync(path, ct).ConfigureAwait(false);
+        if (response.Status is < 200 or >= 300)
         {
-            return new SubsourceFile(antwort.Status, Array.Empty<byte>(), null, antwort.Reason);
+            return new SubsourceFile(response.Status, Array.Empty<byte>(), null, response.Reason);
         }
 
-        return new SubsourceFile(antwort.Status, antwort.Body, antwort.FileName, null);
+        return new SubsourceFile(response.Status, response.Body, response.FileName, null);
     }
 
     /// <summary>
@@ -282,8 +281,8 @@ public sealed class SubsourceClient
     /// <returns>The HTTP status; 0 when no response arrived.</returns>
     public async Task<int> ProbeAsync(CancellationToken ct)
     {
-        Raw antwort = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
-        return antwort.Status;
+        Raw response = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
+        return response.Status;
     }
 
     /// <summary>
@@ -295,15 +294,15 @@ public sealed class SubsourceClient
     /// <returns>Status and the buckets that were read.</returns>
     public async Task<SubsourceQuota> CountersAsync(CancellationToken ct)
     {
-        Raw antwort = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
+        Raw response = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
         return new SubsourceQuota(
-            antwort.Status,
-            antwort.WindowSeconds,
-            antwort.ResetUtc,
-            antwort.HourRemaining,
-            antwort.DayRemaining,
-            antwort.HourLimit,
-            antwort.DayLimit);
+            response.Status,
+            response.WindowSeconds,
+            response.ResetUtc,
+            response.HourRemaining,
+            response.DayRemaining,
+            response.HourLimit,
+            response.DayLimit);
     }
 
     /// <summary>
@@ -311,81 +310,77 @@ public sealed class SubsourceClient
     /// and — on a 429 that is NOT an exhausted daily quota — sit it out once and
     /// repeat (SR-41).
     /// </summary>
-    /// <param name="pfad">Path including query, from <c>/</c>.</param>
+    /// <param name="path">Path including query, from <c>/</c>.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Status, body, deadline, window and the source's plain text.</returns>
-    private async Task<Raw> SendAsync(string pfad, CancellationToken ct)
+    private async Task<Raw> SendAsync(string path, CancellationToken ct)
     {
-        Raw antwort = await AttemptAsync(pfad, ct).ConfigureAwait(false);
+        Raw response = await AttemptAsync(path, ct).ConfigureAwait(false);
 
-        for (int versuch = 0; versuch < WaitedRetries; versuch++)
+        for (int currentAttempt = 0; currentAttempt < WaitedRetries; currentAttempt++)
         {
-            // SR-24 (operator announcement 30.11.2026: "In the daily or hourly limit subsource then goes into
-            // pause for the run. Sit out the minute limit but with plus 2 plus 5 seconds jitter then"): only
-            // the MINUTE window is sat out. If the hourly or the daily bucket stands at 0, the
-            // source gives up — no waiting, no retrying; the run takes it out of the chain for the rest
-            // (SR-28), and the next anchor brings it back.
-            if (antwort.Status != 429 || TageskontingentErschoepft(antwort.Body)
-                || AntwortStehtAufNull(antwort) || !SubsourceBackoff.WirdAusgesessen(antwort.WindowSeconds))
+// SR-24, SR-28
+            if (response.Status != 429 || TageskontingentExhausted(response.Body)
+                || IsResponseExhausted(response) || !SubsourceBackoff.IsWaitedOut(response.WindowSeconds))
             {
                 break;
             }
 
-            LastResetUtc = antwort.ResetUtc;
+            LastResetUtc = response.ResetUtc;
             await SubsourceBackoff.WaitAsync(
-                "subsource", antwort.WindowSeconds, antwort.ResetUtc, _clock, _logger, null, ct)
+                "subsource", response.WindowSeconds, response.ResetUtc, _clock, _logger, null, ct)
                 .ConfigureAwait(false);
 
-            antwort = await AttemptAsync(pfad, ct).ConfigureAwait(false);
+            response = await AttemptAsync(path, ct).ConfigureAwait(false);
         }
 
-        return antwort;
+        return response;
     }
 
     /// <summary>
-    /// ONE fetch without retry. The response's deadline and window are read along, because the
+    /// ONE fetch without retry. The response's deadline and window are read langs, because the
     /// wait time of the special rule comes from them.
     /// </summary>
-    /// <param name="pfad">Path including query.</param>
+    /// <param name="path">Path including query.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The response.</returns>
-    private async Task<Raw> AttemptAsync(string pfad, CancellationToken ct)
+    private async Task<Raw> AttemptAsync(string path, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + pfad);
+        using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + path);
         request.Headers.TryAddWithoutValidation(ApiKeyHeader, ApiKey);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
 
-        string adresse = BaseUrl + pfad;
-        DebugTrace?.Invoke(SiteTrace.Call("GET", adresse));
+        string requestUrl = BaseUrl + path;
+        DebugTrace?.Invoke(SiteTrace.Call("GET", requestUrl));
 
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         byte[] body = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
 
-        int fenster = SubsourceBackoff.WindowOf(Header(response, "x-ratelimit-window"));
-        DateTime? frist = ResetOf(Header(response, "x-ratelimit-reset"));
+        int windowList = SubsourceBackoff.WindowOf(Header(response, "x-ratelimit-window"));
+        DateTime? deadlineValue = ResetOf(Header(response, "x-ratelimit-reset"));
 
         DebugTrace?.Invoke(SiteTrace.Response(
-            "GET", adresse, LastStatus,
+            "GET", requestUrl, LastStatus,
             LastStatus == 200
                 ? body.Length.ToString(CultureInfo.InvariantCulture) + " bytes"
                 : null));
 
         // SR-24: the source names all three buckets in the same response — hour and day are
-        // read along, so that the run knows BEFORE the next call whether the source has to pause.
+        // read langs, so that the run knows BEFORE the next call whether the source has to pause.
         return new Raw(
             LastStatus,
             body,
-            fenster,
-            frist,
+            windowList,
+            deadlineValue,
             ReasonOf(body),
             string.IsNullOrWhiteSpace(Header(response, "content-disposition"))
                 ? null
                 : FileNameOf(Header(response, "content-disposition")),
-            Zahl(Header(response, "x-ratelimit-remaining-hour")),
-            Zahl(Header(response, "x-ratelimit-remaining-day")),
-            Zahl(Header(response, "x-ratelimit-limit-hour")),
-            Zahl(Header(response, "x-ratelimit-limit-day")));
+            NumberOf(Header(response, "x-ratelimit-remaining-hour")),
+            NumberOf(Header(response, "x-ratelimit-remaining-day")),
+            NumberOf(Header(response, "x-ratelimit-limit-hour")),
+            NumberOf(Header(response, "x-ratelimit-limit-day")));
     }
 
     /// <summary>
@@ -402,7 +397,7 @@ public sealed class SubsourceClient
     /// </summary>
     /// <param name="body">The body of the response.</param>
     /// <returns>True when the source names an exhausted fetch quota.</returns>
-    private static bool TageskontingentErschoepft(byte[] body)
+    private static bool TageskontingentExhausted(byte[] body)
     {
         if (body.Length == 0)
         {
@@ -438,13 +433,13 @@ public sealed class SubsourceClient
         try
         {
             using JsonDocument doc = JsonDocument.Parse(text);
-            foreach (string feld in new[] { "message", "error" })
+            foreach (string field in new[] { "message", "error" })
             {
-                if (doc.RootElement.TryGetProperty(feld, out JsonElement wert)
-                    && wert.ValueKind == JsonValueKind.String
-                    && wert.GetString() is { Length: > 0 } satz)
+                if (doc.RootElement.TryGetProperty(field, out JsonElement value)
+                    && value.ValueKind == JsonValueKind.String
+                    && value.GetString() is { Length: > 0 } sentence)
                 {
-                    return satz;
+                    return sentence;
                 }
             }
         }
@@ -453,10 +448,10 @@ public sealed class SubsourceClient
             // No JSON (for instance an HTML error page from Cloudflare) — the text itself is the statement.
         }
 
-        string kurz = text.Trim();
-        return kurz.Length == 0
+        string brief = text.Trim();
+        return brief.Length == 0
             ? null
-            : kurz.Length > 300 ? kurz[..300] : kurz;
+            : brief.Length > 300 ? brief[..300] : brief;
     }
 
     /// <summary>Reads a header of the response, or null.</summary>
@@ -464,76 +459,68 @@ public sealed class SubsourceClient
     /// <param name="name">The name of the header.</param>
     /// <returns>The value, or null.</returns>
     private static string? Header(HttpResponseMessage response, string name)
-        => response.Headers.TryGetValues(name, out IEnumerable<string>? werte)
-            ? werte.FirstOrDefault()
+        => response.Headers.TryGetValues(name, out IEnumerable<string>? values)
+            ? values.FirstOrDefault()
             : null;
 
-    /// <summary>
-    /// The deadline from <c>x-ratelimit-reset</c> — measured in the format <c>2026-11-30T08:59:48.454Z</c>.
-    /// </summary>
-    /// <param name="wert">The value of the header, or null.</param>
-    /// <returns>The deadline in UTC, or null.</returns>
     /// <summary>
     /// SR-24: does the hourly or the daily bucket of this response stand at 0? Then the source is paused for the
     /// rest of the run — it is not waited for.
     /// </summary>
-    /// <param name="antwort">The response together with the headers read.</param>
+    /// <param name="response">The response together with the headers read.</param>
     /// <returns>True when hour or day are exhausted.</returns>
-    private static bool AntwortStehtAufNull(Raw antwort)
-        => antwort.HourRemaining is 0 || antwort.DayRemaining is 0;
+    private static bool IsResponseExhausted(Raw response)
+        => response.HourRemaining is 0 || response.DayRemaining is 0;
 
     /// <summary>
     /// Reads an integer from a header; everything unreadable is <c>null</c> (no number).
     /// </summary>
-    /// <param name="wert">The value of the header, or null.</param>
+    /// <param name="value">The value of the header, or null.</param>
     /// <returns>The number, or null.</returns>
-    private static int? Zahl(string? wert)
-        => int.TryParse(wert, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl) ? zahl : null;
+    private static int? NumberOf(string? value)
+        => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) ? number : null;
 
-    private static DateTime? ResetOf(string? wert)
+    private static DateTime? ResetOf(string? value)
         => DateTime.TryParse(
-            wert,
+            value,
             CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
-            out DateTime frist)
-            ? frist
+            out DateTime deadlineValue)
+            ? deadlineValue
             : null;
 
-    /// <summary>
-    /// The file name from <c>content-disposition</c> —
-    /// <c>attachment; filename="dark-season-1_german_2242718-[SubSource].zip"</c> (measured).
-    /// </summary>
-    /// <param name="wert">The value of the header.</param>
+    /// <summary>The file name from <c>content-disposition</c> —</summary>
+    /// <param name="value">The value of the header.</param>
     /// <returns>The name, or null.</returns>
-    private static string? FileNameOf(string? wert)
+    private static string? FileNameOf(string? value)
     {
-        if (string.IsNullOrWhiteSpace(wert))
+        if (string.IsNullOrWhiteSpace(value))
         {
             return null;
         }
 
-        int start = wert.IndexOf('"', StringComparison.Ordinal);
-        int ende = start < 0 ? -1 : wert.IndexOf('"', start + 1);
-        return start >= 0 && ende > start ? wert[(start + 1)..ende] : null;
+        int start = value.IndexOf('"', StringComparison.Ordinal);
+        int endTicks = start < 0 ? -1 : value.IndexOf('"', start + 1);
+        return start >= 0 && endTicks > start ? value[(start + 1)..endTicks] : null;
     }
 
     /// <summary>A number from a JSON object; 0 when it is missing or not a number.</summary>
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The number.</returns>
-    private static int Zahl(JsonElement objekt, string name)
-        => objekt.TryGetProperty(name, out JsonElement wert) && wert.ValueKind == JsonValueKind.Number
-            && wert.TryGetInt32(out int zahl)
-            ? zahl
+    private static int NumberOf(JsonElement obj, string name)
+        => obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out int number)
+            ? number
             : 0;
 
     /// <summary>A text from a JSON object; null when it is missing.</summary>
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The text.</returns>
-    private static string? Text(JsonElement objekt, string name)
-        => objekt.TryGetProperty(name, out JsonElement wert) && wert.ValueKind == JsonValueKind.String
-            ? wert.GetString()
+    private static string? Text(JsonElement obj, string name)
+        => obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
             : null;
 
     /// <summary>
@@ -543,21 +530,21 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The rate, or 0.</returns>
-    private static double Rate(JsonElement objekt, string name)
+    private static double Rate(JsonElement obj, string name)
     {
-        if (!objekt.TryGetProperty(name, out JsonElement wert))
+        if (!obj.TryGetProperty(name, out JsonElement value))
         {
             return 0;
         }
 
-        if (wert.ValueKind == JsonValueKind.Number && wert.TryGetDouble(out double zahl))
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number))
         {
-            return zahl;
+            return number;
         }
 
-        return wert.ValueKind == JsonValueKind.String
-            && double.TryParse(wert.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double roh)
-            ? roh
+        return value.ValueKind == JsonValueKind.String
+            && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double raw)
+            ? raw
             : 0;
     }
 
@@ -568,32 +555,25 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The strings in the source's order.</returns>
-    private static IReadOnlyList<string> Lesen(JsonElement objekt, string name)
+    private static IReadOnlyList<string> ReadFrom(JsonElement obj, string name)
     {
-        if (!objekt.TryGetProperty(name, out JsonElement wert) || wert.ValueKind != JsonValueKind.Array)
+        if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
         {
             return Array.Empty<string>();
         }
 
-        var liste = new List<string>();
-        foreach (JsonElement eintrag in wert.EnumerateArray())
+        var list = new List<string>();
+        foreach (JsonElement entry in value.EnumerateArray())
         {
-            if (eintrag.ValueKind == JsonValueKind.String && eintrag.GetString() is { Length: > 0 } satz)
+            if (entry.ValueKind == JsonValueKind.String && entry.GetString() is { Length: > 0 } sentence)
             {
-                liste.Add(satz);
+                list.Add(sentence);
             }
         }
 
-        return liste;
+        return list;
     }
 
-    /// <summary>A raw response: status, body, window, deadline, plain text and the name from the response.</summary>
-    /// <param name="Status">The HTTP status.</param>
-    /// <param name="Body">The body.</param>
-    /// <param name="WindowSeconds">The window from <c>x-ratelimit-window</c>.</param>
-    /// <param name="ResetUtc">The deadline from <c>x-ratelimit-reset</c>.</param>
-    /// <param name="Reason">The source's plain text.</param>
-    /// <param name="FileName">The name from <c>content-disposition</c>.</param>
     /// <summary>
     /// SR-24: the two large buckets of a response as they stand in the headers
     /// (<c>x-ratelimit-remaining-hour</c>, <c>-day</c>); <c>null</c> means: the response named no number.
@@ -603,10 +583,23 @@ public sealed class SubsourceClient
     /// <param name="ResetUtc">The deadline from <c>x-ratelimit-reset</c>, when the response named one.</param>
     /// <param name="HourRemaining">The remainder in the hourly bucket, or null.</param>
     /// <param name="DayRemaining">The remainder in the daily bucket, or null.</param>
+    /// <param name="HourLimit">The cap of the hourly bucket, or null.</param>
+    /// <param name="DayLimit">The cap of the daily bucket, or null.</param>
     public sealed record SubsourceQuota(
         int Status, int WindowSeconds, DateTime? ResetUtc, int? HourRemaining, int? DayRemaining,
         int? HourLimit = null, int? DayLimit = null);
 
+    /// <summary>A raw response: status, body, window, deadline, source text, file name and bucket data.</summary>
+    /// <param name="Status">The HTTP status.</param>
+    /// <param name="Body">The body.</param>
+    /// <param name="WindowSeconds">The window from <c>x-ratelimit-window</c>.</param>
+    /// <param name="ResetUtc">The deadline from <c>x-ratelimit-reset</c>.</param>
+    /// <param name="Reason">The source's plain text.</param>
+    /// <param name="FileName">The name from <c>content-disposition</c>.</param>
+    /// <param name="HourRemaining">The remainder in the hourly bucket, or null.</param>
+    /// <param name="DayRemaining">The remainder in the daily bucket, or null.</param>
+    /// <param name="HourLimit">The cap of the hourly bucket, or null.</param>
+    /// <param name="DayLimit">The cap of the daily bucket, or null.</param>
     private sealed record Raw(
         int Status, byte[] Body, int WindowSeconds, DateTime? ResetUtc, string? Reason, string? FileName,
         int? HourRemaining = null, int? DayRemaining = null,

@@ -31,7 +31,7 @@ internal static class Program
         try
         {
             var run = new RunWorkFiles(root);
-            string srt = "1\r\n00:00:01,000 --> 00:00:03,000\r\nHallo Welt — äöü\r\n\r\n";
+            string srt = "1\r\n00:00:01,000 --> 00:00:03,000\r\nHello World — äöü\r\n\r\n";
 
             Check(!run.TryRead("tt1", 1, 1, "DE", false, 2, out _), "UP-02: an empty run has no text");
             Check(run.Count() == 0, "UP-02: nothing is on disk before the first write");
@@ -41,14 +41,14 @@ internal static class Program
                 "UP-02: the written text reads back byte for byte");
             Check(run.Count() == 1, "UP-02: the text is one file in the run directory");
 
-            // Der Name trägt den Schlüssel — im Ordner ist zu sehen, was drin liegt.
+            // The name carries the key — in the folder you can see what is inside.
             string name = Path.GetFileName(Directory.EnumerateFiles(run.Directory, "*.srt").Single());
             Check(name == "tt1_s01e01_de_p2.srt", "UP-02: the working file reads as tt1_s01e01_de_p2.srt, was " + name);
             run.Write("tt1", 2, 12, "pt-BR", true, 7, "x");
             Check(File.Exists(Path.Combine(run.Directory, "tt1_s02e12_pt-br_hi_p7.srt")),
                 "UP-02: a language with punctuation and the HI variant stay readable in the name");
 
-            // Getrennte Schlüssel: Folge, Sprache, Variante und Spur teilen sich nichts.
+            // Separate keys: episode, language, variant and track share nothing.
             Check(!run.TryRead("tt1", 1, 2, "DE", false, 2, out _), "UP-02: another episode is another file");
             Check(!run.TryRead("tt1", 1, 1, "EN", false, 2, out _), "UP-02: another language is another file");
             Check(!run.TryRead("tt1", 1, 1, "DE", true, 2, out _), "UP-02: the HI variant is another file");
@@ -59,12 +59,12 @@ internal static class Program
             Check(run.TryRead("tt1", 1, 1, "DE", false, 2, out string? again) && again == "second",
                 "UP-02: a second write of the same slot replaces the text");
 
-            // Der Lauf räumt seinen Ordner selbst weg.
+            // The run cleans up its folder itself.
             Check(run.Purge() >= 2, "UP-02: the end of the run removes its working files");
             Check(!Directory.Exists(run.Directory), "UP-02: the run directory itself is gone");
             Check(!run.TryRead("tt1", 1, 1, "DE", false, 2, out _), "UP-02: nothing survives the purge");
 
-            // Und ein abgebrochener Lauf wird beim nächsten Start weggeräumt, ein frischer nicht.
+            // And an aborted run is cleaned up at the next start, a fresh one is not.
             string stale = Path.Combine(root, "run-20260101-000000-deadbeef");
             string fresh = Path.Combine(root, "run-20990101-000000-00000000");
             Directory.CreateDirectory(stale);

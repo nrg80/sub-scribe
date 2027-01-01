@@ -40,7 +40,7 @@ public class UploadResult
     public string? SourceId { get; init; }
 
     /// <summary>
-    /// Gets SR-14: what happened to the TITLE when the job was supposed to bring it along (EnsureTitle). The
+    /// Gets SR-14: what happened to the TITLE when the job was supposed to bring it langs (EnsureTitle). The
     /// flow's title ladder decides from it whether it may retry (only when nothing was sent),
     /// whether the pair is decided (title proven, identifier missing) or whether the title stays closed.
     /// </summary>
@@ -184,13 +184,13 @@ public class UploadResult
     /// SR-14: carries the job's title answer onto the result. It is the only thing the flow
     /// still needs from the answer beyond the outcome (ladder, identifier into the store).
     /// </summary>
-    /// <param name="ergebnis">The result of the send.</param>
+    /// <param name="result">The result of the send.</param>
     /// <param name="answer">The engine's answer.</param>
     /// <returns>The same result, with the title answer.</returns>
-    private static UploadResult MitTitel(UploadResult ergebnis, Sources.SourceSendAnswer answer)
+    private static UploadResult WithTitle(UploadResult result, Sources.SourceSendAnswer answer)
     {
-        ergebnis.Title = answer.Title;
-        return ergebnis;
+        result.Title = answer.Title;
+        return result;
     }
 
     public static UploadResult FromAnswer(Sources.SourceSendAnswer answer)
@@ -200,21 +200,21 @@ public class UploadResult
         switch (answer.Outcome)
         {
             case Sources.SourceOutcome.Accepted:
-                return MitTitel(Success(answer.SubmissionId), answer);
+                return WithTitle(Success(answer.SubmissionId), answer);
 
             case Sources.SourceOutcome.Busy:
-                return MitTitel(NoVerdict(answer.Reason ?? "busy", busy: true), answer);
+                return WithTitle(NoVerdict(answer.Reason ?? "busy", busy: true), answer);
 
             case Sources.SourceOutcome.Rejected:
                 string text = answer.Reason ?? "refused";
-                return MitTitel(
+                return WithTitle(
                     IsDuplicate(text) ? Skipped("duplicate-content", text) : Refused(text, text),
                     answer);
 
             default:
                 // Failed: nobody decided. Logging happens at the caller — here it only
                 // states that this is NO verdict.
-                return MitTitel(NoVerdict(answer.Reason ?? "no answer"), answer);
+                return WithTitle(NoVerdict(answer.Reason ?? "no answer"), answer);
         }
     }
 

@@ -191,18 +191,9 @@ public static class SidecarNaming
             suffix += ".forced";
         }
 
-        // DL-20 (operator order 08.10.2026): the slot is ALWAYS written and always two digits.
-        // The number is not decoration — it is the ONLY ordering signal Jellyfin has. It lists the
-        // external tracks in the order the file names sort, so a one-digit slot puts "en.10.srt"
-        // before "en.2.srt" while a bare "en.srt" sorts AFTER "en.99.srt" ('s' from ".srt" > '9').
-        // Measured on prod 08.10.2026 (BCS S01E05, six sidecars): the menu offered "99 – German"
-        // ABOVE "German", i.e. exactly inverted — the kept originals were listed before the
-        // corrected files instead of after them. Two digits keep the alphabet and the numbers in
-        // the same run: "<base>.<lang>.01.srt" … ".99.srt", corrected slots first (1…49), the
-        // reserved originals after them (51…99), exactly as DL-20 intends.
+// DL-20
         string slotSuffix = "."
             + slot.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-        // UP-08: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
         // case ("Movie.deu.01.srt"). Jellyfin accepts two letters, and T and B alike (measured on
         // its file name reader, which checks against TwoLetter, both ThreeLetter and the name);
         // T is chosen so that disk, store and client all say the same.
@@ -299,7 +290,6 @@ public static class SidecarNaming
     /// <summary>
     /// True when a name token marks a hearing-impaired variant rather than a language.
     /// <para>
-    /// Only <c>sdh</c> qualifies. The earlier rule also accepted <c>hi</c>, which is wrong on two
     /// counts: <c>hi</c> is the ISO 639-1 code for <b>Hindi</b> — the mapper maps <c>hin</c> to
     /// <c>HI</c>, so a real Hindi subtitle named <c>Movie.hi.srt</c> was read as a hearing-impaired
     /// marker and, because no language token preceded it, dropped entirely. And nothing in this
@@ -402,7 +392,7 @@ public static class SidecarNaming
     /// <param name="fileNameWithoutExtension">Sidecar name without the .srt extension.</param>
     /// <param name="baseName">Media file name without extension.</param>
     /// <returns>Language (null when the name carries none) with both flags; null when the name is not a sidecar at all.</returns>
-    public static (string? Lang, bool HearingImpaired, bool Forced)? Parse(string fileNameWithoutExtension, string baseName)
+    public static (string? langCode, bool HearingImpaired, bool Forced)? Parse(string fileNameWithoutExtension, string baseName)
     {
         if (string.IsNullOrEmpty(fileNameWithoutExtension))
         {
@@ -430,7 +420,6 @@ public static class SidecarNaming
         int end = parts.Length - 1;
 
         // DL-27: the numbered slot sits LAST and the markers come BEFORE the language token. A
-        // slot is 1-2 digits ("<base>.<lang>.02.srt"), which is also how it is told apart from a
         // 2-letter language or from a marker token. DL-20: the writer always writes TWO digits
         // ("01", not "1"), and this reader accepts both widths, so names written before the switch
         // keep parsing and the migration does not need a compat shim.
@@ -458,10 +447,8 @@ public static class SidecarNaming
             end--;
         }
 
-        // An explicit "und" is a STATEMENT, not an unresolvable token: ISO 639-2 "undetermined".
         // It therefore has to reach the callers as Lang == null — the same shape an unlabelled
         // "<base>.srt" produces — because that is the ONLY shape the language detection reacts to
-        // (UploadPipeline: `if (looseLangResolved == null)` → resolve-und switch, 2 KB floor,
         // QaGates.DetectLanguage). Read as a code instead, MapToSubdl falls back to the first two
         // letters and invents "UN": detection never runs, and the file counts as the language "UN".
         // The other wrong direction is the null TUPLE below (not a sidecar at all) — the file would
@@ -488,7 +475,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
     /// <returns>One entry per recognized sidecar.</returns>
-    public static List<(string Path, string? Lang, bool HearingImpaired, bool Forced)> List(string mediaPath)
+    public static List<(string Path, string? langCode, bool HearingImpaired, bool Forced)> List(string mediaPath)
     {
         var result = new List<(string, string?, bool, bool)>();
         if (string.IsNullOrWhiteSpace(mediaPath))
@@ -503,12 +490,6 @@ public static class SidecarNaming
         {
             foreach (var f in Directory.EnumerateFiles(dir, baseName + "*"))
             {
-                // Operator order 28.11.2026 ("takes the jf from ass to sub"): Jellyfin reads external
-                // subtitles in more than one container, so a language that exists only as `.ass`
-                // (or `.ssa`/`.vtt`/`.sub`) IS present. Listing only `*.srt` made such a language
-                // look absent and the download fetched it a second time — the exact duplicate the
-                // coverage reader exists to prevent. The writer still writes `.srt` only; this is a
-                // READER widening, nothing else.
                 string sidecarExt = Path.GetExtension(f);
                 if (!SidecarExtensions.Contains(sidecarExt, StringComparer.OrdinalIgnoreCase))
                 {
@@ -523,7 +504,7 @@ public static class SidecarNaming
                 var parsed = Parse(Path.GetFileNameWithoutExtension(f), baseName);
                 if (parsed != null)
                 {
-                    result.Add((f, parsed.Value.Lang, parsed.Value.HearingImpaired, parsed.Value.Forced));
+                    result.Add((f, parsed.Value.langCode, parsed.Value.HearingImpaired, parsed.Value.Forced));
                 }
             }
         }
@@ -548,15 +529,13 @@ public static class SidecarNaming
     /// file system.
     /// </para>
     /// <para>
-    /// What is NOT here is deliberate: a stream without a path is no file, and `und` is no
     /// language — both become <c>null</c> instead of being guessed. A name Jellyfin does not
-    /// recognize as a subtitle is missing from this list; it is then also missing for coverage,
     /// which is the safe direction (ask again instead of wrongly concluding).
     /// </para>
     /// </summary>
     /// <param name="streams">Media streams of the item.</param>
     /// <returns>One entry per external subtitle file Jellyfin knows.</returns>
-    public static List<(string Path, string? Lang, bool HearingImpaired, bool Forced)> FromStreams(
+    public static List<(string Path, string? langCode, bool HearingImpaired, bool Forced)> FromStreams(
         IEnumerable<MediaStream>? streams)
     {
         var result = new List<(string, string?, bool, bool)>();
@@ -903,7 +882,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="streams">The item's stream list.</param>
     /// <returns>One triple per mappable, non-bitmap TEXT embedded subtitle track.</returns>
-    public static List<(int SubPos, string Lang, bool HearingImpaired, bool Forced)> EmbeddedTracks(IEnumerable<MediaStream>? streams)
+    public static List<(int SubPos, string langCode, bool HearingImpaired, bool Forced)> EmbeddedTracks(IEnumerable<MediaStream>? streams)
     {
         var result = new List<(int, string, bool, bool)>();
         var all = streams?

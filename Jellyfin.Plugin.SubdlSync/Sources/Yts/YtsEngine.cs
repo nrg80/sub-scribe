@@ -21,9 +21,9 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 /// yts-subs.com as a source: the subtitle archive of the YIFY/YTS film releases. Films only.
 /// <para>
 /// WHY IT SITS WHERE IT SITS. The operator ordered it in front of moviesubtitles.org on 20.12.2026
-/// ("bitte einbauen, vor moviesubtitles"): it answers faster than that site (measured 0,2 s against
-/// 0,4 s) and carries far more titles — but its strength is English (approx. 48.100 films) while
-/// German is thin (approx. 3.900), so it must not stand in front of the sources that carry German.
+/// ("please add it, in front of moviesubtitles"): it answers faster than that site (measured 0.2 s against
+/// 0.4 s) and carries far more titles — but its strength is English (approx. 48,100 films) while
+/// German is thin (approx. 3,900), so it must not stand in front of the sources that carry German.
 /// </para>
 /// <para>
 /// WHAT IT CANNOT DO, and that is measured: no series (the site answers 404 for a series id), no
@@ -80,7 +80,7 @@ public sealed class YtsEngine : ISourceEngine
         UsesEngineEndpoint = true,
 
         // The site is addressed by IMDb id. It has a name search of its own, but the run holds the
-        // id and a name would return the sequel and the remake along with the film.
+        // id and a name would return the sequel and the remake langs with the film.
         SearchesByImdb = true,
         SearchesByTmdb = false,
         SearchesByName = false,
@@ -158,45 +158,45 @@ public sealed class YtsEngine : ISourceEngine
                 "yts-subs.com carries films only — a series id answers 404 there"));
         }
 
-        string? kennung = request.ImdbId;
-        if (string.IsNullOrWhiteSpace(kennung)
-            || !kennung.Trim().StartsWith("tt", StringComparison.OrdinalIgnoreCase))
+        string? identifier = request.ImdbId;
+        if (string.IsNullOrWhiteSpace(identifier)
+            || !identifier.Trim().StartsWith("tt", StringComparison.OrdinalIgnoreCase))
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "yts-subs.com is addressed by its IMDb id — the request carries none"));
         }
 
-        YtsAnswer antwort = await _client.SearchAsync(kennung.Trim(), ct).ConfigureAwait(false);
+        YtsAnswer response = await _client.SearchAsync(identifier.Trim(), ct).ConfigureAwait(false);
 
         _context.Trace?.Invoke(
-            $"yts Suche \"{kennung}\" — {antwort.Rows.Count} Zeile(n) (HTTP {antwort.Status})");
+            $"yts search \"{identifier}\" — {response.Rows.Count} row(s) (HTTP {response.Status})");
 
-        if (antwort.Status == 0)
+        if (response.Status == 0)
         {
-            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
         }
 
-        if (antwort.Status is 429 or 503)
+        if (response.Status is 429 or 503)
         {
-            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(null, antwort.Error));
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(null, response.Error));
         }
 
-        if (!antwort.Found)
+        if (!response.Found)
         {
             // A 404 is a statement about the site's holdings, not about our question: the id is
             // unknown there. That costs no strike and is not an error.
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                "yts-subs.com knows no film under " + kennung.Trim()));
+                "yts-subs.com knows no film under " + identifier.Trim()));
         }
 
-        if (antwort.Error is not null)
+        if (response.Error is not null)
         {
-            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
         }
 
-        var kandidaten = Kandidaten(antwort.Rows, request.Languages);
+        var candidates = Candidates(response.Rows, request.Languages);
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <inheritdoc />
@@ -211,48 +211,48 @@ public sealed class YtsEngine : ISourceEngine
 
         // SR-34 ("we cache everything") for this source too: a row IS one file, so the store takes
         // it as well — the same file asked twice must not cost a second request.
-        string cacheSchluessel = "yts-" + slug + ".srt";
-        if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
-            && ausCache is { Length: > 0 })
+        string cacheKey = "yts-" + slug + ".srt";
+        if (_context.ArchiveCache is { } cacheStore
+            && cacheStore.TryGetBody(cacheKey, out byte[]? fromCache, out _)
+            && fromCache is { Length: > 0 })
         {
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] hit \"{cacheSchluessel}\" — {ausCache.Length} B, Datei aus der Ablage");
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromCache.Length} B, file from the store");
             return new SourceFetchAnswer(
-                ausCache,
+                fromCache,
                 slug + ".srt",
                 slug,
-                SourceNeutral.ContentHash(ausCache))
+                SourceNeutral.ContentHash(fromCache))
             {
                 Status = 200,
                 ServedFromCache = true,
             };
         }
 
-        YtsDownload geholt = await _client.DownloadAsync(slug, ct).ConfigureAwait(false);
-        if (geholt.Bytes.Length == 0)
+        YtsDownload fetched = await _client.DownloadAsync(slug, ct).ConfigureAwait(false);
+        if (fetched.Bytes.Length == 0)
         {
-            return SourceFetchAnswer.Because(geholt.Error is null
+            return SourceFetchAnswer.Because(fetched.Error is null
                 ? SourceFaultInfo.NotFound("yts-subs.com delivered no subtitle")
-                : SourceFaultInfo.Transient(geholt.Error));
+                : SourceFaultInfo.Transient(fetched.Error));
         }
 
-        string name = geholt.FileName.Length > 0 ? geholt.FileName : slug + ".srt";
+        string name = fetched.FileName.Length > 0 ? fetched.FileName : slug + ".srt";
 
-        if (_context.ArchiveCache is { } speicher)
+        if (_context.ArchiveCache is { } store)
         {
-            speicher.PutBody(cacheSchluessel, geholt.Bytes, name);
+            store.PutBody(cacheKey, fetched.Bytes, name);
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] stored \"{cacheSchluessel}\" — {geholt.Bytes.Length} B");
+                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {fetched.Bytes.Length} B");
         }
 
         return new SourceFetchAnswer(
-            geholt.Bytes,
+            fetched.Bytes,
             name,
             slug,
-            SourceNeutral.ContentHash(geholt.Bytes))
+            SourceNeutral.ContentHash(fetched.Bytes))
         {
-            Status = geholt.Status,
+            Status = fetched.Status,
         };
     }
 
@@ -261,13 +261,13 @@ public sealed class YtsEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null, "yts-subs.com has no route to create a title")
             : SourceTitleAnswer.NotAsked;
 
         return Task.FromResult(SourceSendAnswer.Failed(
-            "yts-subs.com offers no upload route — this source only downloads") with { Title = titel });
+            "yts-subs.com offers no upload route — this source only downloads") with { Title = title });
     }
 
     /// <inheritdoc />
@@ -279,7 +279,7 @@ public sealed class YtsEngine : ISourceEngine
     /// </summary>
     /// <param name="languages">The request's languages (<c>EN</c>, <c>eng</c>, <c>ENG</c>).</param>
     /// <returns>The canonical three-letter codes.</returns>
-    public static IReadOnlyCollection<string> Zielsprachen(IEnumerable<string> languages)
+    public static IReadOnlyCollection<string> ResolveTargetLanguages(IEnumerable<string> languages)
         => new HashSet<string>(
             languages.Select(l => LanguageMapper.Canonical(l) ?? l.ToUpperInvariant()),
             StringComparer.Ordinal);
@@ -293,41 +293,41 @@ public sealed class YtsEngine : ISourceEngine
     /// <param name="rows">The rows of the page.</param>
     /// <param name="languages">The request's languages.</param>
     /// <returns>The candidates, in the site's order.</returns>
-    public static IReadOnlyList<SourceCandidate> Kandidaten(
+    public static IReadOnlyList<SourceCandidate> Candidates(
         IReadOnlyList<YtsRow> rows, IEnumerable<string> languages)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
-        var gewuenscht = Zielsprachen(languages ?? Array.Empty<string>());
-        var kandidaten = new List<SourceCandidate>();
+        var requested = ResolveTargetLanguages(languages ?? Array.Empty<string>());
+        var candidates = new List<SourceCandidate>();
 
-        foreach (YtsRow zeile in rows)
+        foreach (YtsRow row in rows)
         {
-            if (zeile.Language.Length == 0)
+            if (row.Language.Length == 0)
             {
                 // A language this table does not carry (the site's "English/ German" pair, "None",
                 // "Big 5 code") is a deliberate skip (UP-37) — it must not land in a foreign bin.
                 continue;
             }
 
-            if (gewuenscht.Count > 0 && !gewuenscht.Contains(zeile.Language))
+            if (requested.Count > 0 && !requested.Contains(row.Language))
             {
                 continue;
             }
 
-            kandidaten.Add(new SourceCandidate(
-                HandlePrefix + zeile.Slug,
-                SourceNeutral.CandidateLanguage(zeile.Language, YtsLanguages.FromSite),
+            candidates.Add(new SourceCandidate(
+                HandlePrefix + row.Slug,
+                SourceNeutral.CandidateLanguage(row.Language, YtsLanguages.FromSite),
                 false,
-                zeile.Slug,
+                row.Slug,
                 false)
             {
-                Downloads = zeile.Rating,
-                Author = zeile.Uploader.Length > 0 ? zeile.Uploader : null,
+                Downloads = row.Rating,
+                Author = row.Uploader.Length > 0 ? row.Uploader : null,
             });
         }
 
-        return kandidaten;
+        return candidates;
     }
 
     /// <summary>Reads the slug out of a handle.</summary>

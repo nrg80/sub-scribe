@@ -130,7 +130,6 @@ public class DownloadRunSummary
     /// </summary>
     public int SkippedNoCandidates { get; set; }
 
-
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
 
@@ -147,7 +146,6 @@ public class DownloadRunSummary
     /// (not the number of episodes served).
     /// </summary>
     public int SeasonPackSubs { get; set; }
-
 
     /// <summary>Gets or sets the count of items skipped by the skip filters (dir/file patterns).</summary>
     public int SkippedByFilter { get; set; }
@@ -218,7 +216,7 @@ public class DownloadRunSummary
                 RejectedFetchedSingle += count;
             }
         }
-        RejectedByReason[reason] = (RejectedByReason.TryGetValue(reason, out int bisher) ? bisher : 0) + count;
+        RejectedByReason[reason] = (RejectedByReason.TryGetValue(reason, out int soFar) ? soFar : 0) + count;
     }
 
     /// <summary>
@@ -234,7 +232,6 @@ public class DownloadRunSummary
     /// LG-06 says since 10.12.2026: a download is the fetch, not the save; the
     /// reject line is a SUBSET of the download counters. The stored increment held to
     /// that, the running figure did not — it passed on only <see cref="Downloaded"/> (the
-    /// saved ones) and next to it <see cref="RejectedCandidates"/> (which also holds never-fetched ones). On the
     /// page it then said "0 downloaded / 3 rejected", which is exactly the contradiction that LG-06(c)
     /// rules out.
     /// </para>
@@ -467,16 +464,12 @@ public sealed class DownloadPipeline : IDisposable
     // marking one's own row as reported after an acceptance, nothing more.
     private readonly Dictionary<string, BadAppleEntity> _queuedRows = new(StringComparer.Ordinal);
 
-    // SR-28 (operator decision 03.12.2026, verbatim: "Lock for the run yes, permanently no."):
-    // candidates whose content was already fetched once in THIS run and rejected as known.
-    // The lock is a field of the run — no database row — and no longer applies to the next run.
-    // Measured: 91 of 100 rejects were duplicates, Person Of Interest S02E01 four fetches
-    // in one minute (04:39/04:40).
-    private readonly HashSet<string> _duplikateImLauf = new(StringComparer.Ordinal);
+// SR-28
+    private readonly HashSet<string> _duplicatesInRun = new(StringComparer.Ordinal);
 
     // UP-41: the lock now outlives the run — 65 days like the report database. Read once
     // per run, so that not every candidate costs a database query.
-    private HashSet<string>? _duplikateGespeichert;
+    private HashSet<string>? _duplicatesStored;
 
     /// <summary>
     /// DL-13: what the last processed item got out of a season pack, or null. Read by the run
@@ -492,7 +485,7 @@ public sealed class DownloadPipeline : IDisposable
     /// pack — the further episodes served from the same archive count neither as a pack nor as a
     /// subtitle, so one delivery is never counted twice. Cleared at the start of a run.
     /// </summary>
-    private readonly HashSet<string> _gezaehlteArchive = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _countedArchives = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Libraries something was actually saved into during this run. DL-28: at the end of the run
@@ -575,7 +568,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <c>moviesubtitles.org/search.php</c> for a movie, got no answer for 90 seconds and the
     /// whole run ended with "download: cancelled … 0 saved", although SubDL was reachable.
     /// </summary>
-    private bool _letzteFrageOhneAntwort;
+    private bool _lastUnansweredQuestion;
 
     /// <summary>
     /// SR-23: how many failures of one source a round tolerates before it drops out of the run. Three,
@@ -606,21 +599,21 @@ public sealed class DownloadPipeline : IDisposable
         }
 
         string griff = cand.Handle ?? string.Empty;
-        int doppelpunkt = griff.IndexOf(':', StringComparison.Ordinal);
-        return doppelpunkt >= 0 && doppelpunkt + 1 < griff.Length ? griff[(doppelpunkt + 1)..] : string.Empty;
+        int colon = griff.IndexOf(':', StringComparison.Ordinal);
+        return colon >= 0 && colon + 1 < griff.Length ? griff[(colon + 1)..] : string.Empty;
     }
 
-    private const int FehlschlaegeBisAusfall = 3;
+    private const int FailuresUntilOutage = 3;
 
     /// <summary>
     /// SR-23: the failures PER SOURCE in this round. The counter lives only as long as the run —
     /// the chain is rebuilt per run (<c>PluginServiceRegistrator</c>), so yesterday's strikes do
-    /// not count along.
+    /// not count langs.
     /// </summary>
     private readonly Dictionary<string, int> _fehlschlaege = new(StringComparer.Ordinal);
 
     /// <summary>SR-24: the start of the strike window per source; no entry means "no open window".</summary>
-    private readonly Dictionary<string, DateTime> _strichFenster = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTime> _dashWindow = new(StringComparer.Ordinal);
 
     /// <summary>
     /// SR-24 (operator order 11.12.2026: "3 strikes only for an error within 60 seconds
@@ -633,7 +626,7 @@ public sealed class DownloadPipeline : IDisposable
     /// With the old 90 s timeout the second strike always fell outside a one-minute window, so a
     /// dead source never reached the third strike and cost its timeout on every single item.
     /// </summary>
-    private const int StrichFensterSekunden = 120;
+    private const int DashWindowSeconds = 120;
 
     /// <summary>
     /// UP-39 (operator order 17.11.2026: "Yep"): records a source as failed in this run
@@ -681,7 +674,7 @@ public sealed class DownloadPipeline : IDisposable
     /// of them has its own stamp inside the window, the entry needs no run.
     /// </summary>
     /// <returns>The keys of the switched-on sources.</returns>
-    private List<string> EingeschalteteQuellen()
+    private List<string> EnabledSources()
         => _sources.Engines
             .Where(e => e.Capabilities.DownloadEnabled)
             .Select(e => e.Capabilities.Key)
@@ -692,11 +685,11 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="ausser">The key that stays out of consideration.</param>
     /// <returns>True when at least one download source is still in the run.</returns>
-    private bool LebtNochEineQuelle(string? ausser = null)
+    private bool AnySourceStillAlive(string? exceptFor = null)
         => _sources.Engines.Any(e =>
             e.Capabilities.DownloadEnabled
-            && !_quellenTot.Contains(e.Capabilities.Key)
-            && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));
+            && !_sourcesDead.Contains(e.Capabilities.Key)
+            && !string.Equals(e.Capabilities.Key, exceptFor, StringComparison.Ordinal));
 
     /// <summary>
     /// RS-16 (operator order 09.12.2026: "Only when 6/6 are out or running is finito" and
@@ -705,41 +698,37 @@ public sealed class DownloadPipeline : IDisposable
     /// without this rule a run with a switched-off source never ends.
     /// </summary>
     /// <returns>How many sources are out and how many there are in total.</returns>
-    private (int Raus, int Gesamt) Quellenlage()
+    private (int Dropped, int SourceTotal) SourceStatus()
     {
-        int gesamt = _sources.Engines.Count;
-        int raus = _sources.Engines.Count(e =>
-            !e.Capabilities.DownloadEnabled || _quellenTot.Contains(e.Capabilities.Key));
-        return (raus, gesamt);
+        int total = _sources.Engines.Count;
+        int outCount = _sources.Engines.Count(e =>
+            !e.Capabilities.DownloadEnabled || _sourcesDead.Contains(e.Capabilities.Key));
+        return (outCount, total);
     }
 
-    private void MerkeQuelleTot(string key, bool sofort = false)
+    private void MarkSourceDead(string key, bool immediate = false)
     {
-        if (string.IsNullOrEmpty(key) || _quellenTot.Contains(key))
+        if (string.IsNullOrEmpty(key) || _sourcesDead.Contains(key))
         {
             return;
         }
 
-        if (!sofort)
+        if (!immediate)
         {
-            int striche = Strich(key);
+            int striche = Dash(key);
 
-            if (striche < FehlschlaegeBisAusfall)
+            if (striche < FailuresUntilOutage)
             {
                 _logger.LogWarning(
                     "[Sub Scribe-D] {Source} did not answer — strike {Strike} of {Limit}, the source keeps its place (RS-06).",
                     _sources.Capabilities(key)?.DisplayName ?? key,
                     striche,
-                    FehlschlaegeBisAusfall);
+                    FailuresUntilOutage);
                 return;
             }
 
-            //  (operator order 28.12.2026: "Keine Sonderrolle fuer subdl"): ONE rule for every
-            // source. The third strike ends its part in THIS run and arms a dedicated fire by the hour
-            // rule — the same shape as an exhausted subsource hour budget (SR-24/SR-24): anchor is the
-            // hour after next, plus 5 to 35 minutes of jitter. The split by quota capability (SR-24)
-            // and the forced pause (SR-24) have fallen.
-            MerkeQuelleTot(key, sofort: true);
+// SR-24
+            MarkSourceDead(key, immediate: true);
             ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                 upload: false,
                 DateTime.UtcNow,
@@ -748,23 +737,23 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        if (!_quellenTot.Add(key))
+        if (!_sourcesDead.Add(key))
         {
             return;
         }
 
-        var (raus, gesamt) = Quellenlage();
+        var (outCount, total) = SourceStatus();
         _logger.LogWarning(
-            "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (UP-39); {Raus} von {Gesamt} raus.",
-            _sources.Capabilities(key)?.DisplayName ?? key, raus, gesamt);
+            "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (UP-39); {Raus} of {SourceTotal} out.",
+            _sources.Capabilities(key)?.DisplayName ?? key, outCount, total);
 
-        if (!LebtNochEineQuelle())
+        if (!AnySourceStillAlive())
         {
             _stopRunNoSources = true;
             _logger.LogWarning(
-                "[Sub Scribe-D] {Raus} von {Gesamt} raus — no download source is left; stopping the run early (UP-39/RS-16).",
-                raus,
-                gesamt);
+                "[Sub Scribe-D] {Raus} of {SourceTotal} out — no download source is left; stopping the run early (UP-39/RS-16).",
+                outCount,
+                total);
         }
     }
 
@@ -792,19 +781,19 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="key">The source key of the source that did not answer.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <param name="summary">The run, when the site carries it — then the case counts as a quota stop.</param>
-    private async Task MerkeNichtantwortAsync(string key, CancellationToken ct, DownloadRunSummary? summary = null)
+    private async Task MarkNoAnswerAsync(string key, CancellationToken ct, DownloadRunSummary? summary = null)
     {
-        string anzeige = _sources.Capabilities(key)?.DisplayName ?? key;
+        string display = _sources.Capabilities(key)?.DisplayName ?? key;
 
-        if (_quellenTot.Contains(key))
+        if (_sourcesDead.Contains(key))
         {
             return; // already out — no second read, no second line
         }
 
-        Sources.SourceQuotaAnswer? kontingent = null;
+        Sources.SourceQuotaAnswer? quotaState = null;
         try
         {
-            kontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+            quotaState = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -817,37 +806,37 @@ public sealed class DownloadPipeline : IDisposable
                 _config.LogMode,
                 _logger,
                 "[Sub Scribe-D] {Source}: the allowance could not be read after a non-answer ({Reason}) — the strike ladder decides (RS-16).",
-                anzeige,
+                display,
                 ex.Message);
         }
 
-        if (kontingent is { } gelesen
-            && gelesen.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+        if (quotaState is { } readCounts
+            && readCounts.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
         {
-            MerkeQuelleTot(key, sofort: true);
+            MarkSourceDead(key, immediate: true);
             if (summary is not null)
             {
                 summary.QuotaStopped++;
             }
 
-            if (gelesen.ResetAtUtc is { } frist)
+            if (readCounts.ResetAtUtc is { } deadlineValue)
             {
                 ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                     upload: false,
-                    frist.UtcDateTime,
-                    gelesen.Window,
+                    deadlineValue.UtcDateTime,
+                    readCounts.Window,
                     key);
             }
 
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe-D] {Source}: allowance spent ({Reason}) — out for the rest of this run, no strike (RS-16).",
-                anzeige,
-                gelesen.Reason ?? gelesen.State.ToString());
+                display,
+                readCounts.Reason ?? readCounts.State.ToString());
             return;
         }
 
-        MerkeQuelleTot(key);
+        MarkSourceDead(key);
     }
 
     /// <summary>UP-39: sources that failed in this run.</summary>
@@ -858,14 +847,14 @@ public sealed class DownloadPipeline : IDisposable
     /// would mean: 1,493 times the same. Once per run is enough — if an allowance runs empty later,
     /// the fetch path catches it (QuotaSpent, SR-41) and takes the source out of the chain.
     /// </summary>
-    private readonly HashSet<string> _abrufKontingentGelesen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _fetchQuotaRead = new(StringComparer.Ordinal);
 
     /// <summary>
     /// SR-24: the sources whose SEARCH allowance was already read in this run. That is a
     /// different pot than <see cref="_abrufKontingentGelesen"/> (fetch): SubDL.com keeps two counters
     /// (search/API calls and fetches), and both can run empty separately.
     /// </summary>
-    private readonly HashSet<string> _suchKontingentGelesen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _searchQuotaRead = new(StringComparer.Ordinal);
 
     /// <summary>UP-39/UP-39: the run ends because no source is left, not because a few items stayed silent.</summary>
     private bool _stopRunNoSources;
@@ -877,7 +866,7 @@ public sealed class DownloadPipeline : IDisposable
     /// applies to this run only; the next one asks all again.
     /// CF-23: what is kept are KEYS (what the source is), not enumeration values (what it is called).
     /// </summary>
-    private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sourcesDead = new(StringComparer.Ordinal);
 
     /// <summary>
     /// SR-24: counts a strike — but only inside the window. If the first strike is more
@@ -885,23 +874,22 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="key">The source key.</param>
     /// <returns>The number of strikes inside the open window.</returns>
-    private int Strich(string key)
+    private int Dash(string key)
     {
-        DateTime jetzt = DateTime.UtcNow;
-        _fehlschlaege.TryGetValue(key, out int bisher);
-        if (bisher == 0
-            || !_strichFenster.TryGetValue(key, out DateTime beginn)
-            || (jetzt - beginn).TotalSeconds > StrichFensterSekunden)
+        DateTime now = DateTime.UtcNow;
+        _fehlschlaege.TryGetValue(key, out int soFar);
+        if (soFar == 0
+            || !_dashWindow.TryGetValue(key, out DateTime windowStart)
+            || (now - windowStart).TotalSeconds > DashWindowSeconds)
         {
-            bisher = 0;
-            _strichFenster[key] = jetzt;
+            soFar = 0;
+            _dashWindow[key] = now;
         }
 
-        int striche = bisher + 1;
+        int striche = soFar + 1;
         _fehlschlaege[key] = striche;
         return striche;
     }
-
 
     // Per-item filename-title fallback (soft mode last rung)
 
@@ -917,7 +905,7 @@ public sealed class DownloadPipeline : IDisposable
     /// the scope of a restart fire — only these sources are asked.
     /// <para>
     /// Null or empty means "all" and is the normal case: anchor, arrival, manual run and deferral never
-    /// set the property. It comes exclusively from the fire that the exhausted sources bring along.
+    /// set the property. It comes exclusively from the fire that the exhausted sources bring langs.
     /// </para>
     /// </summary>
     public IReadOnlyCollection<string>? OnlySources { get; set; }
@@ -926,7 +914,6 @@ public sealed class DownloadPipeline : IDisposable
     // When set, the item loop processes ONLY these item ids (the seeder filled
     // the queue). Null = classic full-scan behaviour (legacy manual runs).
     public HashSet<string>? QueueFilter { get; set; }
-
 
     /// <summary>Per-item outcome report for the queue bookkeeping (fired by ProcessItemAsync).</summary>
     public event Action<string, ItemOutcome>? ItemResult;
@@ -973,12 +960,8 @@ public sealed class DownloadPipeline : IDisposable
         string mediaPath, string content, string audioMap, string? ffmpegForDrift,
         DownloadRunSummary summary, CancellationToken ct, string? itemId = null)
     {
-        //  (operator order 01.12.2026: "Autosync please only for the duration the autosync is invoked
-        // on run"): the row stands from now on at "run" for EXACTLY this call and goes back
-        // afterwards. Before this, the run opened it at the edge of the download (MarkAutoSyncRunning) — it was blue
-        // as long as the download ran, even when there was nothing to fix.
-        var autoSyncZeile = Plugin.Instance?.WorkerRuns;
-        autoSyncZeile?.Start(
+        var autoSyncLine = Plugin.Instance?.WorkerRuns;
+        autoSyncLine?.Start(
             Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey, Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name);
 
         Qa.AutoSyncWorker.Outcome outcome;
@@ -990,7 +973,7 @@ public sealed class DownloadPipeline : IDisposable
         }
         catch
         {
-            autoSyncZeile?.Finish(
+            autoSyncLine?.Finish(
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
@@ -1000,7 +983,7 @@ public sealed class DownloadPipeline : IDisposable
 
         // At the end the run writes its verdict over the whole round (RecordAutoSyncRow); here the
         // row only closes again for this one call, so that it does not stay blue permanently.
-        autoSyncZeile?.Finish(
+        autoSyncLine?.Finish(
             Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
             Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
             outcome.IsBroken ? Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed : Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Ok,
@@ -1012,8 +995,6 @@ public sealed class DownloadPipeline : IDisposable
         summary.FitMsTotal += outcome.ElapsedMs;
         return outcome;
     }
-
-
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadPipeline"/> class.
@@ -1058,7 +1039,6 @@ public sealed class DownloadPipeline : IDisposable
         // states which endpoints exist; the ORDER comes from the configuration (SourceOrder),
         // not from the order of this array.
         // TM-14: the third source (moviesubtitles.org) is included — as a DOWNLOAD endpoint. It has
-        // no upload endpoint, which is why it is also not in the catalog's
         // upload list (SubtitleEndpointCatalog.HasUploadPath).
         // SR-10: every client gets THE SAME archive cache of the run (ST-04) — one store, one
         // deadline, one size limit; which source delivered a file is recorded in the key space
@@ -1098,13 +1078,13 @@ public sealed class DownloadPipeline : IDisposable
         // (UsesEngineEndpoint) is in it with the general engine endpoint. The catalog carries the
         // one statement "this source is part of this build"; DownloadQueryOrder only takes a source
         // if its endpoint is wired. No source name in the flow.
-        var downloadEndpunkte = new List<Api.Endpoints.IDownloadEndpoint>
+        var downloadEndpoints = new List<Api.Endpoints.IDownloadEndpoint>
         {
             new Api.Endpoints.ScribeDownloadEndpoint(api),
             new Api.Endpoints.TvSubtitlesDownloadEndpoint(tvClient),
             new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_msubClient, _logger),
         };
-        downloadEndpunkte.AddRange(_sources.Engines
+        downloadEndpoints.AddRange(_sources.Engines
             .Where(engine => engine.Capabilities.UsesEngineEndpoint)
             .Select(engine => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.OsDownloadEndpoint(
                 engine, Api.Endpoints.Provenance.Provider(engine.Capabilities.Key) ?? default)));
@@ -1115,7 +1095,7 @@ public sealed class DownloadPipeline : IDisposable
         // (`Sources.CachedSearchEngine`, SR-34).
 
         _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
-            downloadEndpunkte,
+            downloadEndpoints,
             new[] { (Api.Endpoints.IUploadEndpoint)new Api.Endpoints.ScribeUploadEndpoint(api) });
     }
 
@@ -1136,13 +1116,12 @@ public sealed class DownloadPipeline : IDisposable
     public async Task<DownloadRunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var summary = new DownloadRunSummary();
-        _abrufKontingentGelesen.Clear();   // SR-41: the allowance is read once per run
-        _suchKontingentGelesen.Clear();    // SR-24: the same for the search allowance
-        _gezaehlteArchive.Clear(); // CF-17: every archive id counts once per run
+        _fetchQuotaRead.Clear();   // SR-41: the allowance is read once per run
+        _searchQuotaRead.Clear();    // SR-24: the same for the search allowance
+        _countedArchives.Clear(); // CF-17: every archive id counts once per run
 
-        // LG-07 (operator order 18.11.2026): the download is measured as well — item list,
-        // item loop and the whole run, one line each at `Detail` (Debug LogMode).
-        var laufTakt = System.Diagnostics.Stopwatch.StartNew();
+// LG-07
+        var runClock = System.Diagnostics.Stopwatch.StartNew();
 
         // LG-04: record that this run was a dry run. It searches, ranks and runs the QA gates,
         // so its summary fills up with numbers, but it saves nothing to disk — the statistics
@@ -1235,18 +1214,7 @@ public sealed class DownloadPipeline : IDisposable
         _watchdog.Heartbeat();
         _watchdog.Start();
 
-        // SR-26 (operator order 02.12.2026: "I want the plugin to work resource-efficiently.
-        // without GB of RAM"): a measured number per run instead of a guess.
-        // `GC.GetTotalAllocatedBytes` counts ALL allocations of the process during the run,
-        // including the ones discarded right away — exactly the figure that makes a run expensive and
-        // that does not show up in `docker stats`, because it was collected long ago. The
-        // starting value is taken HERE, not at process start: foreign work (Jellyfin's
-        // scans, image processing) runs in the same heap and would otherwise distort the number.
-        // Limit of the measurement: if the run overlaps with a scan, it carries that scan's share
-        // as well — the number is then too high, never too low.
-        // SR-28: create the dedicated report database (idempotent) and remove everything expired —
-        // 65 days for every state, done or not. This runs at the start of the run, so that the file
-        // does not grow through old jobs when there is nothing to report.
+// SR-26, SR-28
         _reports.Ensure();
         _reports.PurgeExpired(DateTime.UtcNow);
 
@@ -1276,7 +1244,6 @@ public sealed class DownloadPipeline : IDisposable
         // was fitted against) stays at Verbose. LG-02's "one summary line per direction" is not
         // violated: this is the run START line it already prescribes, carrying one more fact.
         // ST-34: the source counters belong to THIS run — the summary line stands in the finally,
-        // so also when the run aborts (then with the state up to the abort).
         Sources.SourceTraffic.BeginRun(Sources.SourceTraffic.KnownKeys);
 
         LogUtil.Normal(_logger, _config.DownloadDryRun
@@ -1330,12 +1297,12 @@ public sealed class DownloadPipeline : IDisposable
         {
             foreach (var it in block)
             {
-                var (im, tm, _, _, _) = ResolveIds(it);
-                items.Add(QueueSlot.Of(it, string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm)));
+                var (inValue, tm, _, _, _) = ResolveIds(it);
+                items.Add(QueueSlot.Of(it, string.IsNullOrWhiteSpace(inValue) && string.IsNullOrWhiteSpace(tm)));
             }
         }
 
-        LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — {Count} item(s) collected after {Ms} ms (LG-07)", items.Count, laufTakt.ElapsedMilliseconds);
+        LogUtil.Detail(_logger, "[Sub Scribe-D] RUN download — {Count} item(s) collected after {Ms} ms (LG-07)", items.Count, runClock.ElapsedMilliseconds);
         summary.FilesSeen = items.Count;
 
         // (user decision 08.09.2026): id-less items go to the BACK — their
@@ -1381,19 +1348,16 @@ public sealed class DownloadPipeline : IDisposable
         var packQueued = new HashSet<string>(StringComparer.Ordinal);
         // An index loop, not foreach: the pack hand-over INSERTS items behind the current one, and
         // inserting into a list while it is being enumerated throws.
-        var itemTakt = System.Diagnostics.Stopwatch.StartNew();
+        var itemTick = System.Diagnostics.Stopwatch.StartNew();
         for (int pos = 0; pos < items.Count; pos++)
         {
-            // ST-16 (operator order 18.11.2026: "And that in general. So not per track, not
-            // per run, per file"): what the PREVIOUS item wrote now goes into the file.
-            // Until today everything lay in the ST-16 bracket until the end of the run, and a restart in the middle of the
-            // run rolled it back. No-op when nothing is open.
+// ST-16
             Registry.Flush();
 
             // LG-07: how long the previous item took.
-            LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — item {Index}/{Count} {Name} — previous item took {Ms} ms (LG-07)",
-                pos + 1, items.Count, items[pos].Name, itemTakt.ElapsedMilliseconds);
-            itemTakt.Restart();
+            LogUtil.Detail(_logger, "[Sub Scribe-D] RUN download — item {Index}/{Count} {Name} — previous item took {Ms} ms (LG-07)",
+                pos + 1, items.Count, items[pos].Name, itemTick.ElapsedMilliseconds);
+            itemTick.Restart();
 
             // DL-14: the object of this slot — and only this one. An entry that the library
             // no longer knows falls out of the queue instead of ending the run.
@@ -1443,11 +1407,11 @@ public sealed class DownloadPipeline : IDisposable
             // Fine-grained progress: item start + item done (streams inside report via 0.5 steps)
             progress?.Report((idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
             // UP-33/UP-33: the same point goes to the live state — there it counts against the WHOLE
-            // queue (the denominator sits in the dispatcher) and carries this run's counter state along.
+            // queue (the denominator sits in the dispatcher) and carries this run's counter state langs.
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx - 1,
-                downloaded: summary.StatisticDownloaded,          // LG-06: LG-06 also applies while running
+                downloaded: summary.StatisticDownloaded,          
                 rejectedDownload: summary.StatisticRejected,      // LG-06: only what was fetched
                 seasonPacksDownloaded: summary.StatisticSeasonPacks, // LG-06
                 downloadedSubs: summary.DownloadedSubs, // SR-34: files/subs
@@ -1460,7 +1424,7 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx,
-                downloaded: summary.StatisticDownloaded,          // LG-06: LG-06 also applies while running
+                downloaded: summary.StatisticDownloaded,          
                 rejectedDownload: summary.StatisticRejected,      // LG-06: only what was fetched
                 seasonPacksDownloaded: summary.StatisticSeasonPacks, // LG-06
                 downloadedSubs: summary.DownloadedSubs, // SR-34: files/subs
@@ -1468,28 +1432,20 @@ public sealed class DownloadPipeline : IDisposable
                 fittedToAudio: summary.FittedToAudio,
                 fittedToSubtitle: summary.FittedToSubtitle); // UP-51
 
-            // DL-13 (operator order 12.11.2026): when an episode was served from a season pack, the
-            // remaining episodes of that SAME release are worked immediately after it — the archive
-            // is in the cache, so they cost neither a download nor a wait for their own turn. No
-            // completeness check: whatever the release covers gets served.
+// DL-13
             if (_packCover is { } cover)
             {
-                // DL-13: the pack that just served this episode names the other episodes of its own
-                // entry, so the ones already waiting further back in THIS run's queue come along right
-                // behind it. Only the queue — an episode nobody queued stays untouched (operator
-                // order 13.11.2026: "but only those in the queue"). The archive is in the cache, so
-                // they cost no download, and the per-item open-pair check still drops any that have
-                // the language before an API call is made.
+// DL-13
                 var pulled = new List<QueueSlot>();
                 for (int k = items.Count - 1; k > pos; k--)
                 {
-                    var kandidat = items[k];
-                    if (kandidat.Episode is int number
+                    var currentCandidate = items[k];
+                    if (currentCandidate.Episode is int number
                         && cover.Episodes.Contains(number)
-                        && kandidat.Season == cover.Season
-                        && kandidat.SeriesId == cover.SeriesId)
+                        && currentCandidate.Season == cover.Season
+                        && currentCandidate.SeriesId == cover.SeriesId)
                     {
-                        pulled.Insert(0, kandidat);
+                        pulled.Insert(0, currentCandidate);
                         items.RemoveAt(k);
                     }
                 }
@@ -1561,10 +1517,7 @@ public sealed class DownloadPipeline : IDisposable
         _msubClient.DebugTrace -= OnApiTrace;
         _api.Log -= OnApiLog; // TM-04: detach the client's LogInfo channel per run
         _tmdb.Trace -= OnTmdbTrace;
-        // DL-28 (operator order 12.11.2026): a saved subtitle is a file Jellyfin has not seen yet.
-        // After the walk — and only when something was really saved — each affected library gets
-        // the narrow "new and updated files" scan, so the subtitles appear without waiting for the
-        // next full database scan. One call per library, never per file; the run does not wait on it.
+// DL-28
         TriggerLibraryRefreshForSavedSubtitles(summary);
 
         // LG-04: {Rejected} names what was FETCHED AND THROWN AWAY. Without it a run that spent
@@ -1572,7 +1525,7 @@ public sealed class DownloadPipeline : IDisposable
         // "skipped" counts items NOT PROCESSED, so the nine discards sat in no field at all.
         summary.Reject("format-tvst", _tvstFormatRejected, fetched: false); // QA-15 / SR-26 / LG-06
 
-        LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (LG-07)", laufTakt.ElapsedMilliseconds, items.Count);
+        LogUtil.Detail(_logger, "[Sub Scribe-D] RUN download — done after {Ms} ms, {Items} item(s) (LG-07)", runClock.ElapsedMilliseconds, items.Count);
 
         // SR-26: the measurement of the run. `allocated` is the consumption the run CAUSED
         // (sum of all allocations, including the discarded ones); `live heap` is what is still in the
@@ -1669,7 +1622,6 @@ public sealed class DownloadPipeline : IDisposable
 
             // LG-03: keep the partial summary even when the run is cancelled — the caller
             // reads StopRequested and the counters include the work that did land.
-            // ST-34: the summary line of the network work, one per source — stands in the finally, so that it also
             // appears after an abort.
             Sources.SourceTraffic.WriteSummary(_logger, Sources.SourceTraffic.KnownKeys);
 
@@ -1678,21 +1630,21 @@ public sealed class DownloadPipeline : IDisposable
             // the weekly round would be the only one that ever cleans up.
             try
             {
-                int packsWeg = _api.ArchiveDiskCache.Trim();
-                int klangWeg = Qa.AudioFitCache.PruneFile(Plugin.Instance?.DataFolderPath);
-                int antwortWeg = Api.ApiSearchCache.Trim();
-                if (packsWeg + klangWeg + antwortWeg > 0)
+                int packsPath = _api.ArchiveDiskCache.Trim();
+                int audioGone = Qa.AudioFitCache.PruneFile(Plugin.Instance?.DataFolderPath);
+                int responsePath = Api.ApiSearchCache.Trim();
+                if (packsPath + audioGone + responsePath > 0)
                 {
                     _logger.LogInformation(
-                        "[Sub Scribe] Ablagen nach dem Lauf geraeumt: Archiv {Packs}, Audio {Audio}, Antworten {Answers} (ST-04).",
-                        packsWeg,
-                        klangWeg,
-                        antwortWeg);
+                        "[Sub Scribe] Storages cleaned up after the run: archive {Packs}, audio {Audio}, answers {Answers} (ST-04).",
+                        packsPath,
+                        audioGone,
+                        responsePath);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("[Sub Scribe] Ablagen nach dem Lauf nicht geraeumt: {Msg}", ex.Message);
+                _logger.LogWarning("[Sub Scribe] Storages not cleaned up after the run: {Msg}", ex.Message);
             }
 
             // TM-21: the store's summary line belongs to the run — afterwards it starts over.
@@ -1724,7 +1676,6 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>True when the wait completed and the download can be retried.</returns>
     /// <summary>
     /// LG-01 (user decision 09.09.2026): the TMDb call trace goes through ONE gate,
-    /// Verbose. LG-01 (28.09.2026): it also went through Detail, so at Debug mode every
     /// TMDb line appeared twice — Verbose is a SUBSET of Debug, not a separate tier, and
     /// "additionally at Debug (superset)" was the misconception behind the second call.
     /// Measured on the 28.09. download run: 198 duplicated messages, all TMDb.
@@ -1769,15 +1720,15 @@ public sealed class DownloadPipeline : IDisposable
     /// instead of an exhausted daily budget: the fetch went on and burned requests.
     /// </para>
     /// </summary>
-    /// <param name="quelle">The key of the source that sent the 429; null = registry default.</param>
+    /// <param name="source">The key of the source that sent the 429; null = registry default.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>True when work should continue after the wait.</returns>
-    /// <param name="quelleFrist">
+    /// <param name="sourceDeadline">
     /// SR-22: the deadline that the source's <em>answer</em> named (from a 406/429 of the fetch),
     /// or null. It beats everything else — it is the only statement that belongs to the fetch that just
     /// failed.
     /// </param>
-    private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)
+    private async Task<bool> WaitOutDailyLimitAsync(string? source, CancellationToken ct, DateTime? sourceDeadline = null)
     {
         if (!_config.DownloadContinueAfterLimit)
         {
@@ -1798,17 +1749,9 @@ public sealed class DownloadPipeline : IDisposable
             return false;
         }
 
-        // RS-04 (user decision 28.09.2026): the 429 alone does not prove the
-        // allowance is spent — ask the counters first (same source the settings page
-        // shows). A trip that left quota free is a rate-limit respacing, not a
-        // day-long stop: it gets one fire after JobSpacingMinutes.
-        // RS-16 (a) (operator correction 10.12.2026: "But that is a bug", on RS-16 (c)/(d)):
-        // an unreadable answer is NO answer about the allowance. It does not take the source out
-        // of the run, but falls back to the ladder — the daily path applies only to a
-        // CONFIRMED `Spent`.
-        // SR-13: allowance via the status contract.
-        var kontingent = await _sources.QuotaAsync(quelle, forDownload: true, ct).ConfigureAwait(false);
-        var read = kontingent.State switch
+// RS-04, RS-16, SR-13
+        var quotaState = await _sources.QuotaAsync(source, forDownload: true, ct).ConfigureAwait(false);
+        var read = quotaState.State switch
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
@@ -1818,19 +1761,15 @@ public sealed class DownloadPipeline : IDisposable
         };
         if (read == QuotaRead.Paused)
         {
-            // SR-24 (operator order 04.12.2026: "And pause is wrong. I want a recovery fire,
-            // like for the daily limit as well"): the fifth source no longer reports its empty HOUR as
-            // "Paused", but like the daily limit as "Spent" with a deadline — it thus runs through
-            // the same path. This branch stays for a source that pauses on its own: it does not take part
-            // for the rest of the run, without a fire (SR-24).
-            if (!string.IsNullOrEmpty(quelle))
+// SR-24
+            if (!string.IsNullOrEmpty(source))
             {
-                MerkeQuelleTot(quelle, sofort: true);
+                MarkSourceDead(source, immediate: true);
             }
 
             _logger.LogWarning(
                 "[Sub Scribe-D] {Source}: the source reports itself paused — out for this run (SR-24).",
-                quelle ?? "source");
+                source ?? "source");
         }
 
         if (read == QuotaRead.Available)
@@ -1840,7 +1779,7 @@ public sealed class DownloadPipeline : IDisposable
             _logger.LogWarning(
                 "[Sub Scribe-D] 429 is a short-term rate limit — download allowance still has {Remaining}/{Limit} left; "
                 + "run respaced by JobSpacingMinutes, item stays due (RS-04).",
-                kontingent.Remaining, kontingent.Limit);
+                quotaState.Remaining, quotaState.Limit);
             return false;
         }
 
@@ -1851,44 +1790,33 @@ public sealed class DownloadPipeline : IDisposable
         // mst out of the run within 18 seconds, although they were still delivering in that same moment.
         if (read != QuotaRead.Spent)
         {
-            if (!string.IsNullOrEmpty(quelle))
+            if (!string.IsNullOrEmpty(source))
             {
-                MerkeQuelleTot(quelle);   // ladder (RS-06/SR-24), no daily exclusion
+                MarkSourceDead(source);   // ladder (RS-06/SR-24), no daily exclusion
             }
 
             return false;
         }
 
-        // SR-28 (operator correction 30.11.2026: "No retry, no pause"): the allowance is
-        // used up — the source is therefore out for the REST of this run, not only for this
-        // one fetch. Before, every further item asked it again: measured on prod on 30.11.2026
-        // 341 OS calls in 29 minutes, median 4 s apart, the same answer every time ("renewed in
-        // 18 h 23 m"). If another reason is in play (network, access), UP-39 has already taken the
-        // source out; here comes the case that only the source itself knows.
-        if (!string.IsNullOrEmpty(quelle))
+// SR-28, UP-39
+        if (!string.IsNullOrEmpty(source))
         {
             // SR-28: the allowance IS used up — here it stays with the immediate exit (RS-06 covers
             // only the cases in which the source did not explain at all that it cannot go on).
-            MerkeQuelleTot(quelle, sofort: true);
+            MarkSourceDead(source, immediate: true);
         }
 
-        // SR-24 (operator order 29.11.2026: "Furthermore the recovery fire should also be
-        // introduced for ost.com"): the reset comes from the SOURCE that sent the 429. Until here
-        // only `_api.RateLimitResetUtc` stood here — the header of subdl.com. A 429
-        // from opensubtitles.com has no such header, so its fire landed on "next
-        // UTC midnight", although the source names its reset itself (`reset_time_utc`, measured:
-        // 23:59:59 UTC). Order: self-report of the source asked, then the header, then
-        // UTC midnight as an emergency anchor.
-        DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;
-        var reset = quelleReset ?? _api.RateLimitResetUtc;
+// SR-24
+        DateTime? sourceReset = sourceDeadline ?? quotaState.ResetAtUtc?.UtcDateTime;
+        var reset = sourceReset ?? _api.RateLimitResetUtc;
 
-        if (quelleReset.HasValue)
+        if (sourceReset.HasValue)
         {
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe-D] Daily limit of {Source} — it names its own reset {ResetUtc} UTC; the recovery fire hangs on that (SR-24).",
-                quelle ?? "the source",
-                quelleReset.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                source ?? "the source",
+                sourceReset.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         // RS-07/RS-04 (user decision 08.09.2026 evening): the daily-limit 429 carries
@@ -1908,7 +1836,7 @@ public sealed class DownloadPipeline : IDisposable
             // RS-16: an exhausted allowance of ONE source does not end the run as long as another
             // still answers. Measured on 09.12.2026: the run ended at 461 of 1260, although
             // tvsubtitles kept running.
-            if (!LebtNochEineQuelle(quelle))
+            if (!AnySourceStillAlive(source))
             {
                 _logger.LogWarning(
                     "[Sub Scribe-D] Daily limit again and no source is left — run stopped, next scheduled run (RS-16).");
@@ -1917,7 +1845,7 @@ public sealed class DownloadPipeline : IDisposable
 
             _logger.LogWarning(
                 "[Sub Scribe-D] {Source}: allowance spent — it stays out, the run continues with the others (RS-16).",
-                quelle ?? "the source");
+                source ?? "the source");
 
             // The source stays out for the rest of the run (done above); false here means
             // "skip this fetch", NOT "end the run" — that is decided solely by
@@ -1959,19 +1887,19 @@ public sealed class DownloadPipeline : IDisposable
         // consumer, so a jitter-free fire walks straight into the collective-restart
         // herd the jitter exists to avoid. ScheduleRecoveryFire leaves the dicing to the
         // coordinator (30..300 min, crypto RNG, per fire, direction-independent).
-        // SR-24: the fire carries the source along whose allowance is exhausted. When firing, the
+        // SR-24: the fire carries the source langs whose allowance is exhausted. When firing, the
         // run then asks only it — the other engines have missed nothing in the meantime.
         // SR-24: the extra depends on the WINDOW of the statement — the empty hour of the fifth source gets
         // 5..15 min, its day 15..45 min (SR-24), every other source the general 30..300 min (SR-24).
-        var zugabeFenster = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, kontingent.Window)
+        var additionWindow = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(source, quotaState.Window)
             ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
                 ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
             upload: false,
             effectiveReset.ToUniversalTime(),
-            zugabeFenster.Item1,
-            zugabeFenster.Item2,
-            quelle);
+            additionWindow.Item1,
+            additionWindow.Item2,
+            source);
         return false;
     }
 
@@ -1996,13 +1924,7 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        // QA-03 REMOVED (operator order 08.10.2026): the file-missing give-up and its counter are
-        // gone from both pipelines — "Alleinige Aufgabe database refresh". The seeder already refuses
-        // an item whose file is gone before it can enter a queue, so this branch could only fire for
-        // a file that vanished mid-run, and that case is reported as a failure below rather than
-        // counted towards a give-up. The registry cleanup it performed now belongs to the refresh's
-        // phase 3b, which does it by PATH on every run and behind the same fail-safe as its
-        // neighbours.
+// QA-03
 
         // (10.09.2026, user decision): one probe write per directory PER RUN,
         // lazily on first contact — runs BEFORE any API search/download work for this
@@ -2098,14 +2020,7 @@ public sealed class DownloadPipeline : IDisposable
                 _mediaSourceManager.GetMediaStreams(item.Id)),
             listDirectory: false);
 
-        // DL-21 (operator order 08.10.2026): a gate rejection no longer closes a pair. The QA retry
-        // limit is the FIT's budget (DL-21) — it says how often another candidate may be fetched
-        // hoping for a provable correction, not how often a language may be tried. The give-up filter
-        // that used to sit here removed a pair from the work list after N gate rejections, which made
-        // a file whose candidates are all badly ripped look "settled as unavailable" and stopped it
-        // ever being searched again. What still bounds the work on such a file is the download budget
-        // (DL-01) per run, plus the burned-release memory (ST-12) so the same discard is never
-        // fetched twice.
+// DL-01, DL-21, ST-12
         var openStale = openPairs.ToList();
 
         if (openStale.Count == 0)
@@ -2134,26 +2049,21 @@ public sealed class DownloadPipeline : IDisposable
 
         // DL-28: per-item refetch gate — never-searched items (new arrivals) pass
         // immediately; already-searched items only when the interval has elapsed
-        // SR-28: the stamp carries the source state along — a changed state (source added, gone or
+        // SR-28: the stamp carries the source state langs — a changed state (source added, gone or
         // newly switched on) lifts the interval by itself, instead of leaving a verdict about three sources as the
         // answer to a question about four.
         // RS-17: the gate now additionally asks the switched-on sources — if each has its own
         // timestamp inside the window, the entry is not due, even without an overall stamp.
-        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, QuellenFingerabdruck(), EingeschalteteQuellen()))
+        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, SourceFingerprint(), EnabledSources()))
         {
             summary.SkippedItems++;
             summary.SkippedNotDue++;
             return;
         }
 
-        // RS-18 (operator order 09.12.2026: "Memo duration … refetch interval minus 3 h I would
-        // say dynamically"): the deadline of a remembered failure is THIS entry's interval minus
-        // three hours — and the interval comes from the SAME function as the gate above
-        // (`NextAskGap`), so that memo and re-ask do not drift apart. Without an interval
-        // (Manual/Never) there is no deadline; then only the running run remembers.
-        // RS-17: the interval is the interval — an empty answer no longer extends it.
-        TimeSpan takt = DownloadSearchTracker.NextAskGap(refetchGap);
-        _seasonMissTtl = takt > SeasonMissLead ? takt - SeasonMissLead : TimeSpan.Zero;
+// RS-17, RS-18
+        TimeSpan tickWatch = DownloadSearchTracker.NextAskGap(refetchGap);
+        _seasonMissTtl = tickWatch > SeasonMissLead ? tickWatch - SeasonMissLead : TimeSpan.Zero;
 
         // REMOVED (user decision 11.09.2026): move detection was dropped —
         // a moved file is simply treated as new content; MissingLanguages (file
@@ -2273,7 +2183,7 @@ public sealed class DownloadPipeline : IDisposable
 
         if (string.IsNullOrWhiteSpace(imdbId))
         {
-            // (user decision 12.09.2026 "Ne. Direkt starten."): the 60 s
+            // (user decision 12.09.2026 "No. Start right away."): the 60 s
             // metadata wait is GONE — arrival runs go straight to the TMDB ladder
             // when the JF ids are empty. The ladder itself (tmdb->imdb, title
             // search, filename parse) is fast and idempotent; JF metadata that
@@ -2334,9 +2244,7 @@ public sealed class DownloadPipeline : IDisposable
                     int? fnYear = fnParsed.Year;
                     bool fnIsSeries = fnParsed.IsSeries;
                     string? fnImdbFromName = MediaNameParser.ExtractImdbId(fnFileName);
-                    // TM-25 (11.10.2026, operator decision): a parsed title that still carries brackets or
-                    // percent signs is not a title — refusing here keeps the banal mis-hits out ("English"
-                    // → "Johnny English"; a name whose title is only "S01"). 54 of 1224 measured.
+// TM-25
                     bool fnTitleUsable = fnTitle != null && fnTitle.Length >= 2
                         && !fnTitle.AsSpan().ContainsAny(UnusableTitleChars);
                     if (fnTitle != null && !fnTitleUsable)
@@ -2348,12 +2256,7 @@ public sealed class DownloadPipeline : IDisposable
 
                     if (fnTitleUsable && (fnIsSeries != isSeries || fnTitle != title))
                     {
-                        // TM-23/TM-24 (11.10.2026, operator decisions): this fallback CONFIRMS, it never
-                        // guesses. A series without a year is resolved through the episode its name states
-                        // (61 of 70 series names carry no year, and the loose first-hit route was right 4 of
-                        // 14 times). A film without a year stays unresolved instead of being pinned to TMDb's
-                        // most popular namesake. An id the name states counts only when the title route agrees
-                        // with it — one measured entry stated an id belonging to a different film.
+// TM-23, TM-24
                         string? fnNameImdb = null;
                         string? fnNameTmdb = null;
                         if (fnIsSeries && fnParsed.Season is int fnSeason && fnParsed.Episode is int fnEpisode)
@@ -2362,11 +2265,11 @@ public sealed class DownloadPipeline : IDisposable
                         }
                         else if (fnYear is int fnYearAsked)
                         {
-                            var fnStrict = await _tmdb.ResolveByTitleYearAsync(fnTitle!, fnYearAsked, fnIsSeries, ct).ConfigureAwait(false);
-                            if (fnStrict.Found)
+                            var fnVerified = await _tmdb.ResolveVerifiedIdsAsync(fnTitle!, fnYearAsked, fnIsSeries, runtimeSeconds: null, sharePercent: _config.DownloadRuntimeToleranceSharePercent, ct: ct).ConfigureAwait(false);
+                            if (fnVerified.Found)
                             {
-                                fnNameImdb = fnStrict.Imdb;
-                                fnNameTmdb = fnStrict.Tmdb;
+                                fnNameImdb = fnVerified.Imdb;
+                                fnNameTmdb = fnVerified.Tmdb;
                             }
                         }
 
@@ -2401,11 +2304,7 @@ public sealed class DownloadPipeline : IDisposable
                 }
             }
 
-            // DL-02 (operator order 08.10.2026): the IMDb/TMDb match is a HARD criterion — the
-            // switch that could soften it is gone. An item with no resolvable id does not search
-            // SubDL at all. The removed soft mode ran a film_name search on a PARSED FILENAME, and a
-            // title-only hit on a wrong-year release is exactly the mis-download this gate prevents —
-            // the switch that could let it through is gone (no replacement; see DL-02).
+// DL-02
             if (string.IsNullOrWhiteSpace(imdbId) && string.IsNullOrWhiteSpace(tmdbId))
             {
                 summary.SkippedItems++;
@@ -2430,10 +2329,7 @@ public sealed class DownloadPipeline : IDisposable
             imdbId = await _tmdb.ResolveImdbAsync(tmdbId, isSeries, ct).ConfigureAwait(false);
         }
 
-        // DL-02 (operator order 08.10.2026): an id-less item (no IMDB, no TMDB at all) does not
-        // search SubDL, full stop — the switch that once let it continue with the TMDB id alone is
-        // gone. This second gate stays because an item can still arrive here id-less: the TMDB
-        // fetch above needs a tmdb id to begin with, and directed fires never ran the ladder.
+// DL-02
         if (string.IsNullOrWhiteSpace(imdbId) && string.IsNullOrWhiteSpace(tmdbId))
         {
             summary.SkippedItems++;
@@ -2495,12 +2391,7 @@ public sealed class DownloadPipeline : IDisposable
         // whether the whole file can be marked complete.
         var closedLangs = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget (DL-21), so it no
-        // longer removes a language from the search. The removal that used to sit here — "QA-exhausted
-        // pairs are removed BEFORE the search" — was the other half of the give-up the operator
-        // removed; keeping it would have left the same silence at a different place in the run. What
-        // bounds a hopeless file now is the download budget per run (DL-01) and the burned-release
-        // memory (ST-12), both of which leave the search itself intact.
+// DL-01, DL-21, ST-12
 
         // TM-14 (user correction 15.11.2026: "Search engines are queried in order.
         // At the moment there are 2"): the sources are ASKED in the configured order, not merely
@@ -2523,8 +2414,8 @@ public sealed class DownloadPipeline : IDisposable
         // Inside the loop there is NO exit: an empty answer of the first source ends
         // nothing, the next one is asked anyway (TM-14). Only AFTER the loop does it
         // decide whether the item has "no candidates". The ranking of the hits follows the same
-        // list: rank 0 is the source asked first (`quellenRang` further below).
-        var quellenReihenfolge = DownloadQueryOrder(isSeries);
+        // list: rank 0 is the source asked first (`sourceRank` further below).
+        var sourceOrder = DownloadQueryOrder(isSeries);
 
         // The answers of the sources. The main search enters its candidates itself, every
         // additional source its hits per language — after the loop every source asked has run exactly
@@ -2532,29 +2423,25 @@ public sealed class DownloadPipeline : IDisposable
         List<SubtitleCandidate> candidates = new();
         bool usedBackup = false;
         int thresholdPassCount = 0;
-        var fremdProSprache = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.OrdinalIgnoreCase);
+        var foreignProLanguage = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.OrdinalIgnoreCase);
 
-        // UP-50: was der Lauf TATSAECHLICH gefragt hat. Die Zeile "no candidates for [...]" nannte
-        // bisher `missing`, also nur die regulaere Liste — bei einem Titel, dem nur die HI-Fassung fehlt,
-        // stand dort "[]", obwohl sehr wohl nach DEU (HI) gefragt wurde. Das Log behauptete damit einen
-        // Aufruf ohne Zielsprache, den es nicht gab (26.12.2026 als Defekt gelesen).
-        var gefragtSprachen = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        // UP-50: what the run ACTUALLY asked for. The line "no candidates for [...]" previously
+        // named `missing`, i.e. only the regular list — for a title whose HI version was the only one missing,
+        // it showed "[]", although DEU (HI) had indeed been asked for. The log thus claimed a
+        // call without a target language, which did not exist (read as a defect on 26.12.2026).
+        var askedLanguages = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // SR-08 (operator order 21.11.2026: "Every engine works for itself"): the HI hits
-        // are kept PER ENGINE, not in a shared pot. The key is the source;
-        // the collection is read in the order in which the engines were asked
-        // (`quellenReihenfolge`) — see `HiPoolForLanguage` further below.
+// SR-08
         //
         // SR-08 separated the two sides of ONE answer (regular against HI). That was not enough:
-        // the HI hits of all additional sources were afterwards tipped into the list that also feeds the
         // SubDL HI pool — so the HI side of one engine could be filled by the other. Here, therefore,
         // there is a basket PER SOURCE, and none knows the other.
-        var hiProQuelle = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
+        var hiBySource = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
 
         // TM-14: which sources this item ACTUALLY asked, in asking order. The
         // closing line names exactly this list; a skipped source (switch off or not
         // configured) is not in it.
-        var gefragteQuellen = new List<string>();
+        var askedSources = new List<string>();
 
         // TM-14: the query of the main search as its own step. It is more than a search request
         // (id check with backfill, HI pool, quota paths) and therefore remains the block it was;
@@ -2572,36 +2459,29 @@ public sealed class DownloadPipeline : IDisposable
             // requests in ~9 s, SubDL answered 429 and every result was silently discarded as
             // "no candidates".
             // QA-11: the 0.5 s pause before the search is dropped — the PacingHandler now applies it after
-            // EVERY external answer, so also after the previous one. Before, it was doubled (once before
             // the search, once after the answer before it).
             // (16.09.2026, user decision): this pause is the only one before a search. An
             // extra delay sat here once and doubled it — every search waited 2× MinCallPauseSec.
 
-            // RS-16 (operator order 09.12.2026: "But 3 sources are out" and "Very good.
-            // We search something at subdl that we then cannot download"): the main search is
-            // checked ONCE per run against its FETCH pot before it searches. Until here only the
-            // 429 branch below asked, and that reads the SEARCH pot — an empty fetch pot with a free search
-            // thus stayed invisible: measured on 09.12.2026 SubDL stood at 50/50 downloads, had
-            // 1,882/2,000 searches free and was still asked (20 requests in 65 s). A hit that
-            // one may not fetch is none.
-            if (_abrufKontingentGelesen.Add(MainSearchKey))
+// RS-16
+            if (_fetchQuotaRead.Add(MainSearchKey))
             {
-                var abrufTopf = await _sources.QuotaAsync(MainSearchKey, forDownload: true, ct).ConfigureAwait(false);
-                if (abrufTopf.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+                var fetchPot = await _sources.QuotaAsync(MainSearchKey, forDownload: true, ct).ConfigureAwait(false);
+                if (fetchPot.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
                 {
                     summary.QuotaStopped++;
-                    MerkeQuelleTot(MainSearchKey, sofort: true);
-                    if (abrufTopf.ResetAtUtc is { } abrufFrist)
+                    MarkSourceDead(MainSearchKey, immediate: true);
+                    if (fetchPot.ResetAtUtc is { } fetchDeadline)
                     {
                         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
-                            upload: false, abrufFrist.UtcDateTime, abrufTopf.Window, MainSearchKey);
+                            upload: false, fetchDeadline.UtcDateTime, fetchPot.Window, MainSearchKey);
                     }
 
                     _logger.LogWarning(
                         "[Sub Scribe-D] {Source}: download allowance spent ({Reason}) — the search is not asked "
                         + "either, the run continues with the others (RS-16).",
                         MainSearchKey,
-                        abrufTopf.Reason ?? abrufTopf.State.ToString());
+                        fetchPot.Reason ?? fetchPot.State.ToString());
                     return false;
                 }
             }
@@ -2613,17 +2493,13 @@ public sealed class DownloadPipeline : IDisposable
             // NOT the daily limit — wait the short window and retry the SAME search up
             // to 3 times before giving up. Only a real daily-limit 429 aborts the run.
             _watchdog?.Heartbeat();
-            // (16.09.2026, user decision): v2 filename batch (BACKUP) REMOVED — it added a
-            // filename-similarity second pass on top of the v1 search for nothing. With DL-02 hardened
-            // (operator order 08.10.2026) the v1 MAIN search is an ID search, period: no title anchor,
-            // no soft-mode rung. Main path is the episode-exact v1 search (GET /api/v1/subtitles by
-            // imdb/tmdb + season/episode, unpack=1); no v2 search remains in the download path.
-            var ergebnis = await RunV2SearchAsync(
+// DL-02
+            var result = await RunV2SearchAsync(
                 item, mediaPath, imdbId, tmdbId, season, isSeries ? episode : 0, missing, variantMissing, summary, ct);
 
             const int maxTransientRetries = 3;
             int transientAttempt = 0;
-            while (ergebnis.Candidates == null && _api.TransientOverload && transientAttempt < maxTransientRetries)
+            while (result.Candidates == null && _api.TransientOverload && transientAttempt < maxTransientRetries)
             {
                 // LG-12 (rev.10): NO /me diagnostic call - a service_busy 429 is
                 // server overload (or Edge throttling); the run retries briefly and
@@ -2636,7 +2512,7 @@ public sealed class DownloadPipeline : IDisposable
                 await Task.Delay(TimeSpan.FromSeconds(waitSec), ct).ConfigureAwait(false);
                 _watchdog?.Heartbeat();
                 _api.ResetRateLimitFlag(); // clear the transient marker before the retry
-                ergebnis = await RunV2SearchAsync(
+                result = await RunV2SearchAsync(
                     item, mediaPath, imdbId, tmdbId, season, isSeries ? episode : 0, missing, variantMissing, summary, ct);
             }
 
@@ -2644,7 +2520,7 @@ public sealed class DownloadPipeline : IDisposable
             // UP-01 fix (08.09.2026): null = search did not complete (429/5xx/403) — do NOT
             // mark the item "searched"; abort the run so this and all remaining items
             // stay due for the next run instead of being poisoned with garbage results.
-            if (ergebnis.Candidates == null)
+            if (result.Candidates == null)
             {
                 // ST-35: NOT the whole run ends here — only this source. It is no longer
                 // asked for the rest of the run (MerkeQuelleTot), the others keep serving.
@@ -2653,7 +2529,7 @@ public sealed class DownloadPipeline : IDisposable
                     _logger.LogError("[Sub Scribe-D] API key rejected (403) at {File} — this source is out for the rest "
                         + "of the run, the other sources keep working; check credentials (ST-35).",
                         Path.GetFileName(mediaPath));
-                    MerkeQuelleTot(MainSearchKey);
+                    MarkSourceDead(MainSearchKey);
                 }
                 else if (_api.TransientOverload)
                 {
@@ -2663,7 +2539,7 @@ public sealed class DownloadPipeline : IDisposable
                     _logger.LogWarning(
                         "[Sub Scribe-D] SubDL still overloaded (429 service_busy) after {Max} retries — stopping run at {File}; item stays due for the overload fire.",
                         maxTransientRetries, Path.GetFileName(mediaPath));
-                    MerkeQuelleTot(MainSearchKey);   // ST-35
+                    MarkSourceDead(MainSearchKey);   // ST-35
                 }
                 else
                 {
@@ -2675,8 +2551,8 @@ public sealed class DownloadPipeline : IDisposable
                     // item waits for the next regular anchor instead of the reset.
                     // SR-13: allowance via the status contract.
                     // SR-22: the source asked for is the one that searched (the main search source of this run).
-                    var kontingent = await _sources.QuotaAsync(MainSearchKey, forDownload: false, ct).ConfigureAwait(false);
-                    var read = kontingent.State switch
+                    var quotaState = await _sources.QuotaAsync(MainSearchKey, forDownload: false, ct).ConfigureAwait(false);
+                    var read = quotaState.State switch
                     {
                         Sources.SourceQuotaState.Available => QuotaRead.Available,
                         Sources.SourceQuotaState.Spent => QuotaRead.Spent,
@@ -2687,32 +2563,23 @@ public sealed class DownloadPipeline : IDisposable
                     bool searchExhausted = read == QuotaRead.Spent;
                     bool searchUnreadable = read == QuotaRead.Unreadable;
 
-                    // SR-24 (operator announcement 30.11.2026: "On the hourly limit ss pause/remove
-                    // for the current run"): only the HOURLY budget is empty — the source drops out of the chain
-                    // for this run, and NO fire is scheduled. In an hour it is
-                    // back by itself; a fire belongs to the DAILY budget alone.
+// SR-24
                     if (read == QuotaRead.Paused)
                     {
-                        // SR-24 (operator announcement 30.11.2026: "on the hourly limit also a recovery fire, only just
-                        // with plus 2 min to plus 5 min jitter"): the source pauses for this run, and
-                        // the fire stands on the deadline of the answer — reset plus 2 to 5 minutes. The same
-                        // aggregation rule applies as for the day: the latest of all deadlines wins.
+// SR-24
                         summary.QuotaStopped++;
-                        MerkeQuelleTot(MainSearchKey);
-                        DateTime stundenFeuer = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
-                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, stundenFeuer);
+                        MarkSourceDead(MainSearchKey);
+                        DateTime hourFire = quotaState.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, hourFire);
                         _logger.LogWarning(
                             "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (SR-24).",
-                            MainSearchKey, stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                            MainSearchKey, hourFire.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
                         return false;
                     }
-                    // RS-16 (c) (operator correction 10.12.2026: "But that is a bug"): the same rule
-                    // for the SEARCH. An unreadable answer is no answer about the allowance; it does not
-                    // take the main search out of the run for the day, but costs one strike
-                    // (RS-06/SR-24). Only a confirmed `Spent` enters the daily path.
+// RS-06, RS-16, SR-24
                     if (searchUnreadable)
                     {
-                        MerkeQuelleTot(MainSearchKey);
+                        MarkSourceDead(MainSearchKey);
                         _logger.LogWarning(
                             "[Sub Scribe-D] {Source}: search allowance unreadable — strike ladder, no day stop (RS-16).",
                             MainSearchKey);
@@ -2741,7 +2608,7 @@ public sealed class DownloadPipeline : IDisposable
                         // Done, removing it from the queue. `QuotaStopped` is the only flag the
                         // dispatcher reads (ScribeEventDispatcher.CleanupDirectionQueue).
                         summary.QuotaStopped++;
-                        MerkeQuelleTot(MainSearchKey);   // ST-35: only the main search drops out
+                        MarkSourceDead(MainSearchKey);   // ST-35: only the main search drops out
                         // Day-long: anchor on the server's reset (or the fail-safe midnight),
                         // exactly like the download-429 path. Without this the search path
                         // stopped without scheduling anything and nothing retried until the
@@ -2759,7 +2626,7 @@ public sealed class DownloadPipeline : IDisposable
                         // A spent allowance with a clean stop and no fire — still a quota stop (the work
                         // did not happen), so the counter and the queue guard apply.
                         summary.QuotaStopped++;
-                        MerkeQuelleTot(MainSearchKey);   // ST-35: only the main search drops out
+                        MarkSourceDead(MainSearchKey);   // ST-35: only the main search drops out
                         _logger.LogWarning(
                             "[Sub Scribe-D] Search allowance spent — this source is out at {File}; no recovery fire (continue-after-limit is off or arrival run) (RS-04).",
                             Path.GetFileName(mediaPath));
@@ -2769,12 +2636,12 @@ public sealed class DownloadPipeline : IDisposable
                 return false;
             }
 
-            candidates = ergebnis.Candidates;
+            candidates = result.Candidates;
             // SR-08: the HI pool of the main search is the basket of THIS engine — it is not shared with
             // that of an additional source.
-            hiProQuelle[MainSearchKey] = ergebnis.HiCandidates;
-            usedBackup = ergebnis.UsedFilenameFallback;
-            thresholdPassCount = ergebnis.ThresholdPassCount;
+            hiBySource[MainSearchKey] = result.HiCandidates;
+            usedBackup = result.UsedFilenameFallback;
+            thresholdPassCount = result.ThresholdPassCount;
 
             return true;
         }
@@ -2786,19 +2653,19 @@ public sealed class DownloadPipeline : IDisposable
         // QA-10: what the address answered, one short statement per source. It goes into the
         // condensed line, so that "asked: tvsubtitles" no longer has to be claimed: there one finds
         // the status of the site and the number of hits.
-        var antworten = new Dictionary<string, string>(StringComparer.Ordinal);
+        var responses = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // UP-39: which sources did not answer at all in THIS item. A silent item is no
         // verdict; the per-source strike ladder handles a dead site.
-        var ohneAntwort = new List<string>();
+        var withoutAnswer = new List<string>();
 
         // SR-28: which scheduled source was not even asked in this item because it had already
         // failed in the run. That too is no answer — and thus no verdict that may be
         // stamped.
-        int uebersprungeneQuellen = 0;
-        var kuerzlichGefragt = new List<string>();   // RS-17: this source has already seen the entry
+        int skippedSources = 0;
+        var recentAsked = new List<string>();   // RS-17: this source has already seen the entry
 
-        foreach (var engine in quellenReihenfolge)
+        foreach (var engine in sourceOrder)
         {
             ct.ThrowIfCancellationRequested();
 
@@ -2806,28 +2673,20 @@ public sealed class DownloadPipeline : IDisposable
             // them instead of comparing the provider with a constant.
             Sources.SourceCapabilities caps = engine.Capabilities;
             string key = caps.Key;
-            Configuration.SubtitleProvider quelle = Api.Endpoints.Provenance.Provider(key) ?? default;
+            Configuration.SubtitleProvider source = Api.Endpoints.Provenance.Provider(key) ?? default;
 
             // UP-39: a source that has already stayed silent in this run is not asked
             // again — otherwise the timeout costs 90 s per item with no prospect of an answer.
-            if (_quellenTot.Contains(key))
+            if (_sourcesDead.Contains(key))
             {
-                uebersprungeneQuellen++;   // SR-28: not asked is not "nothing found"
+                skippedSources++;   // SR-28: not asked is not "nothing found"
                 continue;
             }
 
-            // RS-17 (operator order 09.12.2026: "Maybe one can skip the sources searched that
-            // were successful within the refetch deadline"): a source that has already asked for this
-            // entry within the deadline is not asked again. It counts as
-            // DONE, not as failed — only thus can the stamp land when in this run
-            // another source is missing. Without this memo every follow-up asks the same sources
-            // again, and the weekly interval never comes about.
-            // RS-17: ONE rule for both sides — `IsSourceDue` computes with `NextAskGap` and the
-            // tolerance from RS-17, exactly like the gate above. Two computations for the same question otherwise
-            // drift apart (finding 09.12.2026).
+// RS-17
             if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key, targets))
             {
-                kuerzlichGefragt.Add(key);
+                recentAsked.Add(key);
                 LogUtil.PerItem(
                     _config.LogMode,
                     _logger,
@@ -2840,7 +2699,6 @@ public sealed class DownloadPipeline : IDisposable
             if (caps.IsMainSearch)
             {
                 // TM-01: a source without what its path needs does not compete — it is
-                // then also not in the list of sources asked.
                 if (!caps.ReadyForDownload)
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -2849,10 +2707,10 @@ public sealed class DownloadPipeline : IDisposable
                     continue;
                 }
 
-                bool hauptsucheLief;
+                bool mainSearchLief;
                 try
                 {
-                    hauptsucheLief = await RunMainSearchAsync().ConfigureAwait(false);
+                    mainSearchLief = await RunMainSearchAsync().ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
@@ -2860,9 +2718,9 @@ public sealed class DownloadPipeline : IDisposable
                     // next source is asked instead of ending the run.
                     _logger.LogWarning(
                         "[{Source}-D] {File} — no answer from the main search (client timeout) — asking the other sources (UP-39).",
-                        Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath));
-                    _letzteFrageOhneAntwort = true;
-                    await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false); // RS-16
+                        Api.Endpoints.Provenance.Name(source), Path.GetFileName(mediaPath));
+                    _lastUnansweredQuestion = true;
+                    await MarkNoAnswerAsync(key, ct, summary).ConfigureAwait(false); // RS-16
                     continue;
                 }
                 catch (OperationCanceledException)
@@ -2870,34 +2728,31 @@ public sealed class DownloadPipeline : IDisposable
                     throw;
                 }
 
-                if (!hauptsucheLief)
+                if (!mainSearchLief)
                 {
                     // ST-35: the main search has failed — the item continues with the remaining
                     // sources (they are asked later in this loop). Before, the whole run ended
-                    // here; that also stopped entries that tvst or mst
                     // could have served.
                     continue;
                 }
 
-                _letzteFrageOhneAntwort = false;
-                gefragteQuellen.Add(key);
+                _lastUnansweredQuestion = false;
+                askedSources.Add(key);
                 _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // RS-17
 
-                // SR-41: the main search also says what it heard. Before, its name stood NAKED in
                 // the list, and "no status readable" could not be told apart from "did not answer"
                 // — an empty answer looked like a system fault. What is counted is the
                 // regular basket; the HI side of this source has its own.
-                antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);
+                responses[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);
                 continue;
             }
 
             // TM-14: an additional source is asked for ALL missing languages — exactly once per
             // language — before the next source takes its turn. Without a missing language there is
-            // nothing to ask; then it is also not in the list of sources asked.
             // SR-23: "nothing to ask" now applies only to the regular side. If the variant is missing,
             // there is very well something to ask this source — otherwise the whole ladder drops out and
             // the HI search becomes a matter of the main search again.
-            bool nurVarianten = false;
+            bool onlyVariants = false;
             if (missing.Count == 0)
             {
                 if (!_config.DownloadHearingImpaired || variantMissing.Count == 0)
@@ -2905,150 +2760,112 @@ public sealed class DownloadPipeline : IDisposable
                     continue;
                 }
 
-                nurVarianten = true;
+                onlyVariants = true;
             }
 
-            // SR-41 (operator correction 30.11.2026: "Didn't we say that on a download quota the
-            // respective engine no longer searches either, with a special case for subsource?"): SR-28 applies
-            // to EVERY source, not only to the main search. If the FETCH allowance of this source is
-            // used up or it is paused, it is not searched at all — a candidate that one
-            // may not fetch is none. Measured on 30.11.2026 on prod: opensubtitles.com stood at
-            // 20/20 fetches and was still asked 40 times, 39 items, 12 errors, 0 hits.
-            // The special case of the fifth source lies in its OWN statement: it keeps no
-            // fetch allowance but rates per window, and its answer reports Spent/Paused already from
-            // the daily/hourly window (SR-41, SR-24). Nothing source-specific is checked here.
-            if (_abrufKontingentGelesen.Add(key))
+// SR-24, SR-28, SR-41
+            if (_fetchQuotaRead.Add(key))
             {
-                var abrufKontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
-                if (abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+                var fetchQuota = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+                if (fetchQuota.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
                 {
                     // RS-16: "no longer asked" is an exclusion, not a strike. Until 12.4.2.58 the
                     // strike version stood here — since the ladder from RS-06 (three strikes), the source thus stayed
                     // in the run although the line said "source not asked this run": measured on 09.12.2026
                     // opensubtitles.com was asked again at 11:18 after this line (timeout, strike 2).
-                    MerkeQuelleTot(key, sofort: true);
+                    MarkSourceDead(key, immediate: true);
                     summary.QuotaStopped++;
 
-                    // SR-24 (operator announcement 01.12.2026: "daily quota exceeded: recovery fire plus 30min
-                    // plus 300 min or later if already one scheduled"): if the statement names a deadline, it becomes
-                    // the fire. The DAILY budget of the fifth source carries one (next UTC midnight
-                    // plus 30..300 min), the HOURLY budget no longer ("no recovery fire"). The collection point
-                    // keeps the later of the two fires — "or later if already one scheduled".
-                    if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
+// SR-24
+                    if (fetchQuota.ResetAtUtc is { } expiryDeadline)
                     {
-                        // SR-24 (operator order 01.12.2026: "Yes, nevertheless apply the
-                        // recovery fire plus 30... 300 minutes to all daily limits. All 3 os, ss, subdl"): the
-                        // diced extra applies to EVERY daily limit, not only to subsource. The path
-                        // via ScheduleRecoveryFire dices it (30..300 min, crypto RNG) and places it
-                        // on the source's deadline; ScheduleRecoveryFireAt does NOT set it.
-                        // Exception: subsource already carries the extra in its own deadline (DayFireAt =
-                        // next UTC midnight + 30..300) — there it would otherwise be added twice.
-                        // SR-24 (operator order 02.12.2026: "please choose the jitter for ss sufficiently at 15 to 45
-                        // minutes. Jitter for os and subdl stays at 30..300 minutes"): the fifth
-                        // source dices its own window, the others stay at 30..300. Both paths
-                        // now dice — SR-42 removed the extra from the bar, so it must not
-                        // be missing here any more (before, the deadline of the fifth source already carried it).
-                        // SR-24: the WINDOW of the statement decides the extra — "hour" gets
-                        // 5..15 min (empty hour), "day" at the fifth source 15..45 min (SR-24),
-                        // everything else the general 30..300 min (SR-24).
-                        // SR-24: the same routing as in the search — the window of the statement
-                        // decides the pot (hour = own fire, day = vote without jitter,
-                        // afterwards one dice throw of 30..240 minutes).
+// SR-24, SR-42
                         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                             upload: false,
-                            ablaufFrist.UtcDateTime,
-                            abrufKontingent.Window,
+                            expiryDeadline.UtcDateTime,
+                            fetchQuota.Window,
                             key);
                     }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (SR-41).",
-                        Path.GetFileName(mediaPath), Api.Endpoints.Provenance.Name(quelle),
-                        abrufKontingent.Reason ?? abrufKontingent.State.ToString());
+                        Path.GetFileName(mediaPath), Api.Endpoints.Provenance.Name(source),
+                        fetchQuota.Reason ?? fetchQuota.State.ToString());
                     continue;
                 }
             }
 
-            // SR-23 (operator order 01.12.2026: "The ladder should also run for hi"):
-            // the variants are missing just like a regular language, so the ladder runs
-            // for them as well — one pass per source and per variant language with `hearingImpaired: true`.
-            // Before, `variantMissing` went exclusively to the main search; tvst and subsource were
-            // not asked at all for a title that was only missing the HI version.
-            var frageListe = new List<(string Lang, bool Variante)>();
-            if (!nurVarianten)
+// SR-23
+            var questionList = new List<(string langCode, bool Variant)>();
+            if (!onlyVariants)
             {
-                foreach (string l in missing) { frageListe.Add((l, false)); }
+                foreach (string l in missing) { questionList.Add((l, false)); }
             }
             if (_config.DownloadHearingImpaired)
             {
-                foreach (string l in variantMissing) { frageListe.Add((l, true)); }
+                foreach (string l in variantMissing) { questionList.Add((l, true)); }
             }
 
-            // UP-50 (operator: "Das sollte längst so sein"): the languages of one side go out in ONE
-            // request per source. The API takes a comma separated list and states the price plainly —
-            // "A search costs 1 request per source", independent of how many languages it names. The
-            // loop before asked once per language, so the second language paid the full price for the
-            // same answer. What still runs per side is only the HI pass, because subdl keeps `hi` in its
-            // key () and the other sources answer both sides with `hi` left out (SR-42).
-            foreach (bool variante in new[] { false, true })
+// SR-42, UP-50
+            foreach (bool variant in new[] { false, true })
             {
-                var sprachen = frageListe
-                    .Where(f => f.Variante == variante)
-                    .Select(f => f.Lang)
+                var languages = questionList
+                    .Where(f => f.Variant == variant)
+                    .Select(f => f.langCode)
                     .Where(l => !string.IsNullOrWhiteSpace(l))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
-                if (sprachen.Count == 0)
+                if (languages.Count == 0)
                 {
                     continue;
                 }
 
                 ct.ThrowIfCancellationRequested();
-                foreach (string s in sprachen)
+                foreach (string s in languages)
                 {
-                    gefragtSprachen.Add(s + (variante ? " (HI)" : string.Empty)); // UP-50
+                    askedLanguages.Add(s + (variant ? " (HI)" : string.Empty)); // UP-50
                 }
 
-                _letzteFrageOhneAntwort = false;
+                _lastUnansweredQuestion = false;
 
                 // SR-08: the HI basket of THIS source. It lives as long as the item, because one
                 // engine delivers several languages — and it is the only one that this source fills.
-                if (!hiProQuelle.TryGetValue(key, out var hiKorb))
+                if (!hiBySource.TryGetValue(key, out var hiBasket))
                 {
-                    hiKorb = new List<SubtitleCandidate>();
-                    hiProQuelle[key] = hiKorb;
+                    hiBasket = new List<SubtitleCandidate>();
+                    hiBySource[key] = hiBasket;
                 }
 
                 // SR-08/SR-08: the method returns only the regular side; what it recognises as HI
                 // lands in `hiKorb` — the HI pool of THIS engine, not in this list and
                 // not in the basket of another source. The step order inside tvst (ZIP →
                 // single entry → HI) is decided by the endpoint; here it arrives finished.
-                var antwort = await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, sprachen, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct).ConfigureAwait(false);
+                var response = await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, languages, tmdbId, mediaPath, mediaHash, hiBasket, variant, ct).ConfigureAwait(false);
 
-                if (_letzteFrageOhneAntwort && !ohneAntwort.Contains(key))
+                if (_lastUnansweredQuestion && !withoutAnswer.Contains(key))
                 {
-                    ohneAntwort.Add(key);
+                    withoutAnswer.Add(key);
                 }
 
                 // UP-50: the answer of one request carries several languages — every candidate is
                 // filed under the language it names. A candidate that names none of the requested
                 // languages stays out of the baskets; it would otherwise be weighed for a language
                 // nobody asked for.
-                foreach (SubtitleCandidate cand in antwort)
+                foreach (SubtitleCandidate cand in response)
                 {
-                    string sprache = sprachen.FirstOrDefault(s => string.Equals(s, cand.Language, StringComparison.OrdinalIgnoreCase))
-                        ?? (sprachen.Count == 1 ? sprachen[0] : null);
-                    if (sprache is null)
+                    string language = languages.FirstOrDefault(s => string.Equals(s, cand.Language, StringComparison.OrdinalIgnoreCase))
+                        ?? (languages.Count == 1 ? languages[0] : null);
+                    if (language is null)
                     {
                         continue;
                     }
 
-                    if (!fremdProSprache.TryGetValue(sprache, out var bisher))
+                    if (!foreignProLanguage.TryGetValue(language, out var soFar))
                     {
-                        bisher = new List<SubtitleCandidate>();
-                        fremdProSprache[sprache] = bisher;
+                        soFar = new List<SubtitleCandidate>();
+                        foreignProLanguage[language] = soFar;
                     }
 
-                    bisher.Add(cand);
+                    soFar.Add(cand);
                 }
             }
 
@@ -3058,10 +2875,10 @@ public sealed class DownloadPipeline : IDisposable
             // CF-23: the status comes from the source's self-report, not from a comparison
             // with its name. If it keeps none, it reports 0 = "no status to read".
             int status = caps.Diagnostics?.LastStatus ?? 0;
-            int trefferZahl = fremdProSprache.Values.Sum(liste => liste.Count(c => c.Provider == quelle));
-            antworten[key] = Api.SiteTrace.Answer(status, trefferZahl);
+            int hitCount = foreignProLanguage.Values.Sum(list => list.Count(c => c.Provider == source));
+            responses[key] = Api.SiteTrace.Answer(status, hitCount);
 
-            gefragteQuellen.Add(key);
+            askedSources.Add(key);
             _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // RS-17
         }
 
@@ -3073,7 +2890,7 @@ public sealed class DownloadPipeline : IDisposable
         // engine in asking order (below in the language loop) — every engine fills only its own side.
         if (!_config.DownloadHearingImpaired)
         {
-            hiProQuelle.Clear();
+            hiBySource.Clear();
         }
 
         // UP-39/UP-39: a silent item is no verdict about the movie. The run ends only when no
@@ -3084,31 +2901,11 @@ public sealed class DownloadPipeline : IDisposable
         // configured interval; new arrivals pass immediately. 5xx errors don't count
         // as a search (fail-open empty result above, but the refetch clock stays off).
         //
-        // UP-25 (defect fixed 02.10.2026): NOT in a dry run. The stamp is a stored verdict
-        // about this item, and a dry run may write none — "what a dry run leaves behind must
-        // not change what a later run finds". Without this guard the clock ran anyway, so a
-        // dry run made every item it reported read as `not due` for the whole refetch
-        // interval: the very run meant to answer "what WOULD happen" silently suppressed the
-        // next real one. Unlike the old download mark there is no invalidation pass to undo
-        // a wrong stamp — the pipeline trusts it — so this one did not self-heal.
-        // TM-14 (user correction 15.11.2026): the interval belongs to the MAIN SEARCH. If it did not run in this
-        // run (its switch off or not configured), it is also not stamped as "asked"
-        // — otherwise a tvst-only run would push the next SubDL search out by the whole
-        // interval, although SubDL was not asked at all.
-        // SR-28: the same principle for the interval itself — half a run is no stamp. If in
-        // this item a scheduled source failed (no answer or already taken out of the run
-        // before), nothing is stamped at all: the item stays due and is asked again in the next run,
-        // instead of counting as "asked" for the whole interval. The sources with which it was
-        // stamped go into the stamp (Entities.LastSearchSources), so that a
-        // changed source state later lifts the interval by itself.
-        // RS-19 (operator decision 09.12.2026: "Do we still need the collector sheet?" — "Yes", it
-        // is to go): there is no collector sheet any more. What was asked stands in the source sheets
-        // (RS-17/RS-19), and those also decide the due date. Only one thing remains here: if something came,
-        // the empty memo falls, so that the next question does not wait for the long interval.
-        if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)
+// RS-17, RS-19, SR-28, TM-14, UP-25
+        if (!_config.DownloadDryRun && askedSources.Count > 0)
         {
             _searchTracker.MarkFound(item.Id.ToString(), targets);
-            if (ohneAntwort.Count > 0 || uebersprungeneQuellen > 0 || kuerzlichGefragt.Count > 0)
+            if (withoutAnswer.Count > 0 || skippedSources > 0 || recentAsked.Count > 0)
             {
                 LogUtil.PerItem(
                     _config.LogMode,
@@ -3116,9 +2913,9 @@ public sealed class DownloadPipeline : IDisposable
                     "[Sub Scribe-D] {File} — asked {Asked} source(s); {Missing} not part of this run, "
                     + "{Recent} already searched within the window (RS-19)",
                     Path.GetFileName(mediaPath),
-                    gefragteQuellen.Count,
-                    ohneAntwort.Count + uebersprungeneQuellen,
-                    kuerzlichGefragt.Count);
+                    askedSources.Count,
+                    withoutAnswer.Count + skippedSources,
+                    recentAsked.Count);
             }
         }
 
@@ -3193,9 +2990,9 @@ public sealed class DownloadPipeline : IDisposable
         {
             int droppedAi = AiTranslatedSubs.Remove(candidates);
             // SR-08: every engine basket is filtered individually — the rule applies per candidate, not per pot.
-            foreach (var hiKorb in hiProQuelle.Values)
+            foreach (var hiBasket in hiBySource.Values)
             {
-                droppedAi += AiTranslatedSubs.Remove(hiKorb);
+                droppedAi += AiTranslatedSubs.Remove(hiBasket);
             }
             if (droppedAi > 0)
             {
@@ -3211,7 +3008,7 @@ public sealed class DownloadPipeline : IDisposable
 
         // Only when ALL sources asked have nothing does the item count as "no candidates"
         // (TM-14).
-        if (candidates.Count == 0 && !fremdProSprache.Values.Any(liste => liste.Count > 0))
+        if (candidates.Count == 0 && !foreignProLanguage.Values.Any(list => list.Count > 0))
         {
             summary.NotAvailable += missing.Count;
             summary.SkippedNoCandidates++;
@@ -3223,18 +3020,14 @@ public sealed class DownloadPipeline : IDisposable
             // was asked, "only SubDL was empty" is the wrong statement.
             LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe-D] {File} — no candidates for [{Langs}] — asked: {Sources}",
                 Path.GetFileName(mediaPath),
-                gefragtSprachen.Count == 0 ? "none" : string.Join(", ", gefragtSprachen), // UP-50
-                gefragteQuellen.Count == 0
+                askedLanguages.Count == 0 ? "none" : string.Join(", ", askedLanguages), // UP-50
+                askedSources.Count == 0
                     ? "none"
-                    : string.Join(", ", gefragteQuellen.Select(q =>
+                    : string.Join(", ", askedSources.Select(q =>
                         (_sources.Capabilities(q)?.Short ?? q)
-                        + (antworten.TryGetValue(q, out var a) ? " (" + a + ")" : string.Empty))));
+                        + (responses.TryGetValue(q, out var a) ? " (" + a + ")" : string.Empty))));
 
-            // RS-17 (operator clarification 10.12.2026: "We no longer have any long stamp"):
-            // the long stamp from DL-28 stood here — an empty answer took the whole entry out of
-            // circulation for seven intervals (up to 30 days). Since RS-17 the source sheets decide
-            // when it is asked again; a stamp over the whole entry would have overwritten that decision.
-            // An empty basket is therefore only a statement in the log.
+// DL-28, RS-17
             return;
         }
 
@@ -3242,19 +3035,19 @@ public sealed class DownloadPipeline : IDisposable
         // leading step of the ranking further below. With two sources that is the same statement as
         // before (tvsubtitles-first ⇔ tvst before SubDL), with three sources it stays correct without rework.
         // CF-23: the rank is a rank of the SOURCE (key), not a comparison with a name.
-        var quellenRang = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (int i = 0; i < quellenReihenfolge.Count; i++)
+        var sourceRank = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < sourceOrder.Count; i++)
         {
-            quellenRang[quellenReihenfolge[i].Capabilities.Key] = i;
+            sourceRank[sourceOrder[i].Capabilities.Key] = i;
         }
 
-        string orderText = quellenReihenfolge.Count == 0
+        string orderText = sourceOrder.Count == 0
             ? "none"
-            : string.Join(", ", quellenReihenfolge.Select(e => e.Capabilities.Short));
+            : string.Join(", ", sourceOrder.Select(e => e.Capabilities.Short));
 
         // CF-23: the address that the family of this media type occupies — from the registry, not from
         // a fixed site name. It stands only as a label of the line.
-        string seitenLabel = _sources.Engines
+        string pageLabel = _sources.Engines
             .FirstOrDefault(e => e.Capabilities.Seat != e.Capabilities.Key && e.Capabilities.Serves(isSeries))
             ?.Capabilities.Key ?? "family";
 
@@ -3264,18 +3057,18 @@ public sealed class DownloadPipeline : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             // DL-19: a version whose name marks it as an audio description ("Sound Description",
-            // "Audio Description", "Hörfilmfassung", "AD") describes noises over an
+            // "Audio Description", "audio-described version", "AD") describes noises over an
             // embedded hearing version — it is no dialogue and is neither fetched nor synchronised.
+            // DL-31: a release name component ".forced" marks a forced subtitle; it is discarded
+            // without save, counter or upload.
             var langCands = candidates
                 .Where(c => c.Language == lang)
                 .Where(c => !Qa.AudioTrackChoice.IsSoundDescriptionRelease(c.ReleaseName))
+                .Where(c => !Qa.AudioTrackChoice.IsForcedRelease(c.ReleaseName))
                 .ToList();
 
-            // SR-08 (operator order 21.11.2026: "Every engine works for itself"): the HI side
-            // of THIS language, engine for engine in the order in which it was asked. No basket
-            // knows another — whoever was asked first also stands first on the HI side, and
-            // an engine without its own HI hits brings no foreign ones along.
-            var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);
+// SR-08
+            var hiCandidates = HiPoolForLanguage(sourceOrder, hiBySource, lang);
 
             // TM-11: before a language counts as "not available", the additional sources get their
             // chance — but only when their switch is on. The hits then run through
@@ -3292,38 +3085,35 @@ public sealed class DownloadPipeline : IDisposable
             // when the first one delivered hits. Who runs first is decided by the leading step
             // of this ranking — no source is lost here.
             //
-            // TM-14, second part (operator order 15.11.2026: "Before the start of the respective endpoint
-            // check whether it is enabled via toggle"): the start of every endpoint asks the
-            // switch via SourceAllowed, not via the toggle directly — the same check stands
-            // before every fetch of a candidate.
+// TM-14
             //
             // TM-14: the hits were fetched ABOVE — once per source and language, BEFORE the exit
             // on an empty main answer. Here the answer is only READ, not fetched again:
             // `fremdProSprache` is the only access to it, and there is no second call that
             // could bypass it (no double fetch, for EVERY source).
-            if (fremdProSprache.TryGetValue(lang, out var fremd) && fremd.Count > 0)
+            if (foreignProLanguage.TryGetValue(lang, out var foreignList) && foreignList.Count > 0)
             {
                 // Append instead of replace (TM-14). The rest of the run (ranking, gates, fit,
                 // store) stays the same — the hits merely come from elsewhere.
-                candidates.AddRange(fremd);
+                candidates.AddRange(foreignList);
                 langCands = candidates.Where(c => c.Language == lang).ToList();
             }
 
-            if (gefragteQuellen.Any(key => key != MainSearchKey))
+            if (askedSources.Any(key => key != MainSearchKey))
             {
                 // One number PER source asked in ONE line: a source that delivered nothing
                 // is thus visible in the log and no longer merely absent (TM-14). The line runs
                 // over the list of sources and not over two fixed names (TM-14) — a third
                 // source stands here without rework. The condition asks whether, apart from the main search,
-                // any source ran along at all; without it the line would be a self-statement.
-                string zaehlung = string.Join(", ", quellenReihenfolge.Select(engine =>
+                // any source ran langs at all; without it the line would be a self-statement.
+                string counting = string.Join(", ", sourceOrder.Select(engine =>
                     langCands.Count(c => Api.Endpoints.Provenance.Name(c.Provider) == engine.Capabilities.Key)
                         .ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " " + engine.Capabilities.Short + " candidate(s)"
-                    + (antworten.TryGetValue(engine.Capabilities.Key, out var a) ? " (" + a + ")" : string.Empty)));
+                    + (responses.TryGetValue(engine.Capabilities.Key, out var a) ? " (" + a + ")" : string.Empty)));
                 // TM-16 (measurement 15.11.2026, first movie run on jf-test): here the label of the
                 // SERIES site stood fixed in the text, although the address asked was moviesubtitles.org. It
-                // now names the address that was ACTUALLY asked: seitenLabel (the seat of the family,
+                // now names the address that was ACTUALLY asked: pageLabel (the seat of the family,
                 // which the registry keeps for this media type)
                 // is the one place where the media type selects a site (series → tvsubtitles,
                 // movie → moviesubtitles). The statement of the line stays unchanged — candidates PER
@@ -3331,8 +3121,8 @@ public sealed class DownloadPipeline : IDisposable
                 // of sources, not over a fixed name.
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[{Src}-D] {File} [{Lang}] — {Counts}, order {Order}",
-                    seitenLabel,
-                    Path.GetFileName(mediaPath), lang, zaehlung, orderText);
+                    pageLabel,
+                    Path.GetFileName(mediaPath), lang, counting, orderText);
             }
 
             if (langCands.Count == 0)
@@ -3365,7 +3155,7 @@ public sealed class DownloadPipeline : IDisposable
                 // ranking is unchanged (pack before text score).
                 // TM-14: "asked first" is a RANK in the asking order, not a comparison with
                 // a particular source — with three sources the same line sorts them correctly.
-                .OrderBy(x => QuellenRang(quellenRang, Api.Endpoints.Provenance.Name(x.Cand.Provider)))
+                .OrderBy(x => SourceRank(sourceRank, Api.Endpoints.Provenance.Name(x.Cand.Provider)))
                 .ThenByDescending(x => x.Pack)
                 .ThenByDescending(x => x.Score)
                 .ToList();
@@ -3391,8 +3181,8 @@ public sealed class DownloadPipeline : IDisposable
                     }
 
                     return !qaKnownRejected.TryGetValue(
-                               Api.Endpoints.Provenance.Name(x.Cand.Provider), out HashSet<string>? verbraucht)
-                           || !verbraucht.Contains(x.Cand.SubdlId);
+                               Api.Endpoints.Provenance.Name(x.Cand.Provider), out HashSet<string>? consumed)
+                           || !consumed.Contains(x.Cand.SubdlId);
                 }).ToList();
 
                 // LG-09: the memory filter dropped candidates without a word. Name what it took
@@ -3417,8 +3207,8 @@ public sealed class DownloadPipeline : IDisposable
                                 || row.ReportedAt != null
                                 || string.IsNullOrWhiteSpace(row.NId)
                                 || string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                || !qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? verbrauchtIds)
-                                || !verbrauchtIds.Contains(row.SourceId))
+                                || !qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? consumedIds)
+                                || !consumedIds.Contains(row.SourceId))
                             {
                                 continue;
                             }
@@ -3429,7 +3219,7 @@ public sealed class DownloadPipeline : IDisposable
                 }
             }
 
-            // DL-03 + DL-03 Stufe 1: try candidates in score order until one passes all checks
+            // DL-03 + DL-03 step 1: try candidates in score order until one passes all checks
             bool savedAny = false;
             int attempts = 0;
 
@@ -3442,17 +3232,10 @@ public sealed class DownloadPipeline : IDisposable
             // the list above carries only numbers, and those do not reveal the source.
             var qaRejectedSources = new Dictionary<string, string>(StringComparer.Ordinal);
             int savedCount = 0;
-            // DL-20 (operator order 08.10.2026): corrected and unprocessed files take their
-            // numbers from OPPOSITE ENDS of the range, so they need counters of their own. One
-            // shared counter would let an unprocessed file consume slot 01 and push a corrected
-            // file to 02 — the operator's rule is that a corrected file starts at 01.
+// DL-20
             int correctedSlotCount = 0;
             int hiCorrectedSlotCount = 0;
-            // DL-21/DL-07 (operator order 08.10.2026): ONE number bounds this walk — the configured
-            // "Auto-Sync attempts and max. download/search limit". It is the same setting that decides
-            // how many candidates per language the SEARCH fetches (DownloadBudget), because the two
-            // were always the same intent: how many candidates the Auto-Sync may pull before it gives
-            // up on this language.
+// DL-07, DL-21
             //
             // The former second cap is GONE. It counted every attempt — gate rejections included — and
             // was checked FIRST, so at equal values it always fired before the limit below: measured by
@@ -3461,18 +3244,9 @@ public sealed class DownloadPipeline : IDisposable
             // with DL-21.
             int walkLimit = Math.Max(0, _config.DownloadQaRetryLimit);
 
-            // DL-21 (operator order 08.10.2026): the Auto-Sync's refusal does NOT end the walk — the
-            // operator asked for the download to REPEAT until a candidate's correction proves itself
-            // against the audio, bounded by the ONE correction-attempts setting (walkLimit above):
+// DL-21
             //
-            //   refusalsThisRun — candidates pulled and handed to the Auto-Sync, which could not prove
-            //                     a correction. Each one is KEPT, so this is also the number of
-            //                     unprocessed files written. Only FITS are counted: a gate rejection
-            //                     (language, structure, min-cues, runtime, FPS) is a verdict on the
-            //                     candidate, not a pull the Auto-Sync worked on — the walk moves on
-            //                     (DL-21).
-            // UP-41 (operator finding 16.11.2026): the hearing-impaired pool is WALKED, and it also
-            // carries the main track when the regular pool ran dry.
+// DL-21, UP-41
             //
             // Two defects it repairs, both visible in one run of Sample Series S02:
             //  * the pool was a single grab (FirstOrDefault) — one candidate, and if it turned out to
@@ -3493,6 +3267,7 @@ public sealed class DownloadPipeline : IDisposable
                 var hiWalk = hiCandidates
                     .Where(c => c.Language == lang && !string.IsNullOrEmpty(c.Url))
                     .Where(c => !Qa.AudioTrackChoice.IsSoundDescriptionRelease(c.ReleaseName))
+                    .Where(c => !Qa.AudioTrackChoice.IsForcedRelease(c.ReleaseName))
                     .OrderByDescending(c => CandidateRank(c, season, episode))
                     .ThenByDescending(c => Score(c, videoBase))
                     .ThenByDescending(c => c.DownloadCount)
@@ -3549,7 +3324,7 @@ public sealed class DownloadPipeline : IDisposable
                     // known — no second fetch, but a skip. The source receives
                     // no request, the allowance stays whole, and the "rejected" counter stays
                     // honest. The lock ends with the run.
-                    if (_duplikateImLauf.Contains(KandidatSchluessel(hi)))
+                    if (_duplicatesInRun.Contains(CandidateKey(hi)))
                     {
                         summary.SkippedItems++;
                         LogUtil.PerItem(_config.LogMode, _logger,
@@ -3558,11 +3333,8 @@ public sealed class DownloadPipeline : IDisposable
                         continue;
                     }
 
-                    // UP-41 (operator order 06.12.2026: "As in the report database"): the same lock
-                    // now applies for 65 days instead of only within the run — the candidate is skipped
-                    // BEFORE the fetch. Measured on 06.12.2026: 88 candidates fetched in one day and rejected as
-                    // known, against 35 stored files; every new run fetched them again.
-                    if (GesperrteKandidaten().Contains(KandidatSchluessel(hi)))
+// UP-41
+                    if (BlockedCandidates().Contains(CandidateKey(hi)))
                     {
                         summary.SkippedItems++;
                         LogUtil.PerItem(_config.LogMode, _logger,
@@ -3625,7 +3397,7 @@ public sealed class DownloadPipeline : IDisposable
 
                             // LG-06: what came via the source counts — even if this gate
                             // discards it right away, and never when the archive cache answered.
-                            ZaehleAbruf(hiDl, hi, hiBytes, summary);
+                            CountFetch(hiDl, hi, hiBytes, summary);
 
                             var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
                             bool hiStructureOk = hiStats != null
@@ -3711,14 +3483,7 @@ public sealed class DownloadPipeline : IDisposable
                                 {
                                     if (!_config.DownloadDryRun)
                                     {
-                                        // DL-20 (operator order 08.10.2026): the HI variant follows the
-                                        // SAME rule as the main track — aligned 01, 02, 03 … upward, not
-                                        // aligned 99, 98, 97 … downward. The HI pool is where the drift
-                                        // lives, so it is the pool most likely to land in the reserved
-                                        // block; leaving this branch on the old rule would put a corrected
-                                        // HI file at 01 beside an unaligned one at 01 as well.
-                                        // DL-27: the shared builder, not a hand-written
-                                        // concatenation — the same rule the reader parses.
+// DL-20, DL-27
                                         bool hiAligned = hiUnsync != null || hiGoodAsDownloaded;
                                         string? hiPath;
                                         if (hiAligned)
@@ -3743,7 +3508,7 @@ public sealed class DownloadPipeline : IDisposable
                                             // would overwrite an unprocessed file already kept — and it is
                                             // counted, because this is the one path where a fetched
                                             // subtitle is not written at all.
-                                            summary.Reject("hi-save-refused", isPack: IstSeasonPack(hi)); // LG-06
+                                            summary.Reject("hi-save-refused", isPack: IsSeasonPack(hi)); // LG-06
                                             LogUtil.PerItem(_config.LogMode, _logger,
                                                 "[Sub Scribe-D] HI SAVE REFUSED {File} [{Lang}] — not aligned and no free slot in the reserved range 51–99; nothing written ({Release})",
                                                 Path.GetFileName(mediaPath), lang, hi.ReleaseName);
@@ -3815,18 +3580,18 @@ public sealed class DownloadPipeline : IDisposable
 
                                                     // Same row as the HI corrected file (see the main path).
                                                     // CF-23: origin and id of the source from one statement.
-                                                    var herkunftHiOriginal = OriginOf(hi, _sources);
+                                                    var originHiOriginal = OriginOf(hi, _sources);
                                                     Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                                         hiOriginalHash, mediaHash, lang, true,
                                                         fileName: Path.GetFileName(hiOriginalPath), path: hiOriginalPath,
                                                         // TM-12: the kept HI original carries its origin as well.
                                                         // The HI pool is SubDL — the mark is that of the HI hit.
-                                                        origin: herkunftHiOriginal.Origin,
-                                                        originId: herkunftHiOriginal.OriginId,
-                                                        subdlDownloadId: herkunftHiOriginal.Subdl,
-                                                        tvSubtitlesDownloadId: herkunftHiOriginal.Tvst,
-                                        osDownloadId: herkunftHiOriginal.Os, ssDownloadId: herkunftHiOriginal.Ss,
-                                                        moviesubtitlesDownloadId: herkunftHiOriginal.Msub));
+                                                        origin: originHiOriginal.Origin,
+                                                        originId: originHiOriginal.OriginId,
+                                                        subdlDownloadId: originHiOriginal.Subdl,
+                                                        tvSubtitlesDownloadId: originHiOriginal.Tvst,
+                                        osDownloadId: originHiOriginal.Os, ssDownloadId: originHiOriginal.Ss,
+                                                        moviesubtitlesDownloadId: originHiOriginal.Msub));
 
                                                     if (_config.LogMode >= LogLevelMode.Verbose)
                                                     {
@@ -3845,24 +3610,23 @@ public sealed class DownloadPipeline : IDisposable
                                         }
 
                                         // CF-23: origin and id of the source from one statement.
-                                        var herkunftHi = OriginOf(hi, _sources);
+                                        var originHi = OriginOf(hi, _sources);
                                         Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                             hiHash, mediaHash, lang, true,
                                             Path.GetFileName(hiPath), hiPath,
                                             // TM-12: every save carries its origin, the HI version too.
-                                            origin: herkunftHi.Origin,
-                                            originId: herkunftHi.OriginId,
-                                            subdlDownloadId: herkunftHi.Subdl,
-                                            tvSubtitlesDownloadId: herkunftHi.Tvst,
-                                        osDownloadId: herkunftHi.Os, ssDownloadId: herkunftHi.Ss,
-                                            moviesubtitlesDownloadId: herkunftHi.Msub));
-                                        if (hiAligned) // DL-21-Nachtrag: HI RecordSuccess only after real success
+                                            origin: originHi.Origin,
+                                            originId: originHi.OriginId,
+                                            subdlDownloadId: originHi.Subdl,
+                                            tvSubtitlesDownloadId: originHi.Tvst,
+                                        osDownloadId: originHi.Os, ssDownloadId: originHi.Ss,
+                                            moviesubtitlesDownloadId: originHi.Msub));
+                                        if (hiAligned) // DL-21-addendum: HI RecordSuccess only after real success
                                         {
                                             // DL-21: a kept HI original is downloaded, but it is NOT a
                                             // success — only a proven HI save resets the QA counter.
                                             _qaFails.RecordSuccess(item.Id.ToString(), lang);
                                         }
-                                        // CF-17: the HI version can also come from an archive — then
                                         // it counts a season pack, not a subtitle.
                                         // LG-06: the fetch is counted above (ZaehleAbruf), so here too
                                         // no second count at the save.
@@ -3901,15 +3665,9 @@ public sealed class DownloadPipeline : IDisposable
                                     // request, so this belongs in the same number as the main-path
                                     // rejects. It was the largest single hole: seven of nine discards
                                     // in the audited run exited here and counted nothing.
-                                    summary.Reject("content-known", isPack: IstSeasonPack(hi)); // LG-06
-                                    // LG-09: fetched, but the content is already known — a distinct
-                                    // outcome that previously looked exactly like "not saved".
-                                    // SR-28: the content is known — the candidate is locked for the REST
-                                    // of this run, so that it is not requested again and again.
-                                    // UP-41: since 06.12.2026 this lock additionally applies for 65
-                                    // days in the report database — the next run skips it BEFORE the
-                                    // fetch (operator: "permanently no", i.e. limited).
-                                    MerkeBekanntenInhalt(hi, mediaPath);
+                                    summary.Reject("content-known", isPack: IsSeasonPack(hi)); // LG-06
+// LG-09, SR-28, UP-41
+                                    RememberKnownContent(hi, mediaPath);
                                     LogUtil.PerItem(_config.LogMode, _logger,
                                         "[Sub Scribe-D] HI reject {File} [{Lang}]: content already known ({Release}) — candidate blocked for this run and for the retention window (SR-28, UP-41)",
                                         Path.GetFileName(mediaPath), lang, hi.ReleaseName);
@@ -3917,14 +3675,7 @@ public sealed class DownloadPipeline : IDisposable
                             }
                             else
                             {
-                                // LG-09: the HI fetch was thrown away by a gate, with the measured
-                                // value — four silent exits produced the "14 searches, 1 file" picture
-                                // that could not be explained from the log at all.
-                                // SR-28 (operator order 03.12.2026, after the measurement "2 of 100
-                                // were actually skips"): a candidate that the source was not
-                                // ALLOWED to answer — allowance exhausted, source out of the run —
-                                // is NO reject. The main path has counted that as a
-                                // skip since SR-41/SR-41; the HI branch counted it as a reject and inflated the counter.
+// LG-09, SR-28, SR-41
                                 if (hiDl.Skipped || hiDl.NoRequest)
                                 {
                                     summary.SkippedItems++;
@@ -3936,7 +3687,7 @@ public sealed class DownloadPipeline : IDisposable
 
                                 // LG-04: fetched and threw the bytes away in a gate — same spend,
                                 // same counter. One increment for every reason in this branch.
-                                summary.Reject("hi-gate", isPack: IstSeasonPack(hi)); // LG-06
+                                summary.Reject("hi-gate", isPack: IsSeasonPack(hi)); // LG-06
                                 string hiRejectReason = !hiBytesUsable
                                     ? (hiBytes == null
                                         ? "no bytes (" + hiDl.Label + ")"
@@ -3950,22 +3701,14 @@ public sealed class DownloadPipeline : IDisposable
                                     "[Sub Scribe-D] HI reject {File} [{Lang}]: {Reason} ({Release})",
                                     Path.GetFileName(mediaPath), lang, hiRejectReason, hi.ReleaseName);
 
-                                // DL-16 (operator order 10.11.2026): the SDH walk measures the SAME
-                                // verdicts as the main track — a cue running over the whole film, a
-                                // span 763 s off the runtime — and said nothing, because only the main
-                                // path filed reports. Measured that morning: two of the run's four
-                                // rejects were exactly this (one film EN structure, DE runtime).
-                                // Same categories, same wording, same switch. Filed HERE and not at run
-                                // end, because the end-of-language flush only runs when nothing was
-                                // saved — and the main subtitle usually IS saved, which is how these
-                                // two findings died.
+// DL-16
                                 string? hiFinding = hiBytes == null
                                     ? null // DL-15: nothing delivered, nothing measured — not a finding
                                     : BrokenSubtitleReports.FindingFromGateFailure(hiRejectReason);
-                                string hiKennung = RemoteIdOf(hi);
+                                string hiId = RemoteIdOf(hi);
                                 if (Sources.SourceSwitches.ReportsBroken(hi.Provider, _config)
                                     && hiFinding != null
-                                    && !string.IsNullOrEmpty(hiKennung))
+                                    && !string.IsNullOrEmpty(hiId))
                                 {
                                     // DL-16: the same rule as the main path — a pack report names
                                     // the file the gate measured. Here the name is the entry the
@@ -3982,7 +3725,7 @@ public sealed class DownloadPipeline : IDisposable
                                         RejectReason.CandidateRejected,
                                         new Dictionary<string, ReportFacts>
                                         {
-                                            [hiKennung] = new ReportFacts(hiKennung, hiFinding, hi.ReleaseName, hiDl.Member)
+                                            [hiId] = new ReportFacts(hiId, hiFinding, hi.ReleaseName, hiDl.Member)
                                         },
                                         "qa");
 
@@ -3990,7 +3733,7 @@ public sealed class DownloadPipeline : IDisposable
                                     {
                                         if (row.ReportedAt == null
                                             && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                            && string.Equals(row.SourceId, hiKennung, StringComparison.Ordinal))
+                                            && string.Equals(row.SourceId, hiId, StringComparison.Ordinal))
                                         {
                                             QueueReport(row);
                                         }
@@ -4002,7 +3745,6 @@ public sealed class DownloadPipeline : IDisposable
                 }
                 return hiSaved;
             }
-
 
             //   correctedSaved  — candidates whose correction WAS applied. Only these end the walk
             //                     (DL-21): an unprocessed file is a fallback, never a "best".
@@ -4038,7 +3780,7 @@ public sealed class DownloadPipeline : IDisposable
                 //
                 // SR-19: where the source can convert itself, a deviating rate is no
                 // exclusion but a task. The candidate then carries both rates and the fetch
-                // sends them along; the decision is made by the CAPABILITY, not by the source name.
+                // sends them langs; the decision is made by the CAPABILITY, not by the source name.
                 Sources.SourceCapabilities? candCaps = _sources.ByKey(Api.Endpoints.Provenance.Name(cand.Provider))?.Capabilities;
                 bool candCanConvert = candCaps?.CanConvertFramerate == true;
                 if (videoFps.HasValue && cand.Fps > 0 && _config.DownloadFpsTolerancePercent > 0)
@@ -4119,7 +3861,6 @@ public sealed class DownloadPipeline : IDisposable
                     RememberSavedLibrary(item, mediaPath); // DL-28
                     ReportOutcome(item, ItemOutcome.Done);
                     // UP-25: `savedAny` stays set on purpose although nothing was saved. It is not
-                    // the mark's only reader: it also decides whether this language counts as a
                     // FAILED run (the QA retry counter below). Clearing it would make every dry run
                     // burn a retry on every language and give up after the limit. The completion
                     // mark is guarded at its own site instead.
@@ -4127,12 +3868,7 @@ public sealed class DownloadPipeline : IDisposable
                     break;
                 }
 
-                // TM-14, second part (operator order 15.11.2026: "Before the start of the respective
-                // endpoint check whether it is enabled via toggle"): the switch of the SOURCE
-                // decides about the fetch, not the list the candidate comes from — the
-                // lists of both sources are mixed since TM-14, so a candidate can come from a
-                // search that ran when the switch was still on. Off means SKIP,
-                // not abort: the other source can carry the rest of the run.
+// TM-14
                 if (!SourceAllowed(cand.Provider))
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -4141,19 +3877,13 @@ public sealed class DownloadPipeline : IDisposable
                     continue;
                 }
 
-                // QA-11 (operator order 16.11.2026: "Yes also rate limit after a file was
-                // downloaded"): the rhythm no longer hangs before the fetch, but after the save. The
-                // pause before stood here since RS-03; it also cost the fetch that then failed,
-                // and it lay before the request instead of after it. Moved to the two places where
-                // a file is really saved (HI and main track).
-                // The 0.5 s API pause is applied by the PacingHandler after every external answer.
+// QA-11, RS-03
                 _watchdog?.Heartbeat();
 
-                // UP-39: the FETCH of the file is also a question to ONE source. If it does not answer,
                 // that is its failure: the next candidate gets its turn, and the source stays out for
                 // the rest of the run. Before, this timeout flew through to the end of the run —
                 // the search part had been protected since UP-39, the fetch part was not.
-                if (_quellenTot.Contains(Api.Endpoints.Provenance.Name(cand.Provider)))
+                if (_sourcesDead.Contains(Api.Endpoints.Provenance.Name(cand.Provider)))
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
                         "[Sub Scribe-D] {File} [{Lang}] — candidate from {Source} skipped: that source stopped answering in this run (UP-39)",
@@ -4172,8 +3902,8 @@ public sealed class DownloadPipeline : IDisposable
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} [{Lang}] — {Source} did not answer while delivering the file (client timeout); trying the next candidate (UP-39).",
                         Path.GetFileName(mediaPath), lang, Api.Endpoints.Provenance.Name(cand.Provider));
-                    _letzteFrageOhneAntwort = true;
-                    await MerkeNichtantwortAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct, summary)
+                    _lastUnansweredQuestion = true;
+                    await MarkNoAnswerAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct, summary)
                         .ConfigureAwait(false); // RS-16
                     continue;
                 }
@@ -4236,11 +3966,8 @@ public sealed class DownloadPipeline : IDisposable
                 {
                     // Quota reset info is logged once by WaitForDailyLimitResetAsync; no second line here.
                     summary.QuotaStopped++;
-                    // ST-35 (operator announcement 22.11.2026: "Only subdl drops out"): the 429 does
-                    // NOT end the run, but takes this source out for the rest of the run. The
-                    // entry stays due (not booked as searched), the next entries continue
-                    // with the remaining sources.
-                    MerkeQuelleTot(MainSearchKey);
+// ST-35
+                    MarkSourceDead(MainSearchKey);
                     return;
                 }
 
@@ -4254,12 +3981,7 @@ public sealed class DownloadPipeline : IDisposable
 
                 if (bytes == null || bytes.Length < 100)
                 {
-                    // DL-16 (operator order 10.11.2026): an empty answer is not a verdict — it is
-                    // asked ONCE more, ten seconds later. Measured that night on "A Bona Fide
-                    // Killer" S01E10/E11: the single candidate answered 200 with nothing at 04:0x
-                    // and delivered 83,119 B a few hours later. Only the SECOND empty answer is a
-                    // finding; that is what the report below is for, and it is the one place where
-                    // the two-failure rule the pipeline dropped in 12.1.12.347 still holds.
+// DL-16
                     bool genuineEmptyNow = dl.GenuineEmpty;
                     if (genuineEmptyNow && _emptyRetried.Add(lang + "|" + cand.Url))
                     {
@@ -4279,8 +4001,8 @@ public sealed class DownloadPipeline : IDisposable
 
                 // LG-06: ONE counter at the fetch, not at the save. It sees both correctly:
                 // the cache (no fetch, no download) and the discarded gate result
-                // (fetch paid, bytes present, subtitle brought along in the container).
-                ZaehleAbruf(dl, cand, bytes, summary);
+                // (fetch paid, bytes present, subtitle brought langs in the container).
+                CountFetch(dl, cand, bytes, summary);
 
                 // LG-06: the container arrived, but no episode out of it — it is counted, and the
                 // next candidate gets its chance. No reject: the fetch delivered something.
@@ -4296,18 +4018,10 @@ public sealed class DownloadPipeline : IDisposable
 
                 if (bytes == null || bytes.Length < 100)
                 {
-                    // SR-41 (operator announcement 30.11.2026): a candidate that the source was not
-                    // ALLOWED to answer (allowance used up, source paused) is no reject.
-                    // Counted separately, with its own line, and without the report paths of the rejects.
-                    // SR-41 (operator question 01.12.2026: "41 downloads rejected after being fetched?"):
-                    // the rule applies to EVERY path without a fetch, not only to the allowance lock.
-                    // Measured in the run 03:52 on prod: 24 "rejected after fetch", of which 23 with the reason
-                    // "no bytes (no request made)" — route `source-off` (the source was already
-                    // out of the run). A reject presupposes a fetch; without a fetch it is a skip.
+// SR-41
                     if (dl.Skipped || dl.NoRequest)
                     {
-                        // SR-41 (operator correction 30.11.2026: "No separate counter"): the skip counts
-                        // into the existing skip pot, not into its own.
+// SR-41
                         summary.SkippedItems++;
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe-D] {File} [{Lang}] — download skip {Release}: {Reason} (SR-41)",
@@ -4318,7 +4032,7 @@ public sealed class DownloadPipeline : IDisposable
                     // LG-04: fetched and thrown away — the bytes came back (or the call answered
                     // without a body) and were discarded, so the request was spent. Counted here,
                     // like every other reject path; LG-09 added the line, LG-04 the number.
-                    summary.Reject("fetch-discarded", isPack: IstSeasonPack(cand)); // LG-06
+                    summary.Reject("fetch-discarded", isPack: IsSeasonPack(cand)); // LG-06
                     // LG-09: no candidate is discarded without a line. This exit had none, so a
                     // fetched-and-thrown-away candidate left no trace at all.
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -4368,22 +4082,13 @@ public sealed class DownloadPipeline : IDisposable
                 // upload→anything). Slot accounting unchanged.
                 _watchdog?.Heartbeat();
 
-                // DL-17 (operator order 02.11.2026): the four content gates are a verdict on a
-                // FILE, not on a candidate. A pack can carry several files for the same episode — a
-                // plain one and an SDH one, two release variants — and a verdict on the first says
-                // nothing about its sibling. So they live in one place here, which lets the same
-                // gates run again on the next file of the SAME archive. That retry costs nothing:
-                // the archive is already on disk (ST-04), only another entry is taken out of it.
+// DL-17, ST-04
                 //
                 // The counters and the burned candidate stay with the CALLER: they belong to the
                 // candidate, and one candidate is burned once, however many of its files failed.
                 string? QaGateFailure(ref byte[] candidateBytes)
                 {
-                    // SR-25 (operator order 02.12.2026: "Then build it as planned"): correction
-                    // and banner cleanup sit in ONE place — at the entrance of the gates — and return
-                    // the cleaned bytes to the caller by `ref`. Before, the
-                    // gate cleaned silently (result discarded) and the storage path a second time; now
-                    // the gate judges exactly the bytes that are written afterwards.
+// SR-25
                     candidateBytes = PrepareFetchedBytes(candidateBytes, lang, Path.GetFileName(mediaPath))
                         ?? candidateBytes;
 
@@ -4400,7 +4105,7 @@ public sealed class DownloadPipeline : IDisposable
                         }
                     }
 
-                    // DL-03 Stufe 2 (structure, fixed part): corruption check on the
+                    // DL-03 step 2 (structure, fixed part): corruption check on the
                     // already-downloaded bytes — free (no extra quota), rejects broken
                     // SRTs (no timings, non-monotonic timestamps, implausible cue
                     // durations) BEFORE they are saved next to the media file.
@@ -4421,7 +4126,7 @@ public sealed class DownloadPipeline : IDisposable
                         return "min-cues (" + (srtStats?.CueCount ?? 0) + ")";
                     }
 
-                    // DL-03 Stufe 2 (runtime): cue span vs item runtime
+                    // DL-03 step 2 (runtime): cue span vs item runtime
                     if (!RuntimeMatches(item, candidateBytes, lang, out string? runtimeReason) && runtimeReason != null)
                     {
                         return "runtime (" + runtimeReason + ")";
@@ -4432,19 +4137,14 @@ public sealed class DownloadPipeline : IDisposable
 
                 string? gateFail = QaGateFailure(ref bytes);
 
-                // SR-28: what the gate measured on THIS file survives the container exit.
-                // Operator objection 03.12.2026, verbatim: "if the sister file is good, the
-                // affected file is not, is it. that heals it for us, but not for the source."
-                // DL-15 says the same; the sibling path further below overrode it.
-                string? ersterBefund = gateFail;
-                string ersterName = packFile?.Name ?? string.Empty;
+// DL-15, SR-28
+                string? firstFinding = gateFail;
+                string firstEntry = packFile?.Name ?? string.Empty;
 
-                // DL-17: before the candidate is given up, ask the archive that is already here for
-                // its next file for this episode. SDH is matched with SDH only (operator order
-                // 02.11.2026) — a plain request never takes an SDH file and vice versa.
+// DL-17
                 if (gateFail != null && packFile != null && cand.UnpackFiles.Count >= 2)
                 {
-                    var weitereBefunde = new List<(string Name, string Grund)>();
+                    var moreFindings = new List<(string Name, string Reason)>();
                     foreach (var sibling in cand.FindUnpackFiles(season, episode, effectiveHi))
                     {
                         if (string.Equals(sibling.Name, packFile.Name, StringComparison.OrdinalIgnoreCase))
@@ -4454,11 +4154,11 @@ public sealed class DownloadPipeline : IDisposable
 
                         // ST-26: a second member of the same container is fetched via the job as well
                         // — with the address handle that the search keeps on the candidate (ST-04).
-                        Sources.ISourceEngine? eigeneQuelle = _sources.ByKey(
+                        Sources.ISourceEngine? ownSource = _sources.ByKey(
                             Api.Endpoints.Provenance.Name(cand.Provider));
-                        byte[]? siblingBytes = eigeneQuelle is null
+                        byte[]? siblingBytes = ownSource is null
                             ? null
-                            : (await eigeneQuelle.FetchAsync(
+                            : (await ownSource.FetchAsync(
                                 new Sources.SourceFetchRequest(
                                     string.IsNullOrEmpty(cand.Handle) ? "u:" + cand.Url : cand.Handle,
                                     MemberName: sibling.Name)
@@ -4486,7 +4186,7 @@ public sealed class DownloadPipeline : IDisposable
                         {
                             // SR-28: this member is a broken FILE as well — collect findings,
                             // do not overwrite. Before, only the last reason remained.
-                            weitereBefunde.Add((sibling.Name, siblingFail));
+                            moreFindings.Add((sibling.Name, siblingFail));
                             gateFail = siblingFail;
                             continue;
                         }
@@ -4497,10 +4197,10 @@ public sealed class DownloadPipeline : IDisposable
                         // SR-28: the container is served for us — the broken files are
                         // not. Every measured finding now goes out as its own report, with the
                         // member name, so that the receiver knows which file is meant.
-                        QueueReportForMember(cand, lang, mediaPath, item, ersterName, ersterBefund);
-                        foreach ((string name, string grund) in weitereBefunde)
+                        QueueReportForMember(cand, lang, mediaPath, item, firstEntry, firstFinding);
+                        foreach ((string name, string reason) in moreFindings)
                         {
-                            QueueReportForMember(cand, lang, mediaPath, item, name, grund);
+                            QueueReportForMember(cand, lang, mediaPath, item, name, reason);
                         }
 
                         bytes = siblingBytes;
@@ -4514,7 +4214,7 @@ public sealed class DownloadPipeline : IDisposable
                 if (gateFail != null)
                 {
                     // Burned fetch (QA gate): the request was spent and nothing is kept.
-                    summary.Reject("qa", isPack: IstSeasonPack(cand)); // LG-04 / DL-17 / SR-26 / LG-06
+                    summary.Reject("qa", isPack: IsSeasonPack(cand)); // LG-04 / DL-17 / SR-26 / LG-06
                     qaRejectedReleases.Add(cand.SubdlId); // burned fetch → memorized
                     // SR-27: the source belongs to the id — otherwise a tvst- or subsource
                     // number is later booked as SubDL and sent via the wrong reporting path.
@@ -4525,36 +4225,30 @@ public sealed class DownloadPipeline : IDisposable
                     // right here, at the end of the run that measured it — a verdict on delivered bytes
                     // reads the same on a second fetch, so waiting for one would confirm nothing.
                     string? gateFinding = BrokenSubtitleReports.FindingFromGateFailure(gateFail);
-                    string kennung = RemoteIdOf(cand);
-                    if (gateFinding != null && !string.IsNullOrEmpty(kennung))
+                    string identifier = RemoteIdOf(cand);
+                    if (gateFinding != null && !string.IsNullOrEmpty(identifier))
                     {
                         // DL-16: a pack has many members and the report must say WHICH one is broken —
                         // otherwise the uploader has to guess. The member name is the one the gate
                         // actually measured; it goes into the finding, and the category is still read
-                        // from the part before it. ST-23: it also travels as its own field, so the
                         // report key separates two broken members of the same pack.
                         if (packFile != null && !string.IsNullOrWhiteSpace(packFile.Name))
                         {
                             gateFinding += " ('" + packFile.Name + "')";
                         }
 
-                        qaRejectedFacts[kennung] = new ReportFacts(kennung, gateFinding, cand.ReleaseName, packFile?.Name);
+                        qaRejectedFacts[identifier] = new ReportFacts(identifier, gateFinding, cand.ReleaseName, packFile?.Name);
 
-                        // DL-15 (operator order 10.11.2026): the finding is filed HERE, not at the end
-                        // of the language walk. That flush only runs when NOTHING was saved for the
-                        // language, so a verdict on candidate 1 died the moment candidate 2 was saved
-                        // — a measured verdict does not improve by the episode being served by another
-                        // upload. Same shape as the SDH filing (DL-16), and the ReportedUtc mark keeps
-                        // the run-end pass from filing it twice.
+// DL-15, DL-16
                         if (Sources.SourceSwitches.ReportsBroken(cand.Provider, _config))
                         {
                             _qaFails.RecordSkippedCandidates(
-                                item.Id.ToString(), lang, new[] { kennung },
+                                item.Id.ToString(), lang, new[] { identifier },
                                 Api.Endpoints.Provenance.Name(cand.Provider),
                                 RejectReason.CandidateRejected,
                                 new Dictionary<string, ReportFacts>
                                 {
-                                    [kennung] = qaRejectedFacts[kennung]
+                                    [identifier] = qaRejectedFacts[identifier]
                                 },
                                 "qa");
 
@@ -4562,7 +4256,7 @@ public sealed class DownloadPipeline : IDisposable
                             {
                                 if (row.ReportedAt == null
                                     && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                    && string.Equals(row.SourceId, kennung, StringComparison.Ordinal))
+                                    && string.Equals(row.SourceId, identifier, StringComparison.Ordinal))
                                 {
                                     QueueReport(row);
                                 }
@@ -4644,9 +4338,7 @@ public sealed class DownloadPipeline : IDisposable
                 bool goodAsDownloaded = false;
                 if (_config.QaDownloadAutoSync)
                 {
-                    // DL-22 (operator order 08.10.2026): the auto-sync is a worker with a contract —
-                    // it is handed the subtitle and hands back a status and its output. The run keeps
-                    // the FILES (01/99) and the counters; the worker owns the outcome.
+// DL-22
                     Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(
                         mediaPath, content, audioMap, ffmpegForDrift, summary, ct,
                         item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
@@ -4685,13 +4377,7 @@ public sealed class DownloadPipeline : IDisposable
                         huntForCorrection = syncResult.CandidateSpecific;
                         huntReason = syncResult.Reason;
 
-                        // DL-21 (operator order 08.10.2026): "no proven gain" is the deploy rule
-                        // DECLINING to move the file — nothing had to move, so the file as downloaded
-                        // IS the good version of this language. The operator's order: no proven gain
-                        // writes 01 AND 99, both the original. So it goes into the upper range (01,
-                        // 02 …), advances the corrected counter, gets a byte-identical copy at 99, and
-                        // ENDS the walk. Hunting on would spend the daily quota looking for a candidate
-                        // that cannot beat a file the fit found nothing wrong with.
+// DL-21
                         goodAsDownloaded = syncResult.AlreadyGood;
                         if (goodAsDownloaded)
                         {
@@ -4729,25 +4415,16 @@ public sealed class DownloadPipeline : IDisposable
 
                 string contentHash = ContentHashRegistry.ComputeHash(content);
 
-                // SR-36 (Betreiber 23.12.2026: "Pruefen konnte man bestenfalls ob das srt es schon
-                // mit genau der checksum da liegt und dann das doppelt schreiben verhindern"):
-                // a fetch whose content already lies beside the media file in the CORRECTED block is
-                // not written a second time. Measured 23.12.2026: the same German subtitle came out of
-                // the archive twice and the run wrote `.deu.02.srt` next to a byte-identical
-                // `.deu.01.srt` (both md5 f7e647842727f0849d1af3bc515eefce); the second file bought
-                // nothing and Jellyfin listed both as the same language. The comparison is the CONTENT
-                // hash and nothing else — a second file that really differs is still written, and the
-                // reserved originals (51+) never count as the copy the operator already has.
+// SR-36
                 if (await IdenticalCorrectedSidecarAsync(contentHash, mediaPath, lang, effectiveHi, ct)
-                        .ConfigureAwait(false) is { } schonDa)
+                        .ConfigureAwait(false) is { } alreadyPresent)
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
                         "[Sub Scribe-D] NOT WRITTEN {File} [{Lang}] — the same content already lies there as {Existing} (same checksum, SR-36); no second file, no second slot",
-                        Path.GetFileName(mediaPath), lang, Path.GetFileName(schonDa));
+                        Path.GetFileName(mediaPath), lang, Path.GetFileName(alreadyPresent));
                     // The existing file is named as the saved path on purpose: a run that was
                     // interrupted after the write and before the library refresh leaves the file
-                    // UNSEEN by Jellyfin — the skip must not also skip the hand-over.
-                    RememberSavedLibrary(item, schonDa);
+                    RememberSavedLibrary(item, alreadyPresent);
                     ReportOutcome(item, ItemOutcome.Done);
                     continue;
                 }
@@ -4759,49 +4436,20 @@ public sealed class DownloadPipeline : IDisposable
 
                 try
                 {
-                    // DL-20 (operator order 08.10.2026): the SLOT now encodes WHICH KIND of file
-                    // this is, and the two kinds number from opposite ends:
+// DL-20
                     //
                     //   corrected ("aligned")          -> 01, 02, 03 … upward, its own counter
                     //   unprocessed (fit refused, or    -> 99, 98, 97 … downward
                     //   the fit switch is off)
                     //
-                    // "Regardless of whether a corrected version exists" is the operator's own
-                    // wording: an unprocessed file takes a reserved slot even when nothing was
-                    // corrected beside it. So the reserved block is no longer only the home of the
-                    // ORIGINAL OF a correction — it is the home of everything that was not aligned.
                     //
-                    // The two counters are separate ON PURPOSE. With one shared counter an
-                    // unprocessed file would consume slot 01 and push the next CORRECTED file to 02,
-                    // while the rule the operator stated is that alignment starts at 01.
                     //
-                    // Slot 1 = "<base>.<lang>.01.srt", further slots "<base>.<lang>.02.srt", …
-                    // (DL-20, two digits) — Jellyfin lists every external file as its own
-                    // selectable track, in the order the NAMES sort.
-                    // DL-27: the name comes from the shared builder, so a name composed here is
-                    // one SidecarNaming.Parse recognizes by construction. A hearing-impaired file
-                    // gets the ".sdh" marker the reader demands — without it the file never counted
-                    // as HI again and the ST-07 reader reported the variant as absent forever.
-                    // DL-21 (operator order 08.10.2026): a "no proven gain" refusal is NOT
-                    // "unprocessed" in that sense — the file needs no correction, so it is the good
-                    // version of the language and takes the upper range (01, 02 …) like a corrected
-                    // file. Its original is written at 99 as well (both are the same bytes).
-                    // Only a refusal that says the file is WRONG (too few cues, a shift beyond the
-                    // limit) keeps the reserved range, where it is a fallback the next run may beat.
+// DL-20, DL-21, DL-27, ST-07
                     bool alignedForNaming = unsyncPayload != null || goodAsDownloaded;
                     string? targetPath;
                     if (alignedForNaming)
                     {
-                        // DL-27 (operator order 08.10.2026: "number the duplicate file sensibly"): the
-                        // slot is planned against the files ACTUALLY in the directory, not counted from
-                        // zero per run. The counter alone was correct while only MISSING languages were
-                        // fetched — nothing could collide. With "Only missing languages" off the same
-                        // language IS fetched over a file that is already there, and a per-run counter
-                        // would hand out `.01` again: `AtomicWriteAsync` moves with `overwrite: true`,
-                        // so the fetch the operator asked for would silently DESTROY the subtitle it
-                        // was meant to sit beside. `PlanTarget` is the shared planner (DL-20) and
-                        // returns the first free corrected slot; it never returns one above
-                        // `CorrectedSlotMax`, so the reserved originals (51–99) stay untouched.
+// DL-20, DL-27
                         var namesHere = SidecarNamesInDirectory(Path.GetDirectoryName(mediaPath) ?? ".");
                         targetPath = namesHere == null
                             ? SidecarNaming.Build(mediaPath, lang, effectiveHi, correctedSlotCount + 1)
@@ -4863,12 +4511,6 @@ public sealed class DownloadPipeline : IDisposable
 
                     // DL-20/DL-20: the untouched original is kept beside the corrected file.
                     //
-                    // Until 07.10.2026 it was kept as a one-entry archive (`<name>.unsynced.zip`),
-                    // which the operator could only reach by unpacking it himself. He ordered that
-                    // replaced (07.10.2026): the original now lands as a LOOSE sidecar named
-                    // `<base>.<lang>.51.srt` — numbered from 51 upward — which Jellyfin lists as
-                    // its own selectable track, titled with the number. He also ordered the archive
-                    // gone; archives already on disk are left exactly as they are.
                     //
                     // The name is the ONLY difference from a normal sidecar: same language token,
                     // same `.sdh` marker when the corrected file is the variant, no marker of its
@@ -4884,19 +4526,7 @@ public sealed class DownloadPipeline : IDisposable
                     // would leave the row pointing at bytes that exist nowhere, and the duplicate
                     // guard would read the file as unknown and upload it.
                     //
-                    // The row is the LOCK, and it is the SAME row the corrected file gets:
-                    // MarkDownloaded. A downloaded row already counts as known content, so both
-                    // readers stop at it without any new vocabulary — the seeder drops the file from
-                    // the queue (IsContentKnown) and the uploader returns duplicate-content. Nothing
-                    // had to be invented for this; every downloaded subtitle is treated this way
-                    // today, and the original is a downloaded subtitle. Guarded by the dry-run flag
-                    // like every other write (UP-31).
-                    // DL-21 (operator order 08.10.2026): for a "no proven gain" file there is nothing
-                    // to correct, so BOTH files are the original — the 01 file and the 99 file carry the
-                    // same subtitle, and the 99 write REUSES the array that went to 01 rather than
-                    // re-encoding the text. Only that makes them identical, and identity is what the
-                    // operator asked for ("beide original"). (For a real correction the 99 copy is the
-                    // ORIGINAL text and therefore differs from the corrected 01 file — unchanged.)
+// DL-21, UP-31
                     byte[]? reservedBytes = unsyncPayload != null
                         ? ContentHashRegistry.EncodeCanonical(unsyncPayload)
                         : (goodAsDownloaded ? writeBytes : null);
@@ -4926,15 +4556,7 @@ public sealed class DownloadPipeline : IDisposable
                                          contentHash,
                                          StringComparison.Ordinal))
                             {
-                                // SR-36 (Betreiber 23.12.2026: "Auch das 5xer braucht nicht mehr
-                                // gespeichert werden wenn es das 0xer schon so gibt"): the reserved
-                                // copy is only worth its place when it holds DIFFERENT content. For a
-                                // "no proven gain" file both files are the same bytes anyway (DL-21),
-                                // and a fit that moved nothing produces the same text on both sides.
-                                // Measured on the library 23.12.2026: 394 of 762 byte-identical
-                                // groups were exactly this pair (.01 == .51), all pure weight. The
-                                // corrected file keeps its registry row and its upload lock; the
-                                // reserved row existed only to describe a file that no longer exists.
+// DL-21, SR-36
                                 LogUtil.PerItem(_config.LogMode, _logger,
                                     "[Sub Scribe-D] original NOT kept for {File} [{Lang}] — the corrected file {Corrected} already holds exactly this content (same checksum, SR-36)",
                                     Path.GetFileName(mediaPath), lang, Path.GetFileName(targetPath));
@@ -4962,7 +4584,7 @@ public sealed class DownloadPipeline : IDisposable
                                 // drops the file from the queue and the uploader returns
                                 // duplicate-content. No new vocabulary, no second mechanism.
                                 // CF-23: origin and id of the source from one statement.
-                                var herkunftOriginal = OriginOf(cand, _sources);
+                                var originOriginal = OriginOf(cand, _sources);
                                 Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                     originalHash, mediaHash, lang, effectiveHi,
                                     fileName: Path.GetFileName(originalPath), path: originalPath,
@@ -4971,12 +4593,12 @@ public sealed class DownloadPipeline : IDisposable
                                     // own row, so IT needs the mark — otherwise a later
                                     // upload does not know where the file belongs (TM-12), and "no reup per
                                     // source" (TM-13) does not see it.
-                                    origin: herkunftOriginal.Origin,
-                                    originId: herkunftOriginal.OriginId,
-                                    subdlDownloadId: herkunftOriginal.Subdl,
-                                    tvSubtitlesDownloadId: herkunftOriginal.Tvst,
-                                        osDownloadId: herkunftOriginal.Os, ssDownloadId: herkunftOriginal.Ss,
-                                    moviesubtitlesDownloadId: herkunftOriginal.Msub));
+                                    origin: originOriginal.Origin,
+                                    originId: originOriginal.OriginId,
+                                    subdlDownloadId: originOriginal.Subdl,
+                                    tvSubtitlesDownloadId: originOriginal.Tvst,
+                                        osDownloadId: originOriginal.Os, ssDownloadId: originOriginal.Ss,
+                                    moviesubtitlesDownloadId: originOriginal.Msub));
 
                                 if (_config.LogMode >= LogLevelMode.Verbose)
                                 {
@@ -5003,45 +4625,30 @@ public sealed class DownloadPipeline : IDisposable
                     // ST-19: the id of the finding stands as `subdlDownloadId` on the mark (Matrix
                     // `SourceId`) — the second place (`embeds.SubdlId`/`sidecars.SubdlId`) has been dropped.
                     // CF-23: origin and id of the source from one statement.
-                    var herkunft = OriginOf(cand, _sources);
+                    var origin = OriginOf(cand, _sources);
                     Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                         contentHash, mediaHash, lang, effectiveHi,
                         Path.GetFileName(targetPath), targetPath,
                         // TM-12: the origin moves into the store — source and its own id.
                         // Without it a later upload would not know where this finding belongs (TM-12).
                         // TM-12: passed by name, so that all four writing sites look the same.
-                        origin: herkunft.Origin,
-                        originId: herkunft.OriginId,
+                        origin: origin.Origin,
+                        originId: origin.OriginId,
                         // TM-12: and additionally into the source's and direction's own field.
-                        subdlDownloadId: herkunft.Subdl,
-                        tvSubtitlesDownloadId: herkunft.Tvst,
-                                        osDownloadId: herkunft.Os, ssDownloadId: herkunft.Ss,
-                        moviesubtitlesDownloadId: herkunft.Msub));
-                    if (alignedForNaming) // DL-21-Nachtrag: main RecordSuccess only after real success
+                        subdlDownloadId: origin.Subdl,
+                        tvSubtitlesDownloadId: origin.Tvst,
+                                        osDownloadId: origin.Os, ssDownloadId: origin.Ss,
+                        moviesubtitlesDownloadId: origin.Msub));
+                    if (alignedForNaming) // DL-21-addendum: main RecordSuccess only after real success
                     {
                         // DL-21: a kept original is downloaded, but it is NOT a success — only a
                         // proven (aligned or already-good) save resets the QA counter.
                         _qaFails.RecordSuccess(item.Id.ToString(), lang);
                     }
 
-                    // TM-14 (operator order 15.11.2026: "a found one that meets the significance
-                    // (with auto sync, otherwise just downloaded) counts as successfully downloaded"):
-                    // with auto-sync only a version that passed the significance is successful.
-                    // A kept original version is downloaded — the file is there, after all —, but
-                    // not successful; the pair thus stays open (DL-21). With auto-sync off there is
-                    // no fit and therefore no difference: every fetch counts.
-                    // CF-17: a zip is a season pack. If the bytes come from an archive, the
-                    // first episode served counts ONE season pack, and the further episodes from the same
-                    // archive count nothing at all — neither as a pack nor as a subtitle.
-                    // SR-35 (measured 30.11.2026): the significance decides HOW a finding counts — not
-                    // WHETHER it counts. Before, a container whose only served episode was saved
-                    // but did not pass the audio fit fell into NO counter at all (the pack counter
-                    // requires success, and the branch below was unreachable for containers): the
-                    // file lay on disk, and the balance said "0 saved". Now every
-                    // saved finding counts exactly once — without significance in its own pot, with
-                    // significance as a season pack (once per archive, CF-17) or as a subtitle.
-                    bool erfolg = !_config.QaDownloadAutoSync || alignedForNaming;
-                    if (!erfolg)
+// CF-17, DL-21, SR-35, TM-14
+                    bool downloadSuccess = !_config.QaDownloadAutoSync || alignedForNaming;
+                    if (!downloadSuccess)
                     {
                         summary.DownloadedWithoutSignificance++;
                     }
@@ -5079,16 +4686,6 @@ public sealed class DownloadPipeline : IDisposable
                         // word for word for every candidate, so the walk ends after this save instead
                         // of spending the daily quota to reach an identical answer.
                         //
-                        // GATED ON THE AUTO-SYNC BEING ON (operator order 08.10.2026): with the
-                        // Auto-Sync OFF there is no fit and therefore no verdict at all — nothing was
-                        // measured, so nothing can be "a reason no other candidate can change".
-                        // Without this gate the abandon fired on the FIRST candidate of every
-                        // language (huntForCorrection starts false and only a fit ever sets it), so a
-                        // run with the Auto-Sync off pulled exactly ONE candidate per language and
-                        // stopped. The operator's rule for that mode: the walk pulls n candidates
-                        // (the configured correction attempts) through the active quality gates and
-                        // keeps them as 99, 98, 97 … — n comes from the text field, and the walk's
-                        // own limit below is what ends it.
                         if (_config.QaDownloadAutoSync && !huntForCorrection)
                         {
                             correctionHuntAbandoned = true;
@@ -5099,10 +4696,7 @@ public sealed class DownloadPipeline : IDisposable
                     }
                     if (_config.LogMode >= LogLevelMode.Verbose)
                     {
-                        // QA-10 (operator question 16.11.2026: "And download now also shows the
-                        // source in the log?"): no, it did not — the line named release, SubDL name,
-                        // author and ids, but not the source the file came from. Now it stands
-                        // directly behind SAVED, as with the upload.
+// QA-10
                         LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe-D] SAVED {Source} {Path} (lang={Lang}, score {Score}, release {Release}, subdl={ScribeName}, author={Author}, imdb={Imdb}, tmdb={Tmdb}) for {File}",
                             Api.Endpoints.Provenance.Name(cand.Provider),
                             Path.GetFileName(targetPath), lang, Score(cand, videoBase), cand.ReleaseName,
@@ -5119,7 +4713,6 @@ public sealed class DownloadPipeline : IDisposable
                     // comes from the hi=1 search, not from the regular pool: the two pools share
                     // no releases (measured on tt0448694), so picking from the regular list could
                     // only ever find what the unfiltered response happened to mix in.
-                    // DL-27: `effectiveHi` also guards this — when the file we just saved WAS
                     // the pack's hearing-impaired entry, the HI variant is already on disk. The old
                     // condition (`!cand.HearingImpaired`) missed exactly that case, because a pack's
                     // header flag can be false while every file inside it is true.
@@ -5128,11 +4721,7 @@ public sealed class DownloadPipeline : IDisposable
                         await RunHiPoolAsync(asMainTrack: false).ConfigureAwait(false);
                     }
 
-                    // DL-21 (operator order 08.10.2026): the walk ends after the FIRST corrected file.
-                    // The "best X per language" setting is gone, so there is no count left to compare
-                    // against — what remains is the rule the setting's default always expressed: one
-                    // corrected file per language. An unprocessed file is a FALLBACK and does NOT end
-                    // the walk; only a proven correction does.
+// DL-21
                     if (correctedSaved >= 1)
                     {
                         // LG-09: name the candidates this stop leaves untried — otherwise they are
@@ -5162,8 +4751,8 @@ public sealed class DownloadPipeline : IDisposable
                     // source is left does the run end as before.
                     if (correctionHuntAbandoned)
                     {
-                        var offeneAndereQuelle = ranked.Skip(attempts).Where(x => x.Cand.Provider != cand.Provider).ToList();
-                        if (offeneAndereQuelle.Count == 0)
+                        var openOtherSource = ranked.Skip(attempts).Where(x => x.Cand.Provider != cand.Provider).ToList();
+                        if (openOtherSource.Count == 0)
                         {
                             break;
                         }
@@ -5173,9 +4762,9 @@ public sealed class DownloadPipeline : IDisposable
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe-D] {File} [{Lang}] — correction hunt continues on {Other}: the refusal came from {Source}, {N} candidate(s) of the other source are still untried (TM-14)",
                             Path.GetFileName(mediaPath), lang,
-                            Api.Endpoints.Provenance.Name(offeneAndereQuelle[0].Cand.Provider),
+                            Api.Endpoints.Provenance.Name(openOtherSource[0].Cand.Provider),
                             Api.Endpoints.Provenance.Name(cand.Provider),
-                            offeneAndereQuelle.Count);
+                            openOtherSource.Count);
                     }
 
                     // No break here. There used to be an unconditional one at this point, which
@@ -5196,13 +4785,7 @@ public sealed class DownloadPipeline : IDisposable
             // Run end (before the next language starts): remember the burned releases so the next run
             // walks FRESH candidates.
             //
-            // DL-21 (operator order 08.10.2026): the failed-run counter and its give-up are GONE
-            // here. It counted every saveless run of a (item, language) pair and closed the pair after
-            // DownloadQaRetryLimit of them — the same give-up the operator removed, one layer up, and
-            // it closed a pair on GATE rejections, which are now explicitly not a budget. The counter
-            // itself survives for the FIT (DL-21 uses its value as the refusal budget), so it is no
-            // longer incremented on gate rejections: RecordSkippedCandidates below is what remembers
-            // this run's discards, and it is keyed by release id, which is the grain that matters.
+// DL-21
             if (!savedAny && attempts > 0)
             {
                 if (qaRejectedReleases.Count > 0)
@@ -5224,8 +4807,8 @@ public sealed class DownloadPipeline : IDisposable
                             if (Sources.SourceSwitches.ReportsBroken(row.Source, _config)
                                 && row.ReportedAt == null
                                 && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                && qaRejectedSources.TryGetValue(row.SourceId, out string? quelle)
-                                && string.Equals(quelle, row.Source, StringComparison.Ordinal))
+                                && qaRejectedSources.TryGetValue(row.SourceId, out string? source)
+                                && string.Equals(source, row.Source, StringComparison.Ordinal))
                             {
                                 QueueReport(row);
                             }
@@ -5352,7 +4935,6 @@ public sealed class DownloadPipeline : IDisposable
         }
     }
 
-
     private IEnumerable<string> EmbeddedPresentLanguagesOf(BaseItem item)
     {
         if (!_config.DownloadOnlyMissing)
@@ -5418,18 +5000,12 @@ public sealed class DownloadPipeline : IDisposable
         // answered with "matrix-runs-on-windows-xp", "matrix-dezionized", "the-matrix-1999" — the
         // right page was missing in the first three). With the year it names "the-matrix" in second place.
         // TM-05: the file name's year wins over Jellyfin's year; otherwise the series uses its first-air year.
-        int? suchJahr = MediaNameParser.Parse(mediaPath).Year
+        int? searchYearValue = MediaNameParser.Parse(mediaPath).Year
             ?? ((item as Movie)?.ProductionYear is int py ? py
                 : (item as Episode)?.Series?.ProductionYear is int sy ? sy
                 : null);
 
-        // TM-01 (operator order 15.11.2026: "If subdl is not configured -> skip subdl
-        // download"): without an API key there is no search of the main search. It drops out of the chain
-        // instead of ending the run with a 403 on its first call (that was the old reflex: the
-        // key was missing, so the whole run died). The other source keeps running; the line
-        // names the reason exactly once per file.
-        // CF-23: "does what this source needs exist" is a capability of the main search, not a
-        // configuration field with its name.
+// CF-23, TM-01
         if (_sources.MainSearch?.Capabilities.ReadyForDownload != true)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
@@ -5438,17 +5014,7 @@ public sealed class DownloadPipeline : IDisposable
             return (new List<SubtitleCandidate>(), false, 0, new List<SubtitleCandidate>());
         }
 
-        // ---- Main: v1 id search (episode-exact, server-side verified) ----
-        // (15.09.2026): v2 id-search ignores season/episode server-side
-        // (live: BCS S02E01 query returned 30 candidates incl. S06 packs and
-        // The Simpsons); v1 filters episode-exact. Early-stop is fed by
-        // DownloadBudget.SearchEarlyStopThreshold (DL-01), derived from the ONE correction-attempts
-        // setting (operator order 08.10.2026): the search must never fetch fewer candidates than the
-        // Auto-Sync may pull, nor more than it will discard.
-        // DL-02 (operator order 08.10.2026): the title rung is gone with the switch, so this is an
-        // id search or nothing. An item that lost its ids after the ladder (the TMDB fetch above
-        // needs one to begin with; directed fires skip the ladder) must not be searched by name —
-        // the wording names the fact instead of a fallback that no longer exists.
+// DL-01, DL-02
         if (string.IsNullOrWhiteSpace(imdbId) && string.IsNullOrWhiteSpace(tmdbId))
         {
             LogUtil.PerItem(_config.LogMode, _logger,
@@ -5482,7 +5048,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: suchJahr,
+                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: searchYearValue,
                         seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
             if (mainAnswer is null)
@@ -5507,7 +5073,7 @@ public sealed class DownloadPipeline : IDisposable
             // pre-noted ids come from the queue of the search path itself (`TakeFormatReports`
             // of the client) — the source is thus that of the search path, and the key says which
             // engine that is. No name comparison, but a statement about the origin of the number.
-            foreach (var meldung in _api.TakeFormatReports())
+            foreach (var message in _api.TakeFormatReports())
             {
                 if (!Sources.SourceSwitches.ReportsBroken(MainSearchSource, _config))
                 {
@@ -5516,9 +5082,9 @@ public sealed class DownloadPipeline : IDisposable
 
                 var answer = await ReportToSourceAsync(
                     Api.Endpoints.Provenance.Name(MainSearchSource),
-                    meldung.NId,
-                    ReportKinds.Of(meldung.Category),
-                    meldung.Comment,
+                    message.NId,
+                    ReportKinds.Of(message.Category),
+                    message.Comment,
                     ct).ConfigureAwait(false);
                 if (answer.Outcome == Sources.SourceOutcome.Accepted)
                 {
@@ -5534,7 +5100,7 @@ public sealed class DownloadPipeline : IDisposable
                 {
                     LogUtil.Detail(_config.LogMode, _logger,
                         "[Sub Scribe-D] report for {NId} not accepted ({Reason}) — no verdict, nothing recorded",
-                        meldung.NId, answer.Reason ?? "?");
+                        message.NId, answer.Reason ?? "?");
                 }
             }
 
@@ -5552,7 +5118,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: suchJahr,
+                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: searchYearValue,
                         seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
                 var hi = hiAnswer?.Candidates
@@ -5600,7 +5166,6 @@ public sealed class DownloadPipeline : IDisposable
     /// DL-11: downloads the single file of a candidate that belongs to <paramref name="season"/>/
     /// <paramref name="episode"/>.
     /// <para>
-    /// DL-27: also reports WHERE the bytes came from, because a season or range pack carries one
     /// file per episode and EACH of those files states its own hearing-impaired flag — independently
     /// of the pack's own header, which is often the opposite of its contents (measured on
     /// <c>Mo.S01.WEBRip.x265-ION265</c>: header <c>hi=false</c>, all 8 files <c>hi=true</c>). That
@@ -5760,15 +5325,15 @@ public sealed class DownloadPipeline : IDisposable
     private async Task<CandidateAttempt> DownloadCandidateAsync(
         SubtitleCandidate cand, int season, int episode, CancellationToken ct)
     {
-        long abrufStart = GC.GetTotalAllocatedBytes(false); // UP-45
-        long abrufUhr = Environment.TickCount64;
+        long fetchStart = GC.GetTotalAllocatedBytes(false); // UP-45
+        long fetchClock = Environment.TickCount64;
         CandidateAttempt rawAttempt = await DownloadCandidateRawAsync(cand, season, episode, ct).ConfigureAwait(false);
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-Probe] fetch {Source} '{Release}' [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Bytes} byte(s) (UP-45)",
             Api.Endpoints.Provenance.Name(cand.Provider), cand.ReleaseName, cand.Language,
-            Environment.TickCount64 - abrufUhr,
-            (GC.GetTotalAllocatedBytes(false) - abrufStart) / 1048576.0,
+            Environment.TickCount64 - fetchClock,
+            (GC.GetTotalAllocatedBytes(false) - fetchStart) / 1048576.0,
             rawAttempt.Bytes?.Length ?? 0);
         byte[]? raw = rawAttempt.Bytes;
         byte[]? corrected = CorrectInvisibleCues(raw, cand.Language);
@@ -5793,7 +5358,6 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>
     /// DL-17: drops the cues nobody can read and renumbers what is left. Wraps
-    /// <see cref="ContentHashRegistry.NormalizeSrt"/>, which is also what <c>EncodeCanonical</c> and
     /// <c>ComputeHash</c> use — one rule, so written bytes, hashed bytes and gated bytes are the same
     /// bytes. What comes out is always the CANONICAL form — UTF-8 without BOM, LF, no trailing blank
     /// line — for clean input as well, because the hash describes exactly that form. A clean file
@@ -5854,22 +5418,22 @@ public sealed class DownloadPipeline : IDisposable
         bool isSeries,
         int season,
         int episode,
-        IReadOnlyList<string> sprachen,
+        IReadOnlyList<string> languages,
         string? tmdbId,
         string? mediaPath,
         string? mediaHash,
-        List<SubtitleCandidate> hiZiel,
-        bool variante,
+        List<SubtitleCandidate> hiTarget,
+        bool variant,
         CancellationToken ct)
     {
-        var leer = new List<SubtitleCandidate>();
-        string lang = sprachen.Count == 0 ? string.Empty : string.Join(", ", sprachen);
+        var empty = new List<SubtitleCandidate>();
+        string lang = languages.Count == 0 ? string.Empty : string.Join(", ", languages);
         Sources.SourceCapabilities caps = engine.Capabilities;
-        Configuration.SubtitleProvider quelle = Api.Endpoints.Provenance.Provider(caps.Key) ?? default;
+        Configuration.SubtitleProvider source = Api.Endpoints.Provenance.Provider(caps.Key) ?? default;
         var endpoint = EndpointFor(caps.Key);
         if (endpoint is null || string.IsNullOrWhiteSpace(title))
         {
-            return leer;
+            return empty;
         }
 
         // TM-01/TM-14: an additional source does not compete either if it lacks what its path needs.
@@ -5880,30 +5444,29 @@ public sealed class DownloadPipeline : IDisposable
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[{Source}-D] {File} [{Lang}] — skipped — not configured",
                 caps.Short, Path.GetFileName(mediaPath ?? title), lang);
-            return leer;
+            return empty;
         }
 
         // TM-14: the media type is the first door — what is asked is the source's capability
         // (CF-23: <see cref="Sources.SourceCapabilities.Serves"/>), not its name. It stands here a
-        // second time because this method could also be called from a later rework — the caller has
         // already filtered it via DownloadQueryOrder.
         if (!caps.Serves(isSeries))
         {
-            return leer;
+            return empty;
         }
 
         // The search form of the source: series need name + season + episode (tvst has no id index),
         // movies need title + year and have neither.
         if (isSeries && (season <= 0 || episode <= 0))
         {
-            return leer;
+            return empty;
         }
 
         // ST-26: what the movie address needs from the catalogue (TMDb title, TMDb year, the number of the
         // movie). For the series address they stay empty — there the name searches with season and episode.
         string? filmName = null;
         int? filmYear = null;
-        string? filmNummer = null;
+        string? filmNumber = null;
 
         if (caps.NeedsFilmRecord)
         {
@@ -5921,7 +5484,7 @@ public sealed class DownloadPipeline : IDisposable
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[moviesubtitles] {File} [{Lang}] — skipped: no TMDb id, so there is no leading film record (TM-14)",
                     Path.GetFileName(mediaPath ?? title), lang);
-                return leer;
+                return empty;
             }
 
             var movie = await _tmdb.MovieInfoAsync(tmdbId!, ct).ConfigureAwait(false);
@@ -5930,7 +5493,7 @@ public sealed class DownloadPipeline : IDisposable
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[moviesubtitles] {File} [{Lang}] — skipped: TMDb answered no film record for {Tmdb} (TM-14)",
                     Path.GetFileName(mediaPath ?? title), lang, tmdbId);
-                return leer;
+                return empty;
             }
 
             var film = await _msubMovies
@@ -5942,23 +5505,23 @@ public sealed class DownloadPipeline : IDisposable
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[moviesubtitles] {File} [{Lang}] — skipped: no film id ({Status}) (TM-14)",
                     Path.GetFileName(mediaPath ?? title), lang, film.Status);
-                return leer;
+                return empty;
             }
 
             // ST-26: the number that the catalogue keeps for this medium (TM-14) goes to the engine as part of
             // the request — it need not know the store for that.
             filmName = movie.Name;
             filmYear = movie.ReleaseYear;
-            filmNummer = film.MovieId!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            filmNumber = film.MovieId!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 _logger.LogWarning(
                     "[moviesubtitles] {File} [{Lang}] — the film record did not answer (client timeout) — the run keeps going with the other sources (UP-39).",
                     Path.GetFileName(mediaPath ?? title), lang);
-                _letzteFrageOhneAntwort = true;
-                await MerkeNichtantwortAsync(caps.Key, ct).ConfigureAwait(false); // RS-16
-                return leer;
+                _lastUnansweredQuestion = true;
+                await MarkNoAnswerAsync(caps.Key, ct).ConfigureAwait(false); // RS-16
+                return empty;
             }
             catch (OperationCanceledException)
             {
@@ -5969,29 +5532,29 @@ public sealed class DownloadPipeline : IDisposable
         // wanted language and the media path. For the movie address, title and year are those of the
         // TMDb record (TM-14) and the number is the one from the store; the series address needs
         // name, season and episode.
-        var abfrage = SearchRequestFor(
+        var query = SearchRequestFor(
             imdbId: imdbId,
             tmdbId: tmdbId,
             name: filmName ?? title,
             isSeries: isSeries,
             season: season,
             episode: episode,
-            languages: sprachen,
+            languages: languages,
             // SR-23: on the variant pass the run asks the source's HI pool — same language,
             // other side. On the regular pass it stays `null` (the source decides what
             // it recognises as HI and puts into the basket).
-            hearingImpaired: variante ? true : null,
+            hearingImpaired: variant ? true : null,
             wantsPack: false,
             earlyStop: 0,
             year: filmYear,
-            mediaNumber: filmNummer,
+            mediaNumber: filmNumber,
             osHash: mediaHash,
             seasonMissTtl: _seasonMissTtl);
 
         try
         {
-            var antwort = await SourceSearchAsync(quelle, abfrage, ct).ConfigureAwait(false);
-            var hits = antwort?.Candidates ?? Array.Empty<Sources.SourceCandidate>();
+            var response = await SourceSearchAsync(source, query, ct).ConfigureAwait(false);
+            var hits = response?.Candidates ?? Array.Empty<Sources.SourceCandidate>();
 
             // QA-15: if the tvst seam discarded entries because of a wrong field indication, the
             // number belongs in the same final line as with SubDL (QA-15). Since ST-26 the search
@@ -6000,20 +5563,20 @@ public sealed class DownloadPipeline : IDisposable
             // the final line adds up.
             // CF-23: the number of discarded entries comes from the source's self-report. If it keeps
             // none, there is nothing to count.
-            if (caps.Diagnostics is { } auskunft)
+            if (caps.Diagnostics is { } info)
             {
-                _tvstFormatRejected += auskunft.FormatRejected;
+                _tvstFormatRejected += info.FormatRejected;
             }
 
             // SR-08: if the season ZIP (step 1) failed — no ZIP, broken ZIP, timeout —,
             // ONE line names the reason. The single path of the episode page then runs (or has run);
             // step 1 does not block it.
             if (isSeries
-                && caps.Diagnostics?.ContainerError is { Length: > 0 } packGrund)
+                && caps.Diagnostics?.ContainerError is { Length: > 0 } packReason)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe-D] {File} [{Lang}] — Staffel-ZIP von tvsubtitles nicht nutzbar ({Reason}); der Einzelweg der Folgenseite traegt diese Sprache (SR-08)",
-                    Path.GetFileName(mediaPath ?? title), lang, packGrund);
+                    "[Sub Scribe-D] {File} [{Lang}] — season ZIP from tvsubtitles not usable ({Reason}); the per-episode route carries this language (SR-08)",
+                    Path.GetFileName(mediaPath ?? title), lang, packReason);
             }
 
             // QA-12: the number that the search just resolved goes into the store — the
@@ -6024,19 +5587,19 @@ public sealed class DownloadPipeline : IDisposable
             // CF-23: WHICH number into WHICH field is said by the source's self-report. The flow
             // knows neither tvsubtitles' series number nor the name of its store field.
             if (isSeries
-                && caps.Diagnostics is { ResolvedMediaNumber: { Length: > 0 } aufgeloest } nummerAuskunft
-                && nummerAuskunft.MediaNumberField.Length > 0
+                && caps.Diagnostics is { ResolvedMediaNumber: { Length: > 0 } resolved } numberInfo
+                && numberInfo.MediaNumberField.Length > 0
                 && !_config.DryRun
-                && int.TryParse(aufgeloest, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int nummer)
-                && nummer > 0)
+                && int.TryParse(resolved, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int number)
+                && number > 0)
             {
-                string? gespeichert = Registry.MediaNumberAt(mediaHash, mediaPath, nummerAuskunft.MediaNumberField);
-                if (string.IsNullOrEmpty(gespeichert))
+                string? storedValue = Registry.MediaNumberAt(mediaHash, mediaPath, numberInfo.MediaNumberField);
+                if (string.IsNullOrEmpty(storedValue))
                 {
-                    var wie = Registry.SetMediaNumber(mediaHash, mediaPath, nummerAuskunft.MediaNumberField, nummer);
+                    var how = Registry.SetMediaNumber(mediaHash, mediaPath, numberInfo.MediaNumberField, number);
                     LogUtil.PerItem(_config.LogMode, _logger,
-                        "[{Source}] {Media}: \"{Title}\" ist Nummer {Id} — {Note}",
-                        caps.Short, mediaHash ?? "?", title, nummer, Api.Endpoints.MediaNumberNote.Of(wie));
+                        "[{Source}] {Media}: \"{Title}\" is number {Id} — {Note}",
+                        caps.Short, mediaHash ?? "?", title, number, Api.Endpoints.MediaNumberNote.Of(how));
                 }
             }
 
@@ -6046,19 +5609,19 @@ public sealed class DownloadPipeline : IDisposable
             // and placed its HI hits BEHIND both (step 3) — here this finished
             // order is only read. The basket belongs to the source of the call, not to another
             // engine and not to the SubDL pool.
-            var (regulaer, hi) = SplitByHearingImpaired(
-                hits, quelle, sprachen, isSeries ? season : 0, isSeries ? episode : 0);
-            if (variante)
+            var (regular, hi) = SplitByHearingImpaired(
+                hits, source, languages, isSeries ? season : 0, isSeries ? episode : 0);
+            if (variant)
             {
                 // SR-23: on this pass the HI pool was asked — every answer is a
                 // variant candidate, even if the source does not mark it as such itself.
-                hiZiel.AddRange(regulaer);
-                hiZiel.AddRange(hi);
+                hiTarget.AddRange(regular);
+                hiTarget.AddRange(hi);
                 return new List<SubtitleCandidate>();
             }
 
-            hiZiel.AddRange(hi);
-            return regulaer;
+            hiTarget.AddRange(hi);
+            return regular;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -6066,10 +5629,10 @@ public sealed class DownloadPipeline : IDisposable
             // OperationCanceledException. That is the failure of THIS source, not an abort of the run.
             _logger.LogWarning(
                 "[{Source}-D] search for {Title} [{Lang}] — no answer (client timeout) — the run keeps going with the other sources (UP-39).",
-                Api.Endpoints.Provenance.Name(quelle), title, lang);
-            _letzteFrageOhneAntwort = true;
-            await MerkeNichtantwortAsync(caps.Key, ct).ConfigureAwait(false); // RS-16
-            return leer;
+                Api.Endpoints.Provenance.Name(source), title, lang);
+            _lastUnansweredQuestion = true;
+            await MarkNoAnswerAsync(caps.Key, ct).ConfigureAwait(false); // RS-16
+            return empty;
         }
         catch (OperationCanceledException)
         {
@@ -6080,8 +5643,8 @@ public sealed class DownloadPipeline : IDisposable
         {
             // An additional source is an addition, not a must: an error there must not tip the run over.
             _logger.LogWarning("[{Source}-D] search failed for {Title} [{Lang}]: {Error}",
-                Api.Endpoints.Provenance.Name(quelle), title, lang, ex.Message);
-            return leer;
+                Api.Endpoints.Provenance.Name(source), title, lang, ex.Message);
+            return empty;
         }
     }
 
@@ -6091,28 +5654,28 @@ public sealed class DownloadPipeline : IDisposable
     /// mapped onto the requested code; when only one language was asked, an unreadable name still
     /// belongs to that one. Anything else stays empty and is not filed in any basket.
     /// </summary>
-    /// <param name="quelle">The spelling of the source, may be null or empty.</param>
-    /// <param name="sprachen">The languages that were asked.</param>
+    /// <param name="source">The spelling of the source, may be null or empty.</param>
+    /// <param name="languages">The languages that were asked.</param>
     /// <returns>The language in the run's spelling, or empty.</returns>
-    private static string SpracheVon(string? quelle, IReadOnlyList<string> sprachen)
+    private static string LanguageFrom(string? source, IReadOnlyList<string> languages)
     {
-        string roh = (quelle ?? string.Empty).Trim();
-        if (roh.Length > 0)
+        string raw = (source ?? string.Empty).Trim();
+        if (raw.Length > 0)
         {
-            foreach (string s in sprachen)
+            foreach (string s in languages)
             {
-                if (string.Equals(s, roh, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(s, raw, StringComparison.OrdinalIgnoreCase))
                 {
                     return s.ToUpperInvariant();
                 }
             }
 
-            if (roh.Length >= 2)
+            if (raw.Length >= 2)
             {
-                string zwei = roh[..2];
-                foreach (string s in sprachen)
+                string twoCount = raw[..2];
+                foreach (string s in languages)
                 {
-                    if (string.Equals(s, zwei, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(s, twoCount, StringComparison.OrdinalIgnoreCase))
                     {
                         return s.ToUpperInvariant();
                     }
@@ -6120,7 +5683,7 @@ public sealed class DownloadPipeline : IDisposable
             }
         }
 
-        return sprachen.Count == 1 ? sprachen[0].ToUpperInvariant() : string.Empty;
+        return languages.Count == 1 ? languages[0].ToUpperInvariant() : string.Empty;
     }
 
     /// <summary>
@@ -6138,18 +5701,18 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="hits">The hits of a source, in their order.</param>
     /// <param name="provider">The source that delivered them.</param>
-    /// <param name="sprachen">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
+    /// <param name="languages">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
     /// <param name="season">Season, 0 for a movie.</param>
     /// <param name="episode">Episode, 0 for a movie.</param>
     /// <returns>The regular candidates and the HI candidates — separated, in input order.</returns>
     public static (List<SubtitleCandidate> Regular, List<SubtitleCandidate> HearingImpaired) SplitByHearingImpaired(
         IEnumerable<Api.Endpoints.SubtitleHit> hits,
         Configuration.SubtitleProvider provider,
-        IReadOnlyList<string> sprachen,
+        IReadOnlyList<string> languages,
         int season,
         int episode)
     {
-        var regulaer = new List<SubtitleCandidate>();
+        var regular = new List<SubtitleCandidate>();
         var hi = new List<SubtitleCandidate>();
         foreach (var h in hits)
         {
@@ -6157,7 +5720,7 @@ public sealed class DownloadPipeline : IDisposable
             {
                 Provider = provider,
                 ReleaseName = h.Release.Length > 0 ? h.Release : Api.Endpoints.Provenance.Name(provider) + " " + h.Rip,
-                Language = SpracheVon(h.Language, sprachen),
+                Language = LanguageFrom(h.Language, languages),
                 Url = h.Id,
                 Handle = h.Id,
 
@@ -6166,18 +5729,18 @@ public sealed class DownloadPipeline : IDisposable
                 Season = season,
                 Episode = episode,
 
-                // SR-08: the mark travels along, so that the HI save (name, hi=true in the store) carries it.
+                // SR-08: the mark travels langs, so that the HI save (name, hi=true in the store) carries it.
                 HearingImpaired = h.HearingImpaired,
 
-                // CF-17: the number of files in the container travels along as well — otherwise
+                // CF-17: the number of files in the container travels langs as well — otherwise
                 // the same delivery would count as a subtitle instead of a season pack on this path (CF-17).
                 ContainerFileCount = h.ContainerFileCount,
             };
 
-            (h.HearingImpaired ? hi : regulaer).Add(cand);
+            (h.HearingImpaired ? hi : regular).Add(cand);
         }
 
-        return (regulaer, hi);
+        return (regular, hi);
     }
 
     /// <summary>
@@ -6187,27 +5750,27 @@ public sealed class DownloadPipeline : IDisposable
     /// the answer arrives in our shape since ST-26.
     /// </summary>
     /// <param name="hits">The candidates of the engine, in their order.</param>
-    /// <param name="quelle">The source that delivered them.</param>
-    /// <param name="sprachen">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
+    /// <param name="source">The source that delivered them.</param>
+    /// <param name="languages">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
     /// <param name="season">Season, 0 for a movie.</param>
     /// <param name="episode">Episode, 0 for a movie.</param>
     /// <returns>The regular candidates and the HI candidates — separated, in input order.</returns>
     public static (List<SubtitleCandidate> Regular, List<SubtitleCandidate> HearingImpaired) SplitByHearingImpaired(
         IEnumerable<Sources.SourceCandidate> hits,
-        Configuration.SubtitleProvider quelle,
-        IReadOnlyList<string> sprachen,
+        Configuration.SubtitleProvider source,
+        IReadOnlyList<string> languages,
         int season,
         int episode)
     {
-        var regulaer = new List<SubtitleCandidate>();
+        var regular = new List<SubtitleCandidate>();
         var hi = new List<SubtitleCandidate>();
         foreach (Sources.SourceCandidate c in hits ?? Array.Empty<Sources.SourceCandidate>())
         {
-            SubtitleCandidate cand = CandidateOf(c, quelle, SpracheVon(c.Language, sprachen), season, episode);
-            (cand.HearingImpaired ? hi : regulaer).Add(cand);
+            SubtitleCandidate cand = CandidateOf(c, source, LanguageFrom(c.Language, languages), season, episode);
+            (cand.HearingImpaired ? hi : regular).Add(cand);
         }
 
-        return (regulaer, hi);
+        return (regular, hi);
     }
 
     /// <summary>
@@ -6227,66 +5790,66 @@ public sealed class DownloadPipeline : IDisposable
     /// says, not what happens to lie in memory.
     /// </para>
     /// </summary>
-    /// <param name="quellenReihenfolge">The engines in asking order (GUI, filtered).</param>
+    /// <param name="sourceOrder">The engines in asking order (GUI, filtered).</param>
     /// <param name="hiProQuelle">The HI basket per engine.</param>
     /// <param name="lang">Target language, in the candidates' spelling (upper case).</param>
     /// <returns>The HI candidates of this language, engine asked first first.</returns>
     public static List<SubtitleCandidate> HiPoolForLanguage(
-        IReadOnlyList<Sources.ISourceEngine> quellenReihenfolge,
-        IReadOnlyDictionary<string, List<SubtitleCandidate>> hiProQuelle,
+        IReadOnlyList<Sources.ISourceEngine> sourceOrder,
+        IReadOnlyDictionary<string, List<SubtitleCandidate>> hiBySource,
         string lang)
     {
-        var seite = new List<SubtitleCandidate>();
-        if (quellenReihenfolge is null || hiProQuelle is null || string.IsNullOrEmpty(lang))
+        var page = new List<SubtitleCandidate>();
+        if (sourceOrder is null || hiBySource is null || string.IsNullOrEmpty(lang))
         {
-            return seite;
+            return page;
         }
 
-        foreach (var engine in quellenReihenfolge)
+        foreach (var engine in sourceOrder)
         {
-            if (!hiProQuelle.TryGetValue(engine.Capabilities.Key, out var korb) || korb is null)
+            if (!hiBySource.TryGetValue(engine.Capabilities.Key, out var basket) || basket is null)
             {
                 continue;
             }
 
-            foreach (var cand in korb)
+            foreach (var cand in basket)
             {
                 if (string.Equals(cand.Language, lang, StringComparison.OrdinalIgnoreCase))
                 {
-                    seite.Add(cand);
+                    page.Add(cand);
                 }
             }
         }
 
-        return seite;
+        return page;
     }
 
     /// <summary>
     /// SR-08/CF-23: the same question with providers — for callers that do not yet hold engines (the
     /// tests). It is only a view of the version with keys.
     /// </summary>
-    /// <param name="quellenReihenfolge">The sources in asking order.</param>
+    /// <param name="sourceOrder">The sources in asking order.</param>
     /// <param name="hiProQuelle">The HI basket per source.</param>
     /// <param name="lang">Target language.</param>
     /// <returns>The HI candidates of this language.</returns>
     public static List<SubtitleCandidate> HiPoolForLanguage(
-        IReadOnlyList<Configuration.SubtitleProvider> quellenReihenfolge,
-        IReadOnlyDictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>> hiProQuelle,
+        IReadOnlyList<Configuration.SubtitleProvider> sourceOrder,
+        IReadOnlyDictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>> hiBySource,
         string lang)
     {
-        var nachSchluessel = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
-        if (hiProQuelle is not null)
+        var byKey = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
+        if (hiBySource is not null)
         {
-            foreach (var paar in hiProQuelle)
+            foreach (var pairItem in hiBySource)
             {
-                nachSchluessel[Api.Endpoints.Provenance.Name(paar.Key)] = paar.Value;
+                byKey[Api.Endpoints.Provenance.Name(pairItem.Key)] = pairItem.Value;
             }
         }
 
-        var sichten = (quellenReihenfolge ?? Array.Empty<Configuration.SubtitleProvider>())
-            .Select(quelle => new Sicht(quelle))
+        var review = (sourceOrder ?? Array.Empty<Configuration.SubtitleProvider>())
+            .Select(source => new Sicht(source))
             .ToList();
-        return HiPoolForLanguage(sichten, nachSchluessel, lang);
+        return HiPoolForLanguage(review, byKey, lang);
     }
 
     /// <summary>CF-23: a source as a view for the provider version of <see cref="HiPoolForLanguage"/>.</summary>
@@ -6396,22 +5959,22 @@ public sealed class DownloadPipeline : IDisposable
             ?? new Sources.SourceCapabilities();
         // SR-29: SubDL keeps its own id in the origin because it IS the first source, not
         // because a fetch capability used to stand for that.
-        bool istSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl, StringComparison.Ordinal);
-        string eigeneId = istSubdl ? cand.SubdlId : cand.Url;
+        bool isSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl, StringComparison.Ordinal);
+        string ownId = isSubdl ? cand.SubdlId : cand.Url;
 
         return caps.Key switch
         {
-            "tvsubtitles" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null, null),
-            "moviesubtitles" => new StoredOrigin(caps.Key, eigeneId, null, null, eigeneId, null),
+            "tvsubtitles" => new StoredOrigin(caps.Key, ownId, null, ownId, null, null),
+            "moviesubtitles" => new StoredOrigin(caps.Key, ownId, null, null, ownId, null),
             // SR-21: the fourth source keeps its own id like the three legacy sources.
             _ when string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal) =>
-                new StoredOrigin(caps.Key, eigeneId, null, null, null, eigeneId),
+                new StoredOrigin(caps.Key, ownId, null, null, null, ownId),
             // SR-40: the fifth source gets its id in the origin — without it, it writes no
             // mark (WriteTrackMark exits on an empty timestamp, empty fetch and submit id).
             _ when string.Equals(caps.Key, Data.SourceStore.Subsource, StringComparison.Ordinal) =>
-                new StoredOrigin(caps.Key, eigeneId, null, null, null, null, eigeneId),
-            _ when istSubdl => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null, null),
-            _ => new StoredOrigin(caps.Key, eigeneId, null, null, null, null),
+                new StoredOrigin(caps.Key, ownId, null, null, null, null, ownId),
+            _ when isSubdl => new StoredOrigin(caps.Key, ownId, ownId, null, null, null),
+            _ => new StoredOrigin(caps.Key, ownId, null, null, null, null),
         };
     }
 
@@ -6446,7 +6009,7 @@ public sealed class DownloadPipeline : IDisposable
     /// a series anyway. Sorted, so that the asking order does not distort the comparison.
     /// </summary>
     /// <returns>The source keys, alphabetically.</returns>
-    private List<string> QuellenFingerabdruck()
+    private List<string> SourceFingerprint()
         => DownloadQueryOrder(isSeries: true)
             .Concat(DownloadQueryOrder(isSeries: false))
             .Select(engine => engine.Capabilities.Key)
@@ -6479,7 +6042,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="rang">The ranks of the sources of this run.</param>
     /// <param name="provider">The source of the candidate.</param>
     /// <returns>The rank; <see cref="int.MaxValue"/> for unknown sources.</returns>
-    private static int QuellenRang(IReadOnlyDictionary<string, int> rang, string key) =>
+    private static int SourceRank(IReadOnlyDictionary<string, int> rang, string key) =>
         rang.TryGetValue(key, out int index) ? index : int.MaxValue;
 
     /// <summary>
@@ -6489,12 +6052,12 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="key">The key of the source.</param>
     /// <param name="ct">Cancellation token.</param>
-    private async Task<bool> BewacheSuchKontingentAsync(string key, CancellationToken ct)
+    private async Task<bool> GuardSearchQuotaAsync(string key, CancellationToken ct)
     {
-        Sources.SourceQuotaAnswer antwort;
+        Sources.SourceQuotaAnswer response;
         try
         {
-            antwort = await _sources.QuotaAsync(key, forDownload: false, ct).ConfigureAwait(false);
+            response = await _sources.QuotaAsync(key, forDownload: false, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -6506,20 +6069,12 @@ public sealed class DownloadPipeline : IDisposable
             return false;
         }
 
-        // RS-10 (operator finding 06.12.2026: "The recovery fire apparently does not take
-        // that into account", after measurement: subsource reported at 17:27:08 "Daily request limit reached" in the SEARCH,
-        // but the search direction stood at "hour, 731/1800, Available" — the guard exited here BEFORE
-        // the vote was taken, and the daily deadline (0/7200, reset 07.12. 08:09 UTC) was read only by the display
-        // component, which does not vote. In the daily pot there was therefore only OpenSubtitles, the fire stood at
-        // 01:55 local — seven hours before what subsource really needs. SR-24 wants the maximum
-        // vote from four daily limits; the fifth source was missing from it as soon as only the search tripped.
-        // Therefore: if the direction asked is NOT exhausted, the source names the DAILY window — read it
-        // once and let it vote along. No new pot, no second rule.
-        if (antwort.State is not Sources.SourceQuotaState.Spent)
+// RS-10, SR-24
+        if (response.State is not Sources.SourceQuotaState.Spent)
         {
             try
             {
-                antwort = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+                response = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -6532,31 +6087,27 @@ public sealed class DownloadPipeline : IDisposable
             }
         }
 
-        if (antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist)
+        if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } deadlineValue)
         {
             // RS-06: the source did NOT declare that its allowance is used up — so for the run this is
             // no failure but a failed attempt (strike), and no fire is set.
             return false;
         }
 
-        // SR-24 (operator order 04.12.2026: "Introduce a separate recovery fire for the hourly limit of
-        // subsource. Time at the next whole hour but one plus 5 min plus 35 min"): the WINDOW of the
-        // statement decides the pot. "hour" gets its own fire (next whole hour but one
-        // plus 5..35 min, flat), everything else goes into the daily vote — there the maximum
-        // of the reported deadlines is voted without jitter, and only then is ONE dice throw of 30..240 minutes applied.
+// SR-24
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
             upload: false,
-            frist.UtcDateTime,
-            antwort.Window,
+            deadlineValue.UtcDateTime,
+            response.Window,
             key);
 
-        var feuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);
+        var fireUtc = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);
         _logger.LogWarning(
             "[Sub Scribe-D] {Source}: its request allowance is spent ({Reason}) — one recovery fire stands, {Fire} local (SR-24).",
             key,
-            antwort.Reason ?? "spent",
-            feuer.HasValue
-                ? TimeZoneInfo.ConvertTimeFromUtc(feuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            response.Reason ?? "spent",
+            fireUtc.HasValue
+                ? TimeZoneInfo.ConvertTimeFromUtc(fireUtc.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : "next scheduled run");
 
         return true;
@@ -6572,94 +6123,75 @@ public sealed class DownloadPipeline : IDisposable
     /// its statements, not the source's.
     /// </para>
     /// </summary>
-    /// <param name="quelle">The source that is asked.</param>
+    /// <param name="source">The source that is asked.</param>
     /// <param name="request">What it should hear.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The answer; null when the source did not answer.</returns>
     private async Task<Sources.SourceSearchAnswer?> SourceSearchAsync(
-        Configuration.SubtitleProvider quelle,
+        Configuration.SubtitleProvider source,
         Sources.SourceSearchRequest request,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Sources.ISourceEngine? engine = _sources.ByKey(Api.Endpoints.Provenance.Name(quelle));
+        Sources.ISourceEngine? engine = _sources.ByKey(Api.Endpoints.Provenance.Name(source));
         if (engine is null)
         {
             // No engine, no question: the item continues with the other sources.
             return Sources.SourceSearchAnswer.Empty;
         }
 
-        long suchStart = GC.GetTotalAllocatedBytes(false); // UP-45
-        long suchUhr = Environment.TickCount64;
+        long searchStart = GC.GetTotalAllocatedBytes(false); // UP-45
+        long searchClock = Environment.TickCount64;
         Sources.SourceSearchAnswer answer = await engine.SearchAsync(request, ct).ConfigureAwait(false);
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-Probe] search {Source} '{File}' — {Ms} ms, {Mb:0.0} MB allocated (UP-45)",
-            Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(request.Name),
-            Environment.TickCount64 - suchUhr,
-            (GC.GetTotalAllocatedBytes(false) - suchStart) / 1048576.0);
+            Api.Endpoints.Provenance.Name(source), Path.GetFileName(request.Name),
+            Environment.TickCount64 - searchClock,
+            (GC.GetTotalAllocatedBytes(false) - searchStart) / 1048576.0);
 
-        // ST-26: "did not get through" stays "did not get through". An error that affects the whole source
-        // (brake, access, network) ends as before in the answer "no search answer"; a
-        // result without hits is an empty list.
-        // SR-28 (operator correction 30.11.2026: "That is no technical failure, is it."): a source that did
-        // NOT answer (brake, rejected key, network) is no longer a searchable source for this run
-        // — and its non-answer is no hit of zero.
-        if (answer.Fault is { } grund
-            && grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed)
+// SR-28, ST-26
+        if (answer.Fault is { } reason
+            && reason.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed)
         {
-            string bremsName = Api.Endpoints.Provenance.Name(quelle);
+            string bremsName = Api.Endpoints.Provenance.Name(source);
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search did not come through ({Reason}) — {File}",
-                bremsName, grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
+                bremsName, reason.Reason ?? reason.Kind.ToString(), Path.GetFileName(request.Name));
 
-            // SR-24 (operator order 04.12.2026: "Even when api requests from subdl are used up,
-            // please trigger a recovery fire. With the time subdl reports plus 30 min plus 300
-            // min. Analogously when the subdl daily limit is used up"): a 429 in the SEARCH so far stayed without a
-            // fire — the source dropped out silently from the run, and the next anchor picked it up at some point. Now
-            // the search direction is asked ONCE per run and source; if it reports "used up" with
-            // a deadline, that becomes a fire — exactly as with the daily limit: the source's deadline plus
-            // 30..300 minutes (SR-24), at subsource.net per window (SR-24).
-            bool kontingentBestaetigt = false;
-            if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))
+// SR-24
+            bool quotaConfirmed = false;
+            if (reason.Kind is Sources.SourceFault.RateLimited && _searchQuotaRead.Add(bremsName))
             {
-                kontingentBestaetigt = await BewacheSuchKontingentAsync(bremsName, ct).ConfigureAwait(false);
+                quotaConfirmed = await GuardSearchQuotaAsync(bremsName, ct).ConfigureAwait(false);
             }
 
-            _letzteFrageOhneAntwort = true;
-            // RS-06 (operator order 06.12.2026: "Ok. 3 strikes"): only a rejected key or a
-            // CONFIRMED used-up allowance takes the source out of the run immediately. A 429 whose statement
-            // says "still free" (measured at subsource: "hour 731 of 1800 left") is a failed attempt like
-            // any other and costs one of three strikes.
-            MerkeQuelleTot(bremsName, sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt);
+            _lastUnansweredQuestion = true;
+// RS-06
+            MarkSourceDead(bremsName, immediate: reason.Kind is Sources.SourceFault.AuthFailed || quotaConfirmed);
             return null;
         }
 
-        // SR-23 (operator order 01.12.2026: "How does mst react in general to not found, error, not
-        // available. Adjust the status accordingly"): a SERVER ERROR is not a silent source. A
-        // 5xx is an answer — the site is up, it merely could not deliver this one time. So far it took
-        // the same rule as the silence and dropped out for the whole run; measured on 01.12.2026, a
-        // single HTTP 500 from moviesubtitles.org threw the source away for the remaining 1,493 titles of the run.
-        // Now an error costs one of three strikes; only the third takes the source out of the run.
-        if (answer.Fault is { Kind: Sources.SourceFault.Transient } voruebergehend)
+// SR-23
+        if (answer.Fault is { Kind: Sources.SourceFault.Transient } provisional)
         {
-            string name = Api.Endpoints.Provenance.Name(quelle);
-            int striche = Strich(name);
-            _letzteFrageOhneAntwort = true;
+            string name = Api.Endpoints.Provenance.Name(source);
+            int striche = Dash(name);
+            _lastUnansweredQuestion = true;
 
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search failed ({Reason}) — strike {Strike} of {Limit}, the source keeps its place — {File}",
                 name,
-                voruebergehend.Reason ?? voruebergehend.Kind.ToString(),
+                provisional.Reason ?? provisional.Kind.ToString(),
                 striche,
-                FehlschlaegeBisAusfall,
+                FailuresUntilOutage,
                 Path.GetFileName(request.Name));
 
-            if (striche >= FehlschlaegeBisAusfall)
+            if (striche >= FailuresUntilOutage)
             {
                 // : every source takes the same way out — rest of the run plus the hour fire.
-                MerkeQuelleTot(name, sofort: true);
+                MarkSourceDead(name, immediate: true);
                 ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                     upload: false,
                     DateTime.UtcNow,
@@ -6674,7 +6206,7 @@ public sealed class DownloadPipeline : IDisposable
         {
             LogUtil.Detail(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} was not asked — {Reason}",
-                Api.Endpoints.Provenance.Name(quelle), answer.Fault.Reason ?? "no search base");
+                Api.Endpoints.Provenance.Name(source), answer.Fault.Reason ?? "no search base");
         }
 
         return answer;
@@ -6738,14 +6270,14 @@ public sealed class DownloadPipeline : IDisposable
     /// parsed here: what the source keeps is passed through.
     /// </summary>
     /// <param name="c">The candidate of the engine.</param>
-    /// <param name="quelle">The source that delivered it.</param>
+    /// <param name="source">The source that delivered it.</param>
     /// <returns>The candidate of the run.</returns>
-    private static SubtitleCandidate CandidateOf(Sources.SourceCandidate c, Configuration.SubtitleProvider quelle)
+    private static SubtitleCandidate CandidateOf(Sources.SourceCandidate c, Configuration.SubtitleProvider source)
     {
         ArgumentNullException.ThrowIfNull(c);
         return new SubtitleCandidate
         {
-            Provider = quelle,
+            Provider = source,
             ReleaseName = c.ReleaseName,
             Language = c.Language,
             Url = c.Address ?? c.Handle,
@@ -6781,15 +6313,15 @@ public sealed class DownloadPipeline : IDisposable
     /// and episode are those of the request, not those of a container list.
     /// </summary>
     /// <param name="c">The candidate of the engine.</param>
-    /// <param name="quelle">The source that delivered it.</param>
+    /// <param name="source">The source that delivered it.</param>
     /// <param name="language">The language that this run asked for.</param>
     /// <param name="season">The season of the request.</param>
     /// <param name="episode">The episode of the request.</param>
     /// <returns>The candidate of the run.</returns>
     private static SubtitleCandidate CandidateOf(
-        Sources.SourceCandidate c, Configuration.SubtitleProvider quelle, string language, int season, int episode)
+        Sources.SourceCandidate c, Configuration.SubtitleProvider source, string language, int season, int episode)
     {
-        SubtitleCandidate cand = CandidateOf(c, quelle);
+        SubtitleCandidate cand = CandidateOf(c, source);
         cand.Language = (language ?? string.Empty).ToUpperInvariant();
         cand.Season = season;
         cand.Episode = episode;
@@ -6798,7 +6330,7 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>
     /// ST-26: the boundary's answer to a fetch in the shape that this flow knows — bytes,
-    /// name in the container, verdict of this attempt. The status of the source travels along, so that a
+    /// name in the container, verdict of this attempt. The status of the source travels langs, so that a
     /// genuine empty answer (<see cref="DownloadOutcome.GenuineEmpty"/>) stays distinguishable from "no fetch"
     /// (DL-16).
     /// </summary>
@@ -6830,22 +6362,22 @@ public sealed class DownloadPipeline : IDisposable
         CancellationToken ct,
         string? language = null)
     {
-        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } bremse)
+        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } brakeReason)
         {
             return answer;
         }
 
-        DateTime? frist = bremse.RetryAfterSeconds is { } sekunden && sekunden > 0
-            ? DateTime.UtcNow.AddSeconds(sekunden)
+        DateTime? deadlineValue = brakeReason.RetryAfterSeconds is { } seconds && seconds > 0
+            ? DateTime.UtcNow.AddSeconds(seconds)
             : null;
 
         LogUtil.Normal(
             _logger,
             "[Sub Scribe-D] {Source} says the allowance is spent ({Reason}) — handing the wait to the recovery fire (SR-22).",
             engine.Capabilities.DisplayName,
-            bremse.Reason ?? "rate limited");
+            brakeReason.Reason ?? "rate limited");
 
-        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist).ConfigureAwait(false))
+        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, deadlineValue).ConfigureAwait(false))
         {
             // SR-41: the source may not for this run — that is a skip, not a reject.
             return Sources.SourceFetchAnswer.Because(
@@ -6931,7 +6463,7 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        int striche = Strich(key);
+        int striche = Dash(key);
         LogUtil.PerItem(
             _config.LogMode,
             _logger,
@@ -6939,12 +6471,12 @@ public sealed class DownloadPipeline : IDisposable
             key,
             fault.Reason ?? fault.Kind.ToString(),
             striche,
-            FehlschlaegeBisAusfall);
+            FailuresUntilOutage);
 
-        if (striche >= FehlschlaegeBisAusfall)
+        if (striche >= FailuresUntilOutage)
         {
             // : every source takes the same way out — rest of the run plus the hour fire.
-            MerkeQuelleTot(key, sofort: true);
+            MarkSourceDead(key, immediate: true);
             ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                 upload: false,
                 DateTime.UtcNow,
@@ -6959,7 +6491,6 @@ public sealed class DownloadPipeline : IDisposable
         // TM-14: the last door before the network. Every caller already checks itself and skips
         // the candidate (the pass with `continue`, so that the other source keeps going) — here
         // the check still stands a second time, because the repetitions of this fetch
-        // (429, empty answer, quota) also run through this method, and a run does not re-read the switch
         // during its lifetime.
         if (!SourceAllowed(cand.Provider))
         {
@@ -6977,14 +6508,13 @@ public sealed class DownloadPipeline : IDisposable
         // RS-02: the slot BEFORE the fetch — measured from the end of the last real transfer,
         // not blindly after the save. Thus the configured rate is the actual rate:
         // the audio fit and gate checks of the next track are part of the pause, not a surcharge.
-        // The repetitions of this fetch (429, empty answer, DL-16) also pass through here and
         // get their own slot — a repetition is a transfer as well.
         // RS-02 (order 10.12.2026): what is waited for is "current download starts minus last
         // download ended", namely the REST up to the configured rate (500/h = 7.2 s, without
-        // jitter). Whatever work the track had in between counts along — nothing is blindly
+        // jitter). Whatever work the track had in between counts langs — nothing is blindly
         // made up, only what is missing is added.
-        TimeSpan slotWartezeit = await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
-        if (slotWartezeit > TimeSpan.Zero)
+        TimeSpan slotWaitTime = await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
+        if (slotWaitTime > TimeSpan.Zero)
         {
             LogUtil.PerItem(
                 _config.LogMode,
@@ -6992,9 +6522,8 @@ public sealed class DownloadPipeline : IDisposable
                 "[Sub Scribe-D] transfer slot — {Rate}/h = {Interval} ms; the {Waited} ms left were waited (RS-02)",
                 _limiter.TransfersPerHour,
                 _limiter.TransferIntervalMs(),
-                (int)slotWartezeit.TotalMilliseconds);
+                (int)slotWaitTime.TotalMilliseconds);
         }
-
 
         // TM-11/TM-14: a candidate is fetched at ITS source. There is no second path any more.
         // SR-29: ONE fetch path for every source. The capability `OwnsArchiveFetch` is gone —
@@ -7007,16 +6536,7 @@ public sealed class DownloadPipeline : IDisposable
         // A candidate that is thrown away before any request carries status 0, which reads "no
         // request made" — it can never quote what the previous candidate's request answered.
 
-        // DL-10 (operator order 12.11.2026: "Always the archive as a whole. Into the cache, then
-        // unpack. Harmonise the paths on v2"): ONE way to the bytes. The archive is fetched
-        // whole, it lands in the disk cache, and the wanted episode is unpacked from that body.
-        // The address is a parameter — the nId when the entry carries one, else the entry's own
-        // url — so there is no member url and no single-file shortcut left. A whole archive costs
-        // one download unit and serves every further episode of the same pack from the cache
-        // (measured 12.11.2026: 79 member fetches from 38 packs, 41 of them for two archives);
-        // a season zip of .srt files is one or two megabytes, so the bytes never justified
-        // splitting the way in the first place.
-        // DL-11 stays: the archive is resolved to OUR episode, never "the first .srt".
+// DL-10, DL-11
         SubtitleUnpackFile? want = null;
         if (cand.UnpackFiles.Count > 0 && (episode > 0 || season > 0))
         {
@@ -7067,7 +6587,6 @@ public sealed class DownloadPipeline : IDisposable
         return new CandidateAttempt(null, want, archive);
 
     }
-
 
     /// <summary>
     /// DL-04/DL-04: what a candidate COSTS this run, and how much it covers. The scarce unit is a
@@ -7128,7 +6647,7 @@ public sealed class DownloadPipeline : IDisposable
         return score;
     }
 
-    /// <summary>Video FPS from the item's primary video stream (DL-03 Stufe 1). Null when unknown.</summary>
+    /// <summary>Video FPS from the item's primary video stream (DL-03 step 1). Null when unknown.</summary>
     private double? GetVideoFps(BaseItem item)
     {
         try
@@ -7154,7 +6673,6 @@ public sealed class DownloadPipeline : IDisposable
 
     private static HashSet<string> Tokenize(string s) =>
         new(s.Split(new[] { '.', '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
-
 
     /// <summary>Strict UTF-8: throws on a byte sequence that is not UTF-8 — the signal to look at the language.</summary>
     private static readonly System.Text.UTF8Encoding StrictUtf8 =
@@ -7194,7 +6712,6 @@ public sealed class DownloadPipeline : IDisposable
     /// removes the banner line of the aggregator sites from the bytes — BEFORE the gates, so that the gates
     /// judge exactly what is saved. It is recognised by the host name in the text
     /// (<see cref="Qa.QaGates.StripBanners"/>); foreign advertising stays.
-    /// SR-25 (02.12.2026): the list of hosts also carries `addic7ed.com` — the line
     /// `Se7enOfNin9 for addic7ed.com` came from an opensubtitles.com file and stayed so far.
     /// </summary>
     /// <para>
@@ -7223,24 +6740,24 @@ public sealed class DownloadPipeline : IDisposable
             return _bannerMuster;
         }
 
-        string quelle = _config.DownloadBannerPatterns ?? string.Empty;
-        var zeilen = quelle.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0).ToList();
-        if (zeilen.Count == 0)
+        string source = _config.DownloadBannerPatterns ?? string.Empty;
+        var rows = source.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0).ToList();
+        if (rows.Count == 0)
         {
             _bannerMuster = Qa.QaGates.DefaultBannerPatterns;
             return _bannerMuster;
         }
 
-        Regex[]? kompiliert = Qa.QaGates.CompileBannerPatterns(zeilen);
-        int brauchbar = kompiliert?.Length ?? 0;
-        if (brauchbar < zeilen.Count)
+        Regex[]? compiled = Qa.QaGates.CompileBannerPatterns(rows);
+        int viable = compiled?.Length ?? 0;
+        if (viable < rows.Count)
         {
             _logger.LogWarning(
                 "[Sub Scribe-D] banner patterns: {Invalid} of {Total} line(s) are not valid regular expressions and are ignored",
-                zeilen.Count - brauchbar, zeilen.Count);
+                rows.Count - viable, rows.Count);
         }
 
-        _bannerMuster = kompiliert is { Length: > 0 } ? kompiliert : Array.Empty<Regex>();
+        _bannerMuster = compiled is { Length: > 0 } ? compiled : Array.Empty<Regex>();
         return _bannerMuster;
     }
 
@@ -7258,22 +6775,22 @@ public sealed class DownloadPipeline : IDisposable
             return raw;
         }
 
-        byte[]? korrigiert = CorrectInvisibleCues(raw, language);
-        if (korrigiert is not { Length: > 0 })
+        byte[]? corrected = CorrectInvisibleCues(raw, language);
+        if (corrected is not { Length: > 0 })
         {
-            return korrigiert;
+            return corrected;
         }
 
-        var (clean, removed) = Qa.QaGates.StripBanners(DecodeSrt(korrigiert, language), BannerMuster());
+        var (clean, removed) = Qa.QaGates.StripBanners(DecodeSrt(corrected, language), BannerMuster());
         if (removed == 0)
         {
-            return korrigiert;
+            return corrected;
         }
 
         if (!string.IsNullOrEmpty(fileForLog))
         {
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe-D] {File} [{Lang}] — {Count} Bannerzeile(n) der Sammelseite entfernt (SR-25)",
+                "[Sub Scribe-D] {File} [{Lang}] — {Count} banner line(s) of the aggregator page removed (SR-25)",
                 fileForLog, language, removed);
         }
 
@@ -7310,7 +6827,7 @@ public sealed class DownloadPipeline : IDisposable
                 if (!string.IsNullOrEmpty(fileForLog))
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
-                        "[Sub Scribe-D] {File} [{Lang}] — {Format} nicht umgewandelt (Bildrate unbekannt oder keine Cues)",
+                        "[Sub Scribe-D] {File} [{Lang}] — {Format} not converted (frame rate unknown or no cues)",
                         fileForLog, language, format);
                 }
 
@@ -7320,7 +6837,7 @@ public sealed class DownloadPipeline : IDisposable
             if (!string.IsNullOrEmpty(fileForLog))
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe-D] {File} [{Lang}] — {Format} nach SRT umgewandelt ({In} → {Out} Cues, SR-26)",
+                    "[Sub Scribe-D] {File} [{Lang}] — {Format} converted to SRT ({In} → {Out} cues, SR-26)",
                     fileForLog, language, format, inCues, outCues);
             }
 
@@ -7328,7 +6845,7 @@ public sealed class DownloadPipeline : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "[Sub Scribe-D] Behälter-Umwandlung übersprungen");
+            _logger.LogDebug(ex, "[Sub Scribe-D] container conversion skipped");
             return raw;
         }
     }
@@ -7368,8 +6885,7 @@ public sealed class DownloadPipeline : IDisposable
         return Api.SubtitleTextDecoding.Decode(bytes, language);
     }
 
-
-    /// <summary>DL-03 Stufe 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
+    /// <summary>DL-03 step 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
     private bool RuntimeMatches(BaseItem item, byte[] srtBytes, string? language, out string? reason)
     {
         reason = null;
@@ -7531,8 +7047,8 @@ public sealed class DownloadPipeline : IDisposable
         DownloadRunSummary summary, CancellationToken ct)
     {
         // : the same neutral id as in the two gate branches.
-        string kennung = RemoteIdOf(cand);
-        if (string.IsNullOrEmpty(kennung) || string.IsNullOrWhiteSpace(finding))
+        string identifier = RemoteIdOf(cand);
+        if (string.IsNullOrEmpty(identifier) || string.IsNullOrWhiteSpace(finding))
         {
             return;
         }
@@ -7540,26 +7056,22 @@ public sealed class DownloadPipeline : IDisposable
         _qaFails.RecordSkippedCandidates(
             itemId,
             lang,
-            new[] { kennung },
+            new[] { identifier },
             Api.Endpoints.Provenance.Name(cand.Provider),
             RejectReason.CandidateRejected,
             new Dictionary<string, ReportFacts>
             {
-                [kennung] = new ReportFacts(kennung, finding, cand.ReleaseName)
+                [identifier] = new ReportFacts(identifier, finding, cand.ReleaseName)
             },
             kind);
 
-        // Operator order 09.11.2026: no second sighting. Every observed defect is filed in the run
-        // that observed it — a measured gate verdict as much as an answer that carried nothing.
-        // ReportedUtc is what keeps a filing from happening twice; the wait was never a safety net,
-        // it only delayed a diagnosis that was already made.
         if (!Sources.SourceSwitches.ReportsBroken(cand.Provider, _config))
         {
             return;
         }
 
         var row = _qaFails.GetRows(itemId, lang)
-            .FirstOrDefault(r => string.Equals(r.SourceId, kennung, StringComparison.Ordinal)
+            .FirstOrDefault(r => string.Equals(r.SourceId, identifier, StringComparison.Ordinal)
                                  && string.Equals(r.Kind, kind, StringComparison.Ordinal));
         if (row != null && row.ReportedAt == null)
         {
@@ -7592,30 +7104,30 @@ public sealed class DownloadPipeline : IDisposable
     {
         try
         {
-            foreach (var eintrag in SidecarNaming.List(mediaPath))
+            foreach (var entry in SidecarNaming.List(mediaPath))
             {
-                if (eintrag.Lang is null
-                    || !string.Equals(eintrag.Lang, lang, StringComparison.OrdinalIgnoreCase)
-                    || eintrag.HearingImpaired != hi
-                    || eintrag.Forced
-                    || SidecarNaming.IsOriginalSidecar(eintrag.Path, mediaPath))
+                if (entry.langCode is null
+                    || !string.Equals(entry.langCode, lang, StringComparison.OrdinalIgnoreCase)
+                    || entry.HearingImpaired != hi
+                    || entry.Forced
+                    || SidecarNaming.IsOriginalSidecar(entry.Path, mediaPath))
                 {
                     continue;
                 }
 
-                string vorhanden;
+                string isPresent;
                 try
                 {
-                    vorhanden = await SubtitleTextDecoding.ReadAsync(eintrag.Path, lang, ct).ConfigureAwait(false);
+                    isPresent = await SubtitleTextDecoding.ReadAsync(entry.Path, lang, ct).ConfigureAwait(false);
                 }
                 catch (Exception)
                 {
                     continue;   // an unreadable file is no proof of anything
                 }
 
-                if (string.Equals(ContentHashRegistry.ComputeHash(vorhanden), contentHash, StringComparison.Ordinal))
+                if (string.Equals(ContentHashRegistry.ComputeHash(isPresent), contentHash, StringComparison.Ordinal))
                 {
-                    return eintrag.Path;
+                    return entry.Path;
                 }
             }
         }
@@ -7656,11 +7168,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="summary">The run summary that says whether anything was saved.</param>
     private void TriggerLibraryRefreshForSavedSubtitles(DownloadRunSummary summary)
     {
-        // DL-28 (operator decision 15.12.2026: "Now as a fixed feature, no longer
-        // toggleable"): the hand-over is no longer a setting. A run that wrote something
-        // reports it to the library — always. Without it, Jellyfin would see its own files only
-        // at the next scan, and exactly that window contributed to the double downloads
-        // on 14.12.
+// DL-28
 
         // SR-23: a container counts into its own pot (SeasonPacksDownloaded), not into
         // Downloaded. With `summary.Downloaded <= 0`, a run that wrote exclusively episodes from
@@ -7771,7 +7279,7 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="cand">The candidate the saved subtitle came from.</param>
     /// <returns>True when the bytes came out of a real season archive.</returns>
-    private static bool IstSeasonPack(SubtitleCandidate cand)
+    private static bool IsSeasonPack(SubtitleCandidate cand)
         // SR-35: the engine says it, and indeed as `FullSeason` — the number of members is only the
         // second statement. subsource.net carries `files: null` on a season container (measured
         // 30.11.2026 on the container The.Rookie.S01.1080p…-NTb), so the container arrived with 0 announced
@@ -7784,7 +7292,7 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="cand">The candidate the saved subtitle came from.</param>
     /// <returns>A key that is stable for one archive within one run.</returns>
-    private static string ArchivKennung(SubtitleCandidate cand)
+    private static string ArchiveId(SubtitleCandidate cand)
         => !string.IsNullOrWhiteSpace(cand.NId) ? "n:" + cand.NId
             : !string.IsNullOrWhiteSpace(cand.Url) ? "u:" + cand.Url
             : "r:" + cand.ReleaseName;
@@ -7796,8 +7304,8 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="cand">The candidate the saved subtitle came from.</param>
     /// <param name="erfolg">Whether this save counts as a successful download.</param>
     /// <returns>True when a season pack is to be counted.</returns>
-    private bool ZaehleSeasonPack(SubtitleCandidate cand, bool erfolg)
-        => _gezaehlteArchive.Add(ArchivKennung(cand)) && erfolg;
+    private bool CountSeasonPack(SubtitleCandidate cand, bool downloadSuccess)
+        => _countedArchives.Add(ArchiveId(cand)) && downloadSuccess;
 
     /// <summary>
     /// LG-06: counts ONE fetch — what came via the source, with what sits in the container.
@@ -7807,10 +7315,10 @@ public sealed class DownloadPipeline : IDisposable
     /// </para>
     /// <para>
     /// (a) An answer from the archive cache is NO download — it cost no fetch.
-    /// Until here it counted along, because nobody read <see cref="DownloadOutcome.ServedFromCache"/>.
+    /// Until here it counted langs, because nobody read <see cref="DownloadOutcome.ServedFromCache"/>.
     /// (b) What is counted is the fetch, not the success: if the candidate then fails
     /// a gate (runtime, content known), the bytes still came, and the
-    /// subtitles in the container came along. Exactly that is why "4/0" stood before — four containers
+    /// subtitles in the container came langs. Exactly that is why "4/0" stood before — four containers
     /// fetched, zero subtitles counted, because the counter hung on the save and not on the fetch.
     /// </para>
     /// <para>
@@ -7860,46 +7368,31 @@ public sealed class DownloadPipeline : IDisposable
         return Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
     }
 
-    private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
+    private void CountFetch(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
     {
-        // LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): a fetched container
-        // counts, even if no episode came out of it. Measured 14.12.2026: 46 season ZIPs loaded, all
-        // rejected with "none matches episode 0" — paid, saved, and not a single number in the
-        // statistics. The store hit stays excluded (LG-06): it cost nothing.
-        bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;
+// LG-06
+        bool containerWithoutEpisode = dl.ContainerOnly && dl.ContainerSubtitles > 1;
 
-        if (dl.ServedFromCache || (!behaelterOhneFolge && (bytes == null || bytes.Length < 100)))
+        if (dl.ServedFromCache || (!containerWithoutEpisode && (bytes == null || bytes.Length < 100)))
         {
             return;
         }
 
-        // : the fetch delivers the chosen episode, not the container. The source names the number
-        // of subtitles in the container along with it; if it is missing, the body itself counts.
-        // Order: the number that the source named about the container during the fetch; otherwise the
-        // member count from its search (`ContainerFileCount`, that is how tvst reports its season ZIP); otherwise
-        // the listed members; otherwise the body itself. Without the second step, a
-        // season ZIP would count as one file, because the fetch returns the chosen episode and not the archive.
-        // LG-06 (operator, 14.12.2026: "Always look inside, always count please"): a delivered
-        // CONTAINER is always opened and counted — regardless of what the source
-        // claims about it. A body that is NO archive, on the other hand, says nothing about the container: the
-        // engine has then unpacked the wanted episode and delivers a file (measured 14.12.2026:
-        // subf2m had a season ZIP with 23 entries, the body was one episode). For this
-        // case the source's number applies () — otherwise every season pack would count as one file with
-        // one subtitle, and the line would read "380/380".
-        int imKoerper = bytes is { Length: > 0 } && Api.ArchiveDiskCache.LooksLikeZip(bytes)
+// LG-06
+        int inBody = bytes is { Length: > 0 } && Api.ArchiveDiskCache.LooksLikeZip(bytes)
             ? Api.ArchiveDiskCache.CountSubtitleEntries(bytes)
             : 0;
-        int subs = behaelterOhneFolge
+        int subs = containerWithoutEpisode
             ? dl.ContainerSubtitles
-            : (imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes));
-        if (imKoerper == 0)
+            : (inBody > 0 ? inBody : SubtitleCountOf(dl, cand, bytes));
+        if (inBody == 0)
         {
             LogUtil.Detail(_config.LogMode, _logger,
                 "[Sub Scribe-D] body is one file, not a container \"{Release}\" — counting the source's figure ({N})",
                 cand.ReleaseName, subs);
         }
 
-        if (behaelterOhneFolge || IstSeasonPack(cand))
+        if (containerWithoutEpisode || IsSeasonPack(cand))
         {
             // : the line names every source of the number — otherwise the log does not reveal WHY
             // a season pack counts as one file.
@@ -7908,7 +7401,7 @@ public sealed class DownloadPipeline : IDisposable
                 cand.ReleaseName, subs, dl.ContainerSubtitles, cand.ContainerFileCount != 0 ? cand.ContainerFileCount : cand.UnpackFiles.Count,
                 Api.ArchiveDiskCache.CountSubtitleEntries(bytes), cand.Provider);
 
-            if (ZaehleSeasonPack(cand, true))
+            if (CountSeasonPack(cand, true))
             {
                 summary.SeasonPacksDownloaded++;
                 summary.SeasonPackSubs += subs;
@@ -7926,7 +7419,6 @@ public sealed class DownloadPipeline : IDisposable
             "[Sub Scribe-D] single counted \"{Release}\" — {N} subtitle(s) (body {B}, source {S}, from {P})",
             cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes), cand.Provider);
     }
-
 
     /// <summary>
     /// DL-16: files one stored defect with SubDL and marks the row when SubDL takes it. A report
@@ -7961,36 +7453,35 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="cand">The candidate.</param>
     /// <returns>The run lock key.</returns>
-    private string KandidatSchluessel(SubtitleCandidate cand)
+    private string CandidateKey(SubtitleCandidate cand)
         => string.Join('|', Api.Endpoints.Provenance.Name(cand.Provider), RemoteIdOf(cand), cand.Language, cand.ReleaseName);
 
     /// <summary>
-    /// UP-41 (operator order 06.12.2026: "As in the report database. Can also go into the
     /// report database"): the lock of a candidate whose content was already known now applies
     /// <b>65 days</b> instead of only in the running run. The operator had said "permanently no" —
     /// limited, not forever. The list is read once per run.
     /// </summary>
     /// <returns>The locked candidate keys; empty when the database is not readable.</returns>
-    private HashSet<string> GesperrteKandidaten()
+    private HashSet<string> BlockedCandidates()
     {
-        if (_duplikateGespeichert is not null)
+        if (_duplicatesStored is not null)
         {
-            return _duplikateGespeichert;
+            return _duplicatesStored;
         }
 
         try
         {
-            _duplikateGespeichert = _reports.LiveDuplicateKeys(DateTime.UtcNow);
+            _duplicatesStored = _reports.LiveDuplicateKeys(DateTime.UtcNow);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 "[Sub Scribe-D] duplicate block list unreadable ({Msg}) — only this run's block applies (UP-41).",
                 ex.Message);
-            _duplikateGespeichert = new HashSet<string>(StringComparer.Ordinal);
+            _duplicatesStored = new HashSet<string>(StringComparer.Ordinal);
         }
 
-        return _duplikateGespeichert;
+        return _duplicatesStored;
     }
 
     /// <summary>
@@ -8000,19 +7491,19 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="cand">The candidate.</param>
     /// <param name="mediaPath">The file on which the fetch ran.</param>
-    private void MerkeBekanntenInhalt(SubtitleCandidate cand, string mediaPath)
+    private void RememberKnownContent(SubtitleCandidate cand, string mediaPath)
     {
-        string schluessel = KandidatSchluessel(cand);
-        _duplikateImLauf.Add(schluessel);
+        string key = CandidateKey(cand);
+        _duplicatesInRun.Add(key);
         try
         {
             _reports.RememberDuplicate(
-                schluessel,
+                key,
                 Api.Endpoints.Provenance.Name(cand.Provider),
                 cand.Language,
                 cand.ReleaseName,
                 Path.GetFileName(mediaPath));
-            GesperrteKandidaten().Add(schluessel);
+            BlockedCandidates().Add(key);
         }
         catch (Exception ex)
         {
@@ -8043,8 +7534,8 @@ public sealed class DownloadPipeline : IDisposable
             return; // subsource, mst and os have no reporting path
         }
 
-        string kennung = RemoteIdOf(cand);
-        if (string.IsNullOrEmpty(kennung))
+        string identifier = RemoteIdOf(cand);
+        if (string.IsNullOrEmpty(identifier))
         {
             return;
         }
@@ -8056,7 +7547,7 @@ public sealed class DownloadPipeline : IDisposable
 
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            kennung, cand.ReleaseName, lang, finding, version, Path.GetFileName(mediaPath));
+            identifier, cand.ReleaseName, lang, finding, version, Path.GetFileName(mediaPath));
         if (text == null)
         {
             return;
@@ -8064,9 +7555,9 @@ public sealed class DownloadPipeline : IDisposable
 
         var job = new Data.ReportJob
         {
-            DedupeKey = string.Join('|', source, kennung, member, lang, text.Category),
+            DedupeKey = string.Join('|', source, identifier, member, lang, text.Category),
             Source = source,
-            RemoteId = kennung,
+            RemoteId = identifier,
             Member = member,
             Language = lang,
             ReleaseName = cand.ReleaseName,
@@ -8103,10 +7594,7 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        // SR-28 (operator order 03.12.2026: "Yes but into a separate database"): the job goes to disk
-        // BEFORE sending. Thus it no longer depends on the run — a stop, a crash or
-        // an exhausted allowance does not take it down, and a reset of the main database does not delete it
-        // (own file, own retention of 65 days).
+// SR-28
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
             row.NId, row.ReleaseName, row.Language, row.Finding, version, row.MediaFile);
@@ -8155,14 +7643,14 @@ public sealed class DownloadPipeline : IDisposable
         // extra request in the middle of the walk (isolation and pacing, DL-16). The difference to before:
         // the jobs come from the dedicated database, not from a field list. An aborted run
         // thus loses nothing; the next one picks the rows up again.
-        DateTime jetzt = DateTime.UtcNow;
-        IReadOnlyList<Data.ReportJob> faellig = _reports.Due(jetzt);
-        if (faellig.Count == 0)
+        DateTime now = DateTime.UtcNow;
+        IReadOnlyList<Data.ReportJob> due = _reports.Due(now);
+        if (due.Count == 0)
         {
             return;
         }
 
-        foreach (Data.ReportJob job in faellig)
+        foreach (Data.ReportJob job in due)
         {
             try
             {
@@ -8172,9 +7660,9 @@ public sealed class DownloadPipeline : IDisposable
                 if (answer.Outcome == Sources.SourceOutcome.Accepted)
                 {
                     _reports.MarkDone(job.Id, DateTime.UtcNow);
-                    if (_queuedRows.Remove(job.DedupeKey, out BadAppleEntity? zeile))
+                    if (_queuedRows.Remove(job.DedupeKey, out BadAppleEntity? row))
                     {
-                        _qaFails.MarkReported(zeile);
+                        _qaFails.MarkReported(row);
                     }
 
                     summary.Reported++;
@@ -8187,10 +7675,10 @@ public sealed class DownloadPipeline : IDisposable
                 // SR-28: no acceptance verdict — counter up, reason and waiting time in the row. After five
                 // attempts it counts as given up and lies still until it expires.
                 summary.ReportsDeferred++;
-                DateTime? wartezeit = answer.RetryAfterSeconds is int sekunden && sekunden > 0
-                    ? DateTime.UtcNow.AddSeconds(sekunden)
+                DateTime? waitTime = answer.RetryAfterSeconds is int seconds && seconds > 0
+                    ? DateTime.UtcNow.AddSeconds(seconds)
                     : null;
-                _reports.MarkAttempt(job.Id, job.Attempts + 1, DateTime.UtcNow, wartezeit, answer.Reason);
+                _reports.MarkAttempt(job.Id, job.Attempts + 1, DateTime.UtcNow, waitTime, answer.Reason);
                 if (answer.Outcome == Sources.SourceOutcome.Rejected)
                 {
                     LogUtil.Detail(_config.LogMode, _logger,

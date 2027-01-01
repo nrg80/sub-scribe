@@ -70,7 +70,6 @@ public sealed class ArchiveDiskCache
     private Configuration.LogLevelMode _mode;
 
     /// <summary>Initializes a new instance of the <see cref="ArchiveDiskCache"/> class.</summary>
-    /// <param name="logger">Optional logger; may also be attached later via <see cref="Attach"/>.</param>
     /// <param name="mode">Log level the cache reports at; default is the plugin's Debug mode.</param>
     public ArchiveDiskCache(Microsoft.Extensions.Logging.ILogger? logger = null, Configuration.LogLevelMode mode = Configuration.LogLevelMode.Debug)
     {
@@ -254,10 +253,10 @@ public sealed class ArchiveDiskCache
 
                 if (IsExpired(info))
                 {
-                    double tage = (DateTime.UtcNow - info.LastWriteTimeUtc).TotalDays;
+                    double days = (DateTime.UtcNow - info.LastWriteTimeUtc).TotalDays;
                     Delete(path, "expired");
                     Misses++;
-                    Log("miss \"{Key}\" — expired ({Age:0.0} day(s) > {Ttl} day(s)), removed (CF-22)", key, tage, _ttlDays);
+                    Log("miss \"{Key}\" — expired ({Age:0.0} day(s) > {Ttl} day(s)), removed (CF-22)", key, days, _ttlDays);
                     return false;
                 }
 
@@ -275,14 +274,7 @@ public sealed class ArchiveDiskCache
                 }
 
                 Hits++;
-                // SR-34 (operator question 01.12.2026: "Were the packs cached?"): a hit is an
-                // event that has to be visible in a normal run — before that it sat only on `Detail`, and
-                // with that "was the container stored?" could not be answered on a prod run.
-                // Failures stay on `Detail`: they are the normal case, not the exception.
-                // LG-09 (operator instruction 12.12.2026: "Read and write accesses, delete accesses for
-                // all cache operations — but level debug only"): the hit belongs on `Detail`.
-                // One line per access, not per run — with 968 hits a day the log would otherwise be
-                // unreadable, and the number is in the run summary anyway (TM-21).
+// LG-09, SR-34, TM-21
                 Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (LG-09)", key);
                 Log(
                     "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (CF-22)",
@@ -564,7 +556,7 @@ public sealed class ArchiveDiskCache
             try
             {
                 var files = new List<FileInfo>();
-                int abgelaufen = 0;
+                int expired = 0;
                 foreach (string path in System.IO.Directory.EnumerateFiles(_directory, "*.zip"))
                 {
                     var info = new FileInfo(path);
@@ -576,7 +568,7 @@ public sealed class ArchiveDiskCache
                     if (IsExpired(info))
                     {
                         Delete(path, "expired");
-                        abgelaufen++;
+                        expired++;
                         continue;
                     }
 
@@ -588,8 +580,8 @@ public sealed class ArchiveDiskCache
                 {
                     Log(
                         "trim — {Expired} expired, nothing evicted; {Count} archive(s) / {Total} B held, ceiling {Max} B (CF-22)",
-                        abgelaufen, files.Count, total, _maxBytes);
-                    return abgelaufen;
+                        expired, files.Count, total, _maxBytes);
+                    return expired;
                 }
 
                 int verdrangt = 0;
@@ -607,8 +599,8 @@ public sealed class ArchiveDiskCache
 
                 Log(
                     "trim — {Expired} expired, {Evicted} evicted for the size ceiling; {Total} B held, ceiling {Max} B (CF-22)",
-                    abgelaufen, verdrangt, total, _maxBytes);
-                return abgelaufen + verdrangt;
+                    expired, verdrangt, total, _maxBytes);
+                return expired + verdrangt;
             }
             catch (Exception ex)
             {
@@ -635,14 +627,14 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// UP-48 (Betreiber-Hinweis 20.12.2026: "Das hatte irgendeinen ram grund"): der Bestand wird im
-    /// Speicher gehalten, nicht in einer zweiten Tabelle und nicht bei jedem Zugriff gelaufen. Ein
-    /// Durchlauf ueber 4.800 Eintraege kostet 21,5 ms und legt je Datei einen Eintrag an — die Logzeile
-    /// nach JEDEM Treffer und JEDEM Ablegen loeste zwei solche Durchlaeufe aus.
+    /// UP-48 (operator note 20.12.2026: "That had some RAM reason"): the inventory is kept in memory,
+    /// not in a second table and not re-scanned on every access. A walk over 4,800 entries costs
+    /// 21.5 ms and creates one entry per file — the log line after EVERY hit and EVERY store triggered
+    /// two such walks.
     /// <para>
-    /// Der Wert wird beim ersten Zugriff einmal ermittelt, fuenf Sekunden gehalten und bei jedem
-    /// Schreiben und Loeschen verworfen. So bleibt die Platte die Wahrheit, ohne dass ein Lauf den
-    /// Verzeichnisbaum abklopft.
+    /// The value is determined once on first access, held for five seconds, and dropped on every
+    /// write and deletion. That way the disk remains the source of truth without a run pounding the
+    /// directory tree.
     /// </para>
     /// </summary>
     /// <param name="directory">Store directory.</param>
@@ -651,25 +643,25 @@ public sealed class ArchiveDiskCache
     {
         lock (InventoryLock)
         {
-            if (Inventory.TryGetValue(directory, out var bekannt)
-                && DateTime.UtcNow - bekannt.At < InventoryTtl)
+            if (Inventory.TryGetValue(directory, out var known)
+                && DateTime.UtcNow - known.At < InventoryTtl)
             {
-                return (bekannt.Count, bekannt.Bytes);
+                return (known.Count, known.Bytes);
             }
 
-            int anzahl = 0;
-            long summe = 0;
+            int count = 0;
+            long runningSum = 0;
             try
             {
-                foreach (var datei in new System.IO.DirectoryInfo(directory).EnumerateFiles("*.zip"))
+                foreach (var file in new System.IO.DirectoryInfo(directory).EnumerateFiles("*.zip"))
                 {
-                    if (!datei.Exists)
+                    if (!file.Exists)
                     {
                         continue;
                     }
 
-                    anzahl++;
-                    summe += datei.Length;
+                    count++;
+                    runningSum += file.Length;
                 }
             }
             catch (Exception)
@@ -677,16 +669,14 @@ public sealed class ArchiveDiskCache
                 return (0, 0);
             }
 
-            // UP-48 (operator instruction 20.12.2026: "ich will das der ram nicht wieder steigt"):
-            // the map holds one entry per store directory and never grows beyond that. The cap is a
-            // belt on top — a data folder that moves would otherwise leave its old key behind.
+// UP-48
             if (Inventory.Count >= 8)
             {
                 Inventory.Clear();
             }
 
-            Inventory[directory] = (anzahl, summe, DateTime.UtcNow);
-            return (anzahl, summe);
+            Inventory[directory] = (count, runningSum, DateTime.UtcNow);
+            return (count, runningSum);
         }
     }
 
@@ -840,11 +830,11 @@ public sealed class ArchiveDiskCache
             try
             {
                 string path = MissPathFor(key);
-                bool neu = !File.Exists(path);
+                bool fresh = !File.Exists(path);
                 File.WriteAllText(path, untilUtc.ToString("O", CultureInfo.InvariantCulture));
                 // No hit/miss/store counter: the marker is not a container (RS-18).
                 Pipeline.LogUtil.Normal(_logger,
-                    neu ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (RS-18)"
+                    fresh ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (RS-18)"
                         : "[Sub Scribe-Cache] miss extended to {Until} (RS-18)",
                     key, untilUtc);
             }

@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// </code>
 /// The site turns every line break into a space (seen in production on 17.11.2026), so a visible
 /// dash separates the three parts.
-/// The comment is the only place where the correct episode title travels along — the file name is
+/// The comment is the only place where the correct episode title travels langs — the file name is
 /// built by the site from its own episode entry (measured on "Mo" S01E05: library "Tombstone",
 /// site "Episode 5"). A line is dropped when its content is missing; nothing is guessed.
 /// </summary>
@@ -33,7 +33,7 @@ public static class UploadComment
         string? imdbId, string? tmdbId, int season, int episode,
         string? showTitle, string? episodeTitle, int year, string? release = null)
     {
-        var zweite = new List<string>
+        var second = new List<string>
         {
             "S" + season.ToString("D2", CultureInfo.InvariantCulture)
                 + "E" + episode.ToString("D2", CultureInfo.InvariantCulture),
@@ -41,15 +41,15 @@ public static class UploadComment
 
         if (!string.IsNullOrWhiteSpace(showTitle))
         {
-            zweite[0] += ": " + showTitle.Trim();
+            second[0] += ": " + showTitle.Trim();
         }
 
         if (!string.IsNullOrWhiteSpace(episodeTitle))
         {
-            zweite.Add(episodeTitle.Trim());
+            second.Add(episodeTitle.Trim());
         }
 
-        return Build(imdbId, tmdbId, string.Join(" / ", zweite), year, release);
+        return Build(imdbId, tmdbId, string.Join(" / ", second), year, release);
     }
 
     /// <summary>
@@ -67,13 +67,13 @@ public static class UploadComment
     /// <returns>The comment.</returns>
     public static string Season(string? imdbId, string? tmdbId, int season, string? showTitle, int year, string? release = null)
     {
-        var zeile = "S" + season.ToString("D2", CultureInfo.InvariantCulture);
+        var row = "S" + season.ToString("D2", CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(showTitle))
         {
-            zeile += ": " + showTitle.Trim();
+            row += ": " + showTitle.Trim();
         }
 
-        return Build(imdbId, tmdbId, zeile, year, release);
+        return Build(imdbId, tmdbId, row, year, release);
     }
 
     /// <summary>Builds the comment for a movie (the episode line is dropped).</summary>
@@ -86,9 +86,9 @@ public static class UploadComment
     public static string Movie(string? imdbId, string? tmdbId, string? movieTitle, int year, string? release = null)
         => Build(imdbId, tmdbId, movieTitle, year, release);
 
-    private static string Build(string? imdbId, string? tmdbId, string? zweiteZeile, int year, string? release = null)
+    private static string Build(string? imdbId, string? tmdbId, string? secondLine, int year, string? release = null)
     {
-        var zeilen = new List<string>();
+        var rows = new List<string>();
         var ids = new List<string>();
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
@@ -102,17 +102,17 @@ public static class UploadComment
 
         if (ids.Count > 0)
         {
-            zeilen.Add(string.Join(" / ", ids));
+            rows.Add(string.Join(" / ", ids));
         }
 
-        if (!string.IsNullOrWhiteSpace(zweiteZeile))
+        if (!string.IsNullOrWhiteSpace(secondLine))
         {
-            zeilen.Add(zweiteZeile.Trim());
+            rows.Add(secondLine.Trim());
         }
 
         if (year > 0)
         {
-            zeilen.Add(year.ToString(CultureInfo.InvariantCulture));
+            rows.Add(year.ToString(CultureInfo.InvariantCulture));
         }
 
         if (!string.IsNullOrWhiteSpace(release))
@@ -123,10 +123,9 @@ public static class UploadComment
                 cleaned = cleaned[..^4];
             }
 
-            zeilen.Add("Release: " + cleaned);
+            rows.Add("Release: " + cleaned);
         }
 
-        // Operator decision 17.11.2026: "a dash please" — the site knows no line breaks.
-        return string.Join(" — ", zeilen);
+        return string.Join(" — ", rows);
     }
 }

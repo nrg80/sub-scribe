@@ -187,7 +187,7 @@ public sealed class Subf2mEngine : ISourceEngine
     /// </summary>
     /// <param name="imdbId">The IMDb id, when known.</param>
     /// <returns>One term, or empty when there is nothing to ask.</returns>
-    public static IReadOnlyList<string> Suchbegriffe(string? imdbId)
+    public static IReadOnlyList<string> SearchQueries(string? imdbId)
         => string.IsNullOrWhiteSpace(imdbId) ? Array.Empty<string>() : new[] { imdbId.Trim() };
 
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
@@ -196,26 +196,20 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // SR-26: the search runs ONLY with the IMDb id, never with the title (operator instruction
-        // 09.12.2026: "We do no title search at f2m."). "Matrix" names ten foreign titles, and
-        // "Matrix 1999" hits, next to the right page, also a sequel with a similar year —
-        // the runtime gate does not separate the two. The name only orders the pages that were found
-        // (SR-26 d), it does not filter. For a series the id is the series' id: the site
-        // delivers the season page, `PasstZurFolge` picks the episode locally — one question per
-        // season, not per episode.
-        IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
-        if (begriffe.Count == 0)
+// SR-26
+        IReadOnlyList<string> terms = SearchQueries(request.ImdbId);
+        if (terms.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "subf2m.co is searched by its IMDb id — the request carries none"));
         }
 
-        string begriff = begriffe[0];
+        string term = terms[0];
 
-        IReadOnlyList<Subf2mTreffer> treffer;
+        IReadOnlyList<Subf2mHit> hits;
         try
         {
-            treffer = await _client.SearchAsync(begriff, ct).ConfigureAwait(false);
+            hits = await _client.SearchAsync(term, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -232,16 +226,16 @@ public sealed class Subf2mEngine : ISourceEngine
         // write into the same channel (SR-22), and that hangs on the plugin's log mode "Debug".
         // A direct Information call bypassed that mode and wrote even under "Normal" — measured
         // on 09.12.2026: 59 lines in four run minutes, all below the detail level.
-        _context.Trace?.Invoke($"subf2m Suche \"{begriff}\" — {treffer.Count} Treffer");
+        _context.Trace?.Invoke($"subf2m search \"{term}\" — {hits.Count} hits");
 
-        IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
-        if (seiten.Count == 0)
+        IReadOnlyList<string> pages = Subf2mClient.PageCandidates(hits, request.Season, request.Name);
+        if (pages.Count == 0)
         {
             // Not an error: the site does not know the title (or not this season).
             return SourceSearchAnswer.Empty;
         }
 
-        string slug = seiten[0];
+        string slug = pages[0];
 
         if (request.Languages.Count == 0)
         {
@@ -250,42 +244,42 @@ public sealed class Subf2mEngine : ISourceEngine
                 "subf2m.co is addressed per language; the request names none"));
         }
 
-        var kandidaten = new List<SourceCandidate>();
-        IReadOnlyList<string> sprachen = request.Languages;
-        _context.Trace?.Invoke($"subf2m Seiten für \"{request.Name}\": {string.Join(" | ", seiten)}");
+        var candidates = new List<SourceCandidate>();
+        IReadOnlyList<string> languages = request.Languages;
+        _context.Trace?.Invoke($"subf2m pages for \"{request.Name}\": {string.Join(" | ", pages)}");
 
-        foreach (string sprache in sprachen)
+        foreach (string language in languages)
         {
-            string? siteCode = Subf2mLanguages.ToSite(sprache);
+            string? siteCode = Subf2mLanguages.ToSite(language);
             if (siteCode is null)
             {
                 // If the site does not carry the language, that is a result and not an error — this
                 // sentence is the answer, not an abort of the whole search.
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                    "subf2m.co has no language '" + sprache + "'"));
+                    "subf2m.co has no language '" + language + "'"));
             }
 
-            IReadOnlyList<Subf2mEintrag> eintraege;
+            IReadOnlyList<Subf2mEntry> entries;
             try
             {
-                eintraege = await _client.EntriesAsync(slug, siteCode, ct).ConfigureAwait(false);
+                entries = await _client.EntriesAsync(slug, siteCode, ct).ConfigureAwait(false);
 
                 // SR-26: if the chosen slug carries nothing for this language, the next page
                 // of the same title is asked — the search lists the empty shell first. Measured:
                 // the-matrix-1999 carried 0 entries, the-matrix 47 Arabic ones. A slug alone would
                 // have booked the movie as "not available" for every language.
-                if (eintraege.Count == 0 && seiten.Count > 1)
+                if (entries.Count == 0 && pages.Count > 1)
                 {
-                    foreach (string weitere in seiten.Skip(1))
+                    foreach (string more in pages.Skip(1))
                     {
-                        IReadOnlyList<Subf2mEintrag> zweite =
-                            await _client.EntriesAsync(weitere, siteCode, ct).ConfigureAwait(false);
-                        if (zweite.Count > 0)
+                        IReadOnlyList<Subf2mEntry> second =
+                            await _client.EntriesAsync(more, siteCode, ct).ConfigureAwait(false);
+                        if (second.Count > 0)
                         {
                             _context.Trace?.Invoke(
-                                $"{request.Name} [{sprache}] — Seite {weitere}: {zweite.Count} Eintrag/Einträge (SR-26)");
-                            slug = weitere;
-                            eintraege = zweite;
+                                $"{request.Name} [{language}] — page {more}: {second.Count} entry/entries (SR-26)");
+                            slug = more;
+                            entries = second;
                             break;
                         }
                     }
@@ -300,53 +294,53 @@ public sealed class Subf2mEngine : ISourceEngine
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
-            if (!Subf2mClient.SprachePasst(eintraege, siteCode))
+            if (!Subf2mClient.LanguageMatches(entries, siteCode))
             {
                 // The site showed a different language (an unknown code delivers the whole film list).
                 continue;
             }
 
-            foreach (Subf2mEintrag eintrag in eintraege)
+            foreach (Subf2mEntry entry in entries)
             {
-                if (OnlyGood && !string.Equals(eintrag.Bewertung, "good", StringComparison.OrdinalIgnoreCase))
+                if (OnlyGood && !string.Equals(entry.Rating, "good", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
-                bool behaelter = eintrag.PackHinweis;
-                if (!PasstZurFolge(eintrag, request.Season, request.Episode))
+                bool containerHint = entry.SeasonPackHint;
+                if (!MatchesEpisode(entry, request.Season, request.Episode))
                 {
                     continue;
                 }
 
                 // A container is only an offer when packs are offered; a single one
                 // always is.
-                if (behaelter && !Capabilities.CanOfferSeasonPacks)
+                if (containerHint && !Capabilities.CanOfferSeasonPacks)
                 {
                     continue;
                 }
 
-                string release = eintrag.Releases.Count > 0
-                    ? string.Join(" / ", eintrag.Releases.Take(2))
-                    : eintrag.Labelfrei();
+                string release = entry.Releases.Count > 0
+                    ? string.Join(" / ", entry.Releases.Take(2))
+                    : entry.DefaultLabel();
 
-                kandidaten.Add(new SourceCandidate(
-                    Griff(slug, siteCode, eintrag.Id, request.Episode ?? 0),
-                    SourceNeutral.CandidateLanguage(eintrag.LanguageOf() ?? sprache),
+                candidates.Add(new SourceCandidate(
+                    Handle(slug, siteCode, entry.Id, request.Episode ?? 0),
+                    SourceNeutral.CandidateLanguage(entry.LanguageOf() ?? language),
                     false,
                     release,
-                    behaelter)
+                    containerHint)
                 {
                     Season = request.Season ?? 0,
                     Episode = request.Episode ?? 0,
-                    EntryId = eintrag.Id,
-                    Address = Subf2mClient.BaseUrl + "/subtitles/" + slug + "/" + siteCode + "/" + eintrag.Id,
-                    OriginalName = eintrag.Releases.Count > 0 ? eintrag.Releases[0] : null,
+                    EntryId = entry.Id,
+                    Address = Subf2mClient.BaseUrl + "/subtitles/" + slug + "/" + siteCode + "/" + entry.Id,
+                    OriginalName = entry.Releases.Count > 0 ? entry.Releases[0] : null,
                 });
             }
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <inheritdoc />
@@ -354,19 +348,19 @@ public sealed class Subf2mEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryParseGriff(request.Handle, out string slug, out string siteCode, out string id, out int folge))
+        if (!TryParseHandle(request.Handle, out string slug, out string siteCode, out string id, out int episode))
         {
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
         // SR-34: the shared archive cache applies to every source that offers containers. A
         // single fetch does NOT belong in it — it applies to exactly one episode.
-        string cacheSchluessel = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
-        if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
-            && ausCache is { Length: > 0 })
+        string cacheKey = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
+        if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheKey, out byte[]? cachedBytes, out _)
+            && cachedBytes is { Length: > 0 })
         {
-            (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
-            if (WaehleDatei(gecacht, folge, request.MemberName) is null && imZipGecacht > 1)
+            (IReadOnlyList<Subf2mFile>? filesFromCache, int inZipCached) = Extract(cachedBytes);
+            if (SelectFile(filesFromCache, episode, request.MemberName) is null && inZipCached > 1)
             {
                 // LG-06: the ZIP already lies in the store and does not carry the episode — a new
                 // request would bring the same archive. The container is fetched (and counted on the
@@ -376,51 +370,44 @@ public sealed class Subf2mEngine : ISourceEngine
                     Status = 200,
                     ServedFromCache = true,
                     ContainerOnly = true,
-                    ContainerSubtitles = imZipGecacht,
+                    ContainerSubtitles = inZipCached,
                 };
             }
 
-            if (WaehleDatei(gecacht, folge, request.MemberName) is { } dateiAusCache)
+            if (SelectFile(filesFromCache, episode, request.MemberName) is { } fileFromCache)
             {
-                if (imZipGecacht > 1)
+                if (inZipCached > 1)
                 {
                     _context.Trace?.Invoke(
-                        $"[Sub Scribe-Cache] hit \"{cacheSchluessel}\" — {ausCache.Length} B, Archiv aus der Ablage");
+                        $"[Sub Scribe-Cache] hits \"{cacheKey}\" — {cachedBytes.Length} B, archive from the store");
                 }
 
                 return new SourceFetchAnswer(
-                    dateiAusCache.Bytes,
-                    dateiAusCache.Name,
+                    fileFromCache.Bytes,
+                    fileFromCache.Name,
                     id,
-                    SourceNeutral.ContentHash(dateiAusCache.Bytes))
+                    SourceNeutral.ContentHash(fileFromCache.Bytes))
                 {
                     Status = 200,
                     ServedFromCache = true,
                     // LG-06: the container that was read from names its entries — otherwise
                     // the counter knows nothing of a season ZIP with 23 episodes.
-                    ContainerSubtitles = imZipGecacht,
+                    ContainerSubtitles = inZipCached,
                 };
             }
         }
 
-        var eintrag = new Subf2mEintrag(id, slug, siteCode, Array.Empty<string>(), string.Empty, string.Empty);
-        (IReadOnlyList<Subf2mDatei> dateien, int imZip, int status, byte[]? archiv) =
-            await _client.DownloadAsync(eintrag, ct).ConfigureAwait(false);
+        var entry = new Subf2mEntry(id, slug, siteCode, Array.Empty<string>(), string.Empty, string.Empty);
+        (IReadOnlyList<Subf2mFile> files, int inZip, int status, byte[]? archive) =
+            await _client.DownloadAsync(entry, ct).ConfigureAwait(false);
 
-        // SR-29 (l): the container moves into the shared store — but ONLY a real archive with
-        // several files. A single fetch applies to exactly one episode and would be put in front of
-        // the next episode under the same key (the same limit as in the read part above). Without this
-        // line the read part was dead code: measured 09.12.2026 there was not a single `Put` in the
-        // whole Subf2m folder, so the season ZIP was loaded again for every episode.
-        // SR-34 (operator instruction 12.12.2026: "we cache everything"): the single fetch is
-        // stored as well. The key names slug, page id and entry number, i.e. exactly this
-        // file — the earlier limit (containers only) therefore falls away; the store packs non-ZIPs itself.
-        if (archiv is { Length: > 0 } && _context.ArchiveCache is { } ablage)
+// SR-29, SR-34
+        if (archive is { Length: > 0 } && _context.ArchiveCache is { } cacheStore)
         {
-            ablage.PutBody(cacheSchluessel, archiv, dateien.Count == 1 ? dateien[0].Name : null);
+            cacheStore.PutBody(cacheKey, archive, files.Count == 1 ? files[0].Name : null);
         }
 
-        if (dateien.Count == 0)
+        if (files.Count == 0)
         {
             return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
             {
@@ -428,37 +415,30 @@ public sealed class Subf2mEngine : ISourceEngine
             };
         }
 
-        Subf2mDatei? gewaehlt = WaehleDatei(dateien, folge, request.MemberName);
-        if (gewaehlt is null)
+        Subf2mFile? picked = SelectFile(files, episode, request.MemberName);
+        if (picked is null)
         {
-            // LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): the container
-            // is FETCHED — it cost quota and lies in the store. It counts as one file with
-            // its entries, even when the wanted episode was not in it. Until 12.4.2.146 only an
-            // error stood here, and the fetch vanished from the statistics without a trace (measured:
-            // 46 ZIPs, 515 such lines, SeasonPacks 0).
+// LG-06
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] container fetched \"{cacheSchluessel}\" — {imZip} file(s), "
-                + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (LG-06)");
+                $"[Sub Scribe-Cache] container fetched \"{cacheKey}\" — {inZip} file(s), "
+                + "none matches episode " + episode.ToString(CultureInfo.InvariantCulture) + " (LG-06)");
             return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
             {
                 Status = status,
                 ContainerOnly = true,
-                ContainerSubtitles = imZip,
+                ContainerSubtitles = inZip,
             };
         }
 
         return new SourceFetchAnswer(
-            gewaehlt.Bytes,
-            gewaehlt.Name,
+            picked.Bytes,
+            picked.Name,
             id,
-            SourceNeutral.ContentHash(gewaehlt.Bytes))
+            SourceNeutral.ContentHash(picked.Bytes))
         {
             Status = status,
-            // LG-06 (operator, 14.12.2026: "The zip file counting still does not work"):
-            // subf2m opens the season ZIP and delivers ONE episode out of it. The body therefore says
-            // nothing about the container — this number is the measurement. Measured 14.12.2026: a
-            // season ZIP with 23 entries that was counted as one file with one subtitle.
-            ContainerSubtitles = imZip,
+// LG-06
+            ContainerSubtitles = inZip,
         };
     }
 
@@ -469,13 +449,13 @@ public sealed class Subf2mEngine : ISourceEngine
 
         // No submission route: the site is a pure output site (measured: /upload, /subtitles/upload,
         // /login, /register answer 404). There is no answer that would be a verdict.
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null, "subf2m.co has no route to create a title")
             : SourceTitleAnswer.NotAsked;
 
         return Task.FromResult(SourceSendAnswer.Failed(
-            "subf2m.co offers no upload route — this source only downloads") with { Title = titel });
+            "subf2m.co offers no upload route — this source only downloads") with { Title = title });
     }
 
     /// <inheritdoc />
@@ -486,41 +466,41 @@ public sealed class Subf2mEngine : ISourceEngine
     /// <param name="slug">The slug of the target page.</param>
     /// <param name="siteCode">The language code in the path.</param>
     /// <param name="id">The entry id.</param>
-    /// <param name="folge">The wanted episode (0 = none).</param>
+    /// <param name="episode">The wanted episode (0 = none).</param>
     /// <returns>The handle.</returns>
-    public static string Griff(string slug, string siteCode, string id, int folge)
+    public static string Handle(string slug, string siteCode, string id, int episode)
         => HandlePrefix + slug + ":" + siteCode + ":" + id + ":"
-            + folge.ToString(CultureInfo.InvariantCulture);
+            + episode.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Reads a handle.</summary>
     /// <param name="handle">The handle.</param>
     /// <param name="slug">The slug.</param>
     /// <param name="siteCode">The language code.</param>
     /// <param name="id">The entry id.</param>
-    /// <param name="folge">The episode (0 = none).</param>
+    /// <param name="episode">The episode (0 = none).</param>
     /// <returns>True when the handle is readable.</returns>
-    public static bool TryParseGriff(
-        string? handle, out string slug, out string siteCode, out string id, out int folge)
+    public static bool TryParseHandle(
+        string? handle, out string slug, out string siteCode, out string id, out int episode)
     {
         slug = siteCode = id = string.Empty;
-        folge = 0;
+        episode = 0;
         if (string.IsNullOrWhiteSpace(handle) || !handle.StartsWith(HandlePrefix, StringComparison.Ordinal))
         {
             return false;
         }
 
-        string[] teile = handle[HandlePrefix.Length..].Split(':');
-        if (teile.Length < 3)
+        string[] parts = handle[HandlePrefix.Length..].Split(':');
+        if (parts.Length < 3)
         {
             return false;
         }
 
-        slug = teile[0];
-        siteCode = teile[1];
-        id = teile[2];
-        if (teile.Length > 3)
+        slug = parts[0];
+        siteCode = parts[1];
+        id = parts[2];
+        if (parts.Length > 3)
         {
-            _ = int.TryParse(teile[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out folge);
+            _ = int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out episode);
         }
 
         return slug.Length > 0 && siteCode.Length > 0 && id.Length > 0;
@@ -530,58 +510,58 @@ public sealed class Subf2mEngine : ISourceEngine
     /// Does the entry fit the wanted episode? A container without an episode code always fits (the
     /// episode may lie inside it — the ZIP decides), a single one has to carry the code.
     /// </summary>
-    private static bool PasstZurFolge(Subf2mEintrag eintrag, int? staffel, int? folge)
+    private static bool MatchesEpisode(Subf2mEntry entry, int? season, int? episode)
     {
-        if (staffel is not { } s || folge is not { } f || s < 1 || f < 1)
+        if (season is not { } s || episode is not { } f || s < 1 || f < 1)
         {
             return true;
         }
 
-        string gesucht = "S" + s.ToString("00", CultureInfo.InvariantCulture)
+        string wasSearched = "S" + s.ToString("00", CultureInfo.InvariantCulture)
             + "E" + f.ToString("00", CultureInfo.InvariantCulture);
-        if (eintrag.Folgen.Contains(gesucht, StringComparer.Ordinal))
+        if (entry.Episodes.Contains(wasSearched, StringComparer.Ordinal))
         {
             return true;
         }
 
-        return eintrag.PackHinweis && eintrag.Folgen.Count == 0;
+        return entry.SeasonPackHint && entry.Episodes.Count == 0;
     }
 
     /// <summary>Unpacks a ZIP; a loose file comes back as one entry.</summary>
-    private static (IReadOnlyList<Subf2mDatei> Dateien, int ImZip) Entpacke(byte[] roh)
+    private static (IReadOnlyList<Subf2mFile> FileList, int InZipCount) Extract(byte[] raw)
     {
-        var dateien = new List<Subf2mDatei>();
-        if (roh.Length < 2 || roh[0] != (byte)'P' || roh[1] != (byte)'K')
+        var files = new List<Subf2mFile>();
+        if (raw.Length < 2 || raw[0] != (byte)'P' || raw[1] != (byte)'K')
         {
-            dateien.Add(new Subf2mDatei("download.srt", roh));
-            return (dateien, 1);
+            files.Add(new Subf2mFile("download.srt", raw));
+            return (files, 1);
         }
 
         try
         {
-            using var archiv = new System.IO.Compression.ZipArchive(
-                new MemoryStream(roh), System.IO.Compression.ZipArchiveMode.Read);
-            int imZip = 0;
-            foreach (System.IO.Compression.ZipArchiveEntry eintrag in archiv.Entries)
+            using var archive = new System.IO.Compression.ZipArchive(
+                new MemoryStream(raw), System.IO.Compression.ZipArchiveMode.Read);
+            int inZip = 0;
+            foreach (System.IO.Compression.ZipArchiveEntry entry in archive.Entries)
             {
-                imZip++;
-                if (eintrag.FullName.EndsWith('/') || !Subf2mClient.IstUntertitel(eintrag.Name))
+                inZip++;
+                if (entry.FullName.EndsWith('/') || !Subf2mClient.IsSubtitle(entry.Name))
                 {
                     continue;
                 }
 
-                using Stream strom = eintrag.Open();
+                using Stream strom = entry.Open();
                 using var puffer = new MemoryStream();
                 strom.CopyTo(puffer);
-                dateien.Add(new Subf2mDatei(eintrag.Name, puffer.ToArray()));
+                files.Add(new Subf2mFile(entry.Name, puffer.ToArray()));
             }
 
-            return (dateien, imZip);
+            return (files, inZip);
         }
         catch (InvalidDataException)
         {
-            dateien.Add(new Subf2mDatei("download.srt", roh));
-            return (dateien, 1);
+            files.Add(new Subf2mFile("download.srt", raw));
+            return (files, 1);
         }
     }
 
@@ -590,46 +570,46 @@ public sealed class Subf2mEngine : ISourceEngine
     /// via the episode code in the name, then via a bare number (<c>3.srt</c>), otherwise the only
     /// file.
     /// </summary>
-    private static Subf2mDatei? WaehleDatei(
-        IReadOnlyList<Subf2mDatei>? dateien, int folge, string? memberName)
+    private static Subf2mFile? SelectFile(
+        IReadOnlyList<Subf2mFile>? files, int episode, string? memberName)
     {
-        if (dateien is null || dateien.Count == 0)
+        if (files is null || files.Count == 0)
         {
             return null;
         }
 
         if (!string.IsNullOrWhiteSpace(memberName))
         {
-            Subf2mDatei? genau = dateien.FirstOrDefault(
+            Subf2mFile? exact = files.FirstOrDefault(
                 d => string.Equals(d.Name, memberName, StringComparison.OrdinalIgnoreCase));
-            if (genau is not null)
+            if (exact is not null)
             {
-                return genau;
+                return exact;
             }
         }
 
-        if (dateien.Count == 1)
+        if (files.Count == 1)
         {
-            return dateien[0];
+            return files[0];
         }
 
-        if (folge > 0)
+        if (episode > 0)
         {
-            string gesucht = folge.ToString("00", CultureInfo.InvariantCulture);
-            Subf2mDatei? perName = dateien.FirstOrDefault(d =>
-                Subf2mClient.FolgenAus(d.Name).Any(k => k.EndsWith("E" + gesucht, StringComparison.Ordinal)));
-            if (perName is not null)
+            string wasSearched = episode.ToString("00", CultureInfo.InvariantCulture);
+            Subf2mFile? byName = files.FirstOrDefault(d =>
+                Subf2mClient.EpisodesFrom(d.Name).Any(k => k.EndsWith("E" + wasSearched, StringComparison.Ordinal)));
+            if (byName is not null)
             {
-                return perName;
+                return byName;
             }
 
             // Members that carry ONLY the number (measured on another container: 1.srt … 20.srt).
-            string nackt = folge.ToString(CultureInfo.InvariantCulture);
-            Subf2mDatei? perNummer = dateien.FirstOrDefault(d =>
-                string.Equals(Path.GetFileNameWithoutExtension(d.Name), nackt, StringComparison.Ordinal));
-            if (perNummer is not null)
+            string bare = episode.ToString(CultureInfo.InvariantCulture);
+            Subf2mFile? byNumber = files.FirstOrDefault(d =>
+                string.Equals(Path.GetFileNameWithoutExtension(d.Name), bare, StringComparison.Ordinal));
+            if (byNumber is not null)
             {
-                return perNummer;
+                return byNumber;
             }
         }
 

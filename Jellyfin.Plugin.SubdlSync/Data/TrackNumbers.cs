@@ -44,24 +44,24 @@ public static class TrackNumbers
     /// <returns>The next free number (0 when the file has no track yet).</returns>
     public static int NextFree(IEnumerable<TrackEntity> tracks, IEnumerable<SidecarEntity> sidecars)
     {
-        int hoechste = -1;
+        int highest = -1;
         foreach (var t in tracks)
         {
-            if (t.TrackNumber > hoechste)
+            if (t.TrackNumber > highest)
             {
-                hoechste = t.TrackNumber;
+                highest = t.TrackNumber;
             }
         }
 
         foreach (var s in sidecars)
         {
-            if (s.TrackNumber > hoechste)
+            if (s.TrackNumber > highest)
             {
-                hoechste = s.TrackNumber;
+                highest = s.TrackNumber;
             }
         }
 
-        return hoechste + 1;
+        return highest + 1;
     }
 
     /// <summary>True when the number is already taken in this file's space.</summary>
@@ -82,13 +82,13 @@ public static class TrackNumbers
     /// <returns>The ffmpeg subtitle-stream index, or -1 when the number is not an embedded track.</returns>
     public static int FfmpegIndex(IEnumerable<TrackEntity> tracks, int trackNumber)
     {
-        var liste = tracks.ToList();
-        if (!liste.Any(t => t.TrackNumber == trackNumber))
+        var list = tracks.ToList();
+        if (!list.Any(t => t.TrackNumber == trackNumber))
         {
             return -1;
         }
 
-        return liste.Count(t => t.TrackNumber < trackNumber);
+        return list.Count(t => t.TrackNumber < trackNumber);
     }
 
     /// <summary>
@@ -99,9 +99,9 @@ public static class TrackNumbers
     /// <returns>The index, or -1 when the track is not embedded.</returns>
     public static int FfmpegIndex(IEnumerable<TrackEntity> tracks, string trackId)
     {
-        var liste = tracks.ToList();
-        var treffer = liste.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
-        return treffer == null ? -1 : liste.Count(t => t.TrackNumber < treffer.TrackNumber);
+        var list = tracks.ToList();
+        var hit = list.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
+        return hit == null ? -1 : list.Count(t => t.TrackNumber < hit.TrackNumber);
     }
 
     /// <summary>

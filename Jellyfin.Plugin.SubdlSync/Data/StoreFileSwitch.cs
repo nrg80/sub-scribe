@@ -49,26 +49,26 @@ public static class StoreFileSwitch
     /// <returns>Which file the live store has to be, and why.</returns>
     public static (Outcome Outcome, string LivePath) Run(string dataDir, ILogger? logger)
     {
-        string neu = DbFiles.PathIn(dataDir);
-        string alt = DbFiles.PreviousPathIn(dataDir);
+        string fresh = DbFiles.PathIn(dataDir);
+        string previous = DbFiles.PreviousPathIn(dataDir);
 
-        if (File.Exists(neu))
+        if (File.Exists(fresh))
         {
-            return (Outcome.AlreadyCurrent, neu);
+            return (Outcome.AlreadyCurrent, fresh);
         }
 
-        if (!File.Exists(alt))
+        if (!File.Exists(previous))
         {
             // SR-04: no predecessor file, no takeover path — the store starts empty, and an older file
             // lying anywhere is neither read nor touched.
-            return (Outcome.NothingToConvert, neu);
+            return (Outcome.NothingToConvert, fresh);
         }
 
-        string tmp = neu + ".tmp";
+        string tmp = fresh + ".tmp";
         try
         {
             // WAL checkpoint before copying: otherwise the copied file lacks what still sits in the side file.
-            Checkpoint(alt);
+            Checkpoint(previous);
             foreach (string suffix in DbFiles.SideSuffixes)
             {
                 string side = DbFiles.SidePath(tmp, suffix);
@@ -78,7 +78,7 @@ public static class StoreFileSwitch
                 }
             }
 
-            File.Copy(alt, tmp, overwrite: true);
+            File.Copy(previous, tmp, overwrite: true);
 
             // Building the new file takes the same path as every start — EnsureCreated, the
             // column catch-ups, the receipt and the marker table included. Only the switch itself is
@@ -88,59 +88,59 @@ public static class StoreFileSwitch
                 // ST-19: the predecessor's markers must arrive in the new file — and the
                 // old columns must be GONE there (no duplicated data). Both are checked on the
                 // built file, not on the run's numbers.
-                var uebernahme = db.MatrixOutcome;
-                var pruefung = SourceMatrixMigration.Inspect(tmp);
+                var adoption = db.MatrixOutcome;
+                var validationStep = SourceMatrixMigration.Inspect(tmp);
 
-                if (pruefung.LegacyColumns != 0)
+                if (validationStep.LegacyColumns != 0)
                 {
                     logger?.LogWarning(
                         "[Sub Scribe] format change aborted: {Count} wide column(s) survived the takeover — the previous file stays the live store (SR-04/ST-19).",
-                        pruefung.LegacyColumns);
+                        validationStep.LegacyColumns);
                     Abandon(tmp);
-                    return (Outcome.KeptPrevious, alt);
+                    return (Outcome.KeptPrevious, previous);
                 }
 
-                if (uebernahme is { Ran: true })
+                if (adoption is { Ran: true })
                 {
-                    foreach (var paar in uebernahme.Read)
+                    foreach (var pairItem in adoption.Read)
                     {
-                        uebernahme.Written.TryGetValue(paar.Key, out int geschrieben);
-                        if (geschrieben == 0)
+                        adoption.Written.TryGetValue(pairItem.Key, out int writtenCounts);
+                        if (writtenCounts == 0)
                         {
                             logger?.LogWarning(
                                 "[Sub Scribe] format change aborted: source \"{Pair}\" had {Rows} old row(s) but no mark in the new table — the previous file stays the live store (SR-04).",
-                                paar.Key,
-                                paar.Value);
+                                pairItem.Key,
+                                pairItem.Value);
                             Abandon(tmp);
-                            return (Outcome.KeptPrevious, alt);
+                            return (Outcome.KeptPrevious, previous);
                         }
                     }
                 }
 
-                long dateien = db.Files.FindAll().LongCount();
+                long files = db.Files.FindAll().LongCount();
                 logger?.LogInformation(
                     "[Sub Scribe] format change verified: {Records} record(s), marks per source {Marks} — previous file kept beside it (SR-04/SR-04).",
-                    dateien,
-                    string.Join(", ", Belege(pruefung.Marks)));
+                    files,
+                    string.Join(", ", Proofs(validationStep.Marks)));
             }
 
             // A left-over side file of the LIVE file would be applied to the new file after the rename
             // — it belongs to the file that lay there before and is therefore removed beforehand.
             foreach (string suffix in DbFiles.SideSuffixes)
             {
-                string side = DbFiles.SidePath(neu, suffix);
+                string side = DbFiles.SidePath(fresh, suffix);
                 if (File.Exists(side))
                 {
                     File.Delete(side);
                 }
             }
 
-            File.Move(tmp, neu, overwrite: true);
+            File.Move(tmp, fresh, overwrite: true);
             logger?.LogInformation(
                 "[Sub Scribe] store file is now {New}; the previous file {Old} stays where it is as the fallback (SR-04).",
-                Path.GetFileName(neu),
-                Path.GetFileName(alt));
-            return (Outcome.Converted, neu);
+                Path.GetFileName(fresh),
+                Path.GetFileName(previous));
+            return (Outcome.Converted, fresh);
         }
         catch (Exception ex)
         {
@@ -148,15 +148,15 @@ public static class StoreFileSwitch
                 "[Sub Scribe] format change failed ({Msg}) — the previous file stays the live store (SR-04).",
                 ex.Message);
             Abandon(tmp);
-            return (Outcome.KeptPrevious, alt);
+            return (Outcome.KeptPrevious, previous);
         }
     }
 
-    private static IEnumerable<string> Belege(Dictionary<string, int> belege)
+    private static IEnumerable<string> Proofs(Dictionary<string, int> proofs)
     {
-        foreach (var paar in belege)
+        foreach (var pairItem in proofs)
         {
-            yield return paar.Key + "=" + paar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            yield return pairItem.Key + "=" + pairItem.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 

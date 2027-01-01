@@ -152,12 +152,7 @@ public readonly struct StatusCounterDelta
 
         return new StatusCounterDelta(
             uploaded: uploadDry ? 0 : upload?.Uploaded ?? 0,
-            // LG-06 (operator instruction 10.12.2026: "A download is something that was downloaded
-            // and is further processed … counted here as pack and as single sub", selection: "Everything"):
-            // a download is the fetch. So stored single subs, the ones stored without significance
-            // and the ones rejected after processing count together — packs separately, because an
-            // archive is one download and not twenty.
-            // LG-06: the same number the running run shows — one source for both displays.
+// LG-06
             downloaded: downloadDry ? 0 : download?.StatisticDownloaded ?? 0,
             // LG-06: the line is called "rejected after being fetched" — so only what actually arrived.
             rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0,

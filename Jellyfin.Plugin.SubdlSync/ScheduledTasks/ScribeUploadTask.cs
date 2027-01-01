@@ -83,11 +83,6 @@ public class ScribeUploadTask : IScheduledTask
             return;
         }
 
-        // Operator order 08.10.2026: this task WAITS for a cycle whose seed may run for minutes, so
-        // marking its direction running here lit a lamp for work that had not started — measured on
-        // prod, the Seeder scanned while Download and Upload were both already blue. The direction
-        // marks itself when its own run begins (ScribeEventDispatcher.MarkDirectionRunning); this
-        // task only records the outcome it waited for.
         var config = plugin.Configuration;
         // TM-28: the library id correction worker needs the seeder even when both directions
         // are switched off, so the task starts the cycle whenever EITHER a direction or the ids
@@ -99,10 +94,7 @@ public class ScribeUploadTask : IScheduledTask
             return;
         }
 
-        // RS-22 dropped (operator decision 30.11.2026, see ScribeDownloadTask): the anchor no longer
-        // steps back while a firing is pending. SR-24: the scope of the firing is fetched —
-        // on upload it serves the status line, no engine list is cut (the submission chooses
-        // its source per subtitle).
+// RS-22, SR-24
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: true);
 
         // RT-05 (user decision 12.09.2026): the task hands over to the event
@@ -129,43 +121,31 @@ public class ScribeUploadTask : IScheduledTask
         }
         try
         {
-            // The cycle's real end. A false return means the wait cap expired while the cycle was
-            // still working — the seeder, not this task, is the honest status source then. This task
-            // does no work of its own: it starts the cycle and waits.
-            // UP-33 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
-            // total queue"): this task does no work of its own - it waits for the cycle. So that the
-            // bar in Jellyfin's task list still moves, the waiting task reports the live state of the
-            // direction every three seconds. Previously the bar stayed without a value because the dispatcher gave its
-            // progress to a progress object without a receiver.
-            var warte = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
+// UP-33
+            var waitFlag = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
             progress?.Report(1);
-            while (!warte.IsCompleted)
+            while (!waitFlag.IsCompleted)
             {
-                var tick = await Task.WhenAny(warte, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)).ConfigureAwait(false);
+                var tick = await Task.WhenAny(waitFlag, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)).ConfigureAwait(false);
                 var stand = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
                 if (stand.Total > 0)
                 {
                     progress?.Report(Math.Max(1d, stand.Percent));
                 }
 
-                if (ReferenceEquals(tick, warte))
+                if (ReferenceEquals(tick, waitFlag))
                 {
                     break;
                 }
             }
 
-            bool cycleFinished = await warte.ConfigureAwait(false);
+            bool cycleFinished = await waitFlag.ConfigureAwait(false);
             // The seeder's and this direction's fate IN THIS CYCLE, both read from memory: the
             // stored seeder row is left untouched by a pre-check skip and can carry an older fate.
             // A quota stop or a failed cycle outranks a green "ok" (prod 30.09.2026: daily limit
             // 429 after 2 of 1144 items, and a failed upload cycle, both shown as ok before).
             var (seedOutcome, seedDetail) = dispatcher.GetSeederOutcome();
             var (dirOutcome, dirDetail) = dispatcher.GetDirectionOutcome(upload: true);
-            // Operator order 08.10.2026: the direction writes its OWN row (start to finish) when its
-            // run begins, so this task must not repaint it with a cycle-level summary — that summary
-            // is what made every direction row carry the seeder's sentence. It writes only for a
-            // direction whose run never began (empty queue, lock busy), where the row would otherwise
-            // keep a stale outcome.
             if (dispatcher.DirectionRowWritten(upload: true))
             {
                 return;
@@ -204,25 +184,22 @@ public class ScribeUploadTask : IScheduledTask
         }
         finally
         {
-            // CF-18 (operator 14.12.2026: "Now upload and download are broken"): the same assurance
-            // for the upload row. If this task ends while its row still says "run", it is
-            // closed with the result of the run — otherwise the next restart paints it red,
-            // although the run did finish.
+// CF-18
             try
             {
-                var zeile = plugin.WorkerRuns.List()
+                var row = plugin.WorkerRuns.List()
                     .FirstOrDefault(r => string.Equals(
                         r.Id, Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal));
-                if (zeile != null
-                    && string.Equals(zeile.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
-                    && zeile.Started.HasValue
-                    && zeile.Started.Value >= startUtc)
+                if (row != null
+                    && string.Equals(row.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
+                    && row.Started.HasValue
+                    && row.Started.Value >= startUtc)
                 {
-                    var (endeAusgang, endeDetail) = dispatcher.GetDirectionOutcome(upload: true);
+                    var (finalOutcome, endDetail) = dispatcher.GetDirectionOutcome(upload: true);
                     RecordWorker(
                         plugin,
-                        endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
-                        endeDetail ?? "run ended without an end of its own (CF-18)");
+                        finalOutcome ?? Registry.WorkerRunRegistry.Outcome.Ok,
+                        endDetail ?? "run ended without an end of its own (CF-18)");
                     LogUtil.Detail(
                         _logger,
                         "[Sub Scribe] the upload row was still open when this task ended — closed with the run's own result (CF-18).");

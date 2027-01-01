@@ -184,16 +184,16 @@ public static class OsLanguages
             return "zh-tw";
         }
 
-        var bindestrich = text.IndexOf('-', StringComparison.Ordinal);
-        var basis = bindestrich > 0 ? text[..bindestrich] : text;
+        var hyphen = text.IndexOf('-', StringComparison.Ordinal);
+        var basis = hyphen > 0 ? text[..hyphen] : text;
         if (string.Equals(basis, "zh", StringComparison.Ordinal))
         {
             return "zh-cn";
         }
 
-        if (ByIso.TryGetValue(basis, out string? ziel))
+        if (ByIso.TryGetValue(basis, out string? target))
         {
-            return ziel;
+            return target;
         }
 
         // Already a code of the site (<c>de</c>, <c>en</c>)?
@@ -263,24 +263,24 @@ public static class OsLanguages
     /// <returns>ISO code → site code.</returns>
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
-        var karte = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        var mapTable = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            karte.TryAdd(paar.Value, paar.Key);
+            mapTable.TryAdd(pairItem.Value, pairItem.Key);
         }
 
         // The exceptions in which the regional variant is the language.
-        karte["pob"] = "pt-br";
-        karte["por"] = "pt-pt";
-        karte["chi"] = "zh-cn";
+        mapTable["pob"] = "pt-br";
+        mapTable["por"] = "pt-pt";
+        mapTable["chi"] = "zh-cn";
 
         // Codes that old inventories and ffprobe still carry: Norwegian is ONE language (the
         // site carries only <c>no</c>), <c>scc</c> is the Serbo-Croatian code withdrawn in 2017,
         // <c>mol</c> the Moldavian that merged into Romanian in 2008.
-        karte.TryAdd("nob", "no");
-        karte.TryAdd("nno", "no");
-        karte.TryAdd("scc", "sr");
-        karte.TryAdd("mol", "ro");
+        mapTable.TryAdd("nob", "no");
+        mapTable.TryAdd("nno", "no");
+        mapTable.TryAdd("scc", "sr");
+        mapTable.TryAdd("mol", "ro");
 
         // The official table knows both three-letter forms; the second points to the same code.
         foreach (string form in new[]
@@ -289,13 +289,13 @@ public static class OsLanguages
             "fas", "nld", "nob", "nno", "scc",
         })
         {
-            if (LanguageMapper.ToIso6392(form) is { } bibliografisch
-                && karte.TryGetValue(bibliografisch, out string? site))
+            if (LanguageMapper.ToIso6392(form) is { } bibliographic
+                && mapTable.TryGetValue(bibliographic, out string? site))
             {
-                karte.TryAdd(form, site);
+                mapTable.TryAdd(form, site);
             }
         }
 
-        return karte;
+        return mapTable;
     }
 }

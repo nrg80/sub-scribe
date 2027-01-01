@@ -73,33 +73,33 @@ public static class SeasonCensusStore
     /// <returns>Language and variant per track.</returns>
     public static HashSet<(string Language, bool Hi)> Decode(string? stored)
     {
-        var ergebnis = new HashSet<(string Language, bool Hi)>();
+        var result = new HashSet<(string Language, bool Hi)>();
         if (string.IsNullOrWhiteSpace(stored))
         {
-            return ergebnis;
+            return result;
         }
 
         // UP-49: a row of an older reading rule is no finding — it is read again.
         if (!stored.StartsWith(FormatMark + "|", StringComparison.Ordinal))
         {
-            return ergebnis;
+            return result;
         }
 
         stored = stored[(FormatMark.Length + 1)..];
 
-        foreach (string teil in stored.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string part in stored.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            bool hi = teil.EndsWith(HiMark, StringComparison.Ordinal);
-            string code = teil.EndsWith(HiMark, StringComparison.Ordinal) || teil.EndsWith(PlainMark, StringComparison.Ordinal)
-                ? teil[..^2]
-                : teil;
+            bool hi = part.EndsWith(HiMark, StringComparison.Ordinal);
+            string code = part.EndsWith(HiMark, StringComparison.Ordinal) || part.EndsWith(PlainMark, StringComparison.Ordinal)
+                ? part[..^2]
+                : part;
             if (code.Length > 0)
             {
-                ergebnis.Add((code, hi));
+                result.Add((code, hi));
             }
         }
 
-        return ergebnis;
+        return result;
     }
 
     /// <summary>
@@ -111,20 +111,20 @@ public static class SeasonCensusStore
     /// <returns>Episode to row; empty when nothing is written yet.</returns>
     public static Dictionary<int, SeasonCensusEntity> Read(ScribeSqliteContext? db, string imdbId, int season)
     {
-        var ergebnis = new Dictionary<int, SeasonCensusEntity>();
+        var result = new Dictionary<int, SeasonCensusEntity>();
         if (db == null || string.IsNullOrWhiteSpace(imdbId) || season < 0)
         {
-            return ergebnis;
+            return result;
         }
 
-        string anfang = KeyPrefix + (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+        string start = KeyPrefix + (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
         try
         {
             lock (db.Gate)
             {
-                foreach (var row in db.SeasonCensusRows.AsNoTracking().Where(r => r.Id.StartsWith(anfang)).ToList())
+                foreach (var row in db.SeasonCensusRows.AsNoTracking().Where(r => r.Id.StartsWith(start)).ToList())
                 {
-                    ergebnis[row.Episode] = row;
+                    result[row.Episode] = row;
                 }
             }
         }
@@ -133,7 +133,7 @@ public static class SeasonCensusStore
             // A store that does not answer means "nothing written yet": the census is read again.
         }
 
-        return ergebnis;
+        return result;
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public static class SeasonCensusStore
         }
 
         string id = KeyOf(imdbId, season, episode);
-        string liste = Encode(tracks);
+        string list = Encode(tracks);
         try
         {
             lock (db.Gate)
@@ -175,7 +175,7 @@ public static class SeasonCensusStore
                         ImdbId = (imdbId ?? string.Empty).Trim().ToLowerInvariant(),
                         Season = season,
                         Episode = episode,
-                        Languages = liste,
+                        Languages = list,
                         FileLength = length,
                         FileWrittenTicks = writeTicks,
                         Written = DateTime.UtcNow,
@@ -183,7 +183,7 @@ public static class SeasonCensusStore
                 }
                 else
                 {
-                    row.Languages = liste;
+                    row.Languages = list;
                     row.FileLength = length;
                     row.FileWrittenTicks = writeTicks;
                     row.Written = DateTime.UtcNow;
@@ -215,15 +215,15 @@ public static class SeasonCensusStore
             return 0;
         }
 
-        string anfang = KeyPrefix + (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+        string start = KeyPrefix + (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
         try
         {
             lock (db.Gate)
             {
-                var zeilen = db.SeasonCensusRows.Where(r => r.Id.StartsWith(anfang)).ToList();
-                db.SeasonCensusRows.RemoveRange(zeilen);
+                var rows = db.SeasonCensusRows.Where(r => r.Id.StartsWith(start)).ToList();
+                db.SeasonCensusRows.RemoveRange(rows);
                 db.SaveChanges();
-                return zeilen.Count;
+                return rows.Count;
             }
         }
         catch (Exception)

@@ -23,7 +23,6 @@
 // 0.15 s minimum island, which on a 44 min episode yields ~1400 islands against
 // ~540 cues — the surplus is what makes the anchor usable. A dedicated VAD would
 // be more accurate and is NOT required here, because the detector sums hundreds
-// of cues per window: the per-cue noise averages out (that is also why the
 // single-cue variant failed, 21 % precision).
 //
 // FAIL-OPEN, LIKE EVERY OTHER GATE
@@ -181,7 +180,7 @@ public static class DriftGate
     {
         var starts = new List<double>();
         var ends = new List<double>();
-        var texte = new List<string>();
+        var texts = new List<string>();
         string normalised = srtText.Replace("\r\n", "\n", StringComparison.Ordinal);
         foreach (string block in Regex.Split(normalised, @"\n[ \t]*\n"))
         {
@@ -207,7 +206,7 @@ public static class DriftGate
                 : string.Empty;
             starts.Add(ToSeconds(m, 1));
             ends.Add(ToSeconds(m, 5));
-            texte.Add(text);
+            texts.Add(text);
         }
 
         if (starts.Count == 0)
@@ -218,11 +217,11 @@ public static class DriftGate
         // DL-27: the all-caps rule applies only when the FILE uses lower-case letters at
         // all. Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
         // lower case; there the rule would discard every dialogue line as noise.
-        bool grossRegel = BenutztKleinbuchstaben(texte);
-        var weights = new List<double>(texte.Count);
-        foreach (string text in texte)
+        bool upperRule = UsesLowercase(texts);
+        var weights = new List<double>(texts.Count);
+        foreach (string text in texts)
         {
-            weights.Add(IsSpeechCue(text, grossRegel) ? 1.0 : 0.0);
+            weights.Add(IsSpeechCue(text, upperRule) ? 1.0 : 0.0);
         }
 
         var order = Enumerable.Range(0, starts.Count).OrderBy(i => starts[i]).ToArray();
@@ -239,32 +238,32 @@ public static class DriftGate
     /// <param name="texte">Cue texts of the file.</param>
     /// <returns>True when at least <see cref="CapsRuleMinLowercaseShare"/> of the lines carry a
     /// lower-case letter.</returns>
-    public static bool BenutztKleinbuchstaben(IReadOnlyList<string> texte)
+    public static bool UsesLowercase(IReadOnlyList<string> texts)
     {
-        if (texte.Count == 0)
+        if (texts.Count == 0)
         {
             return true;
         }
 
-        int mitKlein = 0;
-        foreach (string text in texte)
+        int withLower = 0;
+        foreach (string text in texts)
         {
             // DL-27: markup and credit lines do not count. Measured on an Arabic file
             // with <font> attributes and Latin translator names: raw 27 percent of the lines
             // had lower case, 0 percent after subtracting the markup. Without that subtraction the
             // profile flipped to "mixed case" and the rule discarded every Arabic dialogue line.
-            string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
-            if (ohneTags.Any(char.IsLower))
+            string withoutTags = Regex.Replace(text, "<[^>]*>", " ");
+            if (withoutTags.Any(char.IsLower))
             {
-                mitKlein++;
+                withLower++;
             }
         }
 
-        return (double)mitKlein / texte.Count >= CapsRuleMinLowercaseShare;
+        return (double)withLower / texts.Count >= CapsRuleMinLowercaseShare;
     }
 
     /// <summary>
-    /// LG-11: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted along.
+    /// LG-11: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted langs.
     /// Whether a subtitle line carries spoken dialogue, i.e. whether the offset fit
     /// may score on it. Music lines (<c>♪</c>/<c>♫</c>), bracketed sound labels
     /// (<c>[door slams]</c>, <c>{phone rings}</c>) and bare capitalised sound words
@@ -285,7 +284,7 @@ public static class DriftGate
     /// property of a sound word but the spelling of the whole file (DL-27).
     /// </param>
     /// <returns><c>true</c> when the line is dialogue.</returns>
-    public static bool IsSpeechCue(string text, bool grossRegel)
+    public static bool IsSpeechCue(string text, bool upperRule)
     {
         string t = Regex.Replace(text, "<[^>]*>", " ").Trim();
         if (t.Length == 0)
@@ -318,7 +317,7 @@ public static class DriftGate
 
         // A bare sound word: all capitals, no lower case letter at all. DL-27: only when the file
         // uses lower-case letters at all — otherwise that is the spelling, not a sound word.
-        if (grossRegel && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
+        if (upperRule && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
         {
             return false;
         }
@@ -358,11 +357,8 @@ public static class DriftGate
         string audioMap = "0:a:0",
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
-        // DL-19 (operator request 05.12.2026: "cache the audiosync preparation for 3 days 128mb
-        // ceiling"): the envelope depends on file and track, not on the subtitle. It is therefore
-        // stored ONCE per episode and read for the following candidates of the same episode — the
-        // audio comparison cost 22 s median on 05.12.2026, and an episode has several candidates.
-        if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] zwischengespeichert))
+// DL-19
+        if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] wasCached))
         {
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
@@ -370,8 +366,8 @@ public static class DriftGate
                 "[Sub Scribe-Cache] audio fit hit {File} ({Track}) — {N} frame(s), DL-19",
                 Path.GetFileName(mediaPath),
                 audioMap,
-                zwischengespeichert.Length);
-            return zwischengespeichert;
+                wasCached.Length);
+            return wasCached;
         }
 
         int frame = (int)Math.Round(SampleRate * FrameSec);
@@ -437,23 +433,23 @@ public static class DriftGate
             await drain.ConfigureAwait(false);
 
             // A trailing partial frame is dropped, exactly as the old length/frame division did.
-            double[] fertig = levels.ToArray();
-            if (fertig.Length > 0)
+            double[] done = levels.ToArray();
+            if (done.Length > 0)
             {
                 // DL-19: only a complete envelope is stored — an aborted decode run
                 // (cancellation, ffmpeg error) leaves no half file under the right key.
-                bool abgelegt = AudioFitCache.Store(mediaPath, audioMap, fertig);
+                bool stored = AudioFitCache.Store(mediaPath, audioMap, done);
                 Pipeline.LogUtil.Detail(
                     Configuration.LogLevelMode.Debug,
                     logger,
                     "[Sub Scribe-Cache] audio fit {Gespeichert} {File} ({Track}) — {N} frame(s), DL-19",
-                    abgelegt ? "stored" : "not stored",
+                    stored ? "stored" : "not stored",
                     Path.GetFileName(mediaPath),
                     audioMap,
-                    fertig.Length);
+                    done.Length);
             }
 
-            return fertig;
+            return done;
         }
         finally
         {
@@ -533,7 +529,6 @@ public static class DriftGate
         return psi;
     }
 
-    /// <summary>
     /// Decodes one audio stream to mono float samples at <see cref="SampleRate"/>.
     /// Reads the raw stream from stdout, so no temp file is written.
 

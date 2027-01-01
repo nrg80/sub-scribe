@@ -81,7 +81,7 @@ public static class SubtitleFormats
     private static readonly Regex VttShort = new(@"^(\d{2}):(\d{2})[,.](\d{3})$", RegexOptions.Compiled);
     private static readonly Regex SrtStamp = new(@"\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->", RegexOptions.Compiled);
     private static readonly Regex Override = new(@"\{[^}]*\}", RegexOptions.Compiled);
-    private static readonly Regex HtmlTag = new(@"</?[a-zA-Z][^>]*>", RegexOptions.Compiled);
+    private static readonly Regex HtmlDay = new(@"</?[a-zA-Z][^>]*>", RegexOptions.Compiled);
     private static readonly Regex FpsInName = new(@"(\d{2}[.,]\d{3}|\d{2})\s*fps", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>Which container the text is in.</summary>
@@ -94,8 +94,8 @@ public static class SubtitleFormats
             return SubtitleFormat.Unknown;
         }
 
-        string kopf = text.TrimStart('\uFEFF', '\r', '\n', ' ', '\t');
-        if (kopf.StartsWith("WEBVTT", StringComparison.OrdinalIgnoreCase))
+        string headerValue = text.TrimStart('\uFEFF', '\r', '\n', ' ', '\t');
+        if (headerValue.StartsWith("WEBVTT", StringComparison.OrdinalIgnoreCase))
         {
             return SubtitleFormat.WebVtt;
         }
@@ -112,9 +112,9 @@ public static class SubtitleFormats
             return SubtitleFormat.Srt;
         }
 
-        foreach (string zeile in kopf.Split('\n', '\r').Take(12))
+        foreach (string row in headerValue.Split('\n', '\r').Take(12))
         {
-            if (MicroDvdLine.IsMatch(zeile.Trim()))
+            if (MicroDvdLine.IsMatch(row.Trim()))
             {
                 return SubtitleFormat.MicroDvd;
             }
@@ -167,9 +167,9 @@ public static class SubtitleFormats
     /// <returns>Frames per second, or 0.</returns>
     public static double FrameRateOf(string text, string? fileNameHint)
     {
-        foreach (string zeile in text.Split('\n').Take(3))
+        foreach (string row in text.Split('\n').Take(3))
         {
-            Match m = MicroDvdLine.Match(zeile.Trim());
+            Match m = MicroDvdLine.Match(row.Trim());
             if (m.Success && m.Groups[1].Value == "1" && m.Groups[2].Value == "1")
             {
                 if (double.TryParse(m.Groups[3].Value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double fps)
@@ -200,16 +200,16 @@ public static class SubtitleFormats
         inCues = 0;
         outCues = 0;
 
-        var felder = new List<string>();
-        var treffer = new List<(long Start, long Ende, string Text)>();
+        var fields = new List<string>();
+        var hit = new List<(long Start, long EndTicks, string Text)>();
         bool inEvents = false;
 
         foreach (string rohzeile in text.Split('\n'))
         {
-            string zeile = rohzeile.Trim().TrimEnd('\r');
-            if (zeile.StartsWith('['))
+            string row = rohzeile.Trim().TrimEnd('\r');
+            if (row.StartsWith('['))
             {
-                inEvents = zeile.StartsWith("[Events]", StringComparison.OrdinalIgnoreCase);
+                inEvents = row.StartsWith("[Events]", StringComparison.OrdinalIgnoreCase);
                 continue;
             }
 
@@ -218,53 +218,53 @@ public static class SubtitleFormats
                 continue;
             }
 
-            if (zeile.StartsWith("Format:", StringComparison.OrdinalIgnoreCase))
+            if (row.StartsWith("Format:", StringComparison.OrdinalIgnoreCase))
             {
-                felder = zeile[7..].Split(',').Select(f => f.Trim().ToLowerInvariant()).ToList();
+                fields = row[7..].Split(',').Select(f => f.Trim().ToLowerInvariant()).ToList();
                 continue;
             }
 
-            if (!zeile.StartsWith("Dialogue:", StringComparison.OrdinalIgnoreCase) || felder.Count == 0)
+            if (!row.StartsWith("Dialogue:", StringComparison.OrdinalIgnoreCase) || fields.Count == 0)
             {
                 continue;
             }
 
             inCues++;
-            string[] teile = zeile[9..].Split(',', felder.Count);
-            if (teile.Length < felder.Count)
+            string[] parts = row[9..].Split(',', fields.Count);
+            if (parts.Length < fields.Count)
             {
                 continue;
             }
 
-            int iStart = felder.IndexOf("start");
-            int iEnd = felder.IndexOf("end");
-            int iText = felder.IndexOf("text");
+            int iStart = fields.IndexOf("start");
+            int iEnd = fields.IndexOf("end");
+            int iText = fields.IndexOf("text");
             if (iStart < 0 || iEnd < 0 || iText < 0)
             {
                 continue;
             }
 
-            long start = AssToMs(teile[iStart]);
-            long ende = AssToMs(teile[iEnd]);
-            if (start < 0 || ende <= start)
+            long start = AssToMs(parts[iStart]);
+            long endTicks = AssToMs(parts[iEnd]);
+            if (start < 0 || endTicks <= start)
             {
                 continue;
             }
 
-            string inhalt = Override.Replace(teile[iText], string.Empty)
+            string content = Override.Replace(parts[iText], string.Empty)
                 .Replace("\\N", "\n", StringComparison.Ordinal)
                 .Replace("\\n", "\n", StringComparison.Ordinal)
                 .Replace("\\h", " ", StringComparison.Ordinal);
-            inhalt = string.Join("\n", inhalt.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0));
-            if (inhalt.Length == 0)
+            content = string.Join("\n", content.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0));
+            if (content.Length == 0)
             {
                 continue;
             }
 
-            treffer.Add((start, ende, inhalt));
+            hit.Add((start, endTicks, content));
         }
 
-        srt = BuildSrt(treffer, out outCues);
+        srt = BuildSrt(hit, out outCues);
         return outCues > 0;
     }
 
@@ -281,11 +281,11 @@ public static class SubtitleFormats
             return false;
         }
 
-        var treffer = new List<(long Start, long Ende, string Text)>();
+        var hit = new List<(long Start, long EndTicks, string Text)>();
         foreach (string rohzeile in text.Split('\n'))
         {
-            string zeile = rohzeile.Trim().TrimEnd('\r');
-            Match m = MicroDvdLine.Match(zeile);
+            string row = rohzeile.Trim().TrimEnd('\r');
+            Match m = MicroDvdLine.Match(row);
             if (!m.Success)
             {
                 continue;
@@ -299,17 +299,17 @@ public static class SubtitleFormats
                 continue;
             }
 
-            string inhalt = Override.Replace(m.Groups[3].Value, string.Empty).Replace('|', '\n');
-            inhalt = string.Join("\n", inhalt.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0));
-            if (inhalt.Length == 0)
+            string content = Override.Replace(m.Groups[3].Value, string.Empty).Replace('|', '\n');
+            content = string.Join("\n", content.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0));
+            if (content.Length == 0)
             {
                 continue;
             }
 
-            treffer.Add((a, b, inhalt));
+            hit.Add((a, b, content));
         }
 
-        srt = BuildSrt(treffer, out outCues);
+        srt = BuildSrt(hit, out outCues);
         return outCues > 0;
     }
 
@@ -319,17 +319,17 @@ public static class SubtitleFormats
         inCues = 0;
         outCues = 0;
 
-        var treffer = new List<(long Start, long Ende, string Text)>();
-        string[] zeilen = text.Split('\n').Select(z => z.TrimEnd('\r')).ToArray();
-        for (int i = 0; i < zeilen.Length; i++)
+        var hit = new List<(long Start, long EndTicks, string Text)>();
+        string[] rows = text.Split('\n').Select(z => z.TrimEnd('\r')).ToArray();
+        for (int i = 0; i < rows.Length; i++)
         {
-            string zeile = zeilen[i].Trim();
-            if (zeile.StartsWith("NOTE", StringComparison.OrdinalIgnoreCase)
-                || zeile.StartsWith("STYLE", StringComparison.OrdinalIgnoreCase)
-                || zeile.StartsWith("REGION", StringComparison.OrdinalIgnoreCase))
+            string row = rows[i].Trim();
+            if (row.StartsWith("NOTE", StringComparison.OrdinalIgnoreCase)
+                || row.StartsWith("STYLE", StringComparison.OrdinalIgnoreCase)
+                || row.StartsWith("REGION", StringComparison.OrdinalIgnoreCase))
             {
                 // skip the block until an empty line comes.
-                while (i + 1 < zeilen.Length && zeilen[i + 1].Trim().Length > 0)
+                while (i + 1 < rows.Length && rows[i + 1].Trim().Length > 0)
                 {
                     i++;
                 }
@@ -337,42 +337,42 @@ public static class SubtitleFormats
                 continue;
             }
 
-            int pfeil = zeile.IndexOf("-->", StringComparison.Ordinal);
-            if (pfeil < 0)
+            int arrow = row.IndexOf("-->", StringComparison.Ordinal);
+            if (arrow < 0)
             {
                 continue;
             }
 
             inCues++;
-            string links = zeile[..pfeil].Trim();
-            string rechts = zeile[(pfeil + 3)..].Trim().Split(' ', 2)[0];
-            long start = VttToMs(links);
-            long ende = VttToMs(rechts);
-            if (start < 0 || ende <= start)
+            string left = row[..arrow].Trim();
+            string right = row[(arrow + 3)..].Trim().Split(' ', 2)[0];
+            long start = VttToMs(left);
+            long endTicks = VttToMs(right);
+            if (start < 0 || endTicks <= start)
             {
                 continue;
             }
 
-            var textzeilen = new List<string>();
-            while (i + 1 < zeilen.Length && zeilen[i + 1].Trim().Length > 0)
+            var textRows = new List<string>();
+            while (i + 1 < rows.Length && rows[i + 1].Trim().Length > 0)
             {
                 i++;
-                string t = HtmlTag.Replace(zeilen[i].Trim(), string.Empty);
+                string t = HtmlDay.Replace(rows[i].Trim(), string.Empty);
                 if (t.Length > 0)
                 {
-                    textzeilen.Add(t);
+                    textRows.Add(t);
                 }
             }
 
-            if (textzeilen.Count == 0)
+            if (textRows.Count == 0)
             {
                 continue;
             }
 
-            treffer.Add((start, ende, string.Join("\n", textzeilen)));
+            hit.Add((start, endTicks, string.Join("\n", textRows)));
         }
 
-        srt = BuildSrt(treffer, out outCues);
+        srt = BuildSrt(hit, out outCues);
         return outCues > 0;
     }
 
@@ -381,49 +381,49 @@ public static class SubtitleFormats
     /// impossible in SRT: the earlier cue is cut at the start of the next one. Merging instead
     /// glues a whole dialogue block into one cue — measured 43 s on the probe files.
     /// </summary>
-    private static string BuildSrt(List<(long Start, long Ende, string Text)> treffer, out int outCues)
+    private static string BuildSrt(List<(long Start, long EndTicks, string Text)> hit, out int outCues)
     {
         outCues = 0;
-        if (treffer.Count == 0)
+        if (hit.Count == 0)
         {
             return string.Empty;
         }
 
-        var sortiert = treffer.OrderBy(t => t.Start).ThenByDescending(t => t.Ende).ToList();
-        var fertig = new List<(long Start, long Ende, string Text)>();
-        foreach (var (start, ende, inhalt) in sortiert)
+        var sorted = hit.OrderBy(t => t.Start).ThenByDescending(t => t.EndTicks).ToList();
+        var done = new List<(long Start, long EndTicks, string Text)>();
+        foreach (var (start, endTicks, content) in sorted)
         {
-            if (fertig.Count > 0 && start < fertig[^1].Ende)
+            if (done.Count > 0 && start < done[^1].EndTicks)
             {
-                fertig[^1] = (fertig[^1].Start, start, fertig[^1].Text);
+                done[^1] = (done[^1].Start, start, done[^1].Text);
             }
 
-            fertig.Add((start, ende, inhalt));
+            done.Add((start, endTicks, content));
         }
 
         var sb = new StringBuilder();
-        int nummer = 0;
-        foreach (var (start, ende, inhalt) in fertig)
+        int number = 0;
+        foreach (var (start, endTicks, content) in done)
         {
-            if (ende <= start)
+            if (endTicks <= start)
             {
                 // A cue that the overlap pressed to zero is not a cue.
                 continue;
             }
 
-            nummer++;
-            sb.Append(nummer.ToString(CultureInfo.InvariantCulture)).Append('\n')
-              .Append(Stamp(start)).Append(" --> ").Append(Stamp(ende)).Append('\n')
-              .Append(inhalt).Append('\n').Append('\n');
+            number++;
+            sb.Append(number.ToString(CultureInfo.InvariantCulture)).Append('\n')
+              .Append(Stamp(start)).Append(" --> ").Append(Stamp(endTicks)).Append('\n')
+              .Append(content).Append('\n').Append('\n');
         }
 
-        outCues = nummer;
+        outCues = number;
         return sb.ToString().TrimEnd();
     }
 
-    private static long AssToMs(string wert)
+    private static long AssToMs(string value)
     {
-        Match m = AssTime.Match(wert.Trim());
+        Match m = AssTime.Match(value.Trim());
         if (!m.Success)
         {
             return -1;
@@ -436,9 +436,9 @@ public static class SubtitleFormats
         return (((h * 60) + mi) * 60 + s) * 1000 + (cs * 10);
     }
 
-    private static long VttToMs(string wert)
+    private static long VttToMs(string value)
     {
-        Match lang = VttLong.Match(wert.Trim());
+        Match lang = VttLong.Match(value.Trim());
         if (lang.Success)
         {
             long h = long.Parse(lang.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -448,12 +448,12 @@ public static class SubtitleFormats
             return (((h * 60) + mi) * 60 + s) * 1000 + ms;
         }
 
-        Match kurz = VttShort.Match(wert.Trim());
-        if (kurz.Success)
+        Match brief = VttShort.Match(value.Trim());
+        if (brief.Success)
         {
-            long mi = long.Parse(kurz.Groups[1].Value, CultureInfo.InvariantCulture);
-            long s = long.Parse(kurz.Groups[2].Value, CultureInfo.InvariantCulture);
-            long ms = long.Parse(kurz.Groups[3].Value, CultureInfo.InvariantCulture);
+            long mi = long.Parse(brief.Groups[1].Value, CultureInfo.InvariantCulture);
+            long s = long.Parse(brief.Groups[2].Value, CultureInfo.InvariantCulture);
+            long ms = long.Parse(brief.Groups[3].Value, CultureInfo.InvariantCulture);
             return (mi * 60 + s) * 1000 + ms;
         }
 
@@ -462,8 +462,8 @@ public static class SubtitleFormats
 
     private static string Stamp(long ms)
     {
-        long h = ms / 3_600_000;
-        long rest = ms % 3_600_000;
+        long h = ms / 3_600000;
+        long rest = ms % 3_600000;
         long mi = rest / 60_000;
         rest %= 60_000;
         long s = rest / 1000;

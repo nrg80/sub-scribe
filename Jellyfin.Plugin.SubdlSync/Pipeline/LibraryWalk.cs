@@ -90,9 +90,9 @@ internal static class LibraryWalk
             var ids = Identifiers(libraryManager, folder, scope, logger, blockSize);
             for (int start = 0; start < ids.Count; start += blockSize)
             {
-                int ende = Math.Min(ids.Count, start + blockSize);
-                var block = new List<BaseItem>(ende - start);
-                for (int k = start; k < ende; k++)
+                int endTicks = Math.Min(ids.Count, start + blockSize);
+                var block = new List<BaseItem>(endTicks - start);
+                for (int k = start; k < endTicks; k++)
                 {
                     var item = libraryManager.GetItemById(ids[k]);
                     if (item is null || string.IsNullOrWhiteSpace(item.Path) || !scope.Contains(item))
@@ -129,14 +129,14 @@ internal static class LibraryWalk
     {
         var ids = new List<Guid>();
         var seen = new HashSet<Guid>();
-        int erwartet = -1;
+        int expectedCount = -1;
 
         try
         {
             int start = 0;
             while (true)
             {
-                var seite = libraryManager.GetItemsResult(new InternalItemsQuery(null)
+                var page = libraryManager.GetItemsResult(new InternalItemsQuery(null)
                 {
                     ParentId = folder.Id,
                     Recursive = true,
@@ -150,10 +150,10 @@ internal static class LibraryWalk
 
                 if (start == 0)
                 {
-                    erwartet = seite.TotalRecordCount;
+                    expectedCount = page.TotalRecordCount;
                 }
 
-                foreach (var item in seite.Items)
+                foreach (var item in page.Items)
                 {
                     if (seen.Add(item.Id))
                     {
@@ -161,12 +161,12 @@ internal static class LibraryWalk
                     }
                 }
 
-                if (seite.Items.Count < blockSize)
+                if (page.Items.Count < blockSize)
                 {
                     break;
                 }
 
-                start += seite.Items.Count;
+                start += page.Items.Count;
             }
         }
         catch (Exception ex)
@@ -177,11 +177,11 @@ internal static class LibraryWalk
             return WholeLibrary(libraryManager, folder, scope);
         }
 
-        if (erwartet >= 0 && ids.Count < erwartet)
+        if (expectedCount >= 0 && ids.Count < expectedCount)
         {
             logger?.LogWarning(
                 "[Sub Scribe] library walk: paging \"{Library}\" returned {Got} of {Expected} identifiers — falling back to the whole library.",
-                folder.Name, ids.Count, erwartet);
+                folder.Name, ids.Count, expectedCount);
             return WholeLibrary(libraryManager, folder, scope);
         }
 

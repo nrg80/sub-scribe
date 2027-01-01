@@ -74,7 +74,7 @@ def run_case_probe(page_src):
 
     Gibt (ok, detail) zurueck. Fehlt node, ist das ein Fehlschlag mit klarem Grund — nicht still.
     """
-    start = page_src.find("function subdlSourceWert")
+    start = page_src.find("function subdlSourceValue")
     end = page_src.find("function subdlSourceBadges")
     if start == -1 or end == -1 or end <= start:
         return False, "Uebersetzungsfunktionen nicht gefunden"
@@ -96,22 +96,22 @@ def run_case_probe(page_src):
       },
       "Fields": [
         { "Key": "uploadEnabled", "Label": "Upload", "Kind": "switch", "Default": "false",
-          "Value": false, "Gesetzt": false, "Options": [], "Group": "badges" },
+          "Value": false, "IsSet": false, "Options": [], "Group": "badges" },
         { "Key": "downloadEnabled", "Label": "Download", "Kind": "switch", "Default": "true",
-          "Value": true, "Gesetzt": false, "Options": [], "Group": "badges" },
+          "Value": true, "IsSet": false, "Options": [], "Group": "badges" },
         { "Key": "apiKey", "Label": "API-Schluessel", "Kind": "secret", "Required": true,
-          "Help": "Bearer", "Gesetzt": true, "Options": [] },
+          "Help": "Bearer", "IsSet": true, "Options": [] },
         { "Key": "account", "Label": "Konto", "Kind": "text", "Required": false,
-          "Gesetzt": false, "Options": [],
+          "IsSet": false, "Options": [],
           "VisibleWhen": { "Field": "apiKey", "Value": "set" } },
         { "Key": "account", "Label": "Konto", "Kind": "text", "Value": "konto",
-          "Gesetzt": false, "Options": [] },
+          "IsSet": false, "Options": [] },
         { "Key": "preferSeasonZip", "Label": "Staffel-ZIP bevorzugen", "Kind": "switch",
-          "Value": true, "Gesetzt": false, "Options": [] },
+          "Value": true, "IsSet": false, "Options": [] },
         { "Key": "menge", "Label": "Menge", "Kind": "number", "Value": 3, "Min": 1, "Max": 9,
-          "Gesetzt": false, "Options": [] },
+          "IsSet": false, "Options": [] },
         { "Key": "art", "Label": "Art", "Kind": "choice", "Value": "b",
-          "Options": ["a", "b"], "Gesetzt": false }
+          "Options": ["a", "b"], "IsSet": false }
       ]
     },
     {
@@ -129,7 +129,7 @@ def run_case_probe(page_src):
         "'canOfferSeasonPacks','canSeasonPacks','canCreateTitle','canQuota','takesPrebuiltPack',"
         "'searchesByImdb','searchesByTmdb','searchesByName','searchesByHash'];\n"
         + block
-        + "\nvar a = subdlSourceAntwort(" + fixture + ");\n"
+        + "\nvar a = subdlSourceAnswer(" + fixture + ");\n"
         + "if (!a) { console.log('KEINE_ANTWORT'); } else {\n"
         + "  console.log(JSON.stringify(a));\n"
         + "}\n"
@@ -159,7 +159,7 @@ def run_case_probe(page_src):
     except (ValueError, IndexError):
         return False, "keine Antwort: %s" % out.stdout.strip()[:80]
 
-    quellen = antwort.get("quellen") or []
+    quellen = antwort.get("sourceList") or []
     if len(quellen) != 2:
         return False, "Quellen=%d statt 2" % len(quellen)
 
@@ -196,8 +196,8 @@ def run_case_probe(page_src):
     if felder and felder[3].get("visibleWhen", {}) and \
             felder[3]["visibleWhen"].get("field") != "apiKey":
         fehler.append("visibleWhen=%r" % felder[3].get("visibleWhen"))
-    if len(felder) > 2 and felder[2].get("gesetzt") is not True:
-        fehler.append("gesetzt=%r" % felder[2].get("gesetzt"))
+    if len(felder) > 2 and felder[2].get("set") is not True:
+        fehler.append("gesetzt=%r" % felder[2].get("set"))
     caps = subdl.get("capabilities") or {}
     if caps.get("canSeasonPacks") is not True or caps.get("searchesByTmdb") is not False:
         fehler.append("Faehigkeiten=%r" % caps)
@@ -418,7 +418,7 @@ def main():
     # SR-42: eine Quelle pro Abruf, gezeichnet sobald SIE antwortet — nicht erst, wenn alle da sind.
     check("SR-42: der Kasten holt die Balken je Quelle (Plugins/SubdlQuota/Source)",
           "Plugins/SubdlQuota/Source" in html and "key=' + encodeURIComponent(key)" in html)
-    check("SR-42: jeder Block wird aus SEINER Antwort gezeichnet (subdlQuotaDraw je key)",
+    check("SR-42: jeder Block wird isOff SEINER Antwort gezeichnet (subdlQuotaDraw je key)",
           "function subdlQuotaDraw(" in html and "subdlQuotaDraw(key, res.name || key, res.rows)" in html)
     # SR-44: der Streifen besteht aus zwei Zeilen — Ueberschrift allein, Schalter darunter.
     check("SR-44: der Bibliotheksstreifen traegt Ueberschrift und Schalterreihe getrennt",
@@ -806,7 +806,7 @@ def main():
             # CF-16-Fehlerzeile steht als letzte Anweisung der Methode und schliesst den Rumpf ab.
             # CF-16: die Methode endet nicht mehr an einer Fehlerzeile, sondern an der Buchung ins
             # Journal; der Anker ist die letzte Anweisung vor dem Rueckgabewert.
-            add = add[:add.index("StatisticsLedger.RecordAll(db, vorgang, deltas)")]
+            add = add[:add.index("StatisticsLedger.RecordAll(db, operation, deltas)")]
             sig = add[:add.index(")")]
             params = re.findall(r"long (\w+)(?: = 0)?", sig)
             guard = add[add.index("if ("):add.index("return; // nothing happened")]
@@ -1564,14 +1564,14 @@ def main():
         _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
         check("DL-22: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
               "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
-              and "autoSyncZeile?.Start(" in _sync_body,
+              and "autoSyncLine?.Start(" in _sync_body,
               "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
         check("DL-22: die Oeffnung steht VOR dem Aufruf der Messung",
-              _sync_body.find("autoSyncZeile?.Start(") >= 0
-              and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
+              _sync_body.find("autoSyncLine?.Start(") >= 0
+              and _sync_body.find("autoSyncLine?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
               "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
         check("DL-22: die Zeile geht nach der Messung wieder zurueck",
-              _sync_body.count("autoSyncZeile?.Finish(") >= 2
+              _sync_body.count("autoSyncLine?.Finish(") >= 2
               and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
               "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
         check("DL-22: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
@@ -1594,7 +1594,7 @@ def main():
         _marker_at = disp_src.find("bool stopByMarker")
         check("LG-15: erkannt wird der Stopp am Marker, nicht am blossen Flag",
               _marker_at >= 0 and "PipelineStopSignal.HasMarker" in disp_src[_marker_at:_marker_at + 700],
-              "ein Neustart setzt StopRequested ebenfalls und ist kein Stopp (LG-15)")
+              "ein Neustart setzt StopRequested ebenfalls und isSet kein Stopp (LG-15)")
 
     # ---- DL-01 (operator order 08.10.2026): ONE setting, TWO effects ----
     # "Die correction attempts bestimmen wieviele Kandidaten pro Sprache gesucht werden und wie oft die
@@ -1698,7 +1698,7 @@ def main():
 
     check("the page no longer offers the legacy value Never",
           'value="Never"' not in html,
-          "the value was renamed deliberately; leaving it in the markup keeps two spellings alive")
+          "the value whatText renamed deliberately; leaving it in the markup keeps two spellings alive")
 
     _enums = read_source("Configuration", "PluginConfiguration.cs")
     for _enum in ("UpdateInterval", "PruneMode", "OshashRefreshMode"):
@@ -2056,15 +2056,15 @@ def main():
           and "config: null" in html
           and "SubdlSyncConfig.config = config;" in html)
     check("SR-30: the order is not drawn before the configuration is read",
-          "if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }" in html
-          and "if (subdlOrderBereit) { subdlOrderDraw(payload); }" in html
-          and html.count("subdlOrderFreigeben();") >= 2)
+          "if (!subdlOrderReady) { subdlOrderWaiting = payload; return; }" in html
+          and "if (subdlOrderReady) { subdlOrderPaint(payload); }" in html
+          and html.count("subdlOrderRelease();") >= 2)
     check("SR-30: the seed reads the saved list, not a hardcoded default",
-          "var liste = (feld && feld.value) || '';" in html
-          and "if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }" in html)
+          "var itemList = (fieldEntry && fieldEntry.value) || '';" in html
+          and "if (!itemList) { itemList = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }" in html)
     check("SR-30: an arrow click marks the sequence as the operator's own",
-          "subdlOrderGeaendert = true;" in html
-          and "if (subdlOrderGeaendert) { return; }" in html)
+          "subdlOrderChanged = true;" in html
+          and "if (subdlOrderChanged) { return; }" in html)
 
     # SR-44 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
     check("SR-44: one explanation line covers libraries and languages",
@@ -2229,7 +2229,7 @@ def main():
           and "Free API key after registration at" in tmdb_block
           and 'id="TmdbApiKey"' in tmdb_block
           and re.search(r"new\(FieldApiKey,.*?Required: true", subdl_engine_src) is not None,
-          "TM-01: TMDb ist Pflicht; die Quelle erklaert ihr Pflichtfeld selbst (apiKey, Required: true)")
+          "TM-01: TMDb isSet Pflicht; die Quelle erklaert ihr Pflichtfeld selbst (apiKey, Required: true)")
 
     # ---- CF-11 (Betreiberanweisung 25.11.2026: "Gui Beschreibung tmdb api ist noch zuviel: Free API key
     # after registration at at themoviedb.org. mit moviedvorg als link"): die Zeile sagt nur noch, wie man
@@ -2291,7 +2291,7 @@ def main():
     # CF-14, seit ST-32: beim Zeichnen ist der erste Reiter offen; beim Neuezeichnen nach dem Speichern
     # bleibt der offene Reiter offen (sonst springt die Seite beim Schalten zurueck).
     check("CF-14: the first tab is open when the page is drawn, and a redraw keeps the open one",
-          "subdlSourceTab(keys.indexOf(offen) >= 0 ? offen : keys[0]);" in page_src_f497,
+          "subdlSourceTab(keys.indexOf(open) >= 0 ? open : keys[0]);" in page_src_f497,
           "CF-14: ohne diesen Aufruf steht die Seite mit drei versteckten Karten da")
     check("CF-14: the source tabs carry their own class, so the direction tabs do not clear them",
           "btn.className = 'subdl-source-tab raised emby-button';" in page_src_f497
@@ -2311,11 +2311,11 @@ def main():
         os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs"),
         encoding="utf-8").read()
     check("CF-14: the tab carries the source's abbreviation, the card head the full name",
-          "btn.textContent = eintrag.tabName || eintrag.displayName || eintrag.key;" in page_src_f497
-          and "btn.title = eintrag.displayName || eintrag.key;" in page_src_f497,
+          "btn.textContent = entryItem.tabName || entryItem.displayName || entryItem.key;" in page_src_f497
+          and "btn.title = entryItem.displayName || entryItem.key;" in page_src_f497,
           "CF-14: Reiter = Abkuerzung, Tooltip = voller Name")
     check("CF-14: the read path carries the abbreviation through the mapper",
-          "tabName: subdlSourceWert(eintrag, 'tabName')," in page_src_f497,
+          "tabName: subdlSourceValue(entryItem, 'tabName')," in page_src_f497,
           "CF-14: ohne diese Zeile im Mapper faellt der Reiter auf den vollen Namen zurueck")
     check("CF-14: the abbreviation comes from the source, on its own carrier",
           "string TabName," in view_src
@@ -2328,7 +2328,7 @@ def main():
     # under Subdl.com << link wie bei tmdb"): ein Hilfetext darf eine Adresse als Link tragen. Gebaut wird der
     # Anker aus DOM-Knoten — der Text kommt als Textknoten, nie als Markup aus der Quelle.
     check("CF-10: a help line may carry its address as a link, built from DOM nodes",
-          "function subdlSourceHelp(feld)" in page_src_f497
+          "function subdlSourceHelp(fieldEntry)" in page_src_f497
           and "div.appendChild(document.createTextNode(text.slice(0, at)));" in page_src_f497
           and "a.rel = 'noopener';" in page_src_f497
           and "if (field.help) { wrap.appendChild(subdlSourceHelp(field)); }" in page_src_f497
@@ -2336,15 +2336,15 @@ def main():
           and "if (field.help) { boxWrap.appendChild(subdlSourceHelp(field)); }" in page_src_f497,
           "CF-10: der Hilfetext wird ueber den Helfer gebaut, das Linkwort ersetzt — kein Markup aus der Quelle")
     check("CF-10: the mapper carries the address and its link word through",
-          "helpUrl: subdlSourceWert(feld, 'helpUrl')," in page_src_f497
-          and "helpLink: subdlSourceWert(feld, 'helpLink')," in page_src_f497,
-          "CF-10: ohne diese zwei Zeilen im Feld-Mapper bleibt der Text ohne Link (Falle aus CF-14)")
+          "helpUrl: subdlSourceValue(fieldEntry, 'helpUrl')," in page_src_f497
+          and "helpLink: subdlSourceValue(fieldEntry, 'helpLink')," in page_src_f497,
+          "CF-10: ohne diese zwei Zeilen im Feld-Mapper bleibt der Text ohne Link (Falle isOff CF-14)")
     engine_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.dirname(os.path.abspath(__file__))))), "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"),
         encoding="utf-8").read()
     check("CF-10: the source names address and link word, the page builds the anchor",
           'HelpUrl: "https://subdl.com", HelpLink: "subdl.com"' in engine_src
-          and "innerHTML" not in page_src_f497[page_src_f497.find("function subdlSourceHelp(feld)"):
+          and "innerHTML" not in page_src_f497[page_src_f497.find("function subdlSourceHelp(fieldEntry)"):
                                                page_src_f497.find("function subdlSourceEl(")],
           "CF-10: kein Markup aus der Quelle - die Seite baut den Anker aus Knoten")
 
@@ -2377,7 +2377,7 @@ def main():
     check("TM-01: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
           page_src_f497.index('<h4>TMDb</h4>') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
-          and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
+          and "subdlTmdbStored = String(config.TmdbApiKey || '');" in page_src_f497
           and ".value = config.TmdbApiKey" not in page_src_f497
           and "config.TmdbApiKey = tmdbKey;" in page_src_f497
           and "document.querySelector('#Username')" not in page_src_f497
@@ -2389,20 +2389,20 @@ def main():
     # Punktmuster, Auge nur bei abgelegtem Wert, leeres Feld heisst unveraendert.
     check("CF-15: the TMDb field never carries the stored key — it is held beside the field",
           ".value = config.TmdbApiKey" not in page_src_f497
-          and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497,
+          and "subdlTmdbStored = String(config.TmdbApiKey || '');" in page_src_f497,
           "kein Wert im Feld, Ablage daneben")
     check("CF-15: the field shows the same dot pattern as a source card",
           page_src_f497.count("'••••••••'") >= 2
-          and "subdlTmdbFeld.placeholder = subdlTmdbAbgelegt ? '••••••••' : '';" in page_src_f497
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src_f497,
+          and "subdlTmdbField.placeholder = subdlTmdbStored ? '••••••••' : '';" in page_src_f497
+          and "input.placeholder = field.set ? '••••••••' : '';" in page_src_f497,
           "Karte und TMDb tragen dasselbe Muster")
     check("CF-15: an empty field means unchanged, exactly as in a source card",
-          "var tmdbKey = tmdbGetippt || subdlTmdbAbgelegt;" in page_src_f497
+          "var tmdbKey = tmdbTyped || subdlTmdbStored;" in page_src_f497
           and "required" not in page_src_f497[page_src_f497.index('id="TmdbApiKey"'):page_src_f497.index('id="TmdbApiKey"') + 200],
           "leer = unveraendert, kein HTML-Pflichtfeld mehr")
     check("CF-15: the eye appears only while a key is stored, and takes the shown value back",
-          "auge.style.display = subdlTmdbAbgelegt ? '' : 'none';" in page_src_f497
-          and "return Promise.resolve(subdlTmdbAbgelegt ? { value: subdlTmdbAbgelegt } : null);" in page_src_f497,
+          "eye.style.display = subdlTmdbStored ? '' : 'none';" in page_src_f497
+          and "return Promise.resolve(subdlTmdbStored ? { value: subdlTmdbStored } : null);" in page_src_f497,
           "Auge nur bei abgelegtem Wert")
 
     failed = [r for r in results if not r[1]]
@@ -2606,23 +2606,23 @@ def main():
     # die Meldung nennt die Beschriftung und den Zustand, "off" steht rot mit Kreuz, und die Ampel der
     # Reihenfolge haengt an "participates" statt an "configured".
     check("ST-32: a save answers with the field label and its state, off in red with a cross",
-          "bez + ' ' + (rumpf[feldName] ? 'on' : 'off')" in page_src
-          and "(aus ? '\u2716 ' : '\u2714 ')" in page_src
-          and "subdlSourceResult(key, aus ? 'fail' : 'ok'" in page_src,
+          "labelText + ' ' + (bodyText[fieldName] ? 'on' : 'off')" in page_src
+          and "(isOff ? '\u2716 ' : '\u2714 ')" in page_src
+          and "subdlSourceResult(key, isOff ? 'fail' : 'ok'" in page_src,
           "Download off, rot mit Kreuz")
     # CF-15 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
     # nicht", „Subsource auch nicht"): der Wert wird beim ersten Druck geholt und GEMERKT; solange die
     # Antwort unterwegs ist dimmt das Auge, und verdeckt wird mit dem naechsten Druck. Das alte Halten
     # verwarf die Antwort, wenn der Finger schon weg war — und liess den Wert ueber einen blur fallen.
     check("CF-15: the eye fetches the stored secret once, keeps it, and hides it on the next press",
-          "subdlAugeVerbinden(auge, input, function () {" in page_src
-          and "auge.addEventListener('click', function (ev) {" in page_src
-          and "if (gemerkt !== null) { einblenden(gemerkt); return; }" in page_src
-          and "gemerkt = res.value;" in page_src
-          and "auge.classList.add('laedt');" in page_src
+          "subdlAugeJoin(eye, input, function () {" in page_src
+          and "eye.addEventListener('click', function (ev) {" in page_src
+          and "if (cached !== null) { showBox(cached); return; }" in page_src
+          and "cached = res.value;" in page_src
+          and "eye.classList.add('laedt');" in page_src
           and ".subdl-eye.laedt { opacity: 0.55; }" in page_src
           and "input.value = '';" in page_src
-          and "function subdlAugeZeichnen(auge) {" in page_src)
+          and "function subdlAugeDraw(eye) {" in page_src)
     check("CF-15: the hold-only handlers are gone — no answer is dropped because a finger moved",
           "pointerdown" not in page_src and "pointerup" not in page_src
           and "pointercancel" not in page_src and "gedrueckt" not in page_src)
@@ -2630,22 +2630,22 @@ def main():
           ".subdl-secret-wrap { position: relative; display: flex; align-items: center; }" in page_src
           and ".subdl-secret-wrap input { padding-right: 34px; }" in page_src
           and "position: absolute; top: 50%; right: 4px; transform: translateY(-50%);" in page_src
-          and "huelle.className = 'subdl-secret-wrap';" in page_src)
+          and "handlerStub.className = 'subdl-secret-wrap';" in page_src)
     check("CF-15: both api keys carry the eye, and a shown secret is not sent as a change",
           "id=\"TmdbApiKeyEye\"" in page_src
           and "document.getElementById('TmdbApiKeyEye')" in page_src
-          and "if (field.gesetzt) {" in page_src
+          and "if (field.set) {" in page_src
           and "if (ctrl.getAttribute('data-shown-secret') === 'true') { continue; }" in page_src)
     # ST-32 (Betreiberbefund 25.11.2026: "die ampel auf den slides geht nicht mit aus"): der Reiter
     # trug seinen Punkt weiter auf "on", weil die Leiste nach dem Speichern nicht neu gezeichnet wurde.
     check("ST-32: the lamp on the tab strip is redrawn from the same answer, and the open tab stays open",
-          "subdlSourceTabs(liste, key);" in page_src
+          "subdlSourceTabs(itemList, key);" in page_src
           and "strip.querySelector('.subdl-source-tab.active')" in page_src
-          and "subdlSourceTab(keys.indexOf(offen) >= 0 ? offen : keys[0]);" in page_src)
+          and "subdlSourceTab(keys.indexOf(open) >= 0 ? open : keys[0]);" in page_src)
     check("ST-32: the order lamp follows participation, not completeness of the file",
-          "quelle.participates ? 'on' : 'off'" in page_src
-          and "subdlSourceWert(eintrag, 'participates') === true" in page_src
-          and "subdlOrderDraw(window.__subdlQuellen)" in page_src,
+          "source.participates ? 'on' : 'off'" in page_src
+          and "participates: subdlSourceValue(entryItem, 'participates') === true" in page_src
+          and "subdlOrderPaint(window.__subdlQuellen)" in page_src,
           "Ampel an participates, Neuzeichnung nach dem Speichern")
 
     # ST-31 (Betreiberansage 22.11.2026: "Das gui bla bla asked in this order first one wins bitte
@@ -2664,9 +2664,9 @@ def main():
     # wenn ich ausschalte. Ist eigentlich durch die tickbox abgedeckt"): nur Geaendertes geht mit, und
     # ohne Aenderung stellt die Karte gar keine Anfrage.
     check("ST-33: saving sends only what changed, and nothing at all when nothing changed",
-          "Object.keys(rumpf).length === 0" in page_src
+          "Object.keys(bodyText).length === 0" in page_src
           and "nothing changed" in page_src
-          and "body: JSON.stringify(rumpf)" in page_src
+          and "body: JSON.stringify(bodyText)" in page_src
           and "body: JSON.stringify(subdlSourceBody(card))" not in page_src,
           "nur die bewegten Felder")
 
@@ -2688,12 +2688,12 @@ def main():
 
     check("ST-31: the order list is built from the endpoint answer — one row per source",
           "function subdlOrderSeed(payload)" in page_src
-          and "function subdlOrderDraw(payload)" in page_src
-          and "function subdlOrderMove(pos, schritt, payload)" in page_src
+          and "function subdlOrderPaint(payload)" in page_src
+          and "function subdlOrderMove(pos, step, payload)" in page_src
           and "subdlOrderKeys.forEach" in page_src
           and "subdlOrderSeed(payload);" in page_src
-          and "subdlOrderDraw(payload);" in page_src,
-          "Zeilen aus payload.quellen, nicht aus einer festen Liste")
+          and "subdlOrderPaint(payload);" in page_src,
+          "Zeilen aus payload.sourceList, nicht aus einer festen Liste")
 
     # ST-30 (Betreiberansage 22.11.2026: "und das bla blah weglassen. nur apikey email for login und
     # Passwort. keine weitere Beschreibung, kein set."): kein Platzhalter, keine "set"-Zeile, keine
@@ -2703,7 +2703,7 @@ def main():
     check("ST-30/ST-32: a secret shows dots but no word and no value",
           "set — type to replace" not in page_src
           and "subdl-source-secret-state" not in page_src
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src,
+          and "input.placeholder = field.set ? '••••••••' : '';" in page_src,
           "Punkte ohne Wort")
 
     # ST-32: "Die prio pfeile rechtsbuendig" und "Fuer subdl bei api key das required weg".
@@ -2715,7 +2715,7 @@ def main():
           "Karte nennt nur den Feldnamen")
     check("ST-32: the answer to a save names the new state of a switch",
           "'downloadEnabled: off'" not in page_src
-          and "(rumpf[feldName] ? 'on' : 'off')" in page_src,
+          and "(bodyText[fieldName] ? 'on' : 'off')" in page_src,
           "Rueckmeldung nennt den Zustand")
 
     # ST-32 (Betreiberansage 22.11.2026: "Das on bitte nur an einer stelle, der source order"): die
@@ -2749,8 +2749,8 @@ def main():
           "alte Drei-Namen-Vorbelegung noch vorhanden")
 
     check("ST-31: the page saves the list and derives the old two-value field from it",
-          "config.SourceOrderList = ordnungFeld" in page_src
-          and "config.DownloadOrder = (erste === 'subdl')" in page_src,
+          "config.SourceOrderList = orderField" in page_src
+          and "config.DownloadOrder = (first === 'subdl')" in page_src,
           "SourceOrderList ist die Wahrheit, DownloadOrder wird abgeleitet")
 
     check("TM-14: the addresses are data, not controls — no address switch survives in the page",
@@ -2835,7 +2835,7 @@ def main():
     # QA-15: der Melde-Schalter wirkt auf BEIDE Quellen und darf keinen Quellenmerker tragen.
     check("QA-15: the report switch carries no source marker any more",
           page_src.count('>SubDL only</span>') == 0,
-          "%d Abzeichen (erwartet 3: Tageslimit x2 und AI — Melde-, Pack-, Cache- und HI-Schalter tragen keins)"
+          "%d Abzeichen (expected 3: Tageslimit x2 und AI — Melde-, Pack-, Cache- und HI-Schalter tragen keins)"
           % page_src.count('>SubDL only</span>'))
     # CF-14: der Melde-Schalter steht seit dem 25.11.2026 in der Karte der Quelle, nicht mehr im
     # Download-Abschnitt — die Seite traegt den alten Schalter nicht mehr, das Etikett sitzt am Feld.
@@ -2929,7 +2929,7 @@ def main():
     # ST-30 hat "set"/"not set" abgeschafft; von ST-27 bleibt die Absicht: ein getippter Schluessel
     # muss das Feld, das von ihm abhaengt, sofort zeigen — ohne erst zu speichern.
     check("ST-27: a typed secret reveals the field that depends on it, without a save first",
-          "(abgelegt || ctrl.value.length > 0)" in quellen
+          "(stored || ctrl.value.length > 0)" in quellen
           and "subdlSourceApplyVisibility" in quellen,
           "Abhaengigkeit ohne Speichern sichtbar")
 
@@ -2943,8 +2943,8 @@ def main():
     check("ST-27: a secret field never carries a value into the DOM — only its stored state",
           _secret_branch != "" and 'data-value' not in _secret_branch
           and "input.type = 'password'" in quellen
-          and "row.setAttribute('data-gesetzt'" in _secret_branch,
-          "the endpoint sends wert=null for a secret; the page must not invent one")
+          and "row.setAttribute('data-set'" in _secret_branch,
+          "the endpoint sends valueText=null for a secret; the page must not invent one")
 
     # ST-33 hat die Form geaendert (frueh weiter statt Zuweisung) — geprueft wird die ABSICHT:
     # ein leeres Geheimfeld geht nicht mit.
@@ -2966,7 +2966,7 @@ def main():
     # ST-32: das Wort kommt weiter vom Endpunkt, jetzt aber aus "participates" — sonst blieb die
     # Ampel auf "on", wenn beide Richtungen einer Quelle aus sind.
     check("ST-27: the state word is 'on' or 'off', taken from the endpoint's participation flag",
-          "quelle.participates ? 'on' : 'off'" in page_src,
+          "source.participates ? 'on' : 'off'" in page_src,
           "the operator named the two states himself")
 
     # ST-29 (Betreiberansage 22.11.2026: "Badges upload /download /packs / report. Each with it's own
@@ -2974,8 +2974,8 @@ def main():
     # will sie schaltbar. Was BLEIBT: der Faehigkeits-Block der Antwort (Takt, Sprachtafel, Suchschluessel)
     # ist weiter nur Anzeige; schaltbar sind allein die vier Felder, die die Engine als Badge erklaert.
     _badges_fn = quellen[quellen.find('function subdlSourceBadges'):
-                        quellen.find('function subdlSourceField')] \
-        if quellen.find('function subdlSourceBadges') != -1 and quellen.find('function subdlSourceField') != -1 else ""
+                        quellen.find('function subdlSourceField(entry')] \
+        if quellen.find('function subdlSourceBadges') != -1 and quellen.find('function subdlSourceField(entry') != -1 else ""
     check("ST-29: the badges are switches, and they are FIELDS — not a second write path",
           _badges_fn != ""
           and "list[i].badge" in _badges_fn
@@ -2984,8 +2984,8 @@ def main():
           "der Badge ist ein Feld mit Schalter, kein Sonderweg an den Werten vorbei")
 
     check("ST-27: after a save the card is refilled from the answer, and the written fields are named",
-          "if (ant && ant.quelle)" in quellen and "card.parentNode.replaceChild(neu, card)" in quellen
-          and "subdlSourceApplyValues(neu)" in quellen and "'✔ '" in quellen,
+          "if (ant && ant.source)" in quellen and "card.parentNode.replaceChild(fresh, card)" in quellen
+          and "subdlSourceApplyValues(fresh)" in quellen and "'✔ '" in quellen,
           "the card must show the state AFTER the write, not the one before it")
 
     check("ST-27: a refusal is shown at the card in the endpoint's own words",
@@ -3017,14 +3017,14 @@ def main():
     # Uebersetzungsfunktionen der Seite ECHT gegen eine Antwort in der Endpunkt-Schreibweise —
     # ein Rueckfall auf nur-kleine-Schreibweise faellt damit auf, statt im Browser zu landen.
     check("ST-27: the page translates the endpoint's spelling before drawing",
-          "function subdlSourceWert" in page_src and "function subdlSourceAntwort" in page_src,
-          "subdlSourceWert / subdlSourceAntwort")
+          "function subdlSourceValue" in page_src and "function subdlSourceAnswer" in page_src,
+          "subdlSourceValue / subdlSourceAnswer")
     check("ST-27: the renderer takes the translated answer, not the raw 'sources' key",
-          "payload.quellen" in page_src and "payload.sources" not in page_src,
-          "payload.quellen / payload.sources")
+          "payload.sourceList" in page_src and "payload.sources" not in page_src,
+          "payload.sourceList / payload.sources")
     check("ST-27: the save answer goes through the same translation",
-          page_src.count("subdlSourceAntwort(") >= 3,
-          "count=%d" % page_src.count("subdlSourceAntwort("))
+          page_src.count("subdlSourceAnswer(") >= 3,
+          "count=%d" % page_src.count("subdlSourceAnswer("))
 
     # ---- ST-27: die Seite spricht ENGLISCH, auch im Abschnitt Endpoints ----------------------
     # Betreiber-Anweisung 22.11.2026, woertlich: "Und Quellen ist Sources or better Endpoints auf
@@ -3042,10 +3042,10 @@ def main():
     # kein angezeigtes Wort — angezeigt werden nur on/off und Save.
     check("ST-27: the card's own words are English (on/off, Save) and the schema's "
           "condition value is language-neutral",
-          "quelle.participates ? 'on' : 'off'" in page_src
+          "source.participates ? 'on' : 'off'" in page_src
           and "save.textContent = 'Save';" in page_src
           and "'nicht gesetzt'" not in page_src
-          and "field.gesetzt ? 'gesetzt'" not in page_src
+          and "field.set ? 'set'" not in page_src
           and "? 'set' : 'not set';" in page_src)
 
     # ---- ST-30: die Karte bleibt karg -----------------------------------------------------------
@@ -3060,7 +3060,7 @@ def main():
     # sichtbares Eingabefeld, und sein Wert steht nirgends im DOM.
     check("ST-30/ST-30: a secret field is a real input with no placeholder and no value in the DOM",
           "input.style.width = '100%'" in quellen
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in quellen
+          and "input.placeholder = field.set ? '••••••••' : '';" in quellen
           and "input.type = 'password'" in quellen
           and "Ein Geheimnis bekommt KEIN data-value" in quellen,
           "echtes Feld, kein Platzhalter, kein Wert im DOM")
@@ -3115,8 +3115,8 @@ def main():
           "Kaestchen/Felder ohne Aufwertung, mit Klasse")
     check("ST-29: the card head carries the kind of the source as a tag",
           "subdlSourceServes(entry)" in quellen
-          and "faehig.servesSeries" in quellen
-          and "faehig.servesMovies" in quellen
+          and "capable.servesSeries" in quellen
+          and "capable.servesMovies" in quellen
           and "subdl-source-serves" in quellen
           and ".subdl-source-serves" in page_src,
           "Kennzeichen aus den Faehigkeiten, nicht aus dem Namen")
@@ -3273,11 +3273,11 @@ def main():
           'ApiClient.fetch({' in m911_block and '.text()' in m911_block,
           'Abschnitt gefunden' if m911 else 'Funktion nicht gefunden')
     check('SR-28: der Grund kommt aus reason, dann error, sonst aus dem HTTP-Status',
-          re.search(r"koerper\.reason\s*\|\|\s*koerper\.error", m911_block) is not None
-          and "'HTTP ' + antwort.status" in m911_block,
+          re.search(r"bodyObj\.reason\s*\|\|\s*bodyObj\.error", m911_block) is not None
+          and "'HTTP ' + answer.status" in m911_block,
           m911_block[:0] or '')
     check('SR-28: der Status steht im Klartext, wenn er ueber 299 liegt',
-          'antwort.status >= 300' in m911_block and '— HTTP ' in m911_block)
+          'answer.status >= 300' in m911_block and '— HTTP ' in m911_block)
     check('SR-28: „unknown" als Ersatzgrund ist verschwunden',
           "'unknown'" not in m911_block and '"unknown"' not in m911_block)
 
@@ -3346,14 +3346,14 @@ def main():
           'd.Light || d.light' in html and 'd.Message || d.message' in html,
           'verzeichnisse liest nur eine Schreibweise')
     check('LG-20: der Strom ruft dieselbe Malfunktion',
-          "malen(dto.key, dto.light);" in html,
+          "paint(dto.key, dto.light);" in html,
           'Strompfad ruft malen nicht mit der Zeile')
 
     # LG-20 (Betreiber 19.12.2026: "Bau um"): jede Zeile malt zuerst ihren eigenen Abruf, der
     # Strom faerbt nur nach. Vorher hing die ganze Anzeige am Strom — kam er im Browser nicht durch,
     # blieb jede Lampe auf "Checking...", obwohl der Server alle Zeilen lieferte.
     check('LG-20: die Zeilen werden gemalt, bevor der Strom geoeffnet wird',
-          'einzeln();\n                var url = ApiClient.getUrl' in html,
+          'fetchSingle();\n                var url = ApiClient.getUrl' in html,
           'der Strom startet vor dem Einzelabruf')
     check('LG-20: der Strom faellt nicht mehr auf einzeln zurueck',
           'zurueckgefallen' not in html,
@@ -3433,11 +3433,11 @@ def main():
           'altes Suffix "respaced" steht noch im Anzeigetext')
     check('RS-11-Tabelle: es gibt keinen Fragment "ospaced"',
           'ospaced' not in html)
-    check('RS-11-Nachtrag 7: die Retry-Spalte ist immer 5 Zeichen breit (xx/yy) und tabular-nums',
+    check('RS-11-Nachtrag 7: die Retry-Spalte isSet immer 5 Zeichen breit (xx/yy) und tabular-nums',
           'width: 5ch' in html
           and 'font-variant-numeric: tabular-nums' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('RS-11-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld; Zaehler rechts, Limit links',
+    check('RS-11-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld; Zaehler rightSide, Limit leftSide',
           'var retryText = function' in html
           and re.search(r'subdl-retry-n" style="[^"]*width:2ch;[^"]*text-align:right;[^"]*"', html) is not None
           and re.search(r'subdl-retry-l" style="[^"]*width:2ch;[^"]*text-align:left;[^"]*"', html) is not None

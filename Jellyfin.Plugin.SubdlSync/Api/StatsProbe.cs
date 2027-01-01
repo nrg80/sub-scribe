@@ -127,41 +127,40 @@ public class StatsProbe : ControllerBase
 
         // CF-16: the upload side in the same call. Until then the bench proved only the
         // download lines, and the submission side only showed up in the panel ("21/0").
-        void RowPaar(string name, (int Files, int Subs) erwartet, (int Files, int Subs) gezaehlt, string note)
+        void RowPair(string name, (int Files, int Subs) expectedCount, (int Files, int Subs) countedItems, string note)
         {
-            bool pass = erwartet == gezaehlt;
+            bool pass = expectedCount == countedItems;
             allGood &= pass;
-            rows.Add(new { fixture = name, expectedFiles = erwartet.Files, actualFiles = gezaehlt.Files, expectedSubs = erwartet.Subs, actualSubs = gezaehlt.Subs, pass, note });
+            rows.Add(new { fixture = name, expectedFiles = expectedCount.Files, actualFiles = countedItems.Files, expectedSubs = expectedCount.Subs, actualSubs = countedItems.Subs, pass, note });
             _logger.LogInformation(
                 "[Sub Scribe-Stats] probe \"{Fixture}\": expected {EF}/{ES} (files/subs), counted {AF}/{AS} — {Verdict} ({Note})",
-                name, erwartet.Files, erwartet.Subs, gezaehlt.Files, gezaehlt.Subs, pass ? "ok" : "WRONG", note);
+                name, expectedCount.Files, expectedCount.Subs, countedItems.Files, countedItems.Subs, pass ? "ok" : "WRONG", note);
         }
 
-        RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
-        RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
-        // LG-06 (operator, 14.12.2026: "take zip file, count contents"): what is counted is the
-        // submitted body. A single body with HI and plain text is TWO subtitles, not one.
-        RowPaar(
+        RowPair("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
+        RowPair("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
+// LG-06
+        RowPair(
             "upload-single-hi-and-plain",
             (1, 2),
             UploadCount.ForSingle(1, Zip(2, "Episode.{n:00}.srt")),
             "one delivery whose body carries hearing impaired and plain: two subtitles from one file");
-        RowPaar(
+        RowPair(
             "upload-pack-zip-ten",
             (1, 10),
             UploadCount.ForDeliveredContainer(Zip(10, "Episode.{n:00}.srt"), 10),
             "the container that goes out is opened and its ten subtitle entries are counted");
-        RowPaar(
+        RowPair(
             "upload-pack-members-only",
             (1, 6),
             UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 6),
             "a source that builds its own container from the members: the six files with content are its entries");
-        RowPaar(
+        RowPair(
             "upload-pack-empty",
             (1, 1),
             UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 0),
             "a container nobody described counts as one — never as zero");
-        RowPaar("upload-pack-members-fallback", (1, 8), UploadCount.ForPack(8), "a caller that only knows the member count books one file with those members");
+        RowPair("upload-pack-members-fallback", (1, 8), UploadCount.ForPack(8), "a caller that only knows the member count books one file with those members");
 
         _logger.LogInformation(
             "[Sub Scribe-Stats] probe finished — {Verdict}, {Count} form(s) checked",
@@ -186,8 +185,8 @@ public class StatsProbe : ControllerBase
         return buffer.ToArray();
     }
 
-    private static string Subtitle(string tag)
+    private static string Subtitle(string dayName)
     {
-        return "1\r\n00:00:01,000 --> 00:00:03,000\r\n" + tag + "\r\n\r\n";
+        return "1\r\n00:00:01,000 --> 00:00:03,000\r\n" + dayName + "\r\n\r\n";
     }
 }

@@ -28,7 +28,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <para>
 /// WHY A SEPARATE ENDPOINT AND NOT <c>updatePluginConfiguration</c>. The page saves
 /// everything in one go today, and that is exactly why nobody could configure a single source
-/// until now: one write for one source would have sent the values of all the others along.
+/// until now: one write for one source would have sent the values of all the others langs.
 /// Here one call writes EXACTLY ONE file (<c>sources/&lt;key&gt;.json</c>) — the other source files
 /// stay byte-identical, and the suite checks that.
 /// </para>
@@ -166,49 +166,49 @@ public class SourceSettingsController : ControllerBase
         }
 
         var updates = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (JsonProperty feld in body.EnumerateObject())
+        foreach (JsonProperty field in body.EnumerateObject())
         {
-            switch (feld.Value.ValueKind)
+            switch (field.Value.ValueKind)
             {
                 case JsonValueKind.String:
-                    updates[feld.Name] = feld.Value.GetString();
+                    updates[field.Name] = field.Value.GetString();
                     break;
                 case JsonValueKind.True:
-                    updates[feld.Name] = "true";
+                    updates[field.Name] = "true";
                     break;
                 case JsonValueKind.False:
-                    updates[feld.Name] = "false";
+                    updates[field.Name] = "false";
                     break;
                 case JsonValueKind.Number:
-                    updates[feld.Name] = feld.Value.GetRawText();
+                    updates[field.Name] = field.Value.GetRawText();
                     break;
                 case JsonValueKind.Null:
-                    updates[feld.Name] = null;
+                    updates[field.Name] = null;
                     break;
                 default:
-                    return BadRequest(new { error = "field '" + feld.Name + "' carries no simple value" });
+                    return BadRequest(new { error = "field '" + field.Name + "' carries no simple value" });
             }
         }
 
         try
         {
-            SourceSaveResult ergebnis = SourceSettingsView.Save(
+            SourceSaveResult result = SourceSettingsView.Save(
                 Registry(plugin, _logger), plugin.DataFolderPath, key, updates, _logger);
 
-            if (!ergebnis.Ok)
+            if (!result.Ok)
             {
-                return ergebnis.UnknownFields.Count > 0
-                    ? BadRequest(new { error = ergebnis.Error, unknown = ergebnis.UnknownFields })
-                    : BadRequest(new { error = ergebnis.Error });
+                return result.UnknownFields.Count > 0
+                    ? BadRequest(new { error = result.Error, unknown = result.UnknownFields })
+                    : BadRequest(new { error = result.Error });
             }
 
             return Ok(new
             {
                 key,
-                written = ergebnis.Written,
+                written = result.Written,
 
                 // ST-27: the state after the write — with the same rule for secret fields: no value.
-                source = ergebnis.Entry,
+                source = result.Entry,
             });
         }
         catch (Exception ex)

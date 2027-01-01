@@ -10,12 +10,12 @@
 // See the GNU General Public License for more details.
 // T82 (UP-18): laeuft das Sprachcode-Gate pro Datei nur EINMAL?
 //
-// Nachgestellt wird der Prod-Fall vom 30.09.2026: ein Arrival durchlaeuft im selben Zyklus
-// ZWEI Seeds (download, dann upload). Der zweite Seed fragt Jellyfin nach den Streams, und
-// Jellyfin liefert seine GECACHTE Liste — die den gerade geschriebenen Tag noch nicht kennt.
+// The prod case from 30.09.2026 is reproduced: an arrival passes through the same cycle
+// TWO seeds (download, then upload). The second seed asks Jellyfin for the streams, and
+// Jellyfin returns its CACHED list — which does not yet know the tag just written.
 //
-// Der Test reicht dem zweiten Seed absichtlich dieselbe (alte) Streamliste wie dem ersten.
-// Vorher: zweiter Schreibvorgang, Datei = neuer Hash. Nachher: 0 geschrieben, Datei unveraendert.
+// The test intentionally hands the second seed the same (old) stream list as the first.
+// Before: second write, file = new hash. After: 0 written, file unchanged.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,15 +38,11 @@ internal static class RunOnce
         string media = args[0], root = args[1], ffmpeg = args[2];
         _ffmpegPath = ffmpeg;
         _ffprobePath = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe");
-        // T178 (operator finding 15.11.2026, second occurrence): this harness DELETES its working
-        // directory. Handed a repository root by mistake — e.g. by a script that passes the checkout to
-        // every suite — it removes the sources. A directory carrying a repo marker is not a workdir, and
-        // refusing is the only safe direction.
         if (File.Exists(Path.Combine(root, "build.yaml"))
             || Directory.Exists(Path.Combine(root, ".git"))
             || File.Exists(Path.Combine(root, ".gitignore")))
         {
-            Console.WriteLine($">>> FEHLER: '{root}' ist ein Repository, kein Arbeitsverzeichnis — dieser Lauf loescht dort alle Dateien.");
+            Console.WriteLine($">>> ERROR: '{root}' is a repository, not a working directory — this run would delete all files there.");
             return 3;
         }
 
@@ -60,10 +56,10 @@ internal static class RunOnce
         var cfg = new PluginConfiguration { LogMode = LogLevelMode.Verbose, AllocateMissingLanguageCodes = true };
         var log = new RecLogger();
 
-        // Der Stand VOR dem ersten Lauf: genau das, was Jellyfin beim Import gelesen hat
-        // (beide Spuren ohne Sprach-Tag). Diese Liste wird fuer BEIDE Seeds benutzt.
+        // The state BEFORE the first run: exactly what Jellyfin read during import
+        // (both tracks without language tag). This list is used for BOTH seeds.
         var jellyfinCachedStreams = Probe(work);
-        Console.WriteLine("Jellyfins (gecachte) Streams vor dem Lauf: "
+        Console.WriteLine("Jellyfin's (cached) streams before the run: "
             + string.Join(", ", jellyfinCachedStreams.Select((s, i) => "s" + i + "=" + (s.Language ?? "<none>"))));
 
         string h0 = reg.GetMediaHash(work);
@@ -75,14 +71,14 @@ internal static class RunOnce
         var gate1 = new LanguageTagGate(log, cfg, reg);
         var r1 = gate1.RunAsync(work, jellyfinCachedStreams, ffmpeg, CancellationToken.None).GetAwaiter().GetResult();
         string h1 = r1.NewHash ?? reg.GetMediaHash(work);
-        // Wie der Seeder: erst den Identitaets-Umzug (der ALLE Zeilen mitzieht, auch die
-        // Versuchs-Vermerke), dann die aufgeloesten Spuren unter dem neuen Hash festhalten.
+        // Like the seeder: first the identity move (which pulls ALL rows, including the
+        // attempt markers), then record the resolved tracks under the new hash.
         if (r1.OldHash != null && r1.NewHash != null) reg.ReplaceMediaIdentity(r1.OldHash, r1.NewHash);
         reg.EnsureFile(h1, "aa11bb22cc33dd44aa11bb22cc33dd44", work);
         foreach (var (pos, lang, hi) in r1.Tracks) reg.ObserveEmbed(h1, pos, lang, hi);
         var st1 = Stat(work);
         Console.WriteLine();
-        Console.WriteLine("SEED 1 (download): " + r1.Written + " geschrieben, " + r1.Tracks.Count + " Spuren erkannt");
+        Console.WriteLine("SEED 1 (download): " + r1.Written + " writes, " + r1.Tracks.Count + " tracks detected");
         Console.WriteLine("  hash " + h0 + " -> " + h1 + " | size=" + st1.Size + " mtime=" + st1.MTime);
         var tags1 = Probe(work);
         Console.WriteLine("  Tags in der Datei jetzt: "
@@ -95,7 +91,7 @@ internal static class RunOnce
         string h2 = r2.NewHash ?? reg.GetMediaHash(work);
         var st2 = Stat(work);
         Console.WriteLine();
-        Console.WriteLine("SEED 2 (upload, alte Streamliste): " + r2.Written + " geschrieben, " + r2.Tracks.Count + " Spuren erkannt");
+        Console.WriteLine("SEED 2 (upload, alte Streamliste): " + r2.Written + " writtenCounts, " + r2.Tracks.Count + " Spuren erkannt");
         Console.WriteLine("  hash " + h1 + " -> " + h2 + " | size=" + st2.Size + " mtime=" + st2.MTime);
 
         int writesInPass2 = log.Lines.Skip(logMark).Count(x => x.Contains("language code(s) written into the container"));
@@ -103,17 +99,17 @@ internal static class RunOnce
         bool ok = r1.Written > 0 && r2.Written == 0 && fileUntouched;
 
         Console.WriteLine();
-        Console.WriteLine("Schreib-Zeilen im 2. Lauf: " + writesInPass2 + " (erwartet 0)");
+        Console.WriteLine("Schreib-Zeilen inValue 2. Lauf: " + writesInPass2 + " (expectedCount 0)");
         Console.WriteLine(ok
-            ? ">>> T82 OK: Datei wurde genau EINMAL geschrieben; der zweite Seed hat nichts mehr getan"
-            : ">>> T82 FEHLER: erwartet 1 Schreibvorgang, gesehen " + (r1.Written > 0 ? "2" : r1.Written));
+            ? ">>> T82 OK: file whatText written exactly ONCE; the second seed did nothing more"
+            : ">>> T82 ERROR: expected 1 write, seen " + (r1.Written > 0 ? "2" : r1.Written));
 
-        // ---- UP-18: eine Spur, die die Erkennung NICHT aufloesen kann ----
-        // Der Fall aus der Bibliothek: ein Track, dessen Sprache der Klassifizierer nicht
-        // bestimmen kann. Der Tag fehlt weiter, die billige Vorpruefung im Seeder sagt also bei
-        // JEDEM Scan "es gibt eine untagged Spur" — und ohne Marker wird die Datei jedes Mal
-        // wieder geoeffnet. Erwartet: Lauf 1 versucht es und merkt es sich, Lauf 2 oeffnet die
-        // Datei gar nicht mehr.
+        // ---- UP-18: a track the detection CANNOT resolve ----
+        // The case from the library: a track whose language the classifier cannot
+        // determine. The tag stays missing, so the cheap pre-check in the seeder says on
+        // EVERY scan "there is an untagged track" — and without a marker the file is opened
+        // again every time. Expected: run 1 tries and remembers, run 2 does not open the
+        // file at all.
         Console.WriteLine();
         Console.WriteLine("=== UP-18: unaufloesbare Spur ===");
         string work2 = Path.Combine(root, "unresolvable.mkv");
@@ -127,18 +123,18 @@ internal static class RunOnce
         var ugate1 = new LanguageTagGate(log, cfg, reg);
         var ur1 = ugate1.RunAsync(work2, uStreams, ffmpeg, CancellationToken.None).GetAwaiter().GetResult();
         int uAttempts1 = log.Lines.Count(x => x.Contains("left unresolved"));
-        Console.WriteLine("Lauf 1: " + ur1.Written + " geschrieben, " + uAttempts1 + " Spur(en) nicht aufloesbar");
+        Console.WriteLine("Run 1: " + ur1.Written + " writes, " + uAttempts1 + " track(s) not resolvable");
 
-        // Der Seeder zieht die Zeilen auf den neuen Hash — die Vermerke muessen mitwandern.
-        // Reihenfolge wie in ScribeSeeder.AllocateMissingLanguageCodes: erst der Umzug, DANN den
-        // aktuellen Hash lesen. Andersherum haelt uCur den ALTEN Hash, die Marker suchen am neuen
-        // und der Test scheitert an seinem eigenen Aufbau statt am Code.
+        // The seeder moves the rows to the new hash — the markers must move with them.
+        // Order as in ScribeSeeder.AllocateMissingLanguageCodes: first the move, THEN read the
+        // current hash. The other way around uCur holds the OLD hash, the markers look at the new
+        // one and the test fails on its own setup instead of the code.
         if (ur1.OldHash != null && ur1.NewHash != null) reg.ReplaceMediaIdentity(ur1.OldHash, ur1.NewHash);
         string uCur = reg.GetMediaHash(work2);
         foreach (var (pos, lang, hi) in ur1.Tracks) reg.ObserveEmbed(uCur, pos, lang, hi);
 
         var marks = reg.DetectedPositions(uCur);
-        Console.WriteLine("Marker in der DB: " + marks.Count + " Position(en) [" + string.Join(",", marks) + "]");
+        Console.WriteLine("Markers in the DB: " + marks.Count + " position(s) [" + string.Join(",", marks) + "]");
         var rows = reg.GetEmbeds(uCur);
         foreach (var r in rows)
         {
@@ -157,23 +153,23 @@ internal static class RunOnce
                         && !log.Lines.Skip(logMark2).Any(x => x.Contains("untagged track resolved"));
         bool uUntouched = ust1.Size == ust2.Size && ust1.MTime == ust2.MTime;
 
-        Console.WriteLine("Lauf 2: Skip-Zeile=" + uSkippedLine + ", keine Erkennung mehr=" + uNoProbe
-            + ", Datei unveraendert=" + uUntouched);
+        Console.WriteLine("Run 2: skip line=" + uSkippedLine + ", no more detection=" + uNoProbe
+            + ", file unchanged=" + uUntouched);
         bool uOk = uAttempts1 > 0 && marks.Count > 0 && rows.Any(r => r.DetectionAttemptedAt != null)
                    && uSkippedLine && uNoProbe && uUntouched;
         Console.WriteLine(uOk
-            ? ">>> UP-18 OK: Lauf 1 merkt den Versuch mit Datum, Lauf 2 oeffnet die Datei nicht mehr"
-            : ">>> UP-18 FEHLER: der zweite Lauf hat die Datei wieder geoeffnet");
+            ? ">>> UP-18 OK: run 1 remembers the attempt with a date, run 2 no longer opens the file"
+            : ">>> UP-18 ERROR: the second run opened the file again");
 
         // ---- Der Refresh-Eingriff: loescht ForgetStaleEmbeds VERDICT-Zeilen? ----
-        // Die Frage dahinter: eine Spur ohne zuordenbare Sprache (untagged) taucht in Jellyfins
-        // Streamliste NICHT auf — EmbeddedTracks laesst sie heraus. ForgetStaleEmbeds vergleicht
-        // aber genau gegen diese Liste, also sieht JEDE Zeile fuer so eine Spur wie "verwaist"
-        // aus. Geprueft wird, ob der Sweep eine bereits gefaellte Verdict-Zeile wegwirft.
+        // The question behind it: a track without assignable language (untagged) does not appear in Jellyfin's
+        // stream list — EmbeddedTracks drops it. ForgetStaleEmbeds compares
+        // exactly against this list, so EVERY row for such a track looks "orphaned".
+        // The check is whether the sweep throws away an already rendered verdict row.
         Console.WriteLine();
         Console.WriteLine("=== Refresh-Eingriff (ForgetStaleEmbeds) ===");
 
-        // (a) Vorhandene Verdict-Klasse: der Uploader schreibt bei und-too-small Language="UN".
+        // (a) Existing verdict class: the uploader writes Language="UN" for und-too-small.
         string vHash = reg.GetMediaHash(work2);
         reg.MarkEmbed(vHash, 2, "UN", false, SubtitleStatus.Rejected,
             contentHash: "deadbeefdeadbeef", reason: RejectReason.UndTooSmall);
@@ -184,57 +180,57 @@ internal static class RunOnce
 
         var currentTracks = SidecarNaming.EmbeddedTracks(Probe(work2));
         Console.WriteLine("  Jellyfin sieht " + currentTracks.Count + " zuordenbare Spur(en): "
-            + string.Join(", ", currentTracks.Select(t => "pos" + t.SubPos + "=" + t.Lang)));
+            + string.Join(", ", currentTracks.Select(t => "pos" + t.SubPos + "=" + t.langCode)));
 
         int swept = reg.ForgetStaleEmbeds(vHash, currentTracks);
         var after = reg.GetEmbed(vHash, 2);
-        Console.WriteLine("  Sweep hat " + swept + " Zeile(n) entfernt");
+        Console.WriteLine("  Sweep removed " + swept + " row(s)");
 
         bool verdictSurvived = after != null && after.Status == SubtitleStatus.Rejected
                                && after.Reason == RejectReason.UndTooSmall;
         bool markerSurvived = after != null && after.DetectionAttemptedAt != null;
 
-        Console.WriteLine("  Verdict-Zeile (rejected/und-too-small) ueberlebt: " + verdictSurvived);
-        Console.WriteLine("  Versuchs-Vermerk (DetectionAttemptedAt) ueberlebt  : " + markerSurvived);
+        Console.WriteLine("  Verdict row (rejected/und-too-small) survives: " + verdictSurvived);
+        Console.WriteLine("  Attempt marker (DetectionAttemptedAt) survives  : " + markerSurvived);
         Console.WriteLine(verdictSurvived && markerSurvived
-            ? ">>> OK: Zeilen ohne zuordenbare Sprache ueberstehen den Sweep"
-            : ">>> FEHLER: der Refresh hat eine Verdict-Zeile geloescht (before=" + before1 + "/" + before2 + ")");
+            ? ">>> OK: rows without assignable language survive the sweep"
+            : ">>> ERROR: the refresh deleted a verdict row (before=" + before1 + "/" + before2 + ")");
 
-        // ---- LG-16/LG-17: Ampel-Kriterien fuer den Warte-Task ----
+        // ---- LG-16/LG-17: traffic-light criteria for the wait task ----
         // Ein einziger Grundsatz (Nutzer-Freigabe 30.09.2026):
-        //   gruen  = die Arbeit lief und endete ohne Ausnahme
-        //   gelb   = die Arbeit fand nicht statt, nichts ist kaputt (Quota, Lock, User-Stop)
-        //   rot    = etwas ist kaputt (Ausnahme, gescheiterter Cycle)
-        //   grau   = bewusst nicht gelaufen (disabled), noch nie gelaufen, oder Scan ohne Aenderung
+        //   green  = the work ran and ended without exception
+        //   yellow = the work did not take place, nothing is broken (quota, lock, user stop)
+        //   red    = something is broken (exception, failed cycle)
+        //   grey   = intentionally not run (disabled), never run, or scan without change
         Console.WriteLine();
-        Console.WriteLine("=== LG-16/LG-17: Ampel-Kriterien ===");
+        Console.WriteLine("=== LG-16/LG-17: status-light criteria ===");
 
         var cases = new (string Name, bool Finished, string Seed, string SeedDetail,
                          string Dir, string DirDetail, string WantOutcome)[]
         {
-            // gruen: Scan lief, Richtung ohne besonderes Schicksal
+            // green: scan ran, direction without special fate
             ("scan ok", true, WorkerRunRegistry.Outcome.Ok, "8 upload, 0 download queued", null, null,
              WorkerRunRegistry.Outcome.Ok),
-            // gruen: Pre-check hat nichts gefunden -> grau, NICHT gruen
+            // green: pre-check found nothing -> grey, NOT green
             ("scan skipped", true, WorkerRunRegistry.Outcome.Skipped, "no changes — scan skipped", null, null,
              WorkerRunRegistry.Outcome.Skipped),
             // gelb: Quota (Prod 30.09.2026 18:51, 2 von 1144 Items)
             ("quota", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 1138 download queued",
              WorkerRunRegistry.Outcome.Deferred, "download quota/rate limit",
              WorkerRunRegistry.Outcome.Deferred),
-            // gelb: Seeder selbst verschoben (Lock busy), Richtung hat kein eigenes Schicksal
+            // yellow: seeder deferred itself (lock busy), direction has no own fate
             ("seeder deferred", true, WorkerRunRegistry.Outcome.Deferred, "run lock busy", null, null,
              WorkerRunRegistry.Outcome.Deferred),
             // gelb: User-Stop
             ("user stop", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 5 download queued",
              WorkerRunRegistry.Outcome.Cancelled, string.Empty, WorkerRunRegistry.Outcome.Cancelled),
-            // rot: gescheiterter Cycle (Prod 17:22:39) — muss rot sein, nicht gruen
+            // red: failed cycle (prod 17:22:39) — must be red, not green
             ("cycle failed", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 3 download queued",
              WorkerRunRegistry.Outcome.Failed, string.Empty, WorkerRunRegistry.Outcome.Failed),
-            // rot: der Scan selbst ist geworfen
+            // red: the scan itself threw
             ("scan failed", true, WorkerRunRegistry.Outcome.Failed, "ffprobe not found", null, null,
              WorkerRunRegistry.Outcome.Failed),
-            // rot schlaegt gelb: ein gescheiterter Cycle mit vorheriger Quota bleibt rot
+            // red beats yellow: a failed cycle with a preceding quota stays red
             ("failed beats quota", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 3 download queued",
              WorkerRunRegistry.Outcome.Failed, "boom", WorkerRunRegistry.Outcome.Failed),
             // Cap abgelaufen: laeuft noch
@@ -250,19 +246,19 @@ internal static class RunOnce
             if (!pass) { lightsOk = false; }
             Console.WriteLine(string.Format(
                 "  {0,-18} -> {1,-9} {2}  \"{3}\"",
-                c.Name, got, pass ? "OK " : "FEHLER", det));
+                c.Name, got, pass ? "OK " : "FAIL", det));
         }
         Console.WriteLine(lightsOk
-            ? ">>> LG-17 OK: gruen/gelb/rot/grau nach dem vereinbarten Grundsatz"
-            : ">>> LG-17 FEHLER: mindestens eine Ampel stimmt nicht");
+            ? ">>> LG-17 OK: green/yellow/red/grey per the agreed principle"
+            : ">>> LG-17 ERROR: at least one light is wrong");
 
         bool seederListed = WorkerRunRegistry.KnownWorkers.Any(w => w.Key == WorkerRunRegistry.SeederKey);
         Console.WriteLine("  Seeder in KnownWorkers: " + seederListed);
 
-        // ---- LG-08: die Detailzeile des Refresh nennt den Rebuild ----
-        // Nutzer-Entscheidung 30.09.2026: die Kompaktierung wird nicht mehr geloest, der Rebuild ist
-        // die akzeptierte Antwort. Die Zeile sagte aber "ok" mit einem Text, der wie ein sauberer
-        // Lauf las — der Rueckfall war unsichtbar.
+        // ---- LG-08: the refresh detail line names the rebuild ----
+        // User decision 30.09.2026: compaction is no longer released, the rebuild is
+        // the accepted answer. But the line said "ok" with a text that read like a clean
+        // run — the fallback was invisible.
         Console.WriteLine();
         Console.WriteLine("=== LG-08: Refresh-Detailzeile ===");
 
@@ -275,31 +271,31 @@ internal static class RunOnce
         string dFailed = ScribeDatabaseRefreshTask.BuildRefreshDetail(
             new InvalidOperationException("boom"), 0, 0, 0, 0, 0, null);
 
-        Console.WriteLine("  sauber       : \"" + dClean + "\"");
-        Console.WriteLine("  Rebuild      : \"" + dRebuilt + "\"");
-        Console.WriteLine("  nichts zu tun: \"" + dNothing + "\"");
-        Console.WriteLine("  Ausnahme     : \"" + dFailed + "\"");
+        Console.WriteLine("  clean        : \"" + dClean + "\"");
+        Console.WriteLine("  rebuild      : \"" + dRebuilt + "\"");
+        Console.WriteLine("  nothing to do: \"" + dNothing + "\"");
+        Console.WriteLine("  exception    : \"" + dFailed + "\"");
 
         bool detailOk = dClean == "removed 10 dead state, forgot 0 stale row(s), 450 item(s) with open files"
                         && dRebuilt.Contains("rebuilt from own rows") && dRebuilt.Contains("12419072")
                         && dRebuilt.StartsWith("removed 10 dead state")
                         && dNothing == "nothing to change"
                         && dFailed == "boom";
-        // Teilbedingungen einzeln ausgeben, damit ein Fehlschlag benennbar ist
+        // Print sub-conditions individually so a failure can be named
         bool c1 = dClean == "removed 10 dead state, forgot 0 stale row(s), 450 item(s) with open files";
         bool c2 = dRebuilt.Contains("rebuilt from own rows");
         bool c3 = dRebuilt.Contains("12419072");
         bool c4 = dNothing == "nothing to change";
         bool c5 = dFailed == "boom";
-        Console.WriteLine("  Teilbedingungen: clean=" + c1 + " containsRebuild=" + c2
+        Console.WriteLine("  sub-conditions: clean=" + c1 + " containsRebuild=" + c2
             + " containsSize=" + c3 + " nothing=" + c4 + " exception=" + c5);
         Console.WriteLine(detailOk
-            ? ">>> LG-08 OK: der Rebuild-Rueckfall steht in der Zeile, die Zahlen bleiben"
-            : ">>> LG-08 FEHLER: die Detailzeile verschweigt den Rebuild oder verliert die Zahlen");
+            ? ">>> LG-08 OK: the rebuild fallback stands in the line, the numbers stay"
+            : ">>> LG-08 ERROR: the detail line hides the rebuild or loses the numbers");
 
         bool allOk = ok && uOk && verdictSurvived && markerSurvived && lightsOk && seederListed && detailOk;
         Console.WriteLine();
-        Console.WriteLine("--- Logzeilen (Normal) ---");
+        Console.WriteLine("--- log lines (normal) ---");
         foreach (var l in log.Lines) Console.WriteLine("  " + l);
         return allOk ? 0 : 1;
     }
@@ -312,7 +308,7 @@ internal static class RunOnce
         return (fi.Length, fi.LastWriteTimeUtc.Ticks);
     }
 
-    /// <summary>Liest die Subtitle-Spuren wie Jellyfin sie sieht — Sprach-Tag aus dem Container.</summary>
+    /// <summary>Reads the subtitle tracks as Jellyfin sees them — language tag from the container.</summary>
     private static List<MediaBrowser.Model.Entities.MediaStream> Probe(string media)
     {
         var psi = new System.Diagnostics.ProcessStartInfo { FileName = _ffprobePath, RedirectStandardOutput = true, UseShellExecute = false };
@@ -345,15 +341,15 @@ internal static class RunOnce
 
 
     /// <summary>
-    /// Baut die Probe-Datei fuer beide Tests: DREI Text-Spuren ohne Sprach-Tag.
+    /// Builds the probe file for both tests: THREE text tracks without language tag.
     /// <list type="number">
-    /// <item>s0 — ~9 KB englischer Text (wird erkannt und getaggt: der T82-Fall);</item>
-    /// <item>s1 — ~9 KB deutscher Text (dito);</item>
-    /// <item>s2 — ~600 Bytes (unter der 2-KB-Grenze, also NICHT aufloesbar: der UP-18-Fall).</item>
+    /// <item>s0 — ~9 KB English text (detected and tagged: the T82 case);</item>
+    /// <item>s1 — ~9 KB German text (same);</item>
+    /// <item>s2 — ~600 bytes (below the 2 KB threshold, so NOT resolvable: the UP-18 case).</item>
     /// </list>
-    /// Der dritte Track ist der Punkt: er bleibt nach jedem Lauf untagged, die billige
-    /// Vorpruefung des Seeders meldet ihn also bei JEDEM Scan als Arbeit, und ohne den
-    /// Versuchs-Vermerk in der Datenbank wird die Datei jedes Mal wieder geoeffnet.
+    /// The third track is the point: it stays untagged after every run, so the seeder's cheap
+    /// pre-check reports it as work on EVERY scan, and without the attempt marker in the database
+    /// the file is opened again every time.
     /// </summary>
     private static void BuildProbe(string target, string ffmpeg)
     {
@@ -361,7 +357,7 @@ internal static class RunOnce
         string de = Path.ChangeExtension(target, ".de.srt");
         string tiny = Path.ChangeExtension(target, ".tiny.srt");
 
-        // Genug Text fuer die Erkennung, klar in der jeweiligen Sprache.
+        // Enough text for detection, clearly in the respective language.
         File.WriteAllText(en, Cues(new[]
         {
             "The quick brown fox jumps over the lazy dog every single morning.",
@@ -373,15 +369,15 @@ internal static class RunOnce
 
         File.WriteAllText(de, Cues(new[]
         {
-            "Der schnelle braune Fuchs springt jeden einzelnen Morgen ueber den Hund.",
-            "Sie sagte, dass wir uns am Bahnhof treffen sollten, bevor der Zug faehrt.",
-            "Ich glaube nicht, dass das so funktionieren wird, wie du es erhoffst.",
-            "Es gibt nichts mehr zu sagen in dieser Angelegenheit, also gehen wir heim.",
-            "Er ging durch die Tuer und sah nie wieder zurueck auf das brennende Haus."
+            "The quick brown fox jumps over the dog every single morning.",
+            "She said we should meet at the station before the train leaves.",
+            "I do not think it will work the way you hope.",
+            "There is nothing more to say about this matter, so let us go home.",
+            "He went through the door and never looked back at the burning house."
         }, 9000));
 
-        // Zu wenig Text fuer ein Urteil — genau die Klasse, die dauerhaft untagged bleibt.
-        File.WriteAllText(tiny, Cues(new[] { "Hello there." }, 1500));  // < 2048 Zeichen: bleibt untagged
+        // Too little text for a verdict — exactly the class that stays untagged permanently.
+        File.WriteAllText(tiny, Cues(new[] { "Hello there." }, 1500));  // < 2048 characters: stays untagged
 
         var psi = new System.Diagnostics.ProcessStartInfo { FileName = _ffmpegPath, RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
         foreach (var a in new[]
@@ -404,7 +400,7 @@ internal static class RunOnce
         File.Delete(en); File.Delete(de); File.Delete(tiny);
     }
 
-    /// <summary>Baut SRT-Cues aus den gegebenen Saetzen, so oft wiederholt bis die Groesse passt.</summary>
+    /// <summary>Builds SRT cues from the given sentences, repeated until the size fits.</summary>
     private static string Cues(string[] sentences, int targetChars)
     {
         var sb = new System.Text.StringBuilder();

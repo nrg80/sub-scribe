@@ -85,19 +85,6 @@ public sealed class WyzieClient
     }
 
     /// <summary>
-    /// Searches the enabled libraries for one title. One call covers every source named — the
-    /// interface asks them and bills one request per source.
-    /// </summary>
-    /// <param name="imdbId">The IMDb id (<c>tt…</c>).</param>
-    /// <param name="language">One language code or a comma-separated list of them (SR-39).</param>
-    /// <param name="sources">The enabled codenames.</param>
-    /// <param name="excludeMachine">Drops machine-translated and AI rows (<c>machine=exclude</c>).</param>
-    /// <param name="season">The season, when it is a series.</param>
-    /// <param name="episode">The episode, when one is meant.</param>
-    /// <param name="hearingImpaired">True for the hearing-impaired variant, null for any.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
-    /// <summary>
     /// UP-50: builds the address of one search. Pure — no HTTP, no state, no key in the result
     /// beyond the one handed in; that makes a dry run possible (T758) and keeps the language
     /// parameter in ONE place.
@@ -123,7 +110,7 @@ public sealed class WyzieClient
         bool? hearingImpaired,
         string key)
     {
-        string adresse = baseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
+        string requestUrl = baseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
 
         // SR-39: the query names the languages it wants, comma separated — a search costs one
         // request per source whatever the list holds, and a query without the parameter answers every
@@ -131,37 +118,50 @@ public sealed class WyzieClient
         // dropped everything (706 answers, 0 candidates, 24.–26.12.2026).
         if (!string.IsNullOrWhiteSpace(language))
         {
-            adresse += "&language=" + Uri.EscapeDataString(language);
+            requestUrl += "&language=" + Uri.EscapeDataString(language);
         }
 
         if (sources.Count > 0)
         {
-            adresse += "&source=" + Uri.EscapeDataString(string.Join(",", sources));
+            requestUrl += "&source=" + Uri.EscapeDataString(string.Join(",", sources));
         }
 
         if (season is > 0)
         {
-            adresse += "&season=" + season.Value.ToString(CultureInfo.InvariantCulture);
+            requestUrl += "&season=" + season.Value.ToString(CultureInfo.InvariantCulture);
         }
 
         if (episode is > 0)
         {
-            adresse += "&episode=" + episode.Value.ToString(CultureInfo.InvariantCulture);
+            requestUrl += "&episode=" + episode.Value.ToString(CultureInfo.InvariantCulture);
         }
 
         if (hearingImpaired == true)
         {
-            adresse += "&hi=true";
+            requestUrl += "&hi=true";
         }
 
         if (excludeMachine)
         {
-            adresse += "&machine=exclude";
+            requestUrl += "&machine=exclude";
         }
 
-        return adresse + "&key=" + Uri.EscapeDataString(key);
+        return requestUrl + "&key=" + Uri.EscapeDataString(key);
     }
 
+    /// <summary>
+    /// Searches the enabled libraries for one title. One call covers every source named — the
+    /// interface asks them and bills one request per source.
+    /// </summary>
+    /// <param name="imdbId">The IMDb id (<c>tt…</c>).</param>
+    /// <param name="language">One language code or a comma-separated list of them (SR-39).</param>
+    /// <param name="sources">The enabled codenames.</param>
+    /// <param name="excludeMachine">Drops machine-translated and AI rows (<c>machine=exclude</c>).</param>
+    /// <param name="season">The season, when it is a series.</param>
+    /// <param name="episode">The episode, when one is meant.</param>
+    /// <param name="hearingImpaired">True for the hearing-impaired variant, null for any.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
     public async Task<WyzieAnswer> SearchAsync(
         string imdbId,
         string? language,
@@ -174,31 +174,31 @@ public sealed class WyzieClient
     {
         ResetStatus();
 
-        // UP-50: die Adresse entsteht in EINER reinen Funktion — damit ist sie ohne Netz pruefbar
-        // (Trockenlauf) und es gibt keine zweite Stelle, die eine Sprache vergessen kann.
-        string adresse = SearchUrl(BaseUrl, imdbId, language, sources, excludeMachine, season, episode, hearingImpaired, _key);
+        // UP-50: the URL is built in ONE pure function — so it is testable without a network
+        // (dry run) and there is no second place that can forget a language.
+        string requestUrl = SearchUrl(BaseUrl, imdbId, language, sources, excludeMachine, season, episode, hearingImpaired, _key);
 
-        // UP-50: der Aufruf wird mitgeschrieben, der Schluessel maskiert. Ohne diese Zeile ist im
-        // Log nirgends zu sehen, WELCHE Sprache und welche Seite wirklich gefragt wurde — genau daran
-        // hing am 26./27.12.2026 die Frage "klappt wyzie noch?".
-        _trace?.Invoke("wyzie search: " + adresse.Replace(_key, "***", StringComparison.Ordinal));
+        // UP-50: the call is logged with the key masked. Without this line the log shows nowhere
+        // WHICH language and which page were really asked — that is exactly what the question
+        // "does wyzie still work?" on 26./27.12.2026 hinged on.
+        _trace?.Invoke("wyzie search: " + requestUrl.Replace(_key, "***", StringComparison.Ordinal));
 
         try
         {
-            using HttpResponseMessage antwort = await _http
-                .GetAsync(adresse, HttpCompletionOption.ResponseContentRead, ct)
+            using HttpResponseMessage response = await _http
+                .GetAsync(requestUrl, HttpCompletionOption.ResponseContentRead, ct)
                 .ConfigureAwait(false);
 
-            LiesKopfzeilen(antwort);
-            string rumpf = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            LastStatus = (int)antwort.StatusCode;
+            LiesKopfzeilen(response);
+            string bodyValue = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            LastStatus = (int)response.StatusCode;
 
-            if (!antwort.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                return new WyzieAnswer(Array.Empty<WyzieHit>(), LastStatus, LiesFehler(rumpf));
+                return new WyzieAnswer(Array.Empty<WyzieHit>(), LastStatus, LiesError(bodyValue));
             }
 
-            return new WyzieAnswer(ParseHits(rumpf), LastStatus, null);
+            return new WyzieAnswer(ParseHits(bodyValue), LastStatus, null);
         }
         catch (OperationCanceledException)
         {
@@ -227,19 +227,19 @@ public sealed class WyzieClient
 
         try
         {
-            using HttpResponseMessage antwort = await _http
+            using HttpResponseMessage response = await _http
                 .GetAsync(url, HttpCompletionOption.ResponseContentRead, ct)
                 .ConfigureAwait(false);
 
-            LiesKopfzeilen(antwort);
-            LastStatus = (int)antwort.StatusCode;
-            if (!antwort.IsSuccessStatusCode)
+            LiesKopfzeilen(response);
+            LastStatus = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
             {
-                return (Array.Empty<byte>(), LastStatus, antwort.Content.Headers.ContentType?.MediaType);
+                return (Array.Empty<byte>(), LastStatus, response.Content.Headers.ContentType?.MediaType);
             }
 
-            byte[] bytes = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-            return (bytes, LastStatus, antwort.Content.Headers.ContentType?.MediaType);
+            byte[] bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            return (bytes, LastStatus, response.Content.Headers.ContentType?.MediaType);
         }
         catch (OperationCanceledException)
         {
@@ -261,19 +261,19 @@ public sealed class WyzieClient
     /// <returns>The usage, or null when it could not be read.</returns>
     public async Task<WyzieUsage?> UsageAsync(CancellationToken ct)
     {
-        string adresse = BaseUrl + "/usage?key=" + Uri.EscapeDataString(_key);
+        string requestUrl = BaseUrl + "/usage?key=" + Uri.EscapeDataString(_key);
 
         try
         {
-            using HttpResponseMessage antwort = await _http.GetAsync(adresse, ct).ConfigureAwait(false);
-            LastStatus = (int)antwort.StatusCode;
-            if (!antwort.IsSuccessStatusCode)
+            using HttpResponseMessage response = await _http.GetAsync(requestUrl, ct).ConfigureAwait(false);
+            LastStatus = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            string rumpf = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            return ParseUsage(rumpf);
+            string bodyValue = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return ParseUsage(bodyValue);
         }
         catch (OperationCanceledException)
         {
@@ -291,8 +291,8 @@ public sealed class WyzieClient
     /// <returns>The HTTP status; 0 when nothing answered.</returns>
     public async Task<int> ProbeAsync(CancellationToken ct)
     {
-        WyzieUsage? nutzung = await UsageAsync(ct).ConfigureAwait(false);
-        return nutzung is null ? LastStatus : 200;
+        WyzieUsage? usage = await UsageAsync(ct).ConfigureAwait(false);
+        return usage is null ? LastStatus : 200;
     }
 
     /// <summary>
@@ -302,42 +302,42 @@ public sealed class WyzieClient
     /// <returns>The hits in the order of the answer (best first when the API ranked them).</returns>
     public static IReadOnlyList<WyzieHit> ParseHits(string? json)
     {
-        var treffer = new List<WyzieHit>();
+        var hit = new List<WyzieHit>();
         if (string.IsNullOrWhiteSpace(json))
         {
-            return treffer;
+            return hit;
         }
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            if (dokument.RootElement.ValueKind != JsonValueKind.Array)
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                return treffer;
+                return hit;
             }
 
-            foreach (JsonElement zeile in dokument.RootElement.EnumerateArray())
+            foreach (JsonElement row in document.RootElement.EnumerateArray())
             {
-                if (ParseHit(zeile) is { } treffer1)
+                if (ParseHit(row) is { } hit1)
                 {
-                    treffer.Add(treffer1);
+                    hit.Add(hit1);
                 }
             }
         }
         catch (JsonException)
         {
-            return treffer;
+            return hit;
         }
 
-        return treffer;
+        return hit;
     }
 
     /// <summary>
-    /// SR-39 (Betreiber 23.12.2026: "Bau ein bitte"): ONE question for a whole season —
+    /// SR-39 (operator 23.12.2026: "Build it please"): ONE question for a whole season —
     /// <c>GET /search/season</c> lists the season's aired episodes and answers, for each of them, the
     /// subtitle the service itself picked (<c>best=1</c>). Documented under
     /// <c>https://sub.wyzie.io/openapi.json</c> ("The best subtitle for every episode of a season",
-    /// measured 23.12.2026: <c>tt0212671</c> season 4 episode 10 answered in 3,5 s with cost 1).
+    /// measured 23.12.2026: <c>tt0212671</c> season 4 episode 10 answered in 3.5 s with cost 1).
     /// <para>
     /// The price is named by the document: episodes × one search, charged up front. It is therefore
     /// NOT cheaper than asking each episode — only fewer requests, and the answer can be kept whole.
@@ -362,48 +362,48 @@ public sealed class WyzieClient
     {
         ResetStatus();
 
-        string adresse = BaseUrl + "/search/season?id=" + Uri.EscapeDataString(imdbId.Trim())
+        string requestUrl = BaseUrl + "/search/season?id=" + Uri.EscapeDataString(imdbId.Trim())
             + "&season=" + season.ToString(CultureInfo.InvariantCulture);
 
         if (!string.IsNullOrWhiteSpace(language))
         {
-            adresse += "&language=" + Uri.EscapeDataString(language);
+            requestUrl += "&language=" + Uri.EscapeDataString(language);
         }
 
         if (sources.Count > 0)
         {
-            adresse += "&source=" + Uri.EscapeDataString(string.Join(",", sources));
+            requestUrl += "&source=" + Uri.EscapeDataString(string.Join(",", sources));
         }
 
         if (!string.IsNullOrWhiteSpace(episodes))
         {
-            adresse += "&episodes=" + Uri.EscapeDataString(episodes.Trim());
+            requestUrl += "&episodes=" + Uri.EscapeDataString(episodes.Trim());
         }
 
         if (excludeMachine)
         {
-            adresse += "&machine=exclude";
+            requestUrl += "&machine=exclude";
         }
 
-        adresse += "&key=" + Uri.EscapeDataString(_key);
+        requestUrl += "&key=" + Uri.EscapeDataString(_key);
 
         try
         {
-            using HttpResponseMessage antwort = await _http
-                .GetAsync(adresse, HttpCompletionOption.ResponseContentRead, ct)
+            using HttpResponseMessage response = await _http
+                .GetAsync(requestUrl, HttpCompletionOption.ResponseContentRead, ct)
                 .ConfigureAwait(false);
 
-            LiesKopfzeilen(antwort);
-            string rumpf = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            LastStatus = (int)antwort.StatusCode;
+            LiesKopfzeilen(response);
+            string bodyValue = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            LastStatus = (int)response.StatusCode;
 
-            if (!antwort.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), LastStatus, LiesFehler(rumpf));
+                return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), LastStatus, LiesError(bodyValue));
             }
 
-            (IReadOnlyList<WyzieSeasonRow> zeilen, IReadOnlyList<int> offen) = ParseSeason(rumpf);
-            return new WyzieSeasonAnswer(zeilen, offen, LastStatus, null);
+            (IReadOnlyList<WyzieSeasonRow> rows, IReadOnlyList<int> pendingList) = ParseSeason(bodyValue);
+            return new WyzieSeasonAnswer(rows, pendingList, LastStatus, null);
         }
         catch (OperationCanceledException)
         {
@@ -424,100 +424,100 @@ public sealed class WyzieClient
     /// <returns>The rows and the pending episode numbers.</returns>
     public static (IReadOnlyList<WyzieSeasonRow> Rows, IReadOnlyList<int> Pending) ParseSeason(string? json)
     {
-        var zeilen = new List<WyzieSeasonRow>();
-        var offen = new List<int>();
+        var rows = new List<WyzieSeasonRow>();
+        var pendingList = new List<int>();
         if (string.IsNullOrWhiteSpace(json))
         {
-            return (zeilen, offen);
+            return (rows, pendingList);
         }
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            JsonElement wurzel = dokument.RootElement;
-            if (wurzel.ValueKind != JsonValueKind.Object)
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            JsonElement rootDir = document.RootElement;
+            if (rootDir.ValueKind != JsonValueKind.Object)
             {
-                return (zeilen, offen);
+                return (rows, pendingList);
             }
 
-            if (wurzel.TryGetProperty("pending", out JsonElement wartend) && wartend.ValueKind == JsonValueKind.Array)
+            if (rootDir.TryGetProperty("pending", out JsonElement waiting) && waiting.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement eintrag in wartend.EnumerateArray())
+                foreach (JsonElement entry in waiting.EnumerateArray())
                 {
-                    if (eintrag.ValueKind == JsonValueKind.Number && eintrag.TryGetInt32(out int nummer) && nummer > 0)
+                    if (entry.ValueKind == JsonValueKind.Number && entry.TryGetInt32(out int number) && number > 0)
                     {
-                        offen.Add(nummer);
+                        pendingList.Add(number);
                     }
                 }
             }
 
-            if (!wurzel.TryGetProperty("results", out JsonElement liste) || liste.ValueKind != JsonValueKind.Array)
+            if (!rootDir.TryGetProperty("results", out JsonElement list) || list.ValueKind != JsonValueKind.Array)
             {
-                return (zeilen, offen);
+                return (rows, pendingList);
             }
 
-            foreach (JsonElement eintrag in liste.EnumerateArray())
+            foreach (JsonElement entry in list.EnumerateArray())
             {
-                if (eintrag.ValueKind != JsonValueKind.Object)
+                if (entry.ValueKind != JsonValueKind.Object)
                 {
                     continue;
                 }
 
-                int folge = Zahl(eintrag, "episode");
-                if (folge <= 0 || !Wahr(eintrag, "ok"))
+                int episode = NumberOf(entry, "episode");
+                if (episode <= 0 || !IsTrue(entry, "ok"))
                 {
                     continue;
                 }
 
-                if (!eintrag.TryGetProperty("subtitle", out JsonElement untertitel) || untertitel.ValueKind != JsonValueKind.Object)
+                if (!entry.TryGetProperty("subtitle", out JsonElement subtitleText) || subtitleText.ValueKind != JsonValueKind.Object)
                 {
                     continue;
                 }
 
-                if (ParseHit(untertitel) is { } treffer)
+                if (ParseHit(subtitleText) is { } hit)
                 {
-                    zeilen.Add(new WyzieSeasonRow(folge, Text(eintrag, "name"), treffer));
+                    rows.Add(new WyzieSeasonRow(episode, Text(entry, "name"), hit));
                 }
             }
         }
         catch (JsonException)
         {
-            return (zeilen, offen);
+            return (rows, pendingList);
         }
 
-        return (zeilen, offen);
+        return (rows, pendingList);
     }
 
     /// <summary>
     /// One row of a search answer — the field reading both the list answer and the season answer use.
     /// </summary>
-    /// <param name="zeile">The JSON object of one hit.</param>
+    /// <param name="row">The JSON object of one hit.</param>
     /// <returns>The hit, or null when the object names no id or no link.</returns>
-    private static WyzieHit? ParseHit(JsonElement zeile)
+    private static WyzieHit? ParseHit(JsonElement row)
     {
-        if (zeile.ValueKind != JsonValueKind.Object)
+        if (row.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
-        string id = Text(zeile, "id");
-        string url = Text(zeile, "url");
+        string id = Text(row, "id");
+        string url = Text(row, "url");
         if (id.Length == 0 || url.Length == 0)
         {
             return null;
         }
 
         var releases = new List<string>();
-        if (zeile.TryGetProperty("releases", out JsonElement liste) && liste.ValueKind == JsonValueKind.Array)
+        if (row.TryGetProperty("releases", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
         {
-            foreach (JsonElement eintrag in liste.EnumerateArray())
+            foreach (JsonElement entry in list.EnumerateArray())
             {
-                if (eintrag.ValueKind == JsonValueKind.String)
+                if (entry.ValueKind == JsonValueKind.String)
                 {
-                    string? wert = eintrag.GetString();
-                    if (!string.IsNullOrWhiteSpace(wert))
+                    string? value = entry.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
                     {
-                        releases.Add(wert);
+                        releases.Add(value);
                     }
                 }
             }
@@ -526,15 +526,15 @@ public sealed class WyzieClient
         return new WyzieHit(
             id,
             url,
-            Text(zeile, "language"),
-            Wahr(zeile, "isHearingImpaired"),
-            Wahr(zeile, "ai"),
-            Wahr(zeile, "machine"),
-            Text(zeile, "release"),
+            Text(row, "language"),
+            IsTrue(row, "isHearingImpaired"),
+            IsTrue(row, "ai"),
+            IsTrue(row, "machine"),
+            Text(row, "release"),
             releases,
-            Text(zeile, "fileName"),
-            Text(zeile, "source"),
-            Zahl(zeile, "rank"));
+            Text(row, "fileName"),
+            Text(row, "source"),
+            NumberOf(row, "rank"));
     }
 
     /// <summary>
@@ -551,58 +551,58 @@ public sealed class WyzieClient
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            JsonElement wurzel = dokument.RootElement;
-            if (wurzel.ValueKind != JsonValueKind.Object)
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            JsonElement rootDir = document.RootElement;
+            if (rootDir.ValueKind != JsonValueKind.Object)
             {
                 return null;
             }
 
             int? limit = null;
-            if (wurzel.TryGetProperty("daily_limit", out JsonElement l) && l.ValueKind == JsonValueKind.Number)
+            if (rootDir.TryGetProperty("daily_limit", out JsonElement l) && l.ValueKind == JsonValueKind.Number)
             {
                 limit = l.GetInt32();
             }
 
             DateTimeOffset? reset = null;
-            if (wurzel.TryGetProperty("reset_at", out JsonElement r) && r.ValueKind == JsonValueKind.Number)
+            if (rootDir.TryGetProperty("reset_at", out JsonElement r) && r.ValueKind == JsonValueKind.Number)
             {
                 reset = DateTimeOffset.FromUnixTimeSeconds(r.GetInt64());
             }
 
-            bool held = wurzel.TryGetProperty("held", out JsonElement h) && h.ValueKind == JsonValueKind.True;
+            bool held = rootDir.TryGetProperty("held", out JsonElement h) && h.ValueKind == JsonValueKind.True;
 
-            // SR-38: der neueste Tag aus days[] — er sagt, zu welchem Tag der Zaehler gehoert.
-            DateOnly? letzterTag = null;
-            if (wurzel.TryGetProperty("days", out JsonElement tage) && tage.ValueKind == JsonValueKind.Array)
+            // SR-38: the newest day from days[] — it tells which day the counter belongs to.
+            DateOnly? lastDay = null;
+            if (rootDir.TryGetProperty("days", out JsonElement days) && days.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement tag in tage.EnumerateArray())
+                foreach (JsonElement dayName in days.EnumerateArray())
                 {
-                    if (tag.ValueKind == JsonValueKind.Object
-                        && tag.TryGetProperty("date", out JsonElement d)
+                    if (dayName.ValueKind == JsonValueKind.Object
+                        && dayName.TryGetProperty("date", out JsonElement d)
                         && d.ValueKind == JsonValueKind.String
                         && DateOnly.TryParseExact(
                             d.GetString(),
                             "yyyy-MM-dd",
                             CultureInfo.InvariantCulture,
                             DateTimeStyles.None,
-                            out DateOnly gelesen)
-                        && (letzterTag is null || gelesen > letzterTag.Value))
+                            out DateOnly readCounts)
+                        && (lastDay is null || readCounts > lastDay.Value))
                     {
-                        letzterTag = gelesen;
+                        lastDay = readCounts;
                     }
                 }
             }
 
             return new WyzieUsage(
-                Text(wurzel, "key_type"),
-                Zahl(wurzel, "balance"),
+                Text(rootDir, "key_type"),
+                NumberOf(rootDir, "balance"),
                 limit,
-                Zahl(wurzel, "daily_used"),
+                NumberOf(rootDir, "daily_used"),
                 reset,
                 held)
             {
-                LetzterTagUtc = letzterTag,
+                LastDayUtc = lastDay,
             };
         }
         catch (JsonException)
@@ -629,32 +629,32 @@ public sealed class WyzieClient
             return url;
         }
 
-        int ende = url.IndexOf('&', i);
+        int endTicks = url.IndexOf('&', i);
         string prefix = url[..(i + 4)];
-        return ende < 0 ? prefix + "***" : prefix + "***" + url[ende..];
+        return endTicks < 0 ? prefix + "***" : prefix + "***" + url[endTicks..];
     }
 
-    private void LiesKopfzeilen(HttpResponseMessage antwort)
+    private void LiesKopfzeilen(HttpResponseMessage response)
     {
-        LastCost = ZahlKopf(antwort, "X-Wyzie-Cost");
-        int balance = ZahlKopf(antwort, "X-Wyzie-Balance");
+        LastCost = CountHead(response, "X-Wyzie-Cost");
+        int balance = CountHead(response, "X-Wyzie-Balance");
         LastBalance = balance >= 0 ? balance : null;
 
-        if ((int)antwort.StatusCode == 429 && antwort.Headers.RetryAfter?.Delta is { } wartezeit)
+        if ((int)response.StatusCode == 429 && response.Headers.RetryAfter?.Delta is { } waitTime)
         {
-            RetryAfterSeconds = (int)Math.Max(1, wartezeit.TotalSeconds);
+            RetryAfterSeconds = (int)Math.Max(1, waitTime.TotalSeconds);
         }
     }
 
-    private static int ZahlKopf(HttpResponseMessage antwort, string name)
+    private static int CountHead(HttpResponseMessage response, string name)
     {
-        if (antwort.Headers.TryGetValues(name, out IEnumerable<string>? werte))
+        if (response.Headers.TryGetValues(name, out IEnumerable<string>? values))
         {
-            foreach (string wert in werte)
+            foreach (string value in values)
             {
-                if (int.TryParse(wert, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl))
+                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
                 {
-                    return zahl;
+                    return number;
                 }
             }
         }
@@ -662,59 +662,59 @@ public sealed class WyzieClient
         return -1;
     }
 
-    private static string LiesFehler(string? rumpf)
+    private static string LiesError(string? bodyValue)
     {
-        if (string.IsNullOrWhiteSpace(rumpf))
+        if (string.IsNullOrWhiteSpace(bodyValue))
         {
             return string.Empty;
         }
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(rumpf, JsonOptions);
-            string meldung = Text(dokument.RootElement, "message");
-            string details = Text(dokument.RootElement, "details");
-            if (meldung.Length == 0)
+            using JsonDocument document = JsonDocument.Parse(bodyValue, JsonOptions);
+            string message = Text(document.RootElement, "message");
+            string details = Text(document.RootElement, "details");
+            if (message.Length == 0)
             {
                 return details;
             }
 
-            return details.Length == 0 ? meldung : meldung + ": " + details;
+            return details.Length == 0 ? message : message + ": " + details;
         }
         catch (JsonException)
         {
-            return rumpf.Length > 200 ? rumpf[..200] : rumpf;
+            return bodyValue.Length > 200 ? bodyValue[..200] : bodyValue;
         }
     }
 
     private static string Text(JsonElement element, string name)
     {
         if (element.ValueKind != JsonValueKind.Object
-            || !element.TryGetProperty(name, out JsonElement wert)
-            || wert.ValueKind != JsonValueKind.String)
+            || !element.TryGetProperty(name, out JsonElement value)
+            || value.ValueKind != JsonValueKind.String)
         {
             return string.Empty;
         }
 
-        return wert.GetString() ?? string.Empty;
+        return value.GetString() ?? string.Empty;
     }
 
-    private static bool Wahr(JsonElement element, string name)
+    private static bool IsTrue(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object
-            && element.TryGetProperty(name, out JsonElement wert)
-            && wert.ValueKind == JsonValueKind.True;
+            && element.TryGetProperty(name, out JsonElement value)
+            && value.ValueKind == JsonValueKind.True;
 
-    private static int Zahl(JsonElement element, string name)
+    private static int NumberOf(JsonElement element, string name)
     {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out JsonElement wert))
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out JsonElement value))
         {
             return 0;
         }
 
-        return wert.ValueKind switch
+        return value.ValueKind switch
         {
-            JsonValueKind.Number => wert.TryGetInt32(out int i) ? i : 0,
-            JsonValueKind.Object when wert.TryGetProperty("score", out JsonElement s)
+            JsonValueKind.Number => value.TryGetInt32(out int i) ? i : 0,
+            JsonValueKind.Object when value.TryGetProperty("score", out JsonElement s)
                 && s.ValueKind == JsonValueKind.Number => s.TryGetInt32(out int i) ? i : 0,
             _ => 0,
         };
@@ -800,5 +800,5 @@ public sealed record WyzieUsage(
     /// <c>reset_at</c> to pass therefore never fires, and the whole day is lost.
     /// </para>
     /// </summary>
-    public DateOnly? LetzterTagUtc { get; init; }
+    public DateOnly? LastDayUtc { get; init; }
 }

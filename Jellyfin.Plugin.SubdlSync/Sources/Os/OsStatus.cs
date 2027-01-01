@@ -33,13 +33,13 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 public sealed class OsStatus : ISourceStatus
 {
     /// <summary>SR-20: the last queried upload permission and when it was queried (seconds).</summary>
-    private static OsUploadPermission _erlaubnisWert = OsUploadPermission.Unknown;
+    private static OsUploadPermission _permissionValue = OsUploadPermission.Unknown;
 
     /// <summary>SR-20: moment of the last probe, in seconds since the epoch.</summary>
-    private static long _erlaubnisZeit;
+    private static long _permissionTime;
 
     /// <summary>SR-20: the sentence that stands in the lamp when the permission is missing.</summary>
-    private const string _erlaubnisSatz = "API key not allowed for upload";
+    private const string _permissionSentence = "API key not allowed for upload";
 
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
@@ -64,25 +64,22 @@ public sealed class OsStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         OpenSubtitlesClient client = Client();
-        var lichter = new List<SourceStatusLight>(2);
+        var lights = new List<SourceStatusLight>(2);
 
-        // SR-28 (operator instruction 29.11.2026: "And the traffic light please like subdl into opensubtitles.com API
-        // and Login"): two rows as with subdl.com — address and login are two pieces of information. The
-        // address answers to the key alone (`/infos/formats`), the login needs the
-        // account fields (`/infos/user` and `/login`).
+// SR-28
         if (client.ApiKey.Length == 0)
         {
-            lichter.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
+            lights.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
                 Configured: false, Message: "no API key configured"));
         }
         else
         {
-            int erreichbar;
+            int reachable;
             try
             {
-                erreichbar = await client.ReachAsync(ct).ConfigureAwait(false);
+                reachable = await client.ReachAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -91,31 +88,29 @@ public sealed class OsStatus : ISourceStatus
             catch (Exception ex)
             {
                 _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-                erreichbar = 0;
+                reachable = 0;
             }
 
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 ApiLightLabel,
-                erreichbar is >= 200 and < 300 ? SourceHealth.Good : SourceHealth.Bad,
+                reachable is >= 200 and < 300 ? SourceHealth.Good : SourceHealth.Bad,
                 Configured: true,
-                Message: erreichbar is >= 200 and < 300
+                Message: reachable is >= 200 and < 300
                     ? "reachable"
-                    : erreichbar == 0
+                    : reachable == 0
                         ? "not reachable"
-                        : "HTTP " + erreichbar.ToString(CultureInfo.InvariantCulture)));
+                        : "HTTP " + reachable.ToString(CultureInfo.InvariantCulture)));
         }
 
         int limit = 0;
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // SR-31 (operator order 25.12.2026: "Der 5 free downloads für os bitte rausnehmen. Os requires
-        // configuration api plus login"): there is no anonymous use any more. Without an account the
-        // row is a warning that says what is missing — it is not a green line quoting a price.
-        if (!HatKonto)
+// SR-31
+        if (!HasAccount)
         {
-            lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
+            lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
                 Configured: false, Message: "not configured — API key and login required"));
         }
         else
@@ -123,21 +118,21 @@ public sealed class OsStatus : ISourceStatus
             try
             {
                 // SR-21: no remembered session — every check is a login.
-                OsAccount konto = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
-                if (konto.Ok)
+                OsAccount accountId = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
+                if (accountId.Ok)
                 {
-                    limit = konto.Allowed;
-                    remaining = konto.Remaining;
-                    reset = konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null;
-                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
+                    limit = accountId.Allowed;
+                    remaining = accountId.Remaining;
+                    reset = accountId.ResetUtc is { } deadlineValue ? new DateTimeOffset(deadlineValue, TimeSpan.Zero) : null;
+                    lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
                         Configured: true, Message: "OK"));
                 }
                 else
                 {
-                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
-                        konto.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
+                    lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
+                        accountId.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
                         Configured: true,
-                        Message: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture)));
+                        Message: accountId.Reason ?? "HTTP " + accountId.Status.ToString(CultureInfo.InvariantCulture)));
                 }
             }
             catch (OperationCanceledException)
@@ -147,31 +142,31 @@ public sealed class OsStatus : ISourceStatus
             catch (Exception ex)
             {
                 _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-                lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Bad,
+                lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Bad,
                     Configured: true, Message: ex.Message));
             }
         }
 
         // SR-20: may this key upload? The sentence sits on the API row (that is the place for the
         // state of the key), and only when this source's upload direction is switched on.
-        string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
-        if (abgabe is not null)
+        string? delivery = await UploadNoteAsync(client, ct).ConfigureAwait(false);
+        if (delivery is not null)
         {
-            int stelle = lichter.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
-            if (stelle >= 0)
+            int place = lights.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
+            if (place >= 0)
             {
-                lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + " · " + abgabe };
+                lights[place] = lights[place] with { Message = lights[place].Message + " · " + delivery };
             }
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
-            lichter,
+            lights,
             DownloadLimit: limit,
             DownloadRemaining: remaining,
             ResetAtUtc: reset,
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
@@ -195,7 +190,7 @@ public sealed class OsStatus : ISourceStatus
         // SR-20: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
         // there is thus nothing to count — and no row: "no number" is a statement, not a zero
         // (SR-13). SR-31: and no fetch either — the source is not used without an account.
-        if (!HatKonto)
+        if (!HasAccount)
         {
             await Task.CompletedTask.ConfigureAwait(false);
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "not configured: API key and login required");
@@ -203,27 +198,27 @@ public sealed class OsStatus : ISourceStatus
 
         try
         {
-            OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
-            if (!konto.Ok)
+            OsAccount accountId = await client.AccountAsync(ct).ConfigureAwait(false);
+            if (!accountId.Ok)
             {
                 // SR-40: the account carries a quota, it just cannot be read right now — the
                 // row therefore stays and names the reason, instead of disappearing with the bar.
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
-                    Reason: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture))
+                    Reason: accountId.Reason ?? "HTTP " + accountId.Status.ToString(CultureInfo.InvariantCulture))
                 {
                     KeepsQuota = true,
                 };
             }
 
             return new SourceQuotaAnswer(
-                konto.Remaining <= 0 ? SourceQuotaState.Spent : SourceQuotaState.Available,
-                konto.Allowed,
-                konto.Remaining,
-                konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
+                accountId.Remaining <= 0 ? SourceQuotaState.Spent : SourceQuotaState.Available,
+                accountId.Allowed,
+                accountId.Remaining,
+                accountId.ResetUtc is { } deadlineValue ? new DateTimeOffset(deadlineValue, TimeSpan.Zero) : null,
                 // SR-22: the tier comes from the same self-report as the numbers (`level`), with
                 // VIP accounts with the suffix that explains the 1,000 fetches.
-                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level))
+                Plan: string.IsNullOrWhiteSpace(accountId.Level) ? null : (accountId.Vip ? accountId.Level + " (VIP)" : accountId.Level))
             {
                 KeepsQuota = true,
             };
@@ -252,32 +247,27 @@ public sealed class OsStatus : ISourceStatus
     /// <returns>The suffix, or null.</returns>
     private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
     {
-        // Operator correction 29.11.2026: "and only if upload for subdl is switched on" — it is asked
-        // only when THIS source's upload direction is on. Otherwise the probe would be an API call without
-        // an addressee.
         if (!_settings.Switch(SourceSwitches.UploadField))
         {
             return null;
         }
 
-        long jetzt = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
-        if (_erlaubnisWert == OsUploadPermission.NotEnabled && jetzt - _erlaubnisZeit < 3600)
+        long now = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
+        if (_permissionValue == OsUploadPermission.NotEnabled && now - _permissionTime < 3600)
         {
-            return _erlaubnisSatz;
+            return _permissionSentence;
         }
 
-        if (_erlaubnisWert == OsUploadPermission.Granted && jetzt - _erlaubnisZeit < 3600)
+        if (_permissionValue == OsUploadPermission.Granted && now - _permissionTime < 3600)
         {
             return null;
         }
 
-        OsUploadPermission erlaubnis = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
-        _erlaubnisWert = erlaubnis;
-        _erlaubnisZeit = jetzt;
+        OsUploadPermission permission = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
+        _permissionValue = permission;
+        _permissionTime = now;
 
-        // Operator instruction 29.11.2026: "API key not allowed for upload" — short, and exactly what the
-        // source says. No sentence about the switch, no explanation on the lamp.
-        return erlaubnis == OsUploadPermission.NotEnabled ? _erlaubnisSatz : null;
+        return permission == OsUploadPermission.NotEnabled ? _permissionSentence : null;
     }
 
     /// <summary>
@@ -295,7 +285,7 @@ public sealed class OsStatus : ISourceStatus
     private const string LoginLightKey = "osLogin";
     private const string LoginLightLabel = "OpenSubtitles.com Login";
 
-    private bool HatKonto
+    private bool HasAccount
         => _settings.Text(OsEngine.FieldAccount).Length > 0 && _settings.Secret(OsEngine.FieldPassword).Length > 0;
 
     private OpenSubtitlesClient Client()

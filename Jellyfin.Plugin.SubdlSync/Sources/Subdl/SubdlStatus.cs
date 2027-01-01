@@ -55,10 +55,10 @@ public sealed class SubdlStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
     {
-        QuotaRead gelesen;
+        QuotaRead readCounts;
         try
         {
-            gelesen = await _client.ReadQuotaAsync(forDownload, ct).ConfigureAwait(false);
+            readCounts = await _client.ReadQuotaAsync(forDownload, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -73,44 +73,42 @@ public sealed class SubdlStatus : ISourceStatus
             };
         }
 
-        var zahlen = _client.Quota;
+        var numbers = _client.Quota;
         return new SourceQuotaAnswer(
-            gelesen switch
+            readCounts switch
             {
                 QuotaRead.Available => SourceQuotaState.Available,
                 QuotaRead.Spent => SourceQuotaState.Spent,
                 _ => SourceQuotaState.Unreadable,
             },
             // SR-22: the plan belongs to the report — the same /me answer that delivers the counters.
-            Plan: zahlen?.PlanName,
-            Limit: (forDownload ? zahlen?.DownloadsLimit : zahlen?.SearchLimit) ?? 0,
-            Remaining: (forDownload ? zahlen?.DownloadsRemaining : zahlen?.SearchRemaining) ?? -1,
-            ResetAtUtc: zahlen?.ResetAtUtc is { } r
+            Plan: numbers?.PlanName,
+            Limit: (forDownload ? numbers?.DownloadsLimit : numbers?.SearchLimit) ?? 0,
+            Remaining: (forDownload ? numbers?.DownloadsRemaining : numbers?.SearchRemaining) ?? -1,
+            ResetAtUtc: numbers?.ResetAtUtc is { } r
                 // SR-28: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null)
         {
             KeepsQuota = true,
-            // SR-40: the /me answer names its window itself (`"period": "day"` for `search` and
-            // `downloads`). Previously the line read "SubDL.com downloads 16 / 50" without a unit, although the
-            // unit stood in the same answer (operator finding 15.12.2026: "no hour or day").
-            Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod),
+// SR-40
+            Period = (forDownload ? numbers?.DownloadsPeriod : numbers?.SearchPeriod),
         };
     }
 
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
-        var lichter = new List<SourceStatusLight>(2);
+        var clockWatch = Stopwatch.StartNew();
+        var lights = new List<SourceStatusLight>(2);
 
-        bool hatSchluessel = _settings.Secret(SubdlEngine.FieldApiKey) is { Length: > 0 };
-        QuotaRead gelesen = QuotaRead.Unreadable;
-        ScribeQuotaSnapshot? zahlen = null;
+        bool hasKey = _settings.Secret(SubdlEngine.FieldApiKey) is { Length: > 0 };
+        QuotaRead readCounts = QuotaRead.Unreadable;
+        ScribeQuotaSnapshot? numbers = null;
 
-        if (!hatSchluessel)
+        if (!hasKey)
         {
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 "SubDL.com API",
                 SourceHealth.Warn,
@@ -121,8 +119,8 @@ public sealed class SubdlStatus : ISourceStatus
         {
             try
             {
-                gelesen = await _client.ReadQuotaAsync(forDownload: false, ct).ConfigureAwait(false);
-                zahlen = _client.Quota;
+                readCounts = await _client.ReadQuotaAsync(forDownload: false, ct).ConfigureAwait(false);
+                numbers = _client.Quota;
             }
             catch (OperationCanceledException)
             {
@@ -131,27 +129,27 @@ public sealed class SubdlStatus : ISourceStatus
             catch (Exception ex)
             {
                 _logger.LogDebug("[Sub Scribe-Q] {Source} status: quota read failed: {Msg}", Key, ex.Message);
-                gelesen = QuotaRead.Unreadable;
+                readCounts = QuotaRead.Unreadable;
             }
 
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 "SubDL.com API",
-                gelesen == QuotaRead.Unreadable ? SourceHealth.Bad : SourceHealth.Good,
+                readCounts == QuotaRead.Unreadable ? SourceHealth.Bad : SourceHealth.Good,
                 Configured: true,
                 // ST-34: "reachable" — and NO numbers. What the quota consumed stands in
                 // the bars above; the light only says whether the address answers. Previously this read
                 // "search 201/2000, downloads 50/50", the same statement a second time.
-                Message: gelesen == QuotaRead.Unreadable
+                Message: readCounts == QuotaRead.Unreadable
                     ? "not reachable"
                     : "reachable"));
         }
 
-        bool hatKonto = _settings.Text(SubdlEngine.FieldAccount) is { Length: > 0 }
+        bool hasAccount = _settings.Text(SubdlEngine.FieldAccount) is { Length: > 0 }
                         && _settings.Secret(SubdlEngine.FieldPassword) is { Length: > 0 };
-        if (!hatKonto)
+        if (!hasAccount)
         {
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 LoginLightKey,
                 "SubDL.com Login",
                 SourceHealth.Warn,
@@ -160,13 +158,13 @@ public sealed class SubdlStatus : ISourceStatus
         }
         else
         {
-            string meldung;
+            string message;
             SourceHealth licht;
             try
             {
                 await _client.LoginAsync(ct).ConfigureAwait(false);
                 licht = SourceHealth.Good;
-                meldung = "OK";
+                message = "OK";
             }
             catch (OperationCanceledException)
             {
@@ -176,10 +174,8 @@ public sealed class SubdlStatus : ISourceStatus
             {
                 licht = SourceHealth.Bad;
 
-                // ST-34: the light's message is the old, English one and says what to do —
-                // not the engine's exception message. Three cases the operator
-                // has to tell apart: wrong password, wrong key, too fast.
-                meldung = ex.Message.Contains("credentials wrong", StringComparison.OrdinalIgnoreCase)
+// ST-34
+                message = ex.Message.Contains("credentials wrong", StringComparison.OrdinalIgnoreCase)
                     ? "wrong username/password"
                     : ex.Message.Contains("not authorized", StringComparison.OrdinalIgnoreCase)
                         ? "not authorized — check API key"
@@ -189,21 +185,21 @@ public sealed class SubdlStatus : ISourceStatus
                 _logger.LogDebug("[Sub Scribe-Q] {Source} status: login failed: {Msg}", Key, ex.Message);
             }
 
-            lichter.Add(new SourceStatusLight(LoginLightKey, "SubDL.com Login", licht, Configured: true, Message: meldung));
+            lights.Add(new SourceStatusLight(LoginLightKey, "SubDL.com Login", licht, Configured: true, Message: message));
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
-            lichter,
-            SearchLimit: zahlen?.SearchLimit ?? 0,
-            SearchRemaining: zahlen?.SearchRemaining ?? -1,
-            DownloadLimit: zahlen?.DownloadsLimit ?? 0,
-            DownloadRemaining: zahlen?.DownloadsRemaining ?? -1,
-            ResetAtUtc: zahlen?.ResetAtUtc is { } r
+            lights,
+            SearchLimit: numbers?.SearchLimit ?? 0,
+            SearchRemaining: numbers?.SearchRemaining ?? -1,
+            DownloadLimit: numbers?.DownloadsLimit ?? 0,
+            DownloadRemaining: numbers?.DownloadsRemaining ?? -1,
+            ResetAtUtc: numbers?.ResetAtUtc is { } r
                 // SR-28: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null,
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 }

@@ -31,7 +31,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 /// <para>
 /// The boundary rules apply: the HttpClient is PASSED IN (no own one, no own handler), there is
 /// no access to the store, pipeline or our identifiers, and only neutral data leaves the boundary.
-/// Login happens on first use, not in the constructor — the registry is also built for runs
 /// that never reach the follow-up.
 /// </para>
 /// </summary>
@@ -96,7 +95,7 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             {
                 // UP-26: walk up to the watermark, then stop — the list is newest first.
                 // SR-28: the comparison value is read through the guard as well (DateTimeOffset.ToOffset throws outside the range).
-                var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
+                var watermark = query.NewerThan is { } boundaryValue ? boundaryValue.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,

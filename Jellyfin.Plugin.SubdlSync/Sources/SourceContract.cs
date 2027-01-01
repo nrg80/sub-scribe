@@ -170,10 +170,7 @@ public sealed record SourceCapabilities
     /// </summary>
     public string ShortName { get; init; } = string.Empty;
 
-    // CF-14 (operator request 25.11.2026: "We can introduce abbreviations for the tabs SubDL, tvst, mst"):
-    // The tab label is NOT the short name of the row. SR-01 records that the row carries the source's
-    // short name per pair and all other rows stay unchanged; an abbreviation for the tab must therefore
-    // not drag the rows along. Hence a carrier of its own: empty means "take the short name".
+// CF-14, SR-01
     public string TabName { get; init; } = string.Empty;
 
     /// <summary>
@@ -203,7 +200,7 @@ public sealed record SourceCapabilities
     /// Gets CF-23: does this source run the MAIN SEARCH of the run — the query with id check, backfill,
     /// HI pool and quota paths that does not go through an endpoint? Exactly one source does.
     /// <para>
-    /// The question stood in the run as <c>quelle == SourceOrder.MainSearch</c> in four places until
+    /// The question stood in the run as <c>source == SourceOrder.MainSearch</c> in four places until
     /// now; a fourth source would have inherited it without anybody noticing.
     /// </para>
     /// </summary>
@@ -238,7 +235,7 @@ public sealed record SourceCapabilities
     public bool NeedsFilmRecord { get; init; }
 
     /// <summary>
-    /// Gets CF-23: does the source send along the content hash of the VIDEO FILE and
+    /// Gets CF-23: does the source send langs the content hash of the VIDEO FILE and
     /// its size on a submission (opensubtitles.com associates a submission with a file via both)? The
     /// other sources need neither.
     /// </summary>
@@ -603,7 +600,7 @@ public sealed record SourceFetchRequest(string Handle, int? Episode = null, stri
 {
     /// <summary>
     /// ST-26: the season, when the container has to be resolved via season AND episode — the same
-    /// statement the fetch used to pass along.
+    /// statement the fetch used to pass langs.
     /// </summary>
     public int Season { get; init; }
 
@@ -795,7 +792,7 @@ public sealed record SourceSendRequest
 
     /// <summary>
     /// Gets ST-26: the episode title the run knows — for the series page it is the only place
-    /// where the correct name travels along, because the site builds the file name from its own
+    /// where the correct name travels langs, because the site builds the file name from its own
     /// episode entry (UP-35). Null when the run knows none.
     /// </summary>
     public string? EpisodeTitle { get; init; }
@@ -1150,13 +1147,13 @@ public static class SourceNeutral
     /// <returns>The wait time in seconds, or null.</returns>
     public static int? SecondsUntil(DateTime? resetUtc, TimeProvider clock)
     {
-        if (resetUtc is not { } frist)
+        if (resetUtc is not { } deadlineValue)
         {
             return null;
         }
 
-        double sekunden = (frist - clock.GetUtcNow().UtcDateTime).TotalSeconds;
-        return sekunden <= 0 ? 0 : (int)Math.Ceiling(sekunden);
+        double seconds = (deadlineValue - clock.GetUtcNow().UtcDateTime).TotalSeconds;
+        return seconds <= 0 ? 0 : (int)Math.Ceiling(seconds);
     }
 
     /// <summary>
@@ -1187,22 +1184,20 @@ public static class SourceNeutral
         // boundary does not reach into the pipeline.
         string marker = hearingImpaired ? ".SDH" : string.Empty;
 
-        // UP-16 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
-        // run knows a release name, the name goes out in the shape the other uploads of these sites
-        // carry — release, then the identifier, then the language. Dots instead of spaces.
-        string rumpf = isSeries
-            ? (ReleaseBase(baseName) is { Length: > 0 } ausTitel ? ausTitel : SeriesBase(null, season, episode, releaseName))
+// UP-16
+        string bodyValue = isSeries
+            ? (ReleaseBase(baseName) is { Length: > 0 } fromTitle ? fromTitle : SeriesBase(null, season, episode, releaseName))
             : MovieBase(null, null, releaseName ?? baseName);
-        if (string.IsNullOrEmpty(rumpf))
+        if (string.IsNullOrEmpty(bodyValue))
         {
-            rumpf = ReleaseBase(releaseName ?? baseName);
+            bodyValue = ReleaseBase(releaseName ?? baseName);
         }
 
-        if (rumpf is { Length: > 0 })
+        if (bodyValue is { Length: > 0 })
         {
             return string.IsNullOrWhiteSpace(imdbId)
-                ? $"{rumpf}.{code}{marker}.srt"
-                : $"{rumpf}.{imdbId}.{code}{marker}.srt";
+                ? $"{bodyValue}.{code}{marker}.srt"
+                : $"{bodyValue}.{imdbId}.{code}{marker}.srt";
         }
 
         return isSeries
@@ -1222,30 +1217,30 @@ public static class SourceNeutral
     /// <returns>The base, or the empty string when the title is unknown.</returns>
     public static string SeriesBase(string? seriesTitle, int season, int episode, string? releaseName)
     {
-        if (ReleaseBase(seriesTitle) is not { Length: > 0 } titel)
+        if (ReleaseBase(seriesTitle) is not { Length: > 0 } title)
         {
             return string.Empty;
         }
 
-        var teile = new System.Collections.Generic.List<string>
+        var parts = new System.Collections.Generic.List<string>
         {
-            titel,
+            title,
             "S" + season.ToString("00", CultureInfo.InvariantCulture) + "E" + episode.ToString("00", CultureInfo.InvariantCulture),
         };
 
-        foreach (string marke in QualityMarks(releaseName))
+        foreach (string mark in QualityMarks(releaseName))
         {
-            teile.Add(marke);
+            parts.Add(mark);
         }
 
         // UP-16: the release group closes the base, the way a release carries it — attached to the last
         // mark, so it reads `…x265-GRP` and never `…x265.-GRP`.
-        if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe)
+        if (ReleaseGroup(releaseName) is { Length: > 0 } group)
         {
-            teile[^1] = teile[^1] + "-" + gruppe;
+            parts[^1] = parts[^1] + "-" + group;
         }
 
-        return string.Join(".", teile);
+        return string.Join(".", parts);
     }
 
     /// <summary>
@@ -1259,21 +1254,21 @@ public static class SourceNeutral
     public static string MovieBase(string? movieTitle, int? year, string? releaseName)
     {
         // If a clean title + year are available, build from them and take marks/group from the release.
-        string? titel = ReleaseBase(movieTitle);
-        if (titel is { Length: > 0 } && year is > 0)
+        string? title = ReleaseBase(movieTitle);
+        if (title is { Length: > 0 } && year is > 0)
         {
-            var teile = new System.Collections.Generic.List<string> { titel, year.Value.ToString(CultureInfo.InvariantCulture) };
-            foreach (string marke in QualityMarks(releaseName))
+            var parts = new System.Collections.Generic.List<string> { title, year.Value.ToString(CultureInfo.InvariantCulture) };
+            foreach (string mark in QualityMarks(releaseName))
             {
-                teile.Add(marke);
+                parts.Add(mark);
             }
 
-            if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe && teile.Count > 0)
+            if (ReleaseGroup(releaseName) is { Length: > 0 } group && parts.Count > 0)
             {
-                teile[^1] = teile[^1] + "-" + gruppe;
+                parts[^1] = parts[^1] + "-" + group;
             }
 
-            return string.Join(".", teile);
+            return string.Join(".", parts);
         }
 
         // Fallback: the release name itself is the base (e.g. "Fight.Club.1999.1080p.BluRay.x264-GRP").
@@ -1294,24 +1289,24 @@ public static class SourceNeutral
             return string.Empty;
         }
 
-        string letztes = releaseName.Trim();
-        int punkt = letztes.LastIndexOf('.');
-        if (punkt >= 0 && punkt + 1 < letztes.Length)
+        string lastItem = releaseName.Trim();
+        int point = lastItem.LastIndexOf('.');
+        if (point >= 0 && point + 1 < lastItem.Length)
         {
-            letztes = letztes[(punkt + 1)..];
+            lastItem = lastItem[(point + 1)..];
         }
 
-        int strich = letztes.LastIndexOf('-');
-        if (strich < 0 || strich + 1 >= letztes.Length)
+        int dashIndex = lastItem.LastIndexOf('-');
+        if (dashIndex < 0 || dashIndex + 1 >= lastItem.Length)
         {
             return string.Empty;
         }
 
-        string gruppe = letztes[(strich + 1)..].Trim();
-        bool brauchbar = gruppe.Length is > 0 and <= 20
-            && gruppe.All(c => char.IsLetterOrDigit(c))
-            && gruppe.Any(char.IsLetter);
-        return brauchbar ? gruppe : string.Empty;
+        string group = lastItem[(dashIndex + 1)..].Trim();
+        bool viable = group.Length is > 0 and <= 20
+            && group.All(c => char.IsLetterOrDigit(c))
+            && group.Any(char.IsLetter);
+        return viable ? group : string.Empty;
     }
 
     /// <summary>
@@ -1328,43 +1323,43 @@ public static class SourceNeutral
             return marks;
         }
 
-        string? aufloesung = null;
-        foreach (string kandidat in new[] { "2160p", "1080p", "720p", "480p" })
+        string? resolution = null;
+        foreach (string currentCandidate in new[] { "2160p", "1080p", "720p", "480p" })
         {
-            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            if (releaseName.Contains(currentCandidate, StringComparison.OrdinalIgnoreCase))
             {
-                aufloesung = kandidat;
+                resolution = currentCandidate;
                 break;
             }
         }
 
-        if (aufloesung != null)
+        if (resolution != null)
         {
-            marks.Add(aufloesung);
+            marks.Add(resolution);
         }
 
         // UP-17: the source token sits between resolution and codec, exactly as scene releases carry it.
         // Longer forms are tested first so "WEB-DL" is not swallowed by "WEB".
-        string? quelle = null;
-        foreach (string kandidat in new[] { "WEBRip", "WEB-DL", "BluRay", "BDRip", "HDTV", "DVDRip", "REMUX", "WEB" })
+        string? source = null;
+        foreach (string currentCandidate in new[] { "WEBRip", "WEB-DL", "BluRay", "BDRip", "HDTV", "DVDRip", "REMUX", "WEB" })
         {
-            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            if (releaseName.Contains(currentCandidate, StringComparison.OrdinalIgnoreCase))
             {
-                quelle = kandidat;
+                source = currentCandidate;
                 break;
             }
         }
 
-        if (quelle != null)
+        if (source != null)
         {
-            marks.Add(quelle);
+            marks.Add(source);
         }
 
-        foreach (string kandidat in new[] { "AV1", "x265", "x264", "HEVC", "H264" })
+        foreach (string currentCandidate in new[] { "AV1", "x265", "x264", "HEVC", "H264" })
         {
-            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            if (releaseName.Contains(currentCandidate, StringComparison.OrdinalIgnoreCase))
             {
-                marks.Add(kandidat);
+                marks.Add(currentCandidate);
                 break;
             }
         }
@@ -1385,23 +1380,23 @@ public static class SourceNeutral
             return string.Empty;
         }
 
-        var bau = new System.Text.StringBuilder(releaseName.Length);
+        var build = new System.Text.StringBuilder(releaseName.Length);
         foreach (char c in releaseName.Trim())
         {
-            bool behalten = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-';
-            if (behalten)
+            bool keep = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-';
+            if (keep)
             {
-                bau.Append(c);
+                build.Append(c);
             }
-            else if (bau.Length > 0 && bau[^1] != '.')
+            else if (build.Length > 0 && build[^1] != '.')
             {
                 // A space, a bracket, an underscore — every separator becomes ONE dot.
-                bau.Append('.');
+                build.Append('.');
             }
         }
 
-        string roh = bau.ToString().Trim('.', '-');
-        return roh.Length == 0 ? string.Empty : roh;
+        string raw = build.ToString().Trim('.', '-');
+        return raw.Length == 0 ? string.Empty : raw;
     }
 
     /// <summary>
@@ -1413,16 +1408,16 @@ public static class SourceNeutral
     /// <returns>The translated codes in the order of the request; unknown ones drop out.</returns>
     public static IReadOnlyList<string> MapLanguages(IEnumerable<string>? codes, Func<string, string?> map)
     {
-        var ziele = new List<string>();
+        var targets = new List<string>();
         foreach (string code in codes ?? Array.Empty<string>())
         {
-            if (map(code) is { Length: > 0 } ziel && !ziele.Contains(ziel, StringComparer.Ordinal))
+            if (map(code) is { Length: > 0 } target && !targets.Contains(target, StringComparer.Ordinal))
             {
-                ziele.Add(ziel);
+                targets.Add(target);
             }
         }
 
-        return ziele;
+        return targets;
     }
 
     /// <summary>

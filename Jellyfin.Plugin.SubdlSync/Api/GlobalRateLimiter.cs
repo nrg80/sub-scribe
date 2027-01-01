@@ -72,7 +72,7 @@ public sealed class GlobalRateLimiter
         // (user decision 10.09.2026 "rate limit enforcement we leave to SubDL...
         // meanwhile we continue at the steered rate"): the base interval IS the steered
         // rate (3600s / rate). Floor 1 s (API friendliness), no upper clamp.
-        return Math.Max(3_600_000 / TransfersPerHour, 1000);
+        return Math.Max(3_600000 / TransfersPerHour, 1000);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed class GlobalRateLimiter
     /// small offsets, not on the promise the operator sets.
     /// </summary>
     /// <returns>The spacing in milliseconds, never below one second.</returns>
-    public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
+    public int TransferIntervalMs() => Math.Max(3_600000 / Math.Max(TransfersPerHour, 1), 1000);
 
     /// <summary>
     /// RS-03: pause between two REAL transfers (upload→upload, download→download): the
@@ -94,7 +94,7 @@ public sealed class GlobalRateLimiter
     /// <returns>Delay in milliseconds.</returns>
     public int TransferPauseMs()
     {
-        int baseMs = Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
+        int baseMs = Math.Max(3_600000 / Math.Max(TransfersPerHour, 1), 1000);
 
         // ±30 % around the base pause (RS-03 band). Random.Shared is thread-safe, so the
         // rhythm needs no lock of its own.
@@ -147,20 +147,8 @@ public sealed class GlobalRateLimiter
 
     // ---- RS-02: the rhythm as a slot before the transfer ------------------------------------
     //
-    // Operator instruction 18.11.2026: "Can the time difference since the last
-    // download/upload end be measured and the pause adjusted exactly? Then the
-    // download/upload rate limit pause would have to sit exactly before the
-    // upload/download that actually happens." Until here the pause was waited out
-    // BLINDLY after a transfer (TransferPauseMs/TransferPauseMsLessFit); extraction, gate checks and
-    // preparation of the next track came on top. Measured on 18.11.2026 at 600/h:
-    // configured 6 s, actually 8.2 s per track by wall clock (about 440/h). Now the
-    // class keeps a time anchor: the end of the last REAL transfer. Before the next transfer
-    // only the DIFFERENCE to the target (anchor + interval) is waited — preparation time is
-    // thus part of the pause instead of an extra, and the configured rate is the actual
-    // rate, as long as preparation takes less than the interval.
     //
     // The anchor is STATIC: upload and download share `UploadsPerHour` (one field, one
-    // rate), so they also share the anchor — otherwise each direction would pay its own
     // rhythm and the sum would sit above the setting. It counts only REAL transfers
     // (QA-11/UP-39): a track without a transfer does not set it, so the next one starts
     // without waiting.
@@ -195,14 +183,14 @@ public sealed class GlobalRateLimiter
             return TimeSpan.Zero;
         }
 
-        TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;
-        if (warten <= TimeSpan.Zero)
+        TimeSpan isWaiting = anchor.AddMilliseconds(interval) - DateTime.UtcNow;
+        if (isWaiting <= TimeSpan.Zero)
         {
             return TimeSpan.Zero;
         }
 
-        await Task.Delay(warten, ct).ConfigureAwait(false);
-        return warten;
+        await Task.Delay(isWaiting, ct).ConfigureAwait(false);
+        return isWaiting;
     }
 
     /// <summary>

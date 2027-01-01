@@ -12,7 +12,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// </para>
 /// <para>
 /// That is why every delta now stands here as its own row. The identifier is
-/// <c>&lt;vorgang&gt;|&lt;spalte&gt;</c>: the same operation may report its number as often as it likes, it
+/// <c>&lt;vorgang&gt;|&lt;column&gt;</c>: the same operation may report its number as often as it likes, it
 /// lands exactly once. The summary row is only the derived display of that.
 /// </para>
 /// </summary>

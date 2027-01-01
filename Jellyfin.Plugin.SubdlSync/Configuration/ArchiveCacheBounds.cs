@@ -3,8 +3,8 @@ namespace Jellyfin.Plugin.SubScribe.Configuration;
 /// <summary>
 /// : the two archive-cache switches have a lower and an upper bound. The operator asked
 /// for "a lower and an upper bound for the file cache: min 1 day, 8 MB, max 90 days, 1024 MB";
-/// the floors moved on 20.12.2026: retention from 1 to 2 days ("Min cache retention period bitte
-/// auf 2 tage"), ceiling from 8 to 16 MB ("Minimum file cache bitte auf 16 mb anheben").
+/// the floors moved on 20.12.2026: retention from 1 to 2 days ("Please set min cache retention period
+/// to 2 days"), ceiling from 8 to 16 MB ("Please raise minimum file cache to 16 MB").
 /// (19.12.2026), so the values are clamped instead of being handed to the store unchecked.
 /// <para>
 /// The bound belongs to the CONFIGURATION, not to the store: <see cref="Api.ArchiveDiskCache"/>

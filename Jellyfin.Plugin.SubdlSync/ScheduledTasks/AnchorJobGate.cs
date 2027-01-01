@@ -68,7 +68,6 @@ public static class AnchorJobGate
         => deferredUntil == DateTime.MinValue || nowUtc >= deferredUntil;
 
     /// <summary>
-    /// SR-11 (operator order 21.11.2026, "Retetch also counts the postprocessing"): the upload
     /// postprocessing holds the refetch back like a held run lock — same deferral, same deadline, same
     /// budget, and the slot stays claimable because the marker is not consumed.
     /// <para>
@@ -93,7 +92,6 @@ public static class AnchorJobGate
         bool uploadEnabled,
         int postprocessDelayMinutes)
     {
-        // A running run is the immediate truth and outranks everything else: it also holds the run lock,
         // so the refetch is deferred either way — but it should say WHY.
         if (postprocessingRunning)
         {

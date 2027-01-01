@@ -67,7 +67,7 @@ Because a stop alone retries nothing. A direction that has stopped waits for its
 
 ## How the moment is diced
 
-**The day limits vote first, and the dice come afterwards** (SR-24, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison, and nothing is diced before the vote. The **maximum** wins.
+**The day limits vote first, and the dice come afterwards** (SR-24, operator order 04.12.2026). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison, and nothing is diced before the vote. The **maximum** wins.
 Only on that winner does the coordinator roll **thirty to two hundred and forty minutes**. The roll belongs to the chosen moment, not to the
 event: the same deadline always draws the same offset, and a later one draws exactly once more. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it.
 
@@ -111,8 +111,8 @@ compares a source key, so a further source with `CanQuota` shows up here without
 
 ## Two limits, two places (SR-22)
 
-Operator order 29.11.2026: „Das api rate limit auf die api calls, das andere limit auf upload/download" —
-and: the sources that already worked this way are the yardstick („wie die anderen auch").
+Operator order 29.11.2026: the API rate limit applies to the API calls, the other limit to upload/download —
+and: the sources that already worked this way are the yardstick.
 
 - **The rate limit hangs on the API call.** `ExternalApiPacer` draws a pause after *every* external answer
   (`MinCallPauseSec`, default 0,5 s); `PacingHandler` sits inside the HTTP chain, so the pause is paid per
@@ -127,8 +127,8 @@ The one place that was wrong: `ScribeApiClient.NewHttpClient` built a bare `Http
 chains for tvsubtitles, moviesubtitles and opensubtitles.com ran **without** the pacer while the
 SubDL/TMDb chain had it. The comment on `PacingHandler` claimed "every HTTP chain of the plugin" and
 was true for exactly one. The operator's own rule of 16.11.2026 asked for exactly this and only
-TMDb/SubDL got it: "und nur wenn eine externe api tmdb,subdl gefragt wird oder tvst/mst das api rate
-limit (einstellbar 0.5 sec) einziehen".
+TMDb/SubDL got it: only when an external API (TMDb, SubDL) is asked, or tvst/mst pulls the API rate
+limit (settable, 0.5 s).
 
 The handler now sits in `NewHttpClient`, and every source built there inherits it. **Nothing else changed:** the
 inner handler stays the one a bare `HttpClient` used (`HttpClientHandler`), so cookies, redirects, compression
@@ -137,7 +137,7 @@ cookies through headers themselves anyway (ST-25) and never depended on the clie
 
 ## Both limits are global — per source, across all its endpoints (SR-22)
 
-Operator order 29.11.2026: „Api und download/upload rate limit gelten global für alle endpoints". Two
+Operator order 29.11.2026: the API and the download/upload rate limits apply globally to all endpoints. Two
 consequences, and one of them was not implemented:
 
 - **The pace** sits once in the HTTP chain (SR-22) and therefore counts for every endpoint of a source —
@@ -158,7 +158,7 @@ reads subdl.com.
 
 ## The recovery fire hangs on the reset of the source that said 429 (SR-24)
 
-Operator order 29.11.2026: „Ferner müsste das recovery fire für ost.com auch eingeführt werden". The fire was
+Operator order 29.11.2026: a recovery fire for ost.com too. The fire was
 armed from `_api.RateLimitResetUtc` — subdl.com's header — and from the fallback "next UTC midnight". The
 fourth source sends no such header but names its own reset in its answer (`reset_time_utc` = `23:59:59Z`,
 measured), so its fire landed on the fallback instead of on the time it had just told us.

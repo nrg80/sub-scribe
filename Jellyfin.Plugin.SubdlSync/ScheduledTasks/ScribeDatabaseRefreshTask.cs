@@ -107,25 +107,23 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubdlSyncDatabaseRefreshTask", Name);
 
-        // SR-28 (operator instruction 03.12.2026: "Include the database in the database reset and refresh"):
-        // the report database is maintained here, because this task also runs when
-        // no download takes place — retention time 65 days for every state, done or not.
+// SR-28
         try
         {
-            var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
-            meldungen.Ensure();
-            int weg = meldungen.PurgeExpired(DateTime.UtcNow);
+            var messages = new Data.ReportStore(plugin.DataFolderPath, _logger);
+            messages.Ensure();
+            int way = messages.PurgeExpired(DateTime.UtcNow);
             // UP-41: the candidate locks ("content already known") live in the same file and
             // share the retention time — they are cleared here as well.
-            int sperren = meldungen.PurgeDuplicates(DateTime.UtcNow);
-            (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
+            int seal = messages.PurgeDuplicates(DateTime.UtcNow);
+            (int pendingList, int finished, int givenUp) = messages.Counts();
             LogUtil.Normal(_logger,
-                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Blocks} Kandidatensperre(n) abgeräumt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (SR-28, UP-41).",
-                weg, sperren, offen, erledigt, aufgegeben);
+                "[Sub Scribe-Refresh] report database: {Gone} expired removed, {Blocks} candidate lock(s) cleared, {Open} open, {Done} done, {Failed} abandoned (SR-28, UP-41).",
+                way, seal, pendingList, finished, givenUp);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning("[Sub Scribe-Refresh] Meldedatenbank nicht gepflegt: {Msg}", ex.Message);
+            _logger.LogWarning("[Sub Scribe-Refresh] report database not maintained: {Msg}", ex.Message);
         }
 
         string dataDir;
@@ -157,24 +155,19 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         try
         {
-            // DL-19 (operator order 06.12.2026, verbatim: "Additionally clean up for all caches in
-            // the db refresh. Audio cache in the db refresh"): every store previously cleaned up only ON
-            // WRITE. A store that sees nothing new for a long time therefore kept its old entries
-            // indefinitely — the refresh also runs when nothing is fetched, and now cleans
-            // every store by its own rules: envelopes (3 days / 128 MB), archive and
-            // extraction tracks (15 days / 256 MB), TMDB facts and raw answers (TM-20).
+// DL-19, TM-20
             try
             {
                 var cfg = plugin.Configuration;
-                int audioWeg = Qa.AudioFitCache.PruneFile(dataDir);
+                int audioPath = Qa.AudioFitCache.PruneFile(dataDir);
 
-                var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
-                archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
-                int archivWeg = archiv.Trim();
+                var archive = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
+                archive.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
+                int archivePath = archive.Trim();
 
                 // UP-48: there is no second bookkeeping any more. The trim above already walks
                 // the directory and reports what it found (CF-22) — that IS the inventory.
-                int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
+                int tmdbPath = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
                 // TM-20: the old TMDb store is removed seven days after the move. It is the
                 // fallback level; as long as it lies there it only costs space, and its age tells when the
@@ -187,7 +180,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     {
                         System.IO.File.Delete(legacy);
                         _logger.LogInformation(
-                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite entfernt (7 Tage nach dem Umzug, TM-20).");
+                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite removed (7 days after the migration, TM-20).");
                     }
                     catch (Exception ex)
                     {
@@ -196,14 +189,14 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 }
 
                 _logger.LogInformation(
-                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, Antworten {Answers} (DL-19).",
-                    audioWeg,
-                    archivWeg,
-                    tmdbWeg);
+                    "[Sub Scribe-Refresh] stores cleaned up: Audio {Audio} removed, Archive {Archiv}, Answers {Answers} (DL-19).",
+                    audioPath,
+                    archivePath,
+                    tmdbPath);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("[Sub Scribe-Refresh] Ablagen nicht aufgeräumt: {Msg}", ex.Message);
+                _logger.LogWarning("[Sub Scribe-Refresh] stores not cleaned up: {Msg}", ex.Message);
             }
 
             // ---- Phase 0: fail-safe probes (unknown ≠ deleted) ----------------------
@@ -263,11 +256,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     (removedPrunedSubtitles, removedPrunedMedia) = registry.PruneDeadMediaAndSubtitles(allItems);
                 }
 
-                // ---- Phase 1b (operator order 08.10.2026: "Alleinige Aufgabe database refresh") ----
-                // Media rows whose FILE is gone while the Jellyfin item is still there. This is the
-                // case the pipelines' file-missing give-up (QA-03) used to clean up after three failed
-                // runs; that mechanism is gone, so the refresh owns it now — and owns it better: it is
-                // keyed on the PATH, not on an item id, so it also reaches rows whose item is fine.
+// QA-03
                 //
                 // FAIL-SAFE FIRST, exactly like phases 3 and 4: every root the stored media paths live
                 // under must exist AND list cleanly. An unmounted volume reports every path as missing,
@@ -303,16 +292,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 progress.Report(50);
 
-                // ---- Phase 3: oshash cache paths ----
-                // LG-09 (operator 14.12.2026: "Debug level please"): the cleaner ran without a logger and
-                // therefore stayed silent about its inventory — 1,691 records were there, the log said nothing.
+// LG-09
                 var oshash = new Registry.OshashCache(db, _logger);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
-                // SR-28 (operator decision 03.12.2026): the cleaner of the pack rows is gone.
-                // It inferred non-existence from a missing container id and took
-                // verdict and proof of real packs with it; the gate now compares the version of the season
-                // and resets the source note instead of deleting it. Nothing remains here.
+// SR-28
 
                 // ST-02: verdicts without proof (duplicate-self-echo / duplicate-content, without a mark and
                 // without a known origin) are discarded — the pairs are open again and the
@@ -571,10 +555,10 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         // ST-48: first the ids of the rows that say nothing yet (filtered in the database),
         // then fetch each one individually. Before that all 1,833 attachments lay in the context.
-        var ohneAussage = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
-        foreach (string kennung in ohneAussage)
+        var inconclusive = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
+        foreach (string identifier in inconclusive)
         {
-            var row = db.Sidecars.FindById(kennung);
+            var row = db.Sidecars.FindById(identifier);
             if (row == null)
             {
                 continue;
@@ -780,11 +764,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 continue;
             }
 
-            // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget and no longer
-            // makes a pair actionless. The filter that used to sit here called an item "not missing
-            // work" once its candidates had been gate-rejected enough times — a give-up the operator
-            // removed, and the reason a file with only badly ripped candidates was never searched
-            // again. Every open pair is actionable now.
+// DL-21
             var actionable = openPairs;
             if (actionable.Count == 0)
             {

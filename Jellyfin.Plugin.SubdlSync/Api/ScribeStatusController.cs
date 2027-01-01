@@ -77,14 +77,14 @@ public class ScribeStatusController : ControllerBase
     /// <summary>
     /// : reads a direction's pending fire from recovery-fires.json.
     /// </summary>
-    /// <param name="richtung">"download" or "upload".</param>
+    /// <param name="moveDirection">"download" or "upload".</param>
     /// <param name="bis">The appointment, if one stands.</param>
-    /// <param name="grund">The reason token, if present.</param>
+    /// <param name="reason">The reason token, if present.</param>
     /// <returns>True when a fire stands in the file.</returns>
-    private bool TryReadFire(string richtung, out DateTime bis, out string? grund)
+    private bool TryReadFire(string moveDirection, out DateTime bis, out string? reason)
     {
         bis = default;
-        grund = null;
+        reason = null;
         try
         {
             if (!System.IO.File.Exists(_fireFile))
@@ -93,23 +93,23 @@ public class ScribeStatusController : ControllerBase
             }
 
             using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(_fireFile));
-            if (!doc.RootElement.TryGetProperty(richtung, out var zeit) || zeit.ValueKind != System.Text.Json.JsonValueKind.String)
+            if (!doc.RootElement.TryGetProperty(moveDirection, out var time) || time.ValueKind != System.Text.Json.JsonValueKind.String)
             {
                 return false;
             }
 
-            string roh = zeit.GetString() ?? string.Empty;
-            if (roh.Length == 0
-                || !DateTime.TryParse(roh, System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.RoundtripKind, out DateTime gelesen))
+            string raw = time.GetString() ?? string.Empty;
+            if (raw.Length == 0
+                || !DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out DateTime readCounts))
             {
                 return false;
             }
 
-            bis = gelesen.ToUniversalTime();
-            if (doc.RootElement.TryGetProperty(richtung + "Why", out var warum) && warum.ValueKind == System.Text.Json.JsonValueKind.String)
+            bis = readCounts.ToUniversalTime();
+            if (doc.RootElement.TryGetProperty(moveDirection + "Why", out var why) && why.ValueKind == System.Text.Json.JsonValueKind.String)
             {
-                grund = warum.GetString();
+                reason = why.GetString();
             }
 
             return true;
@@ -133,27 +133,14 @@ public class ScribeStatusController : ControllerBase
         var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var plugin = Plugin.Instance;
 
-        // LG-20 (operator instruction 18.12.2026: "draw the lamps as soon as they are there please"): one source per
-        // call. Before, the whole response waited for the slowest — tvst takes 40 s (SR-47), and
-        // the whole block stood on "Checking…" that long (measured 40.3 s on 18.12.2026).
+// LG-20, SR-47
         if (!string.IsNullOrWhiteSpace(only))
         {
             return await GetSingleStatusAsync(cfg, plugin, only!.Trim(), ct).ConfigureAwait(false);
         }
 
-        // SR-13 (operator decision 24.11.2026: "That could also be brought into the maintenance/status
-        // engine."): The page no longer builds source clients or reads credentials
-        // from the plugin configuration. It asks each source for its self-report and only
-        // paints tiles — which lights a source sets is decided by the source.
-        // SR-47 (operator decision 15.12.2026: "Ok" on the finding that one sluggish tvst paints seven
-        // lights red): the sources are asked IN PARALLEL, each with its own time limit.
-        // Before, a foreach ran over ONE HttpClient with a 15 s timeout, and the
-        // `catch (OperationCanceledException) { throw; }` tore down the whole
-        // response when one source was slow — HTTP 500, and the page painted all eight lights red ("Status probe failed").
-        // Measured on 15.12.2026: tvsubtitles.net needed 11.9 s for the start page; three fetches
-        // took 20.1 / 16.5 / 16.3 s, the third answered 500. Now a sluggish source costs
-        // exactly its own light.
-        var lichter = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+// SR-13, SR-47
+        var lights = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(Timeout.InfiniteTimeSpan))
         {
             var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
@@ -164,16 +151,16 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var abfragen = registry.Status.Select(async quelle =>
+            var queries = registry.Status.Select(async source =>
             {
-                using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(quelle.StatusTimeout); // SR-47: every lamp gets its own limit
+                using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                own.CancelAfter(source.StatusTimeout); // SR-47: every lamp gets its own limit
                 try
                 {
                     return (
-                        Quelle: quelle,
-                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false),
-                        Fehler: (string?)null);
+                        SourceInfo: source,
+                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await source.StatusAsync(own.Token).ConfigureAwait(false),
+                        ErrorMessage: (string?)null);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -183,36 +170,36 @@ public class ScribeStatusController : ControllerBase
                 catch (Exception ex)
                 {
                     return (
-                        Quelle: quelle,
-                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
-                        Fehler: (string?)(ex is OperationCanceledException ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s" : Kurz(ex.Message)));
+                        SourceInfo: source,
+                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
+                        ErrorMessage: (string?)(ex is OperationCanceledException ? "timeout after " + (int)source.StatusTimeout.TotalSeconds + " s" : Short(ex.Message)));
                 }
             }).ToList();
 
-            foreach (var (quelle, antwort, fehler) in await Task.WhenAll(abfragen).ConfigureAwait(false))
+            foreach (var (source, response, error) in await Task.WhenAll(queries).ConfigureAwait(false))
             {
-                if (antwort == null)
+                if (response == null)
                 {
-                    lichter[quelle.Key] = new ApiStatusDto
+                    lights[source.Key] = new ApiStatusDto
                     {
-                        Label = quelle.Key,
+                        Label = source.Key,
                         Configured = true,
                         Light = "red",
                         RateLimited = false,
-                        Message = fehler ?? "keine Antwort"
+                        Message = error ?? "no answer"
                     };
                     continue;
                 }
 
-                foreach (var licht in antwort.Lights)
+                foreach (var lightState in response.Lights)
                 {
-                    lichter[licht.Key] = Licht(licht);
+                    lights[lightState.Key] = LightOf(lightState);
                 }
             }
         }
 
-        ApiStatusDto Kachel(string key, string ersatz) =>
-            lichter.TryGetValue(key, out var dto)
+        ApiStatusDto Tile(string key, string ersatz) =>
+            lights.TryGetValue(key, out var dto)
                 ? dto
                 : new ApiStatusDto
                 {
@@ -224,36 +211,36 @@ public class ScribeStatusController : ControllerBase
 
         var result = new StatusDto
         {
-            Subdl = Kachel("subdl", "SubDL.com API"),
-            SubdlLogin = Kachel("subdlLogin", "SubDL.com Login"),
+            Subdl = Tile("subdl", "SubDL.com API"),
+            SubdlLogin = Tile("subdlLogin", "SubDL.com Login"),
             Tmdb = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
-            Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
-            Mst = Kachel("mst", "mst (moviesubtitles.org)"),
+            Tvst = Tile("tvst", "tvst (tvsubtitles.net)"),
+            Mst = Tile("mst", "mst (moviesubtitles.org)"),
 
             // The fourth source reports for itself (OsStatus) — the same tile shape, no probe of its own in
             // this controller. SR-28: it keeps TWO rows like subdl.com (address and login); both
             // have to get through here, otherwise the second is missing from the response and the page shows "—".
-            Os = Kachel("os", "OpenSubtitles.com API"),
-            OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
+            Os = Tile("os", "OpenSubtitles.com API"),
+            OsLogin = Tile("osLogin", "OpenSubtitles.com Login"),
 
             // The fifth source reports for itself (SubsourceStatus) — one tile, because it keeps an account
             // via its key and has nothing else to say.
-            Subsource = Kachel("subsource", "subsource.net API"),
+            Subsource = Tile("subsource", "subsource.net API"),
 
             // The sixth source has neither account nor key: its tile is the reachability
             // of the site.
-            Subf2m = Kachel("subf2m", "subf2m.co Seite"),
+            Subf2m = Tile("subf2m", "subf2m.co site"),
 
             // SR-29: addic7ed.com sits right below subf2m.co in the row (SR-30). It has neither
             // account nor key on the search path; the tile is the reachability of the site.
-            Addic7ed = Kachel("addic7ed", "addic7ed (addic7ed.com)"),
+            Addic7ed = Tile("addic7ed", "addic7ed (addic7ed.com)"),
 
             // wyzie.io has a key and a quota: its tile is the reachability of the key (GET /usage is
             // free on every key).
-            Wyzie = Kachel("wyzie", "wyzie.io API"),
+            Wyzie = Tile("wyzie", "wyzie.io API"),
 
             // yts-subs.com has neither account nor key: its tile is the reachability of the site.
-            Yts = Kachel("yts", "yts-subs.com Seite"),
+            Yts = Tile("yts", "yts-subs.com site"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -280,17 +267,17 @@ public class ScribeStatusController : ControllerBase
         Response.ContentType = "application/x-ndjson";
         Response.Headers["Cache-Control"] = "no-store";
 
-        var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
 
-        async Task ZeileAsync(object inhalt)
+        async Task LineAsync(object content)
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(inhalt, optionen) + "\n");
+            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(content, options) + "\n");
             await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
             await Response.Body.FlushAsync(ct).ConfigureAwait(false);
         }
 
         // The directories hang on no source — they go out immediately.
-        await ZeileAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
+        await LineAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
 
         using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
         {
@@ -302,34 +289,34 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var laeufe = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
+            var runningTasks = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lights)>>();
 
-            laeufe.Add(Task.Run(async () =>
+            runningTasks.Add(Task.Run(async () =>
             {
-                var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                var lights = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["tmdb"] = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
                 };
-                return ("tmdb", lichter);
+                return ("tmdb", lights);
             }, ct));
 
-            foreach (var quelle in registry.Status)
+            foreach (var source in registry.Status)
             {
-                var ein = quelle;
-                laeufe.Add(Task.Run(async () =>
+                var one = source;
+                runningTasks.Add(Task.Run(async () =>
                 {
-                    using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    eigenes.CancelAfter(ein.StatusTimeout);
+                    using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    own.CancelAfter(one.StatusTimeout);
                     try
                     {
-                        var antwort = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
-                        var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var licht in antwort.Lights)
+                        var response = await one.StatusAsync(own.Token).ConfigureAwait(false);
+                        var lights = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var lightState in response.Lights)
                         {
-                            lichter[licht.Key] = Licht(licht);
+                            lights[lightState.Key] = LightOf(lightState);
                         }
 
-                        return (ein.Key, lichter);
+                        return (one.Key, lights);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
@@ -337,36 +324,36 @@ public class ScribeStatusController : ControllerBase
                     }
                     catch (Exception ex)
                     {
-                        return (ein.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                        return (one.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
                         {
-                            [ein.Key] = new ApiStatusDto
+                            [one.Key] = new ApiStatusDto
                             {
-                                Label = ein.Key,
+                                Label = one.Key,
                                 Configured = true,
                                 Light = "red",
                                 RateLimited = false,
                                 Message = ex is OperationCanceledException
-                                    ? "timeout after " + (int)ein.StatusTimeout.TotalSeconds + " s"
-                                    : Kurz(ex.Message),
+                                    ? "timeout after " + (int)one.StatusTimeout.TotalSeconds + " s"
+                                    : Short(ex.Message),
                             },
                         });
                     }
                 }, ct));
             }
 
-            while (laeufe.Count > 0)
+            while (runningTasks.Count > 0)
             {
-                var fertig = await Task.WhenAny(laeufe).ConfigureAwait(false);
-                laeufe.Remove(fertig);
-                var (_, lichter) = await fertig.ConfigureAwait(false);
-                foreach (var kv in lichter)
+                var done = await Task.WhenAny(runningTasks).ConfigureAwait(false);
+                runningTasks.Remove(done);
+                var (_, lights) = await done.ConfigureAwait(false);
+                foreach (var kv in lights)
                 {
-                    await ZeileAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
+                    await LineAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
                 }
             }
         }
 
-        await ZeileAsync(new { done = true }).ConfigureAwait(false);
+        await LineAsync(new { done = true }).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -395,7 +382,7 @@ public class ScribeStatusController : ControllerBase
             });
         }
 
-        var antworten = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+        var responses = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
         {
             var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
@@ -409,24 +396,24 @@ public class ScribeStatusController : ControllerBase
             // LG-20: the lamp is named differently from the source (lamp "tvst", source "tvsubtitles").
             // Without this translation the single call answered 404 and the page painted exactly
             // those rows red that take longest (measured 18.12.2026 on 12.4.2.215).
-            var quellenSchluessel = key;
-            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "tvsubtitles"; }
-            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "moviesubtitles"; }
+            var sourceKeys = key;
+            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { sourceKeys = "tvsubtitles"; }
+            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { sourceKeys = "moviesubtitles"; }
 
-            var quelle = registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase));
-            if (quelle == null)
+            var source = registry.Status.FirstOrDefault(q => string.Equals(q.Key, sourceKeys, StringComparison.OrdinalIgnoreCase));
+            if (source == null)
             {
                 return NotFound(new { error = "unknown lamp '" + key + "'" });
             }
 
-            using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            eigenes.CancelAfter(quelle.StatusTimeout);
+            using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            own.CancelAfter(source.StatusTimeout);
             try
             {
-                var antwort = await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false);
-                foreach (var licht in antwort.Lights)
+                var response = await source.StatusAsync(own.Token).ConfigureAwait(false);
+                foreach (var lightState in response.Lights)
                 {
-                    antworten[licht.Key] = Licht(licht);
+                    responses[lightState.Key] = LightOf(lightState);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -435,42 +422,41 @@ public class ScribeStatusController : ControllerBase
             }
             catch (Exception ex)
             {
-                antworten[key] = new ApiStatusDto
+                responses[key] = new ApiStatusDto
                 {
                     Label = key,
                     Configured = true,
                     Light = "red",
                     RateLimited = false,
                     Message = ex is OperationCanceledException
-                        ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s"
-                        : Kurz(ex.Message),
+                        ? "timeout after " + (int)source.StatusTimeout.TotalSeconds + " s"
+                        : Short(ex.Message),
                 };
             }
         }
 
-        return Ok(antworten);
+        return Ok(responses);
     }
 
     /// <summary>
     /// SR-43: a traffic light from a source's self-report — in one place, so that the
     /// full call and the single call (LG-20) deliver the same shape.
     /// </summary>
-    /// <param name="licht">The source's light.</param>
+    /// <param name="lightState">The source's light.</param>
     /// <returns>The page's tile.</returns>
-    private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
+    private static ApiStatusDto LightOf(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight lightState) => new()
     {
-        // SR-43 (operator correction 01.12.2026: "please do not omit com net org api"): the
-        // label stays COMPLETE — address and " API" belong to the source's name.
-        Label = licht.Label,
-        Configured = licht.Configured,
-        Light = licht.Health switch
+// SR-43
+        Label = lightState.Label,
+        Configured = lightState.Configured,
+        Light = lightState.Health switch
         {
             Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Good => "green",
             Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn => "yellow",
             _ => "red",
         },
-        RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-        Message = Kurz(licht.Message),
+        RateLimited = lightState.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
+        Message = Short(lightState.Message),
     };
 
     /// <summary>
@@ -493,37 +479,32 @@ public class ScribeStatusController : ControllerBase
 
         var row = plugin.GetStatusStats();
 
-        // UP-33 (operator order 06.12.2026, verbatim: "i want the statistics to become live, e.g.
-        // being updated every page intervall"): the stored counters get the state of the
-        // RUNNING run added. `AddStatusCounters` only writes at the end of a run — without this addition
-        // the statistics jumped in one go instead of working along. Counting happens only while the run
-        // is running: after the end its numbers already stand in the row, a second addition would be
-        // double.
-        var laufAbruf = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
-        var laufAbgabe = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
-        long laufendAbruf = laufAbruf.Running ? 1 : 0;
-        long laufendAbgabe = laufAbgabe.Running ? 1 : 0;
+// UP-33
+        var runFetch = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
+        var runSubmission = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+        long runningFetch = runFetch.Running ? 1 : 0;
+        long runningSubmission = runSubmission.Running ? 1 : 0;
 
-        // LG-03: the quality counters ride along with the volume counters.
+        // LG-03: the quality counters ride langs with the volume counters.
         return Ok(new
         {
-            Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
-            Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
+            Uploaded = row.Uploaded + (runningSubmission * runSubmission.Uploaded),
+            Downloaded = row.Downloaded + (runningFetch * runFetch.Downloaded),
             // SR-34: files/subs — the live running run already carries its sub count.
-            DownloadedSubs = row.DownloadedSubs + (laufendAbruf * laufAbruf.DownloadedSubs),
-            RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
+            DownloadedSubs = row.DownloadedSubs + (runningFetch * runFetch.DownloadedSubs),
+            RejectedDownload = row.RejectedDownload + (runningFetch * runFetch.RejectedDownload),
             // SR-26: the sum alone left the question "what were the two?" open — here the
             // reasons stand alongside. Read from the row; a running run only enters its reasons at the end.
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
-            RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
-            FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
-            FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // UP-51
+            RejectedUpload = row.RejectedUpload + (runningSubmission * runSubmission.RejectedUpload),
+            FittedToAudio = row.FittedToAudio + (runningFetch * runFetch.FittedToAudio),
+            FittedToSubtitle = row.FittedToSubtitle + (runningFetch * runFetch.FittedToSubtitle), // UP-51
             BrokenReported = row.BrokenReported, // DL-16
-            SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // CF-17
-            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // CF-17
-            SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // SR-34
-            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (laufendAbgabe * laufAbgabe.SeasonPackSubsUploaded), // LG-05
-            UploadedSubs = row.UploadedSubs + (laufendAbgabe * laufAbgabe.UploadedSubs), //
+            SeasonPacksUploaded = row.SeasonPacksUploaded + (runningSubmission * runSubmission.SeasonPacksUploaded), // CF-17
+            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (runningFetch * runFetch.SeasonPacksDownloaded), // CF-17
+            SeasonPackSubs = row.SeasonPackSubs + (runningFetch * runFetch.SeasonPackSubs), // SR-34
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (runningSubmission * runSubmission.SeasonPackSubsUploaded), // LG-05
+            UploadedSubs = row.UploadedSubs + (runningSubmission * runSubmission.UploadedSubs), //
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -734,34 +715,19 @@ public class ScribeStatusController : ControllerBase
         // queued items due and armed its fire for 04:37 the next day, then ran normally at 10:30 and
         // 13:50 — its last row read ok, the lamp went green, and the backlog was still waiting.
         //
-        // Read from the coordinator rather than the stored row: the fire is live state, the row is a
-        // record. Keys are the worker keys, so every worker can hold one.
-        //  (operator instruction 06.12.2026, verbatim: "Only the lamp. From recovery-fires.json"):
-        // The fire comes from the durable copy, not from the coordinator's store. The
-        // store hides expired appointments (ST-01), the file does not — it says whether something
-        // is pending, even when the appointment has passed and nobody has picked it up. Without a fire the
-        // state of the run applies.
+// ST-01
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
-        if (TryReadFire("download", out DateTime feuerDownload, out _))
+        if (TryReadFire("download", out DateTime fireDownload, out _))
         {
-            pendingFires[Registry.WorkerRunRegistry.DownloadWorkerKey] = feuerDownload;
+            pendingFires[Registry.WorkerRunRegistry.DownloadWorkerKey] = fireDownload;
         }
 
-        if (TryReadFire("upload", out DateTime feuerUpload, out _))
+        if (TryReadFire("upload", out DateTime fireUpload, out _))
         {
-            pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = feuerUpload;
+            pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = fireUpload;
         }
 
-        // LG-17 (operator order 19.10.2026): the off state is NOT painted onto the lamps, and this
-        // endpoint does not carry it either — it rides on the deferral status line, which the quota
-        // answer feeds (ScribeQuotaService.LocalRateLimitState → `local.off`). The outcome, the detail and
-        // a pending fire here stay exactly as they are, so a run never disappears behind a switch.
-        // UP-27 (operator order 02.11.2026, "write a log line under the workers when a
-        // postprocessing is due. Line is dropped when started"): the armed moment is reported on its
-        // OWN field. It deliberately does NOT ride on the worker row: every finished upload run arms it,
-        // so the row would sit on yellow "defer" permanently and the light would stop meaning anything.
-        // LG-18 (operator instruction 19.11.2026): the deferred cycle has no worker row on
-        // which its report could hang — hence its own fields, as with postprocessing (UP-27).
+// LG-17, LG-18, UP-27
         DateTime? cycleDue = null;
         string? cycleWhy = null;
         int cycleAttempt = 0;
@@ -799,19 +765,11 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
-        // UP-33 (operator 21.12.2026, verbatim: "beides sollte reflektieren was gerade passiert"):
-        // while a direction works, its lamp IS the live state. The stored row is written when the run
-        // ends — and a deferral can be stored while the queue is still being worked through — so the
-        // page showed "defer" beside a moving bar on 21.12. The live progress is the truth for the
-        // moment; the row stays the truth for a finished run.
+// UP-33
         var liveDownload = Registry.LiveRunProgress.Get(upload: false);
         var liveUpload = Registry.LiveRunProgress.Get(upload: true);
 
-        // SR-42 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
-        // line and only when it is due. Nobody gave the order to write that in there"): the
-        // restart belongs to the workers list, not in the quota box. Only a
-        // PENDING fire is reported — GetPendingFires already omits expired appointments (ST-01), and the
-        // fetch is the direction in question (ss, os, subdl).
+// SR-42, ST-01
         DateTime? recoveryFire = null;
         if (workerFires.TryGetValue(
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.DownloadWorkerKey,
@@ -896,11 +854,7 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-        // RS-11-Nachtrag 5 (Betreiber 29.12.2026): Kind bleibt die echte Art (day/hour/database/
-        // oshash/postprocess/refetch); ein bool Respaced sagt, dass der Termin wegen Lock-Spacing
-        // verschoben wurde. Day/hour tragen das Token "respaced" (lock-busy/rate-limit respacing),
-        // die Wartungs-Slots tragen "lockbusy", und der refetch-Anker aus GetCycleDeferral ist der
-        // deferred cycle anchor.
+// RS-11
         var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At, int RetryCount, int RetryLimit)>();
         try
         {
@@ -945,11 +899,7 @@ public class ScribeStatusController : ControllerBase
                     }
                 }
 
-                // RS-11-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
-                // switches. Both on → both; only download → download; only upload → upload; neither →
-                // the refetch row is omitted entirely, unless the library id correction worker is
-                // enabled, in which case the cycle still runs and the row shows a seed cycle without
-                // a direction pipeline.
+// RS-11
                 string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
                     : cfg.AnyDownloadEnabled ? "download"
                     : cfg.AnyUploadEnabled ? "upload"
@@ -1083,11 +1033,7 @@ public class ScribeStatusController : ControllerBase
                 Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
-            // RS-11-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
-            // Empty directions are omitted by the page, not by the endpoint.
-            // RS-11-Nachtrag 7 (operator instruction 29.12.2026): RetryCount is the already-consumed
-            // counter (0 = none); RetryLimit is 16 for respaced rows or the configured fire cap for
-            // day/hour rows (0 = no counter). The page computes the displayed x as min(count + 1, limit).
+// ISO-8601, RS-11
             FireNext = fireNextItems.Select(x => new
             {
                 x.Direction,
@@ -1109,11 +1055,7 @@ public class ScribeStatusController : ControllerBase
                 Ended = r.Ended?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload),
                 Detail = LiveDetail(r.Id, r.Detail, liveDownload, liveUpload),
-                // UP-25 (operator order 02.11.2026): while a worker runs, the dry flag is the LIVE one.
-                // The stored row is written when the run ENDS ("run" can also be written by the wait cap
-                // of a cycle that is still working), so reading the row alone left "run" without the
-                // marker exactly when the operator was watching. The live configuration is the truth
-                // during a run; the stored flag stays the truth for a finished one.
+// UP-25
                 DryRun = IsLive(r) ? LiveDryFlag(r) : r.DryRun,
                 // LG-18: per worker, plus the moment the fire is due so the page can name it.
                 Deferred = workerFires.ContainsKey(r.Id),
@@ -1182,16 +1124,16 @@ public class ScribeStatusController : ControllerBase
     /// </summary>
     /// <param name="gespeichert">The stored JSON.</param>
     /// <returns>Reason → count, empty when nothing was recorded.</returns>
-    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? gespeichert)
+    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? storedValue)
     {
-        if (string.IsNullOrWhiteSpace(gespeichert))
+        if (string.IsNullOrWhiteSpace(storedValue))
         {
             return new Dictionary<string, int>();
         }
 
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert)
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(storedValue)
                 ?? new Dictionary<string, int>();
         }
         catch (System.Text.Json.JsonException)
@@ -1249,7 +1191,7 @@ public class ScribeStatusController : ControllerBase
         catch (Exception ex)
         {
             dto.Light = "red";
-            dto.Message = Kurz(ex.Message);
+            dto.Message = Short(ex.Message);
         }
 
         return dto;
@@ -1409,11 +1351,8 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
-        // SR-43 (operator instruction 01.12.2026: "cut the lamp texts so short that everything fits in one phone line
-        // inclucive system messages like the ssl connect...."): a system message is a state,
-        // not a stack trace. Known cases get one word, everything else is truncated; the full text
-        // still stands in the log, where one needs it.
-    private static string Kurz(string? text)
+// SR-43
+    private static string Short(string? text)
         {
         if (string.IsNullOrWhiteSpace(text))
         {

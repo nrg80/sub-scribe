@@ -96,23 +96,23 @@ public static class Provenance
             return null;
         }
 
-        string wert = origin.Trim();
+        string value = origin.Trim();
 
         // CF-23: what is searched for is the enumeration value whose KEY matches the stored name.
         // The one exception is the fourth source: its stored name (<c>os</c>) is not the name
         // of its enumeration value — it therefore stands here as the only special case, until step B
         // removes the enumeration from the store entirely.
-        if (string.Equals(wert, OpenSubtitles, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(value, OpenSubtitles, StringComparison.OrdinalIgnoreCase))
         {
             return SubtitleProvider.OpenSubtitles;
         }
 
-        foreach (SubtitleProvider kandidat in Enum.GetValues<SubtitleProvider>())
+        foreach (SubtitleProvider currentCandidate in Enum.GetValues<SubtitleProvider>())
         {
-            if (kandidat != SubtitleProvider.OpenSubtitles
-                && string.Equals(Sources.SourceSwitches.KeyOf(kandidat), wert, StringComparison.OrdinalIgnoreCase))
+            if (currentCandidate != SubtitleProvider.OpenSubtitles
+                && string.Equals(Sources.SourceSwitches.KeyOf(currentCandidate), value, StringComparison.OrdinalIgnoreCase))
             {
-                return kandidat;
+                return currentCandidate;
             }
         }
 
@@ -170,8 +170,8 @@ public static class Provenance
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
     /// <returns>The sentence for the log, or null.</returns>
     public static string? OriginBlockedReason(string? origin)
-        => Parse(origin) is { } bekannt
-            ? "origin:" + Name(bekannt) + " — downloaded there, never uploaded"
+        => Parse(origin) is { } known
+            ? "origin:" + Name(known) + " — downloaded there, never uploaded"
             : null;
 
     /// <summary>

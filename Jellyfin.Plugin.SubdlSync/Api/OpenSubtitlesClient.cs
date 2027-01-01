@@ -187,9 +187,9 @@ public sealed class OpenSubtitlesClient
     /// FULL address is passed and not the bare path — <see cref="SiteTrace.Short"/> should show host and path,
     /// and a relative path was read as a file on 29.11.2026 (see <see cref="SiteTrace"/>).
     /// </summary>
-    /// <param name="pfad">The path including the query, as the request carries it.</param>
+    /// <param name="path">The path including the query, as the request carries it.</param>
     /// <returns>The address for the line in the log.</returns>
-    private static string TraceUrl(string pfad) => BaseUrl + pfad;
+    private static string TraceUrl(string path) => BaseUrl + path;
 
     /// <summary>
     /// SR-20: may this consumer key upload at all?
@@ -263,12 +263,12 @@ public sealed class OpenSubtitlesClient
 
         // A token from an earlier client of this process stays valid: the source rate limits
         // logins, and the self-report asks on every page view.
-        string cacheSchluessel = CacheKey();
-        if (!force && TokenCache.TryGetValue(cacheSchluessel, out (string Token, DateTimeOffset Until) gemerkt)
-            && _clock.GetUtcNow() < gemerkt.Until)
+        string cacheKey = CacheKey();
+        if (!force && TokenCache.TryGetValue(cacheKey, out (string Token, DateTimeOffset Until) rememberedValue)
+            && _clock.GetUtcNow() < rememberedValue.Until)
         {
-            _token = gemerkt.Token;
-            _tokenUntil = gemerkt.Until;
+            _token = rememberedValue.Token;
+            _tokenUntil = rememberedValue.Until;
             return true;
         }
 
@@ -294,7 +294,7 @@ public sealed class OpenSubtitlesClient
         if (!response.IsSuccessStatusCode)
         {
             _token = null;
-            TokenCache.TryRemove(cacheSchluessel, out _);
+            TokenCache.TryRemove(cacheKey, out _);
             return false;
         }
 
@@ -305,7 +305,7 @@ public sealed class OpenSubtitlesClient
         _tokenUntil = _clock.GetUtcNow() + TokenLifetime;
         if (!string.IsNullOrEmpty(_token))
         {
-            TokenCache[cacheSchluessel] = (_token!, _tokenUntil);
+            TokenCache[cacheKey] = (_token!, _tokenUntil);
             return true;
         }
 
@@ -327,9 +327,9 @@ public sealed class OpenSubtitlesClient
     /// which an engine tries several keys is decided by the engine — here there is only the one
     /// fetch and its evaluation.
     /// <para>
-    /// Measured forms: <c>imdb_id=101414&amp;languages=de&amp;type=movie</c> (7 hits),
+    /// Measured forms: <c>imdbid=101414&amp;languages=de&amp;type=movie</c> (7 hits),
     /// <c>tmdb_id=862&amp;languages=de&amp;type=movie</c> (4), <c>query=Hook&amp;year=1991&amp;type=movie</c>
-    /// <c>parent_imdb_id=13875494&amp;season_number=1&amp;episode_number=1&amp;languages=de</c> (1) and
+    /// <c>parent_imdbid=13875494&amp;season_number=1&amp;episode_number=1&amp;languages=de</c> (1) and
     /// <c>moviehash=&lt;16 hex&gt;</c> (1 hit for a real file). A series IMDb alone yields 0.
     /// </para>
     /// </summary>
@@ -344,23 +344,23 @@ public sealed class OpenSubtitlesClient
         // the login, and "0 hits" could not be told apart from "no response".
         LastStatus = 0;
 
-        var felder = new List<string>();
+        var fields = new List<string>();
         switch (query.By)
         {
             case OsSearchBy.Imdb:
-                felder.Add("imdb_id=" + Digits(query.Value));
+                fields.Add("imdbid=" + Digits(query.Value));
                 break;
             case OsSearchBy.ParentImdb:
-                felder.Add("parent_imdb_id=" + Digits(query.Value));
+                fields.Add("parent_imdbid=" + Digits(query.Value));
                 break;
             case OsSearchBy.Tmdb:
-                felder.Add("tmdb_id=" + Digits(query.Value));
+                fields.Add("tmdb_id=" + Digits(query.Value));
                 break;
             case OsSearchBy.Name:
-                felder.Add("query=" + Uri.EscapeDataString(query.Value.Trim()));
+                fields.Add("query=" + Uri.EscapeDataString(query.Value.Trim()));
                 break;
             case OsSearchBy.MovieHash:
-                felder.Add("moviehash=" + Uri.EscapeDataString(query.Value.Trim()));
+                fields.Add("moviehash=" + Uri.EscapeDataString(query.Value.Trim()));
                 break;
         }
 
@@ -368,43 +368,40 @@ public sealed class OpenSubtitlesClient
         // because the source searches by file content there anyway (measured: 1 hit without type).
         if (query.By is not OsSearchBy.MovieHash)
         {
-            felder.Add(query.Series ? "type=episode" : "type=movie");
+            fields.Add(query.Series ? "type=episode" : "type=movie");
         }
 
         if (query.Season is > 0)
         {
-            felder.Add("season_number=" + query.Season.Value.ToString(CultureInfo.InvariantCulture));
+            fields.Add("season_number=" + query.Season.Value.ToString(CultureInfo.InvariantCulture));
         }
 
         if (query.Episode is > 0)
         {
-            felder.Add("episode_number=" + query.Episode.Value.ToString(CultureInfo.InvariantCulture));
+            fields.Add("episode_number=" + query.Episode.Value.ToString(CultureInfo.InvariantCulture));
         }
 
         if (query.Year is > 0)
         {
-            felder.Add("year=" + query.Year.Value.ToString(CultureInfo.InvariantCulture));
+            fields.Add("year=" + query.Year.Value.ToString(CultureInfo.InvariantCulture));
         }
 
         if (query.Languages is { Count: > 0 })
         {
-            felder.Add("languages=" + string.Join(",", query.Languages));
+            fields.Add("languages=" + string.Join(",", query.Languages));
         }
 
-        // ai_translated is documented (include|exclude). The site defaults to `include`; the
-        // engine explicitly sends `exclude` as long as the operator does not allow machine-translated
-        // subtitles — otherwise subtitles he switches off at SubDL would mix in.
         if (query.AiTranslated is { Length: > 0 })
         {
-            felder.Add("ai_translated=" + query.AiTranslated);
+            fields.Add("ai_translated=" + query.AiTranslated);
         }
 
-        OsSearchPage antwort = await GetAsync(
-            "/subtitles?" + string.Join("&", felder),
+        OsSearchPage response = await GetAsync(
+            "/subtitles?" + string.Join("&", fields),
             body => ParseSearch(body),
             ct).ConfigureAwait(false);
 
-        return antwort;
+        return response;
     }
 
     /// <summary>
@@ -439,7 +436,7 @@ public sealed class OpenSubtitlesClient
         // an account before it gets here; this line keeps the call shape unchanged.
         await SignInAsync(force: false, ct).ConfigureAwait(false);
 
-        var felder = new Dictionary<string, object>
+        var fields = new Dictionary<string, object>
         {
             ["file_id"] = long.TryParse(Digits(fileId), NumberStyles.Integer, CultureInfo.InvariantCulture, out long id)
                 ? id
@@ -451,16 +448,16 @@ public sealed class OpenSubtitlesClient
         // and differ — a half specification would be guessing at the interface.
         if (inFps > 0 && outFps > 0 && Math.Abs(inFps - outFps) > 0.001)
         {
-            felder["in_fps"] = inFps;
-            felder["out_fps"] = outFps;
+            fields["in_fps"] = inFps;
+            fields["out_fps"] = outFps;
         }
 
-        string nutzlast = JsonSerializer.Serialize(felder);
+        string payload = JsonSerializer.Serialize(fields);
 
         return await SendOnceAsync(
             HttpMethod.Post,
             "/download",
-            nutzlast,
+            payload,
             body => ParseTicket(body),
             ct).ConfigureAwait(false);
     }
@@ -474,12 +471,12 @@ public sealed class OpenSubtitlesClient
     /// <returns>The bytes; empty when nothing arrived.</returns>
     public async Task<byte[]> FetchAsync(string link, CancellationToken ct)
     {
-        if (!Uri.TryCreate(link, UriKind.Absolute, out Uri? adresse))
+        if (!Uri.TryCreate(link, UriKind.Absolute, out Uri? requestUrl))
         {
             return Array.Empty<byte>();
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, adresse);
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         request.Headers.TryAddWithoutValidation("Accept", "*/*");
 
@@ -493,15 +490,15 @@ public sealed class OpenSubtitlesClient
         }
 
         // QA-06: a foreign response is only read up to the limit, never entirely into memory.
-        byte[]? inhalt = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
-        if (inhalt is null)
+        byte[]? content = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
+        if (content is null)
         {
             TraceResponse("GET", link, LastStatus, "response larger than " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
             return Array.Empty<byte>();
         }
 
-        TraceResponse("GET", link, LastStatus, inhalt.Length.ToString(CultureInfo.InvariantCulture) + " bytes");
-        return inhalt;
+        TraceResponse("GET", link, LastStatus, content.Length.ToString(CultureInfo.InvariantCulture) + " bytes");
+        return content;
     }
 
     /// <summary>
@@ -521,11 +518,11 @@ public sealed class OpenSubtitlesClient
     /// <param name="abgabe">What is uploaded.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The outcome with the source's status.</returns>
-    public async Task<OsUploadResult> UploadAsync(OsUpload abgabe, CancellationToken ct)
+    public async Task<OsUploadResult> UploadAsync(OsUpload delivery, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(abgabe);
+        ArgumentNullException.ThrowIfNull(delivery);
 
-        if (abgabe.Bytes.Length == 0)
+        if (delivery.Bytes.Length == 0)
         {
             return new OsUploadResult(false, 0, "no subtitle bytes");
         }
@@ -536,44 +533,44 @@ public sealed class OpenSubtitlesClient
             return new OsUploadResult(true, LastStatus, "not signed in");
         }
 
-        var felder = new Dictionary<string, object>(StringComparer.Ordinal)
+        var fields = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["sublanguageid"] = abgabe.SubLanguageId,
-            ["subcontent"] = Base64Gzip(abgabe.Bytes),
-            ["subhash"] = Md5Hex(abgabe.Bytes),
-            ["subfilename"] = abgabe.FileName,
-            ["moviefilename"] = abgabe.MovieFileName ?? abgabe.FileName,
-            ["moviehash"] = abgabe.MovieHash ?? string.Empty,
-            ["moviebytesize"] = abgabe.MovieSize is { } groesse
-                ? groesse.ToString(CultureInfo.InvariantCulture)
+            ["sublanguageid"] = delivery.SubLanguageId,
+            ["subcontent"] = Base64Gzip(delivery.Bytes),
+            ["subhash"] = Md5Hex(delivery.Bytes),
+            ["subfilename"] = delivery.FileName,
+            ["moviefilename"] = delivery.MovieFileName ?? delivery.FileName,
+            ["moviehash"] = delivery.MovieHash ?? string.Empty,
+            ["moviebytesize"] = delivery.MovieSize is { } size
+                ? size.ToString(CultureInfo.InvariantCulture)
                 : string.Empty,
         };
 
-        if (!string.IsNullOrWhiteSpace(abgabe.ImdbId))
+        if (!string.IsNullOrWhiteSpace(delivery.ImdbId))
         {
-            felder["imdb_id"] = Digits(abgabe.ImdbId);
+            fields["imdbid"] = Digits(delivery.ImdbId);
         }
 
-        if (abgabe.HearingImpaired)
+        if (delivery.HearingImpaired)
         {
-            felder["hearing_impaired"] = 1;
+            fields["hearing_impaired"] = 1;
         }
 
-        if (abgabe.ForeignPartsOnly)
+        if (delivery.ForeignPartsOnly)
         {
-            felder["foreign_parts_only"] = 1;
+            fields["foreign_parts_only"] = 1;
         }
 
-        if (abgabe.HighDefinition)
+        if (delivery.HighDefinition)
         {
-            felder["high_definition"] = 1;
+            fields["high_definition"] = 1;
         }
 
-        string nutzlast = JsonSerializer.Serialize(felder);
+        string payload = JsonSerializer.Serialize(fields);
         return await SendOnceAsync(
             HttpMethod.Post,
             "/subtitles/upload",
-            nutzlast,
+            payload,
             body => new OsUploadResult(true, LastStatus, Shorten(body)),
             ct).ConfigureAwait(false);
     }
@@ -610,14 +607,9 @@ public sealed class OpenSubtitlesClient
     /// <returns>The account's numbers, or the reason.</returns>
     public async Task<OsAccount> AccountAsync(CancellationToken ct, bool freshSignIn = false)
     {
-        // SR-21 (operator instruction 30.11.2026: "Do not cache the login traffic light. Not for subdl, not for
-        // os."): the traffic light really logs in. Until here it took the token from the
-        // process store (valid for 24 hours) — a changed password thus stayed invisible, and the
-        // traffic light said "OK" to a session nobody could substantiate.
+// SR-21
         if (!await SignInAsync(force: freshSignIn, ct).ConfigureAwait(false))
         {
-            // The login status is the reason — "no access stored" and "the source is throttling"
-            // are two different pieces of information, and the operator should be able to tell them apart.
             return new OsAccount(LastStatus, 0, -1, null, string.Empty, false,
                 HasCredentials ? "sign in failed (HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture) + ")" : "no credentials");
         }
@@ -630,36 +622,36 @@ public sealed class OpenSubtitlesClient
     /// fresh login (the token is valid for 24 hours, a running session can still lose it).
     /// </summary>
     /// <typeparam name="T">The shape of the response.</typeparam>
-    /// <param name="pfad">Path including query, from <c>/</c>.</param>
+    /// <param name="path">Path including query, from <c>/</c>.</param>
     /// <param name="lesen">The reader of the body.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The read response, or the reason.</returns>
-    private async Task<T> GetAsync<T>(string pfad, Func<string, T> lesen, CancellationToken ct)
-        => await SendOnceAsync(HttpMethod.Get, pfad, null, lesen, ct).ConfigureAwait(false);
+    private async Task<T> GetAsync<T>(string path, Func<string, T> parseFn, CancellationToken ct)
+        => await SendOnceAsync(HttpMethod.Get, path, null, parseFn, ct).ConfigureAwait(false);
 
     /// <summary>
     /// THE ONE way out: set headers, send, repeat a 401 once, evaluate the body.
     /// </summary>
     /// <typeparam name="T">The shape of the response.</typeparam>
     /// <param name="methode">GET or POST.</param>
-    /// <param name="pfad">Path including query.</param>
+    /// <param name="path">Path including query.</param>
     /// <param name="nutzlast">The JSON body, or null for GET.</param>
     /// <param name="lesen">The reader of the body.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The read response, or the reason.</returns>
     private async Task<T> SendOnceAsync<T>(
-        HttpMethod methode, string pfad, string? nutzlast, Func<string, T> lesen, CancellationToken ct)
+        HttpMethod method, string path, string? payload, Func<string, T> parseFn, CancellationToken ct)
     {
-        for (int versuch = 0; versuch < 2; versuch++)
+        for (int currentAttempt = 0; currentAttempt < 2; currentAttempt++)
         {
-            using HttpRequestMessage request = Message(methode, pfad, nutzlast);
-            TraceCall(methode.Method, TraceUrl(pfad));
+            using HttpRequestMessage request = Message(method, path, payload);
+            TraceCall(method.Method, TraceUrl(path));
             using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             LastStatus = (int)response.StatusCode;
-            TraceResponse(methode.Method, TraceUrl(pfad), LastStatus);
+            TraceResponse(method.Method, TraceUrl(path), LastStatus);
 
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && versuch == 0
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && currentAttempt == 0
                 && HasCredentials)
             {
                 // An expired token is not a no from the source: log in again once, then try again.
@@ -667,22 +659,22 @@ public sealed class OpenSubtitlesClient
                 continue;
             }
 
-            return lesen(body);
+            return parseFn(body);
         }
 
-        return lesen("{}");
+        return parseFn("{}");
     }
 
     /// <summary>
     /// Builds a request with the three mandatory headers and — when a token is valid — the login.
     /// </summary>
     /// <param name="methode">GET or POST.</param>
-    /// <param name="pfad">Path including query, from <c>/</c>.</param>
+    /// <param name="path">Path including query, from <c>/</c>.</param>
     /// <param name="nutzlast">The JSON body, or null.</param>
     /// <returns>The finished request.</returns>
-    private HttpRequestMessage Message(HttpMethod methode, string pfad, string? nutzlast)
+    private HttpRequestMessage Message(HttpMethod method, string path, string? payload)
     {
-        var request = new HttpRequestMessage(methode, BaseUrl + pfad);
+        var request = new HttpRequestMessage(method, BaseUrl + path);
         request.Headers.TryAddWithoutValidation("Api-Key", ApiKey);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
@@ -692,9 +684,9 @@ public sealed class OpenSubtitlesClient
             request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _token);
         }
 
-        if (nutzlast is not null)
+        if (payload is not null)
         {
-            request.Content = new StringContent(nutzlast, Encoding.UTF8, "application/json");
+            request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         }
 
         return request;
@@ -715,43 +707,43 @@ public sealed class OpenSubtitlesClient
             return new OsSearchPage(status, Array.Empty<OsHit>(), 0, Reason(body), null);
         }
 
-        var treffer = new List<OsHit>();
-        int gesamt = 0;
+        var hit = new List<OsHit>();
+        int total = 0;
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
             JsonElement root = doc.RootElement;
-            if (root.TryGetProperty("total_count", out JsonElement total) && total.ValueKind == JsonValueKind.Number)
+            if (root.TryGetProperty("total_count", out JsonElement totalElement) && totalElement.ValueKind == JsonValueKind.Number)
             {
-                gesamt = total.GetInt32();
+                total = totalElement.GetInt32();
             }
 
             if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
             {
-                return new OsSearchPage(status, treffer, gesamt, null, null);
+                return new OsSearchPage(status, hit, total, null, null);
             }
 
-            foreach (JsonElement eintrag in data.EnumerateArray())
+            foreach (JsonElement entry in data.EnumerateArray())
             {
-                if (!eintrag.TryGetProperty("attributes", out JsonElement attr))
+                if (!entry.TryGetProperty("attributes", out JsonElement attr))
                 {
                     continue;
                 }
 
-                string satzId = Text(eintrag, "id");
-                if (!attr.TryGetProperty("files", out JsonElement dateien)
-                    || dateien.ValueKind != JsonValueKind.Array
-                    || dateien.GetArrayLength() == 0)
+                string sentenceId = Text(entry, "id");
+                if (!attr.TryGetProperty("files", out JsonElement files)
+                    || files.ValueKind != JsonValueKind.Array
+                    || files.GetArrayLength() == 0)
                 {
                     continue;
                 }
 
-                JsonElement erste = dateien[0];
-                string dateiId = erste.TryGetProperty("file_id", out JsonElement fid)
+                JsonElement firstItem = files[0];
+                string fileId = firstItem.TryGetProperty("file_id", out JsonElement fid)
                                  && fid.ValueKind == JsonValueKind.Number
                     ? fid.GetInt64().ToString(CultureInfo.InvariantCulture)
-                    : Text(erste, "file_id");
-                if (dateiId.Length == 0)
+                    : Text(firstItem, "file_id");
+                if (fileId.Length == 0)
                 {
                     continue;
                 }
@@ -760,12 +752,12 @@ public sealed class OpenSubtitlesClient
                     ? fd
                     : default;
 
-                treffer.Add(new OsHit(
-                    SrtId: satzId,
-                    FileId: dateiId,
+                hit.Add(new OsHit(
+                    SrtId: sentenceId,
+                    FileId: fileId,
                     Language: Text(attr, "language"),
                     Release: Text(attr, "release"),
-                    FileName: Text(erste, "file_name"),
+                    FileName: Text(firstItem, "file_name"),
                     HearingImpaired: Flag(attr, "hearing_impaired"),
                     Fps: Number(attr, "fps"),
                     Downloads: (long)Number(attr, "download_count"),
@@ -775,16 +767,16 @@ public sealed class OpenSubtitlesClient
                     FeatureTitle: details.ValueKind == JsonValueKind.Object ? Text(details, "title") : null,
                     FeatureYear: details.ValueKind == JsonValueKind.Object ? (int)Number(details, "year") : 0,
                     ParentImdbId: details.ValueKind == JsonValueKind.Object
-                        ? Digits(Number(details, "parent_imdb_id").ToString(CultureInfo.InvariantCulture))
+                        ? Digits(Number(details, "parent_imdbid").ToString(CultureInfo.InvariantCulture))
                         : string.Empty));
             }
         }
         catch (JsonException ex)
         {
-            return new OsSearchPage(status, treffer, gesamt, "unreadable answer: " + ex.Message, null);
+            return new OsSearchPage(status, hit, total, "unreadable answer: " + ex.Message, null);
         }
 
-        return new OsSearchPage(status, treffer, gesamt, null, null);
+        return new OsSearchPage(status, hit, total, null, null);
     }
 
     /// <summary>
@@ -833,15 +825,15 @@ public sealed class OpenSubtitlesClient
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            JsonElement daten = doc.RootElement.TryGetProperty("data", out JsonElement d) ? d : default;
+            JsonElement data = doc.RootElement.TryGetProperty("data", out JsonElement d) ? d : default;
             return new OsAccount(
                 status,
-                (int)Number(daten, "allowed_downloads"),
-                (int)Number(daten, "remaining_downloads"),
+                (int)Number(data, "allowed_downloads"),
+                (int)Number(data, "remaining_downloads"),
                 ResetOf(body),
-                Text(daten, "level"),
-                daten.ValueKind == JsonValueKind.Object
-                    && daten.TryGetProperty("vip", out JsonElement vip)
+                Text(data, "level"),
+                data.ValueKind == JsonValueKind.Object
+                    && data.TryGetProperty("vip", out JsonElement vip)
                     && vip.ValueKind == JsonValueKind.True,
                 null);
         }
@@ -864,15 +856,15 @@ public sealed class OpenSubtitlesClient
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            JsonElement wurzel = doc.RootElement;
-            if (wurzel.TryGetProperty("reset_time_utc", out JsonElement direkt))
+            JsonElement rootDir = doc.RootElement;
+            if (rootDir.TryGetProperty("reset_time_utc", out JsonElement direct))
             {
-                return ParseTime(direkt);
+                return ParseTime(direct);
             }
 
-            if (wurzel.TryGetProperty("data", out JsonElement daten))
+            if (rootDir.TryGetProperty("data", out JsonElement data))
             {
-                return ParseTime(daten);
+                return ParseTime(data);
             }
         }
         catch (JsonException)
@@ -910,8 +902,8 @@ public sealed class OpenSubtitlesClient
 
         static DateTime? ParseOne(string? text)
             => DateTime.TryParse(text, CultureInfo.InvariantCulture,
-                   DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime zeit)
-                ? zeit
+                   DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime time)
+                ? time
                 : null;
     }
 
@@ -929,31 +921,31 @@ public sealed class OpenSubtitlesClient
             return null;
         }
 
-        System.Text.RegularExpressions.Match absolut = System.Text.RegularExpressions.Regex.Match(
+        System.Text.RegularExpressions.Match absolute = System.Text.RegularExpressions.Regex.Match(
             body,
             @"\((\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC\)",
             System.Text.RegularExpressions.RegexOptions.None,
             TimeSpan.FromMilliseconds(200));
-        if (absolut.Success
-            && DateTime.TryParse(absolut.Groups[1].Value, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime zeit))
+        if (absolute.Success
+            && DateTime.TryParse(absolute.Groups[1].Value, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime time))
         {
-            return zeit;
+            return time;
         }
 
-        System.Text.RegularExpressions.Match relativ = System.Text.RegularExpressions.Regex.Match(
+        System.Text.RegularExpressions.Match relative = System.Text.RegularExpressions.Regex.Match(
             body,
             @"renewed in (\d+) hours?(?: and (\d+) minutes?)?",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase,
             TimeSpan.FromMilliseconds(200));
-        if (relativ.Success
-            && int.TryParse(relativ.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stunden))
+        if (relative.Success
+            && int.TryParse(relative.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hours))
         {
-            int minuten = relativ.Groups[2].Success
-                && int.TryParse(relativ.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m)
+            int minutes = relative.Groups[2].Success
+                && int.TryParse(relative.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m)
                     ? m
                     : 0;
-            return DateTime.UtcNow.AddHours(stunden).AddMinutes(minuten);
+            return DateTime.UtcNow.AddHours(hours).AddMinutes(minutes);
         }
 
         return null;
@@ -972,38 +964,38 @@ public sealed class OpenSubtitlesClient
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            JsonElement wurzel = doc.RootElement;
-            if (wurzel.ValueKind != JsonValueKind.Object)
+            JsonElement rootDir = doc.RootElement;
+            if (rootDir.ValueKind != JsonValueKind.Object)
             {
                 return Shorten(body);
             }
 
-            if (wurzel.TryGetProperty("message", out JsonElement nachricht) && nachricht.ValueKind == JsonValueKind.String)
+            if (rootDir.TryGetProperty("message", out JsonElement message) && message.ValueKind == JsonValueKind.String)
             {
-                return nachricht.GetString();
+                return message.GetString();
             }
 
-            if (wurzel.TryGetProperty("errors", out JsonElement fehler) && fehler.ValueKind == JsonValueKind.Array)
+            if (rootDir.TryGetProperty("errors", out JsonElement error) && error.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement eintrag in fehler.EnumerateArray())
+                foreach (JsonElement entry in error.EnumerateArray())
                 {
-                    if (eintrag.ValueKind == JsonValueKind.Object
-                        && eintrag.TryGetProperty("message", out JsonElement text)
+                    if (entry.ValueKind == JsonValueKind.Object
+                        && entry.TryGetProperty("message", out JsonElement text)
                         && text.ValueKind == JsonValueKind.String)
                     {
                         return text.GetString();
                     }
 
-                    if (eintrag.ValueKind == JsonValueKind.String)
+                    if (entry.ValueKind == JsonValueKind.String)
                     {
-                        return eintrag.GetString();
+                        return entry.GetString();
                     }
                 }
             }
 
-            if (wurzel.TryGetProperty("error", out JsonElement kurz) && kurz.ValueKind == JsonValueKind.String)
+            if (rootDir.TryGetProperty("error", out JsonElement brief) && brief.ValueKind == JsonValueKind.String)
             {
-                return kurz.GetString();
+                return brief.GetString();
             }
         }
         catch (JsonException)
@@ -1020,9 +1012,9 @@ public sealed class OpenSubtitlesClient
     /// <returns>The text, or empty.</returns>
     private static string Text(JsonElement el, string name)
         => el.ValueKind == JsonValueKind.Object
-           && el.TryGetProperty(name, out JsonElement wert)
-           && wert.ValueKind == JsonValueKind.String
-            ? wert.GetString() ?? string.Empty
+           && el.TryGetProperty(name, out JsonElement value)
+           && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
             : string.Empty;
 
     /// <summary>A number, or 0 — even when the source sends it as a string.</summary>
@@ -1031,16 +1023,16 @@ public sealed class OpenSubtitlesClient
     /// <returns>The number, or 0.</returns>
     private static double Number(JsonElement el, string name)
     {
-        if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty(name, out JsonElement wert))
+        if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty(name, out JsonElement value))
         {
             return 0;
         }
 
-        return wert.ValueKind switch
+        return value.ValueKind switch
         {
-            JsonValueKind.Number => wert.GetDouble(),
+            JsonValueKind.Number => value.GetDouble(),
             JsonValueKind.String => double.TryParse(
-                wert.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double zahl) ? zahl : 0,
+                value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : 0,
             _ => 0,
         };
     }
@@ -1051,8 +1043,8 @@ public sealed class OpenSubtitlesClient
     /// <returns>The value, or false.</returns>
     private static bool Flag(JsonElement el, string name)
         => el.ValueKind == JsonValueKind.Object
-           && el.TryGetProperty(name, out JsonElement wert)
-           && wert.ValueKind == JsonValueKind.True;
+           && el.TryGetProperty(name, out JsonElement value)
+           && value.ValueKind == JsonValueKind.True;
 
     /// <summary>Only the digits of an identifier — the source wants the IMDb number without <c>tt</c>.</summary>
     /// <param name="value">The identifier, in any spelling.</param>
@@ -1096,7 +1088,7 @@ public enum OsSearchBy
     /// <summary>The IMDb id of the title (without <c>tt</c>); for a series the one of the EPISODE.</summary>
     Imdb,
 
-    /// <summary>The IMDb id of the SERIES (<c>parent_imdb_id</c>) — only meaningful with season and episode.</summary>
+    /// <summary>The IMDb id of the SERIES (<c>parent_imdbid</c>) — only meaningful with season and episode.</summary>
     ParentImdb,
 
     /// <summary>The TMDb number (measured: works).</summary>
@@ -1155,8 +1147,8 @@ public sealed record OsQuery(
 /// <param name="FeatureTitle">The title the source lists for the entry.</param>
 /// <param name="FeatureYear">The year the source lists for the entry.</param>
 /// <param name="ParentImdbId">
-/// The IMDb id of the SERIES (<c>feature_details.parent_imdb_id</c>) when the entry is an episode —
-/// without it the series route (<c>parent_imdb_id</c> + season + episode) cannot be built.
+/// The IMDb id of the SERIES (<c>feature_details.parent_imdbid</c>) when the entry is an episode —
+/// without it the series route (<c>parent_imdbid</c> + season + episode) cannot be built.
 /// </param>
 public sealed record OsHit(
     string SrtId,

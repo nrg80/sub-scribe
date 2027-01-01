@@ -56,11 +56,11 @@ public class ScribeDiagnosticsController : ControllerBase
             // CF-23: this endpoint only READS. That is why it takes the rows without tracking — otherwise
             // it would hang around 13,000 rows permanently in the shared context (CF-23: 31,117 tracked
             // rows measured). The clock beside it is for the debug line at the end.
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
-            var gelesen = 0;
+            var clockWatch = System.Diagnostics.Stopwatch.StartNew();
+            var readCounts = 0;
 
             var counters = db.Counters.ReadOnlySnapshot();
-            gelesen += counters.Count;
+            readCounts += counters.Count;
             var notFoundCounters = counters
                 .Where(c => c.Key.StartsWith("not-found:", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(c => c.Value)
@@ -80,7 +80,7 @@ public class ScribeDiagnosticsController : ControllerBase
             var runs = db.Runs.ReadOnlySnapshot().OrderByDescending(r => r.Started).Take(20).ToList();
             var oshashes = db.Oshashes.CountReadOnly();
             var burnedCandidates = db.BadApples.CountReadOnly();
-            gelesen += embeds.Count + sidecars.Count + media.Count + runs.Count;
+            readCounts += embeds.Count + sidecars.Count + media.Count + runs.Count;
 
             var mediaByUploadState = media
                 .GroupBy(m => m.SubtitlesUploadedAt != null)
@@ -167,13 +167,13 @@ public class ScribeDiagnosticsController : ControllerBase
             // CF-23: one debug line per call — how many rows were read, how long it took and
             // how many rows the context tracks afterwards. Without it the log only says THAT someone reported,
             // not what the call cost.
-            uhr.Stop();
+            clockWatch.Stop();
             Pipeline.LogUtil.Detail(
                 plugin.Configuration.LogMode,
                 _logger,
                 "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (CF-23)",
-                gelesen,
-                uhr.ElapsedMilliseconds,
+                readCounts,
+                clockWatch.ElapsedMilliseconds,
                 TrackedRowCount(db.Context));
 
             return Ok(result);
@@ -227,7 +227,7 @@ public class ScribeDiagnosticsController : ControllerBase
     /// <param name="db">The shared database access (only for the row count).</param>
     /// <returns>The measured values of the process.</returns>
     /// <summary>
-    /// UP-48 (operator instruction 20.12.2026: "Ich seh den sinn nicht"): the inventory is read from
+    /// UP-48 (operator instruction 20.12.2026: "I do not see the point"): the inventory is read from
     /// the directory again. The index that used to carry it is gone — a scan of 4.800 entries cost
     /// 21,5 ms on this host, and a second bookkeeping can drift against the disk it describes.
     /// </summary>
@@ -242,37 +242,37 @@ public class ScribeDiagnosticsController : ControllerBase
                 return "cache index: no store";
             }
 
-            int archiv = 0;
+            int archive = 0;
             int tracks = 0;
-            long archivBytes = 0;
+            long archiveBytes = 0;
             long trackBytes = 0;
-            foreach (string pfad in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
+            foreach (string path in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
             {
-                var datei = new System.IO.FileInfo(pfad);
-                if (!datei.Exists)
+                var file = new System.IO.FileInfo(path);
+                if (!file.Exists)
                 {
                     continue;
                 }
 
                 // The extracted tracks share the store with the archives and carry the prefix of
                 // their key (UP-48); the prefix survives into the file name (SR-35).
-                if (datei.Name.StartsWith("track-", StringComparison.Ordinal))
+                if (file.Name.StartsWith("track-", StringComparison.Ordinal))
                 {
                     tracks++;
-                    trackBytes += datei.Length;
+                    trackBytes += file.Length;
                 }
                 else
                 {
-                    archiv++;
-                    archivBytes += datei.Length;
+                    archive++;
+                    archiveBytes += file.Length;
                 }
             }
 
             return string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 "cache index: archive {0} ({1:0.0} MB), extract {2} ({3:0.0} MB)",
-                archiv,
-                archivBytes / 1048576.0,
+                archive,
+                archiveBytes / 1048576.0,
                 tracks,
                 trackBytes / 1048576.0);
         }

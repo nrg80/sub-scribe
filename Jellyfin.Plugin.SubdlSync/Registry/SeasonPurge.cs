@@ -55,11 +55,11 @@ public static class SeasonPurge
     /// <returns>Per-table counts and whether the delete actually ran (false when no store is attached).</returns>
     public static (Dictionary<string, int> Counts, bool Done) Purge(string imdbId, int season, bool dryRun)
     {
-        var zahlen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
         ScribeSqliteContext? db = _db;
         if (db == null || string.IsNullOrWhiteSpace(imdbId) || season <= 0)
         {
-            return (zahlen, false);
+            return (numbers, false);
         }
 
         string id = imdbId.Trim().ToLowerInvariant();
@@ -67,111 +67,110 @@ public static class SeasonPurge
         lock (Gate)
         {
             // ---- the anchor: the files of the season ------------------------------------------
-            var dateien = db.FileRows.Where(f => f.ImdbId == id && f.Season == season).ToList();
-            var dateiIds = dateien.Select(f => f.FileId).ToList();
+            var files = db.FileRows.Where(f => f.ImdbId == id && f.Season == season).ToList();
+            var fileIds = files.Select(f => f.FileId).ToList();
 
             // ---- tracks and accessories carry the file identifier in their own key ----------
-            var spuren = new List<TrackEntity>();
-            var beiwerk = new List<SidecarEntity>();
-            foreach (string dateiId in dateiIds)
+            var trackList = new List<TrackEntity>();
+            var attachments = new List<SidecarEntity>();
+            foreach (string fileId in fileIds)
             {
-                string praefix = dateiId;
-                spuren.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(praefix)).ToList());
-                beiwerk.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(praefix)).ToList());
+                string prefix = fileId;
+                trackList.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(prefix)).ToList());
+                attachments.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(prefix)).ToList());
             }
 
-            var spurIds = spuren.Select(t => t.TrackId).ToList();
+            var trackIds = trackList.Select(t => t.TrackId).ToList();
 
             // ---- the marker matrix hangs on the file OR track key --------------------------
-            var hochgeladen = db.UploadRows
-                .Where(u => dateiIds.Contains(u.SubjectId) || spurIds.Contains(u.SubjectId))
+            var wasUploaded = db.UploadRows
+                .Where(u => fileIds.Contains(u.SubjectId) || trackIds.Contains(u.SubjectId))
                 .ToList();
-            var verweise = db.ReferenceRows
-                .Where(r => dateiIds.Contains(r.SubjectId) || spurIds.Contains(r.SubjectId))
+            var links = db.ReferenceRows
+                .Where(r => fileIds.Contains(r.SubjectId) || trackIds.Contains(r.SubjectId))
                 .ToList();
 
             // ---- season level: containers, membership, verdict ----------------------------
             var packs = db.PackRows.Where(p => p.ImdbId == id && p.Season == season).ToList();
             var packIds = packs.Select(p => p.PackId).ToList();
-            // CF-06: READING a set is also an operation on the context and belongs under the gate.
-            List<PackTrackEntity> mitglieder;
+            List<PackTrackEntity> members;
             lock (db.Gate)
             {
-                mitglieder = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
+                members = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
             }
-            string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
-            var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
+            string verdictPreference = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+            var verdicts = db.PackSeasonRows.Where(r => r.Id.StartsWith(verdictPreference)).ToList();
 
             // UP-49: the season census of the files goes with the season — it speaks about the
             // files of exactly this season and nothing else.
-            string steckbriefPraeferenz = Registry.SeasonCensusStore.KeyPrefix
+            string profilePreference = Registry.SeasonCensusStore.KeyPrefix
                 + id.Trim().ToLowerInvariant()
                 + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
-            var steckbrief = db.SeasonCensusRows.Where(r => r.Id.StartsWith(steckbriefPraeferenz)).ToList();
+            var profile = db.SeasonCensusRows.Where(r => r.Id.StartsWith(profilePreference)).ToList();
 
             // ---- the aired episode count -------------------------------------------------
-            string ausgestrahltId = AiredSeasonStore.KeyOf(id, season);
-            var ausgestrahlt = db.AiredSeasonRows.Where(r => r.Id == ausgestrahltId).ToList();
+            string broadcastId = AiredSeasonStore.KeyOf(id, season);
+            var wasAired = db.AiredSeasonRows.Where(r => r.Id == broadcastId).ToList();
 
             // ---- refusals hang on the media hash, not on the season --------------------------
-            var hashes = dateien.Where(f => !string.IsNullOrWhiteSpace(f.OsHash))
+            var hashes = files.Where(f => !string.IsNullOrWhiteSpace(f.OsHash))
                 .Select(f => f.OsHash!.Trim().ToLowerInvariant())
-                .Concat(spuren.Where(t => !string.IsNullOrWhiteSpace(t.MediaHash))
+                .Concat(trackList.Where(t => !string.IsNullOrWhiteSpace(t.MediaHash))
                     .Select(t => t.MediaHash.Trim().ToLowerInvariant()))
                 .Where(h => h.Length > 0)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
-            var absagen = new List<SourceRefusalEntity>();
+            var rejects = new List<SourceRefusalEntity>();
             foreach (string hash in hashes)
             {
-                string praefix = hash + "|";
-                absagen.AddRange(db.SourceRefusalRows.Where(r => r.Id.StartsWith(praefix)).ToList());
+                string prefix = hash + "|";
+                rejects.AddRange(db.SourceRefusalRows.Where(r => r.Id.StartsWith(prefix)).ToList());
             }
 
-            absagen = absagen.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
+            rejects = rejects.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
 
             // ---- title exhaustion: source|title ---------------------------------------------
-            string titelSchluss = "|" + id;
-            var titelFehler = db.TitleFailureRows.Where(r => r.Id.EndsWith(titelSchluss)).ToList();
+            string titleEnd = "|" + id;
+            var titleFailure = db.TitleFailureRows.Where(r => r.Id.EndsWith(titleEnd)).ToList();
 
-            zahlen["files"] = dateien.Count;
-            zahlen["tracks"] = spuren.Count;
-            zahlen["sidecars"] = beiwerk.Count;
-            zahlen["uploads"] = hochgeladen.Count;
-            zahlen["references"] = verweise.Count;
-            zahlen["packs"] = packs.Count;
-            zahlen["pack members"] = mitglieder.Count;
-            zahlen["season verdicts"] = urteile.Count;
-            zahlen["aired counts"] = ausgestrahlt.Count;
-            zahlen["source refusals"] = absagen.Count;
-            zahlen["title failures"] = titelFehler.Count;
-            zahlen["census"] = steckbrief.Count;
+            numbers["files"] = files.Count;
+            numbers["tracks"] = trackList.Count;
+            numbers["sidecars"] = attachments.Count;
+            numbers["uploads"] = wasUploaded.Count;
+            numbers["references"] = links.Count;
+            numbers["packs"] = packs.Count;
+            numbers["pack members"] = members.Count;
+            numbers["season verdicts"] = verdicts.Count;
+            numbers["aired counts"] = wasAired.Count;
+            numbers["source refusals"] = rejects.Count;
+            numbers["title failures"] = titleFailure.Count;
+            numbers["census"] = profile.Count;
 
             if (dryRun)
             {
-                return (zahlen, false);
+                return (numbers, false);
             }
 
             try
             {
-                db.UploadRows.RemoveRange(hochgeladen);
-                db.ReferenceRows.RemoveRange(verweise);
-                db.SidecarRows.RemoveRange(beiwerk);
-                db.TrackRows.RemoveRange(spuren);
-                db.Set<PackTrackEntity>().RemoveRange(mitglieder);
+                db.UploadRows.RemoveRange(wasUploaded);
+                db.ReferenceRows.RemoveRange(links);
+                db.SidecarRows.RemoveRange(attachments);
+                db.TrackRows.RemoveRange(trackList);
+                db.Set<PackTrackEntity>().RemoveRange(members);
                 db.PackRows.RemoveRange(packs);
-                db.PackSeasonRows.RemoveRange(urteile);
-                db.AiredSeasonRows.RemoveRange(ausgestrahlt);
-                db.SourceRefusalRows.RemoveRange(absagen);
-                db.TitleFailureRows.RemoveRange(titelFehler);
-                db.SeasonCensusRows.RemoveRange(steckbrief);
-                db.FileRows.RemoveRange(dateien);
+                db.PackSeasonRows.RemoveRange(verdicts);
+                db.AiredSeasonRows.RemoveRange(wasAired);
+                db.SourceRefusalRows.RemoveRange(rejects);
+                db.TitleFailureRows.RemoveRange(titleFailure);
+                db.SeasonCensusRows.RemoveRange(profile);
+                db.FileRows.RemoveRange(files);
                 db.SaveChanges();
-                return (zahlen, true);
+                return (numbers, true);
             }
             catch (DbUpdateException)
             {
-                return (zahlen, false);
+                return (numbers, false);
             }
         }
     }

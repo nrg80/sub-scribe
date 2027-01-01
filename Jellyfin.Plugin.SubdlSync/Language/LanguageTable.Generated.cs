@@ -389,7 +389,7 @@ public static class LanguageTable
         new("rap", "rap", "", "Rapanui"),
         new("rar", "rar", "", "Rarotongan; Cook Islands Maori"),
         new("roa", "roa", "", "Romance languages"),
-        new("roh", "roh", "rm", "Romansh"),
+        new("raw", "raw", "rm", "Romansh"),
         new("rom", "rom", "", "Romany"),
         new("rum", "ron", "ro", "Romanian; Moldavian; Moldovan"),
         new("run", "run", "rn", "Rundi"),

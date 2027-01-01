@@ -7,47 +7,44 @@
 // the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
 // Public License for more details.
 //
-// ST-36_T2 / ST-36 — DIE MATRIX "QUELLE x FORM x SPRACHE x RICHTUNG".
+// ST-36_T2 / ST-36 — THE MATRIX "SOURCE x FORM x LANGUAGE x DIRECTION".
 //
-// Betreiber-Auftrag 22.11.2026, wortwoertlich: "Für alle Quellen bitte ein Prüfprogramm aufstellen:
-// sub einzeln (non hi), sub einzeln (hi), pack non-hi, pack hi, in verschiedenen Sprachen jeweils,
-// upload und download. Mit Metadaten (ids, imdb, tmdb, Kommentarfelder) etc"
 //
-// Die Matrix hat 3 Quellen x 4 Formen x 4 Sprachen x 2 Richtungen = 96 Zellen. Jede Zelle wird
-// GEFAHREN (nicht uebersprungen) und mit demselben Satz Metadaten-Pruefungen belegt; die Zellenzahl
-// selbst ist eine Pruefung, und ein Zellenschluessel, der zweimal vorkommt, ist ein Fehlschlag.
+// The matrix has 3 sources x 4 forms x 4 languages x 2 directions = 96 cells. Every cell is
+// RUN (not skipped) and covered by the same set of metadata checks; the cell count
+// itself is a check, and a cell key that appears twice is a failure.
 //
-// WAS HIER ECHT IST — UND WAS NICHT (ehrlich, weil eine Suite, die Abdeckung vortaeuscht, schlimmer
-// ist als keine):
+// WHAT IS REAL HERE — AND WHAT IS NOT (honest, because a suite that fakes coverage is worse
+// than none):
 //
-//   * DER STORE IST ECHT. Jede Zelle schreibt durch die Produktions-Schreiber
+//   * THE STORE IS REAL. Every cell writes through the production writers
 //     (ContentHashRegistry.MarkEmbed / RecordPack / RecordPackRefusal, SourceStore.WriteTrackMark /
-//     AddMember / RecordBadApple) in einen ScribeDbContext unter einem frischen temporaeren
-//     Verzeichnis. Kein Mock, keine Attrappe, keine Zeile von Hand in eine Tabelle.
-//   * DER KOMMENTAR IST ECHT GEBAUT: TvSubtitlesClient.BuildUpload / BuildSeasonPack und
-//     MovieSubtitlesClient.BuildUpload erzeugen die Nutzlast, das Feld wird aus dem fertigen Rumpf
-//     gelesen und gegen UploadComment.Series/Season/Movie gehalten.
-//   * DIE HTTP-STRECKE IST NUR DORT GEDECKT, WO DIESER BAUM FIXTURES HAT — und nur fuer die Sprachen,
-//     die in diesen Fixtures stehen:
-//       - tvsubtitles.net: Folgenseite fixtures/episode-31911.html (Eintraege en, fr, hu),
-//         Staffel-Griff ueber den echten Bauer TvSubtitlesDownloadEndpoint.SeasonPackId;
-//       - moviesubtitles.org: Filmseite fixtures/movie-24811.html (Eintraege en, br).
-//     DE und ES sind in KEINER Fixture belegt. Fuer diese Zellen laeuft der Speicher- und
-//     Kommentar-Pfad, aber KEIN HTTP — die Kennungsform stammt aus der Fixture (Zahl bzw.
-//     Seasonpack-Griff), der Wert ist je Zelle neu.
-//   * SubDL HAT IN DIESEM BAUM KEINEN FIXTURE-WEG (die API braucht Token/Login; den Transport deckt
-//     die Suite `apiclient` getrennt ab). Fuer SubDL prueft diese Suite den STORE-Schreibpfad, die
-//     Kennungsform (numerische Release-Id) und den Kommentar-Vertrag — NICHT die HTTP-Antwort und
-//     nicht das Auspacken einer Antwort. Das ist eine Luecke und wird als solche gemeldet.
-//   * UPLOADS AN tvst/msub LAUFEN OHNE NETZ: die Nutzlast wird gebaut und gemessen, gesendet wird
-//     nichts.
-//   * moviesubtitles.org FUEHRT KEINE STAFFELN. Die 16 Pack-Zellen dieser Quelle koennen nicht
-//     gefahren werden wie die anderen; sie pruefen die QUELLE SELBST (die Staffel-Suche der Seite ist
-//     leer, der Upload-Endpunkt weist ein SeasonPack-Ticket ab) und schreiben nichts. Das ist die
-//     ehrliche Antwort auf "pack fuer alle Quellen", nicht ein uebersprungenes Feld.
+//     AddMember / RecordBadApple) into a ScribeDbContext under a fresh temporary
+//     directory. No mock, no stub, no hand-written row in any table.
+//   * THE COMMENT IS REAL BUILT: TvSubtitlesClient.BuildUpload / BuildSeasonPack and
+//     MovieSubtitlesClient.BuildUpload build the payload, the field is read from the finished body
+//     and held against UploadComment.Series/Season/Movie.
+//   * THE HTTP PATH IS ONLY COVERED WHERE THIS TREE HAS FIXTURES — and only for the languages
+//     that are in those fixtures:
+//       - tvsubtitles.net: episode page fixtures/episode-31911.html (entries en, fr, hu),
+//         season handle via the real builder TvSubtitlesDownloadEndpoint.SeasonPackId;
+//       - moviesubtitles.org: movie page fixtures/movie-24811.html (entries en, br).
+//     DE and ES are in NO fixture. For these cells the storage and
+//     comment path run, but NO HTTP — the id form comes from the fixture (number or
+//     season-pack handle), the value is new per cell.
+//   * SubDL HAS NO FIXTURE PATH IN THIS TREE (the API needs token/login; the transport is covered
+//     separately by the `apiclient` suite). For SubDL this suite checks the STORE write path, the
+//     id form (numeric release id) and the comment contract — NOT the HTTP response and
+//     not the unpacking of a response. That is a gap and is reported as such.
+//   * UPLOADS TO tvst/msub RUN WITHOUT NETWORK: the payload is built and measured, nothing is
+//     sent.
+//   * moviesubtitles.org HAS NO SEASONS. The 16 pack cells of this source cannot
+//     be run like the others; they check the SOURCE ITSELF (the site's season search is
+//     empty, the upload endpoint rejects a season-pack ticket) and write nothing. That is the
+//     honest answer to "pack for all sources", not a skipped field.
 //
 // Usage: matrixrun <workdir> [repo-root]
-//        Das Arbeitsverzeichnis MUSS frisch sein; ein Repository wird abgelehnt (wie bei storex).
+//        The working directory MUST be fresh; a repository is rejected (as in storex).
 
 using System;
 using System.Collections.Generic;
@@ -69,29 +66,29 @@ namespace MatrixRun;
 
 internal static class Program
 {
-    /// <summary>Die drei Quellen — der WERT in der Spalte <c>Source</c>, keine Tabelle je Quelle.</summary>
+    /// <summary>The three sources — the VALUE in the <c>Source</c> column, no table per source.</summary>
     private static readonly string[] Sources =
     {
         SourceStore.Subdl, SourceStore.TvSubtitles, SourceStore.MovieSubtitles,
     };
 
-    /// <summary>Die vier Formen des Auftrags.</summary>
+    /// <summary>The four forms of the order.</summary>
     private static readonly string[] Forms =
     {
-        "sub-einzeln-non-hi", "sub-einzeln-hi", "pack-non-hi", "pack-hi",
+        "sub-singleResult-non-hi", "sub-singleResult-hi", "pack-non-hi", "pack-hi",
     };
 
     /// <summary>
-    /// Die Sprachen des Auftrags: Quellcode (zwei Buchstaben) und die Form, die der STORE fuehrt.
-    /// Die Store-Form kommt aus dem echten Mapper (nicht aus einer zweiten Tabelle): EN→ENG, DE→GER,
-    /// FR→FRE, ES→SPA — die bibliografischen Codes, die der Store seit UP-36 schreibt.
+    /// The languages of the order: source code (two letters) and the form the STORE keeps.
+    /// The store form comes from the real mapper (not from a second table): EN→ENG, DE→GER,
+    /// FR→FRE, ES→SPA — the bibliographic codes the store has written since UP-36.
     /// </summary>
     private static readonly (string Code, string Iso)[] Languages =
     {
         ("EN", Canonical("EN")), ("DE", Canonical("DE")), ("FR", Canonical("FR")), ("ES", Canonical("ES")),
     };
 
-    /// <summary>Die beiden Richtungen.</summary>
+    /// <summary>The two directions.</summary>
     private static readonly string[] Directions = { "download", "upload" };
 
     private static readonly Dictionary<string, int> Groups = new(StringComparer.Ordinal);
@@ -125,7 +122,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.WriteLine(">>> FEHLER: workdir fehlt. Aufruf: matrixrun <frisches arbeitsverzeichnis> [repo-root]");
+            Console.WriteLine(">>> ERROR: workdir missing. Usage: matrixrun <fresh working directory> [repo-root]");
             return 2;
         }
 
@@ -135,7 +132,7 @@ internal static class Program
             || Directory.Exists(Path.Combine(_workdir, ".git"))
             || File.Exists(Path.Combine(_workdir, ".gitignore")))
         {
-            Console.WriteLine($">>> FEHLER: '{_workdir}' ist ein Repository, kein Arbeitsverzeichnis.");
+            Console.WriteLine($">>> ERROR: '{_workdir}' is a repository, not a working directory.");
             return 3;
         }
 
@@ -149,46 +146,46 @@ internal static class Program
         _pluginVersion = typeof(TvSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
         _fileCarriesLanguageOrHi = HasLanguageOrHiOnFile();
 
-        Console.WriteLine("matrix: Quellen=" + Sources.Length + " Formen=" + Forms.Length
-            + " Sprachen=" + Languages.Length + " Richtungen=" + Directions.Length);
-        Console.WriteLine("matrix: Arbeitsverzeichnis " + _workdir + ", Baum " + _root + ", Plugin " + _pluginVersion);
+        Console.WriteLine("matrix: Sources=" + Sources.Length + " Forms=" + Forms.Length
+            + " Languages=" + Languages.Length + " Directions=" + Directions.Length);
+        Console.WriteLine("matrix: working directory " + _workdir + ", tree " + _root + ", plugin " + _pluginVersion);
 
         // -------------------------------------------------------------------------------------
-        // 0. Die Zellenzahl ist eine Pruefung, keine Fussnote.
+        // 0. The cell count is a check, not a footnote.
         // -------------------------------------------------------------------------------------
         Block("Zellenzahl");
         int cells = Sources.Length * Forms.Length * Languages.Length * Directions.Length;
         int singles;
         int storedPacks;
-        Check(Sources.Length == 3, "drei Quellen (subdl, tvsubtitles, moviesubtitles)", string.Join(",", Sources));
-        Check(Forms.Length == 4, "vier Formen (sub-einzeln-non-hi, sub-einzeln-hi, pack-non-hi, pack-hi)",
+        Check(Sources.Length == 3, "three sources (subdl, tvsubtitles, moviesubtitles)", string.Join(",", Sources));
+        Check(Forms.Length == 4, "four forms (sub-singleResult-non-hi, sub-singleResult-hi, pack-non-hi, pack-hi)",
             string.Join(",", Forms));
-        Check(Languages.Length == 4, "vier Sprachen je Durchlauf", string.Join(",", Languages.Select(l => l.Code)));
-        // UP-08: der Kanon ist ISO 639-2/T, also DEU und FRA. Die alte Form (GER, FRE) ist nur noch
-        // Eingabe und wird beim Lesen uebersetzt — hier wird die Ausgabe geprueft, nicht die Eingabe.
+        Check(Languages.Length == 4, "four languages per run", string.Join(",", Languages.Select(l => l.Code)));
+        // UP-08: the canon is ISO 639-2/T, i.e. DEU and FRA. The old form (GER, FRE) is only
+        // input now and is translated on read — here the output is checked, not the input.
         Check(Languages.Select(l => l.Iso).SequenceEqual(new[] { "ENG", "DEU", "FRA", "SPA" }),
-            "der Kanon der vier Sprachen kommt aus dem Mapper (ENG/DEU/FRA/SPA, nicht mehr GER/FRE)",
+            "the canon of the four languages comes from the mapper (ENG/DEU/FRA/SPA, no longer GER/FRE)",
             string.Join("/", Languages.Select(l => l.Code + "=" + l.Iso)));
-        Check(Directions.Length == 2, "beide Richtungen (download, upload)", string.Join(",", Directions));
-        Check(cells == 96, "3 x 4 x 4 x 2 = 96 Zellen", cells.ToString(CultureInfo.InvariantCulture));
+        Check(Directions.Length == 2, "both directions (download, upload)", string.Join(",", Directions));
+        Check(cells == 96, "3 x 4 x 4 x 2 = 96 cells", cells.ToString(CultureInfo.InvariantCulture));
 
-        // Die Zahlen, die am Ende gegen den Store gehalten werden — gerechnet, nicht getippt.
+        // The numbers held against the store at the end — computed, not guessed.
         singles = Sources.Length * 2 * Languages.Length * Directions.Length;              // 48
         int packCells = Sources.Length * 2 * Languages.Length * Directions.Length;        // 48
         int moviePackCells = Languages.Length * 2 * Directions.Length;                      // 16
         storedPacks = packCells - moviePackCells;                                          // 32
         Check(singles == 48 && storedPacks == 32 && singles + packCells == cells,
-            "48 Einzel-Zellen, 48 Pack-Zellen (davon 16 ohne Store-Weg) — Summe = 96",
+            "48 single cells, 48 pack cells (16 without store path) — sum = 96",
             singles + " + " + packCells + " = " + (singles + packCells));
 
         // -------------------------------------------------------------------------------------
-        // 1. Die Quellen selbst: was die Fixture-Seiten wirklich tragen (kein Netz).
+        // 1. The sources themselves: what the fixture pages really carry (no network).
         // -------------------------------------------------------------------------------------
-        Block("Quellen gegen Fixtures (tvsubtitles.net, moviesubtitles.org)");
+        Block("Sources against fixtures (tvsubtitles.net, moviesubtitles.org)");
         await SourceRunAsync().ConfigureAwait(false);
 
         // -------------------------------------------------------------------------------------
-        // 2. Die 96 Zellen.
+        // 2. The 96 cells.
         // -------------------------------------------------------------------------------------
         using (var db = new ScribeDbContext(_workdir, null))
         {
@@ -197,7 +194,7 @@ internal static class Program
             int n = 0;
             foreach (string source in Sources)
             {
-                Block("Quelle " + source);
+                Block("Source " + source);
                 foreach (string form in Forms)
                 {
                     foreach (var lang in Languages)
@@ -212,65 +209,65 @@ internal static class Program
             }
 
             // ---------------------------------------------------------------------------------
-            // 3. Die Matrix ist vollstaendig gefahren, und ihre Kennungen sind einmalig.
+            // 3. The matrix is fully run, and its ids are unique.
             // ---------------------------------------------------------------------------------
             Block("Vollstaendigkeit");
             int blockChecks = beforeCells;
             Check(Groups.Values.Sum() == _checks - blockChecks,
-                "die Zellpruefungen sind vollstaendig auf die Gruppen verteilt (keine Pruefung ohne Zelle)",
+                "the cell checks are fully distributed across the groups (no check without a cell)",
                 Groups.Values.Sum() + " Zellpruefungen + " + blockChecks + " Blockpruefungen = " + _checks);
-            Check(Visited.Count == cells, "jede der 96 Zellen wurde genau einmal gefahren",
-                Visited.Count.ToString(CultureInfo.InvariantCulture) + " Zellen");
+            Check(Visited.Count == cells, "each of the 96 cells was run exactly once",
+                Visited.Count.ToString(CultureInfo.InvariantCulture) + " cells");
             Check(OwnIds.Count == db.Files.Count() + db.Tracks.Count() + db.Packs.Count(),
-                "die Kennungen im Store sind genau die der Zellen (Datei + Spur + Pack), keine doppelt",
-                OwnIds.Count.ToString(CultureInfo.InvariantCulture) + " Kennungen, Store: "
+                "the ids in the store are exactly those of the cells (file + track + pack), none duplicated",
+                OwnIds.Count.ToString(CultureInfo.InvariantCulture) + " ids, store: "
                 + db.Files.Count() + " file / " + db.Tracks.Count() + " track / " + db.Packs.Count() + " pack");
 
             Check(db.Files.Count() == singles + storedPacks,
-                "jede Zelle mit Store-Weg hat genau eine Datei geschrieben",
-                db.Files.Count() + " Dateien (erwartet " + (singles + storedPacks) + ": " + singles
-                + " Einzel-Zellen + " + storedPacks + " Pack-Zellen)");
+                "every cell with a store path has exactly one file entry written",
+                db.Files.Count() + " FileList (expectedCount " + (singles + storedPacks) + ": " + singles
+                + " single cells + " + storedPacks + " pack cells)");
             Check(db.Tracks.Count() == (singles * 2) + storedPacks,
-                "die Spuren sind die der Zellen: eine je Spur, zwei je Einzel-Zelle (Sub + Absage-Position)",
-                db.Tracks.Count() + " Spuren (erwartet " + ((singles * 2) + storedPacks) + ")");
+                "the tracks are those of the cells: one per track, two per single cell (sub + rejection position)",
+                db.Tracks.Count() + " Spuren (expectedCount " + ((singles * 2) + storedPacks) + ")");
             Check(db.Packs.Count() == storedPacks,
-                "die Pack-Zeilen sind die der Pack-Zellen (ohne die 16 moviesubtitles-Pack-Zellen)",
-                db.Packs.Count() + " Packs (erwartet " + storedPacks + ")");
+                "the pack rows are those of the pack cells (without the 16 moviesubtitles pack cells)",
+                db.Packs.Count() + " Packs (expectedCount " + storedPacks + ")");
             Check(db.Files.FindAll().Select(f => f.FileId).Distinct().Count() == db.Files.Count()
                   && db.Tracks.FindAll().Select(t => t.TrackId).Distinct().Count() == db.Tracks.Count()
                   && db.Packs.FindAll().Select(p => p.PackId).Distinct().Count() == db.Packs.Count(),
-                "keine Kennung steht zweimal (Datei, Spur, Pack — je Tabelle distinct gezählt)",
+                "no id stands twice (file, track, pack — counted distinct per table)",
                 db.Files.Count() + "/" + db.Tracks.Count() + "/" + db.Packs.Count());
 
-            // Der Kommentar-Vertrag von SubDL: die Seite hat kein Kommentarfeld, und der Code sendet
-            // den leeren Platzhalter — an BEIDEN Upload-Wegen. Das ist die einzige Stelle, an der
-            // SubDL in dieser Suite ohne Fixture belegt werden kann; sie liest den ausgelieferten Code.
+            // The SubDL comment contract: the site has no comment field, and the code sends
+            // the empty placeholder — on BOTH upload paths. That is the only place where
+            // SubDL can be covered without a fixture in this suite; it reads the shipped code.
             string api = await File.ReadAllTextAsync(
                 Path.Combine(_root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeApiClient.cs")).ConfigureAwait(false);
             Check(api.Contains("[\"comment\"] = \"\",", StringComparison.Ordinal)
                   && api.Contains("[\"comment\"] = string.Empty,", StringComparison.Ordinal),
-                "SubDL: beide Upload-Wege senden den leeren Kommentar (Einzel + Pack, aus dem Code gelesen)");
+                "SubDL: both upload paths send the empty comment (single + pack, read from the code)");
         }
 
         // -------------------------------------------------------------------------------------
         // 4. Bericht.
         // -------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("Pruefungen je Quelle/Form/Richtung:");
+        Console.WriteLine("checks per source/form/direction:");
         foreach (var g in Groups.OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             Console.WriteLine("   " + g.Key.Replace("|", " / ", StringComparison.Ordinal).PadRight(48) + g.Value);
         }
 
         Console.WriteLine();
-        Console.WriteLine("matrix: " + _checks + " Prüfungen (ST-36_T2, ST-36)");
+        Console.WriteLine("matrix: " + _checks + " checks (ST-36_T2, ST-36)");
         if (Failures.Count == 0)
         {
-            Console.WriteLine(">>> MATRIX OK: " + _checks + " Pruefungen bestanden");
+            Console.WriteLine(">>> MATRIX OK: " + _checks + " checks passed");
             return 0;
         }
 
-        Console.WriteLine(">>> MATRIX FEHLER: " + Failures.Count + " von " + _checks + " Pruefungen fehlgeschlagen");
+        Console.WriteLine(">>> MATRIX ERROR: " + Failures.Count + " of " + _checks + " checks failed");
         foreach (string f in Failures)
         {
             Console.WriteLine("   - " + f);
@@ -280,8 +277,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// Die Quellen selbst: die Kennungsform, die der Parser aus der ECHTEN Seite liest, und die
-    /// Tatsache, dass moviesubtitles.org keine Staffeln fuehrt. Alles gegen fixtures/, nie gegen das Netz.
+    /// The sources themselves: the id form the parser reads from the REAL page, and the
+    /// fact that moviesubtitles.org has no seasons. All against fixtures/, never against the network.
     /// </summary>
     private static async Task SourceRunAsync()
     {
@@ -289,35 +286,35 @@ internal static class Program
         string msubFixtures = Path.Combine(_root, "scripts/tests/moviesubtitles/fixtures");
         bool fixturesThere = File.Exists(Path.Combine(tvstFixtures, "episode-31911.html"))
                              && File.Exists(Path.Combine(msubFixtures, "movie-24811.html"));
-        Check(fixturesThere, "die Fixture-Seiten liegen im Baum (diese Suite ruft kein Netz)",
+        Check(fixturesThere, "the fixture pages are in the tree (this suite makes no network calls)",
             tvstFixtures + " / " + msubFixtures);
         if (!fixturesThere)
         {
             return;
         }
 
-        // ---- tvsubtitles.net: Eintraege einer Folgenseite, je Sprache eine Kennung ------------------
+        // ---- tvsubtitles.net: entries of an episode page, one id per language ------------------
         string episode = await File.ReadAllTextAsync(Path.Combine(tvstFixtures, "episode-31911.html"))
             .ConfigureAwait(false);
         var tvst = new TvSubtitlesClient(new HttpClient(FixtureHandler(u => u.AbsolutePath.EndsWith(
             "/episode-31911.html", StringComparison.Ordinal), episode)));
         var entries = await tvst.EntriesAsync(31911).ConfigureAwait(false);
-        Check(entries.Count >= 2, "tvst: die Folgenseite traegt Eintraege", entries.Count + " Eintraege");
+        Check(entries.Count >= 2, "tvst: the episode page carries entries", entries.Count + " entries");
 
         var spoken = entries.Select(e => e.Language).Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
         foreach (string code in new[] { "en", "fr" })
         {
             var entry = entries.FirstOrDefault(e => string.Equals(e.Language, code, StringComparison.Ordinal));
             Check(entry != null && entry.SubtitleId.Length > 0 && entry.SubtitleId.All(char.IsDigit),
-                "tvst " + code + ": die Kennung eines Einzel-Eintrags ist eine Zahl",
-                entry is null ? "kein Eintrag" : entry.SubtitleId);
+                "tvst " + code + ": the id of a single entry is a number",
+                entry is null ? "no entry" : entry.SubtitleId);
         }
 
         Check(!spoken.Contains("de") && !spoken.Contains("es"),
-            "tvst: die Fixture traegt de/es NICHT — diese Zellen laufen ohne HTTP (ehrlich benannt)",
-            "belegt: " + string.Join(",", spoken));
+            "tvst: the fixture does NOT carry de/es — these cells run without HTTP (honestly named)",
+            "used: " + string.Join(",", spoken));
 
-        // Der Staffel-Griff ist die Form, die tvst fuer einen Pack hat — fuer jede Sprache der Matrix.
+        // The season handle is the form tvst has for a pack — for every language of the matrix.
         foreach (var lang in Languages)
         {
             string site = TvSubtitlesClient.SiteLanguage(lang.Code) ?? string.Empty;
@@ -326,11 +323,11 @@ internal static class Program
                       && TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
                           handle, out int show, out int season, out string parsed, out int index)
                       && show == 512 && season == 3 && parsed == site && index == 0;
-            Check(ok, "tvst " + lang.Code + ": der Staffel-Griff traegt Serie, Staffel, Sprache und Nummer",
+            Check(ok, "tvst " + lang.Code + ": the season handle carries series, season, language and number",
                 handle);
         }
 
-        // ---- moviesubtitles.org: Filmseite, Kennung, und die Abwesenheit von Staffeln ----------------
+        // ---- moviesubtitles.org: movie page, id, and absence of seasons ----------------
         string movie = await File.ReadAllTextAsync(Path.Combine(msubFixtures, "movie-24811.html"))
             .ConfigureAwait(false);
         var msubClient = new MovieSubtitlesClient(new HttpClient(FixtureHandler(
@@ -339,15 +336,15 @@ internal static class Program
         var hits = await msub.SearchAsync(new SubtitleQuery(null, null, null, 0, 0, "EN", 0, "24811"))
             .ConfigureAwait(false);
         Check(hits.Count >= 1 && hits.All(h => h.Id.All(char.IsDigit)),
-            "msub: die Filmseite liefert Eintraege, die Kennung ist eine Zahl",
-            hits.Count + " Treffer: " + string.Join(",", hits.Select(h => h.Id)));
+            "msub: the movie page yields entries, the id is a number",
+            hits.Count + " hits: " + string.Join(",", hits.Select(h => h.Id)));
         Check(hits.All(h => string.Equals(h.Language, "en", StringComparison.Ordinal)),
-            "msub: die Sprache eines Eintrags kommt aus SEINER Flagge (en)", string.Join(",", hits.Select(h => h.Language)));
+            "msub: the language of an entry comes from ITS flag (en)", string.Join(",", hits.Select(h => h.Language)));
 
         var seasonQuery = await msub.SearchAsync(new SubtitleQuery("Samplemovie", null, null, 1, 1, "EN", 2023, "24811"))
             .ConfigureAwait(false);
-        Check(seasonQuery.Count == 0, "msub: eine Staffel-Suche liefert NICHTS — die Quelle fuehrt keine Staffeln",
-            seasonQuery.Count.ToString(CultureInfo.InvariantCulture) + " Treffer");
+        Check(seasonQuery.Count == 0, "msub: a season search yields NOTHING — the source has no seasons",
+            seasonQuery.Count.ToString(CultureInfo.InvariantCulture) + " hits");
 
         var msubUpload = new MovieSubtitlesUploadEndpoint(msubClient, dryRun: true, null);
         byte[] srt = SrtBytes();
@@ -357,22 +354,22 @@ internal static class Program
         Check(!answer.Ok
               && ((answer.Reason ?? string.Empty).Contains("no season packs", StringComparison.Ordinal)
                   || (answer.Reason ?? string.Empty).Contains("no season and no episode", StringComparison.Ordinal)),
-            "msub: der Upload-Endpunkt weist ein SeasonPack-Ticket ab (eine Staffel gibt es dort nicht)",
-            answer.Reason ?? "kein Grund");
-        Check(answer.DryRun && answer.Bytes == 0, "msub: die Ablehnung sendet nichts", "bytes=" + answer.Bytes);
+            "msub: the upload endpoint rejects a season-pack ticket (there is no season there)",
+            answer.Reason ?? "no reason");
+        Check(answer.DryRun && answer.Bytes == 0, "msub: the rejection sends nothing", "bytes=" + answer.Bytes);
 
-        // ---- SubDL: kein Fixture-Weg in diesem Baum — das wird benannt, nicht ueberspielt -------------
+        // ---- SubDL: no fixture path in this tree — named, not glossed over -------------
         Check(!Directory.Exists(Path.Combine(_root, "scripts/tests/subdl/fixtures")),
-            "SubDL: es gibt in diesem Baum kein Fixture-Verzeichnis — die HTTP-Strecke dieser Quelle ist hier NICHT gedeckt");
+            "SubDL: there is no fixture directory in this tree — the HTTP path of this source is NOT covered here");
     }
 
-    /// <summary>Eine Zelle der Matrix.</summary>
+    /// <summary>A cell of the matrix.</summary>
     private static async Task CellAsync(
         ScribeDbContext db, ContentHashRegistry registry, string source, string form,
         (string Code, string Iso) lang, string direction, int n)
     {
         bool pack = form.StartsWith("pack", StringComparison.Ordinal);
-        // "non-hi" ENDET auf "-hi" — die Form allein entscheidet, nicht das Suffix.
+        // "non-hi" ENDS with "-hi" — the form alone decides, not the suffix.
         bool hi = !form.Contains("non-hi", StringComparison.Ordinal);
         string cell = source + " " + form + " " + lang.Code + " " + direction;
         string group = source + "|" + form + "|" + direction;
@@ -380,10 +377,10 @@ internal static class Program
 
         if (!Visited.Add("|" + source + "|" + form + "|" + lang.Code + "|" + direction))
         {
-            Check(false, "Zelle doppelt gefahren: " + cell);
+            Check(false, "cell run twice: " + cell);
         }
 
-        // moviesubtitles.org hat keine Staffeln: die Zelle prueft die QUELLE, nicht den Store.
+        // moviesubtitles.org has no seasons: the cell checks the SOURCE, not the store.
         if (pack && string.Equals(source, SourceStore.MovieSubtitles, StringComparison.Ordinal))
         {
             await MovieSubPackCellAsync(db, source, form, lang, direction).ConfigureAwait(false);
@@ -421,7 +418,7 @@ internal static class Program
             });
         AddOwnId(file.FileId, cell);
 
-        // Die Spur existiert in JEDER Zelle: bei einem Pack ist sie das MITGLIED, sonst das Sub selbst.
+        // The track exists in EVERY cell: for a pack it is the MEMBER, otherwise the sub itself.
         if (string.Equals(direction, "download", StringComparison.Ordinal))
         {
             if (pack)
@@ -463,7 +460,7 @@ internal static class Program
         AddOwnId(track.TrackId, cell);
         string trackId = track.TrackId;
 
-        // ---- Pack-Zellen: der Behälter, sein Urteil und seine Mitgliedschaft -----------------------
+        // ---- Pack cells: the container, its verdict and its membership -----------------------
         string? packId = null;
         PackEntity? packRow = null;
         if (pack)
@@ -473,16 +470,16 @@ internal static class Program
                     ? downloadId
                     : ownUploadId;
 
-            // ST-36: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
-            // Matrix es zeigte) — deshalb wird sie hier ausdruecklich mitgegeben.
+            // ST-36: the TMDb id belongs on the row (it was missing on EVERY pack before this
+            // matrix showed it) — therefore it is explicitly passed langs here.
             registry.RecordPack(
                 imdb, season, lang.Iso, hi, release, containerId,
                 new[] { episode }, source,
                 absorbedIds: null,
                 fingerprint: "matrix-fp-" + n.ToString(CultureInfo.InvariantCulture));
 
-            // ST-36: die TMDb-Kennung gehoert an die Zeile (sie fehlte an JEDEM Pack, bevor diese
-            // Matrix es zeigte) — der Nachzug laeuft ueber den eigenen Schreiber.
+            // ST-36: the TMDb id belongs on the row (it was missing on EVERY pack before this
+            // matrix showed it) — the catch-up runs through the own writer.
             registry.SetPackTmdbId(imdb, season, lang.Iso, hi, source, tmdb);
 
             packRow = db.Packs.FindById(ScribeDbContext.PackKey(imdb, season, lang.Iso, hi, source));
@@ -497,7 +494,7 @@ internal static class Program
         file = db.Files.FindById(osHash)!;
         track = db.Tracks.FindById(osHash + "|0")!;
 
-        // ---- 1. Die eigenen Kennungen in der richtigen Form, keine Doppelmarke ---------------------
+        // ---- 1. The own ids in the right form, no doubled mark ---------------------
         string sidecarId = ScribeIds.SidecarIdOf(file.FileId, trackId);
         bool idsOk = ScribeIds.IsFileId(file.FileId)
                      && ScribeIds.IsTrackId(trackId)
@@ -505,28 +502,28 @@ internal static class Program
                      && ScribeIds.IsSidecarId(sidecarId)
                      && (!pack || ScribeIds.IsPackId(packId))
                      && NoDoubledMark(file.FileId + trackId + sidecarId + (packId ?? string.Empty));
-        Check(idsOk, cell + ": Kennungen in Form (#yyyyy / #yyyyy#zzz / #yyyyy&zzz" + (pack ? " / [xxxx])" : ")"),
+        Check(idsOk, cell + ": ids in form (#yyyyy / #yyyyy#zzz / #yyyyy&zzz" + (pack ? " / [xxxx])" : ")"),
             file.FileId + " " + trackId + " " + sidecarId + (pack ? " " + packId : string.Empty));
 
-        // ---- 2. Sprache und HI sitzen an der richtigen Ebene ----------------------------------------
-        bool ebene = string.Equals(track.Language, lang.Iso, StringComparison.Ordinal)
+        // ---- 2. Language and HI sit at the right level ----------------------------------------
+        bool plane = string.Equals(track.Language, lang.Iso, StringComparison.Ordinal)
                      && track.HearingImpaired == hi
                      && !_fileCarriesLanguageOrHi
                      && !db.PackTracks.FindAll().Any(m => string.Equals(m.PackId, file.FileId, StringComparison.Ordinal))
                      && (!pack
                          || (string.Equals(packRow!.Language, lang.Iso, StringComparison.Ordinal)
                              && packRow.HearingImpaired == hi));
-        Check(ebene, cell + ": Sprache/HI an Pack und Spur, die Datei traegt keins von beidem",
+        Check(plane, cell + ": language/HI on pack and track, the file entry carries neither",
             "track " + track.Language + (track.HearingImpaired == true ? "+HI" : string.Empty)
-            + (pack ? ", pack " + packRow!.Language + (packRow.HearingImpaired == true ? "+HI" : string.Empty) : ", kein Pack"));
+            + (pack ? ", pack " + packRow!.Language + (packRow.HearingImpaired == true ? "+HI" : string.Empty) : ", no pack"));
 
-        // ---- 3. Titel-Ids stehen an den Entities (file und pack), nicht nur am Urteil ---------------
-        bool titel = string.Equals(file.ImdbId, imdb, StringComparison.Ordinal)
+        // ---- 3. Title ids sit on the entities (file and pack), not only on the verdict ---------------
+        bool title = string.Equals(file.ImdbId, imdb, StringComparison.Ordinal)
                      && string.Equals(file.TmdbId, tmdb, StringComparison.Ordinal)
                      && (!pack
                          || (string.Equals(packRow!.ImdbId, imdb, StringComparison.Ordinal)
                              && string.Equals(packRow.TmdbId, tmdb, StringComparison.Ordinal)));
-        Check(titel, cell + ": IMDb und TMDb stehen an der Datei" + (pack ? " UND am Pack" : string.Empty),
+        Check(title, cell + ": IMDb and TMDb sit on the file" + (pack ? " AND on the pack" : string.Empty),
             "file " + file.ImdbId + "/" + file.TmdbId
             + (pack ? ", pack " + packRow!.ImdbId + "/" + packRow.TmdbId : string.Empty));
 
@@ -536,82 +533,82 @@ internal static class Program
 
         if (string.Equals(direction, "download", StringComparison.Ordinal))
         {
-            // ---- 4. Der Beleg: die fremde Kennung, in der Form der Engine --------------------------
-            bool beleg = reference != null
+            // ---- 4. The reference: the foreign id, in the form of the engine --------------------------
+            bool proof = reference != null
                          && string.Equals(reference.DownloadSourceId, downloadId, StringComparison.Ordinal)
                          && IdFormOk(source, pack, downloadId, siteLang);
-            Check(beleg, cell + ": reference.DownloadSourceId traegt die fremde Kennung in der Form der Quelle",
-                (reference?.DownloadSourceId ?? "keine") + " (erwartet " + downloadId + ")");
+            Check(proof, cell + ": reference.DownloadSourceId carries the foreign id in the form of the source",
+                (reference?.DownloadSourceId ?? "none") + " (expectedCount " + downloadId + ")");
 
-            // ---- 5. Mitgliedschaft: im Pack ja (mit Sprache/HI), einzeln nein ----------------------
+            // ---- 5. Membership: yes in the pack (with language/HI), no as single ----------------------
             if (pack)
             {
                 var member = db.PackTracks.FindById(packId + "|" + trackId);
                 Check(member != null
                       && string.Equals(SourceStore.PackOfTrack(db, trackId), packId, StringComparison.Ordinal)
                       && SourceStore.TracksOfPack(db, packId).Count == 1,
-                    cell + ": die Spur steht als Mitglied in pack_track, mit Sprache und HI am Pack",
-                    (member == null ? "keine Zeile" : packId + "|" + trackId) + ", Pack "
+                    cell + ": the track stands as a member in pack_track, with language and HI on the pack",
+                    (member == null ? "no row" : packId + "|" + trackId) + ", pack "
                     + (packRow!.Language) + (packRow.HearingImpaired == true ? "+HI" : string.Empty));
             }
             else
             {
                 Check(SourceStore.PackOfTrack(db, trackId) is null
                       && !db.PackTracks.FindAll().Any(m => string.Equals(m.TrackId, trackId, StringComparison.Ordinal)),
-                    cell + ": ein Einzel-Sub ohne Pack steht NICHT in pack_track",
-                    SourceStore.PackOfTrack(db, trackId) ?? "keine Mitgliedschaft");
+                    cell + ": a single sub without a pack does NOT stand in pack_track",
+                    SourceStore.PackOfTrack(db, trackId) ?? "no membership");
             }
         }
         else
         {
-            // ---- 4. Das Urteil: Quelle und Zeitpunkt ------------------------------------------------
+            // ---- 4. The verdict: source and timestamp ------------------------------------------------
             Check(upload != null
                   && string.Equals(upload.Source, source, StringComparison.Ordinal)
                   && upload.UploadedAt.HasValue,
-                cell + ": das Urteil steht in upload mit Source = " + source + " und UploadedAt gesetzt",
-                upload == null ? "keine Zeile" : upload.Source + " @" + upload.UploadedAt?.ToString("O", CultureInfo.InvariantCulture));
+                cell + ": the verdict sits in upload with Source = " + source + " and UploadedAt set",
+                upload == null ? "no row" : upload.Source + " @" + upload.UploadedAt?.ToString("O", CultureInfo.InvariantCulture));
 
-            // ---- 5. Die eigene Einsendungs-Kennung --------------------------------------------------
+            // ---- 5. The own upload id --------------------------------------------------
             if (pack)
             {
-                // WritePackMark hat fuer den Pack keinen UploadedId-Parameter: die Behaelter-Kennung
-                // landet in der Id-Spalte des Belegs. tvst gibt auf den Upload GAR KEINE Kennung
-                // zurueck (TM-19), also bleibt der Beleg dort aus.
-                bool kennung = Is(source, SourceStore.Subdl)
+                // WritePackMark has no UploadedId parameter for the pack: the container id
+                // lands in the id column of the reference. tvst gives NO id back for the upload
+                // (TM-19), so the reference is absent there.
+                bool idValue = Is(source, SourceStore.Subdl)
                     ? reference != null
                       && string.Equals(reference.DownloadSourceId, downloadId, StringComparison.Ordinal)
                       && IdFormOk(source, true, downloadId, siteLang)
                       && reference.UploadedId is null
                     : reference == null;
-                Check(kennung, cell + ": die Behaelter-Kennung steht am Beleg"
-                               + (Is(source, SourceStore.Subdl) ? " (upload.UploadedId bleibt fuer Packs leer)" : " (die Quelle gibt keine)"),
-                    "reference=" + (reference?.DownloadSourceId ?? "keine") + ", uploadedId=" + (reference?.UploadedId ?? "leer"));
+                Check(idValue, cell + ": the container id sits on the reference"
+                               + (Is(source, SourceStore.Subdl) ? " (upload.UploadedId stays empty for packs)" : " (the source gives none back)"),
+                    "reference=" + (reference?.DownloadSourceId ?? "none") + ", uploadedId=" + (reference?.UploadedId ?? "empty"));
             }
             else
             {
-                // SubDL nennt die Einsende-Id (n_id); tvst/msub geben keine zurueck.
-                bool kennung = Is(source, SourceStore.Subdl)
+                // SubDL names the upload id (n_id); tvst/msub give none back.
+                bool idValue = Is(source, SourceStore.Subdl)
                     ? reference != null
                       && string.Equals(reference.UploadedId, ownUploadId, StringComparison.Ordinal)
                       && ownUploadId.Length == 10
                     : reference == null;
-                Check(kennung, cell + ": " + (Is(source, SourceStore.Subdl)
-                        ? "reference.UploadedId traegt die eigene Einsende-Kennung"
-                        : "die Quelle gibt keine Einsende-Kennung zurueck — UploadedId bleibt leer"),
-                    "uploadedId=" + (reference?.UploadedId ?? "leer"));
+                Check(idValue, cell + ": " + (Is(source, SourceStore.Subdl)
+                        ? "reference.UploadedId carries the own upload id"
+                        : "the source gives no upload id back — UploadedId stays empty"),
+                    "uploadedId=" + (reference?.UploadedId ?? "empty"));
             }
 
-            // ---- 6. Der Kommentar, den die Quelle wirklich mitschickt -------------------------------
+            // ---- 6. The comment the source really sends langs -------------------------------
             (string comment, string expected, string rule) = BuildComment(source, pack, lang, hi, imdb, tmdb, showTitle, season, episode);
-            bool kommentar = string.Equals(comment, expected, StringComparison.Ordinal)
+            bool commentOk = string.Equals(comment, expected, StringComparison.Ordinal)
                              && !comment.Contains(_pluginVersion, StringComparison.Ordinal)
                              && !comment.Contains("Sub Scribe", StringComparison.OrdinalIgnoreCase)
                              && !comment.Contains("sub-scribe", StringComparison.OrdinalIgnoreCase);
-            Check(kommentar, cell + ": das Kommentarfeld entspricht " + rule + " und traegt KEINE Plugin-Version",
-                comment.Length == 0 ? "(leer)" : comment);
+            Check(commentOk, cell + ": the comment field matches " + rule + " and carries NO plugin version",
+                comment.Length == 0 ? "(empty)" : comment);
         }
 
-        // ---- 7. Absage und schlechter Download: offen bzw. mit Quelle, Kennung und Member -----------
+        // ---- 7. Rejection and bad download: open, or with source, id and member -----------
         if (pack)
         {
             registry.RecordPackRefusal(
@@ -619,21 +616,21 @@ internal static class Program
                 "matrix-fp-" + n.ToString(CultureInfo.InvariantCulture), source,
                 "matrix-sig-" + n.ToString(CultureInfo.InvariantCulture));
             var after = db.Uploads.FindById(packId + "|" + source);
-            var beleg = db.References.FindById(packId + "|" + source);
-            // SubDL nennt eine Behaelter-Kennung — der Beleg BLEIBT stehen, wenn die Quelle den
-            // Behälter später ablehnt. tvst gibt auf den Upload keine Kennung zurueck (TM-19),
-            // dort gibt es von Anfang an keinen Beleg; die Absage steht trotzdem offen.
-            bool belegBleibt = !Is(source, SourceStore.Subdl) && !string.Equals(direction, "download", StringComparison.Ordinal)
-                ? beleg == null
-                : beleg != null && string.Equals(beleg.DownloadSourceId, downloadId, StringComparison.Ordinal);
+            var proof = db.References.FindById(packId + "|" + source);
+            // SubDL names a container id — the reference STAYS, even if the source later
+            // rejects the container. tvst gives no id back for the upload (TM-19),
+            // so there was never a reference there; the rejection still stands open.
+            bool proofStays = !Is(source, SourceStore.Subdl) && !string.Equals(direction, "download", StringComparison.Ordinal)
+                ? proof == null
+                : proof != null && string.Equals(proof.DownloadSourceId, downloadId, StringComparison.Ordinal);
             Check(after != null
                   && after.RefusedAt.HasValue
                   && !after.UploadedAt.HasValue
                   && string.Equals(after.RefusedReason, "duplicate on the source", StringComparison.Ordinal)
-                  && belegBleibt,
-                cell + ": eine Absage steht als OFFENES Urteil (RefusedAt, kein UploadedAt)"
-                       + (beleg != null ? ", der Beleg bleibt (" + beleg.DownloadSourceId + ")" : " (die Quelle hatte keine Kennung)"),
-                after == null ? "keine Zeile" : "refused " + after.RefusedAt?.ToString("O", CultureInfo.InvariantCulture));
+                  && proofStays,
+                cell + ": a rejection stands as an OPEN verdict (RefusedAt, no UploadedAt)"
+                       + (proof != null ? ", the reference stays (" + proof.DownloadSourceId + ")" : " (the source had no id)"),
+                after == null ? "no row" : "refused " + after.RefusedAt?.ToString("O", CultureInfo.InvariantCulture));
 
             string member = "Matrix.S03E07." + siteLang + ".srt";
             var bad = SourceStore.RecordBadApple(
@@ -643,20 +640,20 @@ internal static class Program
                   && string.Equals(bad.SourceId, downloadId, StringComparison.Ordinal)
                   && string.Equals(bad.Member, member, StringComparison.Ordinal)
                   && db.BadApples.FindById(trackId + "|" + source + "|" + downloadId + "|" + member) != null,
-                cell + ": der schlechte Download steht in badapple — Quelle, fremde Kennung, Member (Pack-Mitglied)",
-                bad?.Member ?? "keine Zeile");
+                cell + ": the bad download stands in badapple — source, foreign id, member (pack member)",
+                bad?.Member ?? "no row");
         }
         else
         {
-            // Ein Einzel-Sub, das abgelehnt wurde: die Spur traegt das Urteil "rejected", die Quelle
-            // bleibt OFFEN (kein UploadedAt, keine Einsende-Id) — an einer zweiten Position, damit die
-            // Richtung dieser Zelle unberuehrt bleibt.
+            // A single sub that was rejected: the track carries the verdict "rejected", the source
+            // stays OPEN (no UploadedAt, no upload id) — at a second position so that
+            // the direction of this cell stays untouched.
             registry.MarkEmbed(osHash, 1, lang.Iso, hi, SubtitleStatus.Rejected, reason: RejectReason.DuplicateRemote);
             var rejected = db.Tracks.FindById(osHash + "|1")!;
             AddOwnId(rejected.TrackId, cell);
             var mark = SourceStore.MarkOf(db, rejected.TrackId, source);
             Check(string.Equals(rejected.Status, SubtitleStatus.Rejected, StringComparison.Ordinal) && !mark.IsClosed,
-                cell + ": eine Absage ist ein OFFENES Urteil (Spur rejected, Quelle nicht geschlossen)",
+                cell + ": a rejection is an OPEN verdict (track rejected, source not isClosed)",
                 rejected.Status + ", closed=" + mark.IsClosed);
 
             var bad = SourceStore.RecordBadApple(
@@ -665,16 +662,16 @@ internal static class Program
                   && string.Equals(bad.Source, source, StringComparison.Ordinal)
                   && string.Equals(bad.SourceId, downloadId, StringComparison.Ordinal)
                   && bad.Member.Length == 0,
-                cell + ": der schlechte Download steht in badapple — Quelle und Kennung, Member LEER beim Einzeldownload",
-                bad == null ? "keine Zeile" : "member='" + bad.Member + "'");
+                cell + ": the bad download stands in badapple — source and id, member EMPTY for single download",
+                bad == null ? "no row" : "member='" + bad.Member + "'");
         }
 
         Groups[group] = Groups.GetValueOrDefault(group) + (_checks - before);
     }
 
     /// <summary>
-    /// Die 16 Pack-Zellen von moviesubtitles.org: die Quelle fuehrt keine Staffeln. Geprueft wird genau
-    /// das — an der echten Seite (Fixture) und am echten Upload-Endpunkt. Geschrieben wird nichts.
+    /// The 16 pack cells of moviesubtitles.org: the source has no seasons. Exactly that is checked
+    /// — against the real page (fixture) and the real upload endpoint. Nothing is written.
     /// </summary>
     private static async Task MovieSubPackCellAsync(
         ScribeDbContext db, string source, string form, (string Code, string Iso) lang, string direction)
@@ -693,10 +690,10 @@ internal static class Program
         var hits = await endpoint.SearchAsync(
             new SubtitleQuery("Samplemovie", null, null, 3, 7, lang.Code, 2023, "24811")).ConfigureAwait(false);
         Check(hits.Count == 0,
-            cell + ": die Staffel-Suche der Quelle ist leer — moviesubtitles.org fuehrt keine Staffel",
-            hits.Count.ToString(CultureInfo.InvariantCulture) + " Treffer");
+            cell + ": the season search of the source is empty — moviesubtitles.org has no season",
+            hits.Count.ToString(CultureInfo.InvariantCulture) + " hits");
 
-        // Derselbe Befund auch als Regel der Quelle: ihr Upload-Endpunkt lehnt einen Pack ab.
+        // The same finding also as a rule of the source: its upload endpoint rejects a pack.
         var upload = new MovieSubtitlesUploadEndpoint(client, dryRun: true, null);
         var answer = await upload.SendAsync(new UploadTicket(
             "Samplemovie", "tt15398776", "872585", 3, 7, lang.Code,
@@ -706,17 +703,17 @@ internal static class Program
         Check(!answer.Ok
               && ((answer.Reason ?? string.Empty).Contains("no season packs", StringComparison.Ordinal)
                   || (answer.Reason ?? string.Empty).Contains("no season and no episode", StringComparison.Ordinal)),
-            cell + ": der Upload-Endpunkt weist das SeasonPack-Ticket ab (eine Staffel gibt es dort nicht)",
-            answer.Reason ?? "kein Grund");
+            cell + ": the upload endpoint rejects the season-pack ticket (there is no season there)",
+            answer.Reason ?? "no reason");
 
-        // nichts geschrieben: kein Pack, kein Beleg, kein Urteil fuer diese Quelle
+        // nothing written: no pack, no reference, no verdict for this source
         Check(db.Packs.FindAll().All(p => !Is(p.Source, source)
                 || !string.Equals(p.Language, lang.Iso, StringComparison.Ordinal)),
-            cell + ": die Zelle schreibt KEINE Pack-Zeile (die Quelle kann sie nicht fuellen)",
-            db.Packs.Count() + " Pack-Zeilen im Store");
+            cell + ": the cell writes NO pack row (the source cannot fill it)",
+            db.Packs.Count() + " pack rows in store");
     }
 
-    /// <summary>Baut den Kommentar, den die Quelle fuer diese Form wirklich sendet, und die Regel dahinter.</summary>
+    /// <summary>Builds the comment the source really sends for this form, and the rule behind it.</summary>
     private static (string Comment, string Expected, string Rule) BuildComment(
         string source, bool pack, (string Code, string Iso) lang, bool hi,
         string imdb, string tmdb, string showTitle, int season, int episode)
@@ -742,7 +739,7 @@ internal static class Program
             string expected = pack
                 ? UploadComment.Season(imdb, tmdb, season, showTitle, 2021, release)
                 : UploadComment.Series(imdb, tmdb, season, episode, showTitle, "Pilot", 2021, release);
-            return (comment, expected, pack ? "UploadComment.Season (Staffelzeile)" : "UploadComment.Series (Folgenzeile)");
+            return (comment, expected, pack ? "UploadComment.Season (season row)" : "UploadComment.Series (episode row)");
         }
 
         if (Is(source, SourceStore.MovieSubtitles))
@@ -753,30 +750,30 @@ internal static class Program
                 movieTitle: "Samplemovie", year: 2023);
             string comment = Field(payload.Fields, "comments");
             string expected = UploadComment.Movie(imdb, tmdb, "Samplemovie", 2023, "Samplemovie.2023.1080p.WEB-DL");
-            return (comment, expected, "UploadComment.Movie (Filmzeile)");
+            return (comment, expected, "UploadComment.Movie (movie row)");
         }
 
-        // SubDL: die API hat kein Kommentarfeld — der Code sendet an BEIDEN Wegen den leeren
-        // Platzhalter. Hier wird der Vertrag geprueft, nicht eine HTTP-Antwort (die Suite `apiclient`
-        // deckt den Transport ab).
-        return (string.Empty, string.Empty, "dem SubDL-Vertrag (kein Kommentarfeld, leerer Platzhalter)");
+        // SubDL: the API has no comment field — the code sends the empty placeholder on BOTH paths
+        // here the contract is checked, not an HTTP response (the `apiclient` suite
+        // covers the transport).
+        return (string.Empty, string.Empty, "the SubDL contract (no comment field, empty placeholder)");
     }
 
     private static string Field(IReadOnlyList<KeyValuePair<string, string>> fields, string name)
         => fields.FirstOrDefault(f => string.Equals(f.Key, name, StringComparison.Ordinal)).Value ?? string.Empty;
 
-    /// <summary>Die fremde Kennung, wie sie die Engine fuehrt — je Form und Quelle.</summary>
+    /// <summary>The foreign id, as the engine keeps it — by form and source.</summary>
     private static string ForeignId(string source, bool pack, int n, string siteLang)
     {
         if (Is(source, SourceStore.TvSubtitles) && pack)
         {
-            // Die Seite hat fuer eine Staffel keinen Einzel-Eintrag: ihr Griff nennt Serie, Staffel,
-            // Sprache und die Nummer im Archiv (SR-08).
+            // The site has no single entry for a season: its handle names series, season,
+            // language and the number in the archive (SR-08).
             return TvSubtitlesDownloadEndpoint.SeasonPackId(512, 3, siteLang, n % 3);
         }
 
-        // Alle drei Quellen fuehren fuer EINEN Eintrag eine Zahl; die Werte sind je Zelle neu, die
-        // FORM ist die der Quelle.
+        // All three sources keep a number for ONE entry; the values are new per cell, the
+        // FORM is that of the source.
         return Is(source, SourceStore.TvSubtitles)
             ? (170000 + n).ToString(CultureInfo.InvariantCulture)
             : Is(source, SourceStore.MovieSubtitles)
@@ -784,7 +781,7 @@ internal static class Program
                 : (5000000 + n).ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Die Form, die eine fremde Kennung haben MUSS — je Quelle und Form.</summary>
+    /// <summary>The form a foreign id MUST have — by source and form.</summary>
     private static bool IdFormOk(string source, bool pack, string id, string siteLang)
     {
         if (Is(source, SourceStore.TvSubtitles) && pack)
@@ -798,7 +795,7 @@ internal static class Program
         return id.Length > 0 && id.All(char.IsDigit);
     }
 
-    /// <summary>Die eigene Einsende-Kennung: nur SubDL gibt eine zurueck.</summary>
+    /// <summary>The own upload id: only SubDL gives one back.</summary>
     private static string OwnUploadId(string source, int n)
         => Is(source, SourceStore.Subdl)
             ? "N" + n.ToString("D8", CultureInfo.InvariantCulture) + "Q"
@@ -823,7 +820,7 @@ internal static class Program
 
     private static bool HasLanguageOrHiOnFile()
     {
-        // ST-20: die DATEI traegt keine Sprache und kein HI — die Zugehoerigkeit ist die der Spur.
+        // ST-20: the FILE carries no language and no HI — the membership is that of the track.
         return typeof(FileEntity).GetProperty("Language", BindingFlags.Public | BindingFlags.Instance) != null
                || typeof(FileEntity).GetProperty("HearingImpaired", BindingFlags.Public | BindingFlags.Instance) != null
                || typeof(FileEntity).GetProperty("PackId", BindingFlags.Public | BindingFlags.Instance) != null;
@@ -833,7 +830,7 @@ internal static class Program
     {
         if (!OwnIds.Add(id))
         {
-            Check(false, cell + ": die Kennung " + id + " wurde ein zweites Mal vergeben");
+            Check(false, cell + ": the id " + id + " was assigned a second time");
         }
     }
 
@@ -857,7 +854,7 @@ internal static class Program
         return buffer.ToArray();
     }
 
-    /// <summary>Eine Attrappe, die genau eine Seite aus fixtures/ beantwortet — sonst 404. Kein Netz.</summary>
+    /// <summary>A stub that answers exactly one page from fixtures/ — else 404. No network.</summary>
     private static HttpMessageHandler FixtureHandler(Func<Uri, bool> match, string body)
         => new DelegateHandler(uri => match(uri) ? body : null);
 

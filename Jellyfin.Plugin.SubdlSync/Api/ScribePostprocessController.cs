@@ -47,9 +47,7 @@ public class ScribePostprocessController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
-        // UP-27 (operator order 08.10.2026): a MANUAL trigger always runs, with upload switched on
-        // or off. The upload binding belongs to the automatic run only, and it is enforced where that
-        // run is armed (the scheduler's anchor).
+// UP-27
         LogUtil.Normal(_logger, "[Sub Scribe] Manual upload postprocessing triggered via API.");
         await UploadPipeline.RunUploadPostprocessingAsync().ConfigureAwait(false);
         return Ok(new { status = "postprocessing completed" });
@@ -70,11 +68,10 @@ public class ScribePostprocessController : ControllerBase
 
         var cfg = plugin.Configuration;
 
-        // SR-12: the diagnosis also goes through the second contract — no client of its own, no access from
         // the plugin configuration. It asks page by page (StartPage/MaxPages=1), because exactly that is
         // the question of this endpoint: does the page deliver a new page at all?
         using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(60));
-        var pflege = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildMaintenance(
+        var care = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildMaintenance(
             new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
                 http,
                 plugin.LoggerFactory?.CreateLogger("SubDL-CountMySubtitles")
@@ -89,15 +86,15 @@ public class ScribePostprocessController : ControllerBase
         int total = 0;
         bool more = true;
         bool paginationUnsupported = false;
-        string? quelle = null;
+        string? source = null;
 
-        var maintenance = System.Linq.Enumerable.FirstOrDefault(pflege.Maintenance);
+        var maintenance = System.Linq.Enumerable.FirstOrDefault(care.Maintenance);
         if (maintenance == null)
         {
             return StatusCode(503, new { error = "no source offers its submissions" });
         }
 
-        quelle = maintenance.Key;
+        source = maintenance.Key;
         for (int page = 1; more && page <= Math.Max(1, pages); page++)
         {
             var answer = await maintenance
@@ -117,7 +114,7 @@ public class ScribePostprocessController : ControllerBase
                     return StatusCode(502, new
                     {
                         error = "could not read the submissions",
-                        source = quelle,
+                        source = source,
                         fault = answer.Fault.ToString(),
                         message = answer.Why,
                     });
@@ -134,13 +131,13 @@ public class ScribePostprocessController : ControllerBase
                     continue;
                 }
 
-                string zustand = entry.State switch
+                string state = entry.State switch
                 {
                     Jellyfin.Plugin.SubScribe.Sources.SubmissionState.Accepted => "accepted",
                     Jellyfin.Plugin.SubScribe.Sources.SubmissionState.Rejected => "rejected",
                     _ => "pending",
                 };
-                statusBreakdown[zustand] = statusBreakdown.TryGetValue(zustand, out int n) ? n + 1 : 1;
+                statusBreakdown[state] = statusBreakdown.TryGetValue(state, out int n) ? n + 1 : 1;
                 newOnPage++;
             }
 
@@ -155,7 +152,7 @@ public class ScribePostprocessController : ControllerBase
 
         return Ok(new
         {
-            source = quelle,
+            source = source,
             pagesRequested = pages,
             perPageCounts,
             total,

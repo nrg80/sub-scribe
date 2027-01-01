@@ -75,7 +75,7 @@ public static class ExternalApiPacer
     public static TimeSpan AnswerTimeout => TimeSpan.FromMilliseconds(125L * LadderPaceMs);
 
     /// <summary>
-    /// RS-06 (operator instruction 28.12.2026, verbatim): "Mach 1200x takt für 3 strikes".
+    /// RS-06 (operator instruction 28.12.2026, verbatim): "Make 1200x tick for 3 strikes".
     /// Window in which three transient faults put a source aside for the rest of the run.
     /// The 5/25/125 retry ladder from RS-05 spreads the faults 135 s apart at the default
     /// 0.5 s tick, so three strikes span 405 s. The window is therefore 1200 × API tick.
@@ -126,18 +126,18 @@ public static class ExternalApiPacer
             return;
         }
 
-        if (!_lastCallEndUtc.TryGetValue(key, out var anker) || anker == DateTime.MinValue)
+        if (!_lastCallEndUtc.TryGetValue(key, out var anchorTicks) || anchorTicks == DateTime.MinValue)
         {
             return;
         }
 
-        TimeSpan warten = anker.AddMilliseconds(ms) - DateTime.UtcNow;
-        if (warten <= TimeSpan.Zero)
+        TimeSpan isWaiting = anchorTicks.AddMilliseconds(ms) - DateTime.UtcNow;
+        if (isWaiting <= TimeSpan.Zero)
         {
             return;
         }
 
-        await Task.Delay(warten, ct).ConfigureAwait(false);
+        await Task.Delay(isWaiting, ct).ConfigureAwait(false);
     }
 
     /// <summary>

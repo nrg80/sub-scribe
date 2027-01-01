@@ -11,7 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Sub Scribe.  If not, see <https://www.gnu.org/licenses/>.
+// langs with Sub Scribe.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
 using System.Globalization;
@@ -21,7 +21,7 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// SR-37 (operator order 23.12.2026: "Laesst sich das cachen?"): the NUMBER under which a series
+/// SR-37 (operator order 23.12.2026: "Can this be cached?"): the NUMBER under which a series
 /// is listed at a site that knows no identifiers — remembered once per series instead of asked once
 /// per episode.
 /// <para>
@@ -57,13 +57,13 @@ public static class SiteNumberCache
     /// <returns>The subject, or an empty string when there is no name to key on.</returns>
     public static string Subject(string source, string? name, int? year)
     {
-        string gefaltet = Fold(name);
-        if (gefaltet.Length == 0)
+        string folded = Fold(name);
+        if (folded.Length == 0)
         {
             return string.Empty;
         }
 
-        return source + "|" + gefaltet + "|" + (year ?? 0).ToString(CultureInfo.InvariantCulture);
+        return source + "|" + folded + "|" + (year ?? 0).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -77,19 +77,19 @@ public static class SiteNumberCache
     public static bool TryGet(string source, string? name, int? year, out int number)
     {
         number = 0;
-        if (!TryGetValue(source, name, year, out string? wert) || string.IsNullOrWhiteSpace(wert))
+        if (!TryGetValue(source, name, year, out string? value) || string.IsNullOrWhiteSpace(value))
         {
             return false;
         }
 
         // The stored value is the number, optionally with a slug behind it ("122|Malcolm_in_the_Middle").
-        string kopf = wert.Split('|')[0];
-        if (!int.TryParse(kopf, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gelesen) || gelesen <= 0)
+        string headerValue = value.Split('|')[0];
+        if (!int.TryParse(headerValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int readCounts) || readCounts <= 0)
         {
             return false;
         }
 
-        number = gelesen;
+        number = readCounts;
         return true;
     }
 
@@ -111,17 +111,17 @@ public static class SiteNumberCache
             return false;
         }
 
-        if (!ApiSearchCache.TryGetFact(Kind, subject, out string? wert) || string.IsNullOrWhiteSpace(wert))
+        if (!ApiSearchCache.TryGetFact(Kind, subject, out string? foundValue) || string.IsNullOrWhiteSpace(foundValue))
         {
             return false;
         }
 
-        value = wert;
+        value = foundValue;
         return true;
     }
 
     /// <summary>
-    /// SR-38 (Betreiber 23.12.2026: "Ja"): tells a fresh "asked and found nothing" apart from "never
+    /// SR-38 (operator 23.12.2026: "Yes"): tells a fresh "asked and found nothing" apart from "never
     /// asked". Without it, an empty value is thrown away by <see cref="TryGetValue"/> and the same
     /// series is asked again on the next episode — the short miss lifetime would never do its work.
     /// </summary>
@@ -137,7 +137,7 @@ public static class SiteNumberCache
             return false;
         }
 
-        return ApiSearchCache.TryGetFact(Kind, subject, out string? wert) && string.IsNullOrWhiteSpace(wert);
+        return ApiSearchCache.TryGetFact(Kind, subject, out string? value) && string.IsNullOrWhiteSpace(value);
     }
 
     /// <summary>
@@ -191,25 +191,25 @@ public static class SiteNumberCache
             return string.Empty;
         }
 
-        var bau = new StringBuilder(name.Length);
-        bool leer = false;
+        var build = new StringBuilder(name.Length);
+        bool empty = false;
         foreach (char c in name.Trim())
         {
             if (char.IsWhiteSpace(c))
             {
-                leer = true;
+                empty = true;
                 continue;
             }
 
-            if (leer && bau.Length > 0)
+            if (empty && build.Length > 0)
             {
-                bau.Append(' ');
+                build.Append(' ');
             }
 
-            leer = false;
-            bau.Append(char.ToLowerInvariant(c));
+            empty = false;
+            build.Append(char.ToLowerInvariant(c));
         }
 
-        return bau.ToString();
+        return build.ToString();
     }
 }

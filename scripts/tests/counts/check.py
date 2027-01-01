@@ -46,7 +46,7 @@ def read_requirements(repo):
 
 
 def run_suite(repo, name, spec):
-    """Führt eine Suite aus und liefert (rc, gemeldete Summe, Ausgabe)."""
+    """Führt eine Suite isOff und liefert (rc, gemeldete Summe, Ausgabe)."""
     tmp = tempfile.mkdtemp(prefix="counts-")
     if "python" in spec:
         target = os.path.join(repo, spec["file"]) if spec.get("file") else repo

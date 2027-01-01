@@ -91,8 +91,8 @@ public static class Subf2mLanguages
             return "big_5_code";
         }
 
-        int schnitt = text.IndexOf('-', StringComparison.Ordinal);
-        var basis = schnitt > 0 ? text[..schnitt] : text;
+        int cut = text.IndexOf('-', StringComparison.Ordinal);
+        var basis = cut > 0 ? text[..cut] : text;
 
         // Chinese without a spec is the simplified variant — the same decision as with the
         // other sources (zh-cn).
@@ -108,8 +108,8 @@ public static class Subf2mLanguages
             return "farsi_persian";
         }
 
-        return ByIso.TryGetValue(LanguageMapper.Canonical(basis) ?? string.Empty, out string? kennung)
-            ? kennung
+        return ByIso.TryGetValue(LanguageMapper.Canonical(basis) ?? string.Empty, out string? identifier)
+            ? identifier
             : null;
     }
 
@@ -136,13 +136,13 @@ public static class Subf2mLanguages
         // ("Cambodian/Khmer") — anything that is not a letter counts as a separator here.
         string alsName = text.Replace('-', ' ').Replace('/', ' ').Replace(',', ' ');
         if (ByName.TryGetValue(alsName, out string? perName)
-            && BySite.TryGetValue(perName, out string? ausName))
+            && BySite.TryGetValue(perName, out string? fromName))
         {
-            return LanguageMapper.Canonical(ausName);
+            return LanguageMapper.Canonical(fromName);
         }
 
-        return LanguageMapper.MapToSubdlName(text.Replace('-', ' ')) is { } zwei
-            ? LanguageMapper.Canonical(zwei)
+        return LanguageMapper.MapToSubdlName(text.Replace('-', ' ')) is { } twoCount
+            ? LanguageMapper.Canonical(twoCount)
             : null;
     }
 
@@ -212,47 +212,47 @@ public static class Subf2mLanguages
 
     private static IReadOnlyDictionary<string, string> BuildByName()
     {
-        var tafel = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        var panel = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            string name = paar.Key.Replace('-', ' ').Replace('_', ' ');
-            tafel.TryAdd(name, paar.Key);
+            string name = pairItem.Key.Replace('-', ' ').Replace('_', ' ');
+            panel.TryAdd(name, pairItem.Key);
         }
 
         // The names the site writes itself and which are not a key.
-        tafel["chinese bg code"] = "chinese-bg-code";
-        tafel["chinese simplified"] = "chinese-bg-code";
-        tafel["big 5 code"] = "big_5_code";
-        tafel["big5"] = "big_5_code";
-        tafel["chinese traditional"] = "big_5_code";
-        tafel["farsi persian"] = "farsi_persian";
-        tafel["farsi/persian"] = "farsi_persian";
-        tafel["persian"] = "farsi_persian";
-        tafel["farsi"] = "farsi_persian";
-        tafel["cambodian khmer"] = "cambodian-khmer";
-        tafel["khmer"] = "cambodian-khmer";
-        tafel["ukrainian"] = "ukranian";
-        tafel["brazilian portuguese"] = "brazillian-portuguese";
-        return tafel;
+        panel["chinese bg code"] = "chinese-bg-code";
+        panel["chinese simplified"] = "chinese-bg-code";
+        panel["big 5 code"] = "big_5_code";
+        panel["big5"] = "big_5_code";
+        panel["chinese traditional"] = "big_5_code";
+        panel["farsi persian"] = "farsi_persian";
+        panel["farsi/persian"] = "farsi_persian";
+        panel["persian"] = "farsi_persian";
+        panel["farsi"] = "farsi_persian";
+        panel["cambodian khmer"] = "cambodian-khmer";
+        panel["khmer"] = "cambodian-khmer";
+        panel["ukrainian"] = "ukranian";
+        panel["brazilian portuguese"] = "brazillian-portuguese";
+        return panel;
     }
 
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
-        var tafel = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        var panel = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            string? kanon = LanguageMapper.Canonical(paar.Value.Replace("zh-hant", "zh", StringComparison.Ordinal));
-            if (kanon is not null)
+            string? canon = LanguageMapper.Canonical(pairItem.Value.Replace("zh-hant", "zh", StringComparison.Ordinal));
+            if (canon is not null)
             {
-                tafel.TryAdd(kanon, paar.Key);
+                panel.TryAdd(canon, pairItem.Key);
             }
         }
 
         // Regional forms and collective codes that the canon does not separate.
-        tafel["POR"] = "portuguese";
-        tafel["ZHO"] = "chinese-bg-code";
-        tafel["FAS"] = "farsi_persian";
-        tafel["PER"] = "farsi_persian";
-        return tafel;
+        panel["POR"] = "portuguese";
+        panel["ZHO"] = "chinese-bg-code";
+        panel["FAS"] = "farsi_persian";
+        panel["PER"] = "farsi_persian";
+        return panel;
     }
 }

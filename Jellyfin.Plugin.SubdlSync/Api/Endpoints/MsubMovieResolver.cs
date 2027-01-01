@@ -145,16 +145,16 @@ public sealed class MsubMovieResolver
         // carry it one language later either.
         lock (_resolvedThisRun)
         {
-            if (_resolvedThisRun.TryGetValue(cachedKey, out var schonGefragt))
+            if (_resolvedThisRun.TryGetValue(cachedKey, out var alreadyAsked))
             {
-                return schonGefragt;
+                return alreadyAsked;
             }
         }
 
         var title = (movie.Name ?? string.Empty).Trim();
         if (title.Length < 2)
         {
-            Log("[moviesubtitles] {Media}: der TMDb-Datensatz nennt keinen brauchbaren Titel — die Quelle wird übersprungen.",
+            Log("[moviesubtitles] {Media}: the TMDb record names no usable title — the source is skipped.",
                 mediaHash ?? "?");
             return new MsubMovieResolution(null, MsubMovieStatus.NoTitle);
         }
@@ -164,19 +164,16 @@ public sealed class MsubMovieResolver
             // Without a year the site's name comparison is not narrow enough (`filter=dune` answers
             // five movies), and a guessed hit would be a number that stands in the store and means
             // another movie.
-            Log("[moviesubtitles] {Media}: TMDb nennt kein Jahr für '{Title}' — die Quelle wird übersprungen.",
+            Log("[moviesubtitles] {Media}: TMDb names no year for '{Title}' — the source is skipped.",
                 mediaHash ?? "?", title);
             return new MsubMovieResolution(null, MsubMovieStatus.NoYear);
         }
 
-        // SR-37 (operator order 23.12.2026: "Laesst sich das cachen?"): the number the site named
-        // for THIS title once. The store above hangs on the media hash, so a second file of the same
-        // film pays the site's search again; this fact hangs on title and year. Measured 23.12.2026:
-        // search.php answers in 5.3 s, the film page itself in 0.36 s.
+// SR-37
         int? movieId;
-        if (SiteNumberCache.TryGet("msub", title, movie.ReleaseYear, out int gemerkt))
+        if (SiteNumberCache.TryGet("msub", title, movie.ReleaseYear, out int rememberedValue))
         {
-            movieId = gemerkt;
+            movieId = rememberedValue;
         }
         else if (SiteNumberCache.IsKnownMissing("msub", title, movie.ReleaseYear))
         {
@@ -191,7 +188,7 @@ public sealed class MsubMovieResolver
 
         if (movieId is not > 0)
         {
-            Log("[moviesubtitles] {Media}: '{Title}' ({Year}) steht nicht (oder nicht eindeutig) in der Suche der Seite — die Quelle wird übersprungen.",
+            Log("[moviesubtitles] {Media}: '{Title}' ({Year}) is not (or not unambiguously) in the site's search — the source is skipped.",
                 mediaHash ?? "?", title, movie.ReleaseYear.Value);
             return Remember(cachedKey, new MsubMovieResolution(null, MsubMovieStatus.NotFound));
         }
@@ -202,10 +199,10 @@ public sealed class MsubMovieResolver
             return Remember(cachedKey, new MsubMovieResolution(movieId.Value, MsubMovieStatus.WouldStore));
         }
 
-        var wie = Persist(registry, mediaHash, mediaPath, movieId.Value);
-        Log("[moviesubtitles] {Media}: '{Title}' ({Year}) ist Film {Id} — {Note}",
+        var how = Persist(registry, mediaHash, mediaPath, movieId.Value);
+        Log("[moviesubtitles] {Media}: '{Title}' ({Year}) is movie {Id} — {Note}",
             mediaHash ?? "?", title, movie.ReleaseYear.Value, movieId.Value,
-            Note(wie));
+            Note(how));
         return Remember(cachedKey, new MsubMovieResolution(movieId.Value, MsubMovieStatus.Found));
 
     }
@@ -236,8 +233,8 @@ public sealed class MsubMovieResolver
     /// <see cref="ContentHashRegistry.SetMsubMovieId"/> looks the row up via its PATH
     /// (<c>FileEntity.Path</c>) and writes the same column <c>MsubMovieId</c>. Before, this method
     /// returned silently when the hash was missing, although the row existed — measured on 16.11.2026
-    /// 04:13 on jf-test: `[moviesubtitles] ?: 'Sample Film' (2015) ist Film 13392 — nicht
-    /// gespeichert: kein Medien-Hash bekannt`. The upload went through, the number was gone.
+    /// 04:13 on jf-test: `[moviesubtitles] ?: 'Sample Film' (2015) is movie 13392 — not
+    /// stored: no media hash known`. The upload went through, the number was gone.
     /// </para>
     /// </summary>
     /// <param name="registry">The store.</param>
@@ -249,11 +246,10 @@ public sealed class MsubMovieResolver
         ContentHashRegistry registry, string? mediaHash, string? mediaPath, int movieId)
         => registry.SetMsubMovieId(mediaHash, mediaPath, movieId);
 
-    /// <summary>
     /// ST-17/TM-16: what the log line may say about storing — and what it may not.
     /// <para>
-    /// Measured 16.11.2026 (jf-test 02:51): `[moviesubtitles] ?: 'Sample Film' (2015) ist
-    /// Film 13392 — gespeichert.` The `?` is the placeholder for "no media hash known"
+    /// Measured 16.11.2026 (jf-test 02:51): `[moviesubtitles] ?: 'Sample Film' (2015) is
+    /// movie 13392 — stored.` The `?` is the placeholder for "no media hash known"
     /// (<c>Registry.GetMediaHash</c> does not know the file just written yet, there is no
     /// OSHash row or the file is not readable) — and in that case the old path wrote
     /// nothing. The line claimed "stored" anyway.

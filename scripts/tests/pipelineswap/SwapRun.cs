@@ -19,21 +19,17 @@ using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 
-// T81: findet die Registry die vom Seeder geschriebene Sprache, wo die STREAMLISTE sie nicht sieht?
+// T81: does the registry find the language written by the seeder where the STREAMLIST does not see it?
 internal static class SwapRun
 {
     private static int Main(string[] args)
     {
         string media = args[0], root = args[1], ffmpeg = args[2];
-        // T178 (operator finding 15.11.2026, second occurrence): this harness DELETES its working
-        // directory. Handed a repository root by mistake — e.g. by a script that passes the checkout to
-        // every suite — it removes the sources. A directory carrying a repo marker is not a workdir, and
-        // refusing is the only safe direction.
         if (File.Exists(Path.Combine(root, "build.yaml"))
             || Directory.Exists(Path.Combine(root, ".git"))
             || File.Exists(Path.Combine(root, ".gitignore")))
         {
-            Console.WriteLine($">>> FEHLER: '{root}' ist ein Repository, kein Arbeitsverzeichnis — dieser Lauf loescht dort alle Dateien.");
+            Console.WriteLine($">>> ERROR: '{root}' is a repository, not a working directory — this run would delete all FileList there.");
             return 3;
         }
 
@@ -46,36 +42,36 @@ internal static class SwapRun
         var reg = new ContentHashRegistry(db, null, null);
         var cfg = new PluginConfiguration { LogMode = LogLevelMode.Normal, AllocateMissingLanguageCodes = true };
 
-        // 1) Der Seeder-Weg: Gate MIT Registry -> schreibt Tags, schreibt die Zeilen
+        // 1) The seeder path: gate WITH registry -> writes tags, writes the rows
         string h1 = reg.GetMediaHash(work)!;
         reg.EnsureFile(h1, "aa11bb22cc33dd44aa11bb22cc33dd44", work);
         var streams = Probe(work);
         var gate = new LanguageTagGate(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, cfg, reg);
         var res = gate.RunAsync(work, streams, ffmpeg, CancellationToken.None).GetAwaiter().GetResult();
-        Console.WriteLine("Seeder-Gate: " + res.UntaggedSeen + " untagged, " + res.Wanted.Count + " erkannt, " + res.Written + " geschrieben");
+        Console.WriteLine("Seeder-Gate: " + res.UntaggedSeen + " untagged, " + res.Wanted.Count + " detected, " + res.Written + " written");
         string cur = res.NewHash ?? h1;
         reg.EnsureFile(cur, "aa11bb22cc33dd44aa11bb22cc33dd44", work);
         foreach (var (pos, lang, hi) in res.Tracks) reg.ObserveEmbed(cur, pos, lang, hi);
-        Console.WriteLine("  Registry-Zeilen unter " + cur + ": " + reg.GetEmbeds(cur).Count);
+        Console.WriteLine("  Registry rows under " + cur + ": " + reg.GetEmbeds(cur).Count);
 
-        // 2) Die STREAMLISTE, wie Jellyfin sie liefert (gecacht -> alte Tags)
-        var stale = Probe(work);   // frisch gelesen, aber wir simulieren Jellyfins Cache mit dem ALTEN Stand
-        var staleStreams = streams; // der Stand VOR dem Schreiben
+        // 2) The STREAMLIST as Jellyfin delivers it (cached -> old tags)
+        var stale = Probe(work);   // freshly read, but we simulate Jellyfin's cache with the OLD state
+        var staleStreams = streams; // the state BEFORE writing
         var viaStreams = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.EmbeddedPresentLanguages(staleStreams);
         var viaRegistry = reg.EmbeddedLanguages(work);
         Console.WriteLine();
-        Console.WriteLine("EmbeddedPresentLanguages (Streamliste, ALTER Stand): [" + string.Join(",", viaStreams.OrderBy(x=>x)) + "]");
-        Console.WriteLine("EmbeddedLanguages        (Registry, aktuell)      : [" + string.Join(",", viaRegistry.OrderBy(x=>x)) + "]");
+        Console.WriteLine("EmbeddedPresentLanguages (stream list, OLD state): [" + string.Join(",", viaStreams.OrderBy(x=>x)) + "]");
+        Console.WriteLine("EmbeddedLanguages        (registry, current)      : [" + string.Join(",", viaRegistry.OrderBy(x=>x)) + "]");
 
-        // 3) Die Frage: welche Sprachen sind ueber die Registry sichtbar, die die Streamliste NICHT hat?
+        // 3) The question: which languages are visible via the registry that the stream list does NOT have?
         var onlyRegistry = viaRegistry.Where(x => !viaStreams.Contains(x)).OrderBy(x => x).ToList();
         Console.WriteLine();
-        Console.WriteLine("Nur ueber die Registry sichtbar: [" + string.Join(",", onlyRegistry) + "]");
-        Console.WriteLine("Erwartet: die 4 aufgeloesten Sprachen RU + ZH (die Streamliste kennt sie nicht)");
+        Console.WriteLine("Only visible via the registry: [" + string.Join(",", onlyRegistry) + "]");
+        Console.WriteLine("Expected: the 4 resolved LanguageList RU + ZH (the stream list does not know them)");
         bool ok = onlyRegistry.Count > 0 && onlyRegistry.All(x => x is "RU" or "ZH");
         Console.WriteLine();
-        Console.WriteLine(ok ? ">>> OK: die Registry liefert genau die Sprachen, die die Streamliste verschweigt"
-                            : ">>> FEHLER: erwartet RU/ZH, bekam " + string.Join(",", onlyRegistry));
+        Console.WriteLine(ok ? ">>> OK: die Registry liefert genau die LanguageList, die die Streamliste verschweigt"
+                            : ">>> ERROR: expected RU/ZH, got " + string.Join(",", onlyRegistry));
         return ok ? 0 : 1;
     }
 
@@ -93,19 +89,19 @@ internal static class SwapRun
             var f = line.Split(',');
             string type = f.FirstOrDefault(x => known.Contains(x)) ?? "video";
             if (type != "subtitle") continue;
-            string? tag = null;
+            string? tagName = null;
             for (int c = f.Length - 1; c >= 1; c--)
             {
                 var v = f[c];
                 if (known.Contains(v)) continue;
                 if (v.Any(ch => char.IsDigit(ch)) || v.Contains("_")) break;
-                if (v.Length >= 2 && v.Length <= 9 && v.All(char.IsLetter)) tag = v;
+                if (v.Length >= 2 && v.Length <= 9 && v.All(char.IsLetter)) tagName = v;
                 break;
             }
             outl.Add(new MediaBrowser.Model.Entities.MediaStream {
                 Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle,
                 Codec = f.Skip(1).FirstOrDefault(x => !known.Contains(x)) ?? "subrip",
-                Language = tag });
+                Language = tagName });
         }
         return outl;
     }

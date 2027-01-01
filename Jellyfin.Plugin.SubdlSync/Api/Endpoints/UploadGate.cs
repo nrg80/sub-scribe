@@ -17,7 +17,6 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// TM-13 (operator order 15.11.2026: "Reup and cross-contamination shall be prevented. So also
 /// purely reup from tvst to tvst. No reup from subdl to subdl"): which sources may still take THIS
 /// subtitle, decided in ONE place.
 /// <para>
@@ -31,7 +30,6 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// </list>
 /// <para>
 /// ST-45 (statement 23.11.2026: "One rule instead of 3 is better. It is more about formulating the code
-/// so that it also works with a fourth, fifth, etc... endpoint"): the gate no longer
 /// enumerates sources. It gets a list of <see cref="UploadTarget"/> and walks it; the one rule stands
 /// in <see cref="Provenance.MayUpload"/> and applies to every target alike. Whoever builds the list
 /// asks the registry (<see cref="TargetsFrom"/>) — a fourth engine hanging there is thereby
@@ -51,38 +49,38 @@ public static class UploadGate
     {
         // ST-45: the provenance is asked ONCE, not per target — it does not depend on the target.
         // After that only its switch and its mark decide per source.
-        var herkunftErlaubt = Provenance.MayUpload(origin);
+        var originAllowed = Provenance.MayUpload(origin);
 
-        var offen = new List<UploadTarget>();
-        var darf = new List<string>();
-        foreach (var ziel in targets)
+        var pendingList = new List<UploadTarget>();
+        var may = new List<string>();
+        foreach (var target in targets)
         {
-            if (!ziel.SwitchedOn)
+            if (!target.SwitchedOn)
             {
                 continue;
             }
 
-            offen.Add(ziel);
-            if (herkunftErlaubt && !ziel.AlreadyThere)
+            pendingList.Add(target);
+            if (originAllowed && !target.AlreadyThere)
             {
-                darf.Add(ziel.Key);
+                may.Add(target.Key);
             }
         }
 
-        if (darf.Count > 0)
+        if (may.Count > 0)
         {
-            return new UploadGateResult(darf, null);
+            return new UploadGateResult(may, null);
         }
 
         // No source may: the provenance names the reason when it knows it (TM-13 — a known
         // provenance blocks ALL sources, not only the foreign one).
-        if (!herkunftErlaubt)
+        if (!originAllowed)
         {
             return new UploadGateResult(
                 Array.Empty<string>(), Provenance.OriginBlockedReason(origin) ?? "no-upload-source");
         }
 
-        if (offen.Count == 0)
+        if (pendingList.Count == 0)
         {
             return new UploadGateResult(Array.Empty<string>(), "no-upload-source");
         }
@@ -90,7 +88,7 @@ public static class UploadGate
         // Otherwise the open sources already have the text — only they are named, because a
         // switched-off source is not "already uploaded" but off.
         return new UploadGateResult(
-            Array.Empty<string>(), "already-uploaded:" + string.Join("+", offen.Select(ziel => ziel.Key)));
+            Array.Empty<string>(), "already-uploaded:" + string.Join("+", pendingList.Select(target => target.Key)));
     }
 
     /// <summary>
@@ -114,27 +112,27 @@ public static class UploadGate
         Func<string, bool> alreadyThere,
         Func<string, bool>? alsoTakes = null)
     {
-        var ziele = new List<UploadTarget>();
+        var targets = new List<UploadTarget>();
         foreach (var engine in sources.Engines)
         {
-            var faehig = engine.Capabilities;
-            if (!faehig.CanUpload)
+            var capable = engine.Capabilities;
+            if (!capable.CanUpload)
             {
                 continue;
             }
 
             // ST-29: the media kind is a report of the source, not a name comparison.
-            if (isSeries ? !faehig.ServesSeries : !faehig.ServesMovies)
+            if (isSeries ? !capable.ServesSeries : !capable.ServesMovies)
             {
                 continue;
             }
 
-            var key = faehig.Key;
+            var key = capable.Key;
             var an = switchedOn(key) && (alsoTakes is null || alsoTakes(key));
-            ziele.Add(new UploadTarget(key, an, alreadyThere(key)));
+            targets.Add(new UploadTarget(key, an, alreadyThere(key)));
         }
 
-        return ziele;
+        return targets;
     }
 
     /// <summary>
@@ -184,7 +182,7 @@ public static class UploadGate
 
 /// <summary>
 /// ST-45: a source as the gate asks it — key, switch, mark. The gate knows no more,
-/// and it needs no more so that another source runs along without a change.
+/// and it needs no more so that another source runs langs without a change.
 /// </summary>
 /// <param name="Key">The source key (for instance <c>subdl</c>).</param>
 /// <param name="SwitchedOn">Is the upload of this source open?</param>

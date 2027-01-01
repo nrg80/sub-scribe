@@ -92,7 +92,6 @@ public static class RejectReason
     public const string RuntimeMismatch = "runtime-mismatch";
 
     // --- rejected because the stream carries no usable language tag ---
-    /// <summary>Untagged stream, resolve-und disabled.</summary>
     public const string UndOff = "und-off";
 
     /// <summary>Untagged stream, too little text to detect a language.</summary>
@@ -126,7 +125,6 @@ public static class RejectReason
     // --- rejected by our own self-echo guard ---
     /// <summary>This (file, language, HI) pair was already uploaded in this run.</summary>
     public const string SelfEcho = "duplicate-self-echo";
-
 
     // --- download side: a candidate was fetched, screened and discarded ---
     /// <summary>A download candidate was fetched and failed a gate. The gate is the reason suffix.</summary>
@@ -188,9 +186,7 @@ public class FileEntity
     /// </summary>
     public string FileId { get; set; } = string.Empty;
 
-    // ST-20 (operator correction 22.11.2026): the FILE CARRIES NO PACK. A file contains tracks in
-    // many languages, and a source's pack maintains ONE language (and HI) — the affiliation is
-    // therefore that of the track. ST-20: it also carries no display string any more; its id IS the text.
+// ST-20
 
     /// <summary>
     /// ST-21: the OSHash (size plus the first and last 64 KB). It is the property by which the file
@@ -381,7 +377,6 @@ public abstract class SubtitleState
     /// <summary>Rejection reason (one of <see cref="RejectReason"/>, suffixes allowed), else null.</summary>
     public string? Reason { get; set; }
 
-
     /// <summary>When <see cref="Status"/> was last set.</summary>
     public DateTime StatusAt { get; set; } = DateTime.UtcNow;
 
@@ -452,10 +447,7 @@ public class TrackEntity : SubtitleState
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // ST-19 (operator correction 22.11.2026): THE PACK HOLDS THE MEMBERSHIP, not the track. A field
-    // `PackId` here was the fault that pulled all 315 tracks into the EN-HI pack: it came from the
-    // FILE, and a file carries tracks in many languages. The affiliation now stands in the
-    // mapping table `pack_track` (PackId, TrackId) — the pack's array, row by row and queryable.
+// ST-19
 
     /// <summary>
     /// ST-21: the TRACK NUMBER per file — from ONE number space for embedded tracks and sidecars,
@@ -467,7 +459,7 @@ public class TrackEntity : SubtitleState
 
     /// <summary>
     /// The OSHash of the file the track belongs to — the address under which the callers
-    /// keep it today (ST-08). It is a property of the file and is carried along on a re-hash.
+    /// keep it today (ST-08). It is a property of the file and is carried langs on a re-hash.
     /// </summary>
     public string MediaHash { get; set; } = string.Empty;
 
@@ -741,7 +733,6 @@ public class StatusStatsEntity
     /// </summary>
     public long SeasonPackSubsUploaded { get; set; }
 
-
     /// <summary>
     /// LG-04: candidates FETCHED and then thrown away, per direction — every reject path, not the QA
     /// gates alone. Renamed from <c>QaRejectedDownload</c> when the meaning widened: a fetched
@@ -752,7 +743,6 @@ public class StatusStatsEntity
     public long RejectedDownload { get; set; }
 
     /// <summary>
-    /// LG-04: upload candidates discarded before or instead of an upload — QA gates, und-off,
     /// unmapped language, self-echo, duplicate-remote, forced (ST-06). Same rule as the download:
     /// one field, every reject path.
     /// </summary>
@@ -799,7 +789,6 @@ public class StatusStatsEntity
     /// <summary>
     /// LG-05: media FILES whose language codes were written by the seeder's allocation pass — not a
     /// download and not an upload. One count is one file that got at least one real tag where it had
-    /// none (or had <c>und</c>), counted only when the write actually happened: a dry run, a disabled
     /// switch or a detector that could not decide all leave it at 0. Collapsed to one per file on
     /// purpose — a file with three tags is one file edited, and that is the question the line
     /// answers. It belongs on the status row because the row otherwise reports only what entered the
@@ -987,7 +976,6 @@ public class PackEntity
 /// WHY A TYPE OF ITS OWN: since ST-19 the verdict stands only in <c>source_matrix</c>, the members
 /// (release, episodes, absorbed identifiers) continue in <c>packs</c>. Whoever asks "is this container up?" or
 /// "why was it rejected?" needs both — and as ONE answer, not as two queries
-/// against two places. The type also makes visible that its verdict fields are NOT writable:
 /// writing happens via <c>ContentHashRegistry.RecordPack</c>/<c>RecordPackRefusal</c>.
 /// </para>
 /// </summary>

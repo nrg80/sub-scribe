@@ -72,8 +72,6 @@ public sealed class MovieSubtitlesClient
     /// <summary>SR-37: one hour — a list only changes when the site adds a film, not by the minute.</summary>
     public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
 
-
-
     /// <summary>
     /// SR-15: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
     /// only the bridge remains for the callers that hold the fetch in hand anyway.
@@ -104,7 +102,6 @@ public sealed class MovieSubtitlesClient
     /// <para>
     /// THE DIFFERENCE FROM <see cref="TvSubtitlesClient.RipFromQuality"/> IS DELIBERATE: there the
     /// mapping ends at <c>HEVC</c>, because the site's select offers <c>HEVC</c>. Here it knows no
-    /// codec — and therefore there is also NO codec fallback here: <c>x265</c> alone yields the empty
     /// value, not <c>HEVC</c>. A codec as rip would be a claim about the source that the site
     /// does not make. For the same reason <c>HDTV</c> stays empty (the site does not know it), while
     /// <c>BluRay.x265</c> → <c>BluRay</c> and <c>WEB-DL.x265</c> → <c>WEB-DL</c>: the SOURCE stands
@@ -250,7 +247,7 @@ public sealed class MovieSubtitlesClient
     private static readonly Regex FileNameSplit = new(
         "<n>|<br\\s*/?>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static readonly Regex TagStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
+    private static readonly Regex DayStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
 
     private static readonly Regex TrailingYear = new(
         "\\((\\d{4})\\)\\s*$", RegexOptions.CultureInvariant);
@@ -368,7 +365,7 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// SR-37 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): every film list of the
+    /// SR-37 (operator 23.12.2026: "Also put the movie list mst on the shelf for 1 h"): every film list of the
     /// site goes through here — the letter list (<c>movies-M.html</c>, 631 KB measured), the search and
     /// the upload filter. The answer rests one hour in the shelf. Stored is the PARSED list, not the
     /// page: the letter list is larger than the shelf's body limit (512 KB) as HTML.
@@ -388,14 +385,14 @@ public sealed class MovieSubtitlesClient
             ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(url));
         }
 
-        if (!fresh && ApiSearchCache.TryGet(MovieListScope, key, out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        if (!fresh && ApiSearchCache.TryGet(MovieListScope, key, out string? rememberedValue) && !string.IsNullOrWhiteSpace(rememberedValue))
         {
             try
             {
-                var ausRegal = System.Text.Json.JsonSerializer.Deserialize<List<MovieSubtitlesMovie>>(gemerkt);
-                if (ausRegal is { Count: > 0 })
+                var fromShelf = System.Text.Json.JsonSerializer.Deserialize<List<MovieSubtitlesMovie>>(rememberedValue);
+                if (fromShelf is { Count: > 0 })
                 {
-                    return ausRegal;
+                    return fromShelf;
                 }
             }
             catch (System.Text.Json.JsonException)
@@ -405,12 +402,12 @@ public sealed class MovieSubtitlesClient
         }
 
         var html = await GetTextAsync(url, null, cancellationToken, tolerateErrorStatus).ConfigureAwait(false);
-        var liste = ParseMovieList(html);
-        if (liste.Count > 0)
+        var list = ParseMovieList(html);
+        if (list.Count > 0)
         {
             try
             {
-                ApiSearchCache.Put(MovieListScope, key, System.Text.Json.JsonSerializer.Serialize(liste), MovieListLifetime);
+                ApiSearchCache.Put(MovieListScope, key, System.Text.Json.JsonSerializer.Serialize(list), MovieListLifetime);
             }
             catch (NotSupportedException)
             {
@@ -418,7 +415,7 @@ public sealed class MovieSubtitlesClient
             }
         }
 
-        return liste;
+        return list;
     }
 
     /// <summary>
@@ -445,16 +442,10 @@ public sealed class MovieSubtitlesClient
     public async Task<int?> FindMovieAsync(
         string? title, int? year, CancellationToken cancellationToken = default)
     {
-        // SR-37 (Betreiber 23.12.2026: "Ok"): the letter list goes FIRST, the search only when it
-        // does not answer. One letter page carries every film of that letter (measured: "M" = 1.523
-        // films, 631 KB, 0,7 s) and rests an hour in the shelf (SR-37), while the search costs 5,3 s
-        // for ONE film. A hit in the list is a full answer — the list carries name AND year, so the
-        // same strict comparison decides. A MISS proves nothing: the list is a browse index, films
-        // without subtitles are not in it, so it never means "does not exist" — that is why the search
-        // stays behind it and not instead of it.
-        if (await TryFindInLetterListAsync(title, year, cancellationToken).ConfigureAwait(false) is { } imVerzeichnis)
+// SR-37
+        if (await TryFindInLetterListAsync(title, year, cancellationToken).ConfigureAwait(false) is { } inDirectory)
         {
-            return imVerzeichnis;
+            return inDirectory;
         }
 
         foreach (var term in SearchTerms(title))
@@ -531,6 +522,7 @@ public sealed class MovieSubtitlesClient
 
     /// <summary>
     /// SR-37: the film in the site's own letter list — the cheap first look before the search.
+    /// A MISS proves nothing here: the list is a browse index, not a catalogue.
     /// </summary>
     /// <param name="title">The title as it is written.</param>
     /// <param name="year">The year, or null/0 when it is unknown.</param>
@@ -547,17 +539,17 @@ public sealed class MovieSubtitlesClient
 
         // The site files a title under its own first letter, and an article is written behind the
         // comma: "The Matrix" stands as "Matrix, The" under M — not under T.
-        var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel
-            ? name[artikel.Length..].Trim().TrimStart(',')
+        var withoutArticle = LeadingArticle.Match(name) is { Success: true } article
+            ? name[article.Length..].Trim().TrimStart(',')
             : name;
-        var buchstabe = ohneArtikel.Length > 0 && char.IsAsciiLetter(ohneArtikel[0])
-            ? ohneArtikel[0]
+        var letter = withoutArticle.Length > 0 && char.IsAsciiLetter(withoutArticle[0])
+            ? withoutArticle[0]
             : '#';
 
         try
         {
-            var liste = await MoviesAsync(buchstabe, cancellationToken).ConfigureAwait(false);
-            return ResolveMovie(liste, title, year);
+            var list = await MoviesAsync(letter, cancellationToken).ConfigureAwait(false);
+            return ResolveMovie(list, title, year);
         }
         catch (OperationCanceledException)
         {
@@ -619,8 +611,8 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("movie id must be positive", nameof(movieId));
         }
 
-        string schluessel = movieId.ToString(CultureInfo.InvariantCulture);
-        _ = schluessel;
+        string key = movieId.ToString(CultureInfo.InvariantCulture);
+        _ = key;
 
         // SR-34: the page itself is served by the one shelf inside GetTextAsync — the private film
         // scope of SR-34 is gone, so a second caller of the same URL cannot fetch it twice.
@@ -778,7 +770,6 @@ public sealed class MovieSubtitlesClient
     /// <summary>
     /// TM-14: the film for a title and a year — compared tightly, after the same normalisation
     /// that <see cref="TvSubtitlesClient.NormalizeShowName"/> applies for series (case does not
-    /// matter, <c>&amp;</c>/<c>and</c>/<c>und</c> as the same word, whitespace to one space), plus
     /// the site's article inversion (<c>Sample Film, The</c> = <c>The Sample Film</c>) and the year.
     /// <para>
     /// THE RULE ON AMBIGUITY: if more than one candidate remains after title AND year, NOTHING is
@@ -874,7 +865,7 @@ public sealed class MovieSubtitlesClient
         {
             // SR-46: a namesake with ANOTHER year is not a duplicate — the site keeps such pairs
             // itself ("Thing, The" 1982 and 2011). Only "the very same year twice" is a reason not
-            // to create; here the year found is only carried along for the log line.
+            // to create; here the year found is only carried langs for the log line.
             return new MovieSubtitlesAddCheck(
                 MovieSubtitlesAddStatus.Create, null, matches[0].Year, matches.Count, answers);
         }
@@ -1169,7 +1160,6 @@ public sealed class MovieSubtitlesClient
     /// TM-14: fetches one subtitle — the redirect, the bytes, the right file out of the ZIP.
     /// <para>
     /// The site answers <c>download-&lt;id&gt;.html</c> with a 302 to a RELATIVE <c>files/…</c>. The
-    /// redirect is followed here (a handler may also follow it itself — then the final URI names the
     /// file); the bytes decide what came back, because the archive and a bare <c>.srt</c> both occur.
     /// </para>
     /// <para>
@@ -1495,7 +1485,7 @@ public sealed class MovieSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", BaseUrl + "/add.php", LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
         return new MovieSubtitlesUploadResult(
             true, LastStatus, plain.Trim(), body.Length, boundary);
     }
@@ -1503,7 +1493,7 @@ public sealed class MovieSubtitlesClient
     // ---- TM-16: create a FILM ---------------------------------------------------------------
     //
     // User order 16.11.2026 ("Then test creating one once"): a film that the site does NOT
-    // carry should be created on upload and the subtitle uploaded along with it.
+    // carry should be created on upload and the subtitle uploaded langs with it.
     //
     // PROVEN is only the form (recorded 15.11.2026, docs/MOVIESUBTITLES.md): GET /add-movie.php
     // delivers it, POST /add-movie.php accepts `name`, `year` (maxlength=4) and `go`. UNPROVEN is the
@@ -1759,7 +1749,7 @@ public sealed class MovieSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", BaseUrl + "/add-movie.php", LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ")
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ")
             .Trim();
 
         if (!response.IsSuccessStatusCode)
@@ -1814,9 +1804,6 @@ public sealed class MovieSubtitlesClient
     private async Task<MovieSubtitlesAddCheck> TryCheckForAddAsync(
         MovieSubtitlesAddMovie addMovie, CancellationToken cancellationToken)
     {
-        // Betreiber 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
-        // enough — the search may answer before the entry is visible. Four attempts with 1 s / 2 s / 4 s
-        // pauses keep the total wait under 10 s and let the site settle.
         int[] delays = { 1000, 2000, 4000 };
         MovieSubtitlesAddCheck last = new(MovieSubtitlesAddStatus.Unclear, null, 0, 0, 0);
         for (var attempt = 0; attempt <= delays.Length; attempt++)
@@ -2011,7 +1998,7 @@ public sealed class MovieSubtitlesClient
 
     private static string Clean(string html)
     {
-        var text = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(html, string.Empty));
+        var text = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(html, string.Empty));
         return Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant).Trim();
     }
 
@@ -2029,31 +2016,31 @@ public sealed class MovieSubtitlesClient
     {
         // SR-34: every page of this client goes through the one shelf — the subtitle page (TM-14)
         // and the upload check were the two paths that asked the site on every call.
-        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+        HtmlShelf.Fetch fetched = await HtmlShelf.GetAsync(
             "mst",
             url,
             async token =>
             {
-                using var antwort = await SendAsync(url, referer, token).ConfigureAwait(false);
-                int stand = (int)antwort.StatusCode;
-                if (!antwort.IsSuccessStatusCode)
+                using var response = await SendAsync(url, referer, token).ConfigureAwait(false);
+                int stand = (int)response.StatusCode;
+                if (!response.IsSuccessStatusCode)
                 {
                     return new HtmlShelf.Fetch(stand, null);
                 }
 
                 // QA-06: a page is read only up to 8 MB.
-                byte[]? bytes = await BodyLimit.ReadAsync(antwort, BodyLimit.Text, token).ConfigureAwait(false);
+                byte[]? bytes = await BodyLimit.ReadAsync(response, BodyLimit.Text, token).ConfigureAwait(false);
                 return new HtmlShelf.Fetch(stand, bytes is null ? null : Encoding.UTF8.GetString(bytes));
             },
             cancellationToken,
             _logger).ConfigureAwait(false);
 
-        if (!tolerateErrorStatus && (geholt.Status < 200 || geholt.Status > 299))
+        if (!tolerateErrorStatus && (fetched.Status < 200 || fetched.Status > 299))
         {
-            throw new HttpRequestException("moviesubtitles.org answered HTTP " + geholt.Status.ToString(CultureInfo.InvariantCulture));
+            throw new HttpRequestException("moviesubtitles.org answered HTTP " + fetched.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        return geholt.Body ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
+        return fetched.Body ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken cancellationToken)
@@ -2075,11 +2062,11 @@ public sealed class MovieSubtitlesClient
         // A caller that follows redirects itself gets the file bytes straight from here; one that does
         // not (a test handler) gets the 302 and its Location. Both are read below.
         DebugTrace?.Invoke(SiteTrace.Call("GET", url));
-        var antwort = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
+        LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", url, LastStatus));
-        return antwort;
+        return response;
     }
 }
 
@@ -2087,7 +2074,6 @@ public sealed class MovieSubtitlesClient
 /// TM-14: one language of the site's own table — the select value, the display name as the form spells
 /// it, and the code the site writes into the download name.
 /// </summary>
-/// <param name="Code">The value of <c>&lt;option value="…"&gt;</c>, which is also what the upload sends.</param>
 /// <param name="Name">The display name, verbatim — <c>portugese(br)</c> keeps the site's spelling.</param>
 /// <param name="FileCode">The code as it appears in <c>files/…</c>; measured for <c>en</c> and <c>ru</c>,
 /// and by construction the select value itself (this site does not use an ISO3 form).</param>
@@ -2112,7 +2098,7 @@ public sealed record MovieSubtitlesMovie(int Id, string Name, int Year, IReadOnl
 /// <param name="Release">The release cell, often empty although the title states it.</param>
 /// <param name="Parts">The <c>parts</c> cell — 1 for a single file, 2..3 for a cut film.</param>
 /// <param name="Title">The entry's title line, which carries the site's own pattern
-/// <c>&lt;Titel&gt; &lt;Jahr&gt; &lt;sprache&gt; subtitles (&lt;Rip&gt;.&lt;Release&gt;)</c>.</param>
+/// <c>&lt;Titel&gt; &lt;Jahr&gt; &lt;language&gt; subtitles (&lt;Rip&gt;.&lt;Release&gt;)</c>.</param>
 /// <param name="Uploaded">The upload timestamp as written.</param>
 /// <param name="Downloads">The download counter, 0 when absent.</param>
 public sealed record MovieSubtitlesEntry(
@@ -2282,7 +2268,7 @@ public static class MovieSubtitlesAddOutcome
     /// </summary>
     public const string Rejected = "rejected";
 
-    /// <summary>No 2xx — the status is the reason, the site's text comes along.</summary>
+    /// <summary>No 2xx — the status is the reason, the site's text comes langs.</summary>
     public const string HttpError = "http-error";
 }
 

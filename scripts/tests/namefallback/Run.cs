@@ -70,13 +70,13 @@ string rs = File.ReadAllText(Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Ap
 string pl = File.ReadAllText(Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "MediaNameParser.cs"));
 string flat = Regex.Replace(dl, @"\s+", " ");
 Check("the series route asks the episode", flat.Contains("ResolveSeriesByEpisodeAsync"));
-Check("a film with a year goes the strict way", flat.Contains("ResolveByTitleYearAsync(fnTitle!"));
+Check("a film with a year goes the strict way", flat.Contains("ResolveVerifiedIdsAsync(fnTitle!"));
 Check("the id from the name is confirmed", flat.Contains("ResolveTmdbByImdbAsync(fnImdbFromName"));
 Check("a contradiction is refused and logged", flat.Contains("neither is trusted"));
 Check("the loose first-hit route is gone from the fallback", !flat.Contains("ResolveImdbByTitleAsync(fnTitle"));
 Check("an unusable title is refused", flat.Contains("fnTitleUsable"));
 Check("the episode method tests the episode itself", Regex.Replace(rs, @"\s+", " ").Contains("tv/{candidateShow}/season/{season}/episode/{episode}"));
-Check("an ordinary name is not rewritten by the parser", Regex.Replace(File.ReadAllText(Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "MediaNameParser.cs")), @"\s+", " ").Contains("fileName = TextFold.Fold(fileName)"));
+Check("an ordinary name is not rewritten by the parser", Regex.Replace(File.ReadAllText(Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "MediaNameParser.cs")), @"\s+", " ").Contains("fileName = TextFold.Normalize(fileName)"));
 
 Console.WriteLine($"\n{checks} checks, {failures} failed");
 Console.WriteLine(failures == 0 ? ">>> NAME-FALLBACK OK" : ">>> NAME-FALLBACK FAILED");

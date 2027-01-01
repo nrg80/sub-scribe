@@ -31,7 +31,6 @@ namespace Jellyfin.Plugin.SubScribe.Language;
 /// <para>
 /// UP-09: an unknown code is no longer guessed. Until 12.3.8.86 <see cref="MapToSubdl"/>
 /// cut off the first two letters — <c>FIJ</c> (Fijian) became <c>FI</c>
-/// (Finnish), <c>und</c> became <c>UN</c>. A valid code for the wrong language is
 /// worse than none: the search runs, finds nothing and reports nothing.
 /// </para>
 /// </remarks>
@@ -118,14 +117,14 @@ public static class LanguageMapper
 
         // The official list carries Bokmål and Nynorsk as separate rows; for the canon they stay
         // Norwegian, because the store carries Norwegian as one language (ST-07).
-        if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegisch))
+        if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegian))
         {
             foreach (string form in new[] { "nob", "nno" })
             {
-                if (ByThreeLetter.TryGetValue(form, out LanguageTable.Row teil))
+                if (ByThreeLetter.TryGetValue(form, out LanguageTable.Row part))
                 {
-                    ByThreeLetter[teil.Bibliographic] = norwegisch;
-                    ByThreeLetter[teil.Terminologic] = norwegisch;
+                    ByThreeLetter[part.Bibliographic] = norwegian;
+                    ByThreeLetter[part.Terminologic] = norwegian;
                 }
             }
         }
@@ -158,9 +157,9 @@ public static class LanguageMapper
             return "POR";
         }
 
-        if (Knowledge(trimmed) is { } zeile)
+        if (Knowledge(trimmed) is { } row)
         {
-            return zeile.Terminologic.ToUpperInvariant();
+            return row.Terminologic.ToUpperInvariant();
         }
 
         return trimmed.ToUpperInvariant();
@@ -189,7 +188,6 @@ public static class LanguageMapper
     /// UP-09: does this code name a language — or precisely its absence?
     /// </summary>
     /// <param name="code">A language code.</param>
-    /// <returns>True for <c>und</c>, <c>mul</c>, <c>mis</c> and <c>zxx</c>.</returns>
     public static bool IsNoLanguage(string? code)
         => !string.IsNullOrWhiteSpace(code) && NoLanguageCodes.Contains(code.Trim());
 
@@ -232,9 +230,9 @@ public static class LanguageMapper
         }
 
         string key = code.Trim();
-        if (Knowledge(key) is { } zeile)
+        if (Knowledge(key) is { } row)
         {
-            return zeile.Bibliographic.ToLowerInvariant();
+            return row.Bibliographic.ToLowerInvariant();
         }
 
         return key.Length is >= 2 and <= 3 && char.IsLetter(key[0])
@@ -260,25 +258,25 @@ public static class LanguageMapper
             return null;
         }
 
-        string kanon = Canonical(code) ?? string.Empty;
-        if (kanon.Length == 0 || NoLanguageCodes.Contains(kanon))
+        string canon = Canonical(code) ?? string.Empty;
+        if (canon.Length == 0 || NoLanguageCodes.Contains(canon))
         {
             return null;
         }
 
-        string key = kanon.ToLowerInvariant();
-        if (SeamOverrides.TryGetValue(key, out string? eigene))
+        string key = canon.ToLowerInvariant();
+        if (SeamOverrides.TryGetValue(key, out string? own))
         {
-            return eigene;
+            return own;
         }
 
-        if (ByThreeLetter.TryGetValue(key, out LanguageTable.Row zeile))
+        if (ByThreeLetter.TryGetValue(key, out LanguageTable.Row row))
         {
-            return zeile.TwoLetter.Length == 2 ? zeile.TwoLetter.ToUpperInvariant() : null;
+            return row.TwoLetter.Length == 2 ? row.TwoLetter.ToUpperInvariant() : null;
         }
 
-        return ByTwoLetter.TryGetValue(key, out LanguageTable.Row zwei)
-            ? zwei.TwoLetter.ToUpperInvariant()
+        return ByTwoLetter.TryGetValue(key, out LanguageTable.Row twoCount)
+            ? twoCount.TwoLetter.ToUpperInvariant()
             : null;
     }
 
@@ -296,9 +294,9 @@ public static class LanguageMapper
         }
 
         string name = languageName.Trim();
-        if (SeamNameOverrides.TryGetValue(name, out string? eigener))
+        if (SeamNameOverrides.TryGetValue(name, out string? ownItem))
         {
-            return eigener;
+            return ownItem;
         }
 
         return ByEnglishName.TryGetValue(name.ToLowerInvariant(), out string? code)
@@ -315,19 +313,19 @@ public static class LanguageMapper
     {
         if (code.Length == 2)
         {
-            return ByTwoLetter.TryGetValue(code, out LanguageTable.Row zwei) ? zwei : null;
+            return ByTwoLetter.TryGetValue(code, out LanguageTable.Row twoCount) ? twoCount : null;
         }
 
         if (code.Length == 3)
         {
-            if (ByThreeLetter.TryGetValue(code, out LanguageTable.Row drei))
+            if (ByThreeLetter.TryGetValue(code, out LanguageTable.Row three))
             {
-                return drei;
+                return three;
             }
 
-            if (LegacyBtoT.TryGetValue(code, out string? terminologisch))
+            if (LegacyBtoT.TryGetValue(code, out string? terminological))
             {
-                return ByThreeLetter.TryGetValue(terminologisch, out LanguageTable.Row alt) ? alt : null;
+                return ByThreeLetter.TryGetValue(terminological, out LanguageTable.Row previous) ? previous : null;
             }
         }
 

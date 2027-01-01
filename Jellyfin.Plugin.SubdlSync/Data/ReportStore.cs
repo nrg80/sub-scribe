@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// days regardless of whether done or not. What was reported is marked as done."): a report job.
 /// <para>
 /// WHY ITS OWN FILE: until then open reports lay in <c>_pendingReports</c>, a field list of the
-/// run. A stop marker, a crash or an exhausted quota took them along, and a
+/// run. A stop marker, a crash or an exhausted quota took them langs, and a
 /// "Reset database" of the plugin would have deleted them too. A finding that was measured, however, is no
 /// run intermediate value: it belongs on disk before anything is sent.
 /// </para>
@@ -100,7 +100,7 @@ public sealed class ReportJob
 
 /// <summary>
 /// SR-28: the own report database. A file next to the main database, own schema, own
-/// cleanup rule — so that a "Reset database" of the plugin does not take the report store along.
+/// cleanup rule — so that a "Reset database" of the plugin does not take the report store langs.
 /// </summary>
 public sealed class ReportStore
 {
@@ -166,10 +166,10 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
     /// <summary>Creates file and schema when they are missing (idempotent).</summary>
     public void Ensure()
     {
-        string? ordner = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(ordner))
+        string? folder = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(folder))
         {
-            Directory.CreateDirectory(ordner);
+            Directory.CreateDirectory(folder);
         }
 
         using SqliteConnection conn = Open();
@@ -251,14 +251,14 @@ WHERE state = 'pending'
 ORDER BY id;";
         cmd.Parameters.AddWithValue("$now", Stempel(nowUtc));
         cmd.Parameters.AddWithValue("$max", MaxAttempts);
-        var liste = new List<ReportJob>();
+        var list = new List<ReportJob>();
         using SqliteDataReader r = cmd.ExecuteReader();
         while (r.Read())
         {
-            liste.Add(Lesen(r));
+            list.Add(ReadFrom(r));
         }
 
-        return liste;
+        return list;
     }
 
     /// <summary>SR-28: the source has accepted — done, never again.</summary>
@@ -320,7 +320,7 @@ WHERE id = $id;";
         if (rows > 0)
         {
             _logger?.LogInformation(
-                "[Sub Scribe-Report] {N} abgelaufene Meldezeile(n) entfernt (Vorhaltezeit {Days} Tage, SR-28)",
+                "[Sub Scribe-Report] {N} expired report row(s) removed (retention {Days} days, SR-28)",
                 rows, RetentionDays);
         }
 
@@ -328,7 +328,6 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// UP-41 (operator instruction 06.12.2026: "As in the report database. Can also go into the
     /// report database"): a candidate whose content was recognized as already known after the fetch
     /// is blocked for the retention period of the report database — <b>65 days</b>, explicitly
     /// not forever (SR-28: "permanently no"). Until here the block applied only within the running
@@ -359,7 +358,7 @@ WHERE id = $id;";
             return false;
         }
 
-        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        DateTime now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
         Ensure();
         using SqliteConnection conn = Open();
         using SqliteCommand cmd = conn.CreateCommand();
@@ -378,8 +377,8 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         cmd.Parameters.AddWithValue("$lang", language ?? string.Empty);
         cmd.Parameters.AddWithValue("$release", releaseName ?? string.Empty);
         cmd.Parameters.AddWithValue("$item", mediaItem ?? string.Empty);
-        cmd.Parameters.AddWithValue("$created", Stempel(jetzt));
-        cmd.Parameters.AddWithValue("$expires", Stempel(jetzt.AddDays(RetentionDays)));
+        cmd.Parameters.AddWithValue("$created", Stempel(now));
+        cmd.Parameters.AddWithValue("$expires", Stempel(now.AddDays(RetentionDays)));
         return cmd.ExecuteNonQuery() > 0;
     }
 
@@ -394,12 +393,12 @@ ON CONFLICT(candidate_key) DO UPDATE SET
             return false;
         }
 
-        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        DateTime now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
         using SqliteConnection conn = Open();
         using SqliteCommand cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT 1 FROM duplicate_block WHERE candidate_key = $key AND expires_at > $now LIMIT 1;";
         cmd.Parameters.AddWithValue("$key", candidateKey);
-        cmd.Parameters.AddWithValue("$now", Stempel(jetzt));
+        cmd.Parameters.AddWithValue("$now", Stempel(now));
         return cmd.ExecuteScalar() is not null;
     }
 
@@ -447,7 +446,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>UP-41: delete all blocks (reset scope <c>reports</c> takes them along).</summary>
+    /// <summary>UP-41: delete all blocks (reset scope <c>reports</c> takes them langs).</summary>
     /// <returns>The number of deleted blocks.</returns>
     public int ClearDuplicates()
     {
@@ -512,15 +511,15 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return (pending, done, failed);
     }
 
-    private static string Stempel(DateTime wert)
-        => wert.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+    private static string Stempel(DateTime value)
+        => value.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
 
-    private static DateTime Zeit(string? wert)
-        => string.IsNullOrEmpty(wert)
+    private static DateTime Time(string? value)
+        => string.IsNullOrEmpty(value)
             ? default
-            : DateTime.ParseExact(wert, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+            : DateTime.ParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
 
-    private static ReportJob Lesen(SqliteDataReader r) => new()
+    private static ReportJob ReadFrom(SqliteDataReader r) => new()
     {
         Id = r.GetInt64(0),
         DedupeKey = r.GetString(1),
@@ -535,12 +534,12 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         Comment = r.GetString(10),
         State = r.GetString(11),
         Attempts = r.GetInt32(12),
-        CreatedAt = Zeit(r.IsDBNull(13) ? null : r.GetString(13)),
-        LastTryAt = r.IsDBNull(14) ? null : Zeit(r.GetString(14)),
-        ReportedAt = r.IsDBNull(15) ? null : Zeit(r.GetString(15)),
-        RetryAt = r.IsDBNull(16) ? null : Zeit(r.GetString(16)),
+        CreatedAt = Time(r.IsDBNull(13) ? null : r.GetString(13)),
+        LastTryAt = r.IsDBNull(14) ? null : Time(r.GetString(14)),
+        ReportedAt = r.IsDBNull(15) ? null : Time(r.GetString(15)),
+        RetryAt = r.IsDBNull(16) ? null : Time(r.GetString(16)),
         LastError = r.IsDBNull(17) ? string.Empty : r.GetString(17),
-        ExpiresAt = Zeit(r.IsDBNull(18) ? null : r.GetString(18)),
+        ExpiresAt = Time(r.IsDBNull(18) ? null : r.GetString(18)),
     };
 
     private SqliteConnection Open()

@@ -25,7 +25,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// boundary, no HttpClient of its own (it comes from the <see cref="SourceEngineContext"/>).
 /// <para>
 /// WHAT THIS SOURCE DOES DIFFERENTLY FROM THE THREE OTHERS. It is found via IDENTIFIERS and not via
-/// a name: <c>imdb_id</c> (without <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdb_id</c> for series and
+/// a name: <c>imdbid</c> (without <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdbid</c> for series and
 /// <c>moviehash</c> for a concrete video file — all four measured on 29.11.2026. The name search
 /// (<c>query</c> + <c>year</c>) works as well, but is the last way because it guesses. It carries films AND
 /// series, it carries no season pack (the interface knows none), it has no report path (the
@@ -173,20 +173,14 @@ public sealed class OsEngine : ISourceEngine
     {
         Key = SourceKey,
         DisplayName = "OpenSubtitles.com",
-        TabName = "opensubtitles",   // Betreiberansage 30.11.2026: im Reiter ausgeschrieben
+        TabName = "opensubtitles",   // operator announcement 30.11.2026: spelled out in the tab
         ShortName = "os",
 
         // THE SUBMISSION IS A BETA RISK, and explicitly so: the official documentation of the
         // source carries NO upload endpoint (neither in the API reference nor in the OpenAPI file,
         // read 29.11.2026) — the route is measured (201), but not promised.
         //
-        // SR-20 (measured 29.11.2026, corrects an earlier reading): the entry DOES arrive — a file
-        // submitted on 16.08.2026 was findable again via its moviehash and via parent_imdb_id+season+episode
-        // (entry 11822640, feature_id 1048273, episode "Into the Abyss"). What is missing
-        // is the ASSIGNMENT: uploader = "Anonymous", uploader_id = null — so no list of its own, no
-        // credit, no rank. The capability stands because the operator wants parity with the upload scripts;
-        // the switch in sources/os.json is OFF by default. Whoever turns it on submits without
-        // getting anything back.
+// SR-20
         CanUpload = true,
 
         // No follow-up: the source names no submission identifier for a submission that one could look up
@@ -224,15 +218,15 @@ public sealed class OsEngine : ISourceEngine
         ServesSeries = true,
         ServesMovies = true,
 
-        SendsMediaHash = true,   // CF-23: moviehash + moviebytesize bei der Abgabe
+        SendsMediaHash = true,   // CF-23: moviehash + moviebytesize on submission
 
         // CF-23: the fourth source has NO legacy client of this build — it hangs in the endpoint catalogue
         // on the general engine endpoint. Until step B merges the legacy endpoints, that is the one
         // line where this difference stands (and not a name comparison in the flow).
         UsesEngineEndpoint = true,
 
-        // Measured on 29.11.2026: imdb_id 7 hits (Hook DE), tmdb_id 4, query+year 9,
-        // moviehash 1 (real file), parent_imdb_id+season+episode 1.
+        // Measured on 29.11.2026: imdbid 7 hits (Hook DE), tmdb_id 4, query+year 9,
+        // moviehash 1 (real file), parent_imdbid+season+episode 1.
         SearchesByImdb = true,
         SearchesByTmdb = true,
         SearchesByName = true,
@@ -272,9 +266,7 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
-        // SR-31 (operator order 25.12.2026): no anonymous search, no free five a day. The source is
-        // usable with an API key AND an account — anything else asks a service that would answer with
-        // a quota of five and no account behind it.
+// SR-31
         if (!_client.HasCredentials)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
@@ -290,8 +282,8 @@ public sealed class OsEngine : ISourceEngine
 
         // The languages of the request in the site's spelling. If it does not carry a language, it
         // drops out — that is a result and not an error (as with the other engines).
-        IReadOnlyList<string> sprachen = SourceNeutral.MapLanguages(request.Languages, OsLanguages.ToSite);
-        if (request.Languages.Count > 0 && sprachen.Count == 0)
+        IReadOnlyList<string> languages = SourceNeutral.MapLanguages(request.Languages, OsLanguages.ToSite);
+        if (request.Languages.Count > 0 && languages.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "opensubtitles.com knows none of the requested languages"));
@@ -301,46 +293,34 @@ public sealed class OsEngine : ISourceEngine
         string tmdb = DigitsOf(request.TmdbId);
         string? hash = LooksLikeMovieHash(request.OsHash) ? request.OsHash!.Trim().ToLowerInvariant() : null;
 
-        var fragen = new List<OsQuery>();
+        var questions = new List<OsQuery>();
         if (request.IsSeries)
         {
-            // SR-21 (operator question 30.11.2026: "Why do we have no hash search for series at os?
-            // Ladder: hash, imdb, tmdb, name?"): the file hash was passed along with EVERY request
-            // (`osHash: mediaHash` in the flow), but only asked in the film branch — with an episode
-            // the same hash identifies the episode file just as well. It now stands first for both media kinds.
-            // What is measured: the source accepts `moviehash` and asks without `type`;
-            // a real episode hash was not available here (the test library carries only synthetic
-            // files), so the hit for series is NOT measured.
+// SR-21
             if (hash is not null)
             {
-                fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen));
+                questions.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
             }
 
             // Measured: the IMDb identifier of the EPISODE alone delivers its entries (1 for DE, 5 for EN),
             // WITH season_number/episode_number next to it it delivers 0. So first the episode without filter ...
             if (imdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: sprachen));
+                questions.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: languages));
             }
             else if (tmdb.Length > 0)
             {
-                // SR-21 (operator order 30.11.2026: "Then build in a fallback"): the series path knew
-                // ONLY the IMDb identifier and fell back to the name without it. Measured on 30.11.2026 on
-                // Breaking Bad (TMDb 1396): `tmdb_id` with `type=episode` and season/episode delivers the
-                // entries of the series (37 for DE) — the identifier of the SERIES is a valid search key,
-                // exactly like parent_imdb_id. The source does NOT filter season and episode along (the same
-                // 37 hits for S01E01 as for the series alone); the path below throws away what names
-                // another episode.
-                fragen.Add(new OsQuery(
+// SR-21
+                questions.Add(new OsQuery(
                     OsSearchBy.Tmdb, tmdb, Series: true,
-                    Season: request.Season, Episode: request.Episode, Languages: sprachen));
+                    Season: request.Season, Episode: request.Episode, Languages: languages));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
                 // Without an identifier the name remains with season and episode (measured: 3 hits for S01E01).
-                fragen.Add(new OsQuery(
+                questions.Add(new OsQuery(
                     OsSearchBy.Name, request.Name, Series: true,
-                    Season: request.Season, Episode: request.Episode, Languages: sprachen));
+                    Season: request.Season, Episode: request.Episode, Languages: languages));
             }
         }
         else
@@ -349,117 +329,114 @@ public sealed class OsEngine : ISourceEngine
             // video file and not only the film.
             if (hash is not null)
             {
-                fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen));
+                questions.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
             }
 
             if (imdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Languages: sprachen));
+                questions.Add(new OsQuery(OsSearchBy.Imdb, imdb, Languages: languages));
             }
             else if (tmdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Tmdb, tmdb, Languages: sprachen));
+                questions.Add(new OsQuery(OsSearchBy.Tmdb, tmdb, Languages: languages));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
-                fragen.Add(new OsQuery(
-                    OsSearchBy.Name, request.Name, Year: request.Year, Languages: sprachen));
+                questions.Add(new OsQuery(
+                    OsSearchBy.Name, request.Name, Year: request.Year, Languages: languages));
             }
         }
 
-        if (fragen.Count == 0)
+        if (questions.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "opensubtitles.com is searched by id, hash or name — the request carries none"));
         }
 
-        // The documented search setting `ai_translated` (the site's default: include). What the
-        // operator switches off for SubDL does not come in here either: the switch of this source
-        // stands with default OFF, then `exclude` goes out. It applies to EVERY question of this request.
         string aiFilter = Settings.Switch(FieldAllowAiTranslatedSubs) ? "include" : "exclude";
-        fragen = fragen.Select(frage => frage with { AiTranslated = aiFilter }).ToList();
+        questions = questions.Select(question => question with { AiTranslated = aiFilter }).ToList();
 
-        Ask erste = await AskAsync(fragen, ct).ConfigureAwait(false);
-        if (erste.Fatal)
+        Ask firstItem = await AskAsync(questions, ct).ConfigureAwait(false);
+        if (firstItem.Fatal)
         {
-            return SourceSearchAnswer.Because(erste.Fault!);
+            return SourceSearchAnswer.Because(firstItem.Fault!);
         }
 
-        var treffer = new List<OsHit>(erste.Hits);
-        SourceFaultInfo? fehler = erste.Fault;
+        var hit = new List<OsHit>(firstItem.Hits);
+        SourceFaultInfo? error = firstItem.Fault;
 
         // THE SERIES PATH IN TWO STAGES, because the request carries only ONE IMDb identifier and nobody says whether it is
         // the one of the episode or the one of the series:
-        //   1. the episode identifier delivers entries, and their feature_details name parent_imdb_id — the
+        //   1. the episode identifier delivers entries, and their feature_details name parent_imdbid — the
         //      identifier of the series. That is how the second way can be set up (measured: 6 instead of 5 hits, because
-        //      parent_imdb_id + season + episode finds more entries than the episode identifier alone).
+        //      parent_imdbid + season + episode finds more entries than the episode identifier alone).
         //   2. If the episode identifier delivers NOTHING, the incoming identifier can be the one of the series — then
-        //      it is tried directly as parent_imdb_id.
+        //      it is tried directly as parent_imdbid.
         if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)
         {
-            string? eltern = treffer
+            string? parents = hit
                 .Select(t => t.ParentImdbId)
-                .FirstOrDefault(kennung => kennung.Length > 0);
-            eltern ??= treffer.Count == 0 && imdb.Length > 0 ? imdb : null;
+                .FirstOrDefault(identifier => identifier.Length > 0);
+            parents ??= hit.Count == 0 && imdb.Length > 0 ? imdb : null;
 
-            if (eltern is not null)
+            if (parents is not null)
             {
-                Ask zweite = await AskAsync(
+                Ask second = await AskAsync(
                     new[]
                     {
                         new OsQuery(
-                            OsSearchBy.ParentImdb, eltern, Series: true,
-                            Season: request.Season, Episode: request.Episode, Languages: sprachen),
+                            OsSearchBy.ParentImdb, parents, Series: true,
+                            Season: request.Season, Episode: request.Episode, Languages: languages),
                     },
                     ct).ConfigureAwait(false);
 
-                if (zweite.Fatal)
+                if (second.Fatal)
                 {
-                    return SourceSearchAnswer.Because(zweite.Fault!);
+                    return SourceSearchAnswer.Because(second.Fault!);
                 }
 
-                treffer.AddRange(zweite.Hits);
-                fehler ??= zweite.Fault;
+                hit.AddRange(second.Hits);
+                error ??= second.Fault;
             }
         }
 
-        // SR-21: the TMDb way asks the SERIES, and the source does not filter season and episode along
+        // SR-21: the TMDb way asks the SERIES, and the source does not filter season and episode langs
         // (measured: 37 hits for S01E01, first hit S01E07). An entry that names an OTHER episode
         // is not this episode — it drops out here. If an entry knows nothing, it stays:
         // only what contradicts itself is filtered.
         if (request.IsSeries && request.Season is > 0 && request.Episode is > 0)
         {
-            int vorher = treffer.Count;
-            treffer = treffer
+            int beforeNow = hit.Count;
+            hit = hit
                 .Where(t => t.Season is not > 0 || t.Episode is not > 0
                     || (t.Season == request.Season && t.Episode == request.Episode))
                 .ToList();
-            if (treffer.Count != vorher)
+            if (hit.Count != beforeNow)
             {
                 _context.Trace?.Invoke(
                     "opensubtitles.com: "
                     + request.Name
-                    + " — " + (vorher - treffer.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " Eintrag/Eintraege einer anderen Folge aussortiert (S"
+                    + " — " + (beforeNow - hit.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " entry/entries of a different episode filtered (S"
                     + request.Season?.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + "E" + request.Episode?.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " bleibt)");
+                    + " remains)");
             }
         }
 
-        var kandidaten = new List<SourceCandidate>();
-        var gesehen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (OsHit t in treffer)
+        var candidates = new List<SourceCandidate>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (OsHit t in hit)
         {
             // The entry can appear in two fetches (episode and series path) — the set identifier is
             // its identity.
-            if (t.SrtId.Length > 0 && !gesehen.Add(t.SrtId))
+            if (t.SrtId.Length > 0 && !seen.Add(t.SrtId))
             {
                 continue;
             }
 
             string release = t.Release.Length > 0 ? t.Release : t.FileName;
-            kandidaten.Add(new SourceCandidate(
+            candidates.Add(new SourceCandidate(
                 HandlePrefix + t.FileId + ":" + t.SrtId,
                 SourceNeutral.CandidateLanguage(t.Language, OsLanguages.FromSite),
                 t.HearingImpaired,
@@ -486,16 +463,16 @@ public sealed class OsEngine : ISourceEngine
             });
         }
 
-        if (kandidaten.Count == 0)
+        if (candidates.Count == 0)
         {
             // Without a hit the statement is: the source has nothing for this question. The last error, if
             // there was one, is the better report than an empty "nothing".
-            return fehler is null
+            return error is null
                 ? new SourceSearchAnswer(Array.Empty<SourceCandidate>())
-                : SourceSearchAnswer.Because(fehler);
+                : SourceSearchAnswer.Because(error);
         }
 
-        return new SourceSearchAnswer(kandidaten);
+        return new SourceSearchAnswer(candidates);
     }
 
     /// <summary>
@@ -506,17 +483,17 @@ public sealed class OsEngine : ISourceEngine
     /// <param name="fragen">The questions, in the order in which they are asked.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The hits of all questions, the last error and whether it ends the request.</returns>
-    private async Task<Ask> AskAsync(IReadOnlyList<OsQuery> fragen, CancellationToken ct)
+    private async Task<Ask> AskAsync(IReadOnlyList<OsQuery> questions, CancellationToken ct)
     {
-        var treffer = new List<OsHit>();
-        SourceFaultInfo? fehler = null;
+        var hit = new List<OsHit>();
+        SourceFaultInfo? error = null;
 
-        foreach (OsQuery frage in fragen)
+        foreach (OsQuery question in questions)
         {
-            OsSearchPage seite;
+            OsSearchPage page;
             try
             {
-                seite = await _client.SearchAsync(frage, ct).ConfigureAwait(false);
+                page = await _client.SearchAsync(question, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -524,27 +501,27 @@ public sealed class OsEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                fehler = SourceFaultInfo.Transient(ex.Message);
+                error = SourceFaultInfo.Transient(ex.Message);
                 continue;
             }
 
-            if (!seite.Ok)
+            if (!page.Ok)
             {
-                SourceFaultInfo grund = Fault(seite.Status, seite.ResetUtc, seite.Reason);
-                fehler = grund;
-                if (grund.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
+                SourceFaultInfo reason = Fault(page.Status, page.ResetUtc, page.Reason);
+                error = reason;
+                if (reason.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
                 {
                     // Login, quota or throttling: the next question fails the same way.
-                    return new Ask(treffer, grund, Fatal: true);
+                    return new Ask(hit, reason, Fatal: true);
                 }
 
                 continue;
             }
 
-            treffer.AddRange(seite.Hits);
+            hit.AddRange(page.Hits);
         }
 
-        return new Ask(treffer, fehler, Fatal: false);
+        return new Ask(hit, error, Fatal: false);
     }
 
     /// <inheritdoc />
@@ -552,8 +529,8 @@ public sealed class OsEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        (string dateiId, string satzId) = ParseHandle(request.Handle);
-        if (dateiId.Length == 0)
+        (string fileId, string sentenceId) = ParseHandle(request.Handle);
+        if (fileId.Length == 0)
         {
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no usable handle of this source"));
         }
@@ -564,22 +541,19 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
-        // SR-34 (operator order 12.12.2026: "we cache everything … everything we download"):
-        // ask the shelf first. A hit costs NO fetch — and thereby no unit of the
-        // daily quota. The key names the file itself (file_id), not the page: the
-        // source delivers one body per file, and two files must not share a row.
-        string cacheKey = "os-" + dateiId;
-        if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out int subsInAblage)
-            && ausAblage is { Length: > 0 })
+// SR-34
+        string cacheKey = "os-" + fileId;
+        if (_context.ArchiveCache is { } cacheStore
+            && cacheStore.TryGetBody(cacheKey, out byte[]? fromStorage, out int subsInStore)
+            && fromStorage is { Length: > 0 })
         {
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, {subsInAblage} subtitle(s), no request spent (SR-34)");
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromStorage.Length} B, {subsInStore} subtitle(s), no request spent (SR-34)");
             return new SourceFetchAnswer(
-                ausAblage,
-                "os-" + dateiId + ".srt",
-                satzId.Length > 0 ? satzId : dateiId,
-                SourceNeutral.ContentHash(ausAblage))
+                fromStorage,
+                "os-" + fileId + ".srt",
+                sentenceId.Length > 0 ? sentenceId : fileId,
+                SourceNeutral.ContentHash(fromStorage))
             {
                 Status = 200,
                 ServedFromCache = true,
@@ -589,12 +563,11 @@ public sealed class OsEngine : ISourceEngine
         try
         {
             // MEASURED: the file identifier MUST stand here. With the set identifier the source
-            // also answers 200 with a valid SRT, deducts the quota and delivers a completely foreign
             // subtitle — the error looks like a success.
             // SR-19: the conversion stands in the order (only sources with this capability get it
             // filled in). Without it the fetch goes out unchanged.
             OsTicket ticket = await _client
-                .DownloadAsync(dateiId, request.InFps, request.OutFps, ct)
+                .DownloadAsync(fileId, request.InFps, request.OutFps, ct)
                 .ConfigureAwait(false);
             if (!ticket.Ok)
             {
@@ -611,14 +584,14 @@ public sealed class OsEngine : ISourceEngine
 
             string name = ticket.FileName.Length > 0
                 ? ticket.FileName
-                : "os-" + dateiId + ".srt";
+                : "os-" + fileId + ".srt";
 
             // SR-34: the body moves into the shelf — even a single SRT, which is packed into
             // a one-entry container for that. Next time the same file costs
             // neither a fetch nor quota.
             _context.ArchiveCache?.PutBody(cacheKey, bytes, name, request.Language);
 
-            return new SourceFetchAnswer(bytes, name, satzId.Length > 0 ? satzId : dateiId,
+            return new SourceFetchAnswer(bytes, name, sentenceId.Length > 0 ? sentenceId : fileId,
                 SourceNeutral.ContentHash(bytes))
             {
                 Status = _client.LastStatus,
@@ -639,7 +612,7 @@ public sealed class OsEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        SourceTitleAnswer titel = request.EnsureTitle
+        SourceTitleAnswer title = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null,
                 "opensubtitles.com files a subtitle under an id — there is no title to create")
@@ -647,19 +620,19 @@ public sealed class OsEngine : ISourceEngine
 
         if (request.AsPack)
         {
-            return SourceSendAnswer.Rejected("opensubtitles.com takes no season containers") with { Title = titel };
+            return SourceSendAnswer.Rejected("opensubtitles.com takes no season containers") with { Title = title };
         }
 
         if (request.Bytes.Length == 0)
         {
-            return SourceSendAnswer.Rejected("no bytes to send") with { Title = titel };
+            return SourceSendAnswer.Rejected("no bytes to send") with { Title = title };
         }
 
-        string? sprache = OsLanguages.UploadCode(request.Language);
-        if (sprache is null)
+        string? language = OsLanguages.UploadCode(request.Language);
+        if (language is null)
         {
             return SourceSendAnswer.Rejected("language unknown to opensubtitles.com: " + request.Language)
-                with { Title = titel };
+                with { Title = title };
         }
 
         string imdb = DigitsOf(request.Target.ImdbId);
@@ -667,7 +640,7 @@ public sealed class OsEngine : ISourceEngine
         {
             return SourceSendAnswer.Rejected(
                 "opensubtitles.com files a subtitle under an IMDb id — the target names none")
-                with { Title = titel };
+                with { Title = title };
         }
 
         // WHAT THE BOUNDARY CARRIES: the submission requires the hash and the size of the VIDEO FILE
@@ -675,19 +648,19 @@ public sealed class OsEngine : ISourceEngine
         // are only passed on here. If one is missing, it does NOT go out guessed (the hash only
         // when it has the shape of an OpenSubtitles hash): then the source assigns the entry to no
         // film — as before.
-        OsUpload abgabe = BuildUpload(request, sprache, imdb);
+        OsUpload delivery = BuildUpload(request, language, imdb);
 
         if (request.DryRun)
         {
             // A dry run builds what it would send and sends nothing. It is NO verdict about
             // the matter — therefore it fails here instead of reporting "accepted".
-            return SourceSendAnswer.Failed("dry run — the payload was built and not sent") with { Title = titel };
+            return SourceSendAnswer.Failed("dry run — the payload was built and not sent") with { Title = title };
         }
 
         try
         {
-            OsUploadResult ergebnis = await _client.UploadAsync(abgabe, ct).ConfigureAwait(false);
-            return Translate(ergebnis) with { Title = titel };
+            OsUploadResult result = await _client.UploadAsync(delivery, ct).ConfigureAwait(false);
+            return Translate(result) with { Title = title };
         }
         catch (OperationCanceledException)
         {
@@ -695,7 +668,7 @@ public sealed class OsEngine : ISourceEngine
         }
         catch (Exception ex)
         {
-            return SourceSendAnswer.Failed(ex.Message) with { Title = titel };
+            return SourceSendAnswer.Failed(ex.Message) with { Title = title };
         }
     }
 
@@ -707,7 +680,7 @@ public sealed class OsEngine : ISourceEngine
     /// sending a submission.
     /// <para>
     /// The hash goes out only when it has the shape of an OpenSubtitles hash (16 hex characters) —
-    /// our own inventory hash is no such hash. The size goes along when it is known
+    /// our own inventory hash is no such hash. The size goes langs when it is known
     /// (&gt; 0). What is missing stays <c>null</c>: the route accepts that and assigns the entry to no
     /// film. Nothing is guessed.
     /// </para>
@@ -749,24 +722,24 @@ public sealed class OsEngine : ISourceEngine
     /// — more the run did not want), 401 is failed (login), 406/429 is busy
     /// (quota or throttling), 400 is a refusal with the plain text of the source.
     /// </summary>
-    /// <param name="ergebnis">The answer of the source.</param>
+    /// <param name="result">The answer of the source.</param>
     /// <returns>The answer of the boundary.</returns>
-    public static SourceSendAnswer Translate(OsUploadResult ergebnis)
+    public static SourceSendAnswer Translate(OsUploadResult result)
     {
-        ArgumentNullException.ThrowIfNull(ergebnis);
+        ArgumentNullException.ThrowIfNull(result);
 
-        if (!ergebnis.Sent)
+        if (!result.Sent)
         {
             return SourceSendAnswer.Failed("nothing was sent");
         }
 
-        if (ergebnis.Status is 200 or 201)
+        if (result.Status is 200 or 201)
         {
             return SourceSendAnswer.Accepted(
                 reason: "the entry carries no feature id and earns no credit (beta route)");
         }
 
-        if (ergebnis.Status == 409)
+        if (result.Status == 409)
         {
             // "already in database" is a yes: the subtitle lies there, only already.
             return SourceSendAnswer.Accepted(reason: "already in database");
@@ -779,30 +752,30 @@ public sealed class OsEngine : ISourceEngine
         // Booked as "failed", that looks like a network error in the run and is retried next time;
         // as a refusal with the sentence of the source the truth stands in the report,
         // and the run leaves it.
-        if (ergebnis.Status == 403
-            && ergebnis.Response is { } ruhig
-            && ruhig.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
+        if (result.Status == 403
+            && result.Response is { } calm
+            && calm.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
         {
             return SourceSendAnswer.Rejected(
                 "uploads are not enabled for this API consumer — opensubtitles.com must grant upload access");
         }
 
-        if (ergebnis.Status is 401 or 403)
+        if (result.Status is 401 or 403)
         {
-            return SourceSendAnswer.Failed("HTTP " + ergebnis.Status.ToString(CultureInfo.InvariantCulture));
+            return SourceSendAnswer.Failed("HTTP " + result.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (ergebnis.Status is 406 or 429)
+        if (result.Status is 406 or 429)
         {
-            return SourceSendAnswer.Busy(null, "HTTP " + ergebnis.Status.ToString(CultureInfo.InvariantCulture));
+            return SourceSendAnswer.Busy(null, "HTTP " + result.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (ergebnis.Status is 0 or >= 500)
+        if (result.Status is 0 or >= 500)
         {
-            return SourceSendAnswer.Failed("HTTP " + ergebnis.Status.ToString(CultureInfo.InvariantCulture));
+            return SourceSendAnswer.Failed("HTTP " + result.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        return SourceSendAnswer.Rejected(ergebnis.Response ?? "HTTP " + ergebnis.Status.ToString(CultureInfo.InvariantCulture));
+        return SourceSendAnswer.Rejected(result.Response ?? "HTTP " + result.Status.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -816,15 +789,15 @@ public sealed class OsEngine : ISourceEngine
     /// </summary>
     /// <param name="status">The HTTP status.</param>
     /// <param name="resetUtc">The deadline of the source, when it named one.</param>
-    /// <param name="reason">The plain text of the source, when it passes one along.</param>
+    /// <param name="reason">The plain text of the source, when it passes one langs.</param>
     /// <returns>The error.</returns>
     private SourceFaultInfo Fault(int status, DateTime? resetUtc, string? reason)
     {
         if (status == 406)
         {
-            bool bremse = resetUtc is not null
+            bool brakeReason = resetUtc is not null
                 || Mentions(reason, "rate limit", "rate-limit", "quota", "limit", "allowed");
-            return bremse
+            return brakeReason
                 ? SourceFaultInfo.RateLimited(SourceNeutral.SecondsUntil(resetUtc, _context.Clock), reason ?? "HTTP 406")
                 : SourceFaultInfo.Rejected(reason ?? "HTTP 406");
         }
@@ -835,16 +808,16 @@ public sealed class OsEngine : ISourceEngine
 
     /// <summary>Does one of the sentences stand in the plain text of the source?</summary>
     /// <param name="reason">The plain text.</param>
-    /// <param name="worte">The sentences that are searched for.</param>
+    /// <param name="words">The sentences that are searched for.</param>
     /// <returns>True when one occurs.</returns>
-    private static bool Mentions(string? reason, params string[] worte)
+    private static bool Mentions(string? reason, params string[] words)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
             return false;
         }
 
-        return worte.Any(wort => reason.Contains(wort, StringComparison.OrdinalIgnoreCase));
+        return words.Any(word => reason.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -863,10 +836,10 @@ public sealed class OsEngine : ISourceEngine
         string rest = handle.StartsWith(HandlePrefix, StringComparison.Ordinal)
             ? handle[HandlePrefix.Length..]
             : handle;
-        string[] teile = rest.Split(':');
-        string datei = DigitsOf(teile[0]);
-        string satz = teile.Length > 1 ? DigitsOf(teile[1]) : string.Empty;
-        return (datei, satz);
+        string[] parts = rest.Split(':');
+        string file = DigitsOf(parts[0]);
+        string sentence = parts.Length > 1 ? DigitsOf(parts[1]) : string.Empty;
+        return (file, sentence);
     }
 
     /// <summary>Only the digits of an identifier — the source wants IMDb numbers without <c>tt</c>.</summary>
@@ -883,7 +856,7 @@ public sealed class OsEngine : ISourceEngine
     /// <param name="value">The hash from the request.</param>
     /// <returns>True when it is good for <c>moviehash</c>.</returns>
     private static bool LooksLikeMovieHash(string? value)
-        => value is { Length: 16 } && value.All(zeichen => Uri.IsHexDigit(zeichen));
+        => value is { Length: 16 } && value.All(sign => Uri.IsHexDigit(sign));
 
     /// <summary>The result of a series of questions: hits, last error and whether it ends everything.</summary>
     /// <param name="Hits">The hits of all questions asked.</param>

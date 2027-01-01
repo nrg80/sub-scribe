@@ -93,34 +93,34 @@ internal static class AiFilterRun
         Check(AiTranslatedSubs.Remove(null) == 0, "an absent pool drops nothing");
 
         // --- 3b. the list (DL-05) -------------------------------------------
-        // Die Liste enthaelt die beiden gemessenen automatischen Konten; beide Schluessel sind echte
-        // Namen, keine erfundenen Testschluessel.
-        var zweiKonten = new[] { "subdlai", "crunchyroll" };
-        Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", zweiKonten), "the first account of the list matches");
-        Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", zweiKonten), "the second account of the list matches");
-        Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", zweiKonten), "a neighbouring account still does not match the list");
-        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", zweiKonten), "a different neighbour still does not match the list");
-        var liste = new List<SubtitleCandidate>
+        // The list contains the two measured automatic accounts; both keys are real
+        // names, not invented test keys.
+        var twoAccounts = new[] { "subdlai", "crunchyroll" };
+        Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", twoAccounts), "the first account of the list matches");
+        Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", twoAccounts), "the second account of the list matches");
+        Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", twoAccounts), "a neighbouring account still does not match the list");
+        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", twoAccounts), "a different neighbour still does not match the list");
+        var listValue = new List<SubtitleCandidate>
         {
             new() { Author = "SUBDL AI", Language = "DE" },
             new() { Author = "saxec", Language = "EN" },
             new() { Author = "Crunchyroll", Language = "FR" },
         };
-        int ausListe = AiTranslatedSubs.Remove(liste, zweiKonten);
-        Check(ausListe == 2 && liste.Count == 1 && liste[0].Author == "saxec",
-            $"the list drops every listed account and keeps the rest (dropped {ausListe})");
+        int fromList = AiTranslatedSubs.Remove(listValue, twoAccounts);
+        Check(fromList == 2 && listValue.Count == 1 && listValue[0].Author == "saxec",
+            $"the list drops every listed account and keeps the rest (dropped {fromList})");
         var expectedAccounts = new HashSet<string>(StringComparer.Ordinal) { "subdlai", "crunchyroll" };
         Check(AiTranslatedSubs.KnownAccounts.Count == 2
               && expectedAccounts.SetEquals(AiTranslatedSubs.KnownAccounts)
               && AiTranslatedSubs.KnownAccounts.All(a => a == a.ToLowerInvariant()),
             "the shipped list contains exactly subdlai and crunchyroll, normalised");
-        Check(AiTranslatedSubs.Remove(liste, Array.Empty<string>()) == 0,
+        Check(AiTranslatedSubs.Remove(listValue, Array.Empty<string>()) == 0,
             "an empty list drops nothing");
 
         // --- 4. the switch ----------------------------------------------------
         string config = Read(plugin, "Configuration/PluginConfiguration.cs");
-        // ST-28: die Eigenschaft liest jetzt die Datei der Quelle zuerst und faellt auf den Alt-Wert
-        // zurueck; die Vorgabe "aus" steht als Default am Feld der Engine.
+        // ST-28: the property now reads the source file first and falls back to the legacy value;
+        // the default "off" lives on the engine field.
         Check(config.Contains("public bool AllowAiTranslatedSubs", StringComparison.Ordinal)
               && config.Contains("FieldAllowAiTranslatedSubs", StringComparison.Ordinal)
               && config.Contains("_allowAiTranslatedSubs = false", StringComparison.Ordinal),
@@ -151,7 +151,7 @@ internal static class AiFilterRun
         Check(pipeline.Contains("{Ai} AI uploader filtered", StringComparison.Ordinal),
             "the run summary names the count");
 
-        // --- 7. the page (ST-28: der Kasten ist in die Karte der Quelle gewandert) ------------
+        // --- 7. the page (ST-28: the box moved to the source card) ------------
         string page = Read(plugin, "Configuration/configPage.html");
         Check(!page.Contains("id=\"AllowAiTranslatedSubs\"", StringComparison.Ordinal),
             "the old checkbox is gone from the page");

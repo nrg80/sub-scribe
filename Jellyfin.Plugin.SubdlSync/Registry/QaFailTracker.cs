@@ -54,25 +54,14 @@ public sealed class QaFailTracker
     {
         // ST-19: the subject is the item's FILE — the spent candidates hang off it
         // (table `badapple`), not off an item id. When the file is unknown, nothing is spent.
-        var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
-        if (subjekt == null)
+        var subject = SourceStore.FileSubjectOfItem(_db, itemId);
+        if (subject == null)
         {
             return new List<string>();
         }
 
-        // The language comparison runs in LINQ-to-objects, NOT pushed down as SQL.
-        // No provider can translate string.Equals(..., StringComparison.OrdinalIgnoreCase) and
-        // emitted `(($.ItemId = @p0) AND (( = $.Language) = true))`, which failed the entire
-        // ST-15: no construct the database cannot translate may cross into a query.
-        // download cycle with "Invalid BsonExpression when converted from Linq expression".
-        // Same pattern as ContentHashRegistry.GetRejectedCandidates; the ItemId index still
-        // does the heavy lifting.
-        // DL-16 (operator order 09.11.2026): a reported candidate is SPENT. Once a defect is on
-        // file with SubDL there is nothing left to learn from the same package, and every further
-        // fetch costs a quota unit — so a row blocks as soon as it carries a report. An "empty"
-        // row without a report still blocks nothing: that is the case where the switch was off,
-        // and a single hiccup must not burn a candidate for good.
-        return SourceStore.BadApplesOf(_db, subjekt, language)
+// DL-16, ST-15
+        return SourceStore.BadApplesOf(_db, subject, language)
             .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null)
             .Select(x => x.SourceId)
             .Distinct()
@@ -90,34 +79,34 @@ public sealed class QaFailTracker
     /// <returns>Source → spent identifiers.</returns>
     public Dictionary<string, HashSet<string>> GetSkippedBySource(string itemId, string language)
     {
-        var ergebnis = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
-        if (subjekt == null)
+        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var subject = SourceStore.FileSubjectOfItem(_db, itemId);
+        if (subject == null)
         {
-            return ergebnis;
+            return result;
         }
 
         // The same selection as GetSkippedCandidates: a row without a report and without a measurement
         // (kind = empty) blocks nothing — otherwise a candidate would fall out because of a one-off failure.
-        foreach (var zeile in SourceStore.BadApplesOf(_db, subjekt, language)
+        foreach (var row in SourceStore.BadApplesOf(_db, subject, language)
                      .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null))
         {
-            string quelle = zeile.Source ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(quelle) || string.IsNullOrWhiteSpace(zeile.SourceId))
+            string source = row.Source ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(row.SourceId))
             {
                 continue;
             }
 
-            if (!ergebnis.TryGetValue(quelle, out HashSet<string>? ids))
+            if (!result.TryGetValue(source, out HashSet<string>? ids))
             {
                 ids = new HashSet<string>(StringComparer.Ordinal);
-                ergebnis[quelle] = ids;
+                result[source] = ids;
             }
 
-            ids.Add(zeile.SourceId);
+            ids.Add(row.SourceId);
         }
 
-        return ergebnis;
+        return result;
     }
 
     /// <summary>
@@ -165,8 +154,8 @@ public sealed class QaFailTracker
     {
         // ST-19: without a file there is no subject. The path always runs through an item whose file the
         // store knows; if it is missing, nothing is claimed (and nothing burned) — that is logged.
-        var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
-        if (subjekt == null)
+        var subject = SourceStore.FileSubjectOfItem(_db, itemId);
+        if (subject == null)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidates {Item}|{Lang}: no file row, nothing recorded", itemId, language);
             return;
@@ -183,13 +172,13 @@ public sealed class QaFailTracker
             // SR-27: the source belongs to the identifier, not to the run. Before, every row carried the
             // default value "subdl" — a tvst pack or a subsource number was thereby booked as SubDL
             // and later sent through the SubDL report path, which does not exist for them.
-            string quelle = source;
-            if (sources != null && sources.TryGetValue(id, out string? bekannt))
+            string entrySource = source;
+            if (sources != null && sources.TryGetValue(id, out string? knownSource))
             {
-                quelle = bekannt ?? string.Empty;
+                entrySource = knownSource ?? string.Empty;
             }
 
-            if (string.IsNullOrWhiteSpace(quelle))
+            if (string.IsNullOrWhiteSpace(entrySource))
             {
                 // No source, no claim. A guessed row later blocks foreign candidates
                 // with the same number — exactly the fault that SR-27 abolishes.
@@ -218,8 +207,8 @@ public sealed class QaFailTracker
             // (file, source, candidate id).
             // SR-27: the source belongs in the comparison — otherwise a tvst row inherits the report note
             // of a SubDL row with the same number.
-            var previous = SourceStore.BadApplesOf(_db, subjekt, language)
-                .FirstOrDefault(x => string.Equals(x.Source, quelle, StringComparison.Ordinal)
+            var previous = SourceStore.BadApplesOf(_db, subject, language)
+                .FirstOrDefault(x => string.Equals(x.Source, entrySource, StringComparison.Ordinal)
                                      && string.Equals(x.SourceId, id, StringComparison.Ordinal));
             DateTime? reportedAt = previous?.ReportedAt;
             if (string.IsNullOrEmpty(nId))
@@ -246,13 +235,13 @@ public sealed class QaFailTracker
 
             // ST-12: the verdict is burned here, keyed by file + source + candidate id.
             // SR-27: "source" is the source of THIS identifier (see above), not the run default.
-            // UP-51: the measured file comes along — `FileName` is the name in Jellyfin, `Path` the
+            // UP-51: the measured file comes langs — `FileName` is the name in Jellyfin, `Path` the
             // fallback in case an older row does not carry it.
-            string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
+            string file = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
-                _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt,
+                _db, subject, entrySource, id, language, reason, finding, nId, release, kind, reportedAt,
                 member: member,
-                mediaFile: datei);
+                mediaFile: file);
             recorded++;
         }
 
@@ -272,7 +261,6 @@ public sealed class QaFailTracker
     public void RecordSuccess(string itemId, string language)
     {
         // The stored language is the UPPER-CASE form the key builder wrote, so the comparison is
-        // ordinal and exact. It must not become a case-insensitive one: OrdinalIgnoreCase would also
         // match a row stored in another case, which the previous engine's exact EQ never did.
         // ST-19: the evidence hangs off the file; without it there is nothing to take back.
         SourceStore.ClearBadApples(_db, SourceStore.FileSubjectOfItem(_db, itemId), language);
@@ -287,12 +275,12 @@ public sealed class QaFailTracker
         // ST-19: "dead" means: the subject (the file) is gone or its Jellyfin item no longer
         // exists. The row falls with its subject — otherwise it names a file nobody knows any more.
         int removed = 0;
-        foreach (var subjekt in _db.BadApples.FindAll().Select(c => c.SubjectId).Distinct(StringComparer.Ordinal).ToList())
+        foreach (var subject in _db.BadApples.FindAll().Select(c => c.SubjectId).Distinct(StringComparer.Ordinal).ToList())
         {
-            var datei = _db.Files.FindOne(f => string.Equals(f.FileId, subjekt, StringComparison.Ordinal));
-            if (datei == null || !itemExists(datei.JellyfinItemId ?? string.Empty))
+            var file = _db.Files.FindOne(f => string.Equals(f.FileId, subject, StringComparison.Ordinal));
+            if (file == null || !itemExists(file.JellyfinItemId ?? string.Empty))
             {
-                removed += SourceStore.ForgetSubject(_db, subjekt);
+                removed += SourceStore.ForgetSubject(_db, subject);
             }
         }
 
@@ -318,13 +306,13 @@ public sealed class QaFailTracker
     private void PruneOldest(string itemId, string language)
     {
         // Language filtered in LINQ-to-objects — see GetSkippedCandidates for why.
-        var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
-        if (subjekt == null)
+        var subject = SourceStore.FileSubjectOfItem(_db, itemId);
+        if (subject == null)
         {
             return;
         }
 
-        var all = SourceStore.BadApplesOf(_db, subjekt, language)
+        var all = SourceStore.BadApplesOf(_db, subject, language)
             .OrderByDescending(x => x.Written)
             .ToList();
 

@@ -73,8 +73,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     // be reported as pending.
     private DateTime? _arrivalDueUtc;
 
-    // UP-29 (operator order 05.11.2026): a seed that meets a running library scan waits instead of
-    // scanning. One-shot timer — a second trigger simply moves the retry further out.
+// UP-29
     private readonly object _lock = new();
 
     // RT-05 (user decision 12.09.2026): event-scoped seeding — the dispatcher
@@ -129,7 +128,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     // RT-11: the download side reads its languages from the item and does not answer again.
     private List<QueueItem> _downloadQueue = new();
 
-    // Fix 13.09.2026 (user decision "kein Re-Extrakt-Loop"): item IDs whose
+    // Fix 13.09.2026 (user decision "no re-extract loop"): item IDs whose
     // uploads/downloads permanently failed (purged after MaxRetries) — the
     // seeder skips these forever. Tombstones in the queue files are not enough
     // since Done/Purged leave the queue immediately (12.09.2026 decision).
@@ -236,7 +235,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     private DateTime _lastScanStampDownUtc = DateTime.MinValue;
     private const string SeedStampFileName = "seed-scan-stamp.txt";
 
-    private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions sjsonOptions = new() { WriteIndented = true };
 
     private string QueuePath => Path.Combine(Plugin.Instance!.DataFolderPath, QueueFileName);
     private string PurgedPath => Path.Combine(Plugin.Instance!.DataFolderPath, "purged-items.json");
@@ -532,9 +531,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             return;
         }
-        // SR-24 (operator instruction 02.12.2026: "They simply run when the lock is free, otherwise delayed by
-        // job spacing"): the follow-up waits JobSpacingMinutes, not 90 seconds — the same spacing that
-        // every other deferred run gets.
+// SR-24
         var followUpDelay = Math.Clamp(Plugin.Instance?.Configuration.JobSpacingMinutes ?? 15, 5, 120);
         LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] during-cycle arrivals still pending at cycle end — follow-up cycle in {Min} min (JobSpacing, SR-24).", followUpDelay);
         _ = Task.Run(async () =>
@@ -759,12 +756,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         // itself, but ONLY for the arrival triggers: on a scheduled or manual run the waiting task
         // owns them, and two writers on one row would fight.
         //
-        // Operator order 08.10.2026 ("seeder gets blue only, download only download, upload only
-        // upload — as it is successive"): the rows are NOT marked running here any more. This call
-        // sat at the CYCLE's start, so both directions lit blue while the seeder was still scanning —
-        // measured on prod, Seeder 19:12:52 and Upload 19:12:52 from one and the same cycle, two lit
-        // lamps for one worker. Each direction now marks itself when its own run begins.
-        // SR-24: the arrival run announces itself — the coordinator leaves a placed fire standing.
+// SR-24
         ArrivalCycleActive = IsArrivalTrigger(trigger);
 
         try
@@ -814,12 +806,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         // when the seed found nothing new for that direction ("no hit, no run").
         bool arrivalScoped = onlyItems != null;
 
-        // DL-07 (operator order 08.10.2026): "Api limit or download limit full, downloader
-        // does not even start." Asked ONCE per cycle, before the download seed, and only when the
-        // cycle actually covers the download direction — a directed upload fire must not spend a
-        // probe on a question it never asks. The answer is then consulted exactly where
-        // `config.DownloadEnabled` is consulted, so a spent allowance behaves like the download
-        // switch being off: no queue entries AND no run.
+// DL-07
         _downloadAllowanceHeld = null;
         if (dir != CycleDirection.UploadOnly && Sources.SourceRegistry.MainSearchDownloadOn(configForCycle))
         {
@@ -874,10 +861,6 @@ public sealed class ScribeEventDispatcher : IDisposable
         _dirDetailDown = null;
         _seederOutcome = null;
         _seederDetail = null;
-        // Operator order 08.10.2026 ("every worker only reports itself"): the seeder row
-        // SUMS the cycle's legs. A Both cycle seeds the download leg and then the upload leg, and
-        // the second write overwrote the first, so the download leg's numbers vanished from a row
-        // that claims to summarise the cycle. Fresh per cycle, accumulated per leg.
         _seedLegsScanned = 0;
         _seedCoveredUp = false;
         _seedCoveredDown = false;
@@ -888,8 +871,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         lock (_lock) { _userStopActive = false; }
         try { _stopCts.Dispose(); } catch { }
         _stopCts = new CancellationTokenSource();
-        // UP-25 (operator order 02.11.2026): the cycle line says whether this cycle runs dry — the
-        // log has to answer "was that a dry run?" the same way the workers line does.
+// UP-25
         _cycleStartedUtc = System.DateTime.UtcNow; // CF-16: identifier of this cycle for the counter journal
         LogUtil.Normal(_logger, DrySuffix().Length == 0
             ? "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir})."
@@ -962,8 +944,8 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <summary>
     /// Asks SubDL whether the download direction has any allowance left, ONCE per cycle.
     /// <para>
-    /// Operator order 08.10.2026: "Api limit oder download limit voll, downloader startet erst
-    /// garnicht." Measured on prod the same day: the 50/day download limit had been spent since
+    /// Operator order 08.10.2026: "API limit or download limit full, downloader does not start at
+    /// all." Measured on prod the same day: the 50/day download limit had been spent since
     /// 05:59, yet four further cycles (20:45, 21:09, 21:32, 21:33) each walked ~1 000 of 1 144
     /// queued items, spent the day's SEARCH allowance (59 → 194) and saved nothing — 104 s per
     /// cycle into the same wall.
@@ -989,12 +971,7 @@ public sealed class ScribeEventDispatcher : IDisposable
             return null; // the pipeline refuses on its own; not this check's verdict to make
         }
 
-        // TM-14 (operator order 15.11.2026, found on jf-test: a tvsubtitles-first cycle died on
-        // "download limit spent (50/50)" although SubDL was never going to fetch that file). The counters
-        // belong to the SubDL ACCOUNT, so they may only hold a cycle that is going to ask SubDL:
-        //   - SubDL download switched off      → the counters say nothing about this cycle, no call at all
-        //   - SubDL on but spent, tvst usable  → SubDL sits this cycle out, the other source runs
-        //   - SubDL the only source            → the hold stands, exactly as before (DL-07)
+// DL-07, TM-14
         if (!Sources.SourceRegistry.MainSearchDownloadOn(config))
         {
             return null;
@@ -1006,11 +983,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         var (api, http) = PluginServiceRegistrator.BuildApiClient(config);
         try
         {
-            // DL-06 (operator order 09.10.2026): a DRY RUN fetches no FILE, so the download counter
-            // cannot stop it. Measured on the test server: the limit stood at 50/50 and the probe held
-            // back the one run whose whole purpose is to report what WOULD happen — the operator's
-            // dry-run test could not be started at all. The counter is still read and reported below
-            // when the run is real, which is when a file fetch is actually at stake.
+// DL-06
             if (!config.DownloadDryRun)
             {
                 // The download counter: it is the one that stops the FILE fetch, and the one that
@@ -1107,13 +1080,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         var scanDetail = string.Format(System.Globalization.CultureInfo.InvariantCulture, "library scan running — retry in {0} min", minutes);
         RecordSeeder(Registry.WorkerRunRegistry.Outcome.Deferred, scanDetail);
 
-        // UP-29 (operator finding 15.11.2026): the retry is a SCHEDULED FIRE, not a timer.
-        // What stood here was an in-process timer that re-ran the ARRIVAL cycle: with no arrivals it
-        // did nothing (measured 15.11.2026: deferred 03:38:10 → timer fired 03:53:10 → cycle start
-        // "event", "no arrivals collected — no run", the download task still on its 03:38 run while
-        // the scan was long done). The fire keeps the direction, shows up in the status line and
-        // survives a restart; the timer did none of the three, because GetPendingFires only knows
-        // the coordinator's own fires and a Timer is disposed with the process.
+// UP-29
         var fireAt = DateTime.UtcNow.AddMinutes(minutes);
         var coord = ScribeSchedulerCoordinator.Instance;
         bool armedDown = dir != CycleDirection.UploadOnly
@@ -1149,9 +1116,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             return true; // UP-31: user stop — no further seeding/running
         }
-        // DL-07 (operator order 08.10.2026): the download switch and a spent allowance are the
-        // SAME kind of gate here — both mean "this direction does no work this cycle": no queue
-        // fill, no run, items stay due, and the direction still writes its own row.
+// DL-07
         bool heldByAllowance = !upload && _downloadAllowanceHeld != null;
         if (upload ? !config.AnyUploadEnabled : (!config.AnyDownloadEnabled || heldByAllowance))
         {
@@ -1188,7 +1153,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (queueAll.Any(x => x.State == QueueItem.ItemState.Queued))
         {
             // RT-02: the run is narrowed to the freshly queued arrivals, so leftover
-            // queued work of earlier runs is not swept along by an arrival event.
+            // queued work of earlier runs is not swept langs by an arrival event.
             var scopeIds = scopedOnly ? new System.Collections.Generic.HashSet<string>(fresh, System.StringComparer.OrdinalIgnoreCase) : null;
             await RunDirectionAsync(upload: upload, scopeIds: scopeIds, trigger: trigger).ConfigureAwait(false);
         }
@@ -1224,20 +1189,20 @@ public sealed class ScribeEventDispatcher : IDisposable
 
         var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
         var name = upload ? "Upload" : "Download";
-        var gespeichert = plugin.WorkerRuns.Get(key);
-        if (gespeichert?.Started.HasValue == true && _cycleStartedUtc != default)
+        var storedValue = plugin.WorkerRuns.Get(key);
+        if (storedValue?.Started.HasValue == true && _cycleStartedUtc != default)
         {
-            var fremderStart = gespeichert.Started.Value;
-            if (fremderStart.Kind == System.DateTimeKind.Local)
+            var foreignStart = storedValue.Started.Value;
+            if (foreignStart.Kind == System.DateTimeKind.Local)
             {
-                fremderStart = fremderStart.ToUniversalTime();
+                foreignStart = foreignStart.ToUniversalTime();
             }
-            else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+            else if (foreignStart.Kind == System.DateTimeKind.Unspecified)
             {
-                fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                foreignStart = System.DateTime.SpecifyKind(foreignStart, System.DateTimeKind.Utc);
             }
 
-            if (fremderStart > _cycleStartedUtc)
+            if (foreignStart > _cycleStartedUtc)
             {
                 return;
             }
@@ -1324,7 +1289,6 @@ public sealed class ScribeEventDispatcher : IDisposable
         LogUtil.PerItem(Plugin.Instance?.Configuration.LogMode ?? LogLevelMode.Normal, _logger, "[Sub Scribe-Dispatch] follow-up cycle done.");
     }
 
-
     /// <summary>
     /// Runs one direction against its queue: the pipeline gets the queued ids as
     /// QueueFilter and reports per-item outcomes via ItemResult → bookkeeping here.
@@ -1344,13 +1308,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     // DL-22: every worker row reports only its own result and borrows no sentence from its neighbour.
     private static string DescribeDirectionRun(bool upload, Pipeline.RunSummary? upSummary, Pipeline.DownloadRunSummary? downSummary, bool dryRun)
     {
-        // DL-22 (operator finding 09.10.2026, live on the test bench): this row claimed work the
-        // run had not done. Measured: a download DRY RUN stored "20 downloaded, 22 unavailable,
-        // 1 skipped" while carrying DryRun=1, and the run's own log line for the same run said
-        // "20 would have saved". The log had the label right since LG-04; the row did not, because
-        // this method takes the summaries but never the mode - so the dry run's hypothetical count
-        // was printed as a claim. The row is what the operator reads on the page, which makes it
-        // the worse half of the two.
+// DL-22, LG-04
         //
         // The label follows the run's own log line ("would have saved" / "would have uploaded") so
         // the two can be compared word for word. A dry run's counters are honest numbers about what
@@ -1381,10 +1339,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 parts.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} rejected", upSummary.RejectedCandidates));
             }
 
-            // Operator finding 08.10.2026, live on prod: a run that EXAMINED five items and refused
-            // every one of them ("no-imdb/no-season-ep") read as "nothing to do". A row that hides the
-            // work it did is worse than a short one — the operator reads the row to know whether the
-            // worker looked at anything.
             //
             // The counter is FilesSkipped, NOT SkippedItems. Measured on the source: the upload
             // increments SkippedItems on exactly two paths (file-complete, dir/file filter) while
@@ -1496,21 +1450,9 @@ public sealed class ScribeEventDispatcher : IDisposable
             // RunCycleAsync for why the cycle no longer lights both directions up front. The row is
             // started with no name so a row that has never run keeps its stored display name.
             MarkDirectionRunning(upload);
-            // DL-22 (operator finding 09.10.2026): "traffic light auto sync should jump to run". The
-            // alignment's row is opened HERE, at this run's edge, and NOT in RecordAutoSyncRow.
-            // Measured: Start() and all five Finish() calls sat in one SYNCHRONOUS block that runs
-            // only once the download summary exists, so the row was opened and closed in the same
-            // instant — the GUI polls every 10 s and could never see it blue. A worker that can never
-            // be seen running cannot be watched, which is the one thing the row exists for (DL-25).
-            // : the Auto-Sync row is no longer opened here. It belongs to the call
-            // itself (DownloadPipeline.SyncMeasuredAsync) — "run" applies exactly for the duration of the measurement.
+// DL-22, DL-25
 
-            // UP-33: the progress measures against the queue of THIS run. `filter` is exactly the
-            // set that the run works through now: only entries in state Queued AND — for an
-            // arrival run — only the delivered identifiers. UP-34 (operator finding 06.12.2026:
-            // "Why does it show 1400 total on the on arrival download and not just the 8 actually?"):
-            // here stood `queue.Count` — that is the whole direction directory including long-finished
-            // and foreign entries, which is why an arrival run over eight episodes showed "1,400".
+// UP-33, UP-34
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Begin(upload, filter.Count);
 
             var progress = new Progress<double>();
@@ -1520,7 +1462,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 upload ? _uploadBySource : null).ConfigureAwait(false);
             // If this direction was stopped by marker, stop the whole cycle.
             // LG-15 (user decision 03.10.2026): gated on the MARKER, not on StopRequested alone.
-            // A shutdown also leaves StopRequested true (the pipeline keeps its partial result and
             // flags the stop), and this call sets Cancelled/"user stop" for BOTH directions — so a
             // restart at 14:18 painted the download as a user stop although its run had finished
             // clean ten minutes earlier, and the upload as stopped by a button nobody pressed.
@@ -1535,21 +1476,9 @@ public sealed class ScribeEventDispatcher : IDisposable
             }
             // LG-03: single writer for the statistics row; the dry-run filter lives in StatusCounterDelta.
             ApplyStatusCounters(config, upSummary, downSummary);
-            // DL-25 (operator order 08.10.2026): the auto-sync's own worker row, written here because
-            // this is the only place that HOLDS the download run's summary — the waiting download task
-            // never sees it. Its light answers the question the Download row cannot: did the alignment
-            // work? Colour rule LG-17, and a dry run reports grey/`skipped` because a dry run aligns
-            // nothing (LG-04: a dry run contributes nothing to the statistics).
+// DL-25, LG-04, LG-17
             RecordAutoSyncRow(config, downSummary);
-            // Operator order 08.10.2026 ("every worker only reports itself"): this direction's row
-            // states what THIS direction did, built from the run summary only this method holds —
-            // the waiting task never sees it and had to borrow the seeder's sentence instead.
-            // Deliberately BEFORE CleanupDirectionQueue: that call overwrites both fields when the run
-            // was quota-stopped, and a quota stop is this direction's own stronger fate.
-            // DL-22: the mode is read HERE, ahead of the row's own write, and passed in - the
-            // label cannot be derived inside DescribeDirectionRun (it takes no configuration) and a
-            // caller left on the old two-argument form would compile and print the old claim.
-            // The same expression CleanupDirectionQueue uses for its own dry-run guard.
+// DL-22
             bool directionWasDryRun = upload ? upSummary?.IsDryRun == true : downSummary?.IsDryRun == true;
             SetDirectionDetail(upload, DescribeDirectionRun(upload, upSummary, downSummary, directionWasDryRun));
             CleanupDirectionQueue(upload, queue, filter, retriesAtStart, upSummary, downSummary);
@@ -1643,15 +1572,9 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             // QA-04: the queue PER SOURCE goes into the run as well.
             bundle.Pipeline.QueueFilterBySource = uploadBySource;
-            // UP-34 (operator order 05.11.2026, "behaviour should be as before"): an arrival run is
-            // recognised by its SCOPE, not by a literal. The flag had been hardcoded to false since the
-            // scoping moved to QueueFilter, so both arrival exemptions — no waiting out the daily limit
-            // (RS-10/section 4) — never applied: an arrival run that hit a 429 waited like a scheduled
-            // one and held the run lock while doing it.
+// RS-10, UP-34
             bundle.Pipeline.IsArrivalRun = arrivalScoped;
-            // UP-20 (operator order 02.11.2026): the fill-only way — a pack built from subtitles that
-            // are already uploaded — belongs to the full-coverage runs (refetch cycle, manual button).
-            // An arrival run carries only the arrivals it was started for and stays with singles.
+// UP-20
             bundle.Pipeline.ItemResult += (id, outcome) => OnUploadItemResult(_uploadQueue, id, outcome);
             _upInFlightDryRun = config.DryRun; // UP-25: the outcome handler consults this per item
             try
@@ -1864,7 +1787,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// of the same cycle both count.
     /// </summary>
     /// <returns>Identifier, or null when no cycle is running.</returns>
-    private string? NaechsteBuchung()
+    private string? NextBooking()
     {
         if (_cycleStartedUtc == default)
         {
@@ -1928,8 +1851,8 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // CF-16 (finding 13.12.2026, 18:34): the identifier was ONLY the cycle start. The follow-up
                 // of a cycle reports its numbers under the same identifier — the primary key
                 // discards them, the sum stays. Measured: 18:31 "40 uploaded" -> 40, 18:34
-                // "28 uploaded" -> still 40. Now the booking's running number counts along.
-                operationId: NaechsteBuchung());
+                // "28 uploaded" -> still 40. Now the booking's running number counts langs.
+                operationId: NextBooking());
         }
         catch (Exception ex)
         {
@@ -1948,7 +1871,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         Pipeline.RunSummary? upSummary,
         Pipeline.DownloadRunSummary? downSummary)
     {
-        // Umbau 12.09.2026 (user decision): Done/Purged leave the queue file
+        // Rework 12.09.2026 (user decision): Done/Purged leave the queue file
         // IMMEDIATELY — the queue holds only open work. Items without any
         // reported outcome (skipped/no-op) are neutral-done: removed too.
         // 13.09.2026 fix: EXCEPT on a quota-stopped run — unprocessed items must
@@ -1957,10 +1880,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         bool quotaStopped = (upSummary?.QuotaStopped ?? 0) > 0 || (downSummary?.QuotaStopped ?? 0) > 0;
         bool stopRequested = upSummary?.StopRequested == true || downSummary?.StopRequested == true;
 
-        // LG-15 (operator instruction 01.12.2026: "when download goes to stop it is not defer"): A
-        // stop is a stop. If an exhausted quota AND the stop button stood in the same round,
-        // the quota branch wrote "deferred — rescheduled" over the "user stop". The
-        // stop is recognised by the MARKER (LG-15): a restart sets StopRequested too and is no stop.
+// LG-15
         bool stopByMarker = (upSummary?.StopRequested == true
                 && Pipeline.PipelineStopSignal.HasMarker(Plugin.Instance?.DataFolderPath ?? string.Empty, upload: true))
             || (downSummary?.StopRequested == true
@@ -2058,22 +1978,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         switch (outcome)
         {
             case Pipeline.DownloadPipeline.ItemOutcome.Done:
-                // UP-25 (defect fixed 02.10.2026): this is where the real damage happened. A dry run
-                // reports ItemOutcome.Done for items it only DESCRIBED (it sets `savedAny = true` and
-                // counts a "would have saved"), and this handler marked them `Done` immediately —
-                // live, not at cleanup. CleanupDirectionQueue then deleted them from
-                // `cycle-queues.json`. So one dry run emptied the queue of every item it reported,
-                // and the next real run had nothing to work: the report-only mode consumed the work
-                // it was describing. UP-25: "what a dry run leaves behind must not change what a
-                // later run finds."
-                // DL-06 (operator order 09.10.2026): this line used to read `_upInFlightDryRun` —
-                // the UPLOAD dry-run flag. On a download run that flag is false, so the guard never
-                // fired and the DOWNLOAD dry run marked every item it had only DESCRIBED as `Done`.
-                // Measured on the test bench: a download dry run wrote 7 `Done` rows, exactly the 7
-                // items it had printed a DRY-RUN line for, and the next real run skipped them — the
-                // report-only mode consumed the work it was describing. That is the same UP-25 defect
-                // the sibling upload branch had already been fixed for, which is why only one half
-                // was repaired: an asymmetry that reads as correct on either side alone.
+// DL-06, UP-25
                 if (_downInFlightDryRun) { break; }
                 ApplyItem(queue, itemId, QueueItem.ItemState.Done);
                 break;
@@ -2171,18 +2076,10 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <returns>True when the download was held by the allowance.</returns>
     public bool DownloadHeldByAllowance() => _downHeldByAllowance;
 
-    // DL-07 (operator order 08.10.2026): "Api limit oder download limit voll, downloader startet
-    // erst garnicht." The reason the download direction may not be filled/run this cycle, or null
-    // when it may. Read once per cycle before the download seed and consulted exactly where
-    // `config.DownloadEnabled` is consulted, so a spent allowance acts like the download switch
-    // being off rather than like a decision the seeder makes.
+// DL-07
     private string? _downloadAllowanceHeld;
 
-    // LG-16 (operator decision 20.10.2026): "If nothing runs there is no status." A download
-    // direction held back by a spent allowance runs NOTHING — no seed, no fetch, no queue work —
-    // so it must not write a worker row either. The row used to be written with the cycle's
-    // timestamp and the word "defer", which read as "a download run happened at 20:41 and was
-    // deferred", while the statistics stayed at zero. The hold is logged; the row is left alone.
+// LG-16
     private volatile bool _downHeldByAllowance;
 
     // True when THIS cycle already wrote a direction's own row (start AND finish). The waiting
@@ -2193,12 +2090,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     private bool _dirRowWrittenUp;
     private bool _dirRowWrittenDown;
 
-    // LG-16 (operator order 12.12.2026: "then no 'still running' line can remain standing for hours
-    // "): which direction row did THIS run open? Until now FinishDirectionRow closed
-    // only when an outcome or a detail was present — a run that ended normally but set no sentence
-    // left its row on "run" until the next process start entered it as a failure.
-    // Measured on prod: start 20:08:52, closed only at 05:29 on restart, although the
-    // run ended at 20:16 with "upload: finished". Whoever opens the row also closes it.
+// LG-16
     private bool _dirStartedUp;
     private bool _dirStartedDown;
 
@@ -2286,43 +2178,41 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
-        // LG-16: if THIS run opened the row, it is also closed here — if need be with
         // a neutral sentence. The old early exit left exactly that case standing in which the run
         // ended normally but set no sentence of its own: the row stayed on "run", and the next
         // process start wrote "process ended mid-run" over it, although nothing had been cancelled.
-        bool geoeffnet = upload ? _dirStartedUp : _dirStartedDown;
+        bool opened = upload ? _dirStartedUp : _dirStartedDown;
         var (outcome, detail) = GetDirectionOutcome(upload);
-        if (outcome == null && detail == null && !geoeffnet)
+        if (outcome == null && detail == null && !opened)
         {
-            // CF-18 (finding 13.12.2026, 15:36): a row can also have been opened by ANOTHER path —
             // for a manual run via the task, not via this dispatcher. The old
             // early exit then left it standing: the run ended cleanly at 15:02 ("upload: finished",
             // "cycle end"), the row stayed on "run", and the next process start wrote
             // "failed — process ended mid-run" over it. That is why the STORED
             // state now decides, not just this dispatcher's own note.
-            var schluessel = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
-            var gespeichert = plugin.WorkerRuns.Get(schluessel);
-            if (gespeichert != null
-                && !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
+            var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+            var storedValue = plugin.WorkerRuns.Get(key);
+            if (storedValue != null
+                && !string.Equals(storedValue.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
             {
                 // CF-18 (finding 13.12.2026, 16:42): the row still carried the old "failed" from the restart.
                 // Two manual runs then ended cleanly with "0 upload queued" (16:26, 16:42) — and the
                 // row stayed unchanged, because the early exit only took over OPEN rows.
                 // A run that has run writes its result, even when it means "nothing to do".
                 // Only a row that began AFTER this cycle start belongs to another run.
-                if (gespeichert.Started.HasValue && _cycleStartedUtc != default)
+                if (storedValue.Started.HasValue && _cycleStartedUtc != default)
                 {
-                    var fremderStart = gespeichert.Started.Value;
-                    if (fremderStart.Kind == System.DateTimeKind.Local)
+                    var foreignStart = storedValue.Started.Value;
+                    if (foreignStart.Kind == System.DateTimeKind.Local)
                     {
-                        fremderStart = fremderStart.ToUniversalTime();
+                        foreignStart = foreignStart.ToUniversalTime();
                     }
-                    else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+                    else if (foreignStart.Kind == System.DateTimeKind.Unspecified)
                     {
-                        fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                        foreignStart = System.DateTime.SpecifyKind(foreignStart, System.DateTimeKind.Utc);
                     }
 
-                    if (fremderStart > _cycleStartedUtc)
+                    if (foreignStart > _cycleStartedUtc)
                     {
                         return; // a newer run owns the row — this one must not write over it
                     }
@@ -2446,20 +2336,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         var config = plugin.Configuration;
         var (seedOutcome, seedDetail) = GetSeederOutcome();
 
-        // A DISABLED direction is not a green one. The arrival path leaves a switched-off direction
-        // untouched — it has nothing to report — so DescribeCycle would fall through to `ok` and paint
-        // "nothing happened here" as "this ran fine". The scheduled task records `skipped`/"disabled"
-        // for exactly that case; the arrival path has to say the same thing.
-        // Operator order 08.10.2026: a direction that RAN writes its own row, start to finish, and
-        // this cycle-level write must leave it alone. What is left here is the case the direction
-        // cannot report itself: its run never began (switched off, or nothing queued), where the row
-        // would otherwise keep a stale outcome from a previous cycle.
-        // LG-16 (operator decision 20.10.2026): nothing ran, so there is no status. Both blocks
-        // below used to write a direction row for a direction that did NOTHING this cycle — the
-        // switch being off ("skipped/disabled", which the lamps render as a grey "skip"), or a run
-        // that never began, where DescribeCycle fell back to the SEEDER's sentence. A direction row
-        // is now written by exactly one thing: its own run, when it begins. The cycle still says in
-        // the log what it did not do, which is where a missing row has an explanation.
+// LG-16
         if (dir != CycleDirection.UploadOnly && !_dirRowWrittenDown)
         {
             LogUtil.Normal(
@@ -2639,11 +2516,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                 LogUtil.Detail(_logger, "[Sub Scribe-Seed] pre-check: changed {Newest:HH:mm:ss} — full scan ({Reason}).", newest.ToLocalTime(), reason);
             }
 
-            // UP-29 (operator order 05.11.2026): "defer 15 min (from gui) when the seeder meets a
-            // laufenden bib scan trifft" — waited in job-spacing steps, the setting that already
-            // exists. The deferral happens BEFORE the scan and returns without touching the queues, the
-            // scan stamps or the during-cycle list: the arrival stays remembered, the retry finds the
-            // finished scan.
+// UP-29
             if (TryDeferForLibraryScan(config, reason, dir))
             {
                 return false;
@@ -2787,20 +2660,20 @@ public sealed class ScribeEventDispatcher : IDisposable
             // ALL sources for it — with a 38-track file that is 38 store queries for a source
             // that has nothing to do with the file anymore. The seeder's fresh answer replaces the old
             // statement; without a statement the old one stays (no guessing).
-            var vorhanden = queue.First(x => string.Equals(x.ItemId, c.ItemId, StringComparison.OrdinalIgnoreCase));
+            var isPresent = queue.First(x => string.Equals(x.ItemId, c.ItemId, StringComparison.OrdinalIgnoreCase));
             if (c.Sources != null && c.Sources.Count > 0)
             {
-                vorhanden.Sources = c.Sources;
+                isPresent.Sources = c.Sources;
             }
 
             if (!string.IsNullOrEmpty(c.Path))
             {
-                vorhanden.Path = c.Path;
+                isPresent.Path = c.Path;
             }
 
             if (!string.IsNullOrEmpty(c.Name))
             {
-                vorhanden.Name = c.Name;
+                isPresent.Name = c.Name;
             }
         }
         return added;
@@ -2817,7 +2690,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// </summary>
     private void RebuildUploadBySource()
     {
-        var karte = new Dictionary<Configuration.SubtitleProvider, HashSet<string>>();
+        var mapTable = new Dictionary<Configuration.SubtitleProvider, HashSet<string>>();
         foreach (var item in _uploadQueue)
         {
             if (item.Sources == null || item.Sources.Count == 0 || string.IsNullOrEmpty(item.ItemId))
@@ -2827,22 +2700,22 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             foreach (var name in item.Sources)
             {
-                if (!Enum.TryParse<Configuration.SubtitleProvider>(name, out var quelle))
+                if (!Enum.TryParse<Configuration.SubtitleProvider>(name, out var source))
                 {
                     continue;
                 }
 
-                if (!karte.TryGetValue(quelle, out var menge))
+                if (!mapTable.TryGetValue(source, out var itemQuantity))
                 {
-                    menge = new HashSet<string>(StringComparer.Ordinal);
-                    karte[quelle] = menge;
+                    itemQuantity = new HashSet<string>(StringComparer.Ordinal);
+                    mapTable[source] = itemQuantity;
                 }
 
-                menge.Add(item.ItemId);
+                itemQuantity.Add(item.ItemId);
             }
         }
 
-        _uploadBySource = karte;
+        _uploadBySource = mapTable;
     }
 
     private sealed class QueueFile
@@ -2900,7 +2773,7 @@ public sealed class ScribeEventDispatcher : IDisposable
             // permanently failed items after a restart).
             if (File.Exists(PurgedPath))
             {
-                var purged = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(PurgedPath), s_jsonOptions);
+                var purged = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(PurgedPath), sjsonOptions);
                 if (purged != null)
                 {
                     _purgedIds = new HashSet<string>(purged, System.StringComparer.OrdinalIgnoreCase);
@@ -2955,14 +2828,14 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             var file = new QueueFile { Upload = _uploadQueue, Download = _downloadQueue };
             var tmp = QueuePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(file, s_jsonOptions));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(file, sjsonOptions));
             File.Move(tmp, QueuePath, true);
 
             // Fix 13.09.2026: persist the purged tombstones alongside the queues.
             if (_purgedDirty)
             {
                 var purgedTmp = PurgedPath + ".tmp";
-                File.WriteAllText(purgedTmp, JsonSerializer.Serialize(_purgedIds, s_jsonOptions));
+                File.WriteAllText(purgedTmp, JsonSerializer.Serialize(_purgedIds, sjsonOptions));
                 File.Move(purgedTmp, PurgedPath, true);
                 _purgedDirty = false;
             }

@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </summary>
 public static class SubtitleTextDecoding
 {
-    private static readonly object Sperre = new();
+    private static readonly object GateLock = new();
     private static bool _registriert;
 
     /// <summary>
@@ -27,7 +27,7 @@ public static class SubtitleTextDecoding
     /// </summary>
     private static Encoding StrictUtf8 => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private static readonly UTF8Encoding Utf8MitBom = new(encoderShouldEmitUTF8Identifier: true);
+    private static readonly UTF8Encoding Utf8WithBom = new(encoderShouldEmitUTF8Identifier: true);
 
     /// <summary>
     /// Decodes subtitle bytes: BOM first, then strict UTF-8, then the legacy codepage of the
@@ -115,10 +115,10 @@ public static class SubtitleTextDecoding
             return 950;
         }
 
-        int strich = k.IndexOf('-', StringComparison.Ordinal);
-        if (strich > 0)
+        int dashIndex = k.IndexOf('-', StringComparison.Ordinal);
+        if (dashIndex > 0)
         {
-            k = k[..strich];
+            k = k[..dashIndex];
         }
 
         return k switch
@@ -148,15 +148,15 @@ public static class SubtitleTextDecoding
     private static string? LanguageFromFileName(string path)
     {
         string name = Path.GetFileNameWithoutExtension(path);
-        int punkt = name.LastIndexOf('.');
-        if (punkt < 0 || punkt == name.Length - 1)
+        int point = name.LastIndexOf('.');
+        if (point < 0 || point == name.Length - 1)
         {
             return null;
         }
 
-        string rest = name[(punkt + 1)..];
-        int weiterer = rest.IndexOf('.', StringComparison.Ordinal);
-        string token = weiterer >= 0 ? rest[..weiterer] : rest;
+        string rest = name[(point + 1)..];
+        int further = rest.IndexOf('.', StringComparison.Ordinal);
+        string token = further >= 0 ? rest[..further] : rest;
         return token.Length is >= 2 and <= 12 ? token : null;
     }
 
@@ -168,8 +168,8 @@ public static class SubtitleTextDecoding
     /// <returns>The best text among the common single-byte codepages.</returns>
     private static string BestGuess(byte[] bytes)
     {
-        string bestes = Encoding.UTF8.GetString(bytes);
-        int besterWert = -1;
+        string best = Encoding.UTF8.GetString(bytes);
+        int besterValue = -1;
         foreach (int codepage in new[] { 1251, 1250, 1252 })
         {
             string text;
@@ -182,27 +182,27 @@ public static class SubtitleTextDecoding
                 continue;
             }
 
-            int wert = 0;
+            int value = 0;
             foreach (char c in text)
             {
                 if (char.IsLetter(c))
                 {
-                    wert += 2;
+                    value += 2;
                 }
                 else if (char.IsControl(c) && c != '\n' && c != '\r' && c != '\t')
                 {
-                    wert -= 5;
+                    value -= 5;
                 }
             }
 
-            if (wert > besterWert)
+            if (value > besterValue)
             {
-                besterWert = wert;
-                bestes = text;
+                besterValue = value;
+                best = text;
             }
         }
 
-        return bestes;
+        return best;
     }
 
     private static Encoding Codepage(int codepage)
@@ -218,7 +218,7 @@ public static class SubtitleTextDecoding
             return;
         }
 
-        lock (Sperre)
+        lock (GateLock)
         {
             if (_registriert)
             {

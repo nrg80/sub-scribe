@@ -61,11 +61,7 @@ public class ScribePostprocessTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubDLPostprocessTask", Name);
 
-        // UP-27 (operator order 08.10.2026: "Only bind the automatic runs from postprocessing to the
-        // upload, a manual one is always allowed"): there is deliberately NO UploadEnabled gate here any
-        // more. The dashboard's own run button reaches the work through THIS task, so a refusal here
-        // would inhibit a manual run — exactly what the order forbids. The binding lives in ONE place
-        // now, the scheduler's anchor, which is the automatic path.
+// UP-27
         //
         // Consequence, stated plainly: a fire that was queued BEFORE upload was switched off still
         // runs. That is accepted — the work is idempotent and only touches entries that exist.

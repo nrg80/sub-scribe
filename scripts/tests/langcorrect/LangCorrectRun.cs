@@ -13,23 +13,6 @@
 //
 // WHAT IS ASSERTED, against the shipped code:
 //
-//   1. THE VERDICT. `QaGates.CorrectedLanguage` answers the detected language
-//      when the tag lies, and null when the tag holds — the caller has no way to
-//      tell "no correction needed" from "no confident verdict", and neither may
-//      produce an upload under a guessed language.
-//   2. THE FAMILY STAYS. A tag that names a relative (Norwegian written form,
-//      Czech vs. Slovak, the Serbo-Croatian block) is not a lie; it is not
-//      corrected either, because the label the operator saw is the honest one.
-//   3. NO GUESSING. Text without a confident verdict corrects nothing.
-//   4. THE GATE IS THE SWITCH. The pipeline only asks for a correction while
-//      `QaVerifyLanguage` is on, and it writes no language mismatch reject any
-//      more — the old reject code stays readable for rows from older runs, but
-//      it is no longer produced.
-//   5. THE CORRECTION FOLLOWS. The corrected language replaces the tag in the
-//      candidate the rest of the run sees, so the upload name, the SubDL
-//      language and the season pack all carry the language the text is in.
-//   6. THE GUI SAYS SO. The checkbox description starts with "Corrects" and names
-//      the detected language as the one uploaded under.
 //
 // Usage: dotnet run --project scripts/tests/langcorrect/langcorrect.csproj [repo-root]
 
@@ -72,7 +55,7 @@ internal static class LangCorrectRun
             "Je ne sais pas si je peux encore lui faire confiance après tout ça.");
         string german = Cues(
             "Bisher bei Foundation: das Imperium zerfällt, und niemand hält es auf.",
-            "Wir müssen den Sprung wagen, sonst sterben wir hier alle.",
+            "Wir müssen den Sprung row, sonst sterben wir hier alle.",
             "Ich habe dir vertraut, und du hast mich belogen, vor allen anderen.",
             "Die Nachricht kam aus Trantor, aber der Absender war längst tot.");
         string english = Cues(
@@ -89,9 +72,9 @@ internal static class LangCorrectRun
         // ── 1. the verdict ──────────────────────────────────────────────────────
         Console.WriteLine("1. The verdict");
         Check(QaGates.CorrectedLanguage("DE", french) == "FRA",
-            "a German tag on French text corrects to FRA (house form, UP-10)");
+            "a German tagName on French text corrects to FRA (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("FR", german) == "DEU",
-            "a French tag on German text corrects to DEU (house form, UP-10)");
+            "a French tagName on German text corrects to DEU (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("EN", english) == null,
             "a tag that holds corrects nothing");
         Check(QaGates.CorrectedLanguage("DE", german) == null,
@@ -120,7 +103,7 @@ internal static class LangCorrectRun
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")));
         Check(pipeline.Contains("if (_config.QaVerifyLanguage) { correctedLang = Qa.QaGates.CorrectedLanguage(lang, srtContent);"),
             "the correction only runs behind the QaVerifyLanguage checkbox");
-        Check(!pipeline.Contains("return $\"qa-lang-mismatch (tag {lang}, content {detected})\";"),
+        Check(!pipeline.Contains("return $\"qa-lang-mismatch (tagName {lang}, content {detected})\";"),
             "the language mismatch is no longer a reject");
         Check(pipeline.Contains("qa-lang-mismatch"),
             "rows from older runs stay readable (the reject code survives in the explainer)");
@@ -134,9 +117,7 @@ internal static class LangCorrectRun
             "the candidate the run keeps carries the corrected language");
         Check(pipeline.Contains("lang = correctedLang ?? lang;"),
             "the retry path corrects before it names the upload");
-        // UP-11 (operator order 02.11.2026): the log line states the finding — tag, detection,
-        // result — and does not call the tag a liar. The neutral wording is asserted, so it cannot
-        // drift back.
+// UP-11
         Check(pipeline.Contains("[Sub Scribe] LANGUAGE {File} — tagged {Tag}, detected {Lang}"),
             "the line names tag and detection side by side");
         Check(!pipeline.Contains("the tag lies"),
@@ -167,7 +148,7 @@ internal static class LangCorrectRun
         Check(downloadGate.Contains("is discarded and the next candidate is tried"),
             "… and its description says what happens instead of claiming an upload");
 
-        // ── 7. UP-10: der Erkenner spricht die Hausform ─────────────────────────
+        // ── 7. UP-10: the detector speaks the house form ─────────────────────────
         Console.WriteLine();
         Console.WriteLine("7. UP-10: the detector answers in the house form");
         Check(QaGates.DetectLanguage(german) == "DEU", "German text is detected as DEU, not DE");

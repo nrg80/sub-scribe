@@ -41,7 +41,6 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// <para>
 /// THE LAST SOURCE WORD IN THE NAME WINS, and the words are matched as WHOLE TOKENS. A release name
 /// puts its title first and its source after it — <c>The.DVD.Club.2019.1080p.BluRay.x264</c> is a
-/// BluRay, and the disc word belongs to the title. A substring rule would also read the CAM in
 /// "Cambridge" as a camera recording, which is why the short markers are never matched as
 /// fragments. The compact forms (for spellings whose separators swallow the word, "Blu-Ray") are
 /// consulted only when no token matched, and only against distinctive strings.

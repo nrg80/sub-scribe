@@ -64,23 +64,23 @@ public sealed class WyzieStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         SourceStatusLight licht;
 
-        string schluessel = _settings.Secret(WyzieEngine.FieldApiKey);
-        if (schluessel.Length == 0)
+        string key = _settings.Secret(WyzieEngine.FieldApiKey);
+        if (key.Length == 0)
         {
             licht = new SourceStatusLight(LightKey, LightLabel, SourceHealth.Warn,
                 Configured: false, Message: NoKeyMessage);
         }
         else
         {
-            WyzieUsage? nutzung;
+            WyzieUsage? usage;
             try
             {
-                var client = new WyzieClient(_context.Http, schluessel, _context.Trace);
-                nutzung = await client.UsageAsync(ct).ConfigureAwait(false);
-                if (nutzung is null)
+                var client = new WyzieClient(_context.Http, key, _context.Trace);
+                usage = await client.UsageAsync(ct).ConfigureAwait(false);
+                if (usage is null)
                 {
                     _context.Logger?.LogDebug(
                         "[Sub Scribe-Q] {Source} status: HTTP {Status}",
@@ -95,27 +95,27 @@ public sealed class WyzieStatus : ISourceStatus
             catch (Exception ex)
             {
                 _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-                nutzung = null;
+                usage = null;
             }
 
-            int status = nutzung is not null ? 200 : 0;
+            int status = usage is not null ? 200 : 0;
             licht = new SourceStatusLight(
                 LightKey,
                 LightLabel,
-                nutzung is not null ? SourceHealth.Good : SourceHealth.Bad,
+                usage is not null ? SourceHealth.Good : SourceHealth.Bad,
                 Configured: true,
-                Message: nutzung is not null
+                Message: usage is not null
                     ? "reachable"
                     : status == 401
                         ? "sign in failed (HTTP 401)"
                         : "not reachable");
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             new List<SourceStatusLight> { licht },
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
@@ -130,18 +130,18 @@ public sealed class WyzieStatus : ISourceStatus
                 SourceQuotaState.Unreadable, Reason: "searches and downloads share one balance");
         }
 
-        string schluessel = _settings.Secret(WyzieEngine.FieldApiKey);
-        if (schluessel.Length == 0)
+        string key = _settings.Secret(WyzieEngine.FieldApiKey);
+        if (key.Length == 0)
         {
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: NoKeyMessage);
         }
 
         try
         {
-            var client = new WyzieClient(_context.Http, schluessel, _context.Trace);
-            WyzieUsage? nutzung = await client.UsageAsync(ct).ConfigureAwait(false);
+            var client = new WyzieClient(_context.Http, key, _context.Trace);
+            WyzieUsage? usage = await client.UsageAsync(ct).ConfigureAwait(false);
 
-            if (nutzung is null)
+            if (usage is null)
             {
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
@@ -151,52 +151,47 @@ public sealed class WyzieStatus : ISourceStatus
                 };
             }
 
-            // SR-38 (operator 21./22.12.2026: "Klingt nicht nach einmal"): the day counter of
-            // /usage does not roll over at midnight, it rolls over on the next BILLED request. A client
-            // that only reads /usage therefore never sees the new window and keeps the source out for
-            // ever. A Spent is evidence up to its reset, not beyond it: once the reset is past and the
-            // balance still reads zero, exactly ONE probe is let through — remembered per window in
-            // wyzie-quota-state.json, so restarts and further runs cannot repeat it.
-            string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
-            WyzieQuotaState.Zustand gemerkt = ordner.Length > 0 ? WyzieQuotaState.Lies(ordner) : new WyzieQuotaState.Zustand();
-            long? probeFenster = gemerkt.Reset > 0 ? gemerkt.Reset : null;
-            var jetzt = DateTimeOffset.UtcNow;
-            var entscheid = WyzieQuotaState.Entscheide(
-                nutzung.Balance,
-                jetzt,
-                nutzung.Held,
-                probeFenster,
-                gemerkt.Pending,
-                nutzung.LetzterTagUtc);
+// SR-38
+            string folder = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
+            WyzieQuotaState.Condition rememberedValue = folder.Length > 0 ? WyzieQuotaState.Lies(folder) : new WyzieQuotaState.Condition();
+            long? probeWindow = rememberedValue.Reset > 0 ? rememberedValue.Reset : null;
+            var now = DateTimeOffset.UtcNow;
+            var decisionValue = WyzieQuotaState.Decide(
+                usage.Balance,
+                now,
+                usage.Held,
+                probeWindow,
+                rememberedValue.Pending,
+                usage.LastDayUtc);
 
-            if (entscheid == WyzieQuotaState.Entscheid.Probe && ordner.Length > 0)
+            if (decisionValue == WyzieQuotaState.Decision.Probe && folder.Length > 0)
             {
                 // Written BEFORE the probe goes out: a crash during the request must not buy a second one.
-                WyzieQuotaState.Schreib(ordner, new WyzieQuotaState.Zustand
+                WyzieQuotaState.Schreib(folder, new WyzieQuotaState.Condition
                 {
-                    Reset = WyzieQuotaState.Fenster(jetzt),
-                    ProbedAt = jetzt.ToString("O", CultureInfo.InvariantCulture),
+                    Reset = WyzieQuotaState.WindowAnchor(now),
+                    ProbedAt = now.ToString("O", CultureInfo.InvariantCulture),
                     Pending = true,
                 });
             }
 
-            SourceQuotaState zustand = entscheid == WyzieQuotaState.Entscheid.Gesperrt
+            SourceQuotaState state = decisionValue == WyzieQuotaState.Decision.Locked
                 ? SourceQuotaState.Spent
                 : SourceQuotaState.Available;
 
-            int grenze = nutzung.DailyLimit ?? nutzung.Balance;
+            int boundaryValue = usage.DailyLimit ?? usage.Balance;
 
-            string? grund = entscheid == WyzieQuotaState.Entscheid.Probe
+            string? reason = decisionValue == WyzieQuotaState.Decision.Probe
                 ? "reset passed — one probe request"
-                : nutzung.Held ? "key on hold" : null;
+                : usage.Held ? "key on hold" : null;
 
             return new SourceQuotaAnswer(
-                zustand,
-                grenze,
-                nutzung.Balance,
-                nutzung.ResetAtUtc,
-                Reason: grund,
-                Plan: nutzung.KeyType is { Length: > 0 } art ? art : null)
+                state,
+                boundaryValue,
+                usage.Balance,
+                usage.ResetAtUtc,
+                Reason: reason,
+                Plan: usage.KeyType is { Length: > 0 } art ? art : null)
             {
                 KeepsQuota = true,
                 Window = "day",

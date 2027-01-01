@@ -123,18 +123,17 @@ public static class AudioTrackChoice
 
     /// <summary>
     /// Canonical 2-letter form of a language tag in either length, or <c>""</c> when
-    /// the tag is missing, <c>und</c>/<c>undefined</c>, or unknown.
     /// </summary>
     /// <param name="tag">Tag as found in a file name or a container.</param>
     /// <returns>2-letter code, or empty.</returns>
-    public static string Canonical(string? tag)
+    public static string Canonical(string? dayName)
     {
-        if (string.IsNullOrWhiteSpace(tag))
+        if (string.IsNullOrWhiteSpace(dayName))
         {
             return string.Empty;
         }
 
-        string t = tag.Trim();
+        string t = dayName.Trim();
         if (t.Equals("und", StringComparison.OrdinalIgnoreCase)
             || t.Equals("undefined", StringComparison.OrdinalIgnoreCase))
         {
@@ -187,20 +186,20 @@ public static class AudioTrackChoice
                 continue;
             }
 
-            string grund = i == 0
+            string reason = i == 0
                 ? "first embedded track"
                 : $"first embedded track that is spoken ({i} sound-description track(s) before it)";
-            return new Choice(i, 1, grund, audio.Count);
+            return new Choice(i, 1, reason, audio.Count);
         }
 
         // Only sound descriptions in the file: then the first track stays — some audio is
-        // better than no comparison, and the significance check decides along those lines anyway.
+        // better than no comparison, and the significance check decides langs those lines anyway.
         return new Choice(FallbackPosition, 3, "every track is marked as a sound description — first position", audio.Count);
     }
 
     /// <summary>
     /// DL-19: Does a RELEASE NAME mark a version for sound description or a
-    /// track without dialogue ("Sound Description", "Audio Description", "Hörfilmfassung")?
+    /// track without dialogue ("Sound Description", "Audio Description", "audio-described version")?
     /// </summary>
     /// <remarks>
     /// A source's name is not a track title: it carries dots, underscores and years.
@@ -216,27 +215,52 @@ public static class AudioTrackChoice
             return false;
         }
 
-        string normalisiert = releaseName
+        string normalized = releaseName
             .Replace('.', ' ')
             .Replace('_', ' ')
             .Replace('-', ' ');
 
-        if (IsSoundDescription(normalisiert))
+        if (IsSoundDescription(normalized))
         {
             return true;
         }
 
         // "AD" alone as a word: in "Audio Description" it is not contained, in "AD" (the usual
         // abbreviation) it is.
-        foreach (string wort in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string word in normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (wort.Equals("ad", StringComparison.OrdinalIgnoreCase))
+            if (word.Equals("ad", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// DL-31 (operator decision 01.01.2027): a candidate whose release name carries the component
+    /// <c>.forced</c> (case-insensitive, as a separate part) is not a dialogue subtitle — it is
+    /// discarded before save, counter or upload.
+    /// </summary>
+    /// <remarks>
+    /// The match requires the word to be a component of the name, not a substring of a larger word.
+    /// <c>Unforced</c> does not match; <c>forced</c> alone (the whole name) does not match either.
+    /// </remarks>
+    /// <param name="releaseName">The release name as the source delivers it (may be absent).</param>
+    /// <returns>True if the candidate must be rejected as a forced subtitle.</returns>
+    public static bool IsForcedRelease(string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return false;
+        }
+
+        string[] parts = releaseName.Split(['.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+
+        // The component must be a part of the name, not the entire name.
+        return parts.Length > 1
+               && parts.Any(p => p.Equals("forced", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -252,9 +276,9 @@ public static class AudioTrackChoice
         }
 
         string t = title.Trim().ToLowerInvariant();
-        foreach (string marke in SoundDescriptionMarks)
+        foreach (string mark in SoundDescriptionMarks)
         {
-            if (t.Contains(marke, StringComparison.Ordinal))
+            if (t.Contains(mark, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -279,7 +303,6 @@ public static class AudioTrackChoice
         "hoerfassung",
         "descriptive",
         "description",
-        "kommentar",
         "commentary",
         "comment track",
         "sound only",

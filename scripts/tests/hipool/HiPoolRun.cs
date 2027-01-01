@@ -20,9 +20,6 @@
 //   2. THE PLACE. The block sat inside the "a subtitle was saved" branch, so an
 //      episode whose pack produced no usable file never touched its pool.
 //
-// The checks read the pipeline source and model the walk, and they also pin the two
-// properties the operator asked for: the fallback is conditioned on the HI switch, and
-// the files keep their SDH lines with the HI marker.
 //
 // Usage: dotnet run --project scripts/tests/hipool/hipool.csproj [repo-root]
 
@@ -58,7 +55,7 @@ internal static class HiPoolRun
         string pipe = Path.Combine(repo, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs");
         if (!File.Exists(pipe))
         {
-            Console.WriteLine($">>> FEHLER: {pipe} nicht lesbar");
+            Console.WriteLine($">>> ERROR: {pipe} not readable");
             return 2;
         }
 
@@ -127,7 +124,6 @@ internal static class HiPoolRun
         Check("the fallback's save counts as a save for the language",
             Regex.IsMatch(src, @"savedAny = await RunHiPoolAsync\(asMainTrack: true\)", RegexOptions.Singleline));
 
-        // 3. THE SWITCH. Both call sites hang on the HI setting — the operator's condition.
         Check("the variant call hangs on the HI switch",
             Regex.IsMatch(src, @"if \(_config\.DownloadHearingImpaired && !effectiveHi\)[\s\S]{0,200}?RunHiPoolAsync\(asMainTrack: false\)", RegexOptions.Singleline));
         Check("the search itself is fed by the same switch",
@@ -140,8 +136,8 @@ internal static class HiPoolRun
             Regex.IsMatch(fn, @"MarkDownloaded\([\s\S]{0,120}?lang, true,", RegexOptions.Singleline));
         Check("the SDH lines are NOT stripped on the way in",
             !Regex.IsMatch(fn, @"Strip(?!SiteBanner)|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
-        // SR-25: der HI-Abruf laesst seine Bytes an der einen Stelle vorbereiten (unsichtbare
-        // Cues weg, Bannerzeile der Sammelseiten weg) — SDH-Zeilen bleiben unangetastet.
+        // SR-25: the HI fetch prepares its bytes at the one place (invisible
+        // cues removed, banner line of aggregator pages removed) — SDH lines remain untouched.
         Check("the fetch prepares its bytes at the one place (correction + banner line)",
             fn.Contains("PrepareFetchedBytes(hiBytes, lang", StringComparison.Ordinal));
 
@@ -151,8 +147,7 @@ internal static class HiPoolRun
             && fn.Contains("SAVED {Source} HI variant", StringComparison.Ordinal)
             && fn.Contains("asMainTrack", StringComparison.Ordinal));
 
-        // 6. THE ORDER OF THE POOL. Rank first, score second — a different order would decide the
-        //    fallback by something other than the operator's price/breadth rule (DL-04).
+// DL-04
         Check("the walk ranks price and breadth before the text score",
             Regex.IsMatch(fn, @"OrderByDescending\(c => CandidateRank\(c, season, episode\)\)\s*\n\s*\.ThenByDescending\(c => Score\(c, videoBase\)\)", RegexOptions.Singleline));
 

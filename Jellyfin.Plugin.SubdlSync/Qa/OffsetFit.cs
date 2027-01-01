@@ -687,14 +687,6 @@ public static class OffsetFit
             largest = Math.Max(largest, Math.Abs(v));
         }
 
-        // The cause is read in the order that keeps the CLASSES apart (order 18.10.2026). The set of
-        // refused corrections is unchanged — {t <= DeployZ} contains {t <= 0}, so the union is the same
-        // as before — but WHICH cause is reported now follows the operator's definition: "no proven
-        // gain" is the untreated file being better or the difference being small, and only a correction
-        // that looks better yet cannot be proven is "statistically not proven" (which hunts a new
-        // candidate). Reading significance first put every clearly-worse correction into the hunting
-        // class: the dry run over real files showed t = -3.74 with the score dropping and still
-        // classified as unproven, which would have pulled a fresh download for a file that is fine.
         RevertCause cause = ClassifyCause(moved, scoreBefore, scoreAfter, tMoved, largest);
 
         // The measurement survives the revert here, so the refusal can REPORT what it found instead of
@@ -710,9 +702,9 @@ public static class OffsetFit
         // the main path lets through is not touched, and the parity with the reference on the
         // known-good files remains intact.
         if (cause != RevertCause.None
-            && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } lokal)
+            && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } local)
         {
-            return lokal;
+            return local;
         }
 
         bool reverted = cause != RevertCause.None;
@@ -798,13 +790,13 @@ public static class OffsetFit
         }
 
         int nFit = scoredStarts.Length;
-        var jeZeile = new double[nFit];
-        var belegt = new bool[nFit];
-        var segmente = new List<(int Lo, int Hi, int State)>();
-        var fenster = new List<(double Ab, double Bis, double Versatz)>();
-        double ende = scoredEnds[nFit - 1];
+        var jeLine = new double[nFit];
+        var occupied = new bool[nFit];
+        var segments = new List<(int Lo, int Hi, int State)>();
+        var windowList = new List<(double Ab, double Bis, double OffsetMs)>();
+        double endTicks = scoredEnds[nFit - 1];
 
-        for (double t0 = 0; t0 + LocalWindowSeconds <= ende + 1; t0 += LocalHopSeconds)
+        for (double t0 = 0; t0 + LocalWindowSeconds <= endTicks + 1; t0 += LocalHopSeconds)
         {
             var idx = new List<int>();
             for (int c = 0; c < nFit; c++)
@@ -830,10 +822,10 @@ public static class OffsetFit
                     sum += s[c, k] - s[c, ZeroState];
                 }
 
-                double mean = sum / idx.Count;
-                if (mean > bestMean)
+                double innerMean = sum / idx.Count;
+                if (innerMean > bestMean)
                 {
-                    bestMean = mean;
+                    bestMean = innerMean;
                     best = k;
                 }
             }
@@ -853,24 +845,24 @@ public static class OffsetFit
                 q += d * d;
             }
 
-            double mittel = m / n;
-            double var = Math.Max((q - (n * mittel * mittel)) / (n - 1), 0.0);
+            double mean = m / n;
+            double var = Math.Max((q - (n * mean * mean)) / (n - 1), 0.0);
             double se = Math.Sqrt(var / n);
-            double tFenster = se > 0 ? mittel / se : 0.0;
+            double tWindow = se > 0 ? mean / se : 0.0;
 
-            if (tFenster < DeployZ)
+            if (tWindow < DeployZ)
             {
                 continue;
             }
 
             foreach (int c in idx)
             {
-                jeZeile[c] = States[best];
-                belegt[c] = true;
+                jeLine[c] = States[best];
+                occupied[c] = true;
             }
 
-            segmente.Add((idx[0], idx[^1] + 1, best));
-            fenster.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
+            segments.Add((idx[0], idx[^1] + 1, best));
+            windowList.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
         }
 
         // UP-51: one window alone does not count. Two OVERLAPPING windows must see the same
@@ -878,28 +870,28 @@ public static class OffsetFit
         // every offset equally well (music, silence, dense speech). Measured on BCS S05E10:
         // 43.5–46.5 min and 45.0–48.0 min both say -1.00 s (t 3.18 and 2.50), while a
         // single window at 28.5 min claimed +1.75 s with t 2.15 and had no neighbour.
-        var stabil = new List<(double Ab, double Bis, double Versatz)>();
-        foreach ((double ab, double bis, double versatz) in fenster)
+        var stable = new List<(double Ab, double Bis, double OffsetMs)>();
+        foreach ((double ab, double bis, double offsetValue) in windowList)
         {
-            foreach ((double ab2, double bis2, double versatz2) in fenster)
+            foreach ((double ab2, double bis2, double offset2) in windowList)
             {
-                bool ueberlappt = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
-                if (ueberlappt && Math.Abs(versatz - versatz2) <= LocalAgreeToleranceSec)
+                bool overlapsWith = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
+                if (overlapsWith && Math.Abs(offsetValue - offset2) <= LocalAgreeToleranceSec)
                 {
-                    stabil.Add((ab, bis, versatz));
+                    stable.Add((ab, bis, offsetValue));
                     break;
                 }
             }
         }
 
-        if (stabil.Count == 0)
+        if (stable.Count == 0)
         {
             return null;
         }
 
         for (int c = 0; c < nFit; c++)
         {
-            if (!belegt[c])
+            if (!occupied[c])
             {
                 continue;
             }
@@ -910,45 +902,45 @@ public static class OffsetFit
             // in the pooled test grows and tears the evidence just below the threshold (measured on
             // BCS S01E04 with a planted -1.2 s: windows +1.25 and +1.00, pooled t = +1.96).
             var deckend = new List<double>();
-            foreach ((double ab, double bis, double versatz) in stabil)
+            foreach ((double ab, double bis, double offsetValue) in stable)
             {
                 if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
-                    && Math.Abs(jeZeile[c] - versatz) <= LocalAgreeToleranceSec)
+                    && Math.Abs(jeLine[c] - offsetValue) <= LocalAgreeToleranceSec)
                 {
-                    deckend.Add(versatz);
+                    deckend.Add(offsetValue);
                 }
             }
 
             if (deckend.Count == 0)
             {
-                belegt[c] = false;
-                jeZeile[c] = 0;
+                occupied[c] = false;
+                jeLine[c] = 0;
             }
             else
             {
-                jeZeile[c] = deckend.Count % 2 == 1
+                jeLine[c] = deckend.Count % 2 == 1
                     ? deckend[deckend.Count / 2]
                     : (deckend[(deckend.Count / 2) - 1] + deckend[deckend.Count / 2]) / 2.0;
-                jeZeile[c] = States[StateOf(jeZeile[c])];
+                jeLine[c] = States[StateOf(jeLine[c])];
             }
         }
 
-        segmente.Clear();
+        segments.Clear();
         for (int c = 0; c < nFit; c++)
         {
-            if (belegt[c] && (c == 0 || !belegt[c - 1] || Math.Abs(jeZeile[c] - jeZeile[c - 1]) > 1e-9))
+            if (occupied[c] && (c == 0 || !occupied[c - 1] || Math.Abs(jeLine[c] - jeLine[c - 1]) > 1e-9))
             {
                 int bis = c;
-                while (bis + 1 < nFit && belegt[bis + 1] && Math.Abs(jeZeile[bis + 1] - jeZeile[c]) <= 1e-9)
+                while (bis + 1 < nFit && occupied[bis + 1] && Math.Abs(jeLine[bis + 1] - jeLine[c]) <= 1e-9)
                 {
                     bis++;
                 }
 
-                segmente.Add((c, bis + 1, StateOf(jeZeile[c])));
+                segments.Add((c, bis + 1, StateOf(jeLine[c])));
             }
         }
 
-        if (segmente.Count == 0)
+        if (segments.Count == 0)
         {
             return null;
         }
@@ -956,15 +948,15 @@ public static class OffsetFit
         // Map onto ALL lines: a line without evidence of its own inherits the offset of the last
         // proven line before it — the same rule the main path applies to music lines.
         var eff = new double[nCues];
-        int letzte = -1;
+        int last = -1;
         for (int c = 0; c < nCues; c++)
         {
-            while (letzte + 1 < nFit && scoredStarts[letzte + 1] <= allStarts[c] + 1e-6)
+            while (last + 1 < nFit && scoredStarts[last + 1] <= allStarts[c] + 1e-6)
             {
-                letzte++;
+                last++;
             }
 
-            eff[c] = letzte >= 0 && belegt[letzte] ? jeZeile[letzte] : 0.0;
+            eff[c] = last >= 0 && occupied[last] ? jeLine[last] : 0.0;
         }
 
         int guardCount = GuardOrder(allStarts, allEnds, eff);
@@ -973,18 +965,18 @@ public static class OffsetFit
         double sumDiff = 0, sumSq = 0, rawSum = 0, newSum = 0;
         for (int c = 0; c < nCues; c++)
         {
-            double vorher = sRaw[c, ZeroState];
-            double nachher = sRaw[c, StateOf(eff[c])];
-            rawSum += vorher;
-            newSum += nachher;
+            double beforeNow = sRaw[c, ZeroState];
+            double afterwards = sRaw[c, StateOf(eff[c])];
+            rawSum += beforeNow;
+            newSum += afterwards;
             if (Math.Abs(eff[c]) > 0.05)
             {
                 moved++;
                 if (cueWeights is not { } cwt || cwt.Length != nCues || cwt[c] > 0)
                 {
                     movedScored++;
-                    sumDiff += nachher - vorher;
-                    sumSq += (nachher - vorher) * (nachher - vorher);
+                    sumDiff += afterwards - beforeNow;
+                    sumSq += (afterwards - beforeNow) * (afterwards - beforeNow);
                 }
             }
         }
@@ -994,14 +986,14 @@ public static class OffsetFit
             return null;
         }
 
-        double nach = newSum / nCues;
+        double afterValue = newSum / nCues;
         double tMoved = 0;
         if (movedScored > 1)
         {
-            double mittel = sumDiff / movedScored;
-            double var = Math.Max((sumSq - (movedScored * mittel * mittel)) / (movedScored - 1), 0.0);
+            double mean = sumDiff / movedScored;
+            double var = Math.Max((sumSq - (movedScored * mean * mean)) / (movedScored - 1), 0.0);
             double se = Math.Sqrt(var / movedScored);
-            tMoved = se > 0 ? mittel / se : 0.0;
+            tMoved = se > 0 ? mean / se : 0.0;
         }
 
         double largest = 0;
@@ -1016,12 +1008,12 @@ public static class OffsetFit
         // lines would water down exactly what the main path has already watered down once
         // (BCS S01E04, planted -1.2 s: window t 2.62 and 2.44, pooled t 1.96). It therefore
         // now only demands that the fit rises and an offset reaches the threshold.
-        RevertCause ursache = ClassifyCause(moved, scoreBefore, nach, tMoved, largest);
-        bool belegtGenug = ursache == RevertCause.None
-            || (ursache == RevertCause.NotSignificant
-                && nach > scoreBefore
+        RevertCause cause = ClassifyCause(moved, scoreBefore, afterValue, tMoved, largest);
+        bool occupiedEnough = cause == RevertCause.None
+            || (cause == RevertCause.NotSignificant
+                && afterValue > scoreBefore
                 && largest >= SubtitleSync.MinShiftSec);
-        if (!belegtGenug)
+        if (!occupiedEnough)
         {
             return null;
         }
@@ -1030,14 +1022,14 @@ public static class OffsetFit
         {
             Ran = true,
             Residual = true,
-            Segments = segmente.Count,
-            SegmentStartTimesSec = segmente.ConvertAll(g => allStarts[g.Lo]),
-            SegmentOffsetsSec = segmente.ConvertAll(g => -States[g.State]),
+            Segments = segments.Count,
+            SegmentStartTimesSec = segments.ConvertAll(g => allStarts[g.Lo]),
+            SegmentOffsetsSec = segments.ConvertAll(g => -States[g.State]),
             AppliedShiftsSec = eff,
             MovedCues = moved,
             TMoved = tMoved,
             ScoreBefore = scoreBefore,
-            ScoreAfter = nach,
+            ScoreAfter = afterValue,
             CueCount = nCues,
             MinSegCues = LocalMinCues,
             GuardedCues = guardCount
@@ -1114,14 +1106,6 @@ public static class OffsetFit
             }
         }
 
-        // A cue that lands below zero is CLAMPED to zero by the WRITER, never fixed here.
-        // Raising the whole file instead (what this block used to do) silently replaced the
-        // fitted shift with the largest one the first cue allows. Measured on BCS S01E04
-        // German: the fit's own peak is -9.00 s and the leading title card sits at 5.07 s,
-        // so the block lifted EVERY cue to -5.07 s — where t collapsed to +0.68 and the
-        // deploy rule reported "no proven gain" on a file that was nine seconds out
-        // (operator heard it, 07.10.2026). Operator order: apply the fit as measured, clamp
-        // whatever lands below zero.
         return guarded;
     }
 

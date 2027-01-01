@@ -1,5 +1,4 @@
-// DL-22: is the .01 on disk byte-identical to what the INCUMBENT fit produces from the .99?
-// If yes, no rewrite is needed and the operator's already-listened files stay untouched.
+// DL-22
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -60,10 +59,10 @@ internal static class IncVerify
                     File.WriteAllText(p01, expect, new UTF8Encoding(false));
                 }
             }
-            Console.WriteLine($"  {(eq ? "gleich " : (apply ? "GESCHRIEBEN" : "ABWEICHT"))} {Path.GetFileName(p01),-62} rev={r.Reverted,-5} segs={r.Segments}");
+            Console.WriteLine($"  {(eq ? "equal " : (apply ? "WRITTEN" : "DIFFERS"))} {Path.GetFileName(p01),-62} rev={r.Reverted,-5} segs={r.Segments}");
         }
 
-        Console.WriteLine($"\ngleich: {same}  abweichend: {differ}  fehlend: {missing}");
+        Console.WriteLine($"\ngleich: {same}  abweichend: {differ}  missing: {missing}");
         return 0;
     }
 

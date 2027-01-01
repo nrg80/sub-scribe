@@ -56,18 +56,14 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
-
-
     /// <summary>SR-37: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
     public const string ShowYearsScope = "page:tvst:shows-years";
 
     /// <summary>SR-37: one hour, like the plain series list.</summary>
     public static readonly TimeSpan ShowYearsLifetime = TimeSpan.FromHours(1);
 
-
-
     /// <summary>
-    /// ST-25: the browser identifier this module sends along even in a session of its own. Without it the
+    /// ST-25: the browser identifier this module sends langs even in a session of its own. Without it the
     /// site does not serve any form pages.
     /// </summary>
     private const string UserAgentString =
@@ -271,7 +267,7 @@ public sealed class TvSubtitlesClient
     private static readonly Regex JsNameFragment = new(
         "var s\\d+= *'([^']*)';", RegexOptions.CultureInvariant);
 
-    private static readonly Regex TagStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
+    private static readonly Regex DayStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
 
     // TM-15: the two adjustments of the name search — "and" as its own word, and every run of
     // whitespace as one space.
@@ -326,7 +322,6 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// QA-12 (operator instruction 17.11.2026: "Do we store the series and movieid of tvst?" — yes,
-    /// and also on download): the number the last search found in the series list.
     /// <para>
     /// Why it stands here: the endpoint resolves the number while searching and so far needed it only
     /// for the one fetch. Only the upload route could write it (<c>the page of the title question</c>) — which is why
@@ -389,12 +384,7 @@ public sealed class TvSubtitlesClient
             return _showsCache;
         }
 
-        // SR-37 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): the list is 210 KB and costs
-        // 11,3 s (measured). It only lived in this instance's memory, so every restart and every new
-        // client fetched it again — and both directions need it: the download resolves through it,
-        // the upload looks the series up in it (TvstShowLookup).
-        // SR-34: the series list is a page like any other — the one shelf inside GetStringAsync
-        // carries it now, so the private scope of SR-37 is gone.
+// SR-34, SR-37
         var html = await GetStringAsync(BaseUrl + "/add.html", null, cancellationToken).ConfigureAwait(false);
         var shows = ParseShows(html);
         if (shows.Count > 0)
@@ -406,7 +396,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// SR-37 (Betreiber 23.12.2026: "Ok"): the series list WITH years — the site's own table at
+    /// SR-37 (operator 23.12.2026: "Ok"): the series list WITH years — the site's own table at
     /// <c>tvshows.html</c>. Measured 23.12.2026: 2.825 series, 600 KB, 12,1 s; it carries every series
     /// of the upload list but two, and every one of them has a year ("2000-2006" or "2024"). One fetch
     /// per hour replaces the per-series year search, which cost 5–10 s each.
@@ -419,14 +409,14 @@ public sealed class TvSubtitlesClient
     public async Task<IReadOnlyDictionary<int, ShowYears>> ShowYearsAsync(
         CancellationToken cancellationToken = default)
     {
-        if (ApiSearchCache.TryGet(ShowYearsScope, "list", out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        if (ApiSearchCache.TryGet(ShowYearsScope, "list", out string? cached) && !string.IsNullOrWhiteSpace(cached))
         {
             try
             {
-                var ausRegal = System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, ShowYears>>(gemerkt);
-                if (ausRegal is { Count: > 0 })
+                var fromShelf = System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, ShowYears>>(cached);
+                if (fromShelf is { Count: > 0 })
                 {
-                    return ausRegal;
+                    return fromShelf;
                 }
             }
             catch (System.Text.Json.JsonException)
@@ -436,14 +426,14 @@ public sealed class TvSubtitlesClient
         }
 
         var html = await GetStringAsync(BaseUrl + "/tvshows.html", null, cancellationToken).ConfigureAwait(false);
-        var karte = ParseShowYears(html);
-        if (karte.Count > 0)
+        var map = ParseShowYears(html);
+        if (map.Count > 0)
         {
             ApiSearchCache.Put(
-                ShowYearsScope, "list", System.Text.Json.JsonSerializer.Serialize(karte), ShowYearsLifetime);
+                ShowYearsScope, "list", System.Text.Json.JsonSerializer.Serialize(map), ShowYearsLifetime);
         }
 
-        return karte;
+        return map;
     }
 
     /// <summary>
@@ -455,17 +445,17 @@ public sealed class TvSubtitlesClient
     /// <returns>Series number to name and years; empty for a page without rows.</returns>
     public static IReadOnlyDictionary<int, ShowYears> ParseShowYears(string html)
     {
-        var karte = new Dictionary<int, ShowYears>();
+        var map = new Dictionary<int, ShowYears>();
         if (string.IsNullOrEmpty(html))
         {
-            return karte;
+            return map;
         }
 
-        foreach (Match zeile in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        foreach (Match row in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
         {
-            var inhalt = zeile.Groups[1].Value;
+            var content = row.Groups[1].Value;
             var link = Regex.Match(
-                inhalt,
+                content,
                 "tvshow-(?<Id>\\d+)-\\d+\\.html\"[^>]*>\\s*<b>(?<Name>[^<]+)</b>",
                 RegexOptions.IgnoreCase);
             if (!link.Success)
@@ -473,31 +463,31 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var zellen = Regex.Matches(inhalt, "<td[^>]*>(?<Wert>[^<]*)</td>", RegexOptions.IgnoreCase);
-            if (zellen.Count == 0)
+            var cells = Regex.Matches(content, "<td[^>]*>(?<Value>[^<]*)</td>", RegexOptions.IgnoreCase);
+            if (cells.Count == 0)
             {
                 continue;
             }
 
-            var jahr = Regex.Match(
-                zellen[zellen.Count - 1].Groups["Wert"].Value.Trim(),
-                "^(?<Von>\\d{4})(?:-(?<Bis>\\d{4}))?$");
-            if (!jahr.Success
-                || !int.TryParse(link.Groups["Id"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nummer)
-                || !int.TryParse(jahr.Groups["Von"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int von))
+            var year = Regex.Match(
+                cells[cells.Count - 1].Groups["Value"].Value.Trim(),
+                "^(?<FromYear>\\d{4})(?:-(?<ToYear>\\d{4}))?$");
+            if (!year.Success
+                || !int.TryParse(link.Groups["Id"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number)
+                || !int.TryParse(year.Groups["FromYear"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fromYear))
             {
                 continue;
             }
 
-            int bis = jahr.Groups["Bis"].Success
-                && int.TryParse(jahr.Groups["Bis"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ende)
-                ? ende
-                : von;
+            int toYear = year.Groups["ToYear"].Success
+                && int.TryParse(year.Groups["ToYear"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int end)
+                ? end
+                : fromYear;
 
-            karte[nummer] = new ShowYears(WebUtility.HtmlDecode(link.Groups["Name"].Value).Trim(), von, bis);
+            map[number] = new ShowYears(WebUtility.HtmlDecode(link.Groups["Name"].Value).Trim(), fromYear, toYear);
         }
 
-        return karte;
+        return map;
     }
 
     /// <summary>
@@ -527,7 +517,7 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var name = TagStripper.Replace(m.Groups[2].Value, string.Empty).Trim();
+            var name = DayStripper.Replace(m.Groups[2].Value, string.Empty).Trim();
             result[id] = System.Net.WebUtility.HtmlDecode(name);
         }
 
@@ -601,22 +591,22 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var roh = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
-            int? von = null;
-            int? bis = null;
-            var jahre = YearRangeInName.Match(roh);
-            if (jahre.Success)
+            var raw = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
+            int? fromYear = null;
+            int? toYear = null;
+            var years = YearRangeInName.Match(raw);
+            if (years.Success)
             {
-                von = int.Parse(jahre.Groups[1].Value, CultureInfo.InvariantCulture);
-                bis = jahre.Groups[2].Success
-                    ? int.Parse(jahre.Groups[2].Value, CultureInfo.InvariantCulture)
-                    : von;
+                fromYear = int.Parse(years.Groups[1].Value, CultureInfo.InvariantCulture);
+                toYear = years.Groups[2].Success
+                    ? int.Parse(years.Groups[2].Value, CultureInfo.InvariantCulture)
+                    : fromYear;
             }
 
-            var name = YearRangeSuffix.Replace(roh, string.Empty).Trim();
+            var name = YearRangeSuffix.Replace(raw, string.Empty).Trim();
             if (name.Length > 0)
             {
-                result.Add(new ShowEntry(id, name, von, bis));
+                result.Add(new ShowEntry(id, name, fromYear, toYear));
             }
         }
 
@@ -649,41 +639,41 @@ public sealed class TvSubtitlesClient
     /// therefore found the namesake from 2009 there — an object that is a different series.
     /// </para>
     /// </summary>
-    /// <param name="treffer">The hits of the site search with period.</param>
+    /// <param name="hit">The hits of the site search with period.</param>
     /// <param name="name">The name searched for.</param>
-    /// <param name="jahr">Our year, or null when none is known.</param>
+    /// <param name="year">Our year, or null when none is known.</param>
     /// <returns>
     /// The number and no reason when a hit starts in our year; otherwise (null, null) — no reason, because the
     /// caller is expected to create a new series. A hit without a year in the entry does not count as a match.
     /// </returns>
     public static (int? Id, string? Reason) ResolveShowForYear(
-        IReadOnlyList<ShowEntry> treffer, string name, int? jahr)
+        IReadOnlyList<ShowEntry> hit, string name, int? year)
     {
-        ArgumentNullException.ThrowIfNull(treffer);
+        ArgumentNullException.ThrowIfNull(hit);
         var wanted = NormalizeShowName(name);
         if (wanted.Length == 0)
         {
             return (null, null);
         }
 
-        var gleich = treffer.Where(e => e.Id > 0 && string.Equals(NormalizeShowName(e.Name), wanted, StringComparison.Ordinal))
+        var sameName = hit.Where(e => e.Id > 0 && string.Equals(NormalizeShowName(e.Name), wanted, StringComparison.Ordinal))
             .ToList();
-        if (gleich.Count == 0)
+        if (sameName.Count == 0)
         {
             // The search does not name the name — it is soft, its silence proves nothing.
             return (null, null);
         }
 
-        if (jahr is not int unser)
+        if (year is not int ours)
         {
             // Without our year the entry cannot be confirmed; the caller must create.
             return (null, null);
         }
 
-        var passt = gleich.FirstOrDefault(e => e.FromYear is int von && von == unser);
-        if (passt.Id > 0)
+        var match = sameName.FirstOrDefault(e => e.FromYear is int fromYear && fromYear == ours);
+        if (match.Id > 0)
         {
-            return (passt.Id, null);
+            return (match.Id, null);
         }
 
         return (null, null);
@@ -704,7 +694,7 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var name = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
+            var name = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
             name = YearRangeSuffix.Replace(name, string.Empty).Trim();
             if (name.Length > 0)
             {
@@ -717,12 +707,10 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// TM-15 (operator decision 15.11.2026, sharpened: "Fuzzy search after all. But
-    /// upper/lower case. And = und. Spaces more or less. Keep similarity strict"): the
     /// name on which two series names are compared — and the ONLY three adjustments that
     /// are allowed.
     /// <list type="bullet">
     /// <item><description>Upper/lower case does not count.</description></item>
-    /// <item><description><c>&amp;</c>, <c>and</c> and <c>und</c> count as the same word — as a word,
     /// not as a sequence of letters: "Rundschau" does not become "Randschau".</description></item>
     /// <item><description>Several or missing spaces do not count; every run of whitespace becomes
     /// a single space.</description></item>
@@ -760,7 +748,6 @@ public sealed class TvSubtitlesClient
     /// adjustments from <see cref="NormalizeShowName"/> and otherwise equality.
     /// <para>
     /// The former "contains" stage is GONE (operator decision 15.11.2026: "Keep similarity strict",
-    /// "Tmdb title also leads for duplicate entries"). It was the reason why a TMDb title the site
     /// spells differently silently pointed at a NAME-SIMILAR duplicate entry — and thereby at the
     /// wrong series, whose number would then have been in the store.
     /// </para>
@@ -843,13 +830,13 @@ public sealed class TvSubtitlesClient
         // QA-12: the episode list of a season is fetched once per run.
         lock (_episodeLabels)
         {
-            if (_seasonPages.TryGetValue((showId, season), out var gemerkt))
+            if (_seasonPages.TryGetValue((showId, season), out var cached))
             {
-                return gemerkt;
+                return cached;
             }
         }
 
-        // RS-17: the same page, ONE fetch — the language report reads it along.
+        // RS-17: the same page, ONE fetch — the language report reads it langs.
         string html;
         lock (_seasonHtml)
         {
@@ -870,7 +857,7 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        var seiten = ParseEpisodePages(html);
+        var pages = ParseEpisodePages(html);
         lock (_episodeLabels)
         {
             if (_seasonPages.Count >= MemoLimit)
@@ -878,10 +865,10 @@ public sealed class TvSubtitlesClient
                 _seasonPages.Clear();
             }
 
-            _seasonPages[(showId, season)] = seiten;
+            _seasonPages[(showId, season)] = pages;
         }
 
-        return seiten;
+        return pages;
     }
 
     /// <summary>
@@ -953,49 +940,49 @@ public sealed class TvSubtitlesClient
     /// <returns>The rows in the order of the site.</returns>
     public static IReadOnlyList<SeasonRow> ParseSeasonRows(string html)
     {
-        var zeilen = new List<SeasonRow>();
+        var rows = new List<SeasonRow>();
         if (string.IsNullOrEmpty(html))
         {
-            return zeilen;
+            return rows;
         }
 
-        foreach (Match zeile in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.CultureInvariant))
+        foreach (Match row in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.CultureInvariant))
         {
-            string rumpf = zeile.Groups[1].Value;
-            var seite = Regex.Match(rumpf, "episode-(\\d+)\\.html", RegexOptions.CultureInvariant);
-            var nummer = Regex.Match(rumpf, ">(\\d+)x(\\d+)<", RegexOptions.CultureInvariant);
-            if (!seite.Success || !nummer.Success)
+            string rowBody = row.Groups[1].Value;
+            var page = Regex.Match(rowBody, "episode-(\\d+)\\.html", RegexOptions.CultureInvariant);
+            var number = Regex.Match(rowBody, ">(\\d+)x(\\d+)<", RegexOptions.CultureInvariant);
+            if (!page.Success || !number.Success)
             {
                 continue;
             }
 
-            if (!int.TryParse(seite.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seiteId)
-                || !int.TryParse(nummer.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int staffel)
-                || !int.TryParse(nummer.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int folge))
+            if (!int.TryParse(page.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pageId)
+                || !int.TryParse(number.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int season)
+                || !int.TryParse(number.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int episode))
             {
                 continue;
             }
 
-            var anzahl = Regex.Match(rumpf, "<td>(\\d+)</td>", RegexOptions.CultureInvariant);
-            int menge = anzahl.Success
-                && int.TryParse(anzahl.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gelesen)
-                ? gelesen
+            var count = Regex.Match(rowBody, "<td>(\\d+)</td>", RegexOptions.CultureInvariant);
+            int amount = count.Success
+                && int.TryParse(count.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                ? parsed
                 : 0;
 
-            var sprachen = new List<string>();
-            foreach (Match fahne in Regex.Matches(rumpf, "images/flags/([a-z]{2})\\.gif", RegexOptions.CultureInvariant))
+            var languages = new List<string>();
+            foreach (Match flagMatch in Regex.Matches(rowBody, "images/flags/([a-z]{2})\\.gif", RegexOptions.CultureInvariant))
             {
-                string code = fahne.Groups[1].Value;
-                if (!string.Equals(code, "blank", StringComparison.Ordinal) && !sprachen.Contains(code, StringComparer.Ordinal))
+                string code = flagMatch.Groups[1].Value;
+                if (!string.Equals(code, "blank", StringComparison.Ordinal) && !languages.Contains(code, StringComparer.Ordinal))
                 {
-                    sprachen.Add(code);
+                    languages.Add(code);
                 }
             }
 
-            zeilen.Add(new SeasonRow(seiteId, staffel, folge, menge, sprachen));
+            rows.Add(new SeasonRow(pageId, season, episode, amount, languages));
         }
 
-        return zeilen;
+        return rows;
     }
 
     /// <summary>
@@ -1012,9 +999,9 @@ public sealed class TvSubtitlesClient
         // RS-17: both readers (language report and episode list) share ONE fetch per run.
         lock (_seasonHtml)
         {
-            if (_seasonHtml.TryGetValue((showId, season), out string? erinnert) && !string.IsNullOrEmpty(erinnert))
+            if (_seasonHtml.TryGetValue((showId, season), out string? remembered) && !string.IsNullOrEmpty(remembered))
             {
-                return erinnert;
+                return remembered;
             }
         }
 
@@ -1087,9 +1074,9 @@ public sealed class TvSubtitlesClient
         // QA-12: the heading of a page never changes — reading it once suffices for the run.
         lock (_episodeLabels)
         {
-            if (_episodeLabels.TryGetValue(pageId, out var gemerkt))
+            if (_episodeLabels.TryGetValue(pageId, out var cached))
             {
-                return gemerkt;
+                return cached;
             }
         }
 
@@ -1237,28 +1224,28 @@ public sealed class TvSubtitlesClient
         if (!response.IsSuccessStatusCode)
         {
             return new ScribeReportResult(
-                ScribeReportOutcome.Failed, $"HTTP {(int)response.StatusCode}: {Kurz(body)}");
+                ScribeReportOutcome.Failed, $"HTTP {(int)response.StatusCode}: {Short(body)}");
         }
 
         // The site confirms with its own sentence ("Thank you …"); anything else is no acceptance.
         return body.Contains("thank", StringComparison.OrdinalIgnoreCase)
             ? new ScribeReportResult(ScribeReportOutcome.Accepted)
             : new ScribeReportResult(
-                ScribeReportOutcome.Failed, $"page without confirmation: {Kurz(body)}");
+                ScribeReportOutcome.Failed, $"page without confirmation: {Short(body)}");
     }
 
     /// <summary>SR-33: a page in one line, so that the reason stays readable.</summary>
     /// <param name="body">The body of the answer.</param>
     /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
-    private static string Kurz(string? body)
+    private static string Short(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
             return "(empty body)";
         }
 
-        string eine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return eine.Length <= 120 ? eine : eine[..120] + "…";
+        string singleLine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return singleLine.Length <= 120 ? singleLine : singleLine[..120] + "…";
     }
 
     public async Task<string?> FindUploadedIdAsync(
@@ -1314,9 +1301,9 @@ public sealed class TvSubtitlesClient
         // previously cost one request per candidate per search.
         lock (_episodeLabels)
         {
-            if (_pageByEpisode.TryGetValue((showId, season, episode), out var bekannt))
+            if (_pageByEpisode.TryGetValue((showId, season, episode), out var known))
             {
-                return bekannt;
+                return known;
             }
         }
 
@@ -1520,10 +1507,10 @@ public sealed class TvSubtitlesClient
         // it answers with 171 bytes "Your request could not be served … cookies disabled". The
         // shared HttpClient of this client holds no cookies, which is why stage 1 delivered nothing for EVERY
         // language and the single route of the episode page had to step in. The cookies of the
-        // season page are therefore read from its Set-Cookie headers and sent along on the download
+        // season page are therefore read from its Set-Cookie headers and sent langs on the download
         // — via the SAME client, so that the fetch stays in the same handler.
-        var staffel = await GetWithCookiesAsync(page, null, null, cancellationToken).ConfigureAwait(false);
-        var html = Encoding.UTF8.GetString(staffel.Body);
+        var seasonPage = await GetWithCookiesAsync(page, null, null, cancellationToken).ConfigureAwait(false);
+        var html = Encoding.UTF8.GetString(seasonPage.Body);
         if (string.IsNullOrEmpty(html))
         {
             return null;
@@ -1549,7 +1536,7 @@ public sealed class TvSubtitlesClient
         }
 
         string downloadPage = BaseUrl + "/" + Uri.EscapeUriString(link);
-        var answer = (await GetWithCookiesAsync(downloadPage, page, staffel.Cookies, cancellationToken).ConfigureAwait(false)).Body;
+        var answer = (await GetWithCookiesAsync(downloadPage, page, seasonPage.Cookies, cancellationToken).ConfigureAwait(false)).Body;
         if (IsZip(answer))
         {
             return answer;
@@ -1562,7 +1549,7 @@ public sealed class TvSubtitlesClient
         }
 
         string url = BaseUrl + "/" + Uri.EscapeUriString(name).Replace("?", "%3F", StringComparison.Ordinal);
-        var zip = (await GetWithCookiesAsync(url, downloadPage, staffel.Cookies, cancellationToken).ConfigureAwait(false)).Body;
+        var zip = (await GetWithCookiesAsync(url, downloadPage, seasonPage.Cookies, cancellationToken).ConfigureAwait(false)).Body;
         return IsZip(zip) ? zip : null;
     }
 
@@ -1698,7 +1685,6 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
 
-
     /// <summary>
     /// SR-08: the entries of the season ZIP of one language. Empty when the site carries no ZIP for this
     /// language or it is not readable; the reason then sits in
@@ -1759,9 +1745,9 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>UP-47: holds one container in memory, capped and without errors towards the outside.</summary>
-    private void MerkeBytes(string? schluessel, byte[]? bytes)
+    private void NoteBytes(string? key, byte[]? bytes)
     {
-        if (schluessel is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
+        if (key is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
         {
             return;
         }
@@ -1771,7 +1757,7 @@ public sealed class TvSubtitlesClient
             PackBytes.Clear();
         }
 
-        PackBytes[_indexScope + "|" + schluessel] = bytes;
+        PackBytes[_indexScope + "|" + key] = bytes;
     }
 
     public async Task<IReadOnlyList<TvSubtitlesPackEntry>> SeasonPackAsync(
@@ -1782,17 +1768,17 @@ public sealed class TvSubtitlesClient
         // UP-47: the same grab is made a hundred times in one run — the index stands after the
         // first time.
         string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", _indexScope, showId, season, lang);
-        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
+        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? known))
         {
             LastSeasonPackError = null;
-            return bekannt;
+            return known;
         }
 
         // SR-05: no memo, no memory. The bytes come from the store (or from ONE fetch)
         // and are released again after unpacking; held is only the list the caller
         // needs right now.
         IReadOnlyList<TvSubtitlesPackEntry> files = Array.Empty<TvSubtitlesPackEntry>();
-        string? fehler = null;
+        string? error = null;
 
         // RS-17: NOT up front. A grab that carries should cost no more fetch than before — the
         // overview is asked only when the grab stayed empty, and then answers whether it is worth
@@ -1801,20 +1787,20 @@ public sealed class TvSubtitlesClient
         byte[]? zip = await SeasonArchiveAsync(showId, season, lang, cancellationToken).ConfigureAwait(false);
         if (zip is null)
         {
-            fehler = LastSeasonPackError ?? "die Staffelseite trug keine ZIP fuer " + lang;
+            error = LastSeasonPackError ?? "the season page carried no ZIP for " + lang;
         }
         else
         {
             try
             {
-                var mitglieder = ReadSeasonArchive(zip);
-                if (mitglieder.Count == 0)
+                var members = ReadSeasonArchive(zip);
+                if (members.Count == 0)
                 {
-                    fehler = "die ZIP (" + zip.Length.ToString(CultureInfo.InvariantCulture) + " B) trug keinen lesbaren .srt-Eintrag";
+                    error = "the ZIP (" + zip.Length.ToString(CultureInfo.InvariantCulture) + " B) carried no readable .srt entry";
                 }
                 else
                 {
-                    files = mitglieder
+                    files = members
                         .Select(m => new TvSubtitlesPackEntry(m.Name, m.Season, m.Episode, m.Language, m.HearingImpaired))
                         .ToList();
                 }
@@ -1822,12 +1808,12 @@ public sealed class TvSubtitlesClient
             catch (Exception ex)
             {
                 // SR-08: broken ZIP, half an answer, whatever — ONE line of reason, no abort.
-                fehler = ex.GetType().Name + ": " + ex.Message;
+                error = ex.GetType().Name + ": " + ex.Message;
             }
         }
 
-        LastSeasonPackError = fehler;
-        if (fehler is null && files.Count > 0)
+        LastSeasonPackError = error;
+        if (error is null && files.Count > 0)
         {
             if (PackIndex.Count >= PackIndexLimit)
             {
@@ -1854,53 +1840,51 @@ public sealed class TvSubtitlesClient
     {
         // SR-10: own key space per source, formed from what determines the fetch — series,
         // season, language. Which source delivered is recorded in the prefix, not in the directory.
-        string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
+        string? key = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
         LastSeasonArchiveFromCache = false;
 
         // UP-47: the container is already in memory — no disk access, no unpacking.
-        if (schluessel is not null && PackBytes.TryGetValue(_indexScope + "|" + schluessel, out byte[]? gehalten))
+        if (key is not null && PackBytes.TryGetValue(_indexScope + "|" + key, out byte[]? known))
         {
             LastSeasonArchiveFromCache = true;
-            return gehalten;
+            return known;
         }
 
         try
         {
             if (_archives is not null
-                && _archives.TryGet(schluessel, out byte[]? gespeichert)
-                && gespeichert is { Length: > 0 })
+                && _archives.TryGet(key, out byte[]? stored)
+                && stored is { Length: > 0 })
             {
                 // Hit: the bytes come from disk, NO request goes out. And an old
                 // marker is thereby settled (RS-18).
-                VergissSeasonMiss(schluessel);
+                VergissSeasonMiss(key);
                 LastSeasonArchiveFromCache = true;
-                MerkeBytes(schluessel, gespeichert); // UP-47
-                return gespeichert;
+                NoteBytes(key, stored); // UP-47
+                return stored;
             }
 
             // RS-18: then the marker. If it says here "the season carries no ZIP for this language",
             // that costs NO request — exactly the 132 page fetches of a run that said the same.
-            if (SeasonMissGilt(schluessel, out DateTime gemerktBis))
+            if (SeasonMissGilt(key, out DateTime rememberedUntil))
             {
-                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] Merker trifft \"{Key}\" bis {Bis} (RS-18)",
-                    schluessel, gemerktBis);
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] marker hits \"{Key}\" until {Bis} (RS-18)",
+                    key, rememberedUntil);
                 LastSeasonPackError =
-                    "die Staffelseite trug keine ZIP fuer " + language
-                    + " (gemerkt bis " + gemerktBis.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
-                    + " Uhr, RS-18)";
+                    "the season page carried no ZIP for " + language
+                    + " (remembered until " + rememberedUntil.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
+                    + " local time, RS-18)";
                 return null;
             }
 
-            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] kein Merker fuer \"{Key}\" — Frist {Ttl} (RS-18)",
-                schluessel, SeasonMissTtl);
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] no marker for \"{Key}\" — deadline {Ttl} (RS-18)",
+                key, SeasonMissTtl);
 
-            // RS-17 (e) (operator instruction 09.12.2026: "First see what is there, then access it"): the
-            // overview first. If it does not name the language, the season ZIP is not even
-            // requested — no grab at a button the site itself does not carry.
+// RS-17
             if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
             {
-                MerkeSeasonMiss(schluessel);
+                NoteSeasonMiss(key);
                 return null;
             }
 
@@ -1909,8 +1893,8 @@ public sealed class TvSubtitlesClient
             // Only a successful fetch is stored. A failure does NOT land on disk.
             if (zip is not null)
             {
-                _archives?.Put(schluessel, zip);
-                VergissSeasonMiss(schluessel);
+                _archives?.Put(key, zip);
+                VergissSeasonMiss(key);
                 return zip;
             }
 
@@ -1918,7 +1902,7 @@ public sealed class TvSubtitlesClient
             // remembered — a network error or an unreadable ZIP is not.
             if (LastSeasonArchiveMissingOnSite)
             {
-                MerkeSeasonMiss(schluessel);
+                NoteSeasonMiss(key);
                 return null;
             }
 
@@ -1926,7 +1910,7 @@ public sealed class TvSubtitlesClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            LastSeasonPackError = "keine Antwort der Seite (Client-Timeout)";
+            LastSeasonPackError = "no answer from the site (client timeout)";
             return null;
         }
         catch (OperationCanceledException)
@@ -1946,32 +1930,32 @@ public sealed class TvSubtitlesClient
     /// request this source makes — with the path and the id. Without it, it cannot be
     /// told whether a season was asked again or only the episode list was read.
     /// </summary>
-    /// <param name="ziel">The full address.</param>
-    private void LogSeite(string ziel)
+    /// <param name="target">The full address.</param>
+    private void LogPage(string target)
     {
         if (Logger is null)
         {
             return;
         }
 
-        string pfad = ziel;
-        int pos = ziel.IndexOf(".net", StringComparison.OrdinalIgnoreCase);
+        string path = target;
+        int pos = target.IndexOf(".net", StringComparison.OrdinalIgnoreCase);
         if (pos >= 0)
         {
-            pfad = ziel[(pos + 4)..];
+            path = target[(pos + 4)..];
         }
 
-        string art = pfad switch
+        string art = path switch
         {
-            _ when pfad.Contains("download-", StringComparison.Ordinal) => "ZIP-Knopf",
-            _ when pfad.StartsWith("/subtitle-", StringComparison.Ordinal) => "Staffelseite",
-            _ when pfad.StartsWith("/tvshow-", StringComparison.Ordinal) => "Uebersicht",
-            _ when pfad.StartsWith("/episode-", StringComparison.Ordinal) => "Folgenseite",
-            _ when pfad.Contains("search", StringComparison.Ordinal) => "Seriensuche",
-            _ => "andere",
+            _ when path.Contains("download-", StringComparison.Ordinal) => "ZIP button",
+            _ when path.StartsWith("/subtitle-", StringComparison.Ordinal) => "season page",
+            _ when path.StartsWith("/tvshow-", StringComparison.Ordinal) => "overview",
+            _ when path.StartsWith("/episode-", StringComparison.Ordinal) => "episode page",
+            _ when path.Contains("search", StringComparison.Ordinal) => "series search",
+            _ => "other",
         };
 
-        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (RS-18)", art, pfad);
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Path} (RS-18)", art, path);
     }
 
     /// <summary>
@@ -2002,9 +1986,9 @@ public sealed class TvSubtitlesClient
 
         lock (_seasonLanguages)
         {
-            if (_seasonLanguages.TryGetValue((showId, season), out var gemerkt))
+            if (_seasonLanguages.TryGetValue((showId, season), out var cached))
             {
-                return gemerkt;
+                return cached;
             }
         }
 
@@ -2014,12 +1998,12 @@ public sealed class TvSubtitlesClient
         // there were 87 season-page fetches for 52 pages in one day and not one cache line.
         string html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
 
-        var sprachen = new HashSet<string>(StringComparer.Ordinal);
+        var languages = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(html))
         {
             foreach (Match m in LanguageLink.Matches(html))
             {
-                sprachen.Add(m.Groups[1].Value.ToLowerInvariant());
+                languages.Add(m.Groups[1].Value.ToLowerInvariant());
             }
         }
 
@@ -2030,10 +2014,10 @@ public sealed class TvSubtitlesClient
                 _seasonLanguages.Clear();
             }
 
-            _seasonLanguages[(showId, season)] = sprachen;
+            _seasonLanguages[(showId, season)] = languages;
         }
 
-        return sprachen;
+        return languages;
     }
 
     /// <summary>
@@ -2048,53 +2032,53 @@ public sealed class TvSubtitlesClient
     public async Task<bool> SeasonCarriesLanguageAsync(
         int showId, int season, string language, CancellationToken cancellationToken = default)
     {
-        var sprachen = await SeasonLanguagesAsync(showId, season, cancellationToken).ConfigureAwait(false);
-        if (sprachen.Count == 0)
+        var languages = await SeasonLanguagesAsync(showId, season, cancellationToken).ConfigureAwait(false);
+        if (languages.Count == 0)
         {
             return true;
         }
 
-        string gesucht = (language ?? string.Empty).Trim().ToLowerInvariant();
-        bool da = sprachen.Contains(gesucht);
-        if (!da)
+        string sought = (language ?? string.Empty).Trim().ToLowerInvariant();
+        bool present = languages.Contains(sought);
+        if (!present)
         {
             // The reason for the line of the run — set in ONE place, so that season ZIP and
             // episode page carry the same sentence (RS-17).
-            LastSeasonPackError = "die Uebersicht dieser Staffel fuehrt kein " + gesucht + " (RS-17)";
+            LastSeasonPackError = "the overview of this season lists no " + sought + " (RS-17)";
         }
 
-        return da;
+        return present;
     }
 
     /// <summary>
     /// RS-18: does the note "no ZIP for this language" still apply to this item? Both stores are
     /// asked — the memo of the run first (no disk access), then the disk.
     /// </summary>
-    /// <param name="schluessel">Archive key of the season ZIP.</param>
+    /// <param name="key">Archive key of the season ZIP.</param>
     /// <param name="bis">Until when the note applies.</param>
     /// <returns>True when the attempt is still known to be pointless.</returns>
-    private bool SeasonMissGilt(string? schluessel, out DateTime bis)
+    private bool SeasonMissGilt(string? key, out DateTime bis)
     {
         bis = default;
-        if (string.IsNullOrEmpty(schluessel))
+        if (string.IsNullOrEmpty(key))
         {
             return false;
         }
 
-        if (_seasonMiss.TryGetValue(schluessel, out DateTime lauf) && lauf > DateTime.UtcNow)
+        if (_seasonMiss.TryGetValue(key, out DateTime run) && run > DateTime.UtcNow)
         {
-            bis = lauf;
+            bis = run;
             return true;
         }
 
         if (_archives is not null
-            && _archives.TryGetSeasonMiss(schluessel, out DateTime platte)
-            && platte > DateTime.UtcNow)
+            && _archives.TryGetSeasonMiss(key, out DateTime disk)
+            && disk > DateTime.UtcNow)
         {
-            bis = platte;
+            bis = disk;
             // The disk note moves into the memo of the run: the next episode of the same season
             // should not read the disk again.
-            _seasonMiss[schluessel] = platte;
+            _seasonMiss[key] = disk;
             return true;
         }
 
@@ -2106,10 +2090,10 @@ public sealed class TvSubtitlesClient
     /// entry minus three hours, which the run sets. If it is null (Manual/Never: there is no
     /// cadence), the note applies only to this run.
     /// </summary>
-    /// <param name="schluessel">Archive key of the season ZIP.</param>
-    private void MerkeSeasonMiss(string? schluessel)
+    /// <param name="key">Archive key of the season ZIP.</param>
+    private void NoteSeasonMiss(string? key)
     {
-        if (string.IsNullOrEmpty(schluessel))
+        if (string.IsNullOrEmpty(key))
         {
             return;
         }
@@ -2117,27 +2101,27 @@ public sealed class TvSubtitlesClient
         DateTime bis = SeasonMissTtl > TimeSpan.Zero
             ? DateTime.UtcNow + SeasonMissTtl
             : DateTime.MaxValue;
-        _seasonMiss[schluessel] = bis;
+        _seasonMiss[key] = bis;
 
         if (SeasonMissTtl > TimeSpan.Zero)
         {
-            _archives?.RememberSeasonMiss(schluessel, bis);
+            _archives?.RememberSeasonMiss(key, bis);
         }
     }
 
     /// <summary>
     /// RS-18: removes the note as soon as a ZIP is present after all.
     /// </summary>
-    /// <param name="schluessel">Archive key of the season ZIP.</param>
-    private void VergissSeasonMiss(string? schluessel)
+    /// <param name="key">Archive key of the season ZIP.</param>
+    private void VergissSeasonMiss(string? key)
     {
-        if (string.IsNullOrEmpty(schluessel))
+        if (string.IsNullOrEmpty(key))
         {
             return;
         }
 
-        _seasonMiss.Remove(schluessel);
-        _archives?.ForgetSeasonMiss(schluessel);
+        _seasonMiss.Remove(key);
+        _archives?.ForgetSeasonMiss(key);
     }
 
     /// <summary>
@@ -2154,29 +2138,29 @@ public sealed class TvSubtitlesClient
         int showId, int season, string language, int index, CancellationToken cancellationToken = default)
     {
         string lang = (language ?? string.Empty).Trim().ToLowerInvariant();
-        var eintraege = await SeasonPackAsync(showId, season, lang, cancellationToken).ConfigureAwait(false);
-        if (index < 0 || index >= eintraege.Count)
+        var entries = await SeasonPackAsync(showId, season, lang, cancellationToken).ConfigureAwait(false);
+        if (index < 0 || index >= entries.Count)
         {
             throw new InvalidOperationException(
                 "the season archive carries no member #" + index.ToString(CultureInfo.InvariantCulture)
-                + " (" + eintraege.Count.ToString(CultureInfo.InvariantCulture) + " available, tvsubtitles.net)");
+                + " (" + entries.Count.ToString(CultureInfo.InvariantCulture) + " available, tvsubtitles.net)");
         }
 
         // CF-22: the bytes are NOT in the memo. They come from the disk cache (or from exactly
         // one fetch) and are read here, not held. The lookup is by name, because the
         // memo only knows that; the position serves as fallback when an archive has been re-sorted.
-        string gesucht = eintraege[index].Name;
+        string sought = entries[index].Name;
         byte[]? zip = await SeasonArchiveAsync(showId, season, lang, cancellationToken).ConfigureAwait(false);
         if (zip is null)
         {
             throw new InvalidOperationException(
-                "the season archive is not readable any more (" + (LastSeasonPackError ?? "kein Grund") + ", tvsubtitles.net)");
+                "the season archive is not readable any more (" + (LastSeasonPackError ?? "no reason") + ", tvsubtitles.net)");
         }
 
-        IReadOnlyList<TvSubtitlesPackFile> mitglieder;
+        IReadOnlyList<TvSubtitlesPackFile> members;
         try
         {
-            mitglieder = ReadSeasonArchive(zip);
+            members = ReadSeasonArchive(zip);
         }
         catch (Exception ex)
         {
@@ -2185,15 +2169,15 @@ public sealed class TvSubtitlesClient
                 "the season archive is not readable (" + ex.GetType().Name + ": " + ex.Message + ", tvsubtitles.net)", ex);
         }
 
-        var treffer = mitglieder.FirstOrDefault(m => string.Equals(m.Name, gesucht, StringComparison.Ordinal))
-            ?? (index < mitglieder.Count ? mitglieder[index] : null);
-        if (treffer is null)
+        var hit = members.FirstOrDefault(m => string.Equals(m.Name, sought, StringComparison.Ordinal))
+            ?? (index < members.Count ? members[index] : null);
+        if (hit is null)
         {
             throw new InvalidOperationException(
-                "the season archive carries no member \"" + gesucht + "\" (tvsubtitles.net)");
+                "the season archive carries no member \"" + sought + "\" (tvsubtitles.net)");
         }
 
-        return (treffer.Name, treffer.Data);
+        return (hit.Name, hit.Data);
     }
 
     /// <summary>
@@ -2282,7 +2266,7 @@ public sealed class TvSubtitlesClient
     /// nowhere in the comment.
     /// <para>
     /// A pack is always exactly one language and one variant: <paramref name="hearingImpaired"/> applies
-    /// to the WHOLE container. <c>hi</c> is therefore only sent along when the pack is exclusively HI —
+    /// to the WHOLE container. <c>hi</c> is therefore only sent langs when the pack is exclusively HI —
     /// HI and non-HI are never mixed, the caller forms a separate package per (language, variant).
     /// </para>
     /// </summary>
@@ -2344,7 +2328,7 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// SR-05: the episode numbers contained in a pack zip — read from the names of the entries
-    /// (<c>…S01E03…</c>), ascending and without duplicates. The pack row in the store writes them along;
+    /// (<c>…S01E03…</c>), ascending and without duplicates. The pack row in the store writes them langs;
     /// what the zip does not name is not guessed (then the list stays empty).
     /// </summary>
     /// <param name="zip">The container's bytes.</param>
@@ -2363,10 +2347,10 @@ public sealed class TvSubtitlesClient
             foreach (var entry in archive.Entries)
             {
                 // ST-41 (24.11.2026): same fold as the download side — "Ｓ０１Ｅ０３.srt" is E3.
-                var treffer = EpisodeInName.Match(TextFold.Fold(entry.FullName));
-                if (treffer.Success
+                var hit = EpisodeInName.Match(TextFold.Fold(entry.FullName));
+                if (hit.Success
                     && int.TryParse(
-                        treffer.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                        hit.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture,
                         out int episode))
                 {
                     numbers.Add(episode);
@@ -2497,7 +2481,7 @@ public sealed class TvSubtitlesClient
     /// TM-16 (read off the real <c>/add-tvshow.php</c> on 16.11.2026): the field list is
     /// <c>name</c>, <c>year_s</c> (maxlength 4), <c>seasons</c> (maxlength 2), <c>go</c> — in this
     /// order, the form has no more fields (no comment, no id, no captcha).
-    /// The submit button carries <b>no</b> name and therefore does not go along; sent is
+    /// The submit button carries <b>no</b> name and therefore does not go langs; sent is
     /// <c>multipart/form-data</c>, because the form declares exactly that as <c>enctype</c>.
     /// </para>
     /// <para>
@@ -2624,8 +2608,8 @@ public sealed class TvSubtitlesClient
                 false, null, null, null, null, body.Length, TvstAddShowOutcome.DryRun);
         }
 
-        var ziel = WithClient(AddShowPostUrl);
-        using var request = new HttpRequestMessage(HttpMethod.Post, ziel);
+        var target = WithClient(AddShowPostUrl);
+        using var request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Headers.Referrer = new Uri(AddShowFormUrl);
         request.Content = new ByteArrayContent(body);
         request.Content.Headers.ContentType =
@@ -2635,19 +2619,18 @@ public sealed class TvSubtitlesClient
         // never gets this far, which keeps the rule "a dry run changes nothing" intact.
         _showsCache = null;
 
-        // SR-34: the series list also lives in the shared page shelf; drop that row too so the
         // follow-up search after creating cannot be answered by the old list.
         ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(BaseUrl + "/add.html"));
 
         // QA-12: the same for the episode lists — a created series brings new season pages.
         ClearSeasonMemos();
 
-        DebugTrace?.Invoke(SiteTrace.Call("POST", ziel));
+        DebugTrace?.Invoke(SiteTrace.Call("POST", target));
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
-        DebugTrace?.Invoke(SiteTrace.Response("POST", ziel, LastStatus));
+        DebugTrace?.Invoke(SiteTrace.Response("POST", target, LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ").Trim();
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ").Trim();
         var status = (int)response.StatusCode;
         var location = response.Headers.Location?.ToString();
         var finalUrl = response.RequestMessage?.RequestUri?.ToString();
@@ -2731,25 +2714,25 @@ public sealed class TvSubtitlesClient
             return new TvSubtitlesUploadResult(false, null, null, body.Length, boundary);
         }
 
-        var ziel = WithClient(url);
-        using var request = new HttpRequestMessage(HttpMethod.Post, ziel);
+        var target = WithClient(url);
+        using var request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Headers.Referrer = new Uri(referer);
         request.Content = new ByteArrayContent(body);
         request.Content.Headers.ContentType =
             System.Net.Http.Headers.MediaTypeHeaderValue.Parse("multipart/form-data; boundary=" + boundary);
 
-        DebugTrace?.Invoke(SiteTrace.Call("POST", ziel));
+        DebugTrace?.Invoke(SiteTrace.Call("POST", target));
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
-        DebugTrace?.Invoke(SiteTrace.Response("POST", ziel, LastStatus));
+        DebugTrace?.Invoke(SiteTrace.Response("POST", target, LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
         return new TvSubtitlesUploadResult(
             true, (int)response.StatusCode, plain.Trim(), body.Length, boundary);
     }
 
     /// <summary>
-    /// TM-26 (operator order 16.11.2026: "Then let us simply send the client along to tvst.
+    /// TM-26 (operator order 16.11.2026: "Then let us simply send the client langs to tvst.
     /// Does not hurt, does it?"): the client identifies itself on EVERY request to the site, as a query
     /// parameter <c>client=sub-scribe-&lt;assembly version&gt;</c> — the same idea as SubDL's
     /// <c>&amp;client=</c> (TM-03), only here the site has no API and no documented parameter.
@@ -2789,16 +2772,13 @@ public sealed class TvSubtitlesClient
 
     private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken, bool fresh = false)
     {
-        // SR-34 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen
-        // müsste"): every page of this client goes through the one shelf. Until here six of the ten
-        // fetch sites asked the site on every call — the search page, the show page, the episode
-        // index, the entry list and the subtitle page had no shelf at all.
+// SR-34
         if (fresh)
         {
             ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(WithClient(url)));
         }
 
-        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+        HtmlShelf.Fetch fetched = await HtmlShelf.GetAsync(
             "tvsubtitles",
             WithClient(url),
             async token =>
@@ -2810,23 +2790,23 @@ public sealed class TvSubtitlesClient
             cancellationToken,
             Logger).ConfigureAwait(false);
 
-        return geholt.Body ?? string.Empty;
+        return fetched.Body ?? string.Empty;
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken cancellationToken)
     {
-        var ziel = WithClient(url);
-        using var request = new HttpRequestMessage(HttpMethod.Get, ziel);
+        var target = WithClient(url);
+        using var request = new HttpRequestMessage(HttpMethod.Get, target);
         if (!string.IsNullOrEmpty(referer))
         {
             request.Headers.Referrer = new Uri(referer);
         }
 
-        DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
-        LogSeite(ziel);
+        DebugTrace?.Invoke(SiteTrace.Call("GET", target));
+        LogPage(target);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
-        DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
+        DebugTrace?.Invoke(SiteTrace.Response("GET", target, LastStatus));
         response.EnsureSuccessStatusCode();
         // QA-06: a limit instead of unthrottled reading.
         return await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
@@ -2835,8 +2815,8 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// ST-25: the same GET as <see cref="GetBytesAsync"/>, but it returns the cookies the
-    /// answer has set and sends supplied cookies along — the season ZIP is only available
-    /// when the cookies of the season page go along.
+    /// answer has set and sends supplied cookies langs — the season ZIP is only available
+    /// when the cookies of the season page go langs.
     /// </summary>
     /// <param name="url">Absolute URL.</param>
     /// <param name="referer">Referer to send, or <c>null</c>.</param>
@@ -2846,8 +2826,8 @@ public sealed class TvSubtitlesClient
     private async Task<(byte[] Body, string Cookies)> GetWithCookiesAsync(
         string url, string? referer, string? cookies, CancellationToken cancellationToken)
     {
-        var ziel = WithClient(url);
-        using var request = new HttpRequestMessage(HttpMethod.Get, ziel);
+        var target = WithClient(url);
+        using var request = new HttpRequestMessage(HttpMethod.Get, target);
         if (!string.IsNullOrEmpty(referer))
         {
             request.Headers.Referrer = new Uri(referer);
@@ -2858,11 +2838,11 @@ public sealed class TvSubtitlesClient
             request.Headers.TryAddWithoutValidation("Cookie", cookies);
         }
 
-        DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
-        LogSeite(ziel);
+        DebugTrace?.Invoke(SiteTrace.Call("GET", target));
+        LogPage(target);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
-        DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
+        DebugTrace?.Invoke(SiteTrace.Response("GET", target, LastStatus));
         response.EnsureSuccessStatusCode();
         // QA-06: a limit instead of unthrottled reading.
         var body = await BodyLimit.ReadAsync(response, BodyLimit.Pack, cancellationToken).ConfigureAwait(false)

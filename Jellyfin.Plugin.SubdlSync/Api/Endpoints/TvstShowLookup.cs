@@ -82,11 +82,11 @@ public sealed class TvstShowLookup
             // period of the site search says whether the namesake is our series. If it does not start in our
             // year, it is a different series and a new creation is tried (the site may attach it to a namesake,
             // which is caught after creation). If the search is silent, nothing is claimed here.
-            if (firstAirYear is int namensvetterJahr)
+            if (firstAirYear is int namesakeYear)
             {
-                var mitJahr = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
-                var (nummer, _) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, namensvetterJahr);
-                if (nummer is int id)
+                var withYear = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
+                var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, namesakeYear);
+                if (number is int id)
                 {
                     return new SourceTitleAnswer(SourceTitleState.Ready, Id(id));
                 }
@@ -107,36 +107,36 @@ public sealed class TvstShowLookup
                 Reason: $"dry run: '{name}' is not on the page, nothing created");
         }
 
-        string schluessel = string.IsNullOrEmpty(memoKey) ? "title:" + name : memoKey!;
-        if (!_createAttempted.TryAdd(schluessel, 0))
+        string key = string.IsNullOrEmpty(memoKey) ? "title:" + name : memoKey!;
+        if (!_createAttempted.TryAdd(key, 0))
         {
             return new SourceTitleAnswer(
                 SourceTitleState.Unclear, Reason: "creating this show was already tried in this run");
         }
 
-        // SR-46-Nachtrag 2: without a known first-air year the year check has no basis and no
+        // SR-46-addendum 2: without a known first-air year the year check has no basis and no
         // creation is allowed. A pure name hit was already taken above.
-        if (firstAirYear is not int jahr || jahr < 1900 || jahr > 2100)
+        if (firstAirYear is not int year || year < 1900 || year > 2100)
         {
             return new SourceTitleAnswer(
                 SourceTitleState.NotAskable, Reason: "no first-air year to prove the page entry");
         }
 
-        var staffeln = Math.Clamp(seasons ?? 1, 1, TvSubtitlesClient.MaxSeason);
+        var seasonCount = Math.Clamp(seasons ?? 1, 1, TvSubtitlesClient.MaxSeason);
 
         // TM-16: what is sent is the body of the real form; the response is CLASSIFIED, not
         // believed — the number is looked up.
         string outcome;
         int? status = null;
-        string? seitenText = null;
+        string? pageText = null;
         try
         {
             var answer = await _client
-                .AddShowAsync(TvSubtitlesClient.BuildAddShow(name, jahr, staffeln), dryRun: false, ct)
+                .AddShowAsync(TvSubtitlesClient.BuildAddShow(name, year, seasonCount), dryRun: false, ct)
                 .ConfigureAwait(false);
             outcome = answer.Outcome;
             status = answer.Status;
-            seitenText = answer.Response;
+            pageText = answer.Response;
         }
         catch (OperationCanceledException)
         {
@@ -146,55 +146,54 @@ public sealed class TvstShowLookup
         {
             // A cancellation after sending is NO proof that nothing was created.
             outcome = TvstAddShowOutcome.Unclear;
-            seitenText = ex.Message;
+            pageText = ex.Message;
         }
 
-        var gefunden = await FindShowIdAsync(name, ct).ConfigureAwait(false);
-        var zustand = SettleStatus(outcome, gefunden);
+        var found = await FindShowIdAsync(name, ct).ConfigureAwait(false);
+        var state = SettleStatus(outcome, found);
 
-        if (gefunden is > 0)
+        if (found is > 0)
         {
             // SR-27/SR-46: what the site has created is LOOKED UP instead of believed — its form
-            // also attaches a title to an existing object with a similar name. If the
             // object does not start in our year, it is a foreign series: no submission.
-            if (firstAirYear is int angelegtJahr)
+            if (firstAirYear is int createdYear)
             {
-                var mitJahr = await _client.SearchShowsWithYearsAsync(name, fresh: true, ct).ConfigureAwait(false);
-                var eintrag = mitJahr.FirstOrDefault(e => e.Id == gefunden.Value);
-                if (eintrag.Id > 0 && eintrag.FromYear is int von && angelegtJahr != von)
+                var withYear = await _client.SearchShowsWithYearsAsync(name, fresh: true, ct).ConfigureAwait(false);
+                var entry = withYear.FirstOrDefault(e => e.Id == found.Value);
+                if (entry.Id > 0 && entry.FromYear is int startingAt && createdYear != startingAt)
                 {
                     _logger?.LogWarning(
-                        "tvst: \"{Name}\" landed on id {Id}, which starts in {Von}, not {Jahr} (SR-27, SR-46)",
-                        name, eintrag.Id, von, angelegtJahr);
+                        "tvst: \"{Name}\" landed on id {Id}, which starts in {From}, not {Year} (SR-27, SR-46)",
+                        name, entry.Id, startingAt, createdYear);
                     return new SourceTitleAnswer(
                         SourceTitleState.NotAskable,
-                        Reason: $"the page put \"{name}\" on id {eintrag.Id}, which starts in {von}, not {angelegtJahr}");
+                        Reason: $"the page put \"{name}\" on id {entry.Id}, which starts in {startingAt}, not {createdYear}");
                 }
             }
 
             // TM-16: confirmed created OR was already there — the number is the answer
             // in both cases, only the state differs.
-            return zustand == TvstShowStatus.Created
-                ? new SourceTitleAnswer(SourceTitleState.Created, Id(gefunden))
+            return state == TvstShowStatus.Created
+                ? new SourceTitleAnswer(SourceTitleState.Created, Id(found))
                 : new SourceTitleAnswer(
                     SourceTitleState.Ready,
-                    Id(gefunden),
+                    Id(found),
                     $"the page did not confirm the creation (\"{outcome}\"), but the show is there");
         }
 
-        if (zustand == TvstShowStatus.CreatedIdUnknown)
+        if (state == TvstShowStatus.CreatedIdUnknown)
         {
             return new SourceTitleAnswer(
                 SourceTitleState.CreatedWithoutId,
                 Reason: $"created without a readable id (HTTP {status?.ToString(CultureInfo.InvariantCulture) ?? "?"})");
         }
 
-        if (zustand == TvstShowStatus.Refused)
+        if (state == TvstShowStatus.Refused)
         {
             // A content-level no from the site — no second attempt.
             return new SourceTitleAnswer(
                 SourceTitleState.NotFound,
-                Reason: $"the page refused the creation (HTTP {status?.ToString(CultureInfo.InvariantCulture) ?? "?"}): {seitenText}");
+                Reason: $"the page refused the creation (HTTP {status?.ToString(CultureInfo.InvariantCulture) ?? "?"}): {pageText}");
         }
 
         return new SourceTitleAnswer(
@@ -243,8 +242,6 @@ public sealed class TvstShowLookup
     /// <returns>The number, or null when no response shows it.</returns>
     private async Task<int?> FindShowIdAsync(string title, CancellationToken ct)
     {
-        // Betreiber 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
-        // enough. Four attempts with 1 s / 2 s / 4 s pauses keep the total wait under 10 s and let the site settle.
         int[] delays = { 1000, 2000, 4000 };
         for (var attempt = 0; attempt <= delays.Length; attempt++)
         {

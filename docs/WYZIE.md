@@ -6,8 +6,8 @@ Which sites hide behind them is not published. The codename is therefore what th
 
 It is never asked by a title. The search runs on the
 **IMDb id** (`tt0133093`) or, when that is missing, on the **TMDb id** (`603`). Measured on 20.12.2026: a
-bare number answers The Matrix like the `tt` id does, and the operator's rule is "nur über imdb oder tmdb
-id".
+bare number answers The Matrix like the `tt` id does, and the operator's rule is: only via IMDb or TMDb
+id.
 
 The interface answers four things that matter here: a search, a per-file download link, a usage counter
 and a list of the live libraries. It has **no upload route and no reporting route**, so this source only
@@ -51,8 +51,7 @@ The documentation advertises a header, `X-Wyzie-Key`. Measured on 20.12.2026 tha
 
 ## The libraries are the switches
 
-Thirteen switches, and their defaults are the decision of the operator (20.12.2026: "dann alle bitte …
-aber nur die freien voreingestellt und die anderen mit pro gekennzeichnet").
+Thirteen switches, and their defaults are the decision of the operator (20.12.2026: all of them, but only the free ones preset and the others marked pro).
 
 | Field | Label | Default | Meaning |
 |---|---|---|---|
@@ -60,7 +59,7 @@ aber nur die freien voreingestellt und die anderen mit pro gekennzeichnet").
 | `apiKey` | API key | empty | the free key from `sub.wyzie.io/redeem` |
 | `charlie` … `xray` | the codename | **on** | the four libraries a free key may query |
 | `foxtrot` … `delta` | the codename | **off** | the nine libraries that need a Pro key |
-| `aiTranslations` | KI-Übersetzungen | **off** | takes machine-translated rows along |
+| `aiTranslations` | AI translations | **off** | takes machine-translated rows along |
 
 The four free switches are on because they are the part of this interface a free key can actually use.
 The nine Pro switches are off because a free key cannot query them and every name in a search costs a
@@ -164,14 +163,14 @@ parsing), `WyzieEngine.cs` (seat, fields, the libraries, the handle, the cache),
 
 ## The third strike carries a fire (SR-24, RS-06)
 
-Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
+Operator order 20.12.2026.
 Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
 Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
 hour (SR-24/SR-24). The source comes back on its own, once, without a user.
 
-Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+Since the operator order of 28.12.2026 the rule holds for **every**
 source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
 the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
 tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.

@@ -106,7 +106,7 @@ Every line of it starts with `[Sub Scribe-Cache]`, so one search finds all of th
 same fashion — one line per hit, miss and store, with the kind of the fact and the lifetime in days — but
 only when the plugin logs at Debug. The envelope store logs nothing of its own: a miss is normal traffic and
 would drown the log. Its numbers appear once, in the refresh line
-`Ablagen aufgeräumt: Audio N entfernt, Archiv N, TMDB N`.
+`Stores cleaned up: Audio N removed, Archive N, TMDB N`.
 
 ## The checks
 

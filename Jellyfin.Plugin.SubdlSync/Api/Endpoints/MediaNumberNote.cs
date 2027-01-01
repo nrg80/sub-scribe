@@ -28,10 +28,10 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 public static class MediaNumberNote
 {
     /// <summary>Written via the media hash.</summary>
-    public const string ByHash = "gespeichert (über den Medien-Hash).";
+    public const string ByHash = "stored (via the media hash).";
 
     /// <summary>Written via the path, because no media hash was known.</summary>
-    public const string ByPath = "gespeichert über den Pfad (kein Medien-Hash bekannt).";
+    public const string ByPath = "stored via the path (no media hash known).";
 
     /// <summary>
     /// Nothing written: no media hash AND no unique row with this path. The number
