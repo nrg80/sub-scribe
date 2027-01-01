@@ -242,6 +242,12 @@
    "checks": 3,
    "requirement": "LG-17"
   },
+  "LG-17_T2": {
+   "suite": "offstate",
+   "checks": 2,
+   "requirement": "LG-17",
+   "title": "Quota status notes include auto-sync off and language code allocation off"
+  },
   "TM-27_T3": {
    "suite": "offstate",
    "checks": 2,
@@ -396,6 +402,12 @@
    "suite": "endpoints",
    "checks": 2,
    "requirement": "DL-21"
+  },
+  "DL-21_T3": {
+   "suite": "sources",
+   "checks": 7,
+   "requirement": "DL-21",
+   "title": "A release name component .forced rejects the candidate; Unforced, bare forced and normal names pass"
   },
   "SR-24_T15": {
    "suite": "endpoints",

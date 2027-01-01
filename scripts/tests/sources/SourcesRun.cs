@@ -6388,6 +6388,27 @@ internal static class Program
               && !switchesSource.Contains("config.Username", StringComparison.Ordinal)
               && !switchesSource.Contains("config.Password", StringComparison.Ordinal),
             "ST-27: SourceSwitches reads SubDL access only from the source map, not from the legacy fields");
+
+        // -----------------------------------------------------------------------------------------
+        // DL-21 (operator decision 01.01.2027): release names carrying the component ".forced"
+        // are discarded as candidates, while ordinary candidates of the same language remain.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine("DL-21: .forced release names are rejected");
+
+        Check(Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("Movie.2020.forced.srt"),
+            "DL-21: a release name with the .forced component is a forced release");
+        Check(Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("Movie.2020.Forced.srt"),
+            "DL-21: matching is case-insensitive");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("Movie.2020.Unforced.srt"),
+            "DL-21: Unforced is not treated as forced");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("forced"),
+            "DL-21: the word forced alone, without a separator, is not a forced release");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("Movie.2020.forcedsubtitle.srt"),
+            "DL-21: forced embedded in a larger word is not a component");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease("Movie.2020.deu.srt"),
+            "DL-21: a normal release name is not forced");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.AudioTrackChoice.IsForcedRelease(null),
+            "DL-21: a null release name is not forced");
     }
 
     /// <summary>

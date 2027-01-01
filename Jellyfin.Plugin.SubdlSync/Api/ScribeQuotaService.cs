@@ -425,6 +425,17 @@ public class ScribeQuota : ControllerBase
             {
                 notes.Add("library ids off");
             }
+
+            // Status notes for operator-visible toggle defaults (operator request 01.01.2027).
+            if (config.QaDownloadAutoSync == false)
+            {
+                notes.Add("auto-sync off");
+            }
+
+            if (config.AllocateMissingLanguageCodes != true)
+            {
+                notes.Add("language code allocation off");
+            }
         }
         catch
         {

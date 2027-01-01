@@ -239,6 +239,31 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
+    /// DL-21 (operator decision 01.01.2027): a candidate whose release name carries the component
+    /// <c>.forced</c> (case-insensitive, as a separate part) is not a dialogue subtitle — it is
+    /// discarded before save, counter or upload.
+    /// </summary>
+    /// <remarks>
+    /// The match requires the word to be a component of the name, not a substring of a larger word.
+    /// <c>Unforced</c> does not match; <c>forced</c> alone (the whole name) does not match either.
+    /// </remarks>
+    /// <param name="releaseName">The release name as the source delivers it (may be absent).</param>
+    /// <returns>True if the candidate must be rejected as a forced subtitle.</returns>
+    public static bool IsForcedRelease(string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return false;
+        }
+
+        string[] parts = releaseName.Split(['.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+
+        // The component must be a part of the name, not the entire name.
+        return parts.Length > 1
+               && parts.Any(p => p.Equals("forced", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Does a track title mark a sound description, an audio-description version or a commentary?
     /// </summary>
     /// <param name="title">The track's title as the container carries it (may be absent).</param>

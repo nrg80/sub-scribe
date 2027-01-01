@@ -335,9 +335,12 @@ Check("the quota answer carries the notes in its local block",
 Check("the notes list is built from the shared gates",
     quota.Contains("WorkerOffState.Applies") && quota.Contains("WorkerOffState.IsManualOnly") && quota.Contains("StatusNotes()"));
 Check("postprocessing has ONE wording - manual, never off", quota.Contains("!config.IsUploadEnabled(SubtitleProvider.Subdl) || manual(postKey, config)"));
-Check("the wording is the operator's seven phrases", quota.Contains("\"download off\"") && quota.Contains("\"upload off\"") && quota.Contains("\"download manual\"") && quota.Contains("\"upload manual\"")
+Check("the wording is the operator's nine phrases", quota.Contains("\"download off\"") && quota.Contains("\"upload off\"") && quota.Contains("\"download manual\"") && quota.Contains("\"upload manual\"")
     && !quota.Contains("\"upload postprocessing off\"")
-    && quota.Contains("\"upload postprocessing manual\"") && quota.Contains("\"database refresh manual\"") && quota.Contains("\"oshash refresh manual\""));
+    && quota.Contains("\"upload postprocessing manual\"") && quota.Contains("\"database refresh manual\"") && quota.Contains("\"oshash refresh manual\"")
+    && quota.Contains("\"auto-sync off\"") && quota.Contains("\"language code allocation off\""));
+Check("auto-sync off is noted when QaDownloadAutoSync is false", quota.Contains("if (config.QaDownloadAutoSync == false)"));
+Check("language code allocation off is noted when AllocateMissingLanguageCodes is not true", quota.Contains("if (config.AllocateMissingLanguageCodes != true)"));
 Check("the notes survive the early return when no fire is pending",
     System.Text.RegularExpressions.Regex.Matches(quota, "notes = offEntries").Count >= 2);
 Check("off outranks manual per direction (else-if, not two words)",
