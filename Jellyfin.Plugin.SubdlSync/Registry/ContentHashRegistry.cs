@@ -514,7 +514,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         if (!string.IsNullOrEmpty(mediaHash))
         {
-            // The path comes along: a newly created row can afterwards also be found via it.
+            // The path comes langs: a newly created row can afterwards also be found via it.
             EnsureFile(
                 mediaHash,
                 path: string.IsNullOrWhiteSpace(mediaPath) ? null : mediaPath,
@@ -589,7 +589,7 @@ public sealed class ContentHashRegistry : IDisposable
         // 1. file — ST-21: the FILE KEEPS ITS IDENTIFIER. A new hash is a new property
         // of the same file, not a new file; the row is re-hung instead of replaced. If a
         // second row already carries the new hash (a run has seen the rewritten file before), that is
-        // the same case twice — the younger row stays, its tracks move along.
+        // the same case twice — the younger row stays, its tracks move langs.
         var previous = _db.Files.FindById(oldHash);
         if (previous == null)
         {
@@ -598,8 +598,8 @@ public sealed class ContentHashRegistry : IDisposable
             return 0;
         }
 
-        var kollision = _db.Files.FindById(newHash);
-        bool consolidate = kollision != null && !ReferenceEquals(kollision, previous);
+        var collision = _db.Files.FindById(newHash);
+        bool consolidate = collision != null && !ReferenceEquals(collision, previous);
 
         if (!consolidate)
         {
@@ -619,10 +619,10 @@ public sealed class ContentHashRegistry : IDisposable
                 moved++;
             }
 
-            foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
+            foreach (var row in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
             {
-                wagen.MediaHash = newHash;
-                _db.Sidecars.Upsert(wagen);
+                row.MediaHash = newHash;
+                _db.Sidecars.Upsert(row);
                 moved++;
             }
 
@@ -640,26 +640,26 @@ public sealed class ContentHashRegistry : IDisposable
         // the row that a run already created for the rewritten file. The younger one stays —
         // it knows the file after the write. The tracks of the old one move under it; their
         // key is (file, track), and under a DIFFERENT file a track is a different track.
-        kollision.JellyfinItemId ??= previous.JellyfinItemId;
-        kollision.Path ??= previous.Path;
-        kollision.FileName ??= previous.FileName;
-        kollision.ImdbId ??= previous.ImdbId;
-        kollision.TmdbId ??= previous.TmdbId;
-        kollision.TvstShowId ??= previous.TvstShowId;
-        kollision.MsubMovieId ??= previous.MsubMovieId;
-        kollision.SdId ??= previous.SdId;
-        kollision.LanguagesAvailable ??= previous.LanguagesAvailable;
-        kollision.IsSeries |= previous.IsSeries;
-        kollision.Season ??= previous.Season;
-        kollision.Episode ??= previous.Episode;
-        kollision.SubtitlesUploadedAt ??= previous.SubtitlesUploadedAt;
+        collision.JellyfinItemId ??= previous.JellyfinItemId;
+        collision.Path ??= previous.Path;
+        collision.FileName ??= previous.FileName;
+        collision.ImdbId ??= previous.ImdbId;
+        collision.TmdbId ??= previous.TmdbId;
+        collision.TvstShowId ??= previous.TvstShowId;
+        collision.MsubMovieId ??= previous.MsubMovieId;
+        collision.SdId ??= previous.SdId;
+        collision.LanguagesAvailable ??= previous.LanguagesAvailable;
+        collision.IsSeries |= previous.IsSeries;
+        collision.Season ??= previous.Season;
+        collision.Episode ??= previous.Episode;
+        collision.SubtitlesUploadedAt ??= previous.SubtitlesUploadedAt;
         // RS-19: merge the source notes of both rows — per source the younger one wins.
-        kollision.LastSearchPerSource = MergePerSource(kollision.LastSearchPerSource, previous.LastSearchPerSource);
-        kollision.LastSearchUtc ??= previous.LastSearchUtc;
-        kollision.LastSearchLanguages ??= previous.LastSearchLanguages;
-        kollision.LastSearchEmptyUtc ??= previous.LastSearchEmptyUtc;
-        kollision.LastSeen = DateTime.UtcNow;
-        _db.Files.Upsert(kollision);
+        collision.LastSearchPerSource = MergePerSource(collision.LastSearchPerSource, previous.LastSearchPerSource);
+        collision.LastSearchUtc ??= previous.LastSearchUtc;
+        collision.LastSearchLanguages ??= previous.LastSearchLanguages;
+        collision.LastSearchEmptyUtc ??= previous.LastSearchEmptyUtc;
+        collision.LastSeen = DateTime.UtcNow;
+        _db.Files.Upsert(collision);
         moved++;
 
         // ST-52: the search for the tracks of ONE file asks the database by the media hash. The
@@ -683,11 +683,11 @@ public sealed class ContentHashRegistry : IDisposable
             }
 
             // ST-20/ST-19: the track id carries its file, and the container holds the membership —
-            // neither travels with a copy, it is pulled along below.
+            // neither travels with a copy, it is pulled langs below.
             string segment = ScribeIds.TrackPartOf(trackRow.TrackId);
-            var kopie = new TrackEntity
+            var copy = new TrackEntity
             {
-                TrackId = ScribeIds.TrackIdOf(kollision.FileId, segment),
+                TrackId = ScribeIds.TrackIdOf(collision.FileId, segment),
                 TrackNumber = trackRow.TrackNumber,
                 MediaHash = newHash,
                 SubPos = trackRow.SubPos,
@@ -714,73 +714,73 @@ public sealed class ContentHashRegistry : IDisposable
                 segment = ScribeIds.NewTrackId(id =>
                     targetTracks.Any(t => string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal))
                     || targetWagon.Any(w => string.Equals(ScribeIds.TrackPartOf(w.TrackId), id, StringComparison.Ordinal)));
-                kopie.TrackId = ScribeIds.TrackIdOf(kollision.FileId, segment);
+                copy.TrackId = ScribeIds.TrackIdOf(collision.FileId, segment);
             }
 
-            if (TrackNumbers.IsTaken(targetTracks, targetWagon, kopie.TrackNumber))
+            if (TrackNumbers.IsTaken(targetTracks, targetWagon, copy.TrackNumber))
             {
-                kopie.TrackNumber = TrackNumbers.NextFree(targetTracks, targetWagon);
+                copy.TrackNumber = TrackNumbers.NextFree(targetTracks, targetWagon);
             }
 
-            _db.Tracks.Upsert(kopie);
+            _db.Tracks.Upsert(copy);
         InvalidateCaches();
-            targetTracks.Add(kopie);
+            targetTracks.Add(copy);
         }
 
-        foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
+        foreach (var row in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
         {
-            _db.Sidecars.Remove(wagen);
+            _db.Sidecars.Remove(row);
             moved++;
 
             // The same content already lies under the target file: a sidecar is addressed by its text,
             // and the same text is the same sidecar. The old row drops.
-            if (targetWagon.Any(w => string.Equals(w.ContentHash, wagen.ContentHash, StringComparison.Ordinal)))
+            if (targetWagon.Any(w => string.Equals(w.ContentHash, row.ContentHash, StringComparison.Ordinal)))
             {
                 continue;
             }
 
-            string wagenSegment = ScribeIds.TrackPartOf(wagen.TrackId);
-            var kopie = new SidecarEntity
+            string rowSegment = ScribeIds.TrackPartOf(row.TrackId);
+            var copy = new SidecarEntity
             {
-                TrackId = ScribeIds.SidecarIdOf(kollision.FileId, wagenSegment),
-                TrackNumber = wagen.TrackNumber,
+                TrackId = ScribeIds.SidecarIdOf(collision.FileId, rowSegment),
+                TrackNumber = row.TrackNumber,
                 MediaHash = newHash,
-                ContentHash = wagen.ContentHash,
-                FileName = wagen.FileName,
-                Path = wagen.Path,
-                Language = wagen.Language,
-                HearingImpaired = wagen.HearingImpaired,
-                Forced = wagen.Forced,
-                Status = wagen.Status,
-                Reason = wagen.Reason,
-                StatusAt = wagen.StatusAt,
-                Origin = wagen.Origin,
-                ImdbId = wagen.ImdbId,
-                TmdbId = wagen.TmdbId,
-                IsSeries = wagen.IsSeries,
-                Season = wagen.Season,
-                Episode = wagen.Episode,
-                Created = wagen.Created,
-                LastSeen = wagen.LastSeen,
+                ContentHash = row.ContentHash,
+                FileName = row.FileName,
+                Path = row.Path,
+                Language = row.Language,
+                HearingImpaired = row.HearingImpaired,
+                Forced = row.Forced,
+                Status = row.Status,
+                Reason = row.Reason,
+                StatusAt = row.StatusAt,
+                Origin = row.Origin,
+                ImdbId = row.ImdbId,
+                TmdbId = row.TmdbId,
+                IsSeries = row.IsSeries,
+                Season = row.Season,
+                Episode = row.Episode,
+                Created = row.Created,
+                LastSeen = row.LastSeen,
             };
 
-            if (string.IsNullOrEmpty(wagenSegment)
-                || targetTracks.Any(t => string.Equals(ScribeIds.TrackPartOf(t.TrackId), wagenSegment, StringComparison.Ordinal))
-                || targetWagon.Any(w => string.Equals(ScribeIds.TrackPartOf(w.TrackId), wagenSegment, StringComparison.Ordinal)))
+            if (string.IsNullOrEmpty(rowSegment)
+                || targetTracks.Any(t => string.Equals(ScribeIds.TrackPartOf(t.TrackId), rowSegment, StringComparison.Ordinal))
+                || targetWagon.Any(w => string.Equals(ScribeIds.TrackPartOf(w.TrackId), rowSegment, StringComparison.Ordinal)))
             {
-                wagenSegment = ScribeIds.NewTrackId(id =>
+                rowSegment = ScribeIds.NewTrackId(id =>
                     targetTracks.Any(t => string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal))
                     || targetWagon.Any(w => string.Equals(ScribeIds.TrackPartOf(w.TrackId), id, StringComparison.Ordinal)));
-                kopie.TrackId = ScribeIds.SidecarIdOf(kollision.FileId, wagenSegment);
+                copy.TrackId = ScribeIds.SidecarIdOf(collision.FileId, rowSegment);
             }
 
-            if (TrackNumbers.IsTaken(targetTracks, targetWagon, kopie.TrackNumber))
+            if (TrackNumbers.IsTaken(targetTracks, targetWagon, copy.TrackNumber))
             {
-                kopie.TrackNumber = TrackNumbers.NextFree(targetTracks, targetWagon);
+                copy.TrackNumber = TrackNumbers.NextFree(targetTracks, targetWagon);
             }
 
-            _db.Sidecars.Upsert(kopie);
-            targetWagon.Add(kopie);
+            _db.Sidecars.Upsert(copy);
+            targetWagon.Add(copy);
         }
 
         _db.Files.Remove(previous);
@@ -791,7 +791,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         LogUtil.Detail(_logger, "[Sub Scribe-DB] file identity {Old} -> {New} merged onto {FileId} ({Path})",
-            oldHash, newHash, kollision.FileId, kollision.Path ?? "?");
+            oldHash, newHash, collision.FileId, collision.Path ?? "?");
         return moved;
     }
 
@@ -1395,7 +1395,7 @@ public sealed class ContentHashRegistry : IDisposable
         long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            return ArePositionsTerminalForGemessen(mediaHash, positions, provider);
+            return ArePositionsTerminalForMeasured(mediaHash, positions, provider);
         }
         finally
         {
@@ -1404,7 +1404,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
     }
 
-    private bool ArePositionsTerminalForGemessen(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
+    private bool ArePositionsTerminalForMeasured(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -1586,12 +1586,12 @@ public sealed class ContentHashRegistry : IDisposable
             return rememberedValue;
         }
 
-        bool result = IsUploadedToGemessen(mediaHash, language, hearingImpaired, provider);
+        bool result = IsUploadedToMeasured(mediaHash, language, hearingImpaired, provider);
         _uploadedMemo[key] = result;
         return result;
     }
 
-    private bool IsUploadedToGemessen(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
+    private bool IsUploadedToMeasured(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
     {
         // UP-36: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1877,7 +1877,7 @@ public sealed class ContentHashRegistry : IDisposable
         long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            return CountKnownPairsForGemessen(mediaHash, provider);
+            return CountKnownPairsForMeasured(mediaHash, provider);
         }
         finally
         {
@@ -1886,7 +1886,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
     }
 
-    private int CountKnownPairsForGemessen(string? mediaHash, SubtitleProvider provider)
+    private int CountKnownPairsForMeasured(string? mediaHash, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -2111,7 +2111,7 @@ public sealed class ContentHashRegistry : IDisposable
         // in the file" (measured 11.12.2026 on jf-test on Better Call Saul S01).
         // ST-53: series, season, forced and receipt are looked up by the database; the language form
         // the memory compares on the hits.
-        foreach (var wagen in _db.Sidecars
+        foreach (var row in _db.Sidecars
             .Project(
                 x => x.ImdbId == imdbId && x.Season == season && x.Forced != true
                      && x.Status == SubtitleStatus.Uploaded && x.Episode != null,
@@ -2119,7 +2119,7 @@ public sealed class ContentHashRegistry : IDisposable
             .Where(x => string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
                         && (x.HearingImpaired ?? false) == hearingImpaired && x.Episode > 0))
         {
-            numbers.Add(wagen.Episode!.Value);
+            numbers.Add(row.Episode!.Value);
         }
 
         return numbers.OrderBy(x => x).ToList();
@@ -2700,7 +2700,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <summary>
     /// SR-06: lifts the refusal of the season in which this FILE lies — the path "this one file
     /// again" from the GUI (<c>Plugins/SubdlReset/ResetPath</c>, ST-18) must take the refusal of the
-    /// container along as well.
+    /// container langs as well.
     /// <para>
     /// Without that a season would stay locked forever, although the operator has explicitly
     /// reopened the file: the stamp falls, the episode goes up again — and the pack is sent past
@@ -2932,8 +2932,8 @@ public sealed class ContentHashRegistry : IDisposable
 // SR-28
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
-           && Belegbar(source, row)
-           && FassungFits(imdbId, season, language, hearingImpaired, source, signature);
+           && Provable(source, row)
+           && VersionFits(imdbId, season, language, hearingImpaired, source, signature);
 
     /// <summary>
     /// UP-44 (operator correction 11.12.2026: "Counts as uploaded when the field was
@@ -2950,14 +2950,14 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="source">The source whose note is being read.</param>
     /// <param name="row">The note.</param>
     /// <returns>True when the note may close the season.</returns>
-    private static bool Belegbar(string source, PackView row)
+    private static bool Provable(string source, PackView row)
         => !string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
            || row.UploadedAt is not null;
 
     /// <summary>
     /// SR-28: does the members row carry the same version of the season as this run?
     /// </summary>
-    private bool FassungFits(
+    private bool VersionFits(
         string? imdbId, int season, string? language, bool hearingImpaired, string source, string? signature)
     {
         if (string.IsNullOrWhiteSpace(signature))
@@ -3057,10 +3057,10 @@ public sealed class ContentHashRegistry : IDisposable
     public HashSet<(string Language, bool HearingImpaired)> PacksInSeason(
         string? imdbId, int season, string source)
     {
-        var gepackt = new HashSet<(string Language, bool HearingImpaired)>();
+        var packed = new HashSet<(string Language, bool HearingImpaired)>();
         if (string.IsNullOrWhiteSpace(imdbId) || season < 1)
         {
-            return gepackt;
+            return packed;
         }
 
         foreach (var (pack, mark) in SourceStore.PackMarks(
@@ -3072,10 +3072,10 @@ public sealed class ContentHashRegistry : IDisposable
                                  && x.Mark.IsClosed)
                      .ToList())
         {
-            gepackt.Add((SourceStore.Normalise(pack.Language), pack.HearingImpaired ?? false));
+            packed.Add((SourceStore.Normalise(pack.Language), pack.HearingImpaired ?? false));
         }
 
-        return gepackt;
+        return packed;
     }
 
     /// <summary>
@@ -3294,7 +3294,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// 0 uploaded against 39 rejected, after a container tag write moved the media hash and carried the
     /// accepted rows onto the new identity).
     /// <para>
-    /// TM-13: the verdict takes the SOURCE along. What is passed in is WHICH sources demonstrably
+    /// TM-13: the verdict takes the SOURCE langs. What is passed in is WHICH sources demonstrably
     /// hold the content (<see cref="IsContentUploadedFor"/>); only they get the <c>Uploaded</c> row with their
     /// own marker. A source that does NOT have it is not thereby done — it keeps its
     /// open attempt, and the caller decides whether the candidate continues into the chain. Without
@@ -3606,7 +3606,7 @@ public sealed class ContentHashRegistry : IDisposable
         long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            return IsCompleteForGemessen(mediaHash, provider, signature);
+            return IsCompleteForMeasured(mediaHash, provider, signature);
         }
         finally
         {
@@ -3615,7 +3615,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
     }
 
-    private bool IsCompleteForGemessen(string? mediaHash, SubtitleProvider provider, string? signature)
+    private bool IsCompleteForMeasured(string? mediaHash, SubtitleProvider provider, string? signature)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -3678,11 +3678,11 @@ public sealed class ContentHashRegistry : IDisposable
             stempel = SourceStore.ClearFileMarks(_db, mediaHash);
         }
 
-        int urteile = verdicts
+        int verdictCount = verdicts
             ? _db.Tracks.DeleteMany(x => x.MediaHash == mediaHash && x.Status == SubtitleStatus.Rejected)
             : 0;
 
-        return (stempel, urteile);
+        return (stempel, verdictCount);
     }
 
     /// <summary>
@@ -4355,7 +4355,7 @@ public sealed class ContentHashRegistry : IDisposable
         language = Language.LanguageMapper.Canonical(language) ?? language;
 
 // TM-12, UP-40
-        bool DarfNirgendsHoch(string? contentHash) =>
+        bool MayNowhereHoch(string? contentHash) =>
             !string.IsNullOrEmpty(contentHash) && GetOrigin(contentHash).Origin is not null;
 
         // UP-37: a language verdict closes the pair without a content question — it does not say "we have
@@ -4376,12 +4376,12 @@ public sealed class ContentHashRegistry : IDisposable
                 && x.HearingImpaired == hearingImpaired
                 && x.Status == SubtitleStatus.Rejected
                 && x.Reason == RejectReason.DuplicateContent
-                && DarfNirgendsHoch(x.ContentHash))
+                && MayNowhereHoch(x.ContentHash))
             || GetSidecars(mediaHash).Any(x => x.Language == language
                 && x.HearingImpaired == hearingImpaired
                 && x.Status == SubtitleStatus.Rejected
                 && x.Reason == RejectReason.DuplicateContent
-                && DarfNirgendsHoch(x.ContentHash));
+                && MayNowhereHoch(x.ContentHash));
     }
 
     /// <summary>
@@ -4404,8 +4404,8 @@ public sealed class ContentHashRegistry : IDisposable
     {
         // ST-02/ST-19: a verdict only has standing if some source has closed the pair
         // (marker with timestamp or submission id in the matrix) or if the origin is known.
-        bool WithoutBeleg(string? mediaHash, string language, bool? hearingImpaired, string status, string? reason,
-            (string? Origin, string? OriginId) herkunft)
+        bool WithoutProof(string? mediaHash, string language, bool? hearingImpaired, string status, string? reason,
+            (string? Origin, string? OriginId) origin)
         {
             if (!string.Equals(status, SubtitleStatus.Rejected, StringComparison.Ordinal))
             {
@@ -4420,7 +4420,7 @@ public sealed class ContentHashRegistry : IDisposable
 
             bool mark = AnySourceClosed(mediaHash, language, hearingImpaired ?? false);
 
-            return !mark && herkunft.Origin is null;
+            return !mark && origin.Origin is null;
         }
 
         // ST-52: the check reads an ANSWER (key and the fields it needs), no
@@ -4434,7 +4434,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         foreach (var row in trackInfo)
         {
-            if (WithoutBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
+            if (WithoutProof(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
                     GetOrigin(row.ContentHash)))
             {
                 // UP-43: TrackIds contain '#' as a segment separator; FindById evaluates it
@@ -4449,20 +4449,20 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
-        var wagonInfo = _db.Sidecars.Project(x => new
+        var rowInfo = _db.Sidecars.Project(x => new
         {
             x.TrackId, x.MediaHash, x.Language, x.HearingImpaired, x.Status, x.Reason, x.Origin
         });
 
-        foreach (var row in wagonInfo)
+        foreach (var row in rowInfo)
         {
-            if (WithoutBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
+            if (WithoutProof(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
                     (row.Origin, SourceStore.OriginIdOf(_db, row.TrackId, row.Origin))))
             {
-                var wagen = _db.Sidecars.FindOneWhere(x => x.TrackId == row.TrackId && x.Origin == row.Origin);
-                if (wagen != null)
+                var sidecar = _db.Sidecars.FindOneWhere(x => x.TrackId == row.TrackId && x.Origin == row.Origin);
+                if (sidecar != null)
                 {
-                    _db.Sidecars.Remove(wagen);
+                    _db.Sidecars.Remove(sidecar);
                     removed++;
                 }
             }
@@ -4484,10 +4484,10 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>The merged form for the column.</returns>
     private static string? MergePerSource(string? left, string? right)
     {
-        static Dictionary<string, string> Teile(string? roh)
+        static Dictionary<string, string> Parts(string? raw)
         {
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string part in (roh ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string part in (raw ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 int equal = part.IndexOf('=', StringComparison.Ordinal);
                 if (equal > 0)
@@ -4499,8 +4499,8 @@ public sealed class ContentHashRegistry : IDisposable
             return map;
         }
 
-        var combined = Teile(left);
-        foreach (var pairItem in Teile(right))
+        var combined = Parts(left);
+        foreach (var pairItem in Parts(right))
         {
             if (!combined.TryGetValue(pairItem.Key, out string? isPresent)
                 || string.CompareOrdinal(pairItem.Value, isPresent) > 0)

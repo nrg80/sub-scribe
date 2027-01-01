@@ -100,7 +100,7 @@ public sealed class SubdlStatus : ISourceStatus
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
         var clockWatch = Stopwatch.StartNew();
-        var lichter = new List<SourceStatusLight>(2);
+        var lights = new List<SourceStatusLight>(2);
 
         bool hasKey = _settings.Secret(SubdlEngine.FieldApiKey) is { Length: > 0 };
         QuotaRead readCounts = QuotaRead.Unreadable;
@@ -108,7 +108,7 @@ public sealed class SubdlStatus : ISourceStatus
 
         if (!hasKey)
         {
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 "SubDL.com API",
                 SourceHealth.Warn,
@@ -132,7 +132,7 @@ public sealed class SubdlStatus : ISourceStatus
                 readCounts = QuotaRead.Unreadable;
             }
 
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 "SubDL.com API",
                 readCounts == QuotaRead.Unreadable ? SourceHealth.Bad : SourceHealth.Good,
@@ -149,7 +149,7 @@ public sealed class SubdlStatus : ISourceStatus
                         && _settings.Secret(SubdlEngine.FieldPassword) is { Length: > 0 };
         if (!hasAccount)
         {
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 LoginLightKey,
                 "SubDL.com Login",
                 SourceHealth.Warn,
@@ -185,13 +185,13 @@ public sealed class SubdlStatus : ISourceStatus
                 _logger.LogDebug("[Sub Scribe-Q] {Source} status: login failed: {Msg}", Key, ex.Message);
             }
 
-            lichter.Add(new SourceStatusLight(LoginLightKey, "SubDL.com Login", licht, Configured: true, Message: message));
+            lights.Add(new SourceStatusLight(LoginLightKey, "SubDL.com Login", licht, Configured: true, Message: message));
         }
 
         clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
-            lichter,
+            lights,
             SearchLimit: numbers?.SearchLimit ?? 0,
             SearchRemaining: numbers?.SearchRemaining ?? -1,
             DownloadLimit: numbers?.DownloadsLimit ?? 0,

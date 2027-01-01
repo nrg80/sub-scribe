@@ -116,7 +116,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         var hiHits = new List<SubtitleHit>();
 
 // CF-22, SR-08, SR-10
-        bool regulaerGedeckt = false;
+        bool regularGedeckt = false;
         bool hiGedeckt = false;
 
         // ST-29: this source's switch decides whether stage 1 is taken at all. Off means
@@ -176,7 +176,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 }
                 else
                 {
-                    regulaerGedeckt = true;
+                    regularGedeckt = true;
                     hits.Add(zipHit);
                 }
             }
@@ -187,7 +187,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         //   * regular entries only as long as stage 1 (ZIP) has not covered the regular slot,
         //   * HI entries only as long as the HI page is open — and they move into `hiTreffer`.
         // If both are covered, the episode page is not queried at all.
-        if (!regulaerGedeckt || !hiGedeckt)
+        if (!regularGedeckt || !hiGedeckt)
         {
 // RS-17
             if (!await _client.SeasonCarriesLanguageAsync(showId.Value, query.Season, language, cancellationToken)
@@ -232,15 +232,15 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
 
                     // SR-08/SR-08: a page whose stage is already covered is not filled a
                     // second time here — and an HI file never lands on the regular page.
-                    if (e.HearingImpaired ? hiGedeckt : regulaerGedeckt)
+                    if (e.HearingImpaired ? hiGedeckt : regularGedeckt)
                     {
                         continue;
                     }
 
-                    var falsch = TvstMetadataChecks.CheckEntry(e);
-                    if (falsch.Count > 0)
+                    var wrong = TvstMetadataChecks.CheckEntry(e);
+                    if (wrong.Count > 0)
                     {
-                        await TvstMetadataChecks.EmitAsync(_client, falsch, e.SubtitleId, e.Release, cancellationToken)
+                        await TvstMetadataChecks.EmitAsync(_client, wrong, e.SubtitleId, e.Release, cancellationToken)
                             .ConfigureAwait(false);
                         LastRejectedByFormat++;
                         continue;
@@ -256,12 +256,12 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                     }
                     else
                     {
-                        regulaerGedeckt = true;
+                        regularGedeckt = true;
                         hits.Add(hit);
                     }
                 }
 
-                if (regulaerGedeckt && hiGedeckt)
+                if (regularGedeckt && hiGedeckt)
                 {
                     break;
                 }
@@ -446,7 +446,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
             if (ticket.SeasonPack)
             {
                 // SR-05: season slot (episode=0), zip, pack name in the release field, season row in the
-                // comment. `hi` only comes along when the WHOLE pack is HI — the caller builds one
+                // comment. `hi` only comes langs when the WHOLE pack is HI — the caller builds one
                 // package per (language, variant), which is why the ticket describes the pack.
                 upload = TvSubtitlesClient.BuildSeasonPack(
                     showId.Value,
@@ -532,7 +532,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
             result.Response,
             !result.Sent,
             id,
-            // TM-18: the status travels along — 429/5xx are not a rejection but a missing answer.
+            // TM-18: the status travels langs — 429/5xx are not a rejection but a missing answer.
             result.Sent ? result.Status : null);
     }
 }

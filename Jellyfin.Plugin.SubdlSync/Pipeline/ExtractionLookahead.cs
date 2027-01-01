@@ -77,10 +77,10 @@ public sealed class ExtractionLookahead : IDisposable
         lock (_lock)
         {
             _plan.Clear();
-            foreach (var (path, positionen) in fresh)
+            foreach (var (path, positions) in fresh)
             {
                 _plan.Add(path);
-                _positionen[path] = positionen;
+                _positionen[path] = positions;
             }
 
             // Anything no longer in the plan dropped out on the way (skipped): discard a finished
@@ -102,7 +102,7 @@ public sealed class ExtractionLookahead : IDisposable
             if (_pumpe == null && _plan.Count > 0 && !ct.IsCancellationRequested)
             {
                 _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                _pumpe = Task.Run(() => PumpeAsync(ffmpegPath, logger, config, _cts.Token), CancellationToken.None);
+                _pumpe = Task.Run(() => PumpAsync(ffmpegPath, logger, config, _cts.Token), CancellationToken.None);
             }
         }
     }
@@ -161,7 +161,7 @@ public sealed class ExtractionLookahead : IDisposable
         }
 
         // UP-03: release the pump first, then extract ourselves — never two ffmpeg at once.
-        Freigeben();
+        Release();
         var frisch = await FfmpegTools.ExtractAllAsync(ffmpegPath, mediaPath, positions, logger, config, ct)
             .ConfigureAwait(false);
         return (frisch.Texts, frisch.ExitCode, false);
@@ -172,13 +172,13 @@ public sealed class ExtractionLookahead : IDisposable
     /// at once. A plan still needed afterwards registers again and starts
     /// the pump again.
     /// </summary>
-    public void Freigeben()
+    public void Release()
     {
-        Task? pumpe;
+        Task? pump;
         CancellationTokenSource? cts;
         lock (_lock)
         {
-            pumpe = _pumpe;
+            pump = _pumpe;
             cts = _cts;
             _pumpe = null;
             _cts = null;
@@ -194,11 +194,11 @@ public sealed class ExtractionLookahead : IDisposable
             // An already disposed source is not an error of the run.
         }
 
-        if (pumpe != null)
+        if (pump != null)
         {
             try
             {
-                pumpe.Wait(TimeSpan.FromSeconds(3));
+                pump.Wait(TimeSpan.FromSeconds(3));
             }
             catch (Exception)
             {
@@ -210,12 +210,12 @@ public sealed class ExtractionLookahead : IDisposable
     /// <summary>Stops the pump and the running ffmpeg process.</summary>
     public void Dispose()
     {
-        Task? pumpe;
+        Task? pump;
         Task<(Dictionary<int, string?> Texts, int ExitCode)>[] pendingList;
 
         lock (_lock)
         {
-            pumpe = _pumpe;
+            pump = _pumpe;
             pendingList = _runs.Values.ToArray();
             try
             {
@@ -234,12 +234,12 @@ public sealed class ExtractionLookahead : IDisposable
             _positionen.Clear();
         }
 
-        if (pumpe != null)
+        if (pump != null)
         {
             try
             {
                 // Wait briefly so the cancellation takes effect and ffmpeg has ended before the run ends.
-                pumpe.Wait(TimeSpan.FromSeconds(5));
+                pump.Wait(TimeSpan.FromSeconds(5));
             }
             catch (Exception)
             {
@@ -269,12 +269,12 @@ public sealed class ExtractionLookahead : IDisposable
     /// <param name="config">Configuration (read only).</param>
     /// <param name="ct">Cancellation of the run.</param>
     /// <returns>A task that ends when the plan has been worked through.</returns>
-    private async Task PumpeAsync(string ffmpegPath, ILogger logger, PluginConfiguration config, CancellationToken ct)
+    private async Task PumpAsync(string ffmpegPath, ILogger logger, PluginConfiguration config, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             string? nextItem;
-            List<int>? positionen;
+            List<int>? positions;
 
             lock (_lock)
             {
@@ -285,12 +285,12 @@ public sealed class ExtractionLookahead : IDisposable
                     return;
                 }
 
-                positionen = _positionen.TryGetValue(nextItem, out var isPresent)
+                positions = _positionen.TryGetValue(nextItem, out var isPresent)
                     ? isPresent
                     : new List<int>();
             }
 
-            if (positionen.Count == 0)
+            if (positions.Count == 0)
             {
                 lock (_lock)
                 {
@@ -300,7 +300,7 @@ public sealed class ExtractionLookahead : IDisposable
                 continue;
             }
 
-            var run = FfmpegTools.ExtractAllAsync(ffmpegPath, nextItem, positionen, logger, config, ct);
+            var run = FfmpegTools.ExtractAllAsync(ffmpegPath, nextItem, positions, logger, config, ct);
 
             lock (_lock)
             {

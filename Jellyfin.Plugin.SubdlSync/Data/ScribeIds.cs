@@ -337,12 +337,12 @@ public static class ScribeIds
     /// </summary>
     /// <param name="besetzt">Checks whether an identifier is already taken.</param>
     /// <returns>A fresh, unused pack segment.</returns>
-    public static string NewPackId(Func<string, bool> besetzt)
+    public static string NewPackId(Func<string, bool> occupied)
     {
         for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(PackSegment);
-            if (!besetzt(id))
+            if (!occupied(id))
             {
                 return id;
             }
@@ -354,12 +354,12 @@ public static class ScribeIds
     /// <summary>A fresh file identifier, checked against the store.</summary>
     /// <param name="besetzt">Checks whether an identifier is already taken.</param>
     /// <returns>A fresh, unused file segment.</returns>
-    public static string NewFileId(Func<string, bool> besetzt)
+    public static string NewFileId(Func<string, bool> occupied)
     {
         for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(FileSegment);
-            if (!besetzt(id))
+            if (!occupied(id))
             {
                 return id;
             }
@@ -375,12 +375,12 @@ public static class ScribeIds
     /// </summary>
     /// <param name="besetzt">Checks whether an identifier is already taken in this file.</param>
     /// <returns>A fresh, unused track segment.</returns>
-    public static string NewTrackId(Func<string, bool> besetzt)
+    public static string NewTrackId(Func<string, bool> occupied)
     {
         for (int currentAttempt = 0; currentAttempt < 1000; currentAttempt++)
         {
             string id = NewSegment(TrackSegment);
-            if (!besetzt(id))
+            if (!occupied(id))
             {
                 return id;
             }

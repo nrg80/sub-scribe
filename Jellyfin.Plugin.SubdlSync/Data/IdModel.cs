@@ -80,7 +80,7 @@ public static class IdModel
 
     /// <summary>
     /// Creates the four entity tables and the three source tables if they are missing, and pulls a
-    /// missing <c>Display</c> along. The harmless way for a file that was opened without migration
+    /// missing <c>Display</c> langs. The harmless way for a file that was opened without migration
     /// (explicit file) or whose takeover was aborted.
     /// </summary>
     /// <param name="db">The plugin's data context.</param>
@@ -197,16 +197,16 @@ public static class IdModel
             // in it. A WAL remainder is folded in beforehand, otherwise the copy lacks everything since the last
             // checkpoint (ST-13).
             Checkpoint(conn);
-            string? sicherung = null;
+            string? backupPath = null;
             if (backup)
             {
-                sicherung = SourceMatrixMigration.BackupPathFor(dbPath);
-                File.Copy(dbPath, sicherung, overwrite: true);
+                backupPath = SourceMatrixMigration.BackupPathFor(dbPath);
+                File.Copy(dbPath, backupPath, overwrite: true);
             }
 
             var readCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var writtenCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-            var referenzen = new List<ReferenceRow>();
+            var references = new List<ReferenceRow>();
             var badApples = new List<BadAppleRow>();
             int packsOnTracks = 0;
             int orphans = 0;
@@ -340,13 +340,13 @@ public static class IdModel
 
                 // The track numbers: one circle per file, embedded tracks first and in their
                 // observed order (SubPos), then the sidecars.
-                foreach (var gruppe in trackRows
+                foreach (var group in trackRows
                              .Select(t => new { RowText = t, FileEntry = FileFor(t.MediaHash) })
                              .GroupBy(x => x.FileEntry.FileId, StringComparer.Ordinal))
                 {
                     int number = 0;
                     var ids = new List<string>();
-                    foreach (var entry in gruppe.OrderBy(x => x.RowText.SubPos).ThenBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
+                    foreach (var entry in group.OrderBy(x => x.RowText.SubPos).ThenBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
                     {
                         var file = entry.FileEntry;
                         var t = entry.RowText;
@@ -358,14 +358,14 @@ public static class IdModel
                     }
                 }
 
-                foreach (var gruppe in sidecarRows
+                foreach (var group in sidecarRows
                              .Select(s => new { RowText = s, FileEntry = FileFor(s.MediaHash) })
                              .GroupBy(x => x.FileEntry.FileId, StringComparer.Ordinal))
                 {
-                    int number = trackRows.Count(t => string.Equals(t.FileId, gruppe.Key, StringComparison.Ordinal));
-                    var ids = trackRows.Where(t => string.Equals(t.FileId, gruppe.Key, StringComparison.Ordinal))
+                    int number = trackRows.Count(t => string.Equals(t.FileId, group.Key, StringComparison.Ordinal));
+                    var ids = trackRows.Where(t => string.Equals(t.FileId, group.Key, StringComparison.Ordinal))
                         .Select(t => ScribeIds.TrackPartOf(t.TrackId)).ToList();
-                    foreach (var entry in gruppe.OrderBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
+                    foreach (var entry in group.OrderBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
                     {
                         var file = entry.FileEntry;
                         var s = entry.RowText;
@@ -470,7 +470,7 @@ public static class IdModel
                 // Order: first read the MEMBERSHIP (it hangs on `track.PackId`, which falls right
                 // after), then rebuild the tables, then fill `pack_track`.
                 var members22 = ReadMembership22(conn, tx);
-                referenzen.AddRange(RebuildEntityTables(conn, tx, readCounts, logger));
+                references.AddRange(RebuildEntityTables(conn, tx, readCounts, logger));
                 Execute(conn, tx, ScribeDbContext.PackTrackTableDdl);
                 foreach (string index in ScribeDbContext.PackTrackIndexDdl)
                 {
@@ -492,20 +492,20 @@ public static class IdModel
             }
 
             // -------------------------------------------------- the rows for the source tables
-            referenzen.AddRange(ReadOriginIds(conn, tx, trackRows, sidecarRows, readCounts));
+            references.AddRange(ReadOriginIds(conn, tx, trackRows, sidecarRows, readCounts));
 
             var fromMatrix = TableExists(conn, "source_matrix")
                 ? ReadMatrix(conn, tx, readCounts)
                 : new List<MatrixRow>();
 
-            var (uploadRows, referenceRows, unplaced) = ResolveMatrix(conn, tx, fromMatrix, referenzen, readCounts);
+            var (uploadRows, referenceRows, unplaced) = ResolveMatrix(conn, tx, fromMatrix, references, readCounts);
 
             var fromCandidates = TableExists(conn, "rejected_candidates")
                 ? ReadRejectedCandidates(conn, tx, readCounts)
                 : new List<CandidateRow>();
 
-            int withoutSubjekt = unplaced;
-            badApples.AddRange(ResolveBadApples(conn, tx, fromCandidates, readCounts, ref withoutSubjekt));
+            int withoutSubject = unplaced;
+            badApples.AddRange(ResolveBadApples(conn, tx, fromCandidates, readCounts, ref withoutSubject));
 
             // The fields that no longer exist: `file.PackId`, `track.PackId`, `track.FileId` and
             // `sidecar.FileId` (the file stands in the id). Indexes step aside beforehand, otherwise
@@ -592,14 +592,14 @@ public static class IdModel
                     + "{Packs} pack(s); {Numbers} number(s) from the per-file circle, {OnTracks} track(s) with their pack, "
                     + "{Orphans} file(s) created for an orphan track; {Uploads} verdict(s), {References} reference(s), "
                     + "{BadApples} bad apple(s), {Unplaced} old mark(s) without a subject; old tables and columns dropped"
-                    + (sicherung != null ? ", safety copy {Backup}." : "."),
+                    + (backupPath != null ? ", safety copy {Backup}." : "."),
                     fileRows.Count, trackRows.Count, sidecarRows.Count, packRows.Count,
                     numbers, packsOnTracks, orphans, uploadRows.Count, referenceRows.Count, badApples.Count,
-                    withoutSubjekt, sicherung ?? "-");
+                    withoutSubject, backupPath ?? "-");
             }
 
-            return new Outcome(true, sicherung, readCounts, writtenCounts, numbers, packsOnTracks, orphans,
-                referenceRows.Count, badApples.Count, withoutSubjekt);
+            return new Outcome(true, backupPath, readCounts, writtenCounts, numbers, packsOnTracks, orphans,
+                referenceRows.Count, badApples.Count, withoutSubject);
         }
         catch (Exception ex)
         {
@@ -614,20 +614,20 @@ public static class IdModel
 
     // ---------------------------------------------------------------- the segment registry
 
-    private static string NewPackSegment(IEnumerable<string> vergeben)
+    private static string NewPackSegment(IEnumerable<string> assigned)
     {
-        var besetzt = vergeben.ToHashSet(StringComparer.Ordinal);
-        return ScribeIds.NewPackId(id => besetzt.Contains(id));
+        var occupied = assigned.ToHashSet(StringComparer.Ordinal);
+        return ScribeIds.NewPackId(id => occupied.Contains(id));
     }
 
-    private static string NewFileSegment(IEnumerable<string> vergeben)
+    private static string NewFileSegment(IEnumerable<string> assigned)
     {
-        var besetzt = vergeben.ToHashSet(StringComparer.Ordinal);
-        return ScribeIds.NewFileId(id => besetzt.Contains(id));
+        var occupied = assigned.ToHashSet(StringComparer.Ordinal);
+        return ScribeIds.NewFileId(id => occupied.Contains(id));
     }
 
-    private static string NewTrackSegment(IList<string> vergeben)
-        => ScribeIds.NewTrackId(id => vergeben.Contains(id, StringComparer.Ordinal));
+    private static string NewTrackSegment(IList<string> assigned)
+        => ScribeIds.NewTrackId(id => assigned.Contains(id, StringComparer.Ordinal));
 
     // ---------------------------------------------------------------- Read legacy inventory
 
@@ -1356,11 +1356,11 @@ public static class IdModel
         Dictionary<string, int> readCounts)
     {
         var uploads = new Dictionary<string, UploadRow>(StringComparer.Ordinal);
-        var referenzen = isPresent.ToDictionary(r => r.Key, r => r, StringComparer.Ordinal);
+        var references = isPresent.ToDictionary(r => r.Key, r => r, StringComparer.Ordinal);
 
         var files = new Dictionary<string, (string FileId, string? ImdbId, int? Season, string? ItemId, string? SdId)>(StringComparer.OrdinalIgnoreCase);
         var trackList = new List<(string FileId, int SubPos, string TrackId, string Language, bool Hi)>();
-        var wagen = new List<(string FileId, string TrackId, string Language, bool Hi)>();
+        var row = new List<(string FileId, string TrackId, string Language, bool Hi)>();
         var packs = new List<(string PackId, string ImdbId, int Season, string Language, bool Hi, string Source)>();
 
         using (var cmd = conn.CreateCommand())
@@ -1400,7 +1400,7 @@ public static class IdModel
             while (r.Read())
             {
                 string id = Text(r, 0) ?? string.Empty;
-                wagen.Add((ScribeIds.FileOf(id), id, SourceStore.Normalise(Text(r, 1)), Bool(r, 2) ?? false));
+                row.Add((ScribeIds.FileOf(id), id, SourceStore.Normalise(Text(r, 1)), Bool(r, 2) ?? false));
             }
         }
 
@@ -1416,161 +1416,161 @@ public static class IdModel
             }
         }
 
-        int withoutSubjekt = 0;
-        int verschmolzen = 0;
+        int withoutSubject = 0;
+        int merged = 0;
 
-        foreach (var row in previous)
+        foreach (var entry in previous)
         {
-            var subjekte = new List<string>();
-            if (string.Equals(row.Kind, MarkKind.Pack, StringComparison.Ordinal))
+            var subjects = new List<string>();
+            if (string.Equals(entry.Kind, MarkKind.Pack, StringComparison.Ordinal))
             {
                 var hit = packs.FirstOrDefault(p =>
-                    string.Equals(p.ImdbId, row.ImdbId, StringComparison.Ordinal)
-                    && p.Season == (row.Season ?? 0)
-                    && string.Equals(p.Language, row.Language, StringComparison.Ordinal)
-                    && p.Hi == (row.HearingImpaired ?? false)
-                    && string.Equals(p.Source, row.Source, StringComparison.Ordinal));
+                    string.Equals(p.ImdbId, entry.ImdbId, StringComparison.Ordinal)
+                    && p.Season == (entry.Season ?? 0)
+                    && string.Equals(p.Language, entry.Language, StringComparison.Ordinal)
+                    && p.Hi == (entry.HearingImpaired ?? false)
+                    && string.Equals(p.Source, entry.Source, StringComparison.Ordinal));
                 if (!string.IsNullOrEmpty(hit.PackId))
                 {
-                    subjekte.Add(hit.PackId);
+                    subjects.Add(hit.PackId);
                 }
             }
             else
             {
-                if (!files.TryGetValue(row.MediaHash, out var file))
+                if (!files.TryGetValue(entry.MediaHash, out var file))
                 {
-                    withoutSubjekt++;
+                    withoutSubject++;
                     continue;
                 }
 
-                if (string.Equals(row.Kind, MarkKind.File, StringComparison.Ordinal))
+                if (string.Equals(entry.Kind, MarkKind.File, StringComparison.Ordinal))
                 {
-                    subjekte.Add(file.FileId);
+                    subjects.Add(file.FileId);
                 }
-                else if (row.SubPos == SourceStore.SidecarPosition)
+                else if (entry.SubPos == SourceStore.SidecarPosition)
                 {
                     // ST-21: a sidecar carries the fixed position −1. Several sidecars of the same
                     // language are ONE case for the source — the mark applies to all of them, and therefore
                     // each of them gets the evidence.
-                    subjekte.AddRange(wagen
+                    subjects.AddRange(row
                         .Where(s => string.Equals(s.FileId, file.FileId, StringComparison.Ordinal)
-                                    && string.Equals(s.Language, row.Language, StringComparison.Ordinal)
-                                    && s.Hi == (row.HearingImpaired ?? false))
+                                    && string.Equals(s.Language, entry.Language, StringComparison.Ordinal)
+                                    && s.Hi == (entry.HearingImpaired ?? false))
                         .Select(s => s.TrackId));
                 }
-                else if (row.SubPos.HasValue)
+                else if (entry.SubPos.HasValue)
                 {
                     // A track is unique via (file, position) — its own address.
                     var trackRow = trackList.FirstOrDefault(t =>
-                        string.Equals(t.FileId, file.FileId, StringComparison.Ordinal) && t.SubPos == row.SubPos!.Value);
+                        string.Equals(t.FileId, file.FileId, StringComparison.Ordinal) && t.SubPos == entry.SubPos!.Value);
                     if (!string.IsNullOrEmpty(trackRow.TrackId))
                     {
-                        subjekte.Add(trackRow.TrackId);
+                        subjects.Add(trackRow.TrackId);
                     }
                 }
                 else
                 {
                     // A pair-wide mark from schema 19/20 (without position) applies to EVERY track of the
                     // pair — otherwise the verdicts of such a file would be invisible after the ascent.
-                    subjekte.AddRange(trackList
+                    subjects.AddRange(trackList
                         .Where(t => string.Equals(t.FileId, file.FileId, StringComparison.Ordinal)
-                                    && string.Equals(t.Language, row.Language, StringComparison.Ordinal)
-                                    && t.Hi == (row.HearingImpaired ?? false))
+                                    && string.Equals(t.Language, entry.Language, StringComparison.Ordinal)
+                                    && t.Hi == (entry.HearingImpaired ?? false))
                         .Select(t => t.TrackId));
-                    subjekte.AddRange(wagen
+                    subjects.AddRange(row
                         .Where(s => string.Equals(s.FileId, file.FileId, StringComparison.Ordinal)
-                                    && string.Equals(s.Language, row.Language, StringComparison.Ordinal)
-                                    && s.Hi == (row.HearingImpaired ?? false))
+                                    && string.Equals(s.Language, entry.Language, StringComparison.Ordinal)
+                                    && s.Hi == (entry.HearingImpaired ?? false))
                         .Select(s => s.TrackId));
                 }
             }
 
-            if (subjekte.Count == 0)
+            if (subjects.Count == 0)
             {
-                withoutSubjekt++;
+                withoutSubject++;
                 continue;
             }
 
-            bool hasVerdict = row.ClosedAt != null || row.RefusedAt != null || row.RefusalReason != null
-                             || row.RefusalSignature != null || row.Fingerprint != null || row.MtimeUnix != null;
-            bool hasId = !string.IsNullOrEmpty(row.SourceId) || !string.IsNullOrEmpty(row.UploadId);
+            bool hasVerdict = entry.ClosedAt != null || entry.RefusedAt != null || entry.RefusalReason != null
+                             || entry.RefusalSignature != null || entry.Fingerprint != null || entry.MtimeUnix != null;
+            bool hasId = !string.IsNullOrEmpty(entry.SourceId) || !string.IsNullOrEmpty(entry.UploadId);
 
-            foreach (string subject in subjekte.Distinct(StringComparer.Ordinal))
+            foreach (string subject in subjects.Distinct(StringComparer.Ordinal))
             {
                 if (hasVerdict)
                 {
-                    string key = subject + "|" + row.Source;
+                    string key = subject + "|" + entry.Source;
                     if (!uploads.TryGetValue(key, out var upload))
                     {
-                        upload = new UploadRow { SubjectId = subject, Source = row.Source };
+                        upload = new UploadRow { SubjectId = subject, Source = entry.Source };
                         uploads[key] = upload;
                     }
 
                     // A later value of the same cell does not overwrite one that is set: the rows are
                     // read in the order in which they were written.
-                    upload.UploadedAt ??= row.ClosedAt;
-                    upload.RefusedAt ??= row.RefusedAt;
-                    upload.RefusedReason ??= row.RefusalReason;
-                    upload.RefusalSignature ??= row.RefusalSignature;
-                    upload.Fingerprint ??= row.Fingerprint;
-                    upload.MtimeUnix ??= row.MtimeUnix;
+                    upload.UploadedAt ??= entry.ClosedAt;
+                    upload.RefusedAt ??= entry.RefusedAt;
+                    upload.RefusedReason ??= entry.RefusalReason;
+                    upload.RefusalSignature ??= entry.RefusalSignature;
+                    upload.Fingerprint ??= entry.Fingerprint;
+                    upload.MtimeUnix ??= entry.MtimeUnix;
                 }
 
                 if (hasId)
                 {
-                    string key = subject + "|" + row.Source;
-                    if (!referenzen.TryGetValue(key, out var reference))
+                    string key = subject + "|" + entry.Source;
+                    if (!references.TryGetValue(key, out var reference))
                     {
-                        reference = new ReferenceRow { SubjectId = subject, Source = row.Source };
-                        referenzen[key] = reference;
+                        reference = new ReferenceRow { SubjectId = subject, Source = entry.Source };
+                        references[key] = reference;
                     }
 
                     // Two marks with DIFFERENT identifiers for the same subject and the same source exist
                     // in the old matrix (a fetch id and a submit id of the same submission are
                     // two number circles, UP-14) — they go into the two cells of the one piece of evidence. If
                     // a third identifier no longer fits in, it is COUNTED, not silently discarded.
-                    if (!string.IsNullOrEmpty(row.SourceId))
+                    if (!string.IsNullOrEmpty(entry.SourceId))
                     {
                         if (reference.DownloadSourceId == null)
                         {
-                            reference.DownloadSourceId = row.SourceId;
+                            reference.DownloadSourceId = entry.SourceId;
                         }
-                        else if (!string.Equals(reference.DownloadSourceId, row.SourceId, StringComparison.Ordinal)
+                        else if (!string.Equals(reference.DownloadSourceId, entry.SourceId, StringComparison.Ordinal)
                                  && string.IsNullOrEmpty(reference.UploadedId))
                         {
-                            reference.UploadedId = row.SourceId;
+                            reference.UploadedId = entry.SourceId;
                         }
-                        else if (!string.Equals(reference.DownloadSourceId, row.SourceId, StringComparison.Ordinal)
-                                 && !string.Equals(reference.UploadedId, row.SourceId, StringComparison.Ordinal))
+                        else if (!string.Equals(reference.DownloadSourceId, entry.SourceId, StringComparison.Ordinal)
+                                 && !string.Equals(reference.UploadedId, entry.SourceId, StringComparison.Ordinal))
                         {
-                            verschmolzen++;
+                            merged++;
                         }
                     }
 
-                    if (!string.IsNullOrEmpty(row.UploadId))
+                    if (!string.IsNullOrEmpty(entry.UploadId))
                     {
                         if (reference.UploadedId == null)
                         {
-                            reference.UploadedId = row.UploadId;
+                            reference.UploadedId = entry.UploadId;
                         }
-                        else if (!string.Equals(reference.UploadedId, row.UploadId, StringComparison.Ordinal)
+                        else if (!string.Equals(reference.UploadedId, entry.UploadId, StringComparison.Ordinal)
                                  && string.IsNullOrEmpty(reference.DownloadSourceId))
                         {
-                            reference.DownloadSourceId = row.UploadId;
+                            reference.DownloadSourceId = entry.UploadId;
                         }
-                        else if (!string.Equals(reference.UploadedId, row.UploadId, StringComparison.Ordinal)
-                                 && !string.Equals(reference.DownloadSourceId, row.UploadId, StringComparison.Ordinal))
+                        else if (!string.Equals(reference.UploadedId, entry.UploadId, StringComparison.Ordinal)
+                                 && !string.Equals(reference.DownloadSourceId, entry.UploadId, StringComparison.Ordinal))
                         {
-                            verschmolzen++;
+                            merged++;
                         }
                     }
                 }
             }
         }
 
-        readCounts["source_matrix without subject"] = withoutSubjekt;
-        readCounts["source_matrix merged"] = verschmolzen;
-        return (uploads.Values.ToList(), referenzen.Values.ToList(), withoutSubjekt);
+        readCounts["source_matrix without subject"] = withoutSubject;
+        readCounts["source_matrix merged"] = merged;
+        return (uploads.Values.ToList(), references.Values.ToList(), withoutSubject);
     }
 
     /// <summary>
@@ -1583,7 +1583,7 @@ public static class IdModel
         SqliteTransaction tx,
         List<CandidateRow> previous,
         Dictionary<string, int> readCounts,
-        ref int withoutSubjekt)
+        ref int withoutSubject)
     {
         var list = new Dictionary<string, BadAppleRow>(StringComparer.Ordinal);
         if (previous.Count == 0)
@@ -1612,7 +1612,7 @@ public static class IdModel
         {
             if (string.IsNullOrWhiteSpace(row.ItemId) || string.IsNullOrWhiteSpace(row.SubdlId))
             {
-                withoutSubjekt++;
+                withoutSubject++;
                 continue;
             }
 
@@ -1768,7 +1768,7 @@ public static class IdModel
     private static List<ReferenceRow> RebuildEntityTables(
         SqliteConnection conn, SqliteTransaction tx, Dictionary<string, int> readCounts, ILogger? logger)
     {
-        var belege = new List<ReferenceRow>();
+        var proofs = new List<ReferenceRow>();
         int withoutSource = 0;
 
         // ---------------------------------------------------------------- track
@@ -1788,7 +1788,7 @@ public static class IdModel
                 // ST-20: the old column carries the naked segment ("yyyyy"), the id needs the mark.
                 t.TrackId = ScribeIds.TrackIdOf(ScribeIds.FileIdOf(t.FileColumn), segment);
                 InsertTrack(conn, tx, t);
-                belege.AddRange(OriginBeleg(t.Origin, t.OriginId, t.TrackId, ref withoutSource));
+                proofs.AddRange(OriginProof(t.Origin, t.OriginId, t.TrackId, ref withoutSource));
             }
 
             Execute(conn, tx, "DROP TABLE track_alt;");
@@ -1811,7 +1811,7 @@ public static class IdModel
 
                 s.TrackId = ScribeIds.SidecarIdOf(ScribeIds.FileIdOf(s.FileColumn), segment);
                 InsertSidecar(conn, tx, s);
-                belege.AddRange(OriginBeleg(s.Origin, s.OriginId, s.TrackId, ref withoutSource));
+                proofs.AddRange(OriginProof(s.Origin, s.OriginId, s.TrackId, ref withoutSource));
             }
 
             Execute(conn, tx, "DROP TABLE sidecar_alt;");
@@ -1826,7 +1826,7 @@ public static class IdModel
                 continue;
             }
 
-            var paare = new List<(string Previous, string New)>();
+            var pairs = new List<(string Previous, string New)>();
             using (var cmd = conn.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -1835,11 +1835,11 @@ public static class IdModel
                 while (r.Read())
                 {
                     string value = Text(r, 0) ?? string.Empty;
-                    paare.Add((value, table == "file" ? ScribeIds.FileIdOf(value) : ScribeIds.PackIdOf(value)));
+                    pairs.Add((value, table == "file" ? ScribeIds.FileIdOf(value) : ScribeIds.PackIdOf(value)));
                 }
             }
 
-            foreach (var (previous, fresh) in paare)
+            foreach (var (previous, fresh) in pairs)
             {
                 if (previous != fresh)
                 {
@@ -1847,7 +1847,7 @@ public static class IdModel
                 }
             }
 
-            readCounts[table + " id new"] = paare.Count;
+            readCounts[table + " id new"] = pairs.Count;
         }
 
         if (withoutSource > 0)
@@ -1872,11 +1872,11 @@ public static class IdModel
             Execute(conn, tx, index);
         }
 
-        return belege;
+        return proofs;
     }
 
     /// <summary>ST-19: an <c>OriginId</c> as evidence — or counted as "without source".</summary>
-    private static IEnumerable<ReferenceRow> OriginBeleg(
+    private static IEnumerable<ReferenceRow> OriginProof(
         string? origin, string? originId, string subject, ref int withoutSource)
     {
         if (string.IsNullOrWhiteSpace(originId))
@@ -2081,7 +2081,7 @@ public static class IdModel
     /// <para>
     /// The way: rename the old table, create it anew from the CURRENT DDL, copy the rows back
     /// with <c>Member = ''</c> (a row from schema 23 knew no sub — the foreign entry
-    /// WAS the sub), drop the old one. <c>ReportState</c> and <c>Written</c> are copied along and
+    /// WAS the sub), drop the old one. <c>ReportState</c> and <c>Written</c> are copied langs and
     /// not re-derived: they are the state of the row, not its shape. The indexes fall with the
     /// old table and are laid anew only AFTER that — as long as they hang on <c>badapple_alt</c>, their
     /// names are taken and a <c>CREATE INDEX IF NOT EXISTS</c> would be a silent failure.
@@ -2099,7 +2099,7 @@ public static class IdModel
         Execute(conn, tx, "ALTER TABLE badapple RENAME TO badapple_alt;");
         Execute(conn, tx, ScribeDbContext.BadAppleTableDdl);
 
-        int kopiert;
+        int copied;
         using (var cmd = conn.CreateCommand())
         {
             cmd.Transaction = tx;
@@ -2108,7 +2108,7 @@ public static class IdModel
                 + "ReleaseName, Kind, ReportedAt, ReportState, Written) "
                 + "SELECT SubjectId, Source, SourceId, '', Language, Reason, Finding, NId, ReleaseName, Kind, "
                 + "ReportedAt, ReportState, Written FROM badapple_alt;";
-            kopiert = cmd.ExecuteNonQuery();
+            copied = cmd.ExecuteNonQuery();
         }
 
         Execute(conn, tx, "DROP TABLE badapple_alt;");
@@ -2117,7 +2117,7 @@ public static class IdModel
             Execute(conn, tx, index);
         }
 
-        return kopiert;
+        return copied;
     }
 
     private static void InsertBadApple(SqliteConnection conn, SqliteTransaction tx, BadAppleRow b)

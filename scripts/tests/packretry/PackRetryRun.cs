@@ -179,31 +179,31 @@ internal static class Program
         // and UTF-8. The language of the candidate decides, not a guess over all codepages.
         Console.WriteLine("5b. Legacy codepages (QA-02)");
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-        const string arabisch = "1\n00:00:01,000 --> 00:00:02,000\nفي الحلقات السابقة\n";
-        const string bulgarisch = "1\n00:00:01,000 --> 00:00:02,000\nПогледни ме.\n";
-        const string griechisch = "1\n00:00:01,000 --> 00:00:02,000\nΗ Epoca Team παρουσιάζει\n";
+        const string arabic = "1\n00:00:01,000 --> 00:00:02,000\nفي الحلقات السابقة\n";
+        const string bulgarian = "1\n00:00:01,000 --> 00:00:02,000\nПогледни ме.\n";
+        const string greek = "1\n00:00:01,000 --> 00:00:02,000\nΗ Epoca Team παρουσιάζει\n";
 
         string AusLegacy(string text, int codepage, string? language)
             => System.Text.Encoding.UTF8.GetString(
                 DownloadPipeline.CorrectInvisibleCues(
                     System.Text.Encoding.GetEncoding(codepage).GetBytes(text), language)!);
 
-        var arabischRueck = AusLegacy(arabisch, 1256, "ar");
-        Check(arabischRueck.Contains("في الحلقات السابقة", StringComparison.Ordinal) && !arabischRueck.Contains('\uFFFD'),
-            "cp1256 Arabic is read as Arabic (QA-02)", arabischRueck.Split('\n').Skip(2).FirstOrDefault() ?? "");
-        var bulgarischRueck = AusLegacy(bulgarisch, 1251, "bg");
-        Check(bulgarischRueck.Contains("Погледни ме.", StringComparison.Ordinal) && !bulgarischRueck.Contains('\uFFFD'),
-            "cp1251 Bulgarian is read as Bulgarian (QA-02)", bulgarischRueck.Split('\n').Skip(2).FirstOrDefault() ?? "");
-        var griechischRueck = AusLegacy(griechisch, 1253, "gre");
-        Check(griechischRueck.Contains("Η Epoca Team παρουσιάζει", StringComparison.Ordinal) && !griechischRueck.Contains('\uFFFD'),
+        var arabicRet = AusLegacy(arabic, 1256, "ar");
+        Check(arabicRet.Contains("في الحلقات السابقة", StringComparison.Ordinal) && !arabicRet.Contains('\uFFFD'),
+            "cp1256 Arabic is read as Arabic (QA-02)", arabicRet.Split('\n').Skip(2).FirstOrDefault() ?? "");
+        var bulgarianRet = AusLegacy(bulgarian, 1251, "bg");
+        Check(bulgarianRet.Contains("Погледни ме.", StringComparison.Ordinal) && !bulgarianRet.Contains('\uFFFD'),
+            "cp1251 Bulgarian is read as Bulgarian (QA-02)", bulgarianRet.Split('\n').Skip(2).FirstOrDefault() ?? "");
+        var greekRet = AusLegacy(greek, 1253, "gre");
+        Check(greekRet.Contains("Η Epoca Team παρουσιάζει", StringComparison.Ordinal) && !greekRet.Contains('\uFFFD'),
             "cp1253 Greek is read as Greek, addressed by its ISO code (QA-02)",
-            griechischRueck.Split('\n').Skip(2).FirstOrDefault() ?? "");
-        Check(AusLegacy(arabisch, 1256, null).Contains('\uFFFD'),
+            greekRet.Split('\n').Skip(2).FirstOrDefault() ?? "");
+        Check(AusLegacy(arabic, 1256, null).Contains('\uFFFD'),
             "without a language nothing is guessed — the old behaviour is kept, not papered over (QA-02)");
 
         // The codepage must never touch a payload that IS UTF-8: strict UTF-8 wins first.
         string utf8Arabisch = System.Text.Encoding.UTF8.GetString(
-            DownloadPipeline.CorrectInvisibleCues(System.Text.Encoding.UTF8.GetBytes(arabisch), "ar")!);
+            DownloadPipeline.CorrectInvisibleCues(System.Text.Encoding.UTF8.GetBytes(arabic), "ar")!);
         Check(utf8Arabisch.Contains("في الحلقات السابقة", StringComparison.Ordinal),
             "a UTF-8 payload stays UTF-8 even when the language has a codepage (QA-02)");
 
@@ -326,7 +326,7 @@ internal static class Program
         Check(reg.Contains("public bool HasPack(", StringComparison.Ordinal)
               && reg.Contains("string source, string? signature = null)", StringComparison.Ordinal),
             "the pack door asks for the version of the season, not only whether a mark exists");
-        Check(reg.Contains("private bool FassungFits(", StringComparison.Ordinal)
+        Check(reg.Contains("private bool VersionFits(", StringComparison.Ordinal)
               && reg.Contains("?.Signature;", StringComparison.Ordinal),
             "and it compares the stored member signature with the one of this run");
         Check(reg.Contains("public bool ResetPackMark(", StringComparison.Ordinal)
@@ -351,12 +351,12 @@ internal static class Program
             "the coordinator refuses the whole pack, not just that member");
         // SR-06: the origin verdict falls ONCE per pair, in the collector — no longer per source in
         // dispatch. It therefore stands before every dispatch.
-        int sammlerAt = coord.IndexOf("public async Task<PackPlan?> FillAsync(", StringComparison.Ordinal);
+        int collectorAt = coord.IndexOf("public async Task<PackPlan?> FillAsync(", StringComparison.Ordinal);
         int senderAt = coord.IndexOf("public async Task<PackSend> SendAsync(", StringComparison.Ordinal);
-        string sammlerTeil = sammlerAt > 0 && senderAt > sammlerAt ? coord[sammlerAt..senderAt] : string.Empty;
+        string collectorTeil = collectorAt > 0 && senderAt > collectorAt ? coord[collectorAt..senderAt] : string.Empty;
         Check(coord.Contains("came from a download of one of our sources", StringComparison.Ordinal)
-              && sammlerTeil.Contains("MembersFromOurSources(", StringComparison.Ordinal)
-              && !sammlerTeil.Contains("UploadSeasonPackAsync", StringComparison.Ordinal),
+              && collectorTeil.Contains("MembersFromOurSources(", StringComparison.Ordinal)
+              && !collectorTeil.Contains("UploadSeasonPackAsync", StringComparison.Ordinal),
             "and it refuses BEFORE the pack is sent");
 
         // ── 14. UP-23: only the packs row proves a pack, no SubdlId on the members ──
@@ -745,7 +745,7 @@ internal static class Program
         Check(reg.Contains("GetPack(imdbId, season, language, hearingImpaired, source) is { } row", StringComparison.Ordinal)
               && reg.Contains("&& string.IsNullOrWhiteSpace(row.RefusalReason)", StringComparison.Ordinal),
             "SR-06: a refused row is not a pack — \"is this season packed?\" says no");
-        Check(reg.Contains("&& FassungFits(imdbId, season, language, hearingImpaired, source, signature);", StringComparison.Ordinal),
+        Check(reg.Contains("&& VersionFits(imdbId, season, language, hearingImpaired, source, signature);", StringComparison.Ordinal),
             "SR-28: and a note that belongs to another version of the season does not count either");
 
         // ST-19/ST-19: both pack cards read the source table (filtered per source) and leave out a

@@ -339,7 +339,7 @@ public sealed class SubsourceEngine : ISourceEngine
         }
 
         var candidates = new List<SourceCandidate>();
-        var gesehen = new HashSet<int>();
+        var seen = new HashSet<int>();
 
 // UP-50
         var questions = languages.Count > 0
@@ -350,8 +350,8 @@ public sealed class SubsourceEngine : ISourceEngine
         {
             foreach (string? language in questions)
             {
-                Sammlung sammlung = await SammleAsync(movieId, language, request, ct).ConfigureAwait(false);
-                if (sammlung.Fault is { } error)
+                Collection collection = await CollectAsync(movieId, language, request, ct).ConfigureAwait(false);
+                if (collection.Fault is { } error)
                 {
                     if (error.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
                     {
@@ -362,9 +362,9 @@ public sealed class SubsourceEngine : ISourceEngine
                     continue;
                 }
 
-                foreach (SubsourceEntry entry in sammlung.Entries)
+                foreach (SubsourceEntry entry in collection.Entries)
                 {
-                    if (!gesehen.Add(entry.SubtitleId))
+                    if (!seen.Add(entry.SubtitleId))
                     {
                         continue;
                     }
@@ -403,10 +403,10 @@ public sealed class SubsourceEngine : ISourceEngine
     {
         // ST-26: the number the medium already has at this source leads — then there is no
         // search. For this source the inventory carries none today (there is no column for it).
-        if (int.TryParse(request.MediaNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out int bekannt)
-            && bekannt > 0)
+        if (int.TryParse(request.MediaNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out int known)
+            && known > 0)
         {
-            return new[] { bekannt };
+            return new[] { known };
         }
 
         SubsourceLookup response = await _client
@@ -422,16 +422,16 @@ public sealed class SubsourceEngine : ISourceEngine
         }
 
         string art = request.IsSeries ? "tvseries" : "movie";
-        IEnumerable<SubsourceTitle> passend = response.Titles
+        IEnumerable<SubsourceTitle> matching = response.Titles
             .Where(t => string.Equals(t.Type, art, StringComparison.OrdinalIgnoreCase));
 
         if (request.IsSeries && request.Season is > 0)
         {
-            passend = passend.Where(t => t.Season == request.Season);
+            matching = matching.Where(t => t.Season == request.Season);
         }
 
         // The id of the title beats everything else: it is the only statement that does not guess.
-        var list = passend.ToList();
+        var list = matching.ToList();
         if (!string.IsNullOrWhiteSpace(request.ImdbId))
         {
             var withId = list
@@ -465,10 +465,10 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <param name="request">The request (for the search width).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries and, if it went wrong, the reason.</returns>
-    private async Task<Sammlung> SammleAsync(
+    private async Task<Collection> CollectAsync(
         int movieId, string? language, SourceSearchRequest request, CancellationToken ct)
     {
-        Sammlung firstItem = await PagesAsync(movieId, language, request.EarlyStop, ct).ConfigureAwait(false);
+        Collection firstItem = await PagesAsync(movieId, language, request.EarlyStop, ct).ConfigureAwait(false);
         if (firstItem.Fault is not null || language is null || firstItem.Entries.Count > 0)
         {
             return firstItem;
@@ -491,10 +491,10 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <param name="earlyStop">The search width (0 = all pages up to the limit).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries and, if it went wrong, the reason.</returns>
-    private async Task<Sammlung> PagesAsync(
+    private async Task<Collection> PagesAsync(
         int movieId, string? language, int earlyStop, CancellationToken ct)
     {
-        var eintraege = new List<SubsourceEntry>();
+        var entries = new List<SubsourceEntry>();
         int pages = 1;
 
         for (int page = 1; page <= Math.Min(pages, MaxPagesPerTitle); page++)
@@ -506,26 +506,26 @@ public sealed class SubsourceEngine : ISourceEngine
             if (!response.Ok)
             {
                 SourceFaultInfo reason = Fault(response.Status, response.Reason);
-                if (eintraege.Count > 0 && reason.Kind is not (SourceFault.AuthFailed or SourceFault.RateLimited))
+                if (entries.Count > 0 && reason.Kind is not (SourceFault.AuthFailed or SourceFault.RateLimited))
                 {
                     // What is already there stays: an aborted second page is no reason to throw away the
                     // first one.
                     break;
                 }
 
-                return new Sammlung(eintraege, reason);
+                return new Collection(entries, reason);
             }
 
-            eintraege.AddRange(response.Entries);
+            entries.AddRange(response.Entries);
             pages = response.Pages > 0 ? response.Pages : 1;
 
-            if (earlyStop > 0 && eintraege.Count >= earlyStop)
+            if (earlyStop > 0 && entries.Count >= earlyStop)
             {
                 break;
             }
         }
 
-        return new Sammlung(eintraege, null);
+        return new Collection(entries, null);
     }
 
     /// <summary>
@@ -552,7 +552,7 @@ public sealed class SubsourceEngine : ISourceEngine
             }
         }
 
-        if (request.HearingImpaired is { } variante && entry.HearingImpaired != variante)
+        if (request.HearingImpaired is { } variant && entry.HearingImpaired != variant)
         {
             return null;
         }
@@ -566,7 +566,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
         if (request.IsSeries)
         {
-            (season, episode, containerFlag) = Deuten(entry.ReleaseInfo);
+            (season, episode, containerFlag) = Interpret(entry.ReleaseInfo);
 
             // A season that is a DIFFERENT one than the requested one does not belong here.
             if (season > 0 && request.Season is > 0 && season != request.Season)
@@ -618,7 +618,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// </summary>
     /// <param name="releaseInfo">The release names of the entry.</param>
     /// <returns>Season, episode (0 = none) and whether the entry is a container.</returns>
-    private static (int SeasonNo, int Episode, bool HasContainer) Deuten(IReadOnlyList<string> releaseInfo)
+    private static (int SeasonNo, int Episode, bool HasContainer) Interpret(IReadOnlyList<string> releaseInfo)
     {
         int season = 0;
         foreach (string name in releaseInfo)
@@ -704,9 +704,9 @@ public sealed class SubsourceEngine : ISourceEngine
         string storeKey = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
         bool ausDerStore = false;
         byte[]? zip = null;
-        if (_store is { Enabled: true } && _store.TryGetBody(storeKey, out byte[]? abgelegt, out _) && abgelegt is { Length: > 0 })
+        if (_store is { Enabled: true } && _store.TryGetBody(storeKey, out byte[]? stored, out _) && stored is { Length: > 0 })
         {
-            zip = abgelegt;
+            zip = stored;
             ausDerStore = true;
         }
 
@@ -764,8 +764,8 @@ public sealed class SubsourceEngine : ISourceEngine
     {
         try
         {
-            using var archiv = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-            var files = archiv.Entries
+            using var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+            var files = archive.Entries
                 .Where(e => e.Length > 0 && !string.IsNullOrEmpty(e.Name))
                 .ToList();
 
@@ -887,11 +887,11 @@ public sealed class SubsourceEngine : ISourceEngine
         // holds 20 file(s) and none matches the requested episode" — measured in the run at 16:11.
         foreach (ZipArchiveEntry file in candidates)
         {
-            string withoutEndung = Path.GetFileNameWithoutExtension(file.Name).Trim();
-            if (withoutEndung.Length > 0
-                && withoutEndung.All(char.IsDigit)
-                && int.TryParse(withoutEndung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nurEpisode)
-                && nurEpisode == episode)
+            string withoutSuffix = Path.GetFileNameWithoutExtension(file.Name).Trim();
+            if (withoutSuffix.Length > 0
+                && withoutSuffix.All(char.IsDigit)
+                && int.TryParse(withoutSuffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int onlyEpisode)
+                && onlyEpisode == episode)
             {
                 return file;
             }
@@ -984,5 +984,5 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <summary>The entries of ONE title for ONE language, or the reason.</summary>
     /// <param name="Entries">The entries.</param>
     /// <param name="Fault">The reason, or null.</param>
-    private sealed record Sammlung(IReadOnlyList<SubsourceEntry> Entries, SourceFaultInfo? Fault);
+    private sealed record Collection(IReadOnlyList<SubsourceEntry> Entries, SourceFaultInfo? Fault);
 }

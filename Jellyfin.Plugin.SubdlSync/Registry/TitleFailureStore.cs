@@ -228,13 +228,13 @@ public static class TitleFailureStore
                     return false;
                 }
 
-                DateTime faellig = ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason));
+                DateTime due = ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason));
                 _log?.LogInformation(
                     "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}, closing {Closings}) {Until} — the ladder is skipped (LG-08, ST-46, ST-24)",
                     id, row.Reason, row.Attempts, row.Closings,
-                    faellig == DateTime.MaxValue
+                    due == DateTime.MaxValue
                         ? "for good"
-                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                        : "until " + due.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
                 reason = row.Reason ?? string.Empty;
                 return true;
             }
@@ -320,13 +320,13 @@ public static class TitleFailureStore
                 row.Reason = Trunc(reason, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
-                DateTime faellig = ReopenAt(row.Written, id, row.Closings);
+                DateTime due = ReopenAt(row.Written, id, row.Closings);
                 _log?.LogInformation(
                     "[Sub Scribe] title store: {Key} closed ({Closings}) {Until} ({Reason}) (LG-08, ST-46, ST-24)",
                     id, row.Closings,
-                    faellig == DateTime.MaxValue
+                    due == DateTime.MaxValue
                         ? "for good — never asked again"
-                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                        : "until " + due.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                     reason);
             }
         }
@@ -374,13 +374,13 @@ public static class TitleFailureStore
                 row.Reason = Trunc(NoIdReasonPrefix + state, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
-                DateTime faellig = ReopenAt(row.Written, id, row.Closings, noId: true);
+                DateTime due = ReopenAt(row.Written, id, row.Closings, noId: true);
                 _log?.LogInformation(
                     "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 12, 50, 156 hours (TM-19)",
                     id, row.Closings,
-                    faellig == DateTime.MaxValue
+                    due == DateTime.MaxValue
                         ? "for good — never uploaded"
-                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                        : "until " + due.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
             }
         }
         catch (Exception ex)
@@ -505,14 +505,14 @@ public static class TitleFailureStore
     {
         int never = noId ? NoIdNeverRung : NeverRung;
         TimeSpan[] ladder = noId ? NoIdLadder : CloseLadder;
-        int stufe = Math.Clamp(closings, 1, never);
-        if (stufe >= never)
+        int level = Math.Clamp(closings, 1, never);
+        if (level >= never)
         {
             return DateTime.MaxValue;
         }
 
-        int minuten = ProbeSpreadHours <= 0 ? 0 : (int)(StableHash(lockKey ?? string.Empty) % (uint)(ProbeSpreadHours * 60));
-        return closedAt.Add(ladder[stufe - 1]).AddMinutes(minuten);
+        int minutes = ProbeSpreadHours <= 0 ? 0 : (int)(StableHash(lockKey ?? string.Empty) % (uint)(ProbeSpreadHours * 60));
+        return closedAt.Add(ladder[level - 1]).AddMinutes(minutes);
     }
 
     /// <summary>

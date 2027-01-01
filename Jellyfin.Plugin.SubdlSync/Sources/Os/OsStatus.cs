@@ -66,20 +66,20 @@ public sealed class OsStatus : ISourceStatus
     {
         var clockWatch = Stopwatch.StartNew();
         OpenSubtitlesClient client = Client();
-        var lichter = new List<SourceStatusLight>(2);
+        var lights = new List<SourceStatusLight>(2);
 
 // SR-28
         if (client.ApiKey.Length == 0)
         {
-            lichter.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
+            lights.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
                 Configured: false, Message: "no API key configured"));
         }
         else
         {
-            int erreichbar;
+            int reachable;
             try
             {
-                erreichbar = await client.ReachAsync(ct).ConfigureAwait(false);
+                reachable = await client.ReachAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -88,19 +88,19 @@ public sealed class OsStatus : ISourceStatus
             catch (Exception ex)
             {
                 _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-                erreichbar = 0;
+                reachable = 0;
             }
 
-            lichter.Add(new SourceStatusLight(
+            lights.Add(new SourceStatusLight(
                 ApiLightKey,
                 ApiLightLabel,
-                erreichbar is >= 200 and < 300 ? SourceHealth.Good : SourceHealth.Bad,
+                reachable is >= 200 and < 300 ? SourceHealth.Good : SourceHealth.Bad,
                 Configured: true,
-                Message: erreichbar is >= 200 and < 300
+                Message: reachable is >= 200 and < 300
                     ? "reachable"
-                    : erreichbar == 0
+                    : reachable == 0
                         ? "not reachable"
-                        : "HTTP " + erreichbar.ToString(CultureInfo.InvariantCulture)));
+                        : "HTTP " + reachable.ToString(CultureInfo.InvariantCulture)));
         }
 
         int limit = 0;
@@ -110,7 +110,7 @@ public sealed class OsStatus : ISourceStatus
 // SR-31
         if (!HasAccount)
         {
-            lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
+            lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
                 Configured: false, Message: "not configured — API key and login required"));
         }
         else
@@ -124,12 +124,12 @@ public sealed class OsStatus : ISourceStatus
                     limit = accountId.Allowed;
                     remaining = accountId.Remaining;
                     reset = accountId.ResetUtc is { } deadlineValue ? new DateTimeOffset(deadlineValue, TimeSpan.Zero) : null;
-                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
+                    lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
                         Configured: true, Message: "OK"));
                 }
                 else
                 {
-                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
+                    lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
                         accountId.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
                         Configured: true,
                         Message: accountId.Reason ?? "HTTP " + accountId.Status.ToString(CultureInfo.InvariantCulture)));
@@ -142,7 +142,7 @@ public sealed class OsStatus : ISourceStatus
             catch (Exception ex)
             {
                 _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-                lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Bad,
+                lights.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Bad,
                     Configured: true, Message: ex.Message));
             }
         }
@@ -152,17 +152,17 @@ public sealed class OsStatus : ISourceStatus
         string? delivery = await UploadNoteAsync(client, ct).ConfigureAwait(false);
         if (delivery is not null)
         {
-            int place = lichter.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
+            int place = lights.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
             if (place >= 0)
             {
-                lichter[place] = lichter[place] with { Message = lichter[place].Message + " · " + delivery };
+                lights[place] = lights[place] with { Message = lights[place].Message + " · " + delivery };
             }
         }
 
         clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
-            lichter,
+            lights,
             DownloadLimit: limit,
             DownloadRemaining: remaining,
             ResetAtUtc: reset,

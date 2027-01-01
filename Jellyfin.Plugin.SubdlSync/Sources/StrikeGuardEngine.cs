@@ -141,7 +141,7 @@ public sealed class StrikeGuardEngine : ISourceEngine
 
     private void Note()
     {
-        bool abgelegt;
+        bool stored;
         lock (_gate)
         {
             if (SetAside)
@@ -156,14 +156,14 @@ public sealed class StrikeGuardEngine : ISourceEngine
                 _faults.Dequeue();
             }
 
-            abgelegt = _faults.Count >= Strikes;
-            if (abgelegt)
+            stored = _faults.Count >= Strikes;
+            if (stored)
             {
                 SetAside = true;
             }
         }
 
-        if (abgelegt)
+        if (stored)
         {
             _logger?.LogWarning(
                 "[Sub Scribe] source \"{Key}\" stands aside for the rest of this run — {Strikes} faults within {Seconds} s (SR-41).",

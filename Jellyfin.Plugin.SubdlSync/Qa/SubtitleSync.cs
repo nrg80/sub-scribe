@@ -288,14 +288,14 @@ public static class SubtitleSync
 
 // DL-19
         string fileName = System.IO.Path.GetFileName(mediaPath);
-        string? referenz = await EmbeddedSubtitleReference
+        string? reference = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
-        if (referenz is not null)
+        if (reference is not null)
         {
             // DL-19: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the
             // route that was already discarded once (see AnchorFit and DriftVerdict).
-            double[] anchorTicks = EmbeddedSubtitleReference.BuildAnchors(referenz);
+            double[] anchorTicks = EmbeddedSubtitleReference.BuildAnchors(reference);
             if (anchorTicks.Length > 0)
             {
                 try
@@ -307,10 +307,10 @@ public static class SubtitleSync
                         // Significance alone is not enough: with foreign languages the fit is
                         // loose, and the fit then "explains" even a shift of 20 s
                         // (measured 06.12.2026: constant +19.90 s at 0.11 gain).
-                        double groessteAblehnung = 0;
+                        double largestRejection = 0;
                         foreach (double v in refFit.SegmentOffsetsSec)
                         {
-                            groessteAblehnung = Math.Max(groessteAblehnung, Math.Abs(v));
+                            largestRejection = Math.Max(largestRejection, Math.Abs(v));
                         }
 
                         return new Result(
@@ -319,7 +319,7 @@ public static class SubtitleSync
                             srtText,
                             null,
                             "the shift of "
-                            + groessteAblehnung.ToString("0.00", CultureInfo.InvariantCulture)
+                            + largestRejection.ToString("0.00", CultureInfo.InvariantCulture)
                             + "s is not backed by the fit (gain "
                             + (refFit.ScoreAfter - refFit.ScoreBefore).ToString("0.00", CultureInfo.InvariantCulture)
                             + " < " + AnchorFit.MinGainForLongShift.ToString("0.00", CultureInfo.InvariantCulture) + ")");
@@ -328,26 +328,26 @@ public static class SubtitleSync
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0)
                     {
                         double[] jeLine = AnchorFit.ShiftsPerCue(fst.Length, refFit);
-                        var (ok, postponed, warumNicht) = ShiftByStaircasePerCue(srtText, jeLine);
+                        var (ok, postponed, whyNicht) = ShiftByStaircasePerCue(srtText, jeLine);
                         if (!ok)
                         {
-                            return new Result(false, 0, srtText, null, "not applied: " + warumNicht);
+                            return new Result(false, 0, srtText, null, "not applied: " + whyNicht);
                         }
 
-                        double groesste = 0;
+                        double largest = 0;
                         foreach (double v in refFit.SegmentOffsetsSec)
                         {
-                            groesste = Math.Max(groesste, Math.Abs(v));
+                            largest = Math.Max(largest, Math.Abs(v));
                         }
 
-                        if (groesste > MaxShiftSec)
+                        if (largest > MaxShiftSec)
                         {
                             return new Result(
                                 false,
                                 0,
                                 srtText,
                                 null,
-                                "shift " + groesste.ToString("0.0", CultureInfo.InvariantCulture)
+                                "shift " + largest.ToString("0.0", CultureInfo.InvariantCulture)
                                 + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture)
                                 + "s limit — not applied");
                         }
@@ -367,7 +367,7 @@ public static class SubtitleSync
 
                         return new Result(
                             true,
-                            groesste,
+                            largest,
                             postponed,
                             null,
                             "corrected " + how + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture)
@@ -394,7 +394,7 @@ public static class SubtitleSync
                     }
 
 // DL-19
-                    string warum = refFit.Ran
+                    string why = refFit.Ran
                         ? "t = " + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
                           + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved"
                         : (refFit.SkipReason ?? "not measured");
@@ -403,7 +403,7 @@ public static class SubtitleSync
                         0,
                         srtText,
                         null,
-                        "not applied: the embedded subtitle proves nothing (" + warum
+                        "not applied: the embedded subtitle proves nothing (" + why
                         + ") — no audio fit while a text reference exists");
                 }
                 catch (Exception ex)
@@ -445,7 +445,7 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, "fit error");
         }
 
-        return Anwenden(fit, srtText);
+        return Apply(fit, srtText);
     }
 
 
@@ -457,7 +457,7 @@ public static class SubtitleSync
     /// <param name="fit">The successful fit.</param>
     /// <param name="srtText">The candidate's subtitle text.</param>
     /// <returns>The result for the caller.</returns>
-    private static Result Anwenden(OffsetFit.FitResult fit, string srtText, bool viaSubtitleReference = false)
+    private static Result Apply(OffsetFit.FitResult fit, string srtText, bool viaSubtitleReference = false)
     {
         if (!fit.Ran)
     {
@@ -490,8 +490,8 @@ public static class SubtitleSync
     }
 
 // DL-19, UP-51
-    double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
-    if (!fit.Residual && largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
+    double gainTon = fit.ScoreAfter - fit.ScoreBefore;
+    if (!fit.Residual && largestShift > AnchorFit.GainGateFromSec && gainTon < AnchorFit.MinGainForLongShift)
     {
         return new Result(
             false,
@@ -499,7 +499,7 @@ public static class SubtitleSync
             srtText,
             null,
             "the shift of " + largestShift.ToString("0.00", CultureInfo.InvariantCulture)
-            + "s is not backed by the fit (gain " + gewinnTon.ToString("0.00", CultureInfo.InvariantCulture)
+            + "s is not backed by the fit (gain " + gainTon.ToString("0.00", CultureInfo.InvariantCulture)
             + " < " + AnchorFit.MinGainForLongShift.ToString("0.00", CultureInfo.InvariantCulture) + ")");
     }
 

@@ -117,10 +117,10 @@ public sealed class MsubMovieLookup
         }
 
         // ---- no hit, and the search was readable: create ------------------------------------------
-        MovieSubtitlesAddMovie nutzlast;
+        MovieSubtitlesAddMovie payload;
         try
         {
-            nutzlast = MovieSubtitlesClient.BuildAddMovie(name, year.Value);
+            payload = MovieSubtitlesClient.BuildAddMovie(name, year.Value);
         }
         catch (ArgumentException ex)
         {
@@ -135,10 +135,10 @@ public sealed class MsubMovieLookup
                 Reason: $"dry run: the form body for '{name}' ({year.Value}) was built, nothing sent");
         }
 
-        MovieSubtitlesAddMovieResult angelegt;
+        MovieSubtitlesAddMovieResult created;
         try
         {
-            angelegt = await _client.AddMovieAsync(nutzlast, dryRun: false, ct).ConfigureAwait(false);
+            created = await _client.AddMovieAsync(payload, dryRun: false, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -151,36 +151,36 @@ public sealed class MsubMovieLookup
         }
 
         // TM-16: "already exists" and the follow-up search names the movie → take this number.
-        if (angelegt.Outcome == MovieSubtitlesAddOutcome.Exists)
+        if (created.Outcome == MovieSubtitlesAddOutcome.Exists)
         {
             return new SourceTitleAnswer(
                 SourceTitleState.Ready,
-                Id(angelegt.MovieId),
+                Id(created.MovieId),
                 "the page said it exists already — the id comes from the follow-up search");
         }
 
         // TM-16 (measured live): "already exists", but the search names no id.
-        if (angelegt.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId)
+        if (created.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId)
         {
-            return new SourceTitleAnswer(SourceTitleState.ExistsWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
+            return new SourceTitleAnswer(SourceTitleState.ExistsWithoutId, Reason: created.Response ?? created.Reason);
         }
 
-        if (angelegt.Outcome == MovieSubtitlesAddOutcome.Created)
+        if (created.Outcome == MovieSubtitlesAddOutcome.Created)
         {
-            return new SourceTitleAnswer(SourceTitleState.Created, Id(angelegt.MovieId));
+            return new SourceTitleAnswer(SourceTitleState.Created, Id(created.MovieId));
         }
 
         // CREATED, ID NOT READABLE: the POST was accepted, the follow-up search does not name the movie.
-        if (angelegt.Outcome == MovieSubtitlesAddOutcome.CreatedIdUnknown)
+        if (created.Outcome == MovieSubtitlesAddOutcome.CreatedIdUnknown)
         {
-            return new SourceTitleAnswer(SourceTitleState.CreatedWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
+            return new SourceTitleAnswer(SourceTitleState.CreatedWithoutId, Reason: created.Response ?? created.Reason);
         }
 
         // 2xx without a marker is NO creation (TM-16); no 2xx is a rejection. Both are a no
         // from this address for this medium.
         return new SourceTitleAnswer(
             SourceTitleState.NotFound,
-            Reason: angelegt.Response ?? angelegt.Reason ?? angelegt.Outcome);
+            Reason: created.Response ?? created.Reason ?? created.Outcome);
     }
 
     /// <summary>SR-14: the identifier as a string — the boundary carries no foreign identifier shape.</summary>

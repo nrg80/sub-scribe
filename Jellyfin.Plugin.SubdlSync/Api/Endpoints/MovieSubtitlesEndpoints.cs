@@ -373,7 +373,7 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
             {
                 // TM-16: nothing is created here — that is the business of the resolver in the upload path
                 // (MsubMovieResolver.ResolveOrCreateForMediaAsync), which brings the duplicate-entry check
-                // along. The reason therefore only names what was checked here.
+                // langs. The reason therefore only names what was checked here.
                 return Refuse("film not resolvable on moviesubtitles.org by title and year: "
                     + title + " (" + ticket.MovieYear + ")");
             }
@@ -433,7 +433,7 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
         if (!ok)
         {
             // No interpretation of the answer: the status is the only fact that the site reliably
-            // delivers, and its text goes along unchanged. A refusal that we invent would be as
+            // delivers, and its text goes langs unchanged. A refusal that we invent would be as
             // wrong as an acceptance that we invent.
             return new EndpointAnswer(
                 Provider, false, "HTTP " + result.Status, result.BodyBytes, result.Response, false,

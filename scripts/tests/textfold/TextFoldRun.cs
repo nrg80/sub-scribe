@@ -271,10 +271,10 @@ internal static class Program
             "SR-16: empty input stays empty and is never null",
             "[" + TextFold.Normalize(null) + "]");
 
-        string sauber = "Show.S01E05.1080p.WEB-DL";
-        Check(ReferenceEquals(TextFold.Normalize(sauber), sauber),
+        string clean = "Show.S01E05.1080p.WEB-DL";
+        Check(ReferenceEquals(TextFold.Normalize(clean), clean),
             "SR-16: when there is nothing to do, the SAME instance comes back",
-            "sameinstance=" + ReferenceEquals(TextFold.Normalize(sauber), sauber));
+            "sameinstance=" + ReferenceEquals(TextFold.Normalize(clean), clean));
 
         Check(TextFold.Same("Show ꜱ01ᴇ05", "show s01e05")
               && TextFold.Same("Ｍｙ  Ｓｈｏｗ", "my show")

@@ -127,37 +127,37 @@ public static class AnchorFit
         }
 
         // Fit per line and shift, computed once.
-        int schritte = (int)Math.Round(2 * MaxOffsetSec / GridSec) + 1;
-        var passung = new double[rows.Length, schritte];
+        int steps = (int)Math.Round(2 * MaxOffsetSec / GridSec) + 1;
+        var fit = new double[rows.Length, steps];
         for (int z = 0; z < rows.Length; z++)
         {
-            for (int k = 0; k < schritte; k++)
+            for (int k = 0; k < steps; k++)
             {
-                double verschiebung = -MaxOffsetSec + k * GridSec;
-                passung[z, k] = Passung(cueStarts[rows[z]] + verschiebung, anchors);
+                double shift = -MaxOffsetSec + k * GridSec;
+                fit[z, k] = Fit(cueStarts[rows[z]] + shift, anchors);
             }
         }
 
         int nullIndex = (int)Math.Round(MaxOffsetSec / GridSec);
-        double withoutFlag = median(passung, 0, rows.Length, nullIndex);
+        double withoutFlag = median(fit, 0, rows.Length, nullIndex);
 
         var pieceList = new List<(int From, int Index)>();
-        Teilen(passung, 0, rows.Length, 0, pieceList);
+        Divide(fit, 0, rows.Length, 0, pieceList);
         pieceList.Sort((a, b) => a.From.CompareTo(b.From));
 
         var offsets = new List<double>();
         var starts = new List<int>();
         foreach ((int startingAt, int index) in pieceList)
         {
-            offsets.Add(Verschiebung(index));
+            offsets.Add(Shift(index));
             starts.Add(rows[startingAt]);
         }
 
-        (double Gewinn, int Index) bestes = BestPiece(passung, 0, rows.Length);
-        double gewinnOne = bestes.Gewinn - withoutFlag;
+        (double Gain, int Index) best = BestPiece(fit, 0, rows.Length);
+        double gainOne = best.Gain - withoutFlag;
 
         // Significance over the lines that move: gain per line, mean ÷ standard error.
-        var gewinne = new List<double>();
+        var gains = new List<double>();
         for (int z = 0; z < rows.Length; z++)
         {
             int pieceValue = 0;
@@ -170,32 +170,32 @@ public static class AnchorFit
             }
 
             int k = (int)Math.Round((offsets[pieceValue] + MaxOffsetSec) / GridSec);
-            double beforeNow = passung[z, nullIndex];
-            double afterwards = passung[z, k];
+            double beforeNow = fit[z, nullIndex];
+            double afterwards = fit[z, k];
             if (Math.Abs(offsets[pieceValue]) > 1e-9)
             {
-                gewinne.Add(afterwards - beforeNow);
+                gains.Add(afterwards - beforeNow);
             }
         }
 
         double t = 0;
-        if (gewinne.Count > 1)
+        if (gains.Count > 1)
         {
             double mean = 0;
-            foreach (double g in gewinne)
+            foreach (double g in gains)
             {
                 mean += g;
             }
 
-            mean /= gewinne.Count;
-            double varianz = 0;
-            foreach (double g in gewinne)
+            mean /= gains.Count;
+            double variance = 0;
+            foreach (double g in gains)
             {
-                varianz += (g - mean) * (g - mean);
+                variance += (g - mean) * (g - mean);
             }
 
-            varianz = Math.Max(varianz / (gewinne.Count - 1), 0.0);
-            double se = Math.Sqrt(varianz / gewinne.Count);
+            variance = Math.Max(variance / (gains.Count - 1), 0.0);
+            double se = Math.Sqrt(variance / gains.Count);
             t = se > 0 ? mean / se : 0.0;
         }
 
@@ -203,7 +203,7 @@ public static class AnchorFit
         for (int s = 0; s < starts.Count; s++)
         {
             int bis = s + 1 < starts.Count ? starts[s + 1] : rows.Length;
-            withValue += median(passung, starts[s], bis, (int)Math.Round((offsets[s] + MaxOffsetSec) / GridSec))
+            withValue += median(fit, starts[s], bis, (int)Math.Round((offsets[s] + MaxOffsetSec) / GridSec))
                    * (bis - starts[s]);
         }
 
@@ -220,8 +220,8 @@ public static class AnchorFit
             return new FitResult(true, offsets, starts, 0, 0, withoutFlag, withoutFlag, "nothing moved");
         }
 
-        _ = gewinnOne;
-        return new FitResult(true, offsets, starts, gewinne.Count, t, withoutFlag, withValue, null);
+        _ = gainOne;
+        return new FitResult(true, offsets, starts, gains.Count, t, withoutFlag, withValue, null);
     }
 
     /// <summary>
@@ -232,13 +232,13 @@ public static class AnchorFit
     /// <returns>True when it may be applied.</returns>
     public static bool BackedByGain(FitResult result)
     {
-        double groesste = 0;
+        double largest = 0;
         foreach (double v in result.SegmentOffsetsSec)
         {
-            groesste = Math.Max(groesste, Math.Abs(v));
+            largest = Math.Max(largest, Math.Abs(v));
         }
 
-        return groesste <= GainGateFromSec || result.ScoreAfter - result.ScoreBefore >= MinGainForLongShift;
+        return largest <= GainGateFromSec || result.ScoreAfter - result.ScoreBefore >= MinGainForLongShift;
     }
 
     /// <summary>
@@ -250,7 +250,7 @@ public static class AnchorFit
     /// <returns>Shift per line.</returns>
     public static double[] ShiftsPerCue(int cueCount, FitResult result)
     {
-        var verschiebungen = new double[cueCount];
+        var shifts = new double[cueCount];
         for (int i = 0; i < cueCount; i++)
         {
             int pieceValue = 0;
@@ -262,10 +262,10 @@ public static class AnchorFit
                 }
             }
 
-            verschiebungen[i] = result.SegmentOffsetsSec[pieceValue];
+            shifts[i] = result.SegmentOffsetsSec[pieceValue];
         }
 
-        return verschiebungen;
+        return shifts;
     }
 
     private static FitResult Empty(string reason) => new(false, [], [], 0, 0, 0, 0, reason);
@@ -290,7 +290,7 @@ public static class AnchorFit
     /// Fit of a line position against the anchors: 1 when a reference start is almost hit,
     /// falling to 0. An anchor BEHIND the line does not count as a hit (asymmetry).
     /// </summary>
-    private static double Passung(double time, double[] anchors)
+    private static double Fit(double time, double[] anchors)
     {
         int i = Array.BinarySearch(anchors, time);
         if (i < 0)
@@ -298,12 +298,12 @@ public static class AnchorFit
             i = ~i;
         }
 
-        double beste = 0;
+        double best = 0;
         // The next anchor before and the next one after.
         for (int j = Math.Max(i - 2, 0); j < Math.Min(i + 2, anchors.Length); j++)
         {
-            double abstand = time - anchors[j];
-            if (abstand < -AheadToleranceSec)
+            double distance = time - anchors[j];
+            if (distance < -AheadToleranceSec)
             {
                 continue; // anchor lies clearly behind the line — no hit
             }
@@ -313,28 +313,28 @@ public static class AnchorFit
             // 0.4 s off because of it (06.12.2026: expected −2.40 / measured −2.80). Now the maximum
             // is a peak at distance 0.
             double value;
-            if (abstand >= 0)
+            if (distance >= 0)
             {
-                value = Math.Max(0.0, 1.0 - (abstand / BehindDecaySec));
+                value = Math.Max(0.0, 1.0 - (distance / BehindDecaySec));
             }
             else
             {
                 // anchor just BEHIND the line: count half, so that the peak stays unambiguous.
-                value = 0.9 * Math.Max(0.0, 1.0 + (abstand / AheadToleranceSec));
+                value = 0.9 * Math.Max(0.0, 1.0 + (distance / AheadToleranceSec));
             }
 
-            if (value > beste)
+            if (value > best)
             {
-                beste = value;
+                best = value;
             }
         }
 
-        return beste;
+        return best;
     }
 
-    private static double Verschiebung(int index) => -MaxOffsetSec + index * GridSec;
+    private static double Shift(int index) => -MaxOffsetSec + index * GridSec;
 
-    private static double median(double[,] passung, int startingAt, int bis, int index)
+    private static double median(double[,] fit, int startingAt, int bis, int index)
     {
         if (bis <= startingAt)
         {
@@ -344,28 +344,28 @@ public static class AnchorFit
         double runningSum = 0;
         for (int z = startingAt; z < bis; z++)
         {
-            runningSum += passung[z, index];
+            runningSum += fit[z, index];
         }
 
         return runningSum / (bis - startingAt);
     }
 
-    private static (double Gewinn, int Index) BestPiece(double[,] passung, int startingAt, int bis)
+    private static (double Gain, int Index) BestPiece(double[,] fit, int startingAt, int bis)
     {
-        int schritte = passung.GetLength(1);
-        double beste = double.NegativeInfinity;
+        int steps = fit.GetLength(1);
+        double best = double.NegativeInfinity;
         int besterIndex = 0;
-        for (int k = 0; k < schritte; k++)
+        for (int k = 0; k < steps; k++)
         {
-            double value = median(passung, startingAt, bis, k);
-            if (value > beste)
+            double value = median(fit, startingAt, bis, k);
+            if (value > best)
             {
-                beste = value;
+                best = value;
                 besterIndex = k;
             }
         }
 
-        return (beste, besterIndex);
+        return (best, besterIndex);
     }
 
     /// <summary>
@@ -376,41 +376,41 @@ public static class AnchorFit
     /// <param name="bis">First line AFTER the section.</param>
     /// <param name="tiefe">Current depth (limits the number of pieces).</param>
     /// <param name="target">Pieces found.</param>
-    private static void Teilen(double[,] passung, int startingAt, int bis, int tiefe, List<(int From, int Index)> target)
+    private static void Divide(double[,] fit, int startingAt, int bis, int depth, List<(int From, int Index)> target)
     {
-        if (tiefe >= MaxSegments || bis - startingAt < 2 * MinCuesPerSegment)
+        if (depth >= MaxSegments || bis - startingAt < 2 * MinCuesPerSegment)
         {
-            target.Add((startingAt, BestPiece(passung, startingAt, bis).Index));
+            target.Add((startingAt, BestPiece(fit, startingAt, bis).Index));
             return;
         }
 
-        (double Gewinn, int Index) singleResult = BestPiece(passung, startingAt, bis);
+        (double Gain, int Index) singleResult = BestPiece(fit, startingAt, bis);
 
-        double besterGewinn = double.NegativeInfinity;
+        double besterGain = double.NegativeInfinity;
         int besterTrenner = -1;
         int bestLeft = 0;
         int bestRight = 0;
         for (int s = startingAt + MinCuesPerSegment; s <= bis - MinCuesPerSegment; s++)
         {
-            (double lg, int li) = BestPiece(passung, startingAt, s);
-            (double rg, int ri) = BestPiece(passung, s, bis);
+            (double lg, int li) = BestPiece(fit, startingAt, s);
+            (double rg, int ri) = BestPiece(fit, s, bis);
             double value = (lg * (s - startingAt) + rg * (bis - s)) / (bis - startingAt);
-            if (value > besterGewinn)
+            if (value > besterGain)
             {
-                besterGewinn = value;
+                besterGain = value;
                 besterTrenner = s;
                 bestLeft = li;
                 bestRight = ri;
             }
         }
 
-        if (besterTrenner < 0 || besterGewinn - singleResult.Gewinn < SplitGain)
+        if (besterTrenner < 0 || besterGain - singleResult.Gain < SplitGain)
         {
             target.Add((startingAt, singleResult.Index));
             return;
         }
 
-        Teilen(passung, startingAt, besterTrenner, tiefe + 1, target);
-        Teilen(passung, besterTrenner, bis, tiefe + 1, target);
+        Divide(fit, startingAt, besterTrenner, depth + 1, target);
+        Divide(fit, besterTrenner, bis, depth + 1, target);
     }
 }

@@ -84,13 +84,13 @@ public static class SubsourceBackoff
     /// <returns>The extra; for an unknown window that of the day (the longest case).</returns>
     public static TimeSpan OffsetFor(int windowSeconds, double dice)
     {
-        double anteil = Math.Clamp(dice, 0d, 0.999_9999d);
+        double share = Math.Clamp(dice, 0d, 0.999_9999d);
 
         // A window that the source does not name is the longest case — not the shortest. Whoever guesses
         // here comes back twenty seconds later and gets the same 429.
         if (windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds)
         {
-            return Addition(MinuteLow, MinuteHigh, anteil);
+            return Addition(MinuteLow, MinuteHigh, share);
         }
 
         return TimeSpan.Zero;
@@ -203,8 +203,8 @@ public static class SubsourceBackoff
         ArgumentNullException.ThrowIfNull(clock);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        DateTime deadlineValue = resetUtc is { } genannt && genannt > now
-            ? genannt.ToUniversalTime()
+        DateTime deadlineValue = resetUtc is { } called && called > now
+            ? called.ToUniversalTime()
             : now.Date.AddDays(1); // Emergency anchor: the next UTC midnight
 
         TimeSpan waitTime = deadlineValue - now + OffsetFor(windowSeconds, dice);
@@ -245,9 +245,9 @@ public static class SubsourceBackoff
     /// <param name="windowHeader">The value of the header, or null.</param>
     /// <returns>The window in seconds.</returns>
     public static int WindowOf(string? windowHeader)
-        => int.TryParse(windowHeader, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sekunden)
-           && sekunden > 0
-            ? sekunden
+        => int.TryParse(windowHeader, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seconds)
+           && seconds > 0
+            ? seconds
             : DayWindowSeconds;
 
     /// <summary>
@@ -290,6 +290,6 @@ public static class SubsourceBackoff
     /// <param name="high">The upper bound.</param>
     /// <param name="anteil">A number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
-    private static TimeSpan Addition(TimeSpan low, TimeSpan high, double anteil)
-        => low + TimeSpan.FromTicks((long)Math.Round((high - low).Ticks * anteil));
+    private static TimeSpan Addition(TimeSpan low, TimeSpan high, double share)
+        => low + TimeSpan.FromTicks((long)Math.Round((high - low).Ticks * share));
 }

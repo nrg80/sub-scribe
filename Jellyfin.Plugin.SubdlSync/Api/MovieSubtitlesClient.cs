@@ -869,7 +869,7 @@ public sealed class MovieSubtitlesClient
         {
             // SR-46: a namesake with ANOTHER year is not a duplicate — the site keeps such pairs
             // itself ("Thing, The" 1982 and 2011). Only "the very same year twice" is a reason not
-            // to create; here the year found is only carried along for the log line.
+            // to create; here the year found is only carried langs for the log line.
             return new MovieSubtitlesAddCheck(
                 MovieSubtitlesAddStatus.Create, null, matches[0].Year, matches.Count, answers);
         }
@@ -1498,7 +1498,7 @@ public sealed class MovieSubtitlesClient
     // ---- TM-16: create a FILM ---------------------------------------------------------------
     //
     // User order 16.11.2026 ("Then test creating one once"): a film that the site does NOT
-    // carry should be created on upload and the subtitle uploaded along with it.
+    // carry should be created on upload and the subtitle uploaded langs with it.
     //
     // PROVEN is only the form (recorded 15.11.2026, docs/MOVIESUBTITLES.md): GET /add-movie.php
     // delivers it, POST /add-movie.php accepts `name`, `year` (maxlength=4) and `go`. UNPROVEN is the
@@ -2021,7 +2021,7 @@ public sealed class MovieSubtitlesClient
     {
         // SR-34: every page of this client goes through the one shelf — the subtitle page (TM-14)
         // and the upload check were the two paths that asked the site on every call.
-        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+        HtmlShelf.Fetch fetched = await HtmlShelf.GetAsync(
             "mst",
             url,
             async token =>
@@ -2040,12 +2040,12 @@ public sealed class MovieSubtitlesClient
             cancellationToken,
             _logger).ConfigureAwait(false);
 
-        if (!tolerateErrorStatus && (geholt.Status < 200 || geholt.Status > 299))
+        if (!tolerateErrorStatus && (fetched.Status < 200 || fetched.Status > 299))
         {
-            throw new HttpRequestException("moviesubtitles.org answered HTTP " + geholt.Status.ToString(CultureInfo.InvariantCulture));
+            throw new HttpRequestException("moviesubtitles.org answered HTTP " + fetched.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        return geholt.Body ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
+        return fetched.Body ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken cancellationToken)
@@ -2274,7 +2274,7 @@ public static class MovieSubtitlesAddOutcome
     /// </summary>
     public const string Rejected = "rejected";
 
-    /// <summary>No 2xx — the status is the reason, the site's text comes along.</summary>
+    /// <summary>No 2xx — the status is the reason, the site's text comes langs.</summary>
     public const string HttpError = "http-error";
 }
 

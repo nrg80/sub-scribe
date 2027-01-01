@@ -99,13 +99,13 @@ Check(okOver && overOut == 2
       "ASS: two simultaneous lines become two cues, the first is shortened", overSrt.Replace("\n", " ⏎ "));
 
 // 4. Non-Latin script stays character-identical
-string arabisch = "أنا أتحدث معك الآن";
-string chinesisch = "我因伤导致下肢瘫痪";
+string arabic = "أنا أتحدث معك الآن";
+string chinese = "我因伤导致下肢瘫痪";
 string assForeign = AssHead
-    + "\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,," + arabisch + "\n"
-    + "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,," + chinesisch + "\n";
+    + "\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,," + arabic + "\n"
+    + "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,," + chinese + "\n";
 SubtitleFormats.TryConvert(assForeign, "x.ass", out string foreignSrt, out _, out _);
-Check(foreignSrt.Contains(arabisch, StringComparison.Ordinal) && foreignSrt.Contains(chinesisch, StringComparison.Ordinal),
+Check(foreignSrt.Contains(arabic, StringComparison.Ordinal) && foreignSrt.Contains(chinese, StringComparison.Ordinal),
       "ASS: Arabic and Chinese text come out character-identical");
 
 // 5. MicroDVD: only with given frame rate
@@ -142,11 +142,11 @@ if (!File.Exists(pipeline))
 }
 
 string sourceFile = File.ReadAllText(pipeline);
-int umwandlung = sourceFile.IndexOf("ConvertForeignContainer(raw, language, fileForLog)", StringComparison.Ordinal);
-int unsichtbar = sourceFile.IndexOf("CorrectInvisibleCues(raw, language);", StringComparison.Ordinal);
-Check(umwandlung >= 0 && unsichtbar > umwandlung,
+int conversion = sourceFile.IndexOf("ConvertForeignContainer(raw, language, fileForLog)", StringComparison.Ordinal);
+int invisible = sourceFile.IndexOf("CorrectInvisibleCues(raw, language);", StringComparison.Ordinal);
+Check(conversion >= 0 && invisible > conversion,
       "the conversion sits in PrepareFetchedBytes before the invisible cut",
-      umwandlung < 0 ? "call missing" : $"{umwandlung} < {unsichtbar}");
+      conversion < 0 ? "call missing" : $"{conversion} < {invisible}");
 
 Console.WriteLine();
 if (failures == 0)

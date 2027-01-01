@@ -581,20 +581,20 @@ public static class ApiSearchCache
             return;
         }
 
-        var geordnet = stand.ByScope
+        var ordered = stand.ByScope
             .OrderByDescending(e => e.Value.Bytes)
             .ToList();
 
-        const int Zeigen = 12;
-        var parts = geordnet.Take(Zeigen)
+        const int Show = 12;
+        var parts = ordered.Take(Show)
             .Select(e => e.Key + " " + e.Value.Rows.ToString(CultureInfo.InvariantCulture) + " row(s) "
                          + (e.Value.Bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB");
         string text = string.Join(" | ", parts);
-        if (geordnet.Count > Zeigen)
+        if (ordered.Count > Show)
         {
-            long rest = geordnet.Skip(Zeigen).Sum(e => e.Value.Bytes);
-            int remainingRows = geordnet.Skip(Zeigen).Sum(e => (int)e.Value.Rows);
-            text += " | +" + (geordnet.Count - Zeigen).ToString(CultureInfo.InvariantCulture) + " more scope(s) "
+            long rest = ordered.Skip(Show).Sum(e => e.Value.Bytes);
+            int remainingRows = ordered.Skip(Show).Sum(e => (int)e.Value.Rows);
+            text += " | +" + (ordered.Count - Show).ToString(CultureInfo.InvariantCulture) + " more scope(s) "
                     + remainingRows.ToString(CultureInfo.InvariantCulture) + " row(s) "
                     + (rest / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
         }

@@ -156,7 +156,7 @@ public sealed class WyzieStatus : ISourceStatus
             WyzieQuotaState.Condition rememberedValue = folder.Length > 0 ? WyzieQuotaState.Lies(folder) : new WyzieQuotaState.Condition();
             long? probeWindow = rememberedValue.Reset > 0 ? rememberedValue.Reset : null;
             var now = DateTimeOffset.UtcNow;
-            var decisionValue = WyzieQuotaState.Entscheide(
+            var decisionValue = WyzieQuotaState.Decide(
                 usage.Balance,
                 now,
                 usage.Held,

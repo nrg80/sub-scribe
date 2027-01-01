@@ -95,18 +95,18 @@ internal static class AiFilterRun
         // --- 3b. the list (DL-05) -------------------------------------------
         // The list contains the two measured automatic accounts; both keys are real
         // names, not invented test keys.
-        var twoKonten = new[] { "subdlai", "crunchyroll" };
-        Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", twoKonten), "the first account of the list matches");
-        Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", twoKonten), "the second account of the list matches");
-        Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", twoKonten), "a neighbouring account still does not match the list");
-        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", twoKonten), "a different neighbour still does not match the list");
+        var twoAccounts = new[] { "subdlai", "crunchyroll" };
+        Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", twoAccounts), "the first account of the list matches");
+        Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", twoAccounts), "the second account of the list matches");
+        Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", twoAccounts), "a neighbouring account still does not match the list");
+        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", twoAccounts), "a different neighbour still does not match the list");
         var listValue = new List<SubtitleCandidate>
         {
             new() { Author = "SUBDL AI", Language = "DE" },
             new() { Author = "saxec", Language = "EN" },
             new() { Author = "Crunchyroll", Language = "FR" },
         };
-        int fromList = AiTranslatedSubs.Remove(listValue, twoKonten);
+        int fromList = AiTranslatedSubs.Remove(listValue, twoAccounts);
         Check(fromList == 2 && listValue.Count == 1 && listValue[0].Author == "saxec",
             $"the list drops every listed account and keeps the rest (dropped {fromList})");
         var expectedAccounts = new HashSet<string>(StringComparer.Ordinal) { "subdlai", "crunchyroll" };

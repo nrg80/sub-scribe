@@ -96,22 +96,22 @@ def run_case_probe(page_src):
       },
       "Fields": [
         { "Key": "uploadEnabled", "Label": "Upload", "Kind": "switch", "Default": "false",
-          "Value": false, "Gesetzt": false, "Options": [], "Group": "badges" },
+          "Value": false, "IsSet": false, "Options": [], "Group": "badges" },
         { "Key": "downloadEnabled", "Label": "Download", "Kind": "switch", "Default": "true",
-          "Value": true, "Gesetzt": false, "Options": [], "Group": "badges" },
+          "Value": true, "IsSet": false, "Options": [], "Group": "badges" },
         { "Key": "apiKey", "Label": "API-Schluessel", "Kind": "secret", "Required": true,
-          "Help": "Bearer", "Gesetzt": true, "Options": [] },
+          "Help": "Bearer", "IsSet": true, "Options": [] },
         { "Key": "account", "Label": "Konto", "Kind": "text", "Required": false,
-          "Gesetzt": false, "Options": [],
+          "IsSet": false, "Options": [],
           "VisibleWhen": { "Field": "apiKey", "Value": "set" } },
         { "Key": "account", "Label": "Konto", "Kind": "text", "Value": "konto",
-          "Gesetzt": false, "Options": [] },
+          "IsSet": false, "Options": [] },
         { "Key": "preferSeasonZip", "Label": "Staffel-ZIP bevorzugen", "Kind": "switch",
-          "Value": true, "Gesetzt": false, "Options": [] },
+          "Value": true, "IsSet": false, "Options": [] },
         { "Key": "menge", "Label": "Menge", "Kind": "number", "Value": 3, "Min": 1, "Max": 9,
-          "Gesetzt": false, "Options": [] },
+          "IsSet": false, "Options": [] },
         { "Key": "art", "Label": "Art", "Kind": "choice", "Value": "b",
-          "Options": ["a", "b"], "Gesetzt": false }
+          "Options": ["a", "b"], "IsSet": false }
       ]
     },
     {
@@ -196,8 +196,8 @@ def run_case_probe(page_src):
     if felder and felder[3].get("visibleWhen", {}) and \
             felder[3]["visibleWhen"].get("field") != "apiKey":
         fehler.append("visibleWhen=%r" % felder[3].get("visibleWhen"))
-    if len(felder) > 2 and felder[2].get("gesetzt") is not True:
-        fehler.append("gesetzt=%r" % felder[2].get("gesetzt"))
+    if len(felder) > 2 and felder[2].get("set") is not True:
+        fehler.append("gesetzt=%r" % felder[2].get("set"))
     caps = subdl.get("capabilities") or {}
     if caps.get("canSeasonPacks") is not True or caps.get("searchesByTmdb") is not False:
         fehler.append("Faehigkeiten=%r" % caps)
@@ -2394,7 +2394,7 @@ def main():
     check("CF-15: the field shows the same dot pattern as a source card",
           page_src_f497.count("'••••••••'") >= 2
           and "subdlTmdbField.placeholder = subdlTmdbStored ? '••••••••' : '';" in page_src_f497
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src_f497,
+          and "input.placeholder = field.set ? '••••••••' : '';" in page_src_f497,
           "Karte und TMDb tragen dasselbe Muster")
     check("CF-15: an empty field means unchanged, exactly as in a source card",
           "var tmdbKey = tmdbTyped || subdlTmdbStored;" in page_src_f497
@@ -2615,14 +2615,14 @@ def main():
     # Antwort unterwegs ist dimmt das Auge, und verdeckt wird mit dem naechsten Druck. Das alte Halten
     # verwarf die Antwort, wenn der Finger schon weg war — und liess den Wert ueber einen blur fallen.
     check("CF-15: the eye fetches the stored secret once, keeps it, and hides it on the next press",
-          "subdlAugeVerbinden(eye, input, function () {" in page_src
+          "subdlAugeJoin(eye, input, function () {" in page_src
           and "eye.addEventListener('click', function (ev) {" in page_src
           and "if (cached !== null) { showBox(cached); return; }" in page_src
           and "cached = res.value;" in page_src
           and "eye.classList.add('laedt');" in page_src
           and ".subdl-eye.laedt { opacity: 0.55; }" in page_src
           and "input.value = '';" in page_src
-          and "function subdlAugeZeichnen(eye) {" in page_src)
+          and "function subdlAugeDraw(eye) {" in page_src)
     check("CF-15: the hold-only handlers are gone — no answer is dropped because a finger moved",
           "pointerdown" not in page_src and "pointerup" not in page_src
           and "pointercancel" not in page_src and "gedrueckt" not in page_src)
@@ -2634,7 +2634,7 @@ def main():
     check("CF-15: both api keys carry the eye, and a shown secret is not sent as a change",
           "id=\"TmdbApiKeyEye\"" in page_src
           and "document.getElementById('TmdbApiKeyEye')" in page_src
-          and "if (field.gesetzt) {" in page_src
+          and "if (field.set) {" in page_src
           and "if (ctrl.getAttribute('data-shown-secret') === 'true') { continue; }" in page_src)
     # ST-32 (Betreiberbefund 25.11.2026: "die ampel auf den slides geht nicht mit aus"): der Reiter
     # trug seinen Punkt weiter auf "on", weil die Leiste nach dem Speichern nicht neu gezeichnet wurde.
@@ -2703,7 +2703,7 @@ def main():
     check("ST-30/ST-32: a secret shows dots but no word and no value",
           "set — type to replace" not in page_src
           and "subdl-source-secret-state" not in page_src
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in page_src,
+          and "input.placeholder = field.set ? '••••••••' : '';" in page_src,
           "Punkte ohne Wort")
 
     # ST-32: "Die prio pfeile rechtsbuendig" und "Fuer subdl bei api key das required weg".
@@ -2943,7 +2943,7 @@ def main():
     check("ST-27: a secret field never carries a value into the DOM — only its stored state",
           _secret_branch != "" and 'data-value' not in _secret_branch
           and "input.type = 'password'" in quellen
-          and "row.setAttribute('data-gesetzt'" in _secret_branch,
+          and "row.setAttribute('data-set'" in _secret_branch,
           "the endpoint sends valueText=null for a secret; the page must not invent one")
 
     # ST-33 hat die Form geaendert (frueh weiter statt Zuweisung) — geprueft wird die ABSICHT:
@@ -3045,7 +3045,7 @@ def main():
           "source.participates ? 'on' : 'off'" in page_src
           and "save.textContent = 'Save';" in page_src
           and "'nicht gesetzt'" not in page_src
-          and "field.gesetzt ? 'gesetzt'" not in page_src
+          and "field.set ? 'set'" not in page_src
           and "? 'set' : 'not set';" in page_src)
 
     # ---- ST-30: die Karte bleibt karg -----------------------------------------------------------
@@ -3060,7 +3060,7 @@ def main():
     # sichtbares Eingabefeld, und sein Wert steht nirgends im DOM.
     check("ST-30/ST-30: a secret field is a real input with no placeholder and no value in the DOM",
           "input.style.width = '100%'" in quellen
-          and "input.placeholder = field.gesetzt ? '••••••••' : '';" in quellen
+          and "input.placeholder = field.set ? '••••••••' : '';" in quellen
           and "input.type = 'password'" in quellen
           and "Ein Geheimnis bekommt KEIN data-value" in quellen,
           "echtes Feld, kein Platzhalter, kein Wert im DOM")

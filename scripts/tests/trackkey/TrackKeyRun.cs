@@ -35,31 +35,31 @@ public static class Program
         string fileItem = Path.Combine(folderPath, "Folge.S01E01.mkv");
 
         File.WriteAllText(fileItem, "first-state");
-        string? genauBefore = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
-        string? inhaltBefore = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
+        string? exactBefore = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
+        string? contentBefore = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
-        Check("the exact key is built", genauBefore != null, "KeyFor returned null");
-        Check("the content key is built", inhaltBefore != null, "ContentKeyFor returned null");
+        Check("the exact key is built", exactBefore != null, "KeyFor returned null");
+        Check("the content key is built", contentBefore != null, "ContentKeyFor returned null");
 
         // Tag the file: content grows, time changes.
         File.WriteAllText(fileItem, "second-state-with-language-marker");
         File.SetLastWriteTimeUtc(fileItem, DateTime.UtcNow.AddMinutes(5));
 
-        string? genauNachher = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
-        string? inhaltNachher = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
+        string? exactAfter = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
+        string? contentAfter = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
-        Check("the exact key changes with the file", genauBefore != genauNachher,
-            $"{genauBefore} == {genauNachher}");
-        Check("the content key stays the same", inhaltBefore == inhaltNachher,
-            $"{inhaltBefore} != {inhaltNachher}");
+        Check("the exact key changes with the file", exactBefore != exactAfter,
+            $"{exactBefore} == {exactAfter}");
+        Check("the content key stays the same", contentBefore == contentAfter,
+            $"{contentBefore} != {contentAfter}");
 
         string? otherTrack = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("hdmv_pgs_subtitle", "", false, false));
-        Check("a different track signature gives a different key", otherTrack != inhaltNachher,
-            $"{otherTrack} == {inhaltNachher}");
+        Check("a different track signature gives a different key", otherTrack != contentAfter,
+            $"{otherTrack} == {contentAfter}");
 
         string? otherPosition = ExtractedTrackStore.ContentKeyFor("abc123", 4, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
-        Check("a different position gives a different key", otherPosition != inhaltNachher,
-            $"{otherPosition} == {inhaltNachher}");
+        Check("a different position gives a different key", otherPosition != contentAfter,
+            $"{otherPosition} == {contentAfter}");
 
         Check("without signature there is no content key", ExtractedTrackStore.ContentKeyFor("abc123", 3, null) == null, "");
         Check("signature without codec and title is no signature", ExtractedTrackStore.SignatureOf(null, null, false, false) == null, "");

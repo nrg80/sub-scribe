@@ -53,13 +53,13 @@ public static class WyzieLanguages
             return null;
         }
 
-        string? kanonisch = LanguageMapper.Canonical(code);
-        if (kanonisch is null)
+        string? canonical = LanguageMapper.Canonical(code);
+        if (canonical is null)
         {
             return null;
         }
 
-        return ToSiteMap.TryGetValue(kanonisch, out string? page) ? page : null;
+        return ToSiteMap.TryGetValue(canonical, out string? page) ? page : null;
     }
 
     /// <summary>
@@ -74,8 +74,8 @@ public static class WyzieLanguages
             return null;
         }
 
-        return FromSiteMap.TryGetValue(site.Trim().ToLowerInvariant(), out string? kanonisch)
-            ? kanonisch
+        return FromSiteMap.TryGetValue(site.Trim().ToLowerInvariant(), out string? canonical)
+            ? canonical
             : LanguageMapper.Canonical(site);
     }
 
@@ -121,8 +121,8 @@ public static class WyzieLanguages
                 page = "no";
             }
 
-            string kanonisch = LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant();
-            mapTable.TryAdd(page, kanonisch);
+            string canonical = LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant();
+            mapTable.TryAdd(page, canonical);
         }
 
         return mapTable;

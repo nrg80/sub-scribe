@@ -528,19 +528,19 @@ public sealed class Subf2mEngine : ISourceEngine
     }
 
     /// <summary>Unpacks a ZIP; a loose file comes back as one entry.</summary>
-    private static (IReadOnlyList<Subf2mFile> FileList, int InZipCount) Extract(byte[] roh)
+    private static (IReadOnlyList<Subf2mFile> FileList, int InZipCount) Extract(byte[] raw)
     {
         var files = new List<Subf2mFile>();
-        if (roh.Length < 2 || roh[0] != (byte)'P' || roh[1] != (byte)'K')
+        if (raw.Length < 2 || raw[0] != (byte)'P' || raw[1] != (byte)'K')
         {
-            files.Add(new Subf2mFile("download.srt", roh));
+            files.Add(new Subf2mFile("download.srt", raw));
             return (files, 1);
         }
 
         try
         {
             using var archive = new System.IO.Compression.ZipArchive(
-                new MemoryStream(roh), System.IO.Compression.ZipArchiveMode.Read);
+                new MemoryStream(raw), System.IO.Compression.ZipArchiveMode.Read);
             int inZip = 0;
             foreach (System.IO.Compression.ZipArchiveEntry entry in archive.Entries)
             {
@@ -560,7 +560,7 @@ public sealed class Subf2mEngine : ISourceEngine
         }
         catch (InvalidDataException)
         {
-            files.Add(new Subf2mFile("download.srt", roh));
+            files.Add(new Subf2mFile("download.srt", raw));
             return (files, 1);
         }
     }
@@ -604,9 +604,9 @@ public sealed class Subf2mEngine : ISourceEngine
             }
 
             // Members that carry ONLY the number (measured on another container: 1.srt … 20.srt).
-            string nackt = episode.ToString(CultureInfo.InvariantCulture);
+            string bare = episode.ToString(CultureInfo.InvariantCulture);
             Subf2mFile? byNumber = files.FirstOrDefault(d =>
-                string.Equals(Path.GetFileNameWithoutExtension(d.Name), nackt, StringComparison.Ordinal));
+                string.Equals(Path.GetFileNameWithoutExtension(d.Name), bare, StringComparison.Ordinal));
             if (byNumber is not null)
             {
                 return byNumber;

@@ -702,9 +702,9 @@ public static class OffsetFit
         // the main path lets through is not touched, and the parity with the reference on the
         // known-good files remains intact.
         if (cause != RevertCause.None
-            && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } lokal)
+            && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } local)
         {
-            return lokal;
+            return local;
         }
 
         bool reverted = cause != RevertCause.None;
@@ -792,7 +792,7 @@ public static class OffsetFit
         int nFit = scoredStarts.Length;
         var jeLine = new double[nFit];
         var occupied = new bool[nFit];
-        var segmente = new List<(int Lo, int Hi, int State)>();
+        var segments = new List<(int Lo, int Hi, int State)>();
         var windowList = new List<(double Ab, double Bis, double OffsetMs)>();
         double endTicks = scoredEnds[nFit - 1];
 
@@ -861,7 +861,7 @@ public static class OffsetFit
                 occupied[c] = true;
             }
 
-            segmente.Add((idx[0], idx[^1] + 1, best));
+            segments.Add((idx[0], idx[^1] + 1, best));
             windowList.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
         }
 
@@ -870,7 +870,7 @@ public static class OffsetFit
         // every offset equally well (music, silence, dense speech). Measured on BCS S05E10:
         // 43.5–46.5 min and 45.0–48.0 min both say -1.00 s (t 3.18 and 2.50), while a
         // single window at 28.5 min claimed +1.75 s with t 2.15 and had no neighbour.
-        var stabil = new List<(double Ab, double Bis, double OffsetMs)>();
+        var stable = new List<(double Ab, double Bis, double OffsetMs)>();
         foreach ((double ab, double bis, double offsetValue) in windowList)
         {
             foreach ((double ab2, double bis2, double offset2) in windowList)
@@ -878,13 +878,13 @@ public static class OffsetFit
                 bool overlapsWith = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
                 if (overlapsWith && Math.Abs(offsetValue - offset2) <= LocalAgreeToleranceSec)
                 {
-                    stabil.Add((ab, bis, offsetValue));
+                    stable.Add((ab, bis, offsetValue));
                     break;
                 }
             }
         }
 
-        if (stabil.Count == 0)
+        if (stable.Count == 0)
         {
             return null;
         }
@@ -902,7 +902,7 @@ public static class OffsetFit
             // in the pooled test grows and tears the evidence just below the threshold (measured on
             // BCS S01E04 with a planted -1.2 s: windows +1.25 and +1.00, pooled t = +1.96).
             var deckend = new List<double>();
-            foreach ((double ab, double bis, double offsetValue) in stabil)
+            foreach ((double ab, double bis, double offsetValue) in stable)
             {
                 if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
                     && Math.Abs(jeLine[c] - offsetValue) <= LocalAgreeToleranceSec)
@@ -925,7 +925,7 @@ public static class OffsetFit
             }
         }
 
-        segmente.Clear();
+        segments.Clear();
         for (int c = 0; c < nFit; c++)
         {
             if (occupied[c] && (c == 0 || !occupied[c - 1] || Math.Abs(jeLine[c] - jeLine[c - 1]) > 1e-9))
@@ -936,11 +936,11 @@ public static class OffsetFit
                     bis++;
                 }
 
-                segmente.Add((c, bis + 1, StateOf(jeLine[c])));
+                segments.Add((c, bis + 1, StateOf(jeLine[c])));
             }
         }
 
-        if (segmente.Count == 0)
+        if (segments.Count == 0)
         {
             return null;
         }
@@ -1008,9 +1008,9 @@ public static class OffsetFit
         // lines would water down exactly what the main path has already watered down once
         // (BCS S01E04, planted -1.2 s: window t 2.62 and 2.44, pooled t 1.96). It therefore
         // now only demands that the fit rises and an offset reaches the threshold.
-        RevertCause ursache = ClassifyCause(moved, scoreBefore, afterValue, tMoved, largest);
-        bool occupiedEnough = ursache == RevertCause.None
-            || (ursache == RevertCause.NotSignificant
+        RevertCause cause = ClassifyCause(moved, scoreBefore, afterValue, tMoved, largest);
+        bool occupiedEnough = cause == RevertCause.None
+            || (cause == RevertCause.NotSignificant
                 && afterValue > scoreBefore
                 && largest >= SubtitleSync.MinShiftSec);
         if (!occupiedEnough)
@@ -1022,9 +1022,9 @@ public static class OffsetFit
         {
             Ran = true,
             Residual = true,
-            Segments = segmente.Count,
-            SegmentStartTimesSec = segmente.ConvertAll(g => allStarts[g.Lo]),
-            SegmentOffsetsSec = segmente.ConvertAll(g => -States[g.State]),
+            Segments = segments.Count,
+            SegmentStartTimesSec = segments.ConvertAll(g => allStarts[g.Lo]),
+            SegmentOffsetsSec = segments.ConvertAll(g => -States[g.State]),
             AppliedShiftsSec = eff,
             MovedCues = moved,
             TMoved = tMoved,

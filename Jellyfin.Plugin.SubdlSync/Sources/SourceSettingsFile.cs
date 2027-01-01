@@ -210,19 +210,19 @@ public static class SourceSettingsFile
 
         foreach (SourceField field in schema)
         {
-            if (!values.TryGetValue(field.Key, out string? roh))
+            if (!values.TryGetValue(field.Key, out string? raw))
             {
                 continue;
             }
 
             // An empty secret is NO value — it is not written, so that "not set"
             // does not stand in the file as an empty entry.
-            if (field.IsSecret && string.IsNullOrEmpty(roh))
+            if (field.IsSecret && string.IsNullOrEmpty(raw))
             {
                 continue;
             }
 
-            payload[field.Key] = Typed(field, roh);
+            payload[field.Key] = Typed(field, raw);
         }
 
         string tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -375,15 +375,15 @@ public static class SourceSettingsFile
     };
 
     /// <summary>ST-27: a value in the shape of its kind — switch as true/false, number as a number, otherwise text.</summary>
-    private static object Typed(SourceField field, string roh) => field.Kind switch
+    private static object Typed(SourceField field, string raw) => field.Kind switch
     {
-        SourceFieldKind.Switch => string.Equals(roh, "true", StringComparison.OrdinalIgnoreCase)
-            || roh == "1"
-            || string.Equals(roh, "an", StringComparison.OrdinalIgnoreCase),
-        SourceFieldKind.Number => decimal.TryParse(roh, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
+        SourceFieldKind.Switch => string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase)
+            || raw == "1"
+            || string.Equals(raw, "an", StringComparison.OrdinalIgnoreCase),
+        SourceFieldKind.Number => decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
             ? (object)number
             : 0m,
-        _ => roh,
+        _ => raw,
     };
 
     /// <summary>ST-27: a JSON value as text — objects and lists are not a setting value.</summary>

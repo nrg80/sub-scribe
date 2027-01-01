@@ -118,14 +118,14 @@ public static class LanguageMapper
 
         // The official list carries Bokmål and Nynorsk as separate rows; for the canon they stay
         // Norwegian, because the store carries Norwegian as one language (ST-07).
-        if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegisch))
+        if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegian))
         {
             foreach (string form in new[] { "nob", "nno" })
             {
                 if (ByThreeLetter.TryGetValue(form, out LanguageTable.Row part))
                 {
-                    ByThreeLetter[part.Bibliographic] = norwegisch;
-                    ByThreeLetter[part.Terminologic] = norwegisch;
+                    ByThreeLetter[part.Bibliographic] = norwegian;
+                    ByThreeLetter[part.Terminologic] = norwegian;
                 }
             }
         }
@@ -260,16 +260,16 @@ public static class LanguageMapper
             return null;
         }
 
-        string kanon = Canonical(code) ?? string.Empty;
-        if (kanon.Length == 0 || NoLanguageCodes.Contains(kanon))
+        string canon = Canonical(code) ?? string.Empty;
+        if (canon.Length == 0 || NoLanguageCodes.Contains(canon))
         {
             return null;
         }
 
-        string key = kanon.ToLowerInvariant();
-        if (SeamOverrides.TryGetValue(key, out string? eigene))
+        string key = canon.ToLowerInvariant();
+        if (SeamOverrides.TryGetValue(key, out string? own))
         {
-            return eigene;
+            return own;
         }
 
         if (ByThreeLetter.TryGetValue(key, out LanguageTable.Row row))
@@ -296,9 +296,9 @@ public static class LanguageMapper
         }
 
         string name = languageName.Trim();
-        if (SeamNameOverrides.TryGetValue(name, out string? eigener))
+        if (SeamNameOverrides.TryGetValue(name, out string? ownItem))
         {
-            return eigener;
+            return ownItem;
         }
 
         return ByEnglishName.TryGetValue(name.ToLowerInvariant(), out string? code)
@@ -320,14 +320,14 @@ public static class LanguageMapper
 
         if (code.Length == 3)
         {
-            if (ByThreeLetter.TryGetValue(code, out LanguageTable.Row drei))
+            if (ByThreeLetter.TryGetValue(code, out LanguageTable.Row three))
             {
-                return drei;
+                return three;
             }
 
-            if (LegacyBtoT.TryGetValue(code, out string? terminologisch))
+            if (LegacyBtoT.TryGetValue(code, out string? terminological))
             {
-                return ByThreeLetter.TryGetValue(terminologisch, out LanguageTable.Row previous) ? previous : null;
+                return ByThreeLetter.TryGetValue(terminological, out LanguageTable.Row previous) ? previous : null;
             }
         }
 

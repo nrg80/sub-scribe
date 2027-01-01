@@ -65,9 +65,9 @@ public static class Program
             // writing — and that was not the cause.
             var allRows = ctx.Set<PackSeasonEntity>().ToList();
 
-            const int Runden = 60;
+            const int Rounds = 60;
             var start = new ManualResetEventSlim();
-            var leser = new Thread(() =>
+            var reader = new Thread(() =>
             {
                 start.Wait();
                 for (int i = 0; i < 600; i++)
@@ -90,7 +90,7 @@ public static class Program
             var writerStub = new Thread(() =>
             {
                 start.Wait();
-                for (int i = 0; i < Runden; i++)
+                for (int i = 0; i < Rounds; i++)
                 {
                     try
                     {
@@ -109,26 +109,26 @@ public static class Program
                 }
             });
 
-            leser.Start();
+            reader.Start();
             writerStub.Start();
             start.Set();
-            leser.Join(TimeSpan.FromSeconds(120));
+            reader.Join(TimeSpan.FromSeconds(120));
             writerStub.Join(TimeSpan.FromSeconds(120));
 
             // DETERMINISTIC part: if a thread holds the gate, a write MUST wait.
             // That is the real promise — the stress test above can miss timing-wise.
-            var gehalten = new ManualResetEventSlim();
-            var freigeben = new ManualResetEventSlim();
+            var held = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
             var holder = new Thread(() =>
             {
                 lock (ctx.Gate)
                 {
-                    gehalten.Set();
-                    freigeben.Wait(TimeSpan.FromSeconds(5));
+                    held.Set();
+                    release.Wait(TimeSpan.FromSeconds(5));
                 }
             });
             holder.Start();
-            gehalten.Wait(TimeSpan.FromSeconds(5));
+            held.Wait(TimeSpan.FromSeconds(5));
             // Without pending changes SaveChanges returns immediately — the lock would then not be measurable.
             allRows[0].Reason = "blocking-" + Guid.NewGuid().ToString("N");
             long waitTime;
@@ -146,11 +146,11 @@ public static class Program
             }
             finally
             {
-                freigeben.Set();
+                release.Set();
                 holder.Join(TimeSpan.FromSeconds(5));
             }
 
-            Check($"CF-06: {Runden} long writes and 600 reads without exception",
+            Check($"CF-06: {Rounds} long writes and 600 reads without exception",
                 exceptions.Count == 0,
                 exceptions.Count == 0 ? "" : exceptions.Count + "x, first: " + exceptions[0]);
 

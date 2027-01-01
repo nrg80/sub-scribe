@@ -368,7 +368,7 @@ public sealed class MsubEngine : ISourceEngine
                     Configuration.SubtitleProvider.MovieSubtitles,
                     identifier,
 
-                    // ST-26: the language of the request travels along — for a cut file the
+                    // ST-26: the language of the request travels langs — for a cut file the
                     // source then chooses its part (TM-14).
                     request.Language,
                     string.Empty,
@@ -638,9 +638,9 @@ public sealed class MsubEngine : ISourceEngine
             return SourceSendAnswer.Failed("HTTP " + (result.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
         }
 
-        if (Refusal(result.Response) is { } absage)
+        if (Refusal(result.Response) is { } reject)
         {
-            return SourceSendAnswer.Rejected(absage);
+            return SourceSendAnswer.Rejected(reject);
         }
 
         if (result.Status is >= 200 and < 300)

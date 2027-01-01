@@ -96,7 +96,7 @@ public sealed record SourceCapabilityView(
 /// <summary>ST-27: ONE source, exactly as the endpoint delivers it.</summary>
 /// <param name="Key">The source key.</param>
 /// <param name="DisplayName">The display name.</param>
-/// <param name="Configured">May this source run along? (False with a broken file or a missing mandatory field.)</param>
+/// <param name="Configured">May this source run langs? (False with a broken file or a missing mandatory field.)</param>
 /// <param name="Hint">The plain-text hint why it is not configured — or null.</param>
 /// <param name="File">The file of this source, relative to the data folder.</param>
 /// <param name="Capabilities">Its capabilities.</param>
@@ -227,7 +227,7 @@ public static class SourceSettingsView
         var writtenCounts = new List<string>();
 
 // SR-20
-        var geloescht = new HashSet<string>(StringComparer.Ordinal);
+        var deleted = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (KeyValuePair<string, string?> pairItem in updates ?? new Dictionary<string, string?>())
         {
@@ -242,7 +242,7 @@ public static class SourceSettingsView
             if (field.IsSecret && pairItem.Value!.Length == 0)
             {
                 merged.Remove(field.Key);
-                geloescht.Add(field.Key);
+                deleted.Add(field.Key);
                 writtenCounts.Add(field.Key);
                 continue;
             }
@@ -257,7 +257,7 @@ public static class SourceSettingsView
         }
 
         var mergedSettings = new SourceSettings(key, schema, merged, null, null);
-        foreach (SourceField field in schema.Where(f => IsRequired(mergedSettings, f) && !geloescht.Contains(f.Key)))
+        foreach (SourceField field in schema.Where(f => IsRequired(mergedSettings, f) && !deleted.Contains(f.Key)))
         {
             string value = merged.TryGetValue(field.Key, out string? isPresent) ? isPresent : field.Default;
             if (value.Length == 0)
@@ -334,12 +334,12 @@ public static class SourceSettingsView
             return true;
         }
 
-        if (field.RequiredWhen is not { } bedingung)
+        if (field.RequiredWhen is not { } condition)
         {
             return false;
         }
 
-        SourceField? steuernd = settings.Field(bedingung.Field);
+        SourceField? steuernd = settings.Field(condition.Field);
         if (steuernd is null)
         {
             return false;
@@ -347,26 +347,26 @@ public static class SourceSettingsView
 
         if (steuernd.Kind == SourceFieldKind.Switch)
         {
-            bool an = settings.Switch(bedingung.Field);
-            return string.Equals(bedingung.Value, "true", StringComparison.OrdinalIgnoreCase)
+            bool an = settings.Switch(condition.Field);
+            return string.Equals(condition.Value, "true", StringComparison.OrdinalIgnoreCase)
                 ? an
-                : string.Equals(bedingung.Value, "false", StringComparison.OrdinalIgnoreCase)
+                : string.Equals(condition.Value, "false", StringComparison.OrdinalIgnoreCase)
                     ? !an
                     : false;
         }
 
         if (steuernd.IsSecret)
         {
-            bool wasSet = settings.Has(bedingung.Field);
-            return string.Equals(bedingung.Value, "set", StringComparison.OrdinalIgnoreCase)
+            bool wasSet = settings.Has(condition.Field);
+            return string.Equals(condition.Value, "set", StringComparison.OrdinalIgnoreCase)
                 ? wasSet
-                : string.Equals(bedingung.Value, "not set", StringComparison.OrdinalIgnoreCase)
+                : string.Equals(condition.Value, "not set", StringComparison.OrdinalIgnoreCase)
                     ? !wasSet
                     : false;
         }
 
-        string value = settings.Text(bedingung.Field);
-        return string.Equals(value, bedingung.Value, StringComparison.Ordinal);
+        string value = settings.Text(condition.Field);
+        return string.Equals(value, condition.Value, StringComparison.Ordinal);
     }
 
     private static SourceEntryView Entry(SourceRegistry registry, ISourceEngine engine, string? dataDir)
@@ -378,7 +378,7 @@ public static class SourceSettingsView
         SourceSettings settings = SourceSettingsFile.Load(dataDir, key, engine.Fields);
 
         string? hintText = null;
-        bool eingerichtet = settings.IsConfigured;
+        bool setup = settings.IsConfigured;
         if (!settings.IsConfigured)
         {
 // ST-30
@@ -386,12 +386,12 @@ public static class SourceSettingsView
         }
         else
         {
-            SourceField? fehlend = engine.Fields
+            SourceField? missing = engine.Fields
                 .FirstOrDefault(f => IsRequired(settings, f) && (settings.Has(f.Key) ? settings.Text(f.Key) : f.Default).Length == 0);
-            if (fehlend is not null)
+            if (missing is not null)
             {
-                eingerichtet = false;
-                hintText = "Not configured: '" + fehlend.Label + "' is empty.";
+                setup = false;
+                hintText = "Not configured: '" + missing.Label + "' is empty.";
             }
         }
 
@@ -400,8 +400,8 @@ public static class SourceSettingsView
         // SourceSwitches.UploadOn / SourceSwitches.DownloadOn.
         //
 // SR-24
-        bool kannUpload = engine.Capabilities.CanUpload;
-        bool uploadDirection = kannUpload && SourceSwitches.UploadOn(key, config);
+        bool canUpload = engine.Capabilities.CanUpload;
+        bool uploadDirection = canUpload && SourceSwitches.UploadOn(key, config);
         bool downloadDirection = SourceSwitches.DownloadOn(key, config);
         bool moveDirection = uploadDirection || downloadDirection;
 
@@ -409,8 +409,8 @@ public static class SourceSettingsView
             key,
             engine.Capabilities.DisplayName,
             engine.Capabilities.Tab,
-            eingerichtet,
-            eingerichtet && moveDirection,
+            setup,
+            setup && moveDirection,
             hintText,
             RelativeFile(key),
             Capabilities(engine.Capabilities),

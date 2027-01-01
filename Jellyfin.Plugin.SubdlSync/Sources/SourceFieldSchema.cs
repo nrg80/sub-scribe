@@ -200,7 +200,7 @@ public sealed record SourceField(
                 return "Field '" + Key + "' is not a switch (true/false)";
 
             case SourceFieldKind.Choice:
-                if (clean.Length == 0 || (Options is { } optionen && optionen.Contains(clean, StringComparer.Ordinal)))
+                if (clean.Length == 0 || (Options is { } options && options.Contains(clean, StringComparer.Ordinal)))
                 {
                     return null;
                 }

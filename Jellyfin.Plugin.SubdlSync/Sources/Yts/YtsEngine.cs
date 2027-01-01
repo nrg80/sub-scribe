@@ -80,7 +80,7 @@ public sealed class YtsEngine : ISourceEngine
         UsesEngineEndpoint = true,
 
         // The site is addressed by IMDb id. It has a name search of its own, but the run holds the
-        // id and a name would return the sequel and the remake along with the film.
+        // id and a name would return the sequel and the remake langs with the film.
         SearchesByImdb = true,
         SearchesByTmdb = false,
         SearchesByName = false,
@@ -229,30 +229,30 @@ public sealed class YtsEngine : ISourceEngine
             };
         }
 
-        YtsDownload geholt = await _client.DownloadAsync(slug, ct).ConfigureAwait(false);
-        if (geholt.Bytes.Length == 0)
+        YtsDownload fetched = await _client.DownloadAsync(slug, ct).ConfigureAwait(false);
+        if (fetched.Bytes.Length == 0)
         {
-            return SourceFetchAnswer.Because(geholt.Error is null
+            return SourceFetchAnswer.Because(fetched.Error is null
                 ? SourceFaultInfo.NotFound("yts-subs.com delivered no subtitle")
-                : SourceFaultInfo.Transient(geholt.Error));
+                : SourceFaultInfo.Transient(fetched.Error));
         }
 
-        string name = geholt.FileName.Length > 0 ? geholt.FileName : slug + ".srt";
+        string name = fetched.FileName.Length > 0 ? fetched.FileName : slug + ".srt";
 
-        if (_context.ArchiveCache is { } speicher)
+        if (_context.ArchiveCache is { } store)
         {
-            speicher.PutBody(cacheKey, geholt.Bytes, name);
+            store.PutBody(cacheKey, fetched.Bytes, name);
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {geholt.Bytes.Length} B");
+                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {fetched.Bytes.Length} B");
         }
 
         return new SourceFetchAnswer(
-            geholt.Bytes,
+            fetched.Bytes,
             name,
             slug,
-            SourceNeutral.ContentHash(geholt.Bytes))
+            SourceNeutral.ContentHash(fetched.Bytes))
         {
-            Status = geholt.Status,
+            Status = fetched.Status,
         };
     }
 

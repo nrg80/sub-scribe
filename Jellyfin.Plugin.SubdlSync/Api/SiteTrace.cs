@@ -32,7 +32,7 @@ public static class SiteTrace
 {
     /// <summary>
     /// The request line. Names method and path — never a query string, so no token and no
-    /// search term can ride along into a log file.
+    /// search term can ride langs into a log file.
     /// </summary>
     /// <param name="method">HTTP method as sent.</param>
     /// <param name="url">The request URL.</param>
@@ -93,11 +93,11 @@ public static class SiteTrace
         }
 
         int question = url.IndexOf('?', StringComparison.Ordinal);
-        int raute = url.IndexOf('#', StringComparison.Ordinal);
-        int schnitt = question < 0 ? raute : (raute < 0 ? question : Math.Min(question, raute));
-        if (schnitt >= 0)
+        int hashMark = url.IndexOf('#', StringComparison.Ordinal);
+        int cut = question < 0 ? hashMark : (hashMark < 0 ? question : Math.Min(question, hashMark));
+        if (cut >= 0)
         {
-            url = url[..schnitt];
+            url = url[..cut];
         }
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.IsAbsoluteUri || uri.IsFile)

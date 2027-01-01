@@ -57,11 +57,11 @@ public static class Program
         // Create the row completely: status_stats has NOT NULL columns without default, a
         // partial INSERT is silently dropped by SQLite (INSERT OR IGNORE) — exactly that was visible in the test run
         // to see. Therefore all columns are taken from the table itself.
-        var spalten = new System.Collections.Generic.List<string>();
+        var columns = new System.Collections.Generic.List<string>();
         var valueList = new System.Collections.Generic.List<string>();
         foreach (var name in db.ExecuteStringList("SELECT name AS Value FROM pragma_table_info('status_stats');"))
         {
-            spalten.Add(name);
+            columns.Add(name);
             valueList.Add(name switch
             {
                 "Id" => "'status'",
@@ -71,7 +71,7 @@ public static class Program
             });
         }
 
-        db.ExecuteSql("INSERT INTO status_stats (" + string.Join(", ", spalten) + ") VALUES (" + string.Join(", ", valueList) + ");");
+        db.ExecuteSql("INSERT INTO status_stats (" + string.Join(", ", columns) + ") VALUES (" + string.Join(", ", valueList) + ");");
         db.ExecuteSql("UPDATE status_stats SET Uploaded = 7, UploadedSubs = 5 WHERE Id = 'status';");
         StatisticsLedger.EnsureBaseline(db);
             StatisticsLedger.EnsureBaseline(db);

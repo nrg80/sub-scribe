@@ -235,7 +235,7 @@ public sealed record SourceCapabilities
     public bool NeedsFilmRecord { get; init; }
 
     /// <summary>
-    /// Gets CF-23: does the source send along the content hash of the VIDEO FILE and
+    /// Gets CF-23: does the source send langs the content hash of the VIDEO FILE and
     /// its size on a submission (opensubtitles.com associates a submission with a file via both)? The
     /// other sources need neither.
     /// </summary>
@@ -600,7 +600,7 @@ public sealed record SourceFetchRequest(string Handle, int? Episode = null, stri
 {
     /// <summary>
     /// ST-26: the season, when the container has to be resolved via season AND episode — the same
-    /// statement the fetch used to pass along.
+    /// statement the fetch used to pass langs.
     /// </summary>
     public int Season { get; init; }
 
@@ -792,7 +792,7 @@ public sealed record SourceSendRequest
 
     /// <summary>
     /// Gets ST-26: the episode title the run knows — for the series page it is the only place
-    /// where the correct name travels along, because the site builds the file name from its own
+    /// where the correct name travels langs, because the site builds the file name from its own
     /// episode entry (UP-35). Null when the run knows none.
     /// </summary>
     public string? EpisodeTitle { get; init; }
@@ -1152,8 +1152,8 @@ public static class SourceNeutral
             return null;
         }
 
-        double sekunden = (deadlineValue - clock.GetUtcNow().UtcDateTime).TotalSeconds;
-        return sekunden <= 0 ? 0 : (int)Math.Ceiling(sekunden);
+        double seconds = (deadlineValue - clock.GetUtcNow().UtcDateTime).TotalSeconds;
+        return seconds <= 0 ? 0 : (int)Math.Ceiling(seconds);
     }
 
     /// <summary>
@@ -1235,9 +1235,9 @@ public static class SourceNeutral
 
         // UP-16: the release group closes the base, the way a release carries it — attached to the last
         // mark, so it reads `…x265-GRP` and never `…x265.-GRP`.
-        if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe)
+        if (ReleaseGroup(releaseName) is { Length: > 0 } group)
         {
-            parts[^1] = parts[^1] + "-" + gruppe;
+            parts[^1] = parts[^1] + "-" + group;
         }
 
         return string.Join(".", parts);
@@ -1263,9 +1263,9 @@ public static class SourceNeutral
                 parts.Add(mark);
             }
 
-            if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe && parts.Count > 0)
+            if (ReleaseGroup(releaseName) is { Length: > 0 } group && parts.Count > 0)
             {
-                parts[^1] = parts[^1] + "-" + gruppe;
+                parts[^1] = parts[^1] + "-" + group;
             }
 
             return string.Join(".", parts);
@@ -1302,11 +1302,11 @@ public static class SourceNeutral
             return string.Empty;
         }
 
-        string gruppe = lastItem[(dashIndex + 1)..].Trim();
-        bool viable = gruppe.Length is > 0 and <= 20
-            && gruppe.All(c => char.IsLetterOrDigit(c))
-            && gruppe.Any(char.IsLetter);
-        return viable ? gruppe : string.Empty;
+        string group = lastItem[(dashIndex + 1)..].Trim();
+        bool viable = group.Length is > 0 and <= 20
+            && group.All(c => char.IsLetterOrDigit(c))
+            && group.Any(char.IsLetter);
+        return viable ? group : string.Empty;
     }
 
     /// <summary>
@@ -1395,8 +1395,8 @@ public static class SourceNeutral
             }
         }
 
-        string roh = build.ToString().Trim('.', '-');
-        return roh.Length == 0 ? string.Empty : roh;
+        string raw = build.ToString().Trim('.', '-');
+        return raw.Length == 0 ? string.Empty : raw;
     }
 
     /// <summary>

@@ -340,23 +340,23 @@ public class ScribeQuota : ControllerBase
         }
 
         if (!upload.HasValue
-            || !coord.TryDirectionFires(upload.Value, out DateTime potDay, out DateTime potStunde)
+            || !coord.TryDirectionFires(upload.Value, out DateTime potDay, out DateTime potHour)
             || potDay == default
-            || potStunde == default)
+            || potHour == default)
         {
             return (string.Empty, string.Empty);
         }
 
-        bool dayIsLater = potDay > potStunde;
-        DateTime spaeter = dayIsLater ? potDay : potStunde;
-        return (spaeter.ToString("O", System.Globalization.CultureInfo.InvariantCulture), dayIsLater ? "daily" : "hourly");
+        bool dayIsLater = potDay > potHour;
+        DateTime later = dayIsLater ? potDay : potHour;
+        return (later.ToString("O", System.Globalization.CultureInfo.InvariantCulture), dayIsLater ? "daily" : "hourly");
     }
 
     /// <summary>
     /// SR-42 (operator instruction 02.12.2026: "Recovery fire (latest of the single daily recovery fires
     /// including jitter from ss, os, subdl)"): the ONE restart fire of the fetch, as the
     /// schedule keeps it — the collector keeps the latest of all pending appointments (SR-24),
-    /// and every source brings its rolled extra along (30..300 min, SR-24). The bars show
+    /// and every source brings its rolled extra langs (30..300 min, SR-24). The bars show
     /// by contrast only what the source reports itself: its counter and its own deadline.
     /// </summary>
     /// <returns>The point in time in UTC, or null when no fire is pending.</returns>
@@ -729,7 +729,7 @@ public class ScribeQuota : ControllerBase
     /// <returns>The place, or <see cref="int.MaxValue"/>.</returns>
     private static int Rang(System.Collections.Generic.List<string> row, string key)
     {
-        int platz = row.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
-        return platz < 0 ? int.MaxValue : platz;
+        int slot = row.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        return slot < 0 ? int.MaxValue : slot;
     }
 }

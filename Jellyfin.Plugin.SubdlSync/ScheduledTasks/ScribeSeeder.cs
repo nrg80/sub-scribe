@@ -1079,7 +1079,7 @@ public sealed class ScribeSeeder
     /// before the start of every source (<see cref="Configuration.PluginConfiguration.IsUploadEnabled"/>
     /// and <see cref="Configuration.PluginConfiguration.IsConfiguredForUpload"/>), here for the queue.
     /// <para>
-    /// TM-14/TM-07: the media type is asked along — a series goes to tvsubtitles.net, a movie to
+    /// TM-14/TM-07: the media type is asked langs — a series goes to tvsubtitles.net, a movie to
     /// moviesubtitles.org. A queue that counts the foreign address queues the same file in every
     /// run again, although that address can never get it. The type comes from the store, otherwise
     /// from Jellyfin (<see cref="MediaKindFor"/>); if it is proven nowhere, both addresses
@@ -1222,7 +1222,7 @@ public sealed class ScribeSeeder
             }
 
 // UP-36
-            var seedPosen = textStreams
+            var seedPoses = textStreams
                 .Select(s => (
                     Position: allSubs.FindIndex(x => x == s),
                     Language: Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(s.Language) ?? string.Empty,
@@ -1230,7 +1230,7 @@ public sealed class ScribeSeeder
                 .Where(p => p.Position >= 0)
                 .ToList();
             if (registry.IsCompleteFor(
-                    mediaHash, source, Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(seedPosen)))
+                    mediaHash, source, Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(seedPoses)))
             {
                 return Nein("file mark closed for this source (IsCompleteFor)", Path.GetFileName(mediaPath));
             }
@@ -1427,7 +1427,7 @@ public sealed class ScribeSeeder
     /// This runs in the SCAN, before <see cref="IsDownloadTodo"/> decides whether the item is
     /// queued. That order is the entire point: the queue gate reads a track's language through
     /// <see cref="LanguageMapper"/>, which answers "absent" for an untagged or <c>und</c> track —
-    /// so the item was queued and searched for a language it was carrying all along. A resolution
+    /// so the item was queued and searched for a language it was carrying all langs. A resolution
     /// that has not happened yet cannot change that answer.
     /// </para>
     /// <para>

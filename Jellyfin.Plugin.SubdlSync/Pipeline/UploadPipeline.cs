@@ -225,13 +225,13 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            var positionen = TextSubtitlePositions(nextItem.Id);
-            if (positionen.Count == 0)
+            var positions = TextSubtitlePositions(nextItem.Id);
+            if (positions.Count == 0)
             {
                 continue;
             }
 
-            candidates.Add((nextItem.Path!, positionen));
+            candidates.Add((nextItem.Path!, positions));
         }
 
         if (candidates.Count > 0)
@@ -603,14 +603,14 @@ public sealed class UploadPipeline : IPackFiller
     /// <summary>
     /// UP-33/UP-33: reports a point to Jellyfin's bar AND to the live state. The bar stays
     /// relative to the volume of this run (<paramref name="value"/>), the live state counts against the whole
-    /// queue and carries this run's counter value along — so the statistics do not only jump at
+    /// queue and carries this run's counter value langs — so the statistics do not only jump at
     /// Laufende.
     /// </summary>
     /// <param name="progress">The bar, or null.</param>
     /// <param name="idx">The point just processed, 1-based.</param>
     /// <param name="summary">This run's counter value.</param>
     /// <param name="value">The bar value in percent for this run.</param>
-    private void ReportFortschritt(IProgress<double>? progress, int idx, RunSummary summary, double value)
+    private void ReportProgress(IProgress<double>? progress, int idx, RunSummary summary, double value)
     {
         progress?.Report(value);
         Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
@@ -762,7 +762,7 @@ public sealed class UploadPipeline : IPackFiller
 
         // QA-06: the library is read block by block — identifiers and slot fields per block, no
         // object stays alive beyond the block. Until 12.4.2.157 a list of all
-        // 2,765 Jellyfin objects stood here, which the run carried along until its end.
+        // 2,765 Jellyfin objects stood here, which the run carried langs until its end.
         //
 // UP-04
         var items = new List<UploadSlot>();
@@ -980,7 +980,7 @@ public sealed class UploadPipeline : IPackFiller
             var fuellTick = System.Diagnostics.Stopwatch.StartNew();
             int fillAttempts = 0;
 // LG-10
-            var geplantProSeason = new Dictionary<(string ImdbId, int Season), int>();
+            var plannedProSeason = new Dictionary<(string ImdbId, int Season), int>();
 
 // SR-05
             //
@@ -994,12 +994,12 @@ public sealed class UploadPipeline : IPackFiller
                 : "the upload switch of " + string.Join(", ", excluded)
                     + " is off — nothing is built or sent for this source (TM-14)";
 
-            var packPaare = PlanPacksFromStore(completeSeasons, sources: slotSources);
+            var packPairs = PlanPacksFromStore(completeSeasons, sources: slotSources);
 
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] PACK — one slot per pair (SR-05): {Count} pair(s) to build, {Seasons} complete season(s) in scope, sources {Sources}{Out}",
-                packPaare.Count,
+                packPairs.Count,
                 completeSeasons.Count,
                 string.Join(", ", slotSources),
                 string.IsNullOrEmpty(tvstExcluded)
@@ -1017,10 +1017,10 @@ public sealed class UploadPipeline : IPackFiller
             // CF-20: the phase measures itself BEFORE stage 2 is built.
             SeasonPackCoordinator.ResetPhaseStats();
 
-            foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
+            foreach (var (packImdb, packSeason, packLang, packHi) in packPairs)
             {
-                geplantProSeason[(packImdb, packSeason)] =
-                    (geplantProSeason.TryGetValue((packImdb, packSeason), out int alreadyPlannedSkip) ? alreadyPlannedSkip : 0) + 1;
+                plannedProSeason[(packImdb, packSeason)] =
+                    (plannedProSeason.TryGetValue((packImdb, packSeason), out int alreadyPlannedSkip) ? alreadyPlannedSkip : 0) + 1;
 
                 if (seasonsExcluded.Contains((packImdb, packSeason)))
                 {
@@ -1033,35 +1033,35 @@ public sealed class UploadPipeline : IPackFiller
 
                 // LG-10: the same counting for both sources — a season with one pair has its
                 // line, it must not additionally report „nothing to pack" further down.
-                geplantProSeason[(packImdb, packSeason)] =
-                    (geplantProSeason.TryGetValue((packImdb, packSeason), out int alreadyPlanned) ? alreadyPlanned : 0) + 1;
+                plannedProSeason[(packImdb, packSeason)] =
+                    (plannedProSeason.TryGetValue((packImdb, packSeason), out int alreadyPlanned) ? alreadyPlanned : 0) + 1;
                 fillAttempts++;
                 // UP-33: the lookahead counts against its OWN set (the pairs), not against the
                 // queue — otherwise the bar would stay at 0 % for hours with 590 pairs.
                 Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                     upload: true,
                     done: fillAttempts,
-                    total: Math.Max(packPaare.Count, 1));
+                    total: Math.Max(packPairs.Count, 1));
 
                 // SR-05/SR-06: COLLECT and JUDGE — ONCE per pair, for all sources of the slot.
                 // Completeness, language, episode N, quality/frame rate and the provenance of the text
                 // (TM-12) are content verdicts and apply to both sources jointly; HI and plain stay
                 // separate, because the pair is a variant.
-                long tickEntscheidung = System.Diagnostics.Stopwatch.GetTimestamp();
+                long tickDecision = System.Diagnostics.Stopwatch.GetTimestamp();
                 // UP-45: what the preparation of ONE pair (one language) requests before a track
                 // goes out — the number UP-45 could not see.
                 long allocBeforePlan = GC.GetTotalAllocatedBytes(false);
                 var plan = await packCoordinator
                     .FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)
                     .ConfigureAwait(false);
-                long entscheidungMs = (System.Diagnostics.Stopwatch.GetTimestamp() - tickEntscheidung)
+                long decisionMs = (System.Diagnostics.Stopwatch.GetTimestamp() - tickDecision)
                     * 1000 / System.Diagnostics.Stopwatch.Frequency;
-                SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - tickEntscheidung);
+                SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - tickDecision);
                 LogUtil.Detail(
                     _logger,
                     "[Sub Scribe-Probe] preparation {Imdb} S{Season} [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Members} member(s), plan {Plan} (UP-45)",
                     packImdb, packSeason, SeasonPack.LangTag(packLang, packHi),
-                    entscheidungMs, (GC.GetTotalAllocatedBytes(false) - allocBeforePlan) / 1048576.0,
+                    decisionMs, (GC.GetTotalAllocatedBytes(false) - allocBeforePlan) / 1048576.0,
                     plan?.Ordered.Count ?? 0, plan == null ? "none" : "yes");
 
                 if (plan == null)
@@ -1099,7 +1099,7 @@ public sealed class UploadPipeline : IPackFiller
                 await _limiter.WaitForTransferSlotAsync(runCt).ConfigureAwait(false);
                 int packOffsetMs = Math.Max(1, (int)(_limiter.TransferPauseMs() * 0.05));
 
-                async Task<SeasonPackCoordinator.PackSend> PackVersand(string source, int index)
+                async Task<SeasonPackCoordinator.PackSend> PackSend(string source, int index)
                 {
                     // UP-39 pattern: a small offset instead of a simultaneous start — the first source goes out
                     // immediately, every further one after 0-5 % of the transfer cadence (at 400/h that is up to 0.45 s).
@@ -1139,18 +1139,18 @@ public sealed class UploadPipeline : IPackFiller
                 var packRuns = new Task<SeasonPackCoordinator.PackSend>[slotSources.Count];
                 for (int i = 0; i < slotSources.Count; i++)
                 {
-                    packRuns[i] = PackVersand(slotSources[i], i);
+                    packRuns[i] = PackSend(slotSources[i], i);
                 }
 
-                var packErgebnisse = await Task.WhenAll(packRuns).ConfigureAwait(false);
+                var packResults = await Task.WhenAll(packRuns).ConfigureAwait(false);
 
                 LogUtil.Detail(
                     _logger,
                     "[Sub Scribe] PACK — {Imdb} S{Season} [{Lang}]: one slot, {Count} source(s) sent together with up to {Offset} ms offset (SR-05)",
                     packImdb, packSeason, SeasonPack.LangTag(packLang, packHi), slotSources.Count, packOffsetMs);
 
-                bool geliefert = packErgebnisse.Any(e => e.Delivered);
-                if (geliefert)
+                bool delivered = packResults.Any(e => e.Delivered);
+                if (delivered)
                 {
                     _packAbsorbed.Add((packImdb, packSeason, packLang, packHi));
 
@@ -1163,7 +1163,7 @@ public sealed class UploadPipeline : IPackFiller
                 // SR-06/SR-23: ONE line per pair for everything that did not go through — never one per
                 // source. Excepted are only the results that have already written their line
                 // themselves: the failed send stands as SEASON PACK FAILED on the error level.
-                var pendingList = packErgebnisse
+                var pendingList = packResults
                     .Where(e => !e.Delivered && e.Outcome != SeasonPackCoordinator.PackSendOutcome.Failed)
                     .ToList();
                 if (pendingList.Count == 0)
@@ -1171,7 +1171,7 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                var parts = packErgebnisse
+                var parts = packResults
                     .Where(e => e.Outcome != SeasonPackCoordinator.PackSendOutcome.Failed)
                     .Select(e => e.Delivered
                         ? $"{PackSourceName(e.Source)} sent"
@@ -1179,12 +1179,12 @@ public sealed class UploadPipeline : IPackFiller
                     .ToList();
                 // SR-06: ONE line per pair, both sources with their reason. No own
                 // quotation marks around placeholders — the log writer sets them itself (LOGGING.md 1.11).
-                bool gescheitert = packErgebnisse.Any(e => e.Outcome == SeasonPackCoordinator.PackSendOutcome.Failed);
-                string packLine = geliefert
+                bool failed = packResults.Any(e => e.Outcome == SeasonPackCoordinator.PackSendOutcome.Failed);
+                string packLine = delivered
                     ? "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: {Parts} (SR-06)"
                     : pendingList.Any(e => e.Outcome == SeasonPackCoordinator.PackSendOutcome.LeftOpen)
                         ? "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: no container, no verdict — {Parts}; the pair stays open and the next run takes it again (SR-23)"
-                        : gescheitert
+                        : failed
                             ? "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: no container — {Parts} (SR-05)"
                             : "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: nothing to build — {Parts}; the singles it was meant to carry go up in the single phase (UP-20, SR-06)";
 
@@ -1200,7 +1200,7 @@ public sealed class UploadPipeline : IPackFiller
             // and never again afterwards — „already all up", „no pair open" and „skipped" looked the same.
             foreach (var season in completeSeasons.Keys)
             {
-                if (geplantProSeason.ContainsKey(season))
+                if (plannedProSeason.ContainsKey(season))
                 {
                     continue;
                 }
@@ -1223,14 +1223,14 @@ public sealed class UploadPipeline : IPackFiller
                 _packAbsorbed.Count);
         }
 
-        long packFertigMs = runClock.ElapsedMilliseconds;
-        LogUtil.Detail(_logger, "[Sub Scribe] RUN upload — pack phase done after {Ms} ms (LG-07)", packFertigMs);
+        long packDoneMs = runClock.ElapsedMilliseconds;
+        LogUtil.Detail(_logger, "[Sub Scribe] RUN upload — pack phase done after {Ms} ms (LG-07)", packDoneMs);
 
         // CF-20: where the time of the decisions went — the basis for stage 2.
-        var phasen = SeasonPackCoordinator.PhaseStats();
-        if (phasen != null)
+        var phases = SeasonPackCoordinator.PhaseStats();
+        if (phases != null)
         {
-            LogUtil.Detail(_logger, "[Sub Scribe] pack phase profile (CF-20): {Phasen}", phasen);
+            LogUtil.Detail(_logger, "[Sub Scribe] pack phase profile (CF-20): {Phasen}", phases);
         }
 
         bool allSourcesGone = false; // UP-39: only when every source strikes does the run end
@@ -1244,14 +1244,14 @@ public sealed class UploadPipeline : IPackFiller
             // QA-06: the slot carries the identifier; the object is fetched for this one pass
             // and dropped again afterwards. If the library no longer knows the entry,
             // it falls out of the run instead of ending it.
-            var platz = items[itemIndex];
-            var item = _libraryManager.GetItemById(platz.Id);
+            var slot = items[itemIndex];
+            var item = _libraryManager.GetItemById(slot.Id);
             if (item is null)
             {
                 LogUtil.Detail(
                     _logger,
                     "[Sub Scribe] upload: library entry {Name} ({Id}) is gone — skipped (QA-06).",
-                    platz.Name, platz.Id);
+                    slot.Name, slot.Id);
                 continue;
             }
 
@@ -1320,7 +1320,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // Fine-grained progress: item start + item done (per-stream uploads report in between)
-            ReportFortschritt(progress, idx, summary, (idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
+            ReportProgress(progress, idx, summary, (idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
 
             string? mediaPath = item.Path;
             if (string.IsNullOrWhiteSpace(mediaPath))
@@ -1368,18 +1368,18 @@ public sealed class UploadPipeline : IPackFiller
             if (QueueFilterBySource != null && QueueFilterBySource.Count > 0)
             {
                 string itemId = item.Id.ToString();
-                var gemeldet = new HashSet<Configuration.SubtitleProvider>();
+                var reported = new HashSet<Configuration.SubtitleProvider>();
                 foreach (var pairItem in QueueFilterBySource)
                 {
                     if (pairItem.Value.Contains(itemId))
                     {
-                        gemeldet.Add(pairItem.Key);
+                        reported.Add(pairItem.Key);
                     }
                 }
 
-                if (gemeldet.Count > 0)
+                if (reported.Count > 0)
                 {
-                    _queuedSourcesForItem = gemeldet;
+                    _queuedSourcesForItem = reported;
                 }
             }
 
@@ -1390,7 +1390,7 @@ public sealed class UploadPipeline : IPackFiller
             //
             // The per-source completion stamp stands in the media row (UP-36); ONE look at it
             // answers the same question the head proves per position below. The signature is
-            // NOT passed along here: it changes only with the (language, HI) pairs of the file, and
+            // NOT passed langs here: it changes only with the (language, HI) pairs of the file, and
             // those change only with the file — and that then has a new hash. The stamp is
             // therefore only valid as long as it belongs to the same file.
             //
@@ -1448,14 +1448,14 @@ public sealed class UploadPipeline : IPackFiller
             var headAllSubs = _mediaSourceManager.GetMediaStreams(item.Id)?
                 .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
                 .ToList() ?? new List<MediaStream>();
-            var headPositionen = headAllSubs
+            var headPositions = headAllSubs
                 .Where(Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream)
                 .Select(s => headAllSubs.FindIndex(x => x == s))
                 .Where(p => p >= 0)
                 .Distinct()
                 .ToList();
 // QA-01, UP-36
-            var headPosen = headAllSubs
+            var headPoses = headAllSubs
                 .Where(Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream)
                 .Select(s => (
                     Position: headAllSubs.FindIndex(x => x == s),
@@ -1463,11 +1463,11 @@ public sealed class UploadPipeline : IPackFiller
                     Hi: Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsHearingImpairedStream(s)))
                 .Where(p => p.Position >= 0)
                 .ToList();
-            var headerSignature = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(headPosen);
+            var headerSignature = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(headPoses);
             foreach (var source in sources)
             {
-                var pendingList = Registry.OpenPositionsFor(earlyHash, source, headPosen.Select(p => p.Position));
-                if (headPosen.Count > 0 && pendingList.Count == 0)
+                var pendingList = Registry.OpenPositionsFor(earlyHash, source, headPoses.Select(p => p.Position));
+                if (headPoses.Count > 0 && pendingList.Count == 0)
                 {
                     Registry.MarkCompleteFor(earlyHash, source, headerSignature);
                     LogUtil.PerItem(
@@ -1475,7 +1475,7 @@ public sealed class UploadPipeline : IPackFiller
                         _logger,
                         "[Sub Scribe] {File} — {Tracks} track(s), 0 open — stamp for {Source} (UP-36)",
                         Path.GetFileName(mediaPath),
-                        headPosen.Count,
+                        headPoses.Count,
                         Api.Endpoints.Provenance.Name(source));
                 }
                 else if (pendingList.Count > 0)
@@ -1486,7 +1486,7 @@ public sealed class UploadPipeline : IPackFiller
                         "[Sub Scribe] {File} — {Open} of {Tracks} track(s) open for {Source}: {List} (no stamp, UP-36)",
                         Path.GetFileName(mediaPath),
                         pendingList.Count,
-                        headPosen.Count,
+                        headPoses.Count,
                         Api.Endpoints.Provenance.Name(source),
                         string.Join(", ", pendingList.Take(8).Select(x => "s" + x.ToString(System.Globalization.CultureInfo.InvariantCulture))));
                 }
@@ -1823,33 +1823,33 @@ public sealed class UploadPipeline : IPackFiller
                 .ToList();
 
 // UP-40
-            var lockedPositionen = new List<int>();
+            var lockedPositions = new List<int>();
             if (textPositions.Count > 0)
             {
-                var offenePositionen = new List<int>(textPositions.Count);
+                var openPositions = new List<int>(textPositions.Count);
                 foreach (int position in textPositions)
                 {
                     if (Registry.EmbedRejectedReason(mediaHash, position) == RejectReason.ExtractionFailed
                         && !Registry.ExtractRejectIsStale(mediaHash, position, ExtractRetryAfter))
                     {
-                        lockedPositionen.Add(position);
+                        lockedPositions.Add(position);
                         continue;
                     }
 
-                    offenePositionen.Add(position);
+                    openPositions.Add(position);
                 }
 
-                if (lockedPositionen.Count > 0)
+                if (lockedPositions.Count > 0)
                 {
                     LogUtil.PerItem(
                         _config.LogMode,
                         _logger,
                         "[Sub Scribe] {File}: {Parked} of {All} text stream(s) parked after an extraction failure ({List}, UP-40)",
                         Path.GetFileName(mediaPath),
-                        lockedPositionen.Count,
+                        lockedPositions.Count,
                         textPositions.Count,
-                        string.Join(", ", lockedPositionen.Take(8).Select(x => "s" + x.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-                    textPositions = offenePositionen;
+                        string.Join(", ", lockedPositions.Take(8).Select(x => "s" + x.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+                    textPositions = openPositions;
                 }
             }
 
@@ -1868,7 +1868,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            if (textPositions.Count == 0 && lockedPositionen.Count > 0)
+            if (textPositions.Count == 0 && lockedPositions.Count > 0)
             {
                 summary.SettledItems++;
                 LogUtil.PerItem(
@@ -1921,7 +1921,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // Phase 1 candidates: (kind, stream/loose-data, lang, srtContent)
-            // UP-16: HearingImpaired rides along — SDH streams upload with hi=true.
+            // UP-16: HearingImpaired rides langs — SDH streams upload with hi=true.
             var phase1 = new List<(bool IsLoose, MediaStream? Stream, int SubPos, string LoosePath, string langCode, string Srt, bool HearingImpaired, bool Forced)>();
             int looseSeen = 0, embeddedSeen = 0;
 
@@ -2004,7 +2004,7 @@ public sealed class UploadPipeline : IPackFiller
                         // UP-43: pair already up — the position is closed by copying the holding
                         // source's receipt, not by writing a rejection. The pair stays terminal and
                         // evidence-based clean-up leaves it alone.
-                        SchliesseSelfEchoPosition(
+                        CloseSelfEchoPosition(
                             summary, mediaHash, subPos, lang, streamHi, isSeries,
                             contentHash: null, loosePath: null, forced: false,
                             logFileName: Path.GetFileName(mediaPath));
@@ -2046,7 +2046,7 @@ public sealed class UploadPipeline : IPackFiller
                     // stale reject over content that is demonstrably uploaded is what kept the position
                     // due and made the file re-extract on every run.
                     //
-                    // TM-13 (measured 15.11.2026, 16:24): "already uploaded" takes the SOURCE along. If
+                    // TM-13 (measured 15.11.2026, 16:24): "already uploaded" takes the SOURCE langs. If
                     // the content was at SubDL, the track is done for SubDL and open for tvsubtitles —
                     // then the candidate falls THROUGH here instead of being discarded, and the chain
                     // asks per source (its provenance gate stays untouched in front of it, TM-12).
@@ -2189,7 +2189,7 @@ public sealed class UploadPipeline : IPackFiller
                         if (AnySourceHas(mediaHash, lang, streamHi, isSeries, subPos))
                         {
                             // UP-43: same self-echo closure as above, after the placeholder has been resolved.
-                            SchliesseSelfEchoPosition(
+                            CloseSelfEchoPosition(
                                 summary, mediaHash, subPos, lang, streamHi, isSeries,
                                 contentHash: null, loosePath: null, forced: false,
                                 logFileName: Path.GetFileName(mediaPath));
@@ -2436,7 +2436,7 @@ public sealed class UploadPipeline : IPackFiller
                 // per-file verdict and the card showed 0 files skipped forever.
                 summary.FilesSkipped++;
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} — no stream survived local screening (UP-04)", Path.GetFileName(mediaPath));
-                ReportFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
+                ReportProgress(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2463,7 +2463,7 @@ public sealed class UploadPipeline : IPackFiller
                     // container tag write moved the media hash). The registry settles this on the CONTENT
                     // and reports whether it recorded an upload instead of a reject.
                     //
-                    // TM-13 (measured 15.11.2026, 16:24): the verdict takes the SOURCE along. If the
+                    // TM-13 (measured 15.11.2026, 16:24): the verdict takes the SOURCE langs. If the
                     // content is at SubDL and tvsubtitles does not have it yet, the candidate is NOT
                     // settled — it goes to the chain with its language, and there the
                     // unchanged provenance gate (TM-12) decides whether the open source may take it.
@@ -2530,7 +2530,7 @@ public sealed class UploadPipeline : IPackFiller
 
             if (qaSurvivors.Count == 0)
             {
-                    ReportFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
+                    ReportProgress(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2539,13 +2539,13 @@ public sealed class UploadPipeline : IPackFiller
             // written only after the item's send — so both went out, and the source refused
             // the second as a duplicate (measured 18.12.2026: 2 uploads, 1 track row). Hence here,
             // BEFORE the send: exactly one candidate per content, the first in track order.
-            var einmalig = new List<(bool IsLoose, MediaStream? Stream, int SubPos, string LoosePath, string langCode, string Srt, bool HearingImpaired, bool Forced)>(qaSurvivors.Count);
-            var gesehen = new Dictionary<string, string>(StringComparer.Ordinal);
+            var oneShot = new List<(bool IsLoose, MediaStream? Stream, int SubPos, string LoosePath, string langCode, string Srt, bool HearingImpaired, bool Forced)>(qaSurvivors.Count);
+            var seen = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var cand in qaSurvivors)
             {
                 string contentHash = ContentHashRegistry.ComputeHash(cand.Srt);
                 string mark = cand.langCode + (cand.HearingImpaired ? "/SDH" : string.Empty);
-                if (gesehen.TryGetValue(contentHash, out string? initially))
+                if (seen.TryGetValue(contentHash, out string? initially))
                 {
                     summary.SkippedStreams++;
                     summary.RejectedCandidates++;
@@ -2555,11 +2555,11 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                gesehen[contentHash] = mark;
-                einmalig.Add(cand);
+                seen[contentHash] = mark;
+                oneShot.Add(cand);
             }
 
-            qaSurvivors = einmalig;
+            qaSurvivors = oneShot;
 
             // ---- Phase 2 (UP-04): ONE batched search for the whole item ----
             // Comma-separated languages of the QA survivors — the same strict
@@ -2611,11 +2611,11 @@ public sealed class UploadPipeline : IPackFiller
 
 // TM-14, UP-25
                 string dryHash = ContentHashRegistry.ComputeHash(cand.Srt);
-                var dryHerkunft = Registry.GetOrigin(dryHash).Origin;
+                var dryOrigin = Registry.GetOrigin(dryHash).Origin;
                 // ST-45: the targets come from the registry, not from an enumeration in the caller —
-                // a further source runs along without a line being added here.
+                // a further source runs langs without a line being added here.
                 var dryGate = Api.Endpoints.UploadGate.Decide(
-                    dryHerkunft,
+                    dryOrigin,
                     Api.Endpoints.UploadGate.TargetsFrom(
                         _sources,
                         isSeries,
@@ -2644,9 +2644,9 @@ public sealed class UploadPipeline : IPackFiller
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe] {Name} [{Lang}] — source {Source} skipped: {Reason}",
                             neutralName, cand.langCode, Api.Endpoints.Provenance.Name(source),
-                            Api.Endpoints.Provenance.MayUpload(dryHerkunft)
+                            Api.Endpoints.Provenance.MayUpload(dryOrigin)
                                 ? "already-uploaded:" + Api.Endpoints.Provenance.Name(source)
-                                : Api.Endpoints.Provenance.OriginBlockedReason(dryHerkunft)
+                                : Api.Endpoints.Provenance.OriginBlockedReason(dryOrigin)
                                     ?? "no-upload-source");
                         continue;
                     }
@@ -2658,7 +2658,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 
-            ReportFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
+            ReportProgress(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2688,7 +2688,7 @@ public sealed class UploadPipeline : IPackFiller
             // `send` 0.7–3.0 s, `qa`/`sources`/`slot` each under 100 ms, but the gap between two uploads
             // was 9.5 s. So now the loop itself is measured too: how long from the last
             // track to the call of the chain (verdict, store, bookkeeping) and how long the chain.
-            var abstand = System.Diagnostics.Stopwatch.StartNew();
+            var distance = System.Diagnostics.Stopwatch.StartNew();
             // UP-45: allocated bytes between two tracks — the gap UP-45 does not see.
             long allocLastTrack = GC.GetTotalAllocatedBytes(false);
             foreach (var cand in qaSurvivors)
@@ -2741,7 +2741,7 @@ public sealed class UploadPipeline : IPackFiller
                 // should be absent just like a source change.
                 // ST-45: the film source is no longer attached by hand (SR-07) — which sources
                 // carry this media kind is said by each engine itself (ServesSeries/ServesMovies, ST-29).
-                var gateFrueh = Api.Endpoints.UploadGate.Decide(
+                var gateEarly = Api.Endpoints.UploadGate.Decide(
                     Registry.GetOrigin(contentHash).Origin,
                     Api.Endpoints.UploadGate.TargetsFrom(
                         _sources,
@@ -2750,7 +2750,7 @@ public sealed class UploadPipeline : IPackFiller
                         // ST-19: per POSITION — two tracks of the same language are two marks.
                         alreadyThere: key => AlreadyAt(
                             key, mediaHash, SourceStore.PositionOf(cand.IsLoose, cand.SubPos), cand.langCode, cand.HearingImpaired)));
-                if (gateFrueh.SkipReason is not null)
+                if (gateEarly.SkipReason is not null)
                 {
                     // UP-40: the gate can stay silent for three reasons — switch off, provenance known,
                     // or a source already has the pair. Only the last case is a verdict on the
@@ -2761,7 +2761,7 @@ public sealed class UploadPipeline : IPackFiller
                     {
                         // UP-43: close the self-echo position by copying the holding source's receipt.
                         // For sidecars this also records the copied mark on the loose file.
-                        SchliesseSelfEchoPosition(
+                        CloseSelfEchoPosition(
                             summary, mediaHash, cand.SubPos, cand.langCode, cand.HearingImpaired, isSeries,
                             contentHash: cand.IsLoose ? contentHash : null,
                             loosePath: cand.IsLoose ? cand.LoosePath : null,
@@ -2773,7 +2773,7 @@ public sealed class UploadPipeline : IPackFiller
                         summary.SkippedStreams++;
                     }
 
-                    LogUtil.PerItem(_config.LogMode, _logger,"[Sub Scribe] SKIP {File} [{Lang}] — {Reason} (registry gate)", gateFrueh.SkipReason, Path.GetFileName(fileName), cand.langCode);
+                    LogUtil.PerItem(_config.LogMode, _logger,"[Sub Scribe] SKIP {File} [{Lang}] — {Reason} (registry gate)", gateEarly.SkipReason, Path.GetFileName(fileName), cand.langCode);
 
                     continue;
                 }
@@ -2800,7 +2800,7 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                long bisChain = abstand.ElapsedMilliseconds;
+                long bisChain = distance.ElapsedMilliseconds;
                 long allocBisChain = GC.GetTotalAllocatedBytes(false);
                 var chainTick = System.Diagnostics.Stopwatch.StartNew();
                 var result = await UploadSrtContentAsync(
@@ -2831,7 +2831,7 @@ public sealed class UploadPipeline : IPackFiller
                     (allocBisChain - allocLastTrack) / 1048576.0,
                     (GC.GetTotalAllocatedBytes(false) - allocBisChain) / 1048576.0);
                 allocLastTrack = GC.GetTotalAllocatedBytes(false);
-                abstand.Restart();
+                distance.Restart();
 
                 switch (result)
                 {
@@ -2845,7 +2845,7 @@ public sealed class UploadPipeline : IPackFiller
                         itemUploadedThisRun = true;
                         thisTrackUploaded = true; // UP-39: only THIS track has transmitted
 // CF-16
-                        var angenommen = DateTime.UtcNow;
+                        var accepted = DateTime.UtcNow;
                         var annehmende = result.Source;
                         bool fromSubdl = annehmende == Configuration.SubtitleProvider.Subdl;
                         bool fromTvst = annehmende == Configuration.SubtitleProvider.TvSubtitles;
@@ -2860,13 +2860,13 @@ public sealed class UploadPipeline : IPackFiller
                                 SubtitleStatus.Uploaded,
                                 fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath,
                                 subdlUploadId: fromSubdl ? result.SourceId : null,
-                                subdlUploadedAt: fromSubdl ? angenommen : null,
+                                subdlUploadedAt: fromSubdl ? accepted : null,
                                 tvSubtitlesUploadId: fromTvst ? result.SourceId : null,
-                                tvSubtitlesUploadedAt: fromTvst ? angenommen : null,
+                                tvSubtitlesUploadedAt: fromTvst ? accepted : null,
                                 moviesubtitlesUploadId: fromMsub ? result.SourceId : null,
-                                moviesubtitlesUploadedAt: fromMsub ? angenommen : null,
+                                moviesubtitlesUploadedAt: fromMsub ? accepted : null,
                                 osUploadId: fromOs ? result.SourceId : null,
-                                osUploadedAt: fromOs ? angenommen : null));
+                                osUploadedAt: fromOs ? accepted : null));
                         }
                         else
                         {
@@ -2874,13 +2874,13 @@ public sealed class UploadPipeline : IPackFiller
                                 mediaHash, cand.SubPos, cand.langCode, cand.HearingImpaired,
                                 SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(cand.Srt),
                                 subdlUploadId: fromSubdl ? result.SourceId : null,
-                                subdlUploadedAt: fromSubdl ? angenommen : null,
+                                subdlUploadedAt: fromSubdl ? accepted : null,
                                 tvSubtitlesUploadId: fromTvst ? result.SourceId : null,
-                                tvSubtitlesUploadedAt: fromTvst ? angenommen : null,
+                                tvSubtitlesUploadedAt: fromTvst ? accepted : null,
                                 moviesubtitlesUploadId: fromMsub ? result.SourceId : null,
-                                moviesubtitlesUploadedAt: fromMsub ? angenommen : null,
+                                moviesubtitlesUploadedAt: fromMsub ? accepted : null,
                                 osUploadId: fromOs ? result.SourceId : null,
-                                osUploadedAt: fromOs ? angenommen : null));
+                                osUploadedAt: fromOs ? accepted : null));
                         }
 
                         // UP-42: the receipt (timestamp + optional id) must be visible immediately,
@@ -2893,7 +2893,7 @@ public sealed class UploadPipeline : IPackFiller
                             ContentHashRegistry.ComputeHash(cand.Srt),
                             annehmende,
                             result.SourceId,
-                            angenommen);
+                            accepted);
 
 // QA-10
                         LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] UPLOADED {File} [{Lang}] → {Source}", Path.GetFileName(fileName), cand.langCode, SourceLabel(result));
@@ -2914,17 +2914,17 @@ public sealed class UploadPipeline : IPackFiller
 // TM-18
                         if (result.SourceAccepted && result.Source is { } acceptedSource)
                         {
-                            DateTime angenommenAm = DateTime.UtcNow;
-                            string angenommeneId = Api.Endpoints.Provenance.OwnUploadId(
-                                acceptedSource, skippedContentHash, skipReason, angenommenAm);
+                            DateTime acceptedAm = DateTime.UtcNow;
+                            string acceptedOneId = Api.Endpoints.Provenance.OwnUploadId(
+                                acceptedSource, skippedContentHash, skipReason, acceptedAm);
                             MarkAcceptedSource(
                                 cand.IsLoose, cand.LoosePath, mediaHash, cand.SubPos, cand.langCode,
                                 cand.HearingImpaired, cand.Forced, skippedContentHash, acceptedSource,
-                                angenommeneId, angenommenAm);
+                                acceptedOneId, acceptedAm);
 
                             // UP-41: this accepted-without-id content also counts as accepted for
                             // the current item, so later identical tracks skip without a second attempt.
-                            RememberItemMemory(skippedContentHash, acceptedSource, angenommeneId, angenommenAm);
+                            RememberItemMemory(skippedContentHash, acceptedSource, acceptedOneId, acceptedAm);
 
                             LogUtil.PerItem(_config.LogMode, _logger,
                                 "[Sub Scribe] ACCEPTED {File} [{Lang}] — {Source} took the attempt without naming an id, the pair is settled (TM-18)",
@@ -3085,7 +3085,7 @@ public sealed class UploadPipeline : IPackFiller
 
             // item done — fine-grained progress
             PhaseProbe.Mark(_logger, "end");
-            ReportFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
+            ReportProgress(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
         }
 
         _api.DebugTrace -= OnApiTrace;
@@ -3121,7 +3121,7 @@ public sealed class UploadPipeline : IPackFiller
         if (summary.IsDryRun)
         {
             LogUtil.Detail(_logger, "[Sub Scribe] RUN upload — done: item loop {Loop} ms, run total {Total} ms, {Items} item(s) (LG-07)",
-                runClock.ElapsedMilliseconds - packFertigMs, runClock.ElapsedMilliseconds, items.Count);
+                runClock.ElapsedMilliseconds - packDoneMs, runClock.ElapsedMilliseconds, items.Count);
 
             LogUtil.Normal(_logger, "[Sub Scribe] upload: finished — lock released. DRY-RUN would have uploaded {N} | {Rejected} rejected, {Refused} refused, {NoVerdict} without answer, {Skipped} stream(s) skipped (TM-18)",
                 summary.Uploaded, summary.RejectedCandidates, summary.Refused, summary.NoVerdicts, summary.SkippedStreams);
@@ -3513,7 +3513,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             string keptHash = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.ComputeHash(kept);
-            (string? Origin, string? OriginId) herkunft = Registry.GetOrigin(keptHash);
+            (string? Origin, string? OriginId) origin = Registry.GetOrigin(keptHash);
             Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                 looseHash,
                 mediaHash ?? string.Empty,
@@ -3521,8 +3521,8 @@ public sealed class UploadPipeline : IPackFiller
                 looseHi,
                 fileName: Path.GetFileName(loosePath),
                 path: loosePath,
-                origin: herkunft.Origin,
-                originId: herkunft.OriginId));
+                origin: origin.Origin,
+                originId: origin.OriginId));
             inheritedFrom = Path.GetFileName(keptPath);
             return true;
         }
@@ -3876,10 +3876,10 @@ public sealed class UploadPipeline : IPackFiller
     {
 // LG-07
         var tickWatch = System.Diagnostics.Stopwatch.StartNew();
-        long qaMs = 0, sourceMs = 0, slotMs = 0, versandMs = 0;
+        long qaMs = 0, sourceMs = 0, slotMs = 0, sendMs = 0;
         // UP-45: the same places as the times, only with allocated bytes.
         long allocTick = GC.GetTotalAllocatedBytes(false);
-        long allocQa = 0, allocatedAtSources = 0, allocSlot = 0, allocVersand = 0;
+        long allocQa = 0, allocatedAtSources = 0, allocSlot = 0, allocSend = 0;
 
 // UP-19, UP-20, UP-40
         if (isSeries && season > 0 && _packAbsorbed.Contains((imdbId, season, lang.ToUpperInvariant(), hearingImpaired)))
@@ -3973,14 +3973,14 @@ public sealed class UploadPipeline : IPackFiller
         }
 
 // TM-11, TM-12, UP-16, UP-40
-        var herkunft = Registry.GetOrigin(contentHashEarly).Origin;
+        var origin = Registry.GetOrigin(contentHashEarly).Origin;
         // TM-13: the decision for BOTH sources in one place — switch, provenance (TM-12) and
         // "this source already has it" (TM-12). A re-up to the same source is just as unwanted
         // as a cross-contamination, and SubDL's old status must not block tvsubtitles.
         // ST-45: the targets come from the registry — which source carries this media kind is said by
-        // the source itself. A further source runs along without a change at this place.
+        // the source itself. A further source runs langs without a change at this place.
         var gate = Api.Endpoints.UploadGate.Decide(
-            herkunft,
+            origin,
             Api.Endpoints.UploadGate.TargetsFrom(
                 _sources,
                 isSeries,
@@ -3997,10 +3997,10 @@ public sealed class UploadPipeline : IPackFiller
         }
 
 // TM-13
-        if (Api.Endpoints.Provenance.OriginBlockedReason(herkunft) is { } herkunftLocked)
+        if (Api.Endpoints.Provenance.OriginBlockedReason(origin) is { } originLocked)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe] {Name} [{Lang}] — {Reason}", neutralName, lang, herkunftLocked);
+                "[Sub Scribe] {Name} [{Lang}] — {Reason}", neutralName, lang, originLocked);
         }
 
 // TM-14
@@ -4060,9 +4060,9 @@ public sealed class UploadPipeline : IPackFiller
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} skipped: {Reason}",
                     sourceNameOf, lang, Api.Endpoints.Provenance.Name(source),
-                    Api.Endpoints.Provenance.MayUpload(herkunft)
+                    Api.Endpoints.Provenance.MayUpload(origin)
                         ? "already-uploaded:" + Api.Endpoints.Provenance.Name(source)
-                        : Api.Endpoints.Provenance.OriginBlockedReason(herkunft)
+                        : Api.Endpoints.Provenance.OriginBlockedReason(origin)
                             ?? "no-upload-source");
                 continue;
             }
@@ -4085,7 +4085,7 @@ public sealed class UploadPipeline : IPackFiller
         // UP-39: offset between the sources — 0-5 % of the transfer cadence, at least 1 ms.
         int offsetMs = Math.Max(1, (int)(_limiter.TransferPauseMs() * 0.05));
 
-        async Task<UploadResult> Versand(Configuration.SubtitleProvider source, int index)
+        async Task<UploadResult> Send(Configuration.SubtitleProvider source, int index)
         {
             // UP-10: here too the name of THIS source — the local function stands outside the
             // loop and therefore has to build the code itself.
@@ -4113,7 +4113,7 @@ public sealed class UploadPipeline : IPackFiller
                 // own send method, and which one that is the provider says itself. A fourth
                 // provider thus needs a method and an entry in the store, no new
                 // case distinction here.
-                var versand = await SendToSourceAsync(
+                var send = await SendToSourceAsync(
                         source, srtContent, sourceNameOf, lang, releaseName, quality, imdbId, tmdbId,
                         isSeries, season, episode, hearingImpaired, mediaHash, mediaPath, framerate,
                         contentHashEarly, ct)
@@ -4121,13 +4121,13 @@ public sealed class UploadPipeline : IPackFiller
 
                 // UP-39: note immediately what THIS source has accepted — before the other source
                 // has answered at all. An abort afterwards no longer takes the mark with it.
-                if (versand.Ok)
+                if (send.Ok)
                 {
-                    MarkSourceUploadNow(source, versand.SourceId, mediaHash, subPos, lang,
+                    MarkSourceUploadNow(source, send.SourceId, mediaHash, subPos, lang,
                         hearingImpaired, forced, loosePath, contentHashEarly);
                 }
 
-                return versand;
+                return send;
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -4184,25 +4184,25 @@ public sealed class UploadPipeline : IPackFiller
             var runningTasks = new Task<UploadResult>[responsible.Count];
             for (int i = 0; i < responsible.Count; i++)
             {
-                runningTasks[i] = Versand(responsible[i], i);
+                runningTasks[i] = Send(responsible[i], i);
             }
 
             var perSource = await Task.WhenAll(runningTasks).ConfigureAwait(false);
-            versandMs = tickWatch.ElapsedMilliseconds; // LG-07
-            allocVersand = GC.GetTotalAllocatedBytes(false); // UP-45
+            sendMs = tickWatch.ElapsedMilliseconds; // LG-07
+            allocSend = GC.GetTotalAllocatedBytes(false); // UP-45
             long heapAfterDispatch = GC.GetTotalMemory(false);
 
             // LG-07: one line per track that shows the time instead of guessing it.
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe] TICK {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {SourceTotal} ms, heap {H1}->{H2} MB, alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0} (LG-07, UP-45, UP-45, UP-45)",
+                "[Sub Scribe] TICK {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Send} ms, total {SourceTotal} ms, heap {H1}->{H2} MB, alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0} (LG-07, UP-45, UP-45, UP-45)",
                 neutralName, lang,
-                qaMs, sourceMs - qaMs, slotMs - sourceMs, versandMs - slotMs, tickWatch.ElapsedMilliseconds,
+                qaMs, sourceMs - qaMs, slotMs - sourceMs, sendMs - slotMs, tickWatch.ElapsedMilliseconds,
                 heapBeforeDispatch / (1024 * 1024), heapAfterDispatch / (1024 * 1024),
                 (allocQa - allocTick) / 1048576.0,
                 (allocatedAtSources - allocQa) / 1048576.0,
                 (allocSlot - allocatedAtSources) / 1048576.0,
-                (allocVersand - allocSlot) / 1048576.0);
+                (allocSend - allocSlot) / 1048576.0);
 
             // RS-02: the anchor for the next slot. Set only when at least one source
             // has accepted the track — a failure without transmission must not cost the cadence
@@ -4217,14 +4217,14 @@ public sealed class UploadPipeline : IPackFiller
 
             for (int i = 0; i < responsible.Count; i++)
             {
-                // QA-10: the answering source travels along in the result — otherwise the caller does not know
+                // QA-10: the answering source travels langs in the result — otherwise the caller does not know
                 // who took it, and formerly only wrote the old prefix „[SubDL]" in front of it.
                 perSource[i].Source = responsible[i];
                 results[responsible[i]] = perSource[i];
             }
         }
 
-        UploadResult? Ergebnis(Configuration.SubtitleProvider provider) =>
+        UploadResult? Result(Configuration.SubtitleProvider provider) =>
             results.TryGetValue(provider, out var e) ? e : null;
 
 // TM-19
@@ -4257,12 +4257,12 @@ public sealed class UploadPipeline : IPackFiller
             }
         }
 
-        bool Genommen(Configuration.SubtitleProvider provider) => Ergebnis(provider) is { Ok: true };
+        bool Taken(Configuration.SubtitleProvider provider) => Result(provider) is { Ok: true };
 
         // CF-23: „did the main search take it" — the source is chosen by its capability, not
         // by its name. Its answer carries the entry id (UP-39).
-        bool subdlGenommen = Api.Endpoints.Provenance.Provider(MainSearchKey) is { } haupt
-            && Genommen(haupt);
+        bool subdlTaken = Api.Endpoints.Provenance.Provider(MainSearchKey) is { } main
+            && Taken(main);
 
         // TM-14: the film address keeps its own „taken" — it is NOT mixed with another
         // address, otherwise its mark would carry the timestamp of a foreign one. And because the site
@@ -4271,7 +4271,7 @@ public sealed class UploadPipeline : IPackFiller
         foreach (var filmEngine in _sources.Engines.Where(e => e.Capabilities.NeedsFilmRecord))
         {
             if (Api.Endpoints.Provenance.Provider(filmEngine.Capabilities.Key) is not { } movieSource
-                || !Genommen(movieSource))
+                || !Taken(movieSource))
             {
                 continue;
             }
@@ -4286,9 +4286,9 @@ public sealed class UploadPipeline : IPackFiller
         // stands who was asked first. If none took it, the most meaningful failure (a
         // „not responsible" report from one source explains nothing when another tries it and does not
         // take it).
-        UploadResult result = sourceOrder.Select(Ergebnis).FirstOrDefault(e => e is { Ok: true })
-            ?? sourceOrder.Select(Ergebnis).FirstOrDefault(e => e is { SkippedItem: false })
-            ?? sourceOrder.Select(Ergebnis).FirstOrDefault(e => e is not null)
+        UploadResult result = sourceOrder.Select(Result).FirstOrDefault(e => e is { Ok: true })
+            ?? sourceOrder.Select(Result).FirstOrDefault(e => e is { SkippedItem: false })
+            ?? sourceOrder.Select(Result).FirstOrDefault(e => e is not null)
             ?? UploadResult.Skipped("no-upload-source");
 
         // CF-16: the statistics count PER SOURCE. The chain asks all responsible sources; how many
@@ -4313,7 +4313,7 @@ public sealed class UploadPipeline : IPackFiller
             // TM-14: the answer with `sd_id`/`subtitle_id` and the id follow-up at mySubtitles belong
             // to SubDL — if tvsubtitles took it alone, there is nothing to read here. The marks
             // of both sources stand further down and hang on `subdlGenommen`/`zweiteGenommen`.
-            if (subdlGenommen && result.Response != null)
+            if (subdlTaken && result.Response != null)
             {
                 var root = result.Response.RootElement;
 
@@ -4339,7 +4339,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 // UP-14
-            if (subdlGenommen && uploadId != null)
+            if (subdlTaken && uploadId != null)
             {
 // UP-14
                 LogUtil.Normal(
@@ -4347,7 +4347,7 @@ public sealed class UploadPipeline : IPackFiller
                     "[Sub Scribe] upload id {Id} from the upload answer for {File} [{Lang}].",
                     uploadId, Path.GetFileName(loosePath ?? mediaPath ?? "?"), lang);
             }
-            else if (subdlGenommen)
+            else if (subdlTaken)
             {
 // UP-39
                 _offeneSubdlIds.Add(new PendingSubdlId(
@@ -4575,7 +4575,7 @@ public sealed class UploadPipeline : IPackFiller
         // download twin: 21.09. reset 02:00 local → fire 02:00 local, +0 min).
         // ScheduleRecoveryFire lets the coordinator dice 30..300 min per fire (crypto
         // RNG, direction-independent), keeping this installation off the 00:00 UTC herd.
-        // SR-24: pass along the source that reported the quota (for the status line; the submission
+        // SR-24: pass langs the source that reported the quota (for the status line; the submission
         // chooses its source per subtitle, no engine list is cut here).
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
             upload: true, effectiveReset.ToUniversalTime(), source);
@@ -4831,35 +4831,35 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>The pairs that are packed at ALL sources of the slot.</returns>
     private HashSet<(string Language, bool HearingImpaired)> PacksOfAllSlotSources(string imdbId, int season)
     {
-        HashSet<(string Language, bool HearingImpaired)>? schnitt = null;
+        HashSet<(string Language, bool HearingImpaired)>? cut = null;
         foreach (var source in PackSlotSources())
         {
             var forSource = PacksOfSource(imdbId, season, source);
-            if (schnitt == null)
+            if (cut == null)
             {
-                schnitt = new HashSet<(string Language, bool HearingImpaired)>(forSource);
+                cut = new HashSet<(string Language, bool HearingImpaired)>(forSource);
                 continue;
             }
 
-            schnitt.IntersectWith(forSource);
+            cut.IntersectWith(forSource);
         }
 
-        return schnitt ?? new HashSet<(string Language, bool HearingImpaired)>();
+        return cut ?? new HashSet<(string Language, bool HearingImpaired)>();
     }
 
     private HashSet<(string Language, bool HearingImpaired)> PacksOf(string imdbId, int season)
     {
         var key = (imdbId, season);
-        if (!_packsInSeason.TryGetValue(key, out var gepackt))
+        if (!_packsInSeason.TryGetValue(key, out var packed))
         {
             _allPacks ??= Registry.PacksBySeason();
-            gepackt = _allPacks.TryGetValue(key, out var isPresent)
+            packed = _allPacks.TryGetValue(key, out var isPresent)
                 ? isPresent
                 : new HashSet<(string Language, bool HearingImpaired)>();
-            _packsInSeason[key] = gepackt;
+            _packsInSeason[key] = packed;
         }
 
-        return gepackt;
+        return packed;
     }
 
     /// <summary>
@@ -4911,8 +4911,8 @@ public sealed class UploadPipeline : IPackFiller
     private HashSet<(string Language, bool HearingImpaired)> LanguagesOf(string imdbId, int season)
     {
         _allLanguages ??= Registry.LanguagePairsBySeason();
-        return _allLanguages.TryGetValue((imdbId, season), out var paare)
-            ? paare
+        return _allLanguages.TryGetValue((imdbId, season), out var pairs)
+            ? pairs
             : new HashSet<(string Language, bool HearingImpaired)>();
     }
 
@@ -4942,11 +4942,11 @@ public sealed class UploadPipeline : IPackFiller
             var parsed = MediaNameParser.Parse(item.Path ?? item.Name);
             string? title = (item as Episode)?.Series?.Name ?? parsed.Title ?? item.Name;
             int? year = parsed.Year ?? (item as Episode)?.Series?.ProductionYear;
-            if (!string.IsNullOrWhiteSpace(title) && year is int bekanntesYear)
+            if (!string.IsNullOrWhiteSpace(title) && year is int knownOneYear)
             {
                 long? epRuntime = item.RunTimeTicks is > 0 ? item.RunTimeTicks / TimeSpan.TicksPerSecond : null;
                 var wasVerified = await _tmdb
-                    .VerifyIdsAgainstTmdbAsync(imdb, tmdb, title, bekanntesYear, true, epRuntime, _config.DownloadRuntimeToleranceSharePercent, parsed.Season, parsed.Episode, ct)
+                    .VerifyIdsAgainstTmdbAsync(imdb, tmdb, title, knownOneYear, true, epRuntime, _config.DownloadRuntimeToleranceSharePercent, parsed.Season, parsed.Episode, ct)
                     .ConfigureAwait(false);
                 // TM-07: report only when the identifier really changes — "TMDb had a
                 // different TMDb identifier" is no correction and read like one.
@@ -4959,7 +4959,7 @@ public sealed class UploadPipeline : IPackFiller
                     LogUtil.Normal(
                         _logger,
                         "[Sub Scribe] season pack: identity checked before the judgement — '{Title}' ({Year}) is {Imdb} on TMDb, the library carries {Library}; the season is judged under the TMDb id (ST-37).",
-                        title, bekanntesYear, result.Imdb, imdb);
+                        title, knownOneYear, result.Imdb, imdb);
                 }
             }
         }
@@ -4989,7 +4989,7 @@ public sealed class UploadPipeline : IPackFiller
         // The same collection the run itself uses (path scope, not library name — RT-03), so the
         // seasons judged here are the seasons this run can actually see.
         // QA-06: reading happens block by block; only season numbers and identifiers are held.
-        int gesehen = 0;
+        int seen = 0;
         var present = new Dictionary<(string ImdbId, int Season), List<int>>();
         var tmdbOf = new Dictionary<(string ImdbId, int Season), string?>();
         // UP-22: the items themselves, one per episode number — a fill-only pack has to reach the
@@ -5001,7 +5001,7 @@ public sealed class UploadPipeline : IPackFiller
             {
                 foreach (var episode in block)
                 {
-                    gesehen++;
+                    seen++;
                     var (imdb, tmdb, season, number, isSeries) = ResolveIdsRaw(episode);
                     if (!isSeries || string.IsNullOrWhiteSpace(imdb) || season < 1 || number < 1)
                     {
@@ -5037,7 +5037,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             walkMs = packTick.ElapsedMilliseconds;
-            LogUtil.Detail(_logger, "[Sub Scribe] PACK — library walk {Count} item(s) in {Ms} ms (LG-07)", gesehen, walkMs);
+            LogUtil.Detail(_logger, "[Sub Scribe] PACK — library walk {Count} item(s) in {Ms} ms (LG-07)", seen, walkMs);
         }
         catch (OperationCanceledException)
         {
@@ -5152,12 +5152,12 @@ public sealed class UploadPipeline : IPackFiller
             }
 
 // SR-05, UP-38
-            var gepackt = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);
+            var packed = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);
             var open = new List<(string Language, bool HearingImpaired)>();
             int alreadyPacked = 0;
             foreach (var (language, hi) in pairs)
             {
-                if (gepackt.Contains((
+                if (packed.Contains((
                         Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(language)
                             ?? (language ?? string.Empty).ToUpperInvariant(),
                         hi)))
@@ -5177,12 +5177,12 @@ public sealed class UploadPipeline : IPackFiller
                 // applies here — otherwise the plan checks the same pair against the files again on the next run.
                 if (Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.StillImpossibleAny(
                         entry.Key.Item1, entry.Key.Item2, pairDay, seasonSignature, episodesInLanguage.Count,
-                        out string pairGrund, out _))
+                        out string pairReason, out _))
                 {
                     LogUtil.Detail(
                         _logger,
                         "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}] unchanged since the last judgement ({Reason}), nothing examined (UP-23)",
-                        entry.Key.Item1, entry.Key.Item2, pairDay, pairGrund);
+                        entry.Key.Item1, entry.Key.Item2, pairDay, pairReason);
                     continue;
                 }
 
@@ -5347,7 +5347,7 @@ public sealed class UploadPipeline : IPackFiller
 
         int pendingList = _offeneSubdlIds.Count;
         var usedHandles = new HashSet<string>(StringComparer.Ordinal);
-        var erledigt = new HashSet<PendingSubdlId>();
+        var finished = new HashSet<PendingSubdlId>();
         int wasHit = 0;
 
         // SR-12: the account bookkeeping runs via the second, narrow contract (account maintenance) — the
@@ -5382,13 +5382,13 @@ public sealed class UploadPipeline : IPackFiller
 
         if (wasHit < pendingList)
         {
-            IReadOnlyList<Sources.SourceSubmission>? veroeffentlicht = null;
+            IReadOnlyList<Sources.SourceSubmission>? published = null;
             try
             {
                 var response = await care
                     .ListAsync(new Sources.SourceSubmissionQuery(Published: true, MaxPages: 2), ct)
                     .ConfigureAwait(false);
-                veroeffentlicht = response.Ok ? response.Submissions : null;
+                published = response.Ok ? response.Submissions : null;
             }
             catch (OperationCanceledException)
             {
@@ -5399,7 +5399,7 @@ public sealed class UploadPipeline : IPackFiller
                 _logger.LogDebug(ex, "[Sub Scribe] deferred upload ids: published list unreadable.");
             }
 
-            wasHit += Assign(veroeffentlicht, "myPublishedSubtitles");
+            wasHit += Assign(published, "myPublishedSubtitles");
         }
 
         LogUtil.Normal(
@@ -5418,15 +5418,15 @@ public sealed class UploadPipeline : IPackFiller
 
         // SR-12: the language crosses the boundary in our ISO spelling, the key of the
         // group carries the source's code — both sides are brought to ISO, then compared.
-        static bool GleicheLanguage(string? sourceLanguage, string? unserCode)
+        static bool IdenticalLanguage(string? sourceLanguage, string? ourCode)
         {
-            if (string.IsNullOrWhiteSpace(sourceLanguage) || string.IsNullOrWhiteSpace(unserCode))
+            if (string.IsNullOrWhiteSpace(sourceLanguage) || string.IsNullOrWhiteSpace(ourCode))
             {
                 return true;
             }
 
             string a = LanguageMapper.Canonical(sourceLanguage) ?? sourceLanguage;
-            string b = LanguageMapper.Canonical(unserCode) ?? unserCode;
+            string b = LanguageMapper.Canonical(ourCode) ?? ourCode;
             return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -5438,17 +5438,17 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             int n = 0;
-            foreach (var gruppe in _offeneSubdlIds
-                         .Where(x => !erledigt.Contains(x))
+            foreach (var group in _offeneSubdlIds
+                         .Where(x => !finished.Contains(x))
                          .OrderBy(x => x.At)
                          .GroupBy(x => (x.ImdbId, x.Season, x.Episode, x.langCode)))
             {
                 var candidates = list
-                    .Where(e => !usedHandles.Contains(e.Handle) && GleicheLanguage(e.Language, gruppe.Key.langCode))
-                    .Where(e => gruppe.Key.ImdbId is null
-                                || string.Equals(e.ImdbId, gruppe.Key.ImdbId, StringComparison.OrdinalIgnoreCase))
-                    .Where(e => gruppe.Key.Season <= 0 || e.Season == gruppe.Key.Season)
-                    .Where(e => gruppe.Key.Episode <= 0 || e.Episode == gruppe.Key.Episode)
+                    .Where(e => !usedHandles.Contains(e.Handle) && IdenticalLanguage(e.Language, group.Key.langCode))
+                    .Where(e => group.Key.ImdbId is null
+                                || string.Equals(e.ImdbId, group.Key.ImdbId, StringComparison.OrdinalIgnoreCase))
+                    .Where(e => group.Key.Season <= 0 || e.Season == group.Key.Season)
+                    .Where(e => group.Key.Episode <= 0 || e.Episode == group.Key.Episode)
                     .OrderBy(e => e.CreatedAtUtc)
                     .ToList();
                 if (candidates.Count == 0)
@@ -5456,7 +5456,7 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                foreach (var p in gruppe.OrderBy(x => x.At))
+                foreach (var p in group.OrderBy(x => x.At))
                 {
                     // First the release name, then the time: the same grip as in ResolveOwnUploadIdAsync,
                     // only without a network call per track.
@@ -5469,7 +5469,7 @@ public sealed class UploadPipeline : IPackFiller
                     }
 
                     usedHandles.Add(hit.Handle);
-                    erledigt.Add(p);
+                    finished.Add(p);
                     string id = hit.Handle;
 
                     // UP-14/UP-14: the same information as formerly per upload — only now for all
@@ -5765,28 +5765,28 @@ public sealed class UploadPipeline : IPackFiller
         out int carried,
         out string missing)
     {
-        var steckbrief = SeasonCensus(imdbId, season, aired);
-        string kanon = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(lang)
+        var profile = SeasonCensus(imdbId, season, aired);
+        string canon = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(lang)
                        ?? (lang ?? string.Empty).ToUpperInvariant();
 
-        var fehlend = new List<int>();
+        var missingEpisodes = new List<int>();
         int da = 0;
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
-            if (steckbrief.TryGetValue(episode, out var languages) && languages.Contains((kanon, hearingImpaired)))
+            if (profile.TryGetValue(episode, out var languages) && languages.Contains((canon, hearingImpaired)))
             {
                 da++;
             }
             else
             {
-                fehlend.Add(episode);
+                missingEpisodes.Add(episode);
             }
         }
 
         carried = da;
-        missing = fehlend.Count == 0 ? "-" : string.Join(",", fehlend);
+        missing = missingEpisodes.Count == 0 ? "-" : string.Join(",", missingEpisodes);
         _lastMissingEpisodes = missing;
-        return fehlend.Count == 0 && steckbrief.Count > 0;
+        return missingEpisodes.Count == 0 && profile.Count > 0;
     }
 
     /// <summary>
@@ -5939,7 +5939,7 @@ public sealed class UploadPipeline : IPackFiller
                 files[index], imdbId, season, episode, lang, hearingImpaired, ct).ConfigureAwait(false);
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe-Probe] episode {Imdb} S{Season}E{Episode} [{Lang}] — {Mb:0.0} MB allocated, {Ergebnis} (SR-46)",
+                "[Sub Scribe-Probe] episode {Imdb} S{Season}E{Episode} [{Lang}] — {Mb:0.0} MB allocated, {Result} (SR-46)",
                 imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
                 (GC.GetTotalAllocatedBytes(false) - allocatedBeforeEpisode) / 1048576.0,
                 member == null ? "no member: " + (why ?? "-") : "member");
@@ -6006,7 +6006,7 @@ public sealed class UploadPipeline : IPackFiller
             // the one that has the pair. If another source still demands it, the track is unpacked and the pack
             // can be built.
             var alreadyRefused = fillPositions
-                .Where(position => TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true))
+                .Where(position => TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, perPack: true))
                 .ToList();
             if (alreadyRefused.Count > 0)
             {
@@ -6064,7 +6064,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         var cachedTexts = new Dictionary<int, string?>();
-        var fehlend = new List<int>();
+        var missing = new List<int>();
         // UP-45: what the member path requests per episode — track list, disk, check.
         long allocMember = GC.GetTotalAllocatedBytes(false);
 
@@ -6092,7 +6092,7 @@ public sealed class UploadPipeline : IPackFiller
             }
             else
             {
-                fehlend.Add(position);
+                missing.Add(position);
             }
         }
 
@@ -6101,9 +6101,9 @@ public sealed class UploadPipeline : IPackFiller
             "[Sub Scribe-Probe] member {Imdb} S{Season}E{Episode} [{Lang}] — streams+disk {Mb:0.0} MB, {Hit} from disk, {Miss} missing (UP-45)",
             imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
             (GC.GetTotalAllocatedBytes(false) - allocMember) / 1048576.0,
-            cachedTexts.Count, fehlend.Count);
+            cachedTexts.Count, missing.Count);
 
-        if (fehlend.Count > 0)
+        if (missing.Count > 0)
         {
             var (extracted, exit) = await FfmpegTools
                 .ExtractAllAsync(_ffmpegPath, mediaPath, allTracks, _logger, _config, ct)
@@ -6771,7 +6771,7 @@ public sealed class UploadPipeline : IPackFiller
     private HashSet<(string Language, bool HearingImpaired)> PacksOfSource(string imdbId, int season, string source)
     {
         var key = (imdbId, season, source);
-        if (!_packsInSeasonSource.TryGetValue(key, out var gepackt))
+        if (!_packsInSeasonSource.TryGetValue(key, out var packed))
         {
             if (!_allPacksSource.TryGetValue(source, out var allItems))
             {
@@ -6779,13 +6779,13 @@ public sealed class UploadPipeline : IPackFiller
                 _allPacksSource[source] = allItems;
             }
 
-            gepackt = allItems.TryGetValue((imdbId, season), out var isPresent)
+            packed = allItems.TryGetValue((imdbId, season), out var isPresent)
                 ? isPresent
                 : new HashSet<(string Language, bool HearingImpaired)>();
-            _packsInSeasonSource[key] = gepackt;
+            _packsInSeasonSource[key] = packed;
         }
 
-        return gepackt;
+        return packed;
     }
 
     /// <summary>
@@ -7263,7 +7263,7 @@ public sealed class UploadPipeline : IPackFiller
 
             var limiter = new GlobalRateLimiter(cfg.UploadsPerHour, cfg.MinCallPauseSec);
 
-            var einsendungen = new System.Collections.Generic.List<(Sources.ISourceMaintenance Owner, Sources.SourceSubmission Entry)>();
+            var submissions = new System.Collections.Generic.List<(Sources.ISourceMaintenance Owner, Sources.SourceSubmission Entry)>();
             bool readCounts = false;
             string? readError = null;
             foreach (var maintenance in care.Maintenance)
@@ -7287,7 +7287,7 @@ public sealed class UploadPipeline : IPackFiller
                         continue;
                     }
 
-                    einsendungen.AddRange(answer.Submissions.Select(e => (maintenance, e)));
+                    submissions.AddRange(answer.Submissions.Select(e => (maintenance, e)));
                     readCounts = true;
                 }
                 catch (OperationCanceledException)
@@ -7312,8 +7312,8 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // SR-12: every row remembers WHOSE account it belongs to — a withdrawal goes via the
-            // contract it came from. No source comparison, only the grip it brings along.
-            var rejectedEntries = einsendungen
+            // contract it came from. No source comparison, only the grip it brings langs.
+            var rejectedEntries = submissions
                 .Where(o => o.Entry.State == Sources.SubmissionState.Rejected)
                 .ToList();
 
@@ -7402,7 +7402,7 @@ public sealed class UploadPipeline : IPackFiller
                 pagesWalked, remappedHandles);
 
 
-            LogUtil.Normal(logger, "[Sub Scribe] Upload postprocessing: fetched {Total} mySubtitles entries, {Rejected} rejected to clean up.", einsendungen.Count, rejectedEntries.Count);
+            LogUtil.Normal(logger, "[Sub Scribe] Upload postprocessing: fetched {Total} mySubtitles entries, {Rejected} rejected to clean up.", submissions.Count, rejectedEntries.Count);
 
 // UP-44, UP-52
             int unmatchedDeleted = 0, failedToDelete = 0;
@@ -7423,9 +7423,9 @@ public sealed class UploadPipeline : IPackFiller
                     await limiter.PauseAsync(ct).ConfigureAwait(false);
                     var delStart = DateTime.UtcNow;
                     using var deleteCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                    var widerruf = await owner.WithdrawAsync(rejected.Handle, deleteCts.Token).ConfigureAwait(false);
-                    deleted = widerruf.Ok;
-                    if (!deleted && widerruf.Reason is { Length: > 0 } reason)
+                    var revoke = await owner.WithdrawAsync(rejected.Handle, deleteCts.Token).ConfigureAwait(false);
+                    deleted = revoke.Ok;
+                    if (!deleted && revoke.Reason is { Length: > 0 } reason)
                     {
                         LogUtil.Detail(
                             logger,
@@ -7568,18 +7568,18 @@ public sealed class UploadPipeline : IPackFiller
     /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The last answer, whether it succeeded, and whether the title was closed.</returns>
-    private Task<(T Ergebnis, bool Gelungen, bool IsFinished)> WithTitleLeaderAsync<T>(
+    private Task<(T Result, bool Succeeded, bool IsFinished)> WithTitleLeaderAsync<T>(
         string source,
         string titleId,
         Func<Task<T>> currentAttempt,
-        Func<T, bool> gelungen,
+        Func<T, bool> succeeded,
         Func<T, string?> reason,
         Func<T, bool>? alreadyOccupied,
-        Func<T, bool>? stoerung,
+        Func<T, bool>? disturbance,
         Action betweenAttempts,
         CancellationToken ct) =>
         // TM-18: the ladder itself stands in TitleLadder — the container path needs the same one.
-        TitleLadder.FahreAsync(source, titleId, currentAttempt, gelungen, reason, alreadyOccupied, stoerung,
+        TitleLadder.DriveAsync(source, titleId, currentAttempt, succeeded, reason, alreadyOccupied, disturbance,
             betweenAttempts, _config.DryRun, _config.LogMode, _logger, ct);
 
     /// <summary>
@@ -7601,11 +7601,11 @@ public sealed class UploadPipeline : IPackFiller
         //     all others do not.
         // The request itself is the same for every source — it already went to the engine before.
         Sources.SourceCapabilities caps = CapsOf(source);
-        bool familienAddress = caps.Family.Length > 0;
+        bool familiesAddress = caps.Family.Length > 0;
         string seriesBasis = isSeries
             ? Sources.SourceNeutral.SeriesBase(SeriesTitleFromPath(mediaPath), season, episode, releaseName)
             : string.Empty;
-        string fileName = familienAddress
+        string fileName = familiesAddress
             ? SourceFileName(source, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash,
                 hearingImpaired, releaseName, seriesBasis)
             : neutralName;
@@ -7614,7 +7614,7 @@ public sealed class UploadPipeline : IPackFiller
         // (create title, series number, language set of the site) — that stays until step B merges the endpoint
         // classes. It is the only remaining switch, and it asks the SEAT
         // (Family) and the peculiarity (NeedsFilmRecord) — never a source name.
-        if (familienAddress)
+        if (familiesAddress)
         {
             if (caps.NeedsFilmRecord)
             {
@@ -7736,7 +7736,7 @@ public sealed class UploadPipeline : IPackFiller
     /// SR-14: IF THE FILM IS MISSING, THE SEND REQUEST CREATES IT — not this file. The request carries the
     /// title question (<see cref="Sources.SourceSendRequest.EnsureTitle"/>); if the site searches and creates it, so
     /// it asks <see cref="Api.Endpoints.MsubMovieLookup"/> and reports neutrally back what happened
-    /// (<see cref="Sources.SourceTitleAnswer"/>). The FLOW passes the stored number along and writes
+    /// (<see cref="Sources.SourceTitleAnswer"/>). The FLOW passes the stored number langs and writes
     /// the new one itself — it reads and writes the stock, the site does not know it. The
     /// branch is only entered when the upload switch of the film address is on (gate of the chain, <c>SourceAllowed</c>);
     /// a dry run creates nothing and decides nothing.
@@ -7841,7 +7841,7 @@ public sealed class UploadPipeline : IPackFiller
             ? Registry.GetMedia(mediaHash!)?.MsubMovieId
             : Registry.MsubMovieIdAtPath(mediaPath);
 
-        var (answer, msubGelungen, msubClosed) = await WithTitleLeaderAsync(
+        var (answer, msubSucceeded, msubClosed) = await WithTitleLeaderAsync(
                 "moviesubtitles",
                 msubTitleId,
                 () => SendAsync(
@@ -8050,15 +8050,15 @@ public sealed class UploadPipeline : IPackFiller
         bool forced,
         RunSummary summary)
     {
-        if (!_itemGedaechtnis.TryGetValue(contentHash, out var merke))
+        if (!_itemGedaechtnis.TryGetValue(contentHash, out var note))
         {
             return false;
         }
 
-        bool fromSubdl = merke.Source == Configuration.SubtitleProvider.Subdl;
-        bool fromTvst = merke.Source == Configuration.SubtitleProvider.TvSubtitles;
-        bool fromMsub = merke.Source == Configuration.SubtitleProvider.MovieSubtitles;
-        bool fromOs = merke.Source == Configuration.SubtitleProvider.OpenSubtitles;
+        bool fromSubdl = note.Source == Configuration.SubtitleProvider.Subdl;
+        bool fromTvst = note.Source == Configuration.SubtitleProvider.TvSubtitles;
+        bool fromMsub = note.Source == Configuration.SubtitleProvider.MovieSubtitles;
+        bool fromOs = note.Source == Configuration.SubtitleProvider.OpenSubtitles;
 
         if (isLoose && !string.IsNullOrEmpty(loosePath))
         {
@@ -8066,28 +8066,28 @@ public sealed class UploadPipeline : IPackFiller
                 contentHash, mediaHash, lang, hearingImpaired, forced,
                 SubtitleStatus.Uploaded,
                 fileName: Path.GetFileName(loosePath), path: loosePath,
-                subdlUploadId: fromSubdl ? merke.SourceId : null,
-                subdlUploadedAt: fromSubdl ? merke.At : null,
-                tvSubtitlesUploadId: fromTvst ? merke.SourceId : null,
-                tvSubtitlesUploadedAt: fromTvst ? merke.At : null,
-                moviesubtitlesUploadId: fromMsub ? merke.SourceId : null,
-                moviesubtitlesUploadedAt: fromMsub ? merke.At : null,
-                osUploadId: fromOs ? merke.SourceId : null,
-                osUploadedAt: fromOs ? merke.At : null));
+                subdlUploadId: fromSubdl ? note.SourceId : null,
+                subdlUploadedAt: fromSubdl ? note.At : null,
+                tvSubtitlesUploadId: fromTvst ? note.SourceId : null,
+                tvSubtitlesUploadedAt: fromTvst ? note.At : null,
+                moviesubtitlesUploadId: fromMsub ? note.SourceId : null,
+                moviesubtitlesUploadedAt: fromMsub ? note.At : null,
+                osUploadId: fromOs ? note.SourceId : null,
+                osUploadedAt: fromOs ? note.At : null));
         }
         else
         {
             Registry.MarkAndFlush(() => Registry.MarkEmbed(
                 mediaHash, subPos, lang, hearingImpaired,
                 SubtitleStatus.Uploaded, contentHash: contentHash,
-                subdlUploadId: fromSubdl ? merke.SourceId : null,
-                subdlUploadedAt: fromSubdl ? merke.At : null,
-                tvSubtitlesUploadId: fromTvst ? merke.SourceId : null,
-                tvSubtitlesUploadedAt: fromTvst ? merke.At : null,
-                moviesubtitlesUploadId: fromMsub ? merke.SourceId : null,
-                moviesubtitlesUploadedAt: fromMsub ? merke.At : null,
-                osUploadId: fromOs ? merke.SourceId : null,
-                osUploadedAt: fromOs ? merke.At : null));
+                subdlUploadId: fromSubdl ? note.SourceId : null,
+                subdlUploadedAt: fromSubdl ? note.At : null,
+                tvSubtitlesUploadId: fromTvst ? note.SourceId : null,
+                tvSubtitlesUploadedAt: fromTvst ? note.At : null,
+                moviesubtitlesUploadId: fromMsub ? note.SourceId : null,
+                moviesubtitlesUploadedAt: fromMsub ? note.At : null,
+                osUploadId: fromOs ? note.SourceId : null,
+                osUploadedAt: fromOs ? note.At : null));
         }
 
         summary.RejectedCandidates++; // LG-04: a candidate that did not need a fresh network call.
@@ -8190,7 +8190,7 @@ public sealed class UploadPipeline : IPackFiller
     /// in the log.
     /// </para>
     /// <para>
-    /// `hi` travels along as a field of the WHOLE container: the collector forms one
+    /// `hi` travels langs as a field of the WHOLE container: the collector forms one
     /// pack per (language, variant), so a container is never half HI (SR-05).
     /// </para>
     /// </summary>
@@ -8343,7 +8343,7 @@ public sealed class UploadPipeline : IPackFiller
             return null;
         }
 
-        if (year is not int unser || string.IsNullOrWhiteSpace(title))
+        if (year is not int our || string.IsNullOrWhiteSpace(title))
         {
             // Without a known year we cannot verify — keep the stored value.
             // Creation itself is blocked by TvstShowLookup for unknown years (SR-46-addendum 2).
@@ -8355,14 +8355,14 @@ public sealed class UploadPipeline : IPackFiller
             var years = await _tvstClient.ShowYearsAsync(ct).ConfigureAwait(false);
             if (years.TryGetValue(id, out ShowYears? entry))
             {
-                if (unser == entry.First)
+                if (our == entry.First)
                 {
                     return stored;
                 }
 
                 _logger.LogWarning(
                     "[tvsubtitles] stored show {Id} for \"{Name}\" starts in {First}, not {Year} — deleting from store (SR-27, SR-46)",
-                    id, title, entry.First, unser);
+                    id, title, entry.First, our);
                 if (!_config.DryRun)
                 {
                     Registry.MarkAndFlush(() => Registry.ClearTvstShowId(mediaHash, mediaPath));
@@ -8466,7 +8466,7 @@ public sealed class UploadPipeline : IPackFiller
         string? knownSeriesId = await VerifiedTvstShowIdAsync(
             mediaHash, mediaPath, series.Name, series.FirstAirYear, ct).ConfigureAwait(false);
 
-        var (answer, tvstGelungen, tvstClosed) = await WithTitleLeaderAsync(
+        var (answer, tvstSucceeded, tvstClosed) = await WithTitleLeaderAsync(
                 "tvsubtitles",
                 tvstTitleId,
                 () => SendAsync(
@@ -8585,7 +8585,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>True when this source is enabled via the upload switch.</returns>
     /// <summary>
     /// ST-35 (operator announcement 22.11.2026: „Only subdl drops out"): the switch of the source AND — whether it
-    /// still plays along in this run. An exhausted SubDL account takes only SubDL out of the run; the
+    /// still plays langs in this run. An exhausted SubDL account takes only SubDL out of the run; the
     /// remaining sources keep sending, because their send uses no SubDL quota.
     /// </summary>
     private bool SourceAllowed(Configuration.SubtitleProvider provider) =>
@@ -8721,7 +8721,7 @@ public sealed class UploadPipeline : IPackFiller
     /// order comes from <see cref="Api.Endpoints.SourceOrder"/> and no longer from a
     /// two-value comparison. Until now an array with exactly two sources stood here; a third source
     /// would never have appeared in it. The chain itself already ran over the list — it thus took the new
-    /// source along without a change.
+    /// source langs without a change.
     /// </para>
     /// <para>
     /// TM-14 (operator clarification 15.11.2026: „Tvst is splitted into tvst and moviesub itself"): the
@@ -8879,7 +8879,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>True when the refusal blocks the track for all sources.</returns>
     /// <param name="fuerPack">True when the question is asked for the SEASON PACK.</param>
     private bool TrackIsLocked(
-        string? mediaHash, int position, string language, bool hearingImpaired, bool isSeries, bool fuerPack = false)
+        string? mediaHash, int position, string language, bool hearingImpaired, bool isSeries, bool perPack = false)
     {
         if (mediaHash is null)
         {
@@ -8896,7 +8896,7 @@ public sealed class UploadPipeline : IPackFiller
         // uploaded subtitle may ADDITIONALLY go into the pack once more. The two reasons that say exactly
         // that („already at a source") therefore do not block the pack. Everything else
         // (too small, QA, extraction failed, language table) stays blocked — there the content is missing.
-        if (fuerPack
+        if (perPack
             && (reason == RejectReason.SelfEcho || reason == RejectReason.DuplicateContent))
         {
             return false;
@@ -8996,7 +8996,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="loosePath">Full sidecar path; null for embedded tracks.</param>
     /// <param name="forced">Forced flag for a sidecar; false for embedded tracks.</param>
     /// <param name="logFileName">File name to use in the log line.</param>
-    private void SchliesseSelfEchoPosition(
+    private void CloseSelfEchoPosition(
         RunSummary summary, string? mediaHash, int subPos, string lang, bool streamHi, bool isSeries,
         string? contentHash = null, string? loosePath = null, bool forced = false,
         string? logFileName = null)
@@ -9171,17 +9171,17 @@ public sealed class UploadPipeline : IPackFiller
         bool languageFilterApplied = sources.Count < allSources.Count;
         // Without a switched-on source there is no open one: then every evidence in the stock counts, so that a
         // run with the upload switched off does not refuse the content as "uploaded nowhere".
-        var beleg = (sources.Count > 0 ? sources : UploadSourceOrder(isSeries: null).ToList())
+        var proof = (sources.Count > 0 ? sources : UploadSourceOrder(isSeries: null).ToList())
             .Where(source => Registry.IsContentUploadedFor(contentHash, source))
             .ToList();
 
-        if (beleg.Count == 0)
+        if (proof.Count == 0)
         {
 // TM-12, UP-40
-            string? herkunftWithoutBeleg = Registry.GetOrigin(contentHash).Origin;
+            string? originWithoutProof = Registry.GetOrigin(contentHash).Origin;
             // ST-45: the provenance question applies equally to all sources — it is asked ONCE,
             // not per source (MayUpload no longer has a target parameter).
-            var stillAllowed = Api.Endpoints.Provenance.MayUpload(herkunftWithoutBeleg)
+            var stillAllowed = Api.Endpoints.Provenance.MayUpload(originWithoutProof)
                 ? sources.ToList()
                 : new List<Configuration.SubtitleProvider>();
             if (stillAllowed.Count > 0)
@@ -9200,12 +9200,12 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         // The same provenance the chain also reads (TM-12) — here only as the question "may this source take it".
-        string? herkunft = Registry.GetOrigin(contentHash).Origin;
-        var pendingList = Api.Endpoints.Provenance.MayUpload(herkunft)
-            ? sources.Where(source => !beleg.Contains(source)).ToList()
+        string? origin = Registry.GetOrigin(contentHash).Origin;
+        var pendingList = Api.Endpoints.Provenance.MayUpload(origin)
+            ? sources.Where(source => !proof.Contains(source)).ToList()
             : new List<Configuration.SubtitleProvider>();
 
-        var occupiedEntries = beleg.ToList();
+        var occupiedEntries = proof.ToList();
         // UP-37: if the last open source drops out only because of its language list, the verdict carries
         // this reason — the pair is then decided for it, not „still open".
         if (pendingList.Count == 0 && languageFilterApplied)

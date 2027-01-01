@@ -194,14 +194,14 @@ public sealed class SourceRegistry
         }
 
         // ST-29: the same carry-over for packs and report, marker of its own.
-        var faehigkeiten = SourceSettingsSeed.EnsureCapabilitySwitches(context.DataFolder, config);
-        if (faehigkeiten.Count > 0)
+        var capabilities = SourceSettingsSeed.EnsureCapabilitySwitches(context.DataFolder, config);
+        if (capabilities.Count > 0)
         {
             context.Logger?.LogInformation(
                 "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own file "
                 + "(ST-29): {Keys}",
-                faehigkeiten.Count,
-                string.Join(", ", faehigkeiten));
+                capabilities.Count,
+                string.Join(", ", capabilities));
         }
 
         // SR-05: SubDL always sits in the pack slot — this source's switch decides one level
@@ -280,7 +280,7 @@ public sealed class SourceRegistry
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var gehoert = new ISourceEngine[]
+        var belongs = new ISourceEngine[]
         {
             // SR-29: the order in which the sources are asked is the seat row — this list is the
             // second bearer of the same statement (the check run compares both lists, T476).
@@ -304,7 +304,7 @@ public sealed class SourceRegistry
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
-        return new SourceRegistry(gehoert, care, StatusEngines(context, subdlSettings), wyzie);
+        return new SourceRegistry(belongs, care, StatusEngines(context, subdlSettings), wyzie);
     }
 
     /// <summary>
@@ -592,7 +592,7 @@ public sealed class SourceRegistry
             // SR-41: the strike guard sits between the answer cache and the logging wrapper.
             // Without this step Engine<T>() would no longer find the concrete source (measured
             // 26.12.2026: NullReferenceException in the sources run, 33 instead of 616 checks).
-            .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
+            .Select(e => e is StrikeGuardEngine guard ? guard.Inner : e)
             .Select(e => e is AuditedSourceEngine handlerStub ? handlerStub.Inner : e)
             .OfType<T>()
             .FirstOrDefault();

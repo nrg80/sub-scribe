@@ -124,10 +124,10 @@ internal static class Program
         /// </summary>
         public bool SeasonCensusCarries(string imdbId, int season, IReadOnlyList<int> aired, string lang, bool hearingImpaired, out int carried, out string missing)
         {
-            bool traegt = InFiles.Contains((lang, hearingImpaired));
-            carried = traegt ? aired.Count : 0;
-            missing = traegt ? "-" : string.Join(",", aired);
-            return traegt;
+            bool carries = InFiles.Contains((lang, hearingImpaired));
+            carried = carries ? aired.Count : 0;
+            missing = carries ? "-" : string.Join(",", aired);
+            return carries;
         }
 
         public Task<SeasonPackCoordinator.Candidate?> FillAsync(
@@ -680,12 +680,12 @@ internal static class Program
         // SR-05: the fill path has nothing to add — what it would carry is already above.
         // Therefore FillAsync only collects and does not send itself; singles (UploadSinglesAsync) are
         // called only by the buffer path, and SendAsync reports the case only as SinglesFallback.
-        int fillNurStart = coordinator.IndexOf("public async Task<PackPlan?> FillAsync(", StringComparison.Ordinal);
-        int fillNurEnd = coordinator.IndexOf("public async Task<PackSend> SendAsync(", StringComparison.Ordinal);
-        string fillNur = fillNurStart > 0 && fillNurEnd > fillNurStart ? coordinator[fillNurStart..fillNurEnd] : string.Empty;
-        Check(fillNur.Length > 0
-              && !fillNur.Contains("UploadSinglesAsync(", StringComparison.Ordinal)
-              && !fillNur.Contains("UploadAsync(", StringComparison.Ordinal),
+        int fillOnlyStart = coordinator.IndexOf("public async Task<PackPlan?> FillAsync(", StringComparison.Ordinal);
+        int fillOnlyEnd = coordinator.IndexOf("public async Task<PackSend> SendAsync(", StringComparison.Ordinal);
+        string fillOnly = fillOnlyStart > 0 && fillOnlyEnd > fillOnlyStart ? coordinator[fillOnlyStart..fillOnlyEnd] : string.Empty;
+        Check(fillOnly.Length > 0
+              && !fillOnly.Contains("UploadSinglesAsync(", StringComparison.Ordinal)
+              && !fillOnly.Contains("UploadAsync(", StringComparison.Ordinal),
             "a fill-only season re-sends nothing when the container is refused");
         Check(pipeline.Contains("FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)", StringComparison.Ordinal),
             "UP-20/SR-05: the packs go up first, before the item loop and before the buffers are flushed — and ONE collection feeds every source");
@@ -866,7 +866,7 @@ internal static class Program
             "UP-21: quality, frame rate and release group are readable without extracting anything");
         // UP-40: the filler asks the same block, but for the PACK — an already uploaded
         // single no longer blocks the track there.
-        Check(uploadSrc.Contains("TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true)"),
+        Check(uploadSrc.Contains("TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, perPack: true)"),
             "UP-12/UP-40: the fill asks the reject store before it extracts — and only for the source that owns the verdict");
         Check(uploadSrc.Contains("every track of this language is already refused in the store, nothing is extracted"),
             "UP-12: a language whose tracks are all refused costs no extraction at all");
@@ -1069,7 +1069,7 @@ internal static class Program
         // QA-15: the finding is not reported; the hit is dropped — and counted.
         Check(subdlClient.Contains("LastRejectedByFormat++", StringComparison.Ordinal),
             "QA-15: a hit whose field shape is not as documented is rejected");
-        Check(subdlClient.Contains("LastJsonMismatches = befund", StringComparison.Ordinal),
+        Check(subdlClient.Contains("LastJsonMismatches = finding", StringComparison.Ordinal),
             "QA-15: the rejected hits keep their sub and attribute for the log");
         string dlSource = File.ReadAllText(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
@@ -1080,12 +1080,12 @@ internal static class Program
             "QA-15: the count reaches the run's closing line");
 
 // QA-15
-        string sauber = """
+        string clean = """
         { "url": "/subtitle/1-2.zip", "release_name": "X", "language": "de", "season": 1, "episode": 2,
           "framerate": 2, "fps": "23.976", "hi": true, "full_season": false, "download_count": 12,
           "unpack_files": [ { "file_n_id": "abc", "season": 1, "episode": 2, "hi": false, "size": 100 } ] }
         """;
-        using (var doc = System.Text.Json.JsonDocument.Parse(sauber))
+        using (var doc = System.Text.Json.JsonDocument.Parse(clean))
         {
             var findings = Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.Check(doc.RootElement);
             Check(findings.Count == 0,
@@ -1095,12 +1095,12 @@ internal static class Program
                 "QA-15: the finding can name its subtitle (id, release name, language)");
         }
 
-        string falsch = """
+        string wrong = """
         { "url": "/subtitle/9-9.zip", "release_name": "Y", "language": "de",
           "season": "3", "framerate": 23.98, "hi": "true", "author": ["a"],
           "unpack_files": [ { "file_n_id": "abc", "season": 1.5 } ] }
         """;
-        using (var doc = System.Text.Json.JsonDocument.Parse(falsch))
+        using (var doc = System.Text.Json.JsonDocument.Parse(wrong))
         {
             var findings = Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.Check(doc.RootElement);
             Check(findings.Count == 5,
@@ -1209,10 +1209,10 @@ internal static class Program
 
             // The real container: the coordinator builds it in a private helper method, the site
             // reads the episodes from the entry names. Both are really executed here.
-            var zipMacher = typeof(SeasonPackCoordinator).GetMethod(
+            var zipMaker = typeof(SeasonPackCoordinator).GetMethod(
                 "BuildZip",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Check(zipMacher != null, "SR-05: the container is built in one place");
+            Check(zipMaker != null, "SR-05: the container is built in one place");
 
             var members = new List<(string FileName, string Srt)>
             {
@@ -1220,7 +1220,7 @@ internal static class Program
                 ("tt1.S01E02.bbbb2222.EN.srt", "1\r\n00:00:01,000 --> 00:00:02,000\r\nB\r\n"),
                 ("tt1.S01E03.cccc3333.EN.SDH.srt", "1\r\n00:00:01,000 --> 00:00:02,000\r\nC\r\n"),
             };
-            byte[] zip = (byte[])zipMacher!.Invoke(null, new object[] { members })!;
+            byte[] zip = (byte[])zipMaker!.Invoke(null, new object[] { members })!;
             var episodeNos = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.EpisodesInZip(zip);
             Check(zip.Length > 0 && episodeNos.SequenceEqual(new[] { 1, 2, 3 }),
                 "SR-05: the entries are the episode file names, and the site's own reader finds every episode in them ("
@@ -1231,7 +1231,7 @@ internal static class Program
                 Check(readValue.Entries.Count == 3
                       && readValue.Entries.All(e => e.FullName.EndsWith(".srt", StringComparison.Ordinal))
                       && readValue.Entries.Select(e => e.FullName).SequenceEqual(members.Select(m => m.FileName)),
-                    "SR-05: one entry per episode, named exactly like the single upload's file — nothing else rides along");
+                    "SR-05: one entry per episode, named exactly like the single upload's file — nothing else rides langs");
             }
 
             // The episode file names come from the same function as for single upload — with season,
@@ -1244,9 +1244,9 @@ internal static class Program
 
             // The dispatch: ONE job with AsPack=true to the engine — with the number that the run
             // resolved, the finished container and the pack name in the release field.
-            int packVersand = tvstPipe.IndexOf("private async Task<Sources.SourcePackRequest> PackRequestForAsync(", StringComparison.Ordinal);
-            int packEnd = packVersand < 0 ? -1 : tvstPipe.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", packVersand, StringComparison.Ordinal);
-            string sender = packVersand < 0 || packEnd < 0 ? string.Empty : tvstPipe[packVersand..packEnd];
+            int packSend = tvstPipe.IndexOf("private async Task<Sources.SourcePackRequest> PackRequestForAsync(", StringComparison.Ordinal);
+            int packEnd = packSend < 0 ? -1 : tvstPipe.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", packSend, StringComparison.Ordinal);
+            string sender = packSend < 0 || packEnd < 0 ? string.Empty : tvstPipe[packSend..packEnd];
             Check(sender.Contains("AsPack = true", StringComparison.Ordinal)
                   // SR-14: the number comes from the store; if missing, the engine creates it on request.
                   && sender.Contains("MediaId = knownSeriesId", StringComparison.Ordinal)
@@ -1271,16 +1271,16 @@ internal static class Program
                   && tvstPipe.IndexOf("var excluded = _sources.PackSlotExcluded();", tvstSlot, StringComparison.Ordinal) > tvstSlot,
                 "SR-05/SR-05/ST-36: the second source joins the SAME slot, from the switch alone — the run's kind no longer decides");
 
-            int pairLoop = tvstPipe.IndexOf("foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)", StringComparison.Ordinal);
-            int sammler = pairLoop < 0 ? -1 : tvstPipe.IndexOf("FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)", pairLoop, StringComparison.Ordinal);
-            Check(pairLoop > 0 && sammler > pairLoop
+            int pairLoop = tvstPipe.IndexOf("foreach (var (packImdb, packSeason, packLang, packHi) in packPairs)", StringComparison.Ordinal);
+            int collector = pairLoop < 0 ? -1 : tvstPipe.IndexOf("FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)", pairLoop, StringComparison.Ordinal);
+            Check(pairLoop > 0 && collector > pairLoop
                   && tvstPipe.IndexOf("PlanPacksFromStore(completeSeasons, sources: slotSources)", tvstSlot, StringComparison.Ordinal) > tvstSlot,
                 "SR-05: ONE loop over the pairs, ONE collection per pair, and the plan asks every source of the slot");
 
-            int whenAll = sammler < 0 ? -1 : tvstPipe.IndexOf("await Task.WhenAll(packRuns).ConfigureAwait(false);", sammler, StringComparison.Ordinal);
-            Check(whenAll > sammler
-                  && tvstPipe.IndexOf("return await packCoordinator.SendAsync(plan, source, runCt).ConfigureAwait(false);", sammler, StringComparison.Ordinal) > sammler
-                  && tvstPipe.IndexOf("Random.Shared.Next(1, packOffsetMs + 1)", sammler, StringComparison.Ordinal) > sammler,
+            int whenAll = collector < 0 ? -1 : tvstPipe.IndexOf("await Task.WhenAll(packRuns).ConfigureAwait(false);", collector, StringComparison.Ordinal);
+            Check(whenAll > collector
+                  && tvstPipe.IndexOf("return await packCoordinator.SendAsync(plan, source, runCt).ConfigureAwait(false);", collector, StringComparison.Ordinal) > collector
+                  && tvstPipe.IndexOf("Random.Shared.Next(1, packOffsetMs + 1)", collector, StringComparison.Ordinal) > collector,
                 "SR-05: both containers leave in the SAME slot, simultaneously (Task.WhenAll) and with the 0-5 % offset of UP-39");
 
             Check(!tvstPipe.Contains("FillOnlyAsync", StringComparison.Ordinal)
@@ -1288,7 +1288,7 @@ internal static class Program
                 "SR-05: the second pack phase is gone — no second plan, no second collector loop, no two sources in sequence");
 
             Check(tvstPipe.Contains("packCoordinator.PackRequest = PackRequestForAsync;", StringComparison.Ordinal)
-                  && tvstPipe.Contains("geplantProSeason[(packImdb, packSeason)]", StringComparison.Ordinal),
+                  && tvstPipe.Contains("plannedProSeason[(packImdb, packSeason)]", StringComparison.Ordinal),
                 "ST-26: the run wires the request builder, and a tvst pair counts as the season's one line (LG-10)");
         }
 
@@ -1299,11 +1299,11 @@ internal static class Program
 
             // The collector runs ONCE even if two sources are in the slot: eight episodes, not
             // sixteen — that is the difference to the two phases of 12.2.0.8.
-            var einmalFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
-            var einmalLog = new List<string>();
-            var einmal = NewCoordinator(einmalLog, complete, packable, einmalFiller, dryConfig);
-            var plan = einmal.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
-            Check(plan != null && einmalFiller.Calls.Count == 8,
+            var onceFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
+            var onceLog = new List<string>();
+            var once = NewCoordinator(onceLog, complete, packable, onceFiller, dryConfig);
+            var plan = once.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
+            Check(plan != null && onceFiller.Calls.Count == 8,
                 "SR-05: the members are collected ONCE for both sources (8 episodes, not 16)");
             var zipNames = new List<string>();
             if (plan?.TvstZip != null)
@@ -1317,26 +1317,26 @@ internal static class Program
                   && zipNames.SequenceEqual(plan.TvstFiles.Select(f => f.FileName)),
                 "SR-06: ONE plan carries both namings AND the finished zip — both containers are built from the same members, before the slot");
 
-            var fuerSubdl = einmal.SendAsync(plan!, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, CancellationToken.None).GetAwaiter().GetResult();
-            var fuerTvst = einmal.SendAsync(plan!, Jellyfin.Plugin.SubScribe.Data.PackEntity.TvSubtitlesSource, CancellationToken.None).GetAwaiter().GetResult();
-            Check(fuerSubdl.Outcome == SeasonPackCoordinator.PackSendOutcome.WouldSend
-                  && fuerTvst.Outcome == SeasonPackCoordinator.PackSendOutcome.WouldSend
-                  && einmalFiller.Calls.Count == 8,
+            var perSubdl = once.SendAsync(plan!, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, CancellationToken.None).GetAwaiter().GetResult();
+            var perTvst = once.SendAsync(plan!, Jellyfin.Plugin.SubScribe.Data.PackEntity.TvSubtitlesSource, CancellationToken.None).GetAwaiter().GetResult();
+            Check(perSubdl.Outcome == SeasonPackCoordinator.PackSendOutcome.WouldSend
+                  && perTvst.Outcome == SeasonPackCoordinator.PackSendOutcome.WouldSend
+                  && onceFiller.Calls.Count == 8,
                 "SR-05: each source gets its own verdict from the SAME plan — sending does not collect again");
 
             // A content verdict falls ONCE per pair: mixed sources, two sources in the slot, one
             // row — not two.
-            var gemischtFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1)
+            var mixedFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1)
             {
                 Source = episode => episode == 4
                     ? ("1080p.WEB-DL", "23,976", "ATVP")
                     : ("1080p.WEB-DL", "23,976", "NTb"),
             };
-            var gemischtLog = new List<string>();
-            var gemischt = NewCoordinator(gemischtLog, complete, packable, gemischtFiller, dryConfig);
-            var gemischtPlan = gemischt.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
-            Check(gemischtPlan == null
-                  && gemischtLog.Count(l => l.Contains("skipped before any extraction", StringComparison.Ordinal)) == 1,
+            var mixedLog = new List<string>();
+            var mixedRun = NewCoordinator(mixedLog, complete, packable, mixedFiller, dryConfig);
+            var mixedPlan = mixedRun.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
+            Check(mixedPlan == null
+                  && mixedLog.Count(l => l.Contains("skipped before any extraction", StringComparison.Ordinal)) == 1,
                 "SR-06: a content verdict is made ONCE per pair for both sources — one line, not one per source");
 
             // SR-23: the hourly budget is no verdict.
@@ -1356,15 +1356,15 @@ internal static class Program
 
             // The one row per pair: both reasons in ONE row, on the normal level.
             var pipeSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-            int teileAt = pipeSourceFile.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal);
-            Check(teileAt > 0
+            int partsAt = pipeSourceFile.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal);
+            Check(partsAt > 0
                   && pipeSourceFile.Contains("nothing to build — {Parts}", StringComparison.Ordinal)
                   && pipeSourceFile.Contains("no container, no verdict — {Parts}", StringComparison.Ordinal)
                   && pipeSourceFile.Contains("the next run takes it again (SR-23)", StringComparison.Ordinal),
                 "SR-06/SR-23: BOTH reasons of a pair share ONE Normal line — and the quota case says the pair stays open");
 
             Check(pipeSourceFile.Split("LogUtil.Normal(", StringSplitOptions.None).Length > 0
-                  && pipeSourceFile.IndexOf("packErgebnisse.Any(e => e.Delivered)", StringComparison.Ordinal)
+                  && pipeSourceFile.IndexOf("packResults.Any(e => e.Delivered)", StringComparison.Ordinal)
                      < pipeSourceFile.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal),
                 "SR-05: the slot answers from the OUTCOMES of both sends, not from a store row afterwards");
         }
@@ -1373,12 +1373,12 @@ internal static class Program
         Console.WriteLine("10b. SR-05: a pack completes a pair only for ITS source");
         {
             Check(uploadSrc.Contains("private HashSet<(string Language, bool HearingImpaired)> PacksOfAllSlotSources(string imdbId, int season)", StringComparison.Ordinal)
-                  && uploadSrc.Contains("schnitt.IntersectWith(forSource)", StringComparison.Ordinal)
-                  && !uploadSrc.Contains("schnitt.UnionWith(", StringComparison.Ordinal),
+                  && uploadSrc.Contains("cut.IntersectWith(forSource)", StringComparison.Ordinal)
+                  && !uploadSrc.Contains("cut.UnionWith(", StringComparison.Ordinal),
                 "SR-05: the season question is the INTERSECTION over the slot's sources, not the union");
 
             Check(uploadSrc.Contains("var seasonPacked = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);", StringComparison.Ordinal)
-                  && uploadSrc.Contains("var gepackt = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);", StringComparison.Ordinal),
+                  && uploadSrc.Contains("var packed = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);", StringComparison.Ordinal),
                 "SR-05: BOTH places use it — the early season end and the pair filter");
 
             // ST-36: the source special case "only in a full run" has fallen. The slot answers for
@@ -1421,7 +1421,7 @@ internal static class Program
             Directory.CreateDirectory(store);
             try
             {
-                const string Grund = "the source already holds this container (duplicate)";
+                const string Reason = "the source already holds this container (duplicate)";
                 var f650Complete = new Dictionary<(string ImdbId, int Season), IReadOnlyList<int>>
                 {
                     [("tt650", 2)] = Enumerable.Range(1, 8).ToList(),
@@ -1434,7 +1434,7 @@ internal static class Program
 
                     // (a) The refusal carries the signature it is based on.
                     reg.RecordPackRefusal(
-                        "tt650", 2, "EN", false, Grund, "fingerprint-of-the-pack",
+                        "tt650", 2, "EN", false, Reason, "fingerprint-of-the-pack",
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, signature: "sig-A");
                     var lineItem = reg.GetPack("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource);
                     Check(lineItem?.RefusedSignature == "sig-A",
@@ -1492,16 +1492,16 @@ internal static class Program
                         m.Season = 2;
                         m.IsSeries = true;
                     });
-                    int geoeffnet = reg.ReopenPackRefusals("ffffffffffffffffffffffffffffffff");
-                    Check(geoeffnet >= 1
+                    int opened = reg.ReopenPackRefusals("ffffffffffffffffffffffffffffffff");
+                    Check(opened >= 1
                           && reg.GetPack("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource)?.RefusedSignature == null
                           && !reg.PackRefusalStands("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, "sig-A"),
                         "SR-06: the GUI reset clears the signature with the refusal — the pack is open again",
-                        geoeffnet.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        opened.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
                     // (e) Same content, but the source now has the container: HasPack wins.
                     reg.RecordPackRefusal(
-                        "tt650", 2, "EN", false, Grund, "fingerprint-of-the-pack",
+                        "tt650", 2, "EN", false, Reason, "fingerprint-of-the-pack",
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, signature: "sig-A");
                     reg.RecordPack(
                         "tt650", 2, "EN", false, "Show.S02.1080p", "3840870",
@@ -1527,9 +1527,9 @@ internal static class Program
                 // checks the path the coordinator actually takes.
                 var koord650 = File.ReadAllText(
                     Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
-                int ruf = koord650.IndexOf("_registry.RecordPackRefusal(", StringComparison.Ordinal);
-                string rufPlace = ruf < 0 ? string.Empty : koord650[ruf..Math.Min(koord650.Length, ruf + 400)];
-                Check(ruf > 0 && rufPlace.Contains("signature: SeasonSignature?.Invoke", StringComparison.Ordinal),
+                int call = koord650.IndexOf("_registry.RecordPackRefusal(", StringComparison.Ordinal);
+                string callPlace = call < 0 ? string.Empty : koord650[call..Math.Min(koord650.Length, call + 400)];
+                Check(call > 0 && callPlace.Contains("signature: SeasonSignature?.Invoke", StringComparison.Ordinal),
                     "SR-06: the refusal call hands the season signature over — without it the gate could never close a pair");
                 }
             }
@@ -1603,11 +1603,11 @@ internal static class Program
 
 // CF-17
         var hochPack = new RunSummary { SeasonPacksUploaded = 2 };
-        var deltaNurPack = StatusCounterDelta.From(hochPack, null);
-        Check(deltaNurPack.SeasonPacksUploaded == 2 && deltaNurPack.Uploaded == 0,
+        var deltaOnlyPack = StatusCounterDelta.From(hochPack, null);
+        Check(deltaOnlyPack.SeasonPacksUploaded == 2 && deltaOnlyPack.Uploaded == 0,
             "CF-17: a run with two accepted containers yields two season packs and no subtitle",
-            $"packs={deltaNurPack.SeasonPacksUploaded} uploaded={deltaNurPack.Uploaded}");
-        Check(!deltaNurPack.IsEmpty,
+            $"packs={deltaOnlyPack.SeasonPacksUploaded} uploaded={deltaOnlyPack.Uploaded}");
+        Check(!deltaOnlyPack.IsEmpty,
             "CF-17: a run that only brought packs is not empty — otherwise it would write no line",
             "IsEmpty=false");
 
@@ -1617,18 +1617,18 @@ internal static class Program
             "CF-17: a dry run counts no season packs (LG-04 applies to them too)",
             $"packs={deltaDry.SeasonPacksUploaded}");
 
-        var runterPack = new DownloadRunSummary { SeasonPacksDownloaded = 3 };
-        var deltaRunter = StatusCounterDelta.From(null, runterPack);
-        Check(deltaRunter.SeasonPacksDownloaded == 3 && deltaRunter.Downloaded == 0,
+        var downPack = new DownloadRunSummary { SeasonPacksDownloaded = 3 };
+        var deltaDown = StatusCounterDelta.From(null, downPack);
+        Check(deltaDown.SeasonPacksDownloaded == 3 && deltaDown.Downloaded == 0,
             "CF-17: the download side reports its season packs separately from the subtitles",
-            $"packs={deltaRunter.SeasonPacksDownloaded} downloaded={deltaRunter.Downloaded}");
+            $"packs={deltaDown.SeasonPacksDownloaded} downloaded={deltaDown.Downloaded}");
 
         // The container path in the coordinator and the single path must stay separate: only the
         // accepted container counts as pack, a singly uploaded episode remains a subtitle.
         // LG-06: the singly uploaded episode counts its own body, not the acceptance "1".
         Check(coordinatorSrc.Contains("_countPackUploaded(", StringComparison.Ordinal)
               && coordinatorSrc.Split("_countPackUploaded(").Length == 3
-              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(singleKoerper)", StringComparison.Ordinal),
+              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(singleBody)", StringComparison.Ordinal),
             "CF-17/LG-06: the container counts as a pack (two dispatch points), the singleResult uploaded episode by its body",
             "two separate count paths in the coordinator");
         // LG-05: the lambda now also carries the number of subtitles in the container (files/subs) —
@@ -1681,12 +1681,12 @@ internal static class Program
             $"engineYes={PackQuestion(true, 0)} members={PackQuestion(false, 20)} single={PackQuestion(false, 0)}");
 
         int withoutSig = dlPipeline.IndexOf("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal);
-        int erfolgsBranch = dlPipeline.IndexOf("if (!downloadSuccess)", StringComparison.Ordinal);
+        int successOfBranch = dlPipeline.IndexOf("if (!downloadSuccess)", StringComparison.Ordinal);
         int packBranch = dlPipeline.IndexOf("CountSeasonPack(cand, true)", StringComparison.Ordinal);
-        Check(erfolgsBranch > 0 && withoutSig > erfolgsBranch && packBranch > withoutSig,
+        Check(successOfBranch > 0 && withoutSig > successOfBranch && packBranch > withoutSig,
             "SR-35: significance is checked BEFORE the container branch — every stored find lands "
             + "in exactly one bucket: without significance in its own, with significance as pack or subtitle",
-            $"erfolgZweig={erfolgsBranch} ohneSig={withoutSig} packZweig={packBranch}");
+            $"erfolgZweig={successOfBranch} ohneSig={withoutSig} packZweig={packBranch}");
         Check(!dlPipeline.Contains("CountSeasonPack(cand, downloadSuccess)", StringComparison.Ordinal),
             "SR-35: the pack counter no longer gets significance passed through — it is resolved above, "
             + "and a pack without significance now counts as 'without significance' instead of not at all");

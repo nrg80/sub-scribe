@@ -120,9 +120,9 @@ public static class YtsLanguages
         ("vietnamese", "VIE"),
     };
 
-    private static readonly IReadOnlyDictionary<string, string> SiteToHouse = Bauen();
+    private static readonly IReadOnlyDictionary<string, string> SiteToHouse = Build();
 
-    private static readonly IReadOnlyDictionary<string, string> HouseToSite = Umdrehen();
+    private static readonly IReadOnlyDictionary<string, string> HouseToSite = Flip();
 
     /// <summary>Gets the site's own spellings this table knows.</summary>
     public static IReadOnlyList<string> Supported => SiteToHouse.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -139,8 +139,8 @@ public static class YtsLanguages
             return null;
         }
 
-        string? kanonisch = LanguageMapper.Canonical(code);
-        return kanonisch is null ? null : HouseToSite.TryGetValue(kanonisch, out string? slug) ? slug : null;
+        string? canonical = LanguageMapper.Canonical(code);
+        return canonical is null ? null : HouseToSite.TryGetValue(canonical, out string? slug) ? slug : null;
     }
 
     /// <summary>
@@ -155,8 +155,8 @@ public static class YtsLanguages
             return null;
         }
 
-        string normalisiert = Normalisieren(text);
-        return SiteToHouse.TryGetValue(normalisiert, out string? code) ? code : null;
+        string normalized = Normalize(text);
+        return SiteToHouse.TryGetValue(normalized, out string? code) ? code : null;
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public static class YtsLanguages
     /// </summary>
     /// <param name="text">The spelling.</param>
     /// <returns>The normalised slug.</returns>
-    public static string Normalisieren(string text)
+    public static string Normalize(string text)
     {
         string s = text.Trim().ToLowerInvariant().Replace(" ", "-", StringComparison.Ordinal);
         s = s.Replace("(", string.Empty, StringComparison.Ordinal)
@@ -173,7 +173,7 @@ public static class YtsLanguages
         return s.Replace("--", "-", StringComparison.Ordinal);
     }
 
-    private static IReadOnlyDictionary<string, string> Bauen()
+    private static IReadOnlyDictionary<string, string> Build()
     {
         var table = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach ((string slug, string code) in Rows)
@@ -184,7 +184,7 @@ public static class YtsLanguages
         return table;
     }
 
-    private static IReadOnlyDictionary<string, string> Umdrehen()
+    private static IReadOnlyDictionary<string, string> Flip()
     {
         var table = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string slug, string code) in Rows)

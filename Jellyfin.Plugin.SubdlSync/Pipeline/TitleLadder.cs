@@ -43,7 +43,7 @@ internal static class TitleLadder
     /// <param name="logger">The log.</param>
     /// <param name="ct">Cancellation.</param>
     /// <returns>The last attempt's result, whether the title is in place, and whether it was closed.</returns>
-    internal static async Task<(T Ergebnis, bool Gelungen, bool IsFinished)> FahreAsync<T>(
+    internal static async Task<(T Result, bool Succeeded, bool IsFinished)> DriveAsync<T>(
         string source,
         string titleId,
         Func<Task<T>> currentAttempt,

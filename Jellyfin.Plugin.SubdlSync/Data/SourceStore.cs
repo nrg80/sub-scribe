@@ -894,10 +894,10 @@ public static class SourceStore
         }
 
         var marks = subjects.Select(s => MarkOf(db, s, source)).ToList();
-        var beste = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
+        var best = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
                      ?? marks.FirstOrDefault(m => m.IsClosed)
                      ?? Mark.Empty(source, kind);
-        return beste with { Kind = kind };
+        return best with { Kind = kind };
     }
 
     /// <summary>

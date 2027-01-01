@@ -374,18 +374,18 @@ public sealed class OsEngine : ISourceEngine
         //      it is tried directly as parent_imdbid.
         if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)
         {
-            string? eltern = hit
+            string? parents = hit
                 .Select(t => t.ParentImdbId)
                 .FirstOrDefault(identifier => identifier.Length > 0);
-            eltern ??= hit.Count == 0 && imdb.Length > 0 ? imdb : null;
+            parents ??= hit.Count == 0 && imdb.Length > 0 ? imdb : null;
 
-            if (eltern is not null)
+            if (parents is not null)
             {
                 Ask second = await AskAsync(
                     new[]
                     {
                         new OsQuery(
-                            OsSearchBy.ParentImdb, eltern, Series: true,
+                            OsSearchBy.ParentImdb, parents, Series: true,
                             Season: request.Season, Episode: request.Episode, Languages: languages),
                     },
                     ct).ConfigureAwait(false);
@@ -400,7 +400,7 @@ public sealed class OsEngine : ISourceEngine
             }
         }
 
-        // SR-21: the TMDb way asks the SERIES, and the source does not filter season and episode along
+        // SR-21: the TMDb way asks the SERIES, and the source does not filter season and episode langs
         // (measured: 37 hits for S01E01, first hit S01E07). An entry that names an OTHER episode
         // is not this episode — it drops out here. If an entry knows nothing, it stays:
         // only what contradicts itself is filtered.
@@ -425,12 +425,12 @@ public sealed class OsEngine : ISourceEngine
         }
 
         var candidates = new List<SourceCandidate>();
-        var gesehen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (OsHit t in hit)
         {
             // The entry can appear in two fetches (episode and series path) — the set identifier is
             // its identity.
-            if (t.SrtId.Length > 0 && !gesehen.Add(t.SrtId))
+            if (t.SrtId.Length > 0 && !seen.Add(t.SrtId))
             {
                 continue;
             }
@@ -681,7 +681,7 @@ public sealed class OsEngine : ISourceEngine
     /// sending a submission.
     /// <para>
     /// The hash goes out only when it has the shape of an OpenSubtitles hash (16 hex characters) —
-    /// our own inventory hash is no such hash. The size goes along when it is known
+    /// our own inventory hash is no such hash. The size goes langs when it is known
     /// (&gt; 0). What is missing stays <c>null</c>: the route accepts that and assigns the entry to no
     /// film. Nothing is guessed.
     /// </para>
@@ -754,8 +754,8 @@ public sealed class OsEngine : ISourceEngine
         // as a refusal with the sentence of the source the truth stands in the report,
         // and the run leaves it.
         if (result.Status == 403
-            && result.Response is { } ruhig
-            && ruhig.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
+            && result.Response is { } calm
+            && calm.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
         {
             return SourceSendAnswer.Rejected(
                 "uploads are not enabled for this API consumer — opensubtitles.com must grant upload access");
@@ -790,7 +790,7 @@ public sealed class OsEngine : ISourceEngine
     /// </summary>
     /// <param name="status">The HTTP status.</param>
     /// <param name="resetUtc">The deadline of the source, when it named one.</param>
-    /// <param name="reason">The plain text of the source, when it passes one along.</param>
+    /// <param name="reason">The plain text of the source, when it passes one langs.</param>
     /// <returns>The error.</returns>
     private SourceFaultInfo Fault(int status, DateTime? resetUtc, string? reason)
     {
@@ -857,7 +857,7 @@ public sealed class OsEngine : ISourceEngine
     /// <param name="value">The hash from the request.</param>
     /// <returns>True when it is good for <c>moviehash</c>.</returns>
     private static bool LooksLikeMovieHash(string? value)
-        => value is { Length: 16 } && value.All(zeichen => Uri.IsHexDigit(zeichen));
+        => value is { Length: 16 } && value.All(sign => Uri.IsHexDigit(sign));
 
     /// <summary>The result of a series of questions: hits, last error and whether it ends everything.</summary>
     /// <param name="Hits">The hits of all questions asked.</param>

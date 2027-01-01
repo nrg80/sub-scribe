@@ -133,11 +133,11 @@ public static class ExtractedTrackStore
             return null;
         }
 
-        byte[] roh = Encoding.UTF8.GetBytes(signature);
+        byte[] raw = Encoding.UTF8.GetBytes(signature);
         byte[] hash;
         using (var sha = System.Security.Cryptography.SHA256.Create())
         {
-            hash = sha.ComputeHash(roh);
+            hash = sha.ComputeHash(raw);
         }
 
         return string.Concat(
@@ -254,13 +254,13 @@ public static class ExtractedTrackStore
             return false;
         }
 
-        byte[] koerper = Pack(text);
-        store.Put(key, koerper);
+        byte[] body = Pack(text);
+        store.Put(key, body);
 
         string? contentWise = ContentKeyFor(itemId, position, signature);
         if (contentWise != null && contentWise != key)
         {
-            store.Put(contentWise, koerper);
+            store.Put(contentWise, body);
         }
 
         return true;
@@ -301,15 +301,15 @@ public static class ExtractedTrackStore
         try
         {
             using var puffer = new MemoryStream(zip, writable: false);
-            using var archiv = new ZipArchive(puffer, ZipArchiveMode.Read);
-            if (archiv.Entries.Count != 1)
+            using var archive = new ZipArchive(puffer, ZipArchiveMode.Read);
+            if (archive.Entries.Count != 1)
             {
                 return null;
             }
 
-            using var source = archiv.Entries[0].Open();
-            using var leser = new StreamReader(source, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
-            return leser.ReadToEnd();
+            using var source = archive.Entries[0].Open();
+            using var reader = new StreamReader(source, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+            return reader.ReadToEnd();
         }
         catch (Exception)
         {
@@ -322,21 +322,21 @@ public static class ExtractedTrackStore
     /// <returns>The cleaned part.</returns>
     private static string Sanitize(string value)
     {
-        var bauer = new StringBuilder(value.Length);
+        var builder = new StringBuilder(value.Length);
         foreach (char c in value)
         {
             bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
             if (valid)
             {
-                bauer.Append(c);
+                builder.Append(c);
             }
 
-            if (bauer.Length >= 48)
+            if (builder.Length >= 48)
             {
                 break;
             }
         }
 
-        return bauer.Length > 0 ? bauer.ToString() : "item";
+        return builder.Length > 0 ? builder.ToString() : "item";
     }
 }

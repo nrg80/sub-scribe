@@ -40,7 +40,7 @@ public class UploadResult
     public string? SourceId { get; init; }
 
     /// <summary>
-    /// Gets SR-14: what happened to the TITLE when the job was supposed to bring it along (EnsureTitle). The
+    /// Gets SR-14: what happened to the TITLE when the job was supposed to bring it langs (EnsureTitle). The
     /// flow's title ladder decides from it whether it may retry (only when nothing was sent),
     /// whether the pair is decided (title proven, identifier missing) or whether the title stays closed.
     /// </summary>

@@ -242,9 +242,9 @@ public class ScribeDiagnosticsController : ControllerBase
                 return "cache index: no store";
             }
 
-            int archiv = 0;
+            int archive = 0;
             int tracks = 0;
-            long archivBytes = 0;
+            long archiveBytes = 0;
             long trackBytes = 0;
             foreach (string path in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
             {
@@ -263,16 +263,16 @@ public class ScribeDiagnosticsController : ControllerBase
                 }
                 else
                 {
-                    archiv++;
-                    archivBytes += file.Length;
+                    archive++;
+                    archiveBytes += file.Length;
                 }
             }
 
             return string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 "cache index: archive {0} ({1:0.0} MB), extract {2} ({3:0.0} MB)",
-                archiv,
-                archivBytes / 1048576.0,
+                archive,
+                archiveBytes / 1048576.0,
                 tracks,
                 trackBytes / 1048576.0);
         }

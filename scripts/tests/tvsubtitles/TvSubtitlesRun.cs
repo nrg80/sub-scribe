@@ -150,11 +150,11 @@ internal static class Program
                 .Contains("filename=\"The Sample - 2x24.gre.srt\"", StringComparison.Ordinal));
 
 // UP-17, UP-35
-        var kommentar = Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
+        var comment = Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
             "tt1442464", "1422", 2, 24, "The Sample", "The Man Hunt", 2009);
         Check("the comment carries ids, episode line and year in three lines",
-            kommentar == "IMDb: tt1442464 / TMDb: 1422 — S02E24: The Sample / The Man Hunt — 2009",
-            "found: " + kommentar.Replace("\n", " | ", StringComparison.Ordinal));
+            comment == "IMDb: tt1442464 / TMDb: 1422 — S02E24: The Sample / The Man Hunt — 2009",
+            "found: " + comment.Replace("\n", " | ", StringComparison.Ordinal));
         Check("the release is appended as the last part when given (UP-17)",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
                 "tt35466672", "67890", 1, 1, "Malcolm in the Middle: Life's Still Unfair", "Episode One", 2026,
@@ -530,11 +530,11 @@ internal static class Program
                 reg.EnsureFile(fm517Hash, jellyfinItemId: null, path: fm517Pfad);
                 int beforeNow = db.Files.Count();
 
-                var geschrieben = reg.SetTvstShowId(null, fm517Pfad, 512);
+                var written = reg.SetTvstShowId(null, fm517Pfad, 512);
 
                 int afterwards = db.Files.Count();
                 Check("without media hash but with path row: the series number is in the row afterwards (TM-16)",
-                    geschrieben != Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None
+                    written != Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None
                     && db.Files.FindById(fm517Hash)?.TvstShowId == "512"
                     && reg.TvstShowIdAtPath(fm517Pfad) == "512"
                     && afterwards == beforeNow && beforeNow == 1,
@@ -708,12 +708,12 @@ internal static class Program
         var newHandler = new CountingHandler { ReplyBody = listenHtml, ReplyStatus = HttpStatusCode.OK };
         var freshClient = new TvSubtitlesClient(new HttpClient(newHandler));
         await freshClient.ShowsAsync().ConfigureAwait(false);
-        var anlegen = new TvSubtitlesAddShow(new[]
+        var create = new TvSubtitlesAddShow(new[]
         {
             new KeyValuePair<string, string>("tvshow", "The Sample"),
             new KeyValuePair<string, string>("submit", "Add"),
         });
-        await freshClient.AddShowAsync(anlegen, dryRun: false).ConfigureAwait(false);
+        await freshClient.AddShowAsync(create, dryRun: false).ConfigureAwait(false);
         await freshClient.ShowsAsync().ConfigureAwait(false);
         Check(
             "QA-12: adding a show drops the remembered list, so its new id is seen",
@@ -770,9 +770,9 @@ internal static class Program
             page3?.ToString(CultureInfo.InvariantCulture) ?? "null");
         int epRequestsAfterFirst = searchHandler.Episodes;
         int seasonRequests = searchHandler.Season;
-        var nochmal = await searchClient.FindEpisodePageAsync(512, 9, 3).ConfigureAwait(false);
+        var again = await searchClient.FindEpisodePageAsync(512, 9, 3).ConfigureAwait(false);
         Check("QA-12: the same question costs no second request",
-            nochmal == page3 && searchHandler.Episodes == epRequestsAfterFirst && searchHandler.Season == seasonRequests,
+            again == page3 && searchHandler.Episodes == epRequestsAfterFirst && searchHandler.Season == seasonRequests,
             searchHandler.Episodes.ToString(CultureInfo.InvariantCulture) + " episode, " + searchHandler.Season.ToString(CultureInfo.InvariantCulture) + " season");
         var page5 = await searchClient.FindEpisodePageAsync(512, 9, 5).ConfigureAwait(false);
         Check("QA-12: a later episode of the same season does not walk the list again",
@@ -790,14 +790,14 @@ internal static class Program
         Check("QA-15: a documented entry is not a finding",
             Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(valid).Count == 0);
 
-        var falscheLanguage = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "xx", "WEB", "", "3 days");
+        var wrongOneLanguage = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "xx", "WEB", "", "3 days");
         Check("QA-15: an unknown language code is a finding",
-            Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(falscheLanguage)
+            Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(wrongOneLanguage)
                 .Any(f => f.Path == "language"));
 
-        var falscherRip = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "de", "WEB-DL", "", "3 days");
+        var wrongItemRip = new Jellyfin.Plugin.SubScribe.Api.TvSubtitlesEntry("123", "de", "WEB-DL", "", "3 days");
         Check("QA-15: a rip outside the site's seven values is a finding",
-            Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(falscherRip)
+            Jellyfin.Plugin.SubScribe.Api.TvstMetadataChecks.CheckEntry(wrongItemRip)
                 .Any(f => f.Path == "rip"));
 
         Check("QA-15: an empty rip is allowed (the site's own normal case)",
@@ -885,10 +885,10 @@ internal static class Program
 
         var firstEpisodeId = await seasonEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
-        int hitGesamt = firstEpisodeId.Count;
+        int hitTotal = firstEpisodeId.Count;
         for (int episode = 2; episode <= 5; episode++)
         {
-            hitGesamt += (await seasonEndpoint
+            hitTotal += (await seasonEndpoint
                 .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, episode, "en")).ConfigureAwait(false)).Count;
         }
 
@@ -905,8 +905,8 @@ internal static class Program
             + " ZIP=" + seasonHandler.DownloadPages + " episodeList=" + seasonHandler.EpisodeListPages
             + " episodePage=" + seasonHandler.EpisodePages + " total=" + seasonHandler.Requests);
         Check("SR-08: every episode in the ZIP yields regular and HI as two hits",
-            hitGesamt == 10 && firstEpisodeId.Count == 2,
-            "hits total=" + hitGesamt + " first episode=" + firstEpisodeId.Count);
+            hitTotal == 10 && firstEpisodeId.Count == 2,
+            "hits total=" + hitTotal + " first episode=" + firstEpisodeId.Count);
         Check("SR-08: the ZIP hit carries a handle the site itself does not know",
             firstEpisodeId.All(h => h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && firstEpisodeId.All(h => TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
@@ -937,14 +937,14 @@ internal static class Program
         // Both sites separated: the regular hit must never land on the HI site and vice versa.
         var seasonPage3 = await seasonEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 3, "en")).ConfigureAwait(false);
-        var geteilt = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
+        var shared = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
             seasonPage3, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 3);
         Check("SR-08: the ZIP's HI entry lands on the HI page, the regular on the regular page",
-            geteilt.Regular.Count == 1 && geteilt.HearingImpaired.Count == 1
-            && !geteilt.Regular[0].HearingImpaired && geteilt.HearingImpaired[0].HearingImpaired
-            && geteilt.Regular[0].Url != geteilt.HearingImpaired[0].Url,
-            "regular=" + string.Join(",", geteilt.Regular.Select(c => c.Url))
-            + " hi=" + string.Join(",", geteilt.HearingImpaired.Select(c => c.Url)));
+            shared.Regular.Count == 1 && shared.HearingImpaired.Count == 1
+            && !shared.Regular[0].HearingImpaired && shared.HearingImpaired[0].HearingImpaired
+            && shared.Regular[0].Url != shared.HearingImpaired[0].Url,
+            "regular=" + string.Join(",", shared.Regular.Select(c => c.Url))
+            + " hi=" + string.Join(",", shared.HearingImpaired.Select(c => c.Url)));
 
         var regularPayload = await seasonEndpoint.FetchAsync(seasonPage3.First(h => !h.HearingImpaired)).ConfigureAwait(false);
         var hiPayload = await seasonEndpoint.FetchAsync(seasonPage3.First(h => h.HearingImpaired)).ConfigureAwait(false);
@@ -960,16 +960,16 @@ internal static class Program
 
         // Episode missing from the ZIP: stage 1 must not block stage 2 — exactly this episode goes the
         // current single path via its episode page.
-        var lueckeHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2), EpisodesOnPages = { 1, 5 } };
-        var lueckeEndpoint = new TvSubtitlesDownloadEndpoint(new TvSubtitlesClient(new HttpClient(lueckeHandler)));
-        var luecke = await lueckeEndpoint
+        var gapHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2), EpisodesOnPages = { 1, 5 } };
+        var gapEndpoint = new TvSubtitlesDownloadEndpoint(new TvSubtitlesClient(new HttpClient(gapHandler)));
+        var gap = await gapEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 5, "en")).ConfigureAwait(false);
         Check("SR-08: an episode missing from the ZIP comes via its episode page (stage 2) — no loss",
-            luecke.Count > 0
-            && luecke.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
-            && lueckeHandler.EpisodePages > 0,
-            "hits=" + string.Join(",", luecke.Select(h => h.Id + "/hi=" + h.HearingImpaired))
-            + " Folgenseiten=" + lueckeHandler.EpisodePages);
+            gap.Count > 0
+            && gap.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
+            && gapHandler.EpisodePages > 0,
+            "hits=" + string.Join(",", gap.Select(h => h.Id + "/hi=" + h.HearingImpaired))
+            + " Folgenseiten=" + gapHandler.EpisodePages);
 
         // Broken ZIP: stage 1 drops out, the run does not abort, stage 2 carries the season.
         var brokenHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 5), BrokenZip = true, EpisodesOnPages = { 1 } };
@@ -981,7 +981,7 @@ internal static class Program
             brokenHits.Count > 0
             && brokenHits.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && !string.IsNullOrEmpty(brokenClient.LastSeasonPackError),
-            "Treffer=" + brokenHits.Count + " Grund=\"" + (brokenClient.LastSeasonPackError ?? "—") + "\"");
+            "Treffer=" + brokenHits.Count + " Reason=\"" + (brokenClient.LastSeasonPackError ?? "—") + "\"");
 
         int brokenBefore = brokenHandler.Requests;
         var brokenSecondEpisode = await brokenEndpoint
@@ -1071,10 +1071,10 @@ internal static class Program
 
         // (d) The stages are also visible in the REQUESTS: series list, season page, ZIP — and only
         //     then the episode page. No episode page is asked before the ZIP.
-        var reihenfolge = stage3Handler.Order;
-        int zipPlace = reihenfolge.IndexOf("download-3234-2-en.html");
-        int pagesListPlace = reihenfolge.IndexOf("tvshow-3234-2.html");
-        bool firstEpisodesPageAfterZip = reihenfolge
+        var stageOrder = stage3Handler.Order;
+        int zipPlace = stageOrder.IndexOf("download-3234-2-en.html");
+        int pagesListPlace = stageOrder.IndexOf("tvshow-3234-2.html");
+        bool firstEpisodesPageAfterZip = stageOrder
             .Select((name, i) => (name, i))
             .Where(x => x.name.StartsWith("episode-", StringComparison.Ordinal))
             .All(x => zipPlace >= 0 && x.i > zipPlace);
@@ -1082,11 +1082,11 @@ internal static class Program
         // language info and episode list share the same fetch.
         Check("SR-08: requests run in stage order — overview, season ZIP, then episode page",
             zipPlace == 3 && firstEpisodesPageAfterZip
-            && reihenfolge[0] == "add.html"
-            && reihenfolge[1] == "tvshow-3234-2.html"
-            && reihenfolge[2] == "subtitle-3234-2-en.html"
-            && reihenfolge.Count(n => n == "tvshow-3234-2.html") == 1,
-            "requests=" + string.Join(" > ", reihenfolge));
+            && stageOrder[0] == "add.html"
+            && stageOrder[1] == "tvshow-3234-2.html"
+            && stageOrder[2] == "subtitle-3234-2-en.html"
+            && stageOrder.Count(n => n == "tvshow-3234-2.html") == 1,
+            "requests=" + string.Join(" > ", stageOrder));
 
         // (e) Regression: the episode missing from the ZIP still goes via its episode page — and its
         //     regular version is the single entry, not a ZIP entry.
@@ -1175,7 +1175,7 @@ internal static class Program
         bool fm665SubdlRead = fm665NaechsterRun.TryGet("3234", out byte[]? fm665SubdlZurueck);
         bool fm665TvstRead = fm665NaechsterRun.TryGet(
             ArchiveKey.ForTvstSeason(3234, 2, "en"), out byte[]? fm665TvstZurueck);
-        Check("SR-10: beide Schluesselraeume lesen ihre EIGENEN Bytes backResult",
+        Check("SR-10: both Schluesselraeume lesen ihre EIGENEN Bytes backResult",
             fm665SubdlRead && fm665SubdlZurueck!.SequenceEqual(fm665Subdl)
             && fm665TvstRead && fm665TvstZurueck!.Length == fm665TvstAufPlatte.Length,
             "SubDL " + (fm665SubdlZurueck?.Length ?? 0) + " B, tvst " + (fm665TvstZurueck?.Length ?? 0) + " B");
@@ -1190,7 +1190,7 @@ internal static class Program
             "ZIP fetches " + fm665OldHandler.DownloadPages + ", entries " + fm665Frisch.Count);
 
         // Size: above DownloadArchiveCacheMaxMb the oldest is evicted — a cap for the cache.
-        string fm665KleinDir = fm665Basis + "-klein";
+        string fm665KleinDir = fm665Basis + "-small";
         var fm665Klein = new ArchiveDiskCache();
         fm665Klein.Configure(fm665KleinDir, 7, 1);
         string fm665Old = Path.Combine(InArchiveCache(fm665KleinDir), "tvst.11.1.en.zip");
@@ -1253,7 +1253,7 @@ internal static class Program
             && fm942GrundErst.Contains("the season page carried no ZIP for de", StringComparison.Ordinal)
             && fm942GrundZweit.Contains("remembered until", StringComparison.Ordinal),
             "Page fetches " + fm942Handler.SeasonPages + ", requests after the second handle "
-            + fm942Handler.Requests + ", Grund \"" + fm942GrundZweit + "\"");
+            + fm942Handler.Requests + ", Reason \"" + fm942GrundZweit + "\"");
 
         var fm942NaechsterHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
         var fm942NaechsterClient = new TvSubtitlesClient(new HttpClient(fm942NaechsterHandler), fm942Cache) { SeasonMissTtl = fm942Deadline };
@@ -1354,17 +1354,17 @@ internal static class Program
         };
         var fm943DeadlineEndpoint = new TvSubtitlesDownloadEndpoint(fm943DeadlineClient);
         await fm943DeadlineEndpoint.SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
-        int zipAfterErstem = fm943DeadlineHandler.SeasonPages;
+        int zipAfterFirst = fm943DeadlineHandler.SeasonPages;
         // The archive cache creates its storage in a subdirectory — therefore search recursively.
         string[] deadlineFiles = Directory.GetFiles(fm943DeadlineBasis, "*.miss", SearchOption.AllDirectories);
         var fm943DeadlineZweit = await fm943DeadlineEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "de")).ConfigureAwait(false);
         Check("RS-18 with deadline: the note lives on disk and the second episode does not ask",
             deadlineFiles.Length == 1 && fm943DeadlineZweit.Count == 0
-            && fm943DeadlineHandler.SeasonPages == zipAfterErstem
+            && fm943DeadlineHandler.SeasonPages == zipAfterFirst
             && (fm943DeadlineClient.LastSeasonPackError ?? string.Empty).Contains("RS-18", StringComparison.Ordinal),
             "files " + deadlineFiles.Length + ", ZIP-fetches " + fm943DeadlineHandler.SeasonPages
-            + " (after first episode " + zipAfterErstem + "), reason \"" + (fm943DeadlineClient.LastSeasonPackError ?? "—") + "\"");
+            + " (after first episode " + zipAfterFirst + "), reason \"" + (fm943DeadlineClient.LastSeasonPackError ?? "—") + "\"");
         try { Directory.Delete(fm943DeadlineBasis, true); } catch { }
 
         Check("RS-17 (e): a language the overview names keeps its path — first look, then access",
@@ -1381,7 +1381,7 @@ internal static class Program
             && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2
             && tvstClient.Contains("_seasonHtml.Remove((showId, season))", StringComparison.Ordinal)
             && tvstClient.Contains("_seasonLanguages.Clear();", StringComparison.Ordinal),
-            "gemeinsamer HTML-Merker, zwei Leser, beide Aufraeumwege");
+            "gemeinsamer HTML-Merker, zwei Leser, both Aufraeumwege");
 
         try
         {
@@ -1398,23 +1398,23 @@ internal static class Program
 
         // ---- SR-37: the year list (tvshows.html) against the page the service REALLY
         // served (fixtures/tvshows.html, fetched 23.12.2026, 600,160 bytes) -----------
-        var jahresPage = await File.ReadAllTextAsync(Path.Combine(_fixtures, "tvshows.html")).ConfigureAwait(false);
-        var jahresMap = TvSubtitlesClient.ParseShowYears(jahresPage);
-        Check("SR-37: the year list delivers the series of the page", jahresMap.Count >= 2800,
-            jahresMap.Count + " entries");
-        Check("SR-37: Malcolm in the Middle traegt seine Jahre",
-            jahresMap.TryGetValue(422, out var malcolm)
+        var yearPage = await File.ReadAllTextAsync(Path.Combine(_fixtures, "tvshows.html")).ConfigureAwait(false);
+        var yearMap = TvSubtitlesClient.ParseShowYears(yearPage);
+        Check("SR-37: the year list delivers the series of the page", yearMap.Count >= 2800,
+            yearMap.Count + " entries");
+        Check("SR-37: Malcolm in the Middle carries seine Jahre",
+            yearMap.TryGetValue(422, out var malcolm)
             && malcolm.Name == "Malcolm in the Middle" && malcolm.First == 2000 && malcolm.Last == 2006,
-            jahresMap.TryGetValue(422, out var m2) ? m2.ToString() : "422 fehlt");
+            yearMap.TryGetValue(422, out var m2) ? m2.ToString() : "422 fehlt");
         // The site itself writes for 12 series a range whose end is BEFORE its start
         // (measured 2026-12-23: "Bob Hearts Abishola 2019-2004"). That is its bug, not ours —
         // only the start year is compared anyway, so only the start year is checked here.
         Check("SR-37: every row carries a usable start year",
-            jahresMap.Values.All(j => j.First >= 1900 && j.First <= 2100),
-            jahresMap.Values.Count(j => j.First < 1900 || j.First > 2100) + " without start year");
+            yearMap.Values.All(j => j.First >= 1900 && j.First <= 2100),
+            yearMap.Values.Count(j => j.First < 1900 || j.First > 2100) + " without start year");
         Check("SR-37: a series with one year instead of a span",
-            jahresMap.TryGetValue(1769, out var singleItem) && singleItem.First == singleItem.Last,
-            jahresMap.TryGetValue(1769, out var e2) ? e2.ToString() : "1769 fehlt");
+            yearMap.TryGetValue(1769, out var singleItem) && singleItem.First == singleItem.Last,
+            yearMap.TryGetValue(1769, out var e2) ? e2.ToString() : "1769 fehlt");
 
         if (_failures > 0)
         {
@@ -1676,11 +1676,11 @@ internal static class Program
     private static byte[] ZipOf(params (string Name, string Text)[] entries)
     {
         using var puffer = new MemoryStream();
-        using (var archiv = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
+        using (var archive = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             foreach (var (name, text) in entries)
             {
-                using var entryRow = archiv.CreateEntry(name).Open();
+                using var entryRow = archive.CreateEntry(name).Open();
                 var bytes = Encoding.UTF8.GetBytes(text);
                 entryRow.Write(bytes, 0, bytes.Length);
             }

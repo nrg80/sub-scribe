@@ -140,7 +140,7 @@ public sealed class WyzieEngine : ISourceEngine
     };
 
     /// <summary>The fields this source declares: the key, the directions and the libraries.</summary>
-    public static IReadOnlyList<SourceField> Declared { get; } = Bauen();
+    public static IReadOnlyList<SourceField> Declared { get; } = Build();
 
     private readonly WyzieClient _client;
 
@@ -204,7 +204,7 @@ public sealed class WyzieEngine : ISourceEngine
 
     /// <summary>Builds the field list: key, direction, four free libraries, nine Pro libraries.</summary>
     /// <returns>The fields.</returns>
-    private static IReadOnlyList<SourceField> Bauen()
+    private static IReadOnlyList<SourceField> Build()
     {
         var fields = new List<SourceField>
         {
@@ -503,7 +503,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         WyzieQuotaState.Condition remembered = WyzieQuotaState.Lies(folder);
         var now = DateTimeOffset.UtcNow;
-        var decision = WyzieQuotaState.Entscheide(
+        var decision = WyzieQuotaState.Decide(
             usage.Balance,
             now,
             usage.Held,

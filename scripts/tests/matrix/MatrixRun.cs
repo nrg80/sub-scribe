@@ -312,7 +312,7 @@ internal static class Program
 
         Check(!spoken.Contains("de") && !spoken.Contains("es"),
             "tvst: the fixture does NOT carry de/es — these cells run without HTTP (honestly named)",
-            "belegt: " + string.Join(",", spoken));
+            "used: " + string.Join(",", spoken));
 
         // The season handle is the form tvst has for a pack — for every language of the matrix.
         foreach (var lang in Languages)
@@ -471,7 +471,7 @@ internal static class Program
                     : ownUploadId;
 
             // ST-36: the TMDb id belongs on the row (it was missing on EVERY pack before this
-            // matrix showed it) — therefore it is explicitly passed along here.
+            // matrix showed it) — therefore it is explicitly passed langs here.
             registry.RecordPack(
                 imdb, season, lang.Iso, hi, release, containerId,
                 new[] { episode }, source,
@@ -506,24 +506,24 @@ internal static class Program
             file.FileId + " " + trackId + " " + sidecarId + (pack ? " " + packId : string.Empty));
 
         // ---- 2. Language and HI sit at the right level ----------------------------------------
-        bool ebene = string.Equals(track.Language, lang.Iso, StringComparison.Ordinal)
+        bool plane = string.Equals(track.Language, lang.Iso, StringComparison.Ordinal)
                      && track.HearingImpaired == hi
                      && !_fileCarriesLanguageOrHi
                      && !db.PackTracks.FindAll().Any(m => string.Equals(m.PackId, file.FileId, StringComparison.Ordinal))
                      && (!pack
                          || (string.Equals(packRow!.Language, lang.Iso, StringComparison.Ordinal)
                              && packRow.HearingImpaired == hi));
-        Check(ebene, cell + ": language/HI on pack and track, the file entry carries neither",
+        Check(plane, cell + ": language/HI on pack and track, the file entry carries neither",
             "track " + track.Language + (track.HearingImpaired == true ? "+HI" : string.Empty)
             + (pack ? ", pack " + packRow!.Language + (packRow.HearingImpaired == true ? "+HI" : string.Empty) : ", no pack"));
 
         // ---- 3. Title ids sit on the entities (file and pack), not only on the verdict ---------------
-        bool titel = string.Equals(file.ImdbId, imdb, StringComparison.Ordinal)
+        bool title = string.Equals(file.ImdbId, imdb, StringComparison.Ordinal)
                      && string.Equals(file.TmdbId, tmdb, StringComparison.Ordinal)
                      && (!pack
                          || (string.Equals(packRow!.ImdbId, imdb, StringComparison.Ordinal)
                              && string.Equals(packRow.TmdbId, tmdb, StringComparison.Ordinal)));
-        Check(titel, cell + ": IMDb and TMDb sit on the file" + (pack ? " AND on the pack" : string.Empty),
+        Check(title, cell + ": IMDb and TMDb sit on the file" + (pack ? " AND on the pack" : string.Empty),
             "file " + file.ImdbId + "/" + file.TmdbId
             + (pack ? ", pack " + packRow!.ImdbId + "/" + packRow.TmdbId : string.Empty));
 
@@ -534,10 +534,10 @@ internal static class Program
         if (string.Equals(direction, "download", StringComparison.Ordinal))
         {
             // ---- 4. The reference: the foreign id, in the form of the engine --------------------------
-            bool beleg = reference != null
+            bool proof = reference != null
                          && string.Equals(reference.DownloadSourceId, downloadId, StringComparison.Ordinal)
                          && IdFormOk(source, pack, downloadId, siteLang);
-            Check(beleg, cell + ": reference.DownloadSourceId carries the foreign id in the form of the source",
+            Check(proof, cell + ": reference.DownloadSourceId carries the foreign id in the form of the source",
                 (reference?.DownloadSourceId ?? "none") + " (expectedCount " + downloadId + ")");
 
             // ---- 5. Membership: yes in the pack (with language/HI), no as single ----------------------
@@ -598,13 +598,13 @@ internal static class Program
                     "uploadedId=" + (reference?.UploadedId ?? "empty"));
             }
 
-            // ---- 6. The comment the source really sends along -------------------------------
+            // ---- 6. The comment the source really sends langs -------------------------------
             (string comment, string expected, string rule) = BuildComment(source, pack, lang, hi, imdb, tmdb, showTitle, season, episode);
-            bool kommentar = string.Equals(comment, expected, StringComparison.Ordinal)
+            bool commentOk = string.Equals(comment, expected, StringComparison.Ordinal)
                              && !comment.Contains(_pluginVersion, StringComparison.Ordinal)
                              && !comment.Contains("Sub Scribe", StringComparison.OrdinalIgnoreCase)
                              && !comment.Contains("sub-scribe", StringComparison.OrdinalIgnoreCase);
-            Check(kommentar, cell + ": the comment field matches " + rule + " and carries NO plugin version",
+            Check(commentOk, cell + ": the comment field matches " + rule + " and carries NO plugin version",
                 comment.Length == 0 ? "(empty)" : comment);
         }
 
@@ -616,20 +616,20 @@ internal static class Program
                 "matrix-fp-" + n.ToString(CultureInfo.InvariantCulture), source,
                 "matrix-sig-" + n.ToString(CultureInfo.InvariantCulture));
             var after = db.Uploads.FindById(packId + "|" + source);
-            var beleg = db.References.FindById(packId + "|" + source);
+            var proof = db.References.FindById(packId + "|" + source);
             // SubDL names a container id — the reference STAYS, even if the source later
             // rejects the container. tvst gives no id back for the upload (TM-19),
             // so there was never a reference there; the rejection still stands open.
-            bool belegBleibt = !Is(source, SourceStore.Subdl) && !string.Equals(direction, "download", StringComparison.Ordinal)
-                ? beleg == null
-                : beleg != null && string.Equals(beleg.DownloadSourceId, downloadId, StringComparison.Ordinal);
+            bool proofStays = !Is(source, SourceStore.Subdl) && !string.Equals(direction, "download", StringComparison.Ordinal)
+                ? proof == null
+                : proof != null && string.Equals(proof.DownloadSourceId, downloadId, StringComparison.Ordinal);
             Check(after != null
                   && after.RefusedAt.HasValue
                   && !after.UploadedAt.HasValue
                   && string.Equals(after.RefusedReason, "duplicate on the source", StringComparison.Ordinal)
-                  && belegBleibt,
+                  && proofStays,
                 cell + ": a rejection stands as an OPEN verdict (RefusedAt, no UploadedAt)"
-                       + (beleg != null ? ", the reference stays (" + beleg.DownloadSourceId + ")" : " (the source had no id)"),
+                       + (proof != null ? ", the reference stays (" + proof.DownloadSourceId + ")" : " (the source had no id)"),
                 after == null ? "no row" : "refused " + after.RefusedAt?.ToString("O", CultureInfo.InvariantCulture));
 
             string member = "Matrix.S03E07." + siteLang + ".srt";

@@ -1153,7 +1153,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (queueAll.Any(x => x.State == QueueItem.ItemState.Queued))
         {
             // RT-02: the run is narrowed to the freshly queued arrivals, so leftover
-            // queued work of earlier runs is not swept along by an arrival event.
+            // queued work of earlier runs is not swept langs by an arrival event.
             var scopeIds = scopedOnly ? new System.Collections.Generic.HashSet<string>(fresh, System.StringComparer.OrdinalIgnoreCase) : null;
             await RunDirectionAsync(upload: upload, scopeIds: scopeIds, trigger: trigger).ConfigureAwait(false);
         }
@@ -1853,7 +1853,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // CF-16 (finding 13.12.2026, 18:34): the identifier was ONLY the cycle start. The follow-up
                 // of a cycle reports its numbers under the same identifier — the primary key
                 // discards them, the sum stays. Measured: 18:31 "40 uploaded" -> 40, 18:34
-                // "28 uploaded" -> still 40. Now the booking's running number counts along.
+                // "28 uploaded" -> still 40. Now the booking's running number counts langs.
                 operationId: NextBooking());
         }
         catch (Exception ex)
@@ -2184,9 +2184,9 @@ public sealed class ScribeEventDispatcher : IDisposable
         // a neutral sentence. The old early exit left exactly that case standing in which the run
         // ended normally but set no sentence of its own: the row stayed on "run", and the next
         // process start wrote "process ended mid-run" over it, although nothing had been cancelled.
-        bool geoeffnet = upload ? _dirStartedUp : _dirStartedDown;
+        bool opened = upload ? _dirStartedUp : _dirStartedDown;
         var (outcome, detail) = GetDirectionOutcome(upload);
-        if (outcome == null && detail == null && !geoeffnet)
+        if (outcome == null && detail == null && !opened)
         {
             // CF-18 (finding 13.12.2026, 15:36): a row can also have been opened by ANOTHER path —
             // for a manual run via the task, not via this dispatcher. The old

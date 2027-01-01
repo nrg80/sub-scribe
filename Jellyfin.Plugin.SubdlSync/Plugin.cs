@@ -56,18 +56,18 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 // LG-15
         try
         {
-            int beendet = WorkerRuns.CloseOpenRunsOnStartup(
+            int ended = WorkerRuns.CloseOpenRunsOnStartup(
                 // CF-18: honest wording. "process ended mid-run" claimed an abort that the
                 // cleanup cannot see — on 13.12. it stood on a run that had finished at 15:02
                 // and simply had not been ticked off.
                 "the row was still open at the next start — no end was recorded");
-            if (beendet > 0)
+            if (ended > 0)
             {
                 Pipeline.LogUtil.Normal(
                     _loggerFactory?.CreateLogger("SubDL-Start")
                         ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                     "[Sub Scribe] closed {Count} worker row(s) a previous process left open — nothing was running any more (LG-15).",
-                    beendet);
+                    ended);
             }
         }
         catch (Exception ex)
@@ -118,14 +118,14 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             }
 
             // ST-29: the same addition for packs and reporting — its own mark.
-            var faehigkeiten = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
-            if (faehigkeiten.Count > 0)
+            var capabilities = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
+            if (capabilities.Count > 0)
             {
                 _loggerFactory?.CreateLogger("SubDL-Start")?.LogInformation(
                     "[Sub Scribe] the packs and report switch of {Count} source(s) now lives in their own "
                     + "file: {Keys} (ST-29).",
-                    faehigkeiten.Count,
-                    string.Join(", ", faehigkeiten));
+                    capabilities.Count,
+                    string.Join(", ", capabilities));
             }
 
             // ST-28: adding the direction switches afterwards. Its own mark, its own call — the migration from
@@ -259,11 +259,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 now);
         }
 
-        string? gruende = null;
+        string? reasons = null;
         if (rejectedReasons is { Count: > 0 })
         {
-            // SR-26: the reasons count along — as JSON beside the sum.
-            gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(beforeNow?.RejectedReasons, rejectedReasons));
+            // SR-26: the reasons count langs — as JSON beside the sum.
+            reasons = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(beforeNow?.RejectedReasons, rejectedReasons));
         }
 
         // CF-16: every delta is booked as an event FIRST. If the same operation reports its numbers

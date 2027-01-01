@@ -73,27 +73,27 @@ public static class StatisticsLedger
             return false;
         }
 
-        var schritte = new List<(string Sql, object?[] Args)>();
+        var steps = new List<(string Sql, object?[] Args)>();
         foreach (var (column, value) in deltas)
         {
             if (value != 0 && Array.IndexOf(Columns, column) >= 0)
             {
-                schritte.Add((
+                steps.Add((
                     "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, {1}, {2}, {3});",
                     new object?[] { operationId + "|" + column, column, value, DateTime.UtcNow }));
             }
         }
 
-        if (schritte.Count == 0)
+        if (steps.Count == 0)
         {
             return false;
         }
 
-        var results = db.ExecuteSqlAtomically(schritte.ToArray());
+        var results = db.ExecuteSqlAtomically(steps.ToArray());
         var etwas = false;
-        foreach (var betroffen in results)
+        foreach (var affected in results)
         {
-            etwas |= betroffen > 0;
+            etwas |= affected > 0;
         }
 
         return etwas;

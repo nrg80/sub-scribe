@@ -84,7 +84,7 @@ public sealed class SeasonPackCoordinator
     /// <para>
     /// What stands here is the shared fact: the members in episode order, their names in
     /// BOTH forms — SubDL expressly carries NO season in the member name (ST-23), tvsubtitles.net
-    /// reads the episode number from the name and therefore gets it along (SR-05) —, plus pack name,
+    /// reads the episode number from the name and therefore gets it langs (SR-05) —, plus pack name,
     /// releases and the fingerprint of the content. Only what a source has of its OWN decides
     /// <see cref="SendAsync"/>.
     /// </para>
@@ -655,10 +655,10 @@ public sealed class SeasonPackCoordinator
         // UP-23: if the verdict "no pack" already stands and nothing changed in the files, nothing
         // is unpacked at all. Exactly for that the signature exists.
         // SR-06: BOTH name spaces are asked — the one of the collector (|fill) and the one of the plan.
-        int bekannt = _registry is null ? 0 : _registry.EpisodesWithLanguage(imdbId, season, lang, hi).Count;
+        int known = _registry is null ? 0 : _registry.EpisodesWithLanguage(imdbId, season, lang, hi).Count;
         if (!string.IsNullOrEmpty(fillSignature)
             && Registry.PackSeasonStore.StillImpossibleAny(
-                imdbId, season, SeasonPack.LangTag(lang, hi), fillSignature!, bekannt,
+                imdbId, season, SeasonPack.LangTag(lang, hi), fillSignature!, known,
                 out string previousReason, out _))
         {
 // SR-06
@@ -717,14 +717,14 @@ public sealed class SeasonPackCoordinator
         var spread = new List<(int Episode, string? Quality, string? Framerate, string? Group)>(aired.Count);
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
-            var (quality, framerate, gruppe) = _filler.SourceFacts(imdbId, season, episode);
+            var (quality, framerate, packGroup) = _filler.SourceFacts(imdbId, season, episode);
             if (string.IsNullOrWhiteSpace(quality) || string.IsNullOrWhiteSpace(framerate))
             {
                 spread.Clear();
                 break;
             }
 
-            spread.Add((episode, quality, framerate, gruppe));
+            spread.Add((episode, quality, framerate, packGroup));
         }
 
         _equalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickEqual;
@@ -733,20 +733,20 @@ public sealed class SeasonPackCoordinator
         if (spread.Count == aired.Count)
         {
 // UP-21
-            var gruppen = spread
+            var groups = spread
                 .Select(x => x.Group ?? string.Empty)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            if (gruppen.Count > 1)
+            if (groups.Count > 1)
             {
                 var deviating = spread
-                    .Where(x => !string.Equals(x.Group ?? string.Empty, gruppen[0], StringComparison.OrdinalIgnoreCase))
+                    .Where(x => !string.Equals(x.Group ?? string.Empty, groups[0], StringComparison.OrdinalIgnoreCase))
                     .Select(x => $"S{key.season:00}E{x.Episode:00} ({(string.IsNullOrWhiteSpace(x.Group) ? "no group" : x.Group)})")
                     .ToList();
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: {GroupCount} release group(s) across {Aired} episode(s); {Deviating} carries another group (the quality and the frame rate do not matter), and {State} (UP-21).",
-                    key.imdbId, key.season, key.lang, gruppen.Count, aired.Count,
+                    key.imdbId, key.season, key.lang, groups.Count, aired.Count,
                     string.Join(", ", deviating.Take(6)), stateSentence);
                 return null;
             }
@@ -886,8 +886,8 @@ public sealed class SeasonPackCoordinator
     {
         LastRefusal = reason;
         LastRefusalIndependentOfLanguage = independentOfLanguage;
-        string? signatur = SeasonSignature?.Invoke(imdbId, season);
-        if (string.IsNullOrEmpty(signatur))
+        string? signature = SeasonSignature?.Invoke(imdbId, season);
+        if (string.IsNullOrEmpty(signature))
         {
             return;
         }
@@ -896,7 +896,7 @@ public sealed class SeasonPackCoordinator
         {
             Registry.PackSeasonStore.Put(
                 imdbId, season, SeasonPack.LangTag(lang, hi) + FillTagSuffix,
-                signatur!,
+                signature!,
                 Registry.PackSeasonStore.NoPack, reason);
             LogUtil.Normal(
                 _logger,
@@ -910,7 +910,7 @@ public sealed class SeasonPackCoordinator
             {
                 Registry.PackSeasonStore.Put(
                     imdbId, season, Registry.PackSeasonStore.SeasonTag,
-                    signatur!,
+                    signature!,
                     Registry.PackSeasonStore.NoPack, reason);
                 LogUtil.Normal(
                     _logger,
@@ -1126,7 +1126,7 @@ public sealed class SeasonPackCoordinator
                 ? key.ImdbId
                 : (first.TmdbId ?? string.Empty);
 
-            var (withTitle, gelungen, _) = await TitleLadder.FahreAsync(
+            var (withTitle, succeeded, _) = await TitleLadder.DriveAsync(
                     source,
                     titleId,
                     () => engine.SendAsync(prepared.Request, ct),
@@ -1143,7 +1143,7 @@ public sealed class SeasonPackCoordinator
 
             response = withTitle;
 
-            if (!gelungen)
+            if (!succeeded)
             {
                 LogUtil.Normal(
                     _logger,
@@ -1632,7 +1632,7 @@ public sealed class SeasonPackCoordinator
         var byRelease = entries?.FirstOrDefault(e => releases.Any(r => MatchesRelease(e.Name, r)));
         byRelease ??= entries?
             .Where(e => string.Equals(e.ImdbId, key.ImdbId, StringComparison.OrdinalIgnoreCase)
-                        && e.Season == key.Season && GleicheLanguage(e.Language, key.langCode))
+                        && e.Season == key.Season && IdenticalLanguage(e.Language, key.langCode))
             .OrderByDescending(e => e.CreatedAtUtc)
             .FirstOrDefault();
 
@@ -1693,9 +1693,9 @@ public sealed class SeasonPackCoordinator
     /// <param name="sourceLanguage">The language of the row.</param>
     /// <param name="unserCode">The code from the key.</param>
     /// <returns>True when both mean the same.</returns>
-    private static bool GleicheLanguage(string? sourceLanguage, string? unserCode)
+    private static bool IdenticalLanguage(string? sourceLanguage, string? ourCode)
     {
-        if (string.IsNullOrWhiteSpace(sourceLanguage) || string.IsNullOrWhiteSpace(unserCode))
+        if (string.IsNullOrWhiteSpace(sourceLanguage) || string.IsNullOrWhiteSpace(ourCode))
         {
             return true;
         }
@@ -1703,9 +1703,9 @@ public sealed class SeasonPackCoordinator
         string a = Language.LanguageMapper.Canonical(sourceLanguage)
                    ?? Language.LanguageMapper.Canonical(sourceLanguage)
                    ?? sourceLanguage;
-        string b = Language.LanguageMapper.Canonical(unserCode)
-                   ?? Language.LanguageMapper.Canonical(unserCode)
-                   ?? unserCode;
+        string b = Language.LanguageMapper.Canonical(ourCode)
+                   ?? Language.LanguageMapper.Canonical(ourCode)
+                   ?? ourCode;
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -1840,11 +1840,11 @@ public sealed class SeasonPackCoordinator
             // LG-06: the body that goes out is the source of the number — not the assumption "one
             // subtitle per episode". An SRT is one; if a container with two versions came, it counts
             // two. The same count as with the container and with the download.
-            byte[] singleKoerper = System.Text.Encoding.UTF8.GetBytes(c.Srt);
+            byte[] singleBody = System.Text.Encoding.UTF8.GetBytes(c.Srt);
             Sources.SourceSendAnswer response = await engine.SendAsync(
                 new Sources.SourceSendRequest
                 {
-                    Bytes = singleKoerper,
+                    Bytes = singleBody,
                     FileName = neutral,
                     Language = c.langCode,
                     HearingImpaired = c.HearingImpaired,
@@ -1870,7 +1870,7 @@ public sealed class SeasonPackCoordinator
                     candidate.MediaHash, candidate.SubPos, candidate.langCode, candidate.HearingImpaired,
                     SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(candidate.Srt),
                     forced: candidate.Forced));
-                _countUploaded($"{c.ImdbId} S{c.Season} [{c.langCode}]", UploadCount.SubtitlesIn(singleKoerper));
+                _countUploaded($"{c.ImdbId} S{c.Season} [{c.langCode}]", UploadCount.SubtitlesIn(singleBody));
                 _reportDone(c.ItemId);
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] UPLOADED {File} [{Lang}]", neutral, c.langCode);
                 continue;
@@ -1922,7 +1922,7 @@ public sealed class SeasonPackCoordinator
                 Episode: plan.Ordered.Max(c => c.Episode)),
             AsPack = true,
 
-            // The members always travel along: a source that does not need them does not read them.
+            // The members always travel langs: a source that does not need them does not read them.
             Members = plan.SubdlFiles
                 .Select((file, i) => new Sources.SourcePackMember(
                     file.FileName,

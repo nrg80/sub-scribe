@@ -115,11 +115,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             int way = messages.PurgeExpired(DateTime.UtcNow);
             // UP-41: the candidate locks ("content already known") live in the same file and
             // share the retention time — they are cleared here as well.
-            int sperren = messages.PurgeDuplicates(DateTime.UtcNow);
-            (int pendingList, int erledigt, int givenUp) = messages.Counts();
+            int seal = messages.PurgeDuplicates(DateTime.UtcNow);
+            (int pendingList, int finished, int givenUp) = messages.Counts();
             LogUtil.Normal(_logger,
                 "[Sub Scribe-Refresh] report database: {Gone} expired removed, {Blocks} candidate lock(s) cleared, {Open} open, {Done} done, {Failed} abandoned (SR-28, UP-41).",
-                way, sperren, pendingList, erledigt, givenUp);
+                way, seal, pendingList, finished, givenUp);
         }
         catch (Exception ex)
         {
@@ -161,9 +161,9 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 var cfg = plugin.Configuration;
                 int audioPath = Qa.AudioFitCache.PruneFile(dataDir);
 
-                var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
-                archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
-                int archivPath = archiv.Trim();
+                var archive = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
+                archive.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
+                int archivePath = archive.Trim();
 
                 // UP-48: there is no second bookkeeping any more. The trim above already walks
                 // the directory and reports what it found (CF-22) — that IS the inventory.
@@ -191,7 +191,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 _logger.LogInformation(
                     "[Sub Scribe-Refresh] stores cleaned up: Audio {Audio} removed, Archive {Archiv}, Answers {Answers} (DL-19).",
                     audioPath,
-                    archivPath,
+                    archivePath,
                     tmdbPath);
             }
             catch (Exception ex)

@@ -149,7 +149,7 @@ Check(
     // the intent — the detected value goes into the upload as `quality`, not a literal.
     // CF-23: the order is built generically; the detected value goes in as `Quality = quality`.
     pipeline.Contains("Quality = quality,", StringComparison.Ordinal)
-    && pipeline.Contains("string fileName = familienAddress", StringComparison.Ordinal),
+    && pipeline.Contains("string fileName = familiesAddress", StringComparison.Ordinal),
     "… and passes it into the upload call");
 
 Console.WriteLine();

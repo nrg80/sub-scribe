@@ -184,8 +184,8 @@ public static class OsLanguages
             return "zh-tw";
         }
 
-        var bindestrich = text.IndexOf('-', StringComparison.Ordinal);
-        var basis = bindestrich > 0 ? text[..bindestrich] : text;
+        var hyphen = text.IndexOf('-', StringComparison.Ordinal);
+        var basis = hyphen > 0 ? text[..hyphen] : text;
         if (string.Equals(basis, "zh", StringComparison.Ordinal))
         {
             return "zh-cn";
@@ -289,8 +289,8 @@ public static class OsLanguages
             "fas", "nld", "nob", "nno", "scc",
         })
         {
-            if (LanguageMapper.ToIso6392(form) is { } bibliografisch
-                && mapTable.TryGetValue(bibliografisch, out string? site))
+            if (LanguageMapper.ToIso6392(form) is { } bibliographic
+                && mapTable.TryGetValue(bibliographic, out string? site))
             {
                 mapTable.TryAdd(form, site);
             }

@@ -67,7 +67,7 @@ public sealed class TvSubtitlesClient
 
 
     /// <summary>
-    /// ST-25: the browser identifier this module sends along even in a session of its own. Without it the
+    /// ST-25: the browser identifier this module sends langs even in a session of its own. Without it the
     /// site does not serve any form pages.
     /// </summary>
     private const string UserAgentString =
@@ -844,7 +844,7 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        // RS-17: the same page, ONE fetch — the language report reads it along.
+        // RS-17: the same page, ONE fetch — the language report reads it langs.
         string html;
         lock (_seasonHtml)
         {
@@ -1515,7 +1515,7 @@ public sealed class TvSubtitlesClient
         // it answers with 171 bytes "Your request could not be served … cookies disabled". The
         // shared HttpClient of this client holds no cookies, which is why stage 1 delivered nothing for EVERY
         // language and the single route of the episode page had to step in. The cookies of the
-        // season page are therefore read from its Set-Cookie headers and sent along on the download
+        // season page are therefore read from its Set-Cookie headers and sent langs on the download
         // — via the SAME client, so that the fetch stays in the same handler.
         var seasonPage = await GetWithCookiesAsync(page, null, null, cancellationToken).ConfigureAwait(false);
         var html = Encoding.UTF8.GetString(seasonPage.Body);
@@ -1754,7 +1754,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>UP-47: holds one container in memory, capped and without errors towards the outside.</summary>
-    private void MerkeBytes(string? key, byte[]? bytes)
+    private void NoteBytes(string? key, byte[]? bytes)
     {
         if (key is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
         {
@@ -1777,10 +1777,10 @@ public sealed class TvSubtitlesClient
         // UP-47: the same grab is made a hundred times in one run — the index stands after the
         // first time.
         string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", _indexScope, showId, season, lang);
-        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
+        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? known))
         {
             LastSeasonPackError = null;
-            return bekannt;
+            return known;
         }
 
         // SR-05: no memo, no memory. The bytes come from the store (or from ONE fetch)
@@ -1870,7 +1870,7 @@ public sealed class TvSubtitlesClient
                 // marker is thereby settled (RS-18).
                 VergissSeasonMiss(key);
                 LastSeasonArchiveFromCache = true;
-                MerkeBytes(key, stored); // UP-47
+                NoteBytes(key, stored); // UP-47
                 return stored;
             }
 
@@ -1893,7 +1893,7 @@ public sealed class TvSubtitlesClient
 // RS-17
             if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
             {
-                MerkeSeasonMiss(key);
+                NoteSeasonMiss(key);
                 return null;
             }
 
@@ -1911,7 +1911,7 @@ public sealed class TvSubtitlesClient
             // remembered — a network error or an unreadable ZIP is not.
             if (LastSeasonArchiveMissingOnSite)
             {
-                MerkeSeasonMiss(key);
+                NoteSeasonMiss(key);
                 return null;
             }
 
@@ -1964,7 +1964,7 @@ public sealed class TvSubtitlesClient
             _ => "other",
         };
 
-        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (RS-18)", art, path);
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Path} (RS-18)", art, path);
     }
 
     /// <summary>
@@ -2100,7 +2100,7 @@ public sealed class TvSubtitlesClient
     /// cadence), the note applies only to this run.
     /// </summary>
     /// <param name="key">Archive key of the season ZIP.</param>
-    private void MerkeSeasonMiss(string? key)
+    private void NoteSeasonMiss(string? key)
     {
         if (string.IsNullOrEmpty(key))
         {
@@ -2275,7 +2275,7 @@ public sealed class TvSubtitlesClient
     /// nowhere in the comment.
     /// <para>
     /// A pack is always exactly one language and one variant: <paramref name="hearingImpaired"/> applies
-    /// to the WHOLE container. <c>hi</c> is therefore only sent along when the pack is exclusively HI —
+    /// to the WHOLE container. <c>hi</c> is therefore only sent langs when the pack is exclusively HI —
     /// HI and non-HI are never mixed, the caller forms a separate package per (language, variant).
     /// </para>
     /// </summary>
@@ -2337,7 +2337,7 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// SR-05: the episode numbers contained in a pack zip — read from the names of the entries
-    /// (<c>…S01E03…</c>), ascending and without duplicates. The pack row in the store writes them along;
+    /// (<c>…S01E03…</c>), ascending and without duplicates. The pack row in the store writes them langs;
     /// what the zip does not name is not guessed (then the list stays empty).
     /// </summary>
     /// <param name="zip">The container's bytes.</param>
@@ -2490,7 +2490,7 @@ public sealed class TvSubtitlesClient
     /// TM-16 (read off the real <c>/add-tvshow.php</c> on 16.11.2026): the field list is
     /// <c>name</c>, <c>year_s</c> (maxlength 4), <c>seasons</c> (maxlength 2), <c>go</c> — in this
     /// order, the form has no more fields (no comment, no id, no captcha).
-    /// The submit button carries <b>no</b> name and therefore does not go along; sent is
+    /// The submit button carries <b>no</b> name and therefore does not go langs; sent is
     /// <c>multipart/form-data</c>, because the form declares exactly that as <c>enctype</c>.
     /// </para>
     /// <para>
@@ -2742,7 +2742,7 @@ public sealed class TvSubtitlesClient
     }
 
     /// <summary>
-    /// TM-26 (operator order 16.11.2026: "Then let us simply send the client along to tvst.
+    /// TM-26 (operator order 16.11.2026: "Then let us simply send the client langs to tvst.
     /// Does not hurt, does it?"): the client identifies itself on EVERY request to the site, as a query
     /// parameter <c>client=sub-scribe-&lt;assembly version&gt;</c> — the same idea as SubDL's
     /// <c>&amp;client=</c> (TM-03), only here the site has no API and no documented parameter.
@@ -2825,8 +2825,8 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// ST-25: the same GET as <see cref="GetBytesAsync"/>, but it returns the cookies the
-    /// answer has set and sends supplied cookies along — the season ZIP is only available
-    /// when the cookies of the season page go along.
+    /// answer has set and sends supplied cookies langs — the season ZIP is only available
+    /// when the cookies of the season page go langs.
     /// </summary>
     /// <param name="url">Absolute URL.</param>
     /// <param name="referer">Referer to send, or <c>null</c>.</param>

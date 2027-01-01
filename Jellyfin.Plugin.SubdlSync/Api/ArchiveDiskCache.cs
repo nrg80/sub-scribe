@@ -644,10 +644,10 @@ public sealed class ArchiveDiskCache
     {
         lock (InventoryLock)
         {
-            if (Inventory.TryGetValue(directory, out var bekannt)
-                && DateTime.UtcNow - bekannt.At < InventoryTtl)
+            if (Inventory.TryGetValue(directory, out var known)
+                && DateTime.UtcNow - known.At < InventoryTtl)
             {
-                return (bekannt.Count, bekannt.Bytes);
+                return (known.Count, known.Bytes);
             }
 
             int count = 0;

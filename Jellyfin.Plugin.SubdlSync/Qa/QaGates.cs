@@ -197,10 +197,10 @@ public static class QaGates
         // entirely in markup (`<font …>[ wWw.F2M.Top ]</font>`); the cleanup takes the `[…]`
         // away with it, after which only whitespace is left — a pattern on the host would NEVER have matched
         // there and would be a dead entry in the list. Measured 08.12.2026 on the real line.
-        string klar = DayRegex.Replace(text, " ");
+        string clear = DayRegex.Replace(text, " ");
         foreach (Regex printout in patterns)
         {
-            if (printout.IsMatch(klar) || printout.IsMatch(text))
+            if (printout.IsMatch(clear) || printout.IsMatch(text))
             {
                 return true;
             }

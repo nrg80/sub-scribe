@@ -182,21 +182,21 @@ public static class AudioFitCache
             using var cmd = cn.CreateCommand();
             cmd.CommandText = "select written_utc, levels from audio_fit where key = $key";
             cmd.Parameters.AddWithValue("$key", key);
-            using SqliteDataReader leser = cmd.ExecuteReader();
-            if (!leser.Read())
+            using SqliteDataReader reader = cmd.ExecuteReader();
+            if (!reader.Read())
             {
                 Note("read miss \"{Key}\" — no entry (LG-09)", key);
                 return false;
             }
 
-            long writtenCounts = leser.GetInt64(0);
+            long writtenCounts = reader.GetInt64(0);
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - writtenCounts > TimeSpan.FromDays(TtlDays).TotalSeconds)
             {
                 return false;
             }
 
-            byte[] blob = (byte[])leser.GetValue(1);
-            leser.Close();
+            byte[] blob = (byte[])reader.GetValue(1);
+            reader.Close();
 
             // DL-19: the zipped form carries its identifier only after unpacking — packed it is
             // the GZip header data. Everything else counts as a miss; old entries of form 0001
@@ -292,7 +292,7 @@ public static class AudioFitCache
 
     /// <summary>
     /// Cleans up the store: everything older than the validity, then the oldest entries until the
-    /// sum lies below the upper limit. Called along with writing.
+    /// sum lies below the upper limit. Called langs with writing.
     /// </summary>
     /// <param name="cn">The open connection.</param>
     /// <returns>Number of entries deleted.</returns>
@@ -323,18 +323,18 @@ public static class AudioFitCache
                 {
                     long way;
                     string key;
-                    using (var aeltester = cn.CreateCommand())
+                    using (var oldest = cn.CreateCommand())
                     {
-                        aeltester.CommandText = "select key, bytes from audio_fit order by written_utc asc limit 1";
-                        using SqliteDataReader leser = aeltester.ExecuteReader();
-                        if (!leser.Read())
+                        oldest.CommandText = "select key, bytes from audio_fit order by written_utc asc limit 1";
+                        using SqliteDataReader reader = oldest.ExecuteReader();
+                        if (!reader.Read())
                         {
                             break;
                         }
 
-                        key = leser.GetString(0);
-                        way = leser.GetInt64(1);
-                        leser.Close();
+                        key = reader.GetString(0);
+                        way = reader.GetInt64(1);
+                        reader.Close();
                     }
 
                     using var deleteCommand = cn.CreateCommand();
@@ -408,7 +408,7 @@ public static class AudioFitCache
     /// DL-19 (operator order 06.12.2026: "Also put cleanup for all caches into the db refresh.
     /// Audio cache into the db refresh"): cleans up the store without anything having to be written.
     /// <para>
-    /// Until now the cleanup ran ONLY along with writing — a store that had seen nothing new
+    /// Until now the cleanup ran ONLY langs with writing — a store that had seen nothing new
     /// for a long time therefore kept its old entries indefinitely. The database refresh now calls this
     /// in addition; it runs even when no fetch takes place.
     /// </para>
@@ -486,16 +486,16 @@ public static class AudioFitCache
     /// <returns>The open connection.</returns>
     private static SqliteConnection Open(string path)
     {
-        var bauer = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate };
-        var cn = new SqliteConnection(bauer.ConnectionString);
+        var builder = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate };
+        var cn = new SqliteConnection(builder.ConnectionString);
         cn.Open();
-        using var einstellen = cn.CreateCommand();
-        einstellen.CommandText =
+        using var adjust = cn.CreateCommand();
+        adjust.CommandText =
             "pragma journal_mode=WAL; pragma busy_timeout=5000; pragma synchronous=NORMAL; "
             + "create table if not exists audio_fit ("
             + "key text primary key, written_utc integer not null, bytes integer not null, levels blob not null); "
             + "create index if not exists ix_audio_fit_written on audio_fit (written_utc);";
-        einstellen.ExecuteNonQuery();
+        adjust.ExecuteNonQuery();
         return cn;
     }
 }

@@ -600,12 +600,12 @@ public sealed class TvstEngine : ISourceEngine
         var exact = TvSubtitlesClient.ResolveShow(list, name);
 
 // SR-27, SR-37, SR-46
-        if (year is int unserYear && exact is int fromList)
+        if (year is int ourYear && exact is int fromList)
         {
             try
             {
                 var years = await _client.ShowYearsAsync(ct).ConfigureAwait(false);
-                if (years.TryGetValue(fromList, out ShowYears? entry) && entry.First == unserYear)
+                if (years.TryGetValue(fromList, out ShowYears? entry) && entry.First == ourYear)
                 {
                     return fromList;
                 }
@@ -620,10 +620,10 @@ public sealed class TvstEngine : ISourceEngine
             }
         }
 
-        if (year is int unser)
+        if (year is int our)
         {
             var withYear = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
-            var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, unser);
+            var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, our);
             if (number is not null)
             {
                 return number;
@@ -694,9 +694,9 @@ public sealed class TvstEngine : ISourceEngine
             return SourceSendAnswer.Failed("HTTP " + (result.Status?.ToString(CultureInfo.InvariantCulture) ?? "0"));
         }
 
-        if (Refusal(result.Response) is { } absage)
+        if (Refusal(result.Response) is { } reject)
         {
-            return SourceSendAnswer.Rejected(absage);
+            return SourceSendAnswer.Rejected(reject);
         }
 
         if (result.Status is >= 200 and < 300)

@@ -141,11 +141,11 @@ public static class SourceMatrixMigration
 
 // ST-13
             Checkpoint(conn);
-            string? sicherung = null;
+            string? backupPath = null;
             if (backup)
             {
-                sicherung = BackupPathFor(dbPath);
-                File.Copy(dbPath, sicherung, overwrite: true);
+                backupPath = BackupPathFor(dbPath);
+                File.Copy(dbPath, backupPath, overwrite: true);
             }
 
             // ONE transaction around creating, filling AND dropping the legacy columns: if the run aborts,
@@ -170,7 +170,7 @@ public static class SourceMatrixMigration
             }
 
             // A file from step A (schema 18) carries the table without the fields that step B/C
-            // add. They are pulled along IN the transaction so that the INSERT below fits.
+            // add. They are pulled langs IN the transaction so that the INSERT below fits.
             EnsureMatrixColumns(conn, tx);
 
             // ST-19: a file from step A already carries the matrix — there ONE track mark stood per
@@ -194,9 +194,9 @@ public static class SourceMatrixMigration
             // ST-19: the two remnants of the second legacy set move into the matrix FIRST — the id column
             // and the legacy table —, and only then do they fall. Order and transaction are the
             // whole rule: what has not arrived is not deleted.
-            var (idsAdopted, idKonflikte) = AdoptSubdlIds(conn, tx, idValues);
+            var (idsAdopted, idConflicts) = AdoptSubdlIds(conn, tx, idValues);
             var (marksAdopted, marksNew) = AdoptSourceMarks(conn, tx, legacyMarks);
-            int unplatziert = idValues.Count(w => w.Unplaced) + legacyMarks.Count(m => m.Unplaced);
+            int unplaced = idValues.Count(w => w.Unplaced) + legacyMarks.Count(m => m.Unplaced);
 
             // ST-19: the legacy columns FALL — in the same transaction that wrote the marks.
             // After that every verdict exists exactly once: in `source_matrix`.
@@ -241,9 +241,9 @@ public static class SourceMatrixMigration
                 oldRows,
                 wasMerged,
                 dropped.Count,
-                sicherung == null ? "none" : Path.GetFileName(sicherung));
+                backupPath == null ? "none" : Path.GetFileName(backupPath));
 
-            if (idsAdopted > 0 || marksAdopted > 0 || unplatziert > 0)
+            if (idsAdopted > 0 || marksAdopted > 0 || unplaced > 0)
             {
                 logger?.LogInformation(
                     "[Sub Scribe] second store folded in (ST-19): {Ids} id value(s) of the SubdlId column, "
@@ -252,8 +252,8 @@ public static class SourceMatrixMigration
                     idsAdopted,
                     marksAdopted,
                     marksNew,
-                    unplatziert,
-                    idKonflikte);
+                    unplaced,
+                    idConflicts);
             }
 
             foreach (string source in SourceStore.Sources)
@@ -275,8 +275,8 @@ public static class SourceMatrixMigration
                 }
             }
 
-            return new Outcome(true, sicherung, readCounts, afterwards, wasMerged,
-                idsAdopted, marksAdopted, unplatziert, idKonflikte, marksNew);
+            return new Outcome(true, backupPath, readCounts, afterwards, wasMerged,
+                idsAdopted, marksAdopted, unplaced, idConflicts, marksNew);
         }
         catch (Exception ex)
         {
@@ -779,7 +779,7 @@ public static class SourceMatrixMigration
     private static (int Taken, int Conflicts) AdoptSubdlIds(
         SqliteConnection conn, SqliteTransaction tx, List<LegacyIdValue> values)
     {
-        int genommen = 0, konflikte = 0;
+        int taken = 0, conflicts = 0;
         foreach (var value in values)
         {
             if (value.Unplaced)
@@ -800,27 +800,27 @@ public static class SourceMatrixMigration
             // submission (UP-14/UploadId). Everything else is a FIND (download, rejected candidate)
             // and belongs into `SourceId` as the entry id — the direction in which the old column
             // was written is thereby preserved.
-            bool eingesendet = string.Equals(value.Status, "uploaded", StringComparison.Ordinal);
-            string primaer = eingesendet ? "UploadId" : "SourceId";
-            string sekundaer = eingesendet ? "SourceId" : "UploadId";
+            bool submitted = string.Equals(value.Status, "uploaded", StringComparison.Ordinal);
+            string primary = submitted ? "UploadId" : "SourceId";
+            string secondary = submitted ? "SourceId" : "UploadId";
 
-            var (existiert, sourceId, uploadId) = LadeZellen(conn, tx, key);
-            if (!existiert)
+            var (exists, sourceId, uploadId) = LadeCells(conn, tx, key);
+            if (!exists)
             {
                 // No mark present: the id itself is the proof. The timestamp stays empty —
                 // nothing is invented; for `uploaded` the submission id closes the mark (Mark.IsClosed).
-                FuegeLineOne(conn, tx, key, value, primaer);
-                genommen++;
+                AppendLineOne(conn, tx, key, value, primary);
+                taken++;
                 continue;
             }
 
-            string? occupied = primaer == "UploadId" ? uploadId : sourceId;
-            if (string.IsNullOrEmpty(occupied) || IsEigeneMarker(occupied))
+            string? occupied = primary == "UploadId" ? uploadId : sourceId;
+            if (string.IsNullOrEmpty(occupied) || IsOwnMarker(occupied))
             {
                 // Empty or only a self-assigned mark (`own:…`): the real identifier wins — it
                 // is the only one with which the entry can be addressed at the source.
-                SetzeZelle(conn, tx, key, primaer, value.Value);
-                genommen++;
+                PutCell(conn, tx, key, primary, value.Value);
+                taken++;
                 continue;
             }
 
@@ -829,33 +829,33 @@ public static class SourceMatrixMigration
                 continue;
             }
 
-            string? frei = sekundaer == "UploadId" ? uploadId : sourceId;
-            if (string.IsNullOrEmpty(frei))
+            string? free = secondary == "UploadId" ? uploadId : sourceId;
+            if (string.IsNullOrEmpty(free))
             {
                 // The other cell of the same mark is free: two identifiers of the same submission are
                 // no contradiction (UP-14: upload and entry id lie in different ranges).
-                SetzeZelle(conn, tx, key, sekundaer, value.Value);
-                genommen++;
+                PutCell(conn, tx, key, secondary, value.Value);
+                taken++;
                 continue;
             }
 
-            if (string.Equals(frei, value.Value, StringComparison.Ordinal))
+            if (string.Equals(free, value.Value, StringComparison.Ordinal))
             {
                 continue;
             }
 
             // Both cells already carry something else. Nothing is overwritten; the value lives on in the
             // backup and the run reports it.
-            konflikte++;
+            conflicts++;
         }
 
-        return (genommen, konflikte);
+        return (taken, conflicts);
     }
 
     private static (int Taken, int New) AdoptSourceMarks(
         SqliteConnection conn, SqliteTransaction tx, List<LegacyMark> marks)
     {
-        int genommen = 0, fresh = 0;
+        int taken = 0, fresh = 0;
         foreach (var mark in marks)
         {
             if (mark.Unplaced || string.IsNullOrEmpty(mark.Source))
@@ -876,7 +876,7 @@ public static class SourceMatrixMigration
             // proof of the same source and only steps in when no submission time stands.
             DateTime? isClosed = mark.UploadedAt ?? mark.CompletedAt;
 
-            bool hatteLine = LadeZellen(conn, tx, key).Existiert;
+            bool hatteLine = LadeCells(conn, tx, key).Exists;
 
             using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
@@ -900,23 +900,23 @@ public static class SourceMatrixMigration
             cmd.Parameters.AddWithValue("$Episode", (object?)mark.Episode ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$SubPos", mark.SubPos);
             cmd.Parameters.AddWithValue("$HearingImpaired", hi ? 1 : 0);
-            cmd.Parameters.AddWithValue("$ClosedAt", MomentOderNull(isClosed));
+            cmd.Parameters.AddWithValue("$ClosedAt", MomentOrNull(isClosed));
             cmd.Parameters.AddWithValue("$SourceId", EmptyOrValue(mark.DownloadId));
             cmd.Parameters.AddWithValue("$UploadId", EmptyOrValue(mark.UploadId));
             cmd.Parameters.AddWithValue("$Written", DateTime.UtcNow);
             cmd.ExecuteNonQuery();
-            genommen++;
+            taken++;
             if (!hatteLine)
             {
                 fresh++;
             }
         }
 
-        return (genommen, fresh);
+        return (taken, fresh);
     }
 
     /// <summary>Reads the two id cells of a matrix row; <c>Existiert</c> distinguishes "no row" from "empty cell".</summary>
-    private static (bool Existiert, string? SourceId, string? UploadId) LadeZellen(
+    private static (bool Exists, string? SourceId, string? UploadId) LadeCells(
         SqliteConnection conn, SqliteTransaction tx, string id)
     {
         using var cmd = conn.CreateCommand();
@@ -934,7 +934,7 @@ public static class SourceMatrixMigration
             r.IsDBNull(1) ? null : r.GetString(1));
     }
 
-    private static void SetzeZelle(SqliteConnection conn, SqliteTransaction tx, string id, string column, string value)
+    private static void PutCell(SqliteConnection conn, SqliteTransaction tx, string id, string column, string value)
     {
         // `column` is one of the two constants from this caller — no text from foreign hands.
         using var cmd = conn.CreateCommand();
@@ -946,7 +946,7 @@ public static class SourceMatrixMigration
         cmd.ExecuteNonQuery();
     }
 
-    private static void FuegeLineOne(
+    private static void AppendLineOne(
         SqliteConnection conn, SqliteTransaction tx, string id, LegacyIdValue value, string column)
     {
         bool hi = value.HearingImpaired == true;
@@ -975,7 +975,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>A self-assigned mark (<c>own:…</c>) is a placeholder, not an identifier of the source.</summary>
-    private static bool IsEigeneMarker(string? id)
+    private static bool IsOwnMarker(string? id)
         => id != null && id.StartsWith("own:", StringComparison.Ordinal);
 
     private static object EmptyOrValue(string? value)
@@ -1055,7 +1055,7 @@ public static class SourceMatrixMigration
 
             // The id belongs to the verdict: the mark was closed at THIS time by THIS
             // entry. An id from the earlier timestamp next to the later date would be false
-            // information — which is why it moves along (entry id and submission id).
+            // information — which is why it moves langs (entry id and submission id).
             if (!string.IsNullOrEmpty(fresh.SourceId))
             {
                 isPresent.SourceId = fresh.SourceId;
@@ -1131,22 +1131,22 @@ public static class SourceMatrixMigration
             p["$Episode"].Value = (object?)z.Episode ?? DBNull.Value;
             p["$SubPos"].Value = (object?)z.SubPos ?? DBNull.Value;
             p["$HearingImpaired"].Value = z.HearingImpaired == null ? DBNull.Value : (object)(z.HearingImpaired.Value ? 1 : 0);
-            p["$ClosedAt"].Value = MomentOderNull(z.ClosedAt);
+            p["$ClosedAt"].Value = MomentOrNull(z.ClosedAt);
             p["$Fingerprint"].Value = (object?)z.Fingerprint ?? DBNull.Value;
             p["$MtimeUnix"].Value = (object?)z.MtimeUnix ?? DBNull.Value;
             p["$SourceId"].Value = (object?)z.SourceId ?? DBNull.Value;
             p["$UploadId"].Value = (object?)z.UploadId ?? DBNull.Value;
             p["$RefusalReason"].Value = (object?)z.RefusalReason ?? DBNull.Value;
-            p["$RefusedAt"].Value = MomentOderNull(z.RefusedAt);
+            p["$RefusedAt"].Value = MomentOrNull(z.RefusedAt);
             p["$RefusalSignature"].Value = (object?)z.RefusalSignature ?? DBNull.Value;
-            p["$Written"].Value = MomentOderNull(z.Written) ?? DBNull.Value;
+            p["$Written"].Value = MomentOrNull(z.Written) ?? DBNull.Value;
             n += cmd.ExecuteNonQuery();
         }
 
         return n;
     }
 
-    private static object MomentOderNull(object? value)
+    private static object MomentOrNull(object? value)
         => value switch
         {
             null => DBNull.Value,
@@ -1264,11 +1264,11 @@ public static class SourceMatrixMigration
         }.ToString());
         conn.Open();
 
-        int reste = LegacyColumns(conn).Count + (TableExists(conn, "source_marks") ? 1 : 0);
+        int rests = LegacyColumns(conn).Count + (TableExists(conn, "source_marks") ? 1 : 0);
 
         if (!TableExists(conn, "source_matrix"))
         {
-            return (marks, reste);
+            return (marks, rests);
         }
 
         using var cmd = conn.CreateCommand();
@@ -1279,7 +1279,7 @@ public static class SourceMatrixMigration
             marks[r.GetString(0) + "|" + r.GetString(1)] = r.GetInt32(2);
         }
 
-        return (marks, reste);
+        return (marks, rests);
     }
 
     /// <summary>The column prefix of a source in the wide columns.</summary>

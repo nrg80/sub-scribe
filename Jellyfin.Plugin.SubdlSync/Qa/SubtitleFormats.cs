@@ -337,15 +337,15 @@ public static class SubtitleFormats
                 continue;
             }
 
-            int pfeil = row.IndexOf("-->", StringComparison.Ordinal);
-            if (pfeil < 0)
+            int arrow = row.IndexOf("-->", StringComparison.Ordinal);
+            if (arrow < 0)
             {
                 continue;
             }
 
             inCues++;
-            string left = row[..pfeil].Trim();
-            string right = row[(pfeil + 3)..].Trim().Split(' ', 2)[0];
+            string left = row[..arrow].Trim();
+            string right = row[(arrow + 3)..].Trim().Split(' ', 2)[0];
             long start = VttToMs(left);
             long endTicks = VttToMs(right);
             if (start < 0 || endTicks <= start)
@@ -389,21 +389,21 @@ public static class SubtitleFormats
             return string.Empty;
         }
 
-        var sortiert = hit.OrderBy(t => t.Start).ThenByDescending(t => t.EndTicks).ToList();
-        var fertig = new List<(long Start, long EndTicks, string Text)>();
-        foreach (var (start, endTicks, content) in sortiert)
+        var sorted = hit.OrderBy(t => t.Start).ThenByDescending(t => t.EndTicks).ToList();
+        var done = new List<(long Start, long EndTicks, string Text)>();
+        foreach (var (start, endTicks, content) in sorted)
         {
-            if (fertig.Count > 0 && start < fertig[^1].EndTicks)
+            if (done.Count > 0 && start < done[^1].EndTicks)
             {
-                fertig[^1] = (fertig[^1].Start, start, fertig[^1].Text);
+                done[^1] = (done[^1].Start, start, done[^1].Text);
             }
 
-            fertig.Add((start, endTicks, content));
+            done.Add((start, endTicks, content));
         }
 
         var sb = new StringBuilder();
         int number = 0;
-        foreach (var (start, endTicks, content) in fertig)
+        foreach (var (start, endTicks, content) in done)
         {
             if (endTicks <= start)
             {

@@ -98,18 +98,18 @@ public class ScribeStatusController : ControllerBase
                 return false;
             }
 
-            string roh = time.GetString() ?? string.Empty;
-            if (roh.Length == 0
-                || !DateTime.TryParse(roh, System.Globalization.CultureInfo.InvariantCulture,
+            string raw = time.GetString() ?? string.Empty;
+            if (raw.Length == 0
+                || !DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.RoundtripKind, out DateTime readCounts))
             {
                 return false;
             }
 
             bis = readCounts.ToUniversalTime();
-            if (doc.RootElement.TryGetProperty(moveDirection + "Why", out var warum) && warum.ValueKind == System.Text.Json.JsonValueKind.String)
+            if (doc.RootElement.TryGetProperty(moveDirection + "Why", out var why) && why.ValueKind == System.Text.Json.JsonValueKind.String)
             {
-                reason = warum.GetString();
+                reason = why.GetString();
             }
 
             return true;
@@ -140,7 +140,7 @@ public class ScribeStatusController : ControllerBase
         }
 
 // SR-13, SR-47
-        var lichter = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+        var lights = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(Timeout.InfiniteTimeSpan))
         {
             var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
@@ -151,15 +151,15 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var abfragen = registry.Status.Select(async source =>
+            var queries = registry.Status.Select(async source =>
             {
-                using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(source.StatusTimeout); // SR-47: every lamp gets its own limit
+                using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                own.CancelAfter(source.StatusTimeout); // SR-47: every lamp gets its own limit
                 try
                 {
                     return (
                         SourceInfo: source,
-                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await source.StatusAsync(eigenes.Token).ConfigureAwait(false),
+                        answerValue: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await source.StatusAsync(own.Token).ConfigureAwait(false),
                         ErrorMessage: (string?)null);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -176,11 +176,11 @@ public class ScribeStatusController : ControllerBase
                 }
             }).ToList();
 
-            foreach (var (source, response, error) in await Task.WhenAll(abfragen).ConfigureAwait(false))
+            foreach (var (source, response, error) in await Task.WhenAll(queries).ConfigureAwait(false))
             {
                 if (response == null)
                 {
-                    lichter[source.Key] = new ApiStatusDto
+                    lights[source.Key] = new ApiStatusDto
                     {
                         Label = source.Key,
                         Configured = true,
@@ -193,13 +193,13 @@ public class ScribeStatusController : ControllerBase
 
                 foreach (var lightState in response.Lights)
                 {
-                    lichter[lightState.Key] = LightOf(lightState);
+                    lights[lightState.Key] = LightOf(lightState);
                 }
             }
         }
 
-        ApiStatusDto Kachel(string key, string ersatz) =>
-            lichter.TryGetValue(key, out var dto)
+        ApiStatusDto Tile(string key, string ersatz) =>
+            lights.TryGetValue(key, out var dto)
                 ? dto
                 : new ApiStatusDto
                 {
@@ -211,36 +211,36 @@ public class ScribeStatusController : ControllerBase
 
         var result = new StatusDto
         {
-            Subdl = Kachel("subdl", "SubDL.com API"),
-            SubdlLogin = Kachel("subdlLogin", "SubDL.com Login"),
+            Subdl = Tile("subdl", "SubDL.com API"),
+            SubdlLogin = Tile("subdlLogin", "SubDL.com Login"),
             Tmdb = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
-            Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
-            Mst = Kachel("mst", "mst (moviesubtitles.org)"),
+            Tvst = Tile("tvst", "tvst (tvsubtitles.net)"),
+            Mst = Tile("mst", "mst (moviesubtitles.org)"),
 
             // The fourth source reports for itself (OsStatus) — the same tile shape, no probe of its own in
             // this controller. SR-28: it keeps TWO rows like subdl.com (address and login); both
             // have to get through here, otherwise the second is missing from the response and the page shows "—".
-            Os = Kachel("os", "OpenSubtitles.com API"),
-            OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
+            Os = Tile("os", "OpenSubtitles.com API"),
+            OsLogin = Tile("osLogin", "OpenSubtitles.com Login"),
 
             // The fifth source reports for itself (SubsourceStatus) — one tile, because it keeps an account
             // via its key and has nothing else to say.
-            Subsource = Kachel("subsource", "subsource.net API"),
+            Subsource = Tile("subsource", "subsource.net API"),
 
             // The sixth source has neither account nor key: its tile is the reachability
             // of the site.
-            Subf2m = Kachel("subf2m", "subf2m.co site"),
+            Subf2m = Tile("subf2m", "subf2m.co site"),
 
             // SR-29: addic7ed.com sits right below subf2m.co in the row (SR-30). It has neither
             // account nor key on the search path; the tile is the reachability of the site.
-            Addic7ed = Kachel("addic7ed", "addic7ed (addic7ed.com)"),
+            Addic7ed = Tile("addic7ed", "addic7ed (addic7ed.com)"),
 
             // wyzie.io has a key and a quota: its tile is the reachability of the key (GET /usage is
             // free on every key).
-            Wyzie = Kachel("wyzie", "wyzie.io API"),
+            Wyzie = Tile("wyzie", "wyzie.io API"),
 
             // yts-subs.com has neither account nor key: its tile is the reachability of the site.
-            Yts = Kachel("yts", "yts-subs.com site"),
+            Yts = Tile("yts", "yts-subs.com site"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -267,11 +267,11 @@ public class ScribeStatusController : ControllerBase
         Response.ContentType = "application/x-ndjson";
         Response.Headers["Cache-Control"] = "no-store";
 
-        var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
 
         async Task LineAsync(object content)
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(content, optionen) + "\n");
+            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(content, options) + "\n");
             await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
             await Response.Body.FlushAsync(ct).ConfigureAwait(false);
         }
@@ -289,15 +289,15 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var runningTasks = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
+            var runningTasks = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lights)>>();
 
             runningTasks.Add(Task.Run(async () =>
             {
-                var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                var lights = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["tmdb"] = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
                 };
-                return ("tmdb", lichter);
+                return ("tmdb", lights);
             }, ct));
 
             foreach (var source in registry.Status)
@@ -305,18 +305,18 @@ public class ScribeStatusController : ControllerBase
                 var one = source;
                 runningTasks.Add(Task.Run(async () =>
                 {
-                    using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    eigenes.CancelAfter(one.StatusTimeout);
+                    using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    own.CancelAfter(one.StatusTimeout);
                     try
                     {
-                        var response = await one.StatusAsync(eigenes.Token).ConfigureAwait(false);
-                        var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+                        var response = await one.StatusAsync(own.Token).ConfigureAwait(false);
+                        var lights = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
                         foreach (var lightState in response.Lights)
                         {
-                            lichter[lightState.Key] = LightOf(lightState);
+                            lights[lightState.Key] = LightOf(lightState);
                         }
 
-                        return (one.Key, lichter);
+                        return (one.Key, lights);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
@@ -343,10 +343,10 @@ public class ScribeStatusController : ControllerBase
 
             while (runningTasks.Count > 0)
             {
-                var fertig = await Task.WhenAny(runningTasks).ConfigureAwait(false);
-                runningTasks.Remove(fertig);
-                var (_, lichter) = await fertig.ConfigureAwait(false);
-                foreach (var kv in lichter)
+                var done = await Task.WhenAny(runningTasks).ConfigureAwait(false);
+                runningTasks.Remove(done);
+                var (_, lights) = await done.ConfigureAwait(false);
+                foreach (var kv in lights)
                 {
                     await LineAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
                 }
@@ -406,11 +406,11 @@ public class ScribeStatusController : ControllerBase
                 return NotFound(new { error = "unknown lamp '" + key + "'" });
             }
 
-            using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            eigenes.CancelAfter(source.StatusTimeout);
+            using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            own.CancelAfter(source.StatusTimeout);
             try
             {
-                var response = await source.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                var response = await source.StatusAsync(own.Token).ConfigureAwait(false);
                 foreach (var lightState in response.Lights)
                 {
                     responses[lightState.Key] = LightOf(lightState);
@@ -485,7 +485,7 @@ public class ScribeStatusController : ControllerBase
         long runningFetch = runFetch.Running ? 1 : 0;
         long runningSubmission = runSubmission.Running ? 1 : 0;
 
-        // LG-03: the quality counters ride along with the volume counters.
+        // LG-03: the quality counters ride langs with the volume counters.
         return Ok(new
         {
             Uploaded = row.Uploaded + (runningSubmission * runSubmission.Uploaded),

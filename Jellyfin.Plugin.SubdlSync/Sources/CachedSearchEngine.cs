@@ -287,7 +287,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         if (requested.Count > 0)
         {
             Func<string?, string?>? fromSite = SourceLanguages.Voice(Capabilities.Key)?.FromSite;
-            var bleibt = new List<SourceCandidate>(candidates.Count);
+            var stays = new List<SourceCandidate>(candidates.Count);
             foreach (var currentCandidate in candidates)
             {
                 // First translate into the source's spelling, otherwise compare raw: an
@@ -305,11 +305,11 @@ public sealed class CachedSearchEngine : ISourceEngine
                 string wasVerified = (iso ?? currentCandidate.Language ?? string.Empty).Trim().ToUpperInvariant();
                 if (wasVerified.Length == 0 || requested.Contains(wasVerified))
                 {
-                    bleibt.Add(currentCandidate);
+                    stays.Add(currentCandidate);
                 }
             }
 
-            candidates = bleibt;
+            candidates = stays;
         }
 
         return ReferenceEquals(candidates, answer.Candidates)

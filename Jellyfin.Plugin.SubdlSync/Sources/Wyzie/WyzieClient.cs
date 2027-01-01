@@ -310,13 +310,13 @@ public sealed class WyzieClient
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            if (dokument.RootElement.ValueKind != JsonValueKind.Array)
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
                 return hit;
             }
 
-            foreach (JsonElement row in dokument.RootElement.EnumerateArray())
+            foreach (JsonElement row in document.RootElement.EnumerateArray())
             {
                 if (ParseHit(row) is { } hit1)
                 {
@@ -433,16 +433,16 @@ public sealed class WyzieClient
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            JsonElement rootDir = dokument.RootElement;
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            JsonElement rootDir = document.RootElement;
             if (rootDir.ValueKind != JsonValueKind.Object)
             {
                 return (rows, pendingList);
             }
 
-            if (rootDir.TryGetProperty("pending", out JsonElement wartend) && wartend.ValueKind == JsonValueKind.Array)
+            if (rootDir.TryGetProperty("pending", out JsonElement waiting) && waiting.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement entry in wartend.EnumerateArray())
+                foreach (JsonElement entry in waiting.EnumerateArray())
                 {
                     if (entry.ValueKind == JsonValueKind.Number && entry.TryGetInt32(out int number) && number > 0)
                     {
@@ -464,7 +464,7 @@ public sealed class WyzieClient
                 }
 
                 int episode = NumberOf(entry, "episode");
-                if (episode <= 0 || !Wahr(entry, "ok"))
+                if (episode <= 0 || !IsTrue(entry, "ok"))
                 {
                     continue;
                 }
@@ -527,9 +527,9 @@ public sealed class WyzieClient
             id,
             url,
             Text(row, "language"),
-            Wahr(row, "isHearingImpaired"),
-            Wahr(row, "ai"),
-            Wahr(row, "machine"),
+            IsTrue(row, "isHearingImpaired"),
+            IsTrue(row, "ai"),
+            IsTrue(row, "machine"),
             Text(row, "release"),
             releases,
             Text(row, "fileName"),
@@ -551,8 +551,8 @@ public sealed class WyzieClient
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
-            JsonElement rootDir = dokument.RootElement;
+            using JsonDocument document = JsonDocument.Parse(json, JsonOptions);
+            JsonElement rootDir = document.RootElement;
             if (rootDir.ValueKind != JsonValueKind.Object)
             {
                 return null;
@@ -671,9 +671,9 @@ public sealed class WyzieClient
 
         try
         {
-            using JsonDocument dokument = JsonDocument.Parse(bodyValue, JsonOptions);
-            string message = Text(dokument.RootElement, "message");
-            string details = Text(dokument.RootElement, "details");
+            using JsonDocument document = JsonDocument.Parse(bodyValue, JsonOptions);
+            string message = Text(document.RootElement, "message");
+            string details = Text(document.RootElement, "details");
             if (message.Length == 0)
             {
                 return details;
@@ -699,7 +699,7 @@ public sealed class WyzieClient
         return value.GetString() ?? string.Empty;
     }
 
-    private static bool Wahr(JsonElement element, string name)
+    private static bool IsTrue(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty(name, out JsonElement value)
             && value.ValueKind == JsonValueKind.True;

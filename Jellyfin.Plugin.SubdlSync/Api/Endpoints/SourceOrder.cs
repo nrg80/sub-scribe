@@ -125,25 +125,25 @@ public static class SourceOrder
     public static IReadOnlyList<string> DisplayKeys(PluginConfiguration? config)
     {
         var row = new List<string>();
-        foreach (SubtitleProvider anbieter in Parse(config?.SourceOrderList))
+        foreach (SubtitleProvider provider in Parse(config?.SourceOrderList))
         {
-            string key = KeyOf(anbieter);
+            string key = KeyOf(provider);
             if (!row.Contains(key, StringComparer.OrdinalIgnoreCase))
             {
                 row.Add(key);
             }
         }
 
-        var sitze = SourceRegistry.Seats.ToList();
-        for (var i = 0; i < sitze.Count; i++)
+        var seats = SourceRegistry.Seats.ToList();
+        for (var i = 0; i < seats.Count; i++)
         {
-            if (row.Contains(sitze[i].Key, StringComparer.OrdinalIgnoreCase))
+            if (row.Contains(seats[i].Key, StringComparer.OrdinalIgnoreCase))
             {
                 continue;
             }
 
             var target = Math.Min(i, row.Count);
-            row.Insert(target, sitze[i].Key);
+            row.Insert(target, seats[i].Key);
         }
 
         return row;
@@ -175,9 +175,9 @@ public static class SourceOrder
         var result = new List<SubtitleProvider>();
         foreach (string part in Split(list))
         {
-            if (Provider(part) is { } anbieter && !result.Contains(anbieter))
+            if (Provider(part) is { } provider && !result.Contains(provider))
             {
-                result.Add(anbieter);
+                result.Add(provider);
             }
         }
 
@@ -227,12 +227,12 @@ public static class SourceOrder
             // The position is counted among the sources of THIS media type: a film source that is
             // missing for series does not shift the seat of the next one (the first attempt counted in
             // the total registry and thus put yts behind moviesubtitles for films).
-            var dienend = seats.Where(seat => seat.Serves(isSeries)).ToList();
-            for (var i = 0; i < dienend.Count; i++)
+            var serving = seats.Where(seat => seat.Serves(isSeries)).ToList();
+            for (var i = 0; i < serving.Count; i++)
             {
-                if (!row.Any(r => r.Key == dienend[i].Key))
+                if (!row.Any(r => r.Key == serving[i].Key))
                 {
-                    row.Insert(Math.Min(i, row.Count), dienend[i]);
+                    row.Insert(Math.Min(i, row.Count), serving[i]);
                 }
             }
         }
@@ -262,7 +262,7 @@ public static class SourceOrder
 
     /// <summary>
 /// SR-05: the order as ENGINES — the view the flow reads. The engine brings its
-/// capabilities along; the flow then no longer has to compare any name.
+/// capabilities langs; the flow then no longer has to compare any name.
     /// </summary>
 /// <param name="registry">This run's registry.</param>
 /// <param name="config">This run's configuration.</param>
@@ -288,11 +288,11 @@ public static class SourceOrder
             return allItems;
         }
 
-        var gefiltert = allItems
+        var filtered = allItems
             .Where(engine => only.Contains(engine.Capabilities.Key, StringComparer.OrdinalIgnoreCase))
             .ToList();
 
-        return gefiltert.Count > 0 ? gefiltert : allItems;
+        return filtered.Count > 0 ? filtered : allItems;
     }
 
     /// <summary>

@@ -403,8 +403,8 @@ public sealed class SubdlEngine : ISourceEngine
                     string pot = numbers.SearchExhausted
                         ? $"search allowance spent ({numbers.SearchUsed}/{numbers.SearchLimit})"
                         : $"download limit spent ({numbers.DownloadsUsed}/{numbers.DownloadsLimit})";
-                    int? sekunden = SourceNeutral.SecondsUntil(numbers.ResetAtUtc, _context.Clock);
-                    return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, pot));
+                    int? seconds = SourceNeutral.SecondsUntil(numbers.ResetAtUtc, _context.Clock);
+                    return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(seconds, pot));
                 }
             }
 
@@ -533,7 +533,7 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (!outcome.HasContent || outcome.Content is not { Length: > 0 } content)
         {
-            // ST-26: the status of the source travels along — a genuine 200 without content (GenuineEmpty) is
+            // ST-26: the status of the source travels langs — a genuine 200 without content (GenuineEmpty) is
             // something else than a refusal, and the run repeats exactly that case (DL-16).
             return SourceFetchAnswer.Because(
                 SourceNeutral.FaultForStatus(outcome.Status, _client.RateLimitResetUtc, _context.Clock)
@@ -680,7 +680,7 @@ public sealed class SubdlEngine : ISourceEngine
         int startingAt = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Min(m => m.Episode);
         int bis = request.Members.Count == 0 ? request.Target.Episode ?? 0 : request.Members.Max(m => m.Episode);
 
-        // ST-26: the release names of ALL episodes travel along (the field is a list) — the run
+        // ST-26: the release names of ALL episodes travel langs (the field is a list) — the run
         // assembled them from its members. If the list is missing, the single name of the container applies.
         IReadOnlyList<string> releases = request.Releases.Count > 0
             ? request.Releases

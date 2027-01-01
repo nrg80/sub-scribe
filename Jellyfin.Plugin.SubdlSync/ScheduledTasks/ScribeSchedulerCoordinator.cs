@@ -182,7 +182,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private int _hourFiresUpload;
 
     // SR-24: the scope of the run that JUST fired. The tick deletes the due time BEFORE it queues
-    // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
+    // the task; the scope must therefore travel langs with the task. A one-time take-up, so that a second
     // run (manual run, arrival) does not run into the fire's restriction.
     private string[]? _firedScopeDownload;
     // SR-38: the day the wyzie reset ping was already tried (yyyyMMdd, UTC) — one attempt per day,
@@ -581,9 +581,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return low;
         }
 
-        var saat = slot + "|" + (upload ? "u" : "d") + "|" + basisUtc.ToString("O", CultureInfo.InvariantCulture);
+        var seed = slot + "|" + (upload ? "u" : "d") + "|" + basisUtc.ToString("O", CultureInfo.InvariantCulture);
         uint h = 2166136261;
-        foreach (var c in saat)
+        foreach (var c in seed)
         {
             h = (h ^ c) * 16777619;
         }
@@ -939,10 +939,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             if (string.IsNullOrEmpty(why))
             {
                 // A fire from an older state file carries no token — say that it is a retry, not why.
-                var irgendwas = upload
+                var anything = upload
                     ? (_recoveryFireUploadUtc.HasValue || _hourFireUploadUtc.HasValue)
                     : (_recoveryFireDownloadUtc.HasValue || _hourFireDownloadUtc.HasValue);
-                return irgendwas ? "retry scheduled (reason not recorded)" : null;
+                return anything ? "retry scheduled (reason not recorded)" : null;
             }
 
             return ReasonText(upload ? "upload" : "download", why);
@@ -1973,7 +1973,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     /// <summary>
     /// SR-24: fires a direction as soon as its DAY or its HOUR fire is due. Both carry
-    /// their own scope (SR-24); if both are due, the union goes along. The guards are the
+    /// their own scope (SR-24); if both are due, the union goes langs. The guards are the
     /// old ones: without a registered task the fire stays pending, a held run defers it.
     /// </summary>
     /// <param name="upload">The direction.</param>
@@ -2131,8 +2131,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // (14.09.2026): during early startup the TaskManager may not have registered the plugin tasks
         // yet — QueueScheduledTask then just logs 'Unable to find scheduled task' and drops the fire.
         // Guard: only fire when the task is registered; otherwise keep the fire pending.
-        bool registriert = upload ? IsTaskRegistered<ScribeUploadTask>() : IsTaskRegistered<ScribeDownloadTask>();
-        if (!registriert)
+        bool registered = upload ? IsTaskRegistered<ScribeUploadTask>() : IsTaskRegistered<ScribeDownloadTask>();
+        if (!registered)
         {
             return true; // fire stays pending, file stays as backup
         }
@@ -2145,9 +2145,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         // Consume the fire under lock. Re-check the due state because another thread may have
         // cancelled or deferred it while we were outside the lock.
-        var umfang = new List<string>();
-        var gruende = new List<string>();
-        string[]? umfangFest;
+        var scope = new List<string>();
+        var reasons = new List<string>();
+        string[]? scopeFest;
         lock (_fireLock)
         {
             var dayFire = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
@@ -2158,9 +2158,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             if (dayDue)
             {
                 var sources = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
-                umfang.AddRange(sources);
+                scope.AddRange(sources);
                 sources.Clear();
-                gruende.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
+                reasons.Add(ReasonText(upload ? "upload" : "download", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)
                     ?? "quota window has reset");
                 if (upload)
                 {
@@ -2179,9 +2179,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             if (hourDue)
             {
                 var sources = upload ? _hourFireUploadSources : _hourFireDownloadSources;
-                umfang.AddRange(sources);
+                scope.AddRange(sources);
                 sources.Clear();
-                gruende.Add("the hourly window has rolled on");
+                reasons.Add("the hourly window has rolled on");
                 if (upload)
                 {
                     _hourFireUploadUtc = null;
@@ -2196,14 +2196,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 }
             }
 
-            umfangFest = umfang.Distinct(StringComparer.Ordinal).ToArray();
+            scopeFest = scope.Distinct(StringComparer.Ordinal).ToArray();
             if (upload)
             {
-                _firedScopeUpload = umfangFest.Length > 0 ? umfangFest : null;
+                _firedScopeUpload = scopeFest.Length > 0 ? scopeFest : null;
             }
             else
             {
-                _firedScopeDownload = umfangFest.Length > 0 ? umfangFest : null;
+                _firedScopeDownload = scopeFest.Length > 0 ? scopeFest : null;
             }
 
             var moveDirection = upload ? "upload" : "download";
@@ -2216,7 +2216,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             _logger,
             "[Sub Scribe] Recovery fire: {Direction} — {Reason}; queueing {Direction} run (RS-10, UP-29, SR-24).",
             directionName,
-            string.Join("; ", gruende));
+            string.Join("; ", reasons));
         if (upload)
         {
             _taskManager.QueueScheduledTask<ScribeUploadTask>(new TaskOptions());
@@ -2272,10 +2272,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 // SR-38
         {
             var dayStart = nowUtc.Date;
-            var pingFaellig = dayStart.AddMinutes(
+            var pingDue = dayStart.AddMinutes(
                 StableOffset(upload: false, "wyzie", dayStart, WyziePingLowMinutes, WyziePingHighMinutes));
             string dayMark = dayStart.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-            if (nowUtc >= pingFaellig && !string.Equals(_wyziePingMarker, dayMark, StringComparison.Ordinal))
+            if (nowUtc >= pingDue && !string.Equals(_wyziePingMarker, dayMark, StringComparison.Ordinal))
             {
                 _wyziePingMarker = dayMark;
                 _ = Task.Run(RunWyzieResetPingAsync);
@@ -2995,10 +2995,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                         target.Clear();
                         foreach (var name in raw.Split('+', StringSplitOptions.RemoveEmptyEntries))
                         {
-                            var sauber = name.Trim();
-                            if (sauber.Length > 0)
+                            var clean = name.Trim();
+                            if (clean.Length > 0)
                             {
-                                target.Add(sauber);
+                                target.Add(clean);
                             }
                         }
 

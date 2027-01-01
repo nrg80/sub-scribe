@@ -55,7 +55,7 @@ internal static class LangCorrectRun
             "Je ne sais pas si je peux encore lui faire confiance après tout ça.");
         string german = Cues(
             "Bisher bei Foundation: das Imperium zerfällt, und niemand hält es auf.",
-            "Wir müssen den Sprung wagen, sonst sterben wir hier alle.",
+            "Wir müssen den Sprung row, sonst sterben wir hier alle.",
             "Ich habe dir vertraut, und du hast mich belogen, vor allen anderen.",
             "Die Nachricht kam aus Trantor, aber der Absender war längst tot.");
         string english = Cues(

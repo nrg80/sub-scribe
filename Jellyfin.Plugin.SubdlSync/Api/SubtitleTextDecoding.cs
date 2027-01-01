@@ -155,8 +155,8 @@ public static class SubtitleTextDecoding
         }
 
         string rest = name[(point + 1)..];
-        int weiterer = rest.IndexOf('.', StringComparison.Ordinal);
-        string token = weiterer >= 0 ? rest[..weiterer] : rest;
+        int further = rest.IndexOf('.', StringComparison.Ordinal);
+        string token = further >= 0 ? rest[..further] : rest;
         return token.Length is >= 2 and <= 12 ? token : null;
     }
 
@@ -168,7 +168,7 @@ public static class SubtitleTextDecoding
     /// <returns>The best text among the common single-byte codepages.</returns>
     private static string BestGuess(byte[] bytes)
     {
-        string bestes = Encoding.UTF8.GetString(bytes);
+        string best = Encoding.UTF8.GetString(bytes);
         int besterValue = -1;
         foreach (int codepage in new[] { 1251, 1250, 1252 })
         {
@@ -198,11 +198,11 @@ public static class SubtitleTextDecoding
             if (value > besterValue)
             {
                 besterValue = value;
-                bestes = text;
+                best = text;
             }
         }
 
-        return bestes;
+        return best;
     }
 
     private static Encoding Codepage(int codepage)

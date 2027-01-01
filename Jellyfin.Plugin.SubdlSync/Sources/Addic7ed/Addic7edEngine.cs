@@ -240,7 +240,7 @@ public sealed class Addic7edEngine : ISourceEngine
             return SourceSearchAnswer.Empty;
         }
 
-        void Verbuchen(int hit)
+        void Record(int hit)
         {
             if (hit > 0)
             {
@@ -283,7 +283,7 @@ public sealed class Addic7edEngine : ISourceEngine
         if (!target.Found)
         {
             // The site's own statement about its holdings is no fault of ours: no candidates, no strike.
-            Verbuchen(0);
+            Record(0);
             return SourceSearchAnswer.Empty;
         }
 
@@ -292,7 +292,7 @@ public sealed class Addic7edEngine : ISourceEngine
         if (target.Kind == "movie")
         {
             // ONE page carries every language of a film — the language is filtered while reading.
-            string page = Addic7edClient.MoviePfad + target.Number.ToString(CultureInfo.InvariantCulture);
+            string page = Addic7edClient.MoviePath + target.Number.ToString(CultureInfo.InvariantCulture);
             Addic7edAnswer response = await PageBodyAsync(page, ct).ConfigureAwait(false);
             if (response.Error is not null)
             {
@@ -306,7 +306,7 @@ public sealed class Addic7edEngine : ISourceEngine
 
             _context.Trace?.Invoke(
                 $"addic7ed page {page} — {response.Rows.Count} block(s), {candidates.Count} candidate(s)");
-            Verbuchen(candidates.Count);
+            Record(candidates.Count);
             return new SourceSearchAnswer(candidates);
         }
 
@@ -318,7 +318,7 @@ public sealed class Addic7edEngine : ISourceEngine
             if (target.Kind == "show")
             {
                 // One request for the whole season; the episode is filtered while reading.
-                page = Addic7edClient.ShowPfad + target.Number.ToString(CultureInfo.InvariantCulture);
+                page = Addic7edClient.ShowPath + target.Number.ToString(CultureInfo.InvariantCulture);
                 Addic7edAnswer response = await _client
                     .SeasonAsync(target.Number, request.Season ?? 0, id, ct)
                     .ConfigureAwait(false);
@@ -355,7 +355,7 @@ public sealed class Addic7edEngine : ISourceEngine
             candidates.AddRange(part);
         }
 
-        Verbuchen(candidates.Count);
+        Record(candidates.Count);
         return new SourceSearchAnswer(candidates);
     }
 
@@ -390,10 +390,10 @@ public sealed class Addic7edEngine : ISourceEngine
             };
         }
 
-        Addic7edDownload geholt;
+        Addic7edDownload fetched;
         try
         {
-            geholt = await _client.LadenAsync(file, page, ct).ConfigureAwait(false);
+            fetched = await _client.LadenAsync(file, page, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -404,30 +404,30 @@ public sealed class Addic7edEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        if (geholt.Bytes.Length == 0)
+        if (fetched.Bytes.Length == 0)
         {
-            return SourceFetchAnswer.Because(geholt.Error is null
+            return SourceFetchAnswer.Because(fetched.Error is null
                 ? SourceFaultInfo.NotFound("addic7ed.com delivered no subtitle")
-                : SourceNeutral.FaultForStatus(geholt.Status, null, _context.Clock)
-                  ?? SourceFaultInfo.Transient(geholt.Error));
+                : SourceNeutral.FaultForStatus(fetched.Status, null, _context.Clock)
+                  ?? SourceFaultInfo.Transient(fetched.Error));
         }
 
-        string name = geholt.FileName.Length > 0 ? geholt.FileName : cacheKey;
+        string name = fetched.FileName.Length > 0 ? fetched.FileName : cacheKey;
 
-        if (_context.ArchiveCache is { } speicher)
+        if (_context.ArchiveCache is { } store)
         {
-            speicher.PutBody(cacheKey, geholt.Bytes, name);
+            store.PutBody(cacheKey, fetched.Bytes, name);
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {geholt.Bytes.Length} B");
+                $"[Sub Scribe-Cache] stored \"{cacheKey}\" — {fetched.Bytes.Length} B");
         }
 
         return new SourceFetchAnswer(
-            geholt.Bytes,
+            fetched.Bytes,
             name,
             Addic7edClient.SubIdOf(file),
-            SourceNeutral.ContentHash(geholt.Bytes))
+            SourceNeutral.ContentHash(fetched.Bytes))
         {
-            Status = geholt.Status,
+            Status = fetched.Status,
         };
     }
 

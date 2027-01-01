@@ -67,7 +67,7 @@ public enum CompactOutcome
 /// Why SQLite through Entity Framework Core rather than the document store this replaced: Jellyfin
 /// already ships <c>Microsoft.EntityFrameworkCore.Sqlite</c> and its native <c>libe_sqlite3</c>, and
 /// its <c>PluginLoadContext</c> resolves an assembly the plugin does not carry from the host. With
-/// <c>ExcludeAssets=runtime</c> on that package NOTHING rides along in the ZIP, where the previous
+/// <c>ExcludeAssets=runtime</c> on that package NOTHING rides langs in the ZIP, where the previous
 /// engine had to ship its whole 510 KB engine. The provider's own service set (connection pooling,
 /// change tracking, migrations surface, <c>VACUUM</c>) is part of what the host already pays for.
 /// </para>
@@ -101,14 +101,14 @@ public sealed class ScribeDbContext : IDisposable
     // document header and reports a broken store; the marker is what makes that loud instead of
     // silent. The old file is imported once on first start and kept as a .bak (ST-14).
     // TM-15 (15.11.2026): raised to 13. The MEDIA record gained `TvstShowId` — the number of the series
-    // at tvsubtitles.net, on the same level as TmdbId and ImdbId. The column is pulled along at start
+    // at tvsubtitles.net, on the same level as TmdbId and ImdbId. The column is pulled langs at start
     // (the identifier model), so an existing data set stays valid and readable; the marker moves
-    // along because an older build does not know the field and would silently
+    // langs because an older build does not know the field and would silently
     // lose it when writing.
     // TM-14 (15.11.2026): raised to 14. The third source gets its own columns — one per source and
     // direction (MoviesubtitlesDownloadId, MoviesubtitlesUploadId) plus the upload time
     // (MoviesubtitlesUploadedAt) on `sidecars` AND `embeds`, and the MEDIA record the film number of the
-    // other side (`MsubMovieId`, the same level as TvstShowId). Pulled along at start
+    // other side (`MsubMovieId`, the same level as TvstShowId). Pulled langs at start
     // (the identifier model), existing rows stay untouched and read the new
     // fields as null.
     // SR-04 (draft): the marker stays at 17. The store does switch its file (sub-scribe.sqlite) and
@@ -484,8 +484,8 @@ public sealed class ScribeDbContext : IDisposable
             // that reads the predecessor file. If it is missing, the store starts empty (SR-04); if the
             // checksum does not match or the write aborts, the predecessor file stays the live file and
             // nothing was touched (SR-04). The predecessor file is never deleted (SR-04).
-            var wechsel = StoreFileSwitch.Run(dataDir, logger);
-            _dbPath = wechsel.LivePath;
+            var swap = StoreFileSwitch.Run(dataDir, logger);
+            _dbPath = swap.LivePath;
         }
 
         // ST-19/ST-19: the import into the mark matrix runs BEFORE the store is opened — it first backs up
@@ -898,7 +898,7 @@ public sealed class ScribeDbContext : IDisposable
     /// reporting must never stop the plugin from starting.
     /// </para>
     /// <para>
-    /// ST-21/ST-19: the origin columns on <c>embeds</c>/<c>sidecars</c> are NO LONGER pulled along
+    /// ST-21/ST-19: the origin columns on <c>embeds</c>/<c>sidecars</c> are NO LONGER pulled langs
     /// here — those tables no longer exist. A track's origin stands as the source NAME on
     /// <c>track</c>/<c>sidecar</c>, the id in <c>reference</c>; the identifier model creates
     /// both from the start.
@@ -908,7 +908,7 @@ public sealed class ScribeDbContext : IDisposable
     {
         // ST-19: the report fields (NId, ReleaseName, Finding, Kind, ReportedUtc) stood on
         // `rejected_candidates`. That table no longer exists — they are columns of `badapple` and
-        // come into being with its DDL. The pull-along for a file from schema 20/21 is still needed,
+        // come into being with its DDL. The pull-langs for a file from schema 20/21 is still needed,
         // because it still carries the table WITH these columns and drops it right afterwards.
         try
         {
@@ -1032,10 +1032,10 @@ public sealed class ScribeDbContext : IDisposable
     {
         try
         {
-            var befund = new Dictionary<string, int>(StringComparer.Ordinal);
+            var finding = new Dictionary<string, int>(StringComparer.Ordinal);
             int total = 0;
 
-            void Nimm(string ort, string? value)
+            void Take(string ort, string? value)
             {
                 if (!LanguageUnknown(value))
                 {
@@ -1044,41 +1044,41 @@ public sealed class ScribeDbContext : IDisposable
 
                 total++;
                 string key = ort + "=" + (value ?? string.Empty).Trim().ToUpperInvariant();
-                befund[key] = befund.TryGetValue(key, out int previous) ? previous + 1 : 1;
+                finding[key] = finding.TryGetValue(key, out int previous) ? previous + 1 : 1;
             }
 
             foreach (var row in _db.Set<TrackEntity>().AsNoTracking().ToList())
             {
-                Nimm("track", row.Language);
+                Take("track", row.Language);
             }
 
             foreach (var row in _db.Set<SidecarEntity>().AsNoTracking().ToList())
             {
-                Nimm("sidecar", row.Language);
+                Take("sidecar", row.Language);
             }
 
             foreach (var row in _db.Set<PackEntity>().AsNoTracking().ToList())
             {
-                Nimm("pack", row.Language);
+                Take("pack", row.Language);
             }
 
             foreach (var row in _db.Set<BadAppleEntity>().AsNoTracking().ToList())
             {
-                Nimm("badapple", row.Language);
+                Take("badapple", row.Language);
             }
 
             foreach (var row in _db.Set<FileEntity>().AsNoTracking().ToList())
             {
-                foreach (string glied in (row.LanguagesAvailable ?? string.Empty)
+                foreach (string member in (row.LanguagesAvailable ?? string.Empty)
                     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    Nimm("file.languages", glied);
+                    Take("file.languages", member);
                 }
 
-                foreach (string glied in (row.LastSearchLanguages ?? string.Empty)
+                foreach (string member in (row.LastSearchLanguages ?? string.Empty)
                     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    Nimm("file.stamp", glied);
+                    Take("file.stamp", member);
                 }
             }
 
@@ -1092,8 +1092,8 @@ public sealed class ScribeDbContext : IDisposable
                 _logger,
                 "[Sub Scribe] data file: {Count} stored value(s) name a code the ISO 639-2 list does not carry, in {Shapes} shape(s) (UP-09).",
                 total,
-                befund.Count);
-            foreach (var entry in befund.OrderByDescending(x => x.Value).Take(24))
+                finding.Count);
+            foreach (var entry in finding.OrderByDescending(x => x.Value).Take(24))
             {
                 LogUtil.Normal(
                     _logger,
@@ -1153,7 +1153,7 @@ public sealed class ScribeDbContext : IDisposable
 
         // UP-09: a list, too, can carry a member that the table does not know.
         return list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(glied => glied.Length == 2);
+            .Any(member => member.Length == 2);
     }
 
     private void EnsureAiredSeasonsTable()
@@ -1177,7 +1177,7 @@ public sealed class ScribeDbContext : IDisposable
     /// By software routine"): schema 16 writes the language ONCE in ISO 639-2
     /// (<c>ENG</c>, <c>DEU</c>) into the store; every source gets its spelling only at the edge.
     /// <para>
-    /// This migration pulls the data set along: every row in <c>embeds</c> and <c>sidecars</c> gets its
+    /// This migration pulls the data set langs: every row in <c>embeds</c> and <c>sidecars</c> gets its
     /// ISO tag, and the attachment stamps are cleared — a signature in the old spelling
     /// must not claim a file as finished.
     /// </para>
@@ -1190,7 +1190,7 @@ public sealed class ScribeDbContext : IDisposable
     /// 18,742 rows, which were then released again. Once is enough.
     /// </para>
     /// </summary>
-    private void SprachbefundEinmal()
+    private void SprachbefundOnce()
     {
         if (_languageFindingRun)
         {
@@ -1299,11 +1299,11 @@ public sealed class ScribeDbContext : IDisposable
             // this version that is the normal case.
             if (!LanguageNeedsCanon())
             {
-                SprachbefundEinmal();
+                SprachbefundOnce();
                 return;
             }
 
-            int geaendert = 0;
+            int changed = 0;
             foreach (var row in _db.TrackRows.ToList())
             {
                 string? iso = Language.LanguageMapper.Canonical(row.Language);
@@ -1311,7 +1311,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     row.Language = iso;
                     _db.TrackRows.Update(row);
-                    geaendert++;
+                    changed++;
                 }
             }
 
@@ -1322,12 +1322,12 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     row.Language = iso;
                     _db.SidecarRows.Update(row);
-                    geaendert++;
+                    changed++;
                 }
             }
 
             // UP-08: since 12.3.8.78 the canon targets ISO 639-2/T (deu, ces, nld) instead of the
-            // bibliographic form (ger, cze, dut). Tracks and sidecars are pulled along by the block above; the
+            // bibliographic form (ger, cze, dut). Tracks and sidecars are pulled langs by the block above; the
             // three remaining columns need the same move, otherwise a data set would hold two spellings.
             foreach (var row in _db.PackRows.ToList())
             {
@@ -1336,7 +1336,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     row.Language = iso;
                     _db.PackRows.Update(row);
-                    geaendert++;
+                    changed++;
                 }
             }
 
@@ -1347,7 +1347,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     row.Language = iso;
                     _db.BadAppleRows.Update(row);
-                    geaendert++;
+                    changed++;
                 }
             }
 
@@ -1360,20 +1360,20 @@ public sealed class ScribeDbContext : IDisposable
                 bool changedHere = false;
                 if (row.LanguagesAvailable != null)
                 {
-                    string kanonList = Language.LanguageMapper.CanonicalList(row.LanguagesAvailable);
-                    if (!string.Equals(kanonList, row.LanguagesAvailable, StringComparison.Ordinal))
+                    string canonList = Language.LanguageMapper.CanonicalList(row.LanguagesAvailable);
+                    if (!string.Equals(canonList, row.LanguagesAvailable, StringComparison.Ordinal))
                     {
-                        row.LanguagesAvailable = kanonList;
+                        row.LanguagesAvailable = canonList;
                         changedHere = true;
                     }
                 }
 
                 if (row.LastSearchLanguages != null)
                 {
-                    string kanonStempel = Language.LanguageMapper.CanonicalList(row.LastSearchLanguages);
-                    if (!string.Equals(kanonStempel, row.LastSearchLanguages, StringComparison.Ordinal))
+                    string canonStempel = Language.LanguageMapper.CanonicalList(row.LastSearchLanguages);
+                    if (!string.Equals(canonStempel, row.LastSearchLanguages, StringComparison.Ordinal))
                     {
-                        row.LastSearchLanguages = kanonStempel;
+                        row.LastSearchLanguages = canonStempel;
                         changedHere = true;
                     }
                 }
@@ -1381,7 +1381,7 @@ public sealed class ScribeDbContext : IDisposable
                 if (changedHere)
                 {
                     _db.FileRows.Update(row);
-                    geaendert++;
+                    changed++;
                 }
             }
 
@@ -1390,7 +1390,7 @@ public sealed class ScribeDbContext : IDisposable
             // language and variant and nothing else, so it can be rewritten cleanly. The season
             // thereby stays in view. If a row already stands under the new key, the younger
             // statement applies — it is the one about today's membership.
-            int urteile = 0;
+            int verdicts = 0;
             var verdictRows = _db.PackSeasonRows.ToList();
             var verdictsById = verdictRows.ToDictionary(r => r.Id, StringComparer.Ordinal);
             foreach (var row in verdictRows)
@@ -1405,20 +1405,20 @@ public sealed class ScribeDbContext : IDisposable
                 string dayName = row.Id[(secondItem + 1)..];
                 int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
                 string language = empty < 0 ? dayName : dayName[..empty];
-                string variante = empty < 0 ? string.Empty : dayName[empty..];
+                string variant = empty < 0 ? string.Empty : dayName[empty..];
                 // UP-09: the old verdicts carry the tag with TWO LETTERS ("EN non-HI") — written before
-                // the client was switched to one code. The migration pulls them along; only a tag without
+                // the client was switched to one code. The migration pulls them langs; only a tag without
                 // a language (season level) is left behind.
                 if (language.Length < 2)
                 {
                     continue;
                 }
 
-                string? kanon = Language.LanguageMapper.Canonical(language);
+                string? canon = Language.LanguageMapper.Canonical(language);
                 // UP-09: OrdinalIgnoreCase stood here — which made "spa" equal to "SPA" and left the row
                 // standing. The migration now compares like the finding does: Ordinal, i.e. character by
                 // character. Exactly on that the last 349 verdicts hung.
-                if (kanon == null || string.Equals(kanon, language, StringComparison.Ordinal))
+                if (canon == null || string.Equals(canon, language, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -1427,7 +1427,7 @@ public sealed class ScribeDbContext : IDisposable
                 // and the checks keep it. Before, PackSeasonStore.KeyOf lowered the tag when writing
                 // ("ger non-hi"), the migration raised it at start ("DEU non-HI") — and every run created it
                 // lowercase again. That game ran 869 rows per start.
-                string newKey = headerValue + kanon.ToUpperInvariant() + variante;
+                string newKey = headerValue + canon.ToUpperInvariant() + variant;
 
                 // ST-51: if the key already stands like that, there is nothing to migrate. Before, every
                 // start rewrote the same 869 verdicts (remove, insert again right away) and reported them as
@@ -1451,7 +1451,7 @@ public sealed class ScribeDbContext : IDisposable
                 }
                 else
                 {
-                    var umgezogen = new Registry.PackSeasonEntity
+                    var moved = new Registry.PackSeasonEntity
                     {
                         Id = newKey,
                         Signature = row.Signature,
@@ -1459,32 +1459,32 @@ public sealed class ScribeDbContext : IDisposable
                         Reason = row.Reason,
                         Written = row.Written
                     };
-                    _db.PackSeasonRows.Add(umgezogen);
-                    verdictsById[newKey] = umgezogen;
+                    _db.PackSeasonRows.Add(moved);
+                    verdictsById[newKey] = moved;
                 }
 
-                urteile++;
+                verdicts++;
             }
 
             // UP-08: the counter-check. After all steps, what does NOT stand in the canon is counted — in all
             // six places where the store holds a language. The number belongs in the log, because
             // a half-migrated data set is worse than an old one: the one half no longer finds
             // the other.
-            if (urteile > 0)
+            if (verdicts > 0)
             {
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] data file: {Count} stored season verdict(s) moved to the one language form (UP-08).",
-                    urteile);
+                    verdicts);
             }
 
             int n = _db.SaveChanges();
-            if (geaendert > 0)
+            if (changed > 0)
             {
-                LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (UP-08).", geaendert);
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (UP-08).", changed);
             }
 
-            SprachbefundEinmal();
+            SprachbefundOnce();
         }
         catch (Exception ex)
         {
@@ -1540,8 +1540,8 @@ public sealed class ScribeDbContext : IDisposable
             {
                 // UP-09: the number alone helps nobody — the finding names place, value and frequency,
                 // so that a remnant that cannot migrate is named instead of guessed.
-                var befund = new SortedDictionary<string, int>(StringComparer.Ordinal);
-                void Merke(string ort, string? value)
+                var finding = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                void Note(string ort, string? value)
                 {
                     if (string.IsNullOrWhiteSpace(value))
                     {
@@ -1549,14 +1549,14 @@ public sealed class ScribeDbContext : IDisposable
                     }
 
                     string key = ort + "=" + value;
-                    befund[key] = befund.TryGetValue(key, out int n) ? n + 1 : 1;
+                    finding[key] = finding.TryGetValue(key, out int n) ? n + 1 : 1;
                 }
 
                 foreach (var row in _db.Set<TrackEntity>().AsNoTracking().ToList())
                 {
                     if (LanguageOutsideCanon(row.Language))
                     {
-                        Merke("track", row.Language);
+                        Note("track", row.Language);
                     }
                 }
 
@@ -1564,7 +1564,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     if (LanguageOutsideCanon(row.Language))
                     {
-                        Merke("sidecar", row.Language);
+                        Note("sidecar", row.Language);
                     }
                 }
 
@@ -1572,7 +1572,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     if (LanguageOutsideCanon(row.Language))
                     {
-                        Merke("pack", row.Language);
+                        Note("pack", row.Language);
                     }
                 }
 
@@ -1580,7 +1580,7 @@ public sealed class ScribeDbContext : IDisposable
                 {
                     if (LanguageOutsideCanon(row.Language))
                     {
-                        Merke("badapple", row.Language);
+                        Note("badapple", row.Language);
                     }
                 }
 
@@ -1592,7 +1592,7 @@ public sealed class ScribeDbContext : IDisposable
                     int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
                     if (LanguageOutsideCanon(empty < 0 ? dayName : dayName[..empty]))
                     {
-                        Merke("packseason", dayName);
+                        Note("packseason", dayName);
                     }
                 }
 
@@ -1605,39 +1605,39 @@ public sealed class ScribeDbContext : IDisposable
                         // UP-09: first name the members; if no member is at fault, it is the SHAPE of the
                         // list itself (order, duplicate, spaces) — then the list is named, so that
                         // no finding stays without a name.
-                        bool gliedSchuld = false;
-                        foreach (string glied in (row.LanguagesAvailable ?? string.Empty)
+                        bool memberFault = false;
+                        foreach (string member in (row.LanguagesAvailable ?? string.Empty)
                             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         {
-                            if (LanguageOutsideCanon(glied))
+                            if (LanguageOutsideCanon(member))
                             {
-                                Merke("file.languages", glied);
-                                gliedSchuld = true;
+                                Note("file.languages", member);
+                                memberFault = true;
                             }
                         }
 
-                        if (!gliedSchuld)
+                        if (!memberFault)
                         {
-                            Merke("file.languages", "Form: " + row.LanguagesAvailable);
+                            Note("file.languages", "Form: " + row.LanguagesAvailable);
                         }
                     }
 
                     if (ListOutsideCanon(row.LastSearchLanguages))
                     {
-                        bool gliedSchuld = false;
-                        foreach (string glied in (row.LastSearchLanguages ?? string.Empty)
+                        bool memberFault = false;
+                        foreach (string member in (row.LastSearchLanguages ?? string.Empty)
                             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         {
-                            if (LanguageOutsideCanon(glied))
+                            if (LanguageOutsideCanon(member))
                             {
-                                Merke("file.stamp", glied);
-                                gliedSchuld = true;
+                                Note("file.stamp", member);
+                                memberFault = true;
                             }
                         }
 
-                        if (!gliedSchuld)
+                        if (!memberFault)
                         {
-                            Merke("file.stamp", "Form: " + row.LastSearchLanguages);
+                            Note("file.stamp", "Form: " + row.LastSearchLanguages);
                         }
                     }
                 }
@@ -1646,8 +1646,8 @@ public sealed class ScribeDbContext : IDisposable
                     _logger,
                     "[Sub Scribe] data file: {Count} stored language value(s) still outside the canon, in {Places} value(s) — the migration is incomplete (UP-08).",
                     outsideCanon,
-                    befund.Count);
-                foreach (var entry in befund.OrderByDescending(x => x.Value).Take(24))
+                    finding.Count);
+                foreach (var entry in finding.OrderByDescending(x => x.Value).Take(24))
                 {
                     LogUtil.Normal(
                         _logger,
@@ -1805,7 +1805,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchSources added to file.");
             }
 
-            // RS-17: the same pull-along for the source marker — the column was added later.
+            // RS-17: the same pull-langs for the source marker — the column was added later.
             if (existing.Count > 0 && !existing.Contains("LastSearchPerSource"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;");
@@ -2096,8 +2096,8 @@ public sealed class ScribeDbContext : IDisposable
     /// </summary>
     /// <param name="schritte">Statements with their values, in this order.</param>
     /// <returns>The number of affected rows per statement.</returns>
-    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
-        => _db.ExecuteSqlAtomically(schritte);
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] steps)
+        => _db.ExecuteSqlAtomically(steps);
 
     /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
@@ -2374,24 +2374,24 @@ public sealed class ScribeSqliteContext : DbContext
         DbUpdateConcurrencyException pendingList = initially;
         for (int round = 1; round <= 200; round++)
         {
-            var verschwunden = pendingList.Entries.ToList();
-            foreach (var entry in verschwunden)
+            var vanished = pendingList.Entries.ToList();
+            foreach (var entry in vanished)
             {
                 entry.State = EntityState.Detached;
             }
 
             Logger?.LogWarning(
                 "[Sub Scribe-DB] {Count} row(s) were already gone when the write ran — dropped as done, retry {Round} (ST-44/ST-44).",
-                verschwunden.Count,
+                vanished.Count,
                 round);
 
             try
             {
                 return base.SaveChanges();
             }
-            catch (DbUpdateConcurrencyException weiter)
+            catch (DbUpdateConcurrencyException onward)
             {
-                pendingList = weiter;
+                pendingList = onward;
             }
         }
 
@@ -2615,18 +2615,18 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>CF-16: several statements in ONE transaction — journal and summary row together.</summary>
     /// <param name="schritte">Statements with their values.</param>
     /// <returns>Affected rows per statement.</returns>
-    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] steps)
     {
         lock (Gate)
         {
-            using var transaktion = Database.BeginTransaction();
-            var results = new System.Collections.Generic.List<int>(schritte.Length);
-            foreach (var (sql, args) in schritte)
+            using var transaction = Database.BeginTransaction();
+            var results = new System.Collections.Generic.List<int>(steps.Length);
+            foreach (var (sql, args) in steps)
             {
                 results.Add(Database.ExecuteSqlRaw(sql, args));
             }
 
-            transaktion.Commit();
+            transaction.Commit();
             return results.ToArray();
         }
     }
@@ -3596,10 +3596,10 @@ public sealed class ScribeSet<TEntity>
         // on an existing key.
         if (existing == null)
         {
-            var primaer = _db.Model.FindEntityType(typeof(TEntity))?.FindPrimaryKey();
-            if (primaer != null)
+            var primary = _db.Model.FindEntityType(typeof(TEntity))?.FindPrimaryKey();
+            if (primary != null)
             {
-                var values = primaer.Properties.Select(p => p.PropertyInfo?.GetValue(entity)).ToArray();
+                var values = primary.Properties.Select(p => p.PropertyInfo?.GetValue(entity)).ToArray();
                 var fromDb = _db.Find<TEntity>(values);
                 if (fromDb != null)
                 {
@@ -3612,7 +3612,7 @@ public sealed class ScribeSet<TEntity>
         if (existing == null)
         {
             // ST-21: the identifier is assigned BEFORE attaching — a row without an identifier is no
-            // row, and a pull-along after attaching would be a second truth about the same row.
+            // row, and a pull-langs after attaching would be a second truth about the same row.
             _onNew?.Invoke(entity);
 
             // Attach FIRST, cache second: a rejected attach that lands in the cache would leave a

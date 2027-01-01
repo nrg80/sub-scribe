@@ -505,15 +505,15 @@ internal static class FitRun
         // fatal here — with uniform beat a shifted line fits as well as a
         // correct one, and then every offset is equally plausible.
         var sprech = new List<(double Ab, double Bis)>();
-        uint saat = 12345;
+        uint seed = 12345;
         double clockWatch = 20.0;
         while (clockWatch < 3560.0)
         {
-            saat = (saat * 1664525u) + 1013904223u;
-            double dauer = 0.8 + ((saat >> 16) % 140) / 100.0;      // 0.8 .. 2.2 s
-            double pause = 0.5 + ((saat >> 8) % 220) / 100.0;       // 0.5 .. 2.7 s
-            sprech.Add((clockWatch, clockWatch + dauer));
-            clockWatch += dauer + pause;
+            seed = (seed * 1664525u) + 1013904223u;
+            double duration = 0.8 + ((seed >> 16) % 140) / 100.0;      // 0.8 .. 2.2 s
+            double pause = 0.5 + ((seed >> 8) % 220) / 100.0;       // 0.5 .. 2.7 s
+            sprech.Add((clockWatch, clockWatch + duration));
+            clockWatch += duration + pause;
         }
 
         var level = new double[Frames];
@@ -522,10 +522,10 @@ internal static class FitRun
             level[i] = 33.0;
         }
 
-        foreach ((double inselAb, double inselBis) in sprech)
+        foreach ((double islandAb, double islandBis) in sprech)
         {
-            int startingAt = (int)(inselAb / Frame);
-            int bisIdx = Math.Min(Frames - 1, (int)(inselBis / Frame));
+            int startingAt = (int)(islandAb / Frame);
+            int bisIdx = Math.Min(Frames - 1, (int)(islandBis / Frame));
             for (int i = startingAt; i <= bisIdx; i++)
             {
                 level[i] = 63.0;
@@ -538,9 +538,9 @@ internal static class FitRun
         {
             double startValue = sprech[k].Ab;
             double endTicks = sprech[k].Bis;
-            bool verspaetet = startValue >= 1800.0 && startValue < 1980.0;
-            starts.Add(verspaetet ? startValue + 1.0 : startValue);
-            ends.Add((verspaetet ? startValue + 1.0 : startValue) + (endTicks - startValue));
+            bool delayed = startValue >= 1800.0 && startValue < 1980.0;
+            starts.Add(delayed ? startValue + 1.0 : startValue);
+            ends.Add((delayed ? startValue + 1.0 : startValue) + (endTicks - startValue));
         }
 
         double[] st = starts.ToArray();
@@ -555,17 +555,17 @@ internal static class FitRun
             "it shifts by one second (segment " + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")");
         double ab = fit.SegmentStartTimesSec.FirstOrDefault();
         Check(ab > 1750 && ab < 2000, $"it hits the delayed section (from {ab:0} s)");
-        int daneben = 0;
+        int beside = 0;
         for (int c = 0; c < st.Length; c++)
         {
-            bool inAbschnitt = st[c] > 1790 && st[c] < 1990;
-            if (!inAbschnitt && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
+            bool inSection = st[c] > 1790 && st[c] < 1990;
+            if (!inSection && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
             {
-                daneben++;
+                beside++;
             }
         }
 
-        Check(daneben == 0, $"it leaves everything else alone ({daneben} cues moved outside)");
+        Check(beside == 0, $"it leaves everything else alone ({beside} cues moved outside)");
         Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"it moves {fit.MovedCues} cues, not half the episode");
         Check(fit.TMoved >= OffsetFit.DeployZ, $"its t carries the verdict (t = {fit.TMoved:+0.00;-0.00})");
 
@@ -584,26 +584,26 @@ internal static class FitRun
             "the cues of the section carry one offset (" + string.Join(" / ", valueList.Distinct()) + ")");
 
         // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
-        var sauber = new List<double>();
-        var sauberEnd = new List<double>();
-        foreach ((double inselAb, double inselBis) in sprech)
+        var clean = new List<double>();
+        var cleanEnd = new List<double>();
+        foreach ((double islandAb, double islandBis) in sprech)
         {
-            sauber.Add(inselAb);
-            sauberEnd.Add(inselBis);
+            clean.Add(islandAb);
+            cleanEnd.Add(islandBis);
         }
 
-        var fitSauber = OffsetFit.Fit(sauber.ToArray(), sauberEnd.ToArray(), level, null, null);
-        Check(!fitSauber.Residual && fitSauber.MovedCues == 0,
+        var fitClean = OffsetFit.Fit(clean.ToArray(), cleanEnd.ToArray(), level, null, null);
+        Check(!fitClean.Residual && fitClean.MovedCues == 0,
             "a file that sits gets no local intervention");
 
         // Gegenprobe 2: nur EIN Fenster sieht etwas -> kein Eingriff (Stetigkeitsregel).
         var singleItem = new List<double>();
         var singleEnd = new List<double>();
-        foreach ((double inselAb, double inselBis) in sprech)
+        foreach ((double islandAb, double islandBis) in sprech)
         {
-            bool verspaetet = inselAb >= 1800.0 && inselAb < 1845.0;
-            singleItem.Add(verspaetet ? inselAb + 1.0 : inselAb);
-            singleEnd.Add((verspaetet ? inselAb + 1.0 : inselAb) + (inselBis - inselAb));
+            bool delayed = islandAb >= 1800.0 && islandAb < 1845.0;
+            singleItem.Add(delayed ? islandAb + 1.0 : islandAb);
+            singleEnd.Add((delayed ? islandAb + 1.0 : islandAb) + (islandBis - islandAb));
         }
 
         var fitSingle = OffsetFit.Fit(singleItem.ToArray(), singleEnd.ToArray(), level, null, null);
@@ -659,26 +659,26 @@ internal static class FitRun
         Check(mapping, "language -> codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252, ja 932, ko 949, zh 936, zh-tw 950, th 874");
 
         // 5a. Multi-byte encodings: Japanese, Korean, Chinese, Thai.
-        (string Language, int Page, string Word)[] fernost =
+        (string Language, int Page, string Word)[] fareast =
         [
             ("ja", 932, "\u3053\u3093\u306b\u3061\u306f"),
             ("ko", 949, "\uc548\ub155\ud558\uc138\uc694"),
             ("zh", 936, "\u4f60\u597d\u4e16\u754c"),
             ("th", 874, "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35"),
         ];
-        bool fernostOk = true;
-        foreach ((string language, int page, string word) in fernost)
+        bool fareastOk = true;
+        foreach ((string language, int page, string word) in fareast)
         {
             byte[] raw = System.Text.Encoding.GetEncoding(page).GetBytes(word);
             string backResult = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(raw, language);
             if (backResult != word)
             {
-                fernostOk = false;
+                fareastOk = false;
                 Console.WriteLine($"      {language} (cp{page}): expected \"{word}\", got \"{backResult}\"");
             }
         }
 
-        Check(fernostOk, "japanese, korean, chinese and thai come back from their encoding");
+        Check(fareastOk, "japanese, korean, chinese and thai come back from their encoding");
 
         // 5b. A file without lowercase letters yields anchors — the case that caught the test bank.
         string cjk = string.Empty;
@@ -750,12 +750,12 @@ internal static class FitRun
     {
         // 1. File profile: lowercase present or not.
         var withLower = new List<string> { "Hello there.", "How are you?", "Fine." };
-        var withoutKlein = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
-        Check(DriftGate.UsesLowercase(withLower) && !DriftGate.UsesLowercase(withoutKlein),
+        var withoutSmall = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
+        Check(DriftGate.UsesLowercase(withLower) && !DriftGate.UsesLowercase(withoutSmall),
             "file profile detects lowercase correctly");
 
         // 2. A file without lowercase letters: sound-word rule off, all lines are dialogue.
-        string arabic = BuildSrt(withoutKlein);
+        string arabic = BuildSrt(withoutSmall);
         (_, _, double[] ag) = DriftGate.ParseCuesWeighted(arabic);
         Check(ag.Length == 3 && ag.All(w => w == 1.0),
             "arabic file: all lines count as dialogue");
@@ -773,20 +773,20 @@ internal static class FitRun
 
         // 4a. Markup does not count: Arabic dialogue with Latin <font> attributes stays
         //     a file without lowercase (measured: raw 27 percent, after deduction 0 percent).
-        var withAuszeichnung = new List<string>
+        var withBadge = new List<string>
         {
             "<font color=\"#fcc800\">\u0645\u0631\u062d\u0628\u0627</font>",
             "<i>\u0643\u064a\u0641 \u062d\u0627\u0644\u0643</i>",
             "\u0628\u062e\u064a\u0631",
         };
-        Check(!DriftGate.UsesLowercase(withAuszeichnung),
+        Check(!DriftGate.UsesLowercase(withBadge),
             "latin markup does not tip the file profile");
 
         // 5. The threshold sits between the camps: 20 percent lowercase counts as
         //    upper-case, 30 percent no longer.
-        var zwanzig = Enumerable.Range(0, 10).Select(i => i < 2 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
-        var dreissig = Enumerable.Range(0, 10).Select(i => i < 3 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
-        Check(!DriftGate.UsesLowercase(zwanzig) && DriftGate.UsesLowercase(dreissig),
+        var twenty = Enumerable.Range(0, 10).Select(i => i < 2 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
+        var thirty = Enumerable.Range(0, 10).Select(i => i < 3 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
+        Check(!DriftGate.UsesLowercase(twenty) && DriftGate.UsesLowercase(thirty),
             "threshold 25 percent separates 20 from 30 percent");
     }
 

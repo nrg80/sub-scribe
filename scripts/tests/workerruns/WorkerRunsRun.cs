@@ -49,13 +49,13 @@ public static class Program
                 registry.NoteProgress("SubdlSyncUploadTask", "scanning 750 of 2649");
                 using (var between = new ScribeDbContext(dir, null))
                 {
-                    var laufend = between.WorkerRuns.FindById("SubdlSyncUploadTask");
+                    var running = between.WorkerRuns.FindById("SubdlSyncUploadTask");
                     Check("CF-18: progress stands in the running row",
-                        laufend != null && string.Equals(laufend.Detail, "scanning 750 of 2649", StringComparison.Ordinal),
-                        "detail: " + (laufend?.Detail ?? "no row"));
+                        running != null && string.Equals(running.Detail, "scanning 750 of 2649", StringComparison.Ordinal),
+                        "detail: " + (running?.Detail ?? "no row"));
                     Check("CF-18: progress leaves the start timestamp untouched",
-                        laufend?.Started == startBefore,
-                        "before " + startBefore?.ToString("O") + ", after " + laufend?.Started?.ToString("O"));
+                        running?.Started == startBefore,
+                        "before " + startBefore?.ToString("O") + ", after " + running?.Started?.ToString("O"));
                 }
 
                 registry.Finish("SubdlSyncUploadTask", "Upload", WorkerRunRegistry.Outcome.Ok, "2 upload queued");

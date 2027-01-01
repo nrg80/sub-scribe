@@ -194,7 +194,7 @@ public static class AudioTrackChoice
         }
 
         // Only sound descriptions in the file: then the first track stays — some audio is
-        // better than no comparison, and the significance check decides along those lines anyway.
+        // better than no comparison, and the significance check decides langs those lines anyway.
         return new Choice(FallbackPosition, 3, "every track is marked as a sound description — first position", audio.Count);
     }
 
@@ -216,19 +216,19 @@ public static class AudioTrackChoice
             return false;
         }
 
-        string normalisiert = releaseName
+        string normalized = releaseName
             .Replace('.', ' ')
             .Replace('_', ' ')
             .Replace('-', ' ');
 
-        if (IsSoundDescription(normalisiert))
+        if (IsSoundDescription(normalized))
         {
             return true;
         }
 
         // "AD" alone as a word: in "Audio Description" it is not contained, in "AD" (the usual
         // abbreviation) it is.
-        foreach (string word in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string word in normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (word.Equals("ad", StringComparison.OrdinalIgnoreCase))
             {

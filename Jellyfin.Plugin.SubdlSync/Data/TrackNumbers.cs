@@ -44,24 +44,24 @@ public static class TrackNumbers
     /// <returns>The next free number (0 when the file has no track yet).</returns>
     public static int NextFree(IEnumerable<TrackEntity> tracks, IEnumerable<SidecarEntity> sidecars)
     {
-        int hoechste = -1;
+        int highest = -1;
         foreach (var t in tracks)
         {
-            if (t.TrackNumber > hoechste)
+            if (t.TrackNumber > highest)
             {
-                hoechste = t.TrackNumber;
+                highest = t.TrackNumber;
             }
         }
 
         foreach (var s in sidecars)
         {
-            if (s.TrackNumber > hoechste)
+            if (s.TrackNumber > highest)
             {
-                hoechste = s.TrackNumber;
+                highest = s.TrackNumber;
             }
         }
 
-        return hoechste + 1;
+        return highest + 1;
     }
 
     /// <summary>True when the number is already taken in this file's space.</summary>

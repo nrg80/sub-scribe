@@ -139,7 +139,7 @@ public static class EmbeddedSubtitleReference
                 await proc.WaitForExitAsync(ct).ConfigureAwait(false);
             }
 
-            var texte = new string?[trackList];
+            var texts = new string?[trackList];
             for (int i = 0; i < trackList; i++)
             {
                 if (!File.Exists(targets[i]))
@@ -153,7 +153,7 @@ public static class EmbeddedSubtitleReference
                     continue;
                 }
 
-                texte[i] = content;
+                texts[i] = content;
                 Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, content);
             }
 
@@ -164,7 +164,7 @@ public static class EmbeddedSubtitleReference
                 trackList,
                 Path.GetFileName(mediaPath));
 
-            return texte;
+            return texts;
         }
         finally
         {
@@ -305,13 +305,13 @@ public static class EmbeddedSubtitleReference
         (double[] starts, double[] ends, double[] weights) = DriftGate.ParseCuesWeighted(referenceSrt);
 
         var sprech = new List<(double Start, double End)>();
-        int stumm = 0;
+        int silent = 0;
         for (int i = 0; i < starts.Length; i++)
         {
             // Weight 0 means: music or sound description. That is no spoken time.
             if (weights[i] <= 0.0)
             {
-                stumm++;
+                silent++;
                 continue;
             }
 
@@ -328,12 +328,12 @@ public static class EmbeddedSubtitleReference
                 logger,
                 "[Sub Scribe-Cache] subtitle reference: {File} carries no spoken cue ({Silent} non-speech only)",
                 fileName,
-                stumm);
+                silent);
             return [];
         }
 
-        double dauer = sprech.Max(c => c.End);
-        int frames = (int)Math.Ceiling(dauer / DriftGate.FrameSec) + 1;
+        double duration = sprech.Max(c => c.End);
+        int frames = (int)Math.Ceiling(duration / DriftGate.FrameSec) + 1;
         var levels = new double[frames];
         for (int i = 0; i < levels.Length; i++)
         {
@@ -356,8 +356,8 @@ public static class EmbeddedSubtitleReference
             "[Sub Scribe-Cache] subtitle reference: {File} — {Spoken} spoken cue(s), {Silent} non-speech cue(s) ignored, {Seconds} s",
             fileName,
             sprech.Count,
-            stumm,
-            dauer.ToString("0.0", CultureInfo.InvariantCulture));
+            silent,
+            duration.ToString("0.0", CultureInfo.InvariantCulture));
 
         return levels;
     }

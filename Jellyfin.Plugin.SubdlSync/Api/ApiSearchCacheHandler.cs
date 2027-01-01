@@ -28,7 +28,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// THE LIFETIME SITS IN THE DIRECTION SETTING, NOT IN THE HANDLER. What lives long is an id
 /// (TMDb, 365 days); what lives short is a search page (30 minutes to 1 hour). A source without an
 /// entry in the table is never answered and never stored — a fifth source only inherits the store
-/// when someone enters its address and lifetime, instead of silently taking it along.
+/// when someone enters its address and lifetime, instead of silently taking it langs.
 /// </para>
 /// <para>
 /// WHAT IT DOES NOT DO: downloads. A fetch is a file and belongs in the archive cache; the

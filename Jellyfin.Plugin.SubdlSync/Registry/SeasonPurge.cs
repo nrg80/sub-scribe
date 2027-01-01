@@ -75,9 +75,9 @@ public static class SeasonPurge
             var attachments = new List<SidecarEntity>();
             foreach (string fileId in fileIds)
             {
-                string praefix = fileId;
-                trackList.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(praefix)).ToList());
-                attachments.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(praefix)).ToList());
+                string prefix = fileId;
+                trackList.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(prefix)).ToList());
+                attachments.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(prefix)).ToList());
             }
 
             var trackIds = trackList.Select(t => t.TrackId).ToList();
@@ -86,7 +86,7 @@ public static class SeasonPurge
             var wasUploaded = db.UploadRows
                 .Where(u => fileIds.Contains(u.SubjectId) || trackIds.Contains(u.SubjectId))
                 .ToList();
-            var verweise = db.ReferenceRows
+            var links = db.ReferenceRows
                 .Where(r => fileIds.Contains(r.SubjectId) || trackIds.Contains(r.SubjectId))
                 .ToList();
 
@@ -99,15 +99,15 @@ public static class SeasonPurge
             {
                 members = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
             }
-            string verdictPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
-            var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(verdictPraeferenz)).ToList();
+            string verdictPreference = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+            var verdicts = db.PackSeasonRows.Where(r => r.Id.StartsWith(verdictPreference)).ToList();
 
             // UP-49: the season census of the files goes with the season — it speaks about the
             // files of exactly this season and nothing else.
-            string steckbriefPraeferenz = Registry.SeasonCensusStore.KeyPrefix
+            string profilePreference = Registry.SeasonCensusStore.KeyPrefix
                 + id.Trim().ToLowerInvariant()
                 + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
-            var steckbrief = db.SeasonCensusRows.Where(r => r.Id.StartsWith(steckbriefPraeferenz)).ToList();
+            var profile = db.SeasonCensusRows.Where(r => r.Id.StartsWith(profilePreference)).ToList();
 
             // ---- the aired episode count -------------------------------------------------
             string broadcastId = AiredSeasonStore.KeyOf(id, season);
@@ -121,14 +121,14 @@ public static class SeasonPurge
                 .Where(h => h.Length > 0)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
-            var absagen = new List<SourceRefusalEntity>();
+            var rejects = new List<SourceRefusalEntity>();
             foreach (string hash in hashes)
             {
-                string praefix = hash + "|";
-                absagen.AddRange(db.SourceRefusalRows.Where(r => r.Id.StartsWith(praefix)).ToList());
+                string prefix = hash + "|";
+                rejects.AddRange(db.SourceRefusalRows.Where(r => r.Id.StartsWith(prefix)).ToList());
             }
 
-            absagen = absagen.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
+            rejects = rejects.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
 
             // ---- title exhaustion: source|title ---------------------------------------------
             string titleEnd = "|" + id;
@@ -138,14 +138,14 @@ public static class SeasonPurge
             numbers["tracks"] = trackList.Count;
             numbers["sidecars"] = attachments.Count;
             numbers["uploads"] = wasUploaded.Count;
-            numbers["references"] = verweise.Count;
+            numbers["references"] = links.Count;
             numbers["packs"] = packs.Count;
             numbers["pack members"] = members.Count;
-            numbers["season verdicts"] = urteile.Count;
+            numbers["season verdicts"] = verdicts.Count;
             numbers["aired counts"] = wasAired.Count;
-            numbers["source refusals"] = absagen.Count;
+            numbers["source refusals"] = rejects.Count;
             numbers["title failures"] = titleFailure.Count;
-            numbers["census"] = steckbrief.Count;
+            numbers["census"] = profile.Count;
 
             if (dryRun)
             {
@@ -155,16 +155,16 @@ public static class SeasonPurge
             try
             {
                 db.UploadRows.RemoveRange(wasUploaded);
-                db.ReferenceRows.RemoveRange(verweise);
+                db.ReferenceRows.RemoveRange(links);
                 db.SidecarRows.RemoveRange(attachments);
                 db.TrackRows.RemoveRange(trackList);
                 db.Set<PackTrackEntity>().RemoveRange(members);
                 db.PackRows.RemoveRange(packs);
-                db.PackSeasonRows.RemoveRange(urteile);
+                db.PackSeasonRows.RemoveRange(verdicts);
                 db.AiredSeasonRows.RemoveRange(wasAired);
-                db.SourceRefusalRows.RemoveRange(absagen);
+                db.SourceRefusalRows.RemoveRange(rejects);
                 db.TitleFailureRows.RemoveRange(titleFailure);
-                db.SeasonCensusRows.RemoveRange(steckbrief);
+                db.SeasonCensusRows.RemoveRange(profile);
                 db.FileRows.RemoveRange(files);
                 db.SaveChanges();
                 return (numbers, true);

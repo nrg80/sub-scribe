@@ -206,7 +206,7 @@ public static class FfmpegTools
     /// <param name="proc">The running process.</param>
     /// <param name="logger">Log for the case that it does not work.</param>
     /// <param name="mediaPath">For the message only.</param>
-    private static void BeendeHart(Process proc, ILogger logger, string mediaPath)
+    private static void FinishHart(Process proc, ILogger logger, string mediaPath)
     {
         try
         {
@@ -301,7 +301,7 @@ public static class FfmpegTools
             }
             catch (OperationCanceledException)
             {
-                BeendeHart(proc, logger, mediaPath);
+                FinishHart(proc, logger, mediaPath);
                 throw;
             }
 
@@ -453,7 +453,7 @@ public static class FfmpegTools
                 psi.ArgumentList.Add("language=" + kv.Value);
             }
 
-            // ST-06: the forced disposition rides along with an ADDITIVE tag. `+forced` is applied on
+            // ST-06: the forced disposition rides langs with an ADDITIVE tag. `+forced` is applied on
             // top of what the stream already has; the bare `forced` would RESET the stream's whole
             // disposition set (measured: default=1 became default=0), so a rewrite meant to add a
             // language would quietly strip a default flag. Only positions already measured as forced
@@ -760,7 +760,7 @@ public static class FfmpegTools
             bool currentForced = false;
             string currentCodec = string.Empty;
 
-            void Schliesse()
+            void Close()
             {
                 if (current >= 0)
                 {
@@ -773,7 +773,7 @@ public static class FfmpegTools
                 var line = lineRaw.Trim();
                 if (line.StartsWith("index=", StringComparison.Ordinal))
                 {
-                    Schliesse();
+                    Close();
                     current = int.TryParse(line[6..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : -1;
                     currentLanguage = null;
                     currentTitle = null;
@@ -798,7 +798,7 @@ public static class FfmpegTools
                 }
             }
 
-            Schliesse();
+            Close();
             raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));
 
             var list = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);

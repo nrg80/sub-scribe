@@ -73,7 +73,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
         string key = Key;
-        string was = Beschreibung(request);
+        string was = Description(request);
 
         SourceSearchAnswer response;
         long ms;
@@ -430,7 +430,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     /// <summary>The request in one line: what we know about the title, without a secret.</summary>
     /// <param name="request">The search request.</param>
     /// <returns>The text.</returns>
-    private static string Beschreibung(SourceSearchRequest request)
+    private static string Description(SourceSearchRequest request)
     {
         string ids = "imdb=" + (string.IsNullOrWhiteSpace(request.ImdbId) ? "-" : request.ImdbId)
             + " tmdb=" + (string.IsNullOrWhiteSpace(request.TmdbId) ? "-" : request.TmdbId);

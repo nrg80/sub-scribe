@@ -51,11 +51,11 @@ public static class TvstMetadataChecks
         }
 
         string version = typeof(TvstMetadataChecks).Assembly.GetName().Version?.ToString() ?? string.Empty;
-        Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration? konfiguration =
+        Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration? configuration =
             Jellyfin.Plugin.SubScribe.Plugin.Instance?.Configuration;
-        bool melden = konfiguration != null
+        bool notify = configuration != null
             && Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken(
-                Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles, konfiguration);
+                Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles, configuration);
 
         foreach (var f in findings)
         {
@@ -71,7 +71,7 @@ public static class TvstMetadataChecks
 
             OnMessage?.Invoke(text);
 
-            if (melden && !string.IsNullOrWhiteSpace(subtitleId) && client != null)
+            if (notify && !string.IsNullOrWhiteSpace(subtitleId) && client != null)
             {
                 try
                 {

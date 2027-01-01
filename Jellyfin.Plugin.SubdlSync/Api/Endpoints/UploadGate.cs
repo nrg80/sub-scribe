@@ -51,10 +51,10 @@ public static class UploadGate
     {
         // ST-45: the provenance is asked ONCE, not per target — it does not depend on the target.
         // After that only its switch and its mark decide per source.
-        var herkunftErlaubt = Provenance.MayUpload(origin);
+        var originAllowed = Provenance.MayUpload(origin);
 
         var pendingList = new List<UploadTarget>();
-        var darf = new List<string>();
+        var may = new List<string>();
         foreach (var target in targets)
         {
             if (!target.SwitchedOn)
@@ -63,20 +63,20 @@ public static class UploadGate
             }
 
             pendingList.Add(target);
-            if (herkunftErlaubt && !target.AlreadyThere)
+            if (originAllowed && !target.AlreadyThere)
             {
-                darf.Add(target.Key);
+                may.Add(target.Key);
             }
         }
 
-        if (darf.Count > 0)
+        if (may.Count > 0)
         {
-            return new UploadGateResult(darf, null);
+            return new UploadGateResult(may, null);
         }
 
         // No source may: the provenance names the reason when it knows it (TM-13 — a known
         // provenance blocks ALL sources, not only the foreign one).
-        if (!herkunftErlaubt)
+        if (!originAllowed)
         {
             return new UploadGateResult(
                 Array.Empty<string>(), Provenance.OriginBlockedReason(origin) ?? "no-upload-source");
@@ -184,7 +184,7 @@ public static class UploadGate
 
 /// <summary>
 /// ST-45: a source as the gate asks it — key, switch, mark. The gate knows no more,
-/// and it needs no more so that another source runs along without a change.
+/// and it needs no more so that another source runs langs without a change.
 /// </summary>
 /// <param name="Key">The source key (for instance <c>subdl</c>).</param>
 /// <param name="SwitchedOn">Is the upload of this source open?</param>

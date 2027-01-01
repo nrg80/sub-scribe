@@ -39,7 +39,7 @@ public static class WyzieQuotaState
     public enum Decision
     {
         /// <summary>The pool has room; ask normally.</summary>
-        Frei,
+        Free,
 
         /// <summary>No room, or the probe of this window is already spent; do not ask.</summary>
         Locked,
@@ -91,7 +91,7 @@ public static class WyzieQuotaState
     /// <param name="probePending">Whether that probe is still owed (written, not yet sent).</param>
     /// <param name="lastDay">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
     /// <returns>Free, blocked, or allowed to probe once.</returns>
-    public static Decision Entscheide(int balance, DateTimeOffset now, bool held, long? probeWindow, bool probePending, DateOnly? lastDay)
+    public static Decision Decide(int balance, DateTimeOffset now, bool held, long? probeWindow, bool probePending, DateOnly? lastDay)
     {
         if (held)
         {
@@ -100,7 +100,7 @@ public static class WyzieQuotaState
 
         if (balance > 0)
         {
-            return Decision.Frei;
+            return Decision.Free;
         }
 
         // The counter names TODAY: the pool really is spent for this day, nothing to probe.

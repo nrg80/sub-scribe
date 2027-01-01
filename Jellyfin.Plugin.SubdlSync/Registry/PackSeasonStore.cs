@@ -289,9 +289,9 @@ public static class PackSeasonStore
         out string reason, out bool fromFill)
     {
         fromFill = false;
-        string planSignatur = seasonSignature + "|store="
+        string planSignature = seasonSignature + "|store="
             + storedTracks.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if (StillImpossible(imdbId, season, langTag, planSignatur, out reason))
+        if (StillImpossible(imdbId, season, langTag, planSignature, out reason))
         {
             return true;
         }
@@ -324,9 +324,9 @@ public static class PackSeasonStore
     public static string? DiagnoseAny(
         string imdbId, int season, string langTag, string seasonSignature, int storedTracks)
     {
-        string planSignatur = seasonSignature + "|store="
+        string planSignature = seasonSignature + "|store="
             + storedTracks.ToString(CultureInfo.InvariantCulture);
-        string? plan = Diagnose(imdbId, season, langTag, planSignatur);
+        string? plan = Diagnose(imdbId, season, langTag, planSignature);
         string? fill = Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature);
         if (plan == null && fill == null)
         {
@@ -441,14 +441,14 @@ public static class PackSeasonStore
                 // whether a "no pack" arrived at all — and without this line a state store cannot be
                 // distinguished from a silent failure.
                 var backResult = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
-                bool angekommen = backResult != null
+                bool arrived = backResult != null
                     && string.Equals(backResult.Signature, signature, StringComparison.Ordinal)
                     && string.Equals(backResult.Verdict, verdict ?? string.Empty, StringComparison.Ordinal);
                 Pipeline.LogUtil.Detail(
                     Logger,
-                    "[Sub Scribe] verdict {Id}: {Ergebnis} ({Sig})",
+                    "[Sub Scribe] verdict {Id}: {Result} ({Sig})",
                     id,
-                    angekommen ? "stored" : "NOT stored — the read-back found another value",
+                    arrived ? "stored" : "NOT stored — the read-back found another value",
                     signature);
             }
         }

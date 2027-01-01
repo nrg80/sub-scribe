@@ -184,7 +184,7 @@ public sealed class Subf2mClient
         if (season is not { } number || number < 1)
         {
             var list = new List<string>();
-            string exact = Normalisiert(name);
+            string exact = Normalized(name);
 
             // 1. The slug that is the title without a year: the full page, not the shell.
             foreach (Subf2mHit t in hit)
@@ -200,7 +200,7 @@ public sealed class Subf2mClient
             // and "the-matrix-1999"; the full page is called "the-matrix" and is the shortest slug with
             // the word in the name. The page order misleads here, the length does not.
             foreach (Subf2mHit t in hit
-                .Where(t => Aehnlich(t.Slug, name) && !list.Contains(t.Slug))
+                .Where(t => Similar(t.Slug, name) && !list.Contains(t.Slug))
                 .OrderBy(t => t.Slug.Length)
                 .ThenBy(t => hit.ToList().IndexOf(t)))
             {
@@ -244,7 +244,7 @@ public sealed class Subf2mClient
     /// <summary>The slug the title yields without year and without punctuation.</summary>
     /// <param name="name">The title name.</param>
     /// <returns>The slug, or an empty string.</returns>
-    private static string Normalisiert(string name)
+    private static string Normalized(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -402,10 +402,10 @@ public sealed class Subf2mClient
         {
             try
             {
-                using var archiv = new ZipArchive(new MemoryStream(raw), ZipArchiveMode.Read);
+                using var archive = new ZipArchive(new MemoryStream(raw), ZipArchiveMode.Read);
                 var files = new List<Subf2mFile>();
                 int inZipCount = 0;
-                foreach (ZipArchiveEntry entryInZip in archiv.Entries)
+                foreach (ZipArchiveEntry entryInZip in archive.Entries)
                 {
                     inZipCount++;
                     if (entryInZip.FullName.EndsWith('/'))
@@ -441,8 +441,8 @@ public sealed class Subf2mClient
     /// <returns>True for srt, ass, ssa, sub, vtt, smi, txt.</returns>
     public static bool IsSubtitle(string name)
     {
-        string endung = Path.GetExtension(name ?? string.Empty).ToLowerInvariant();
-        return endung is ".srt" or ".ass" or ".ssa" or ".sub" or ".vtt" or ".smi" or ".idx" or ".txt";
+        string suffix = Path.GetExtension(name ?? string.Empty).ToLowerInvariant();
+        return suffix is ".srt" or ".ass" or ".ssa" or ".sub" or ".vtt" or ".smi" or ".idx" or ".txt";
     }
 
     /// <summary>All episode codes of a release name as <c>S01E03</c>.</summary>
@@ -492,7 +492,7 @@ public sealed class Subf2mClient
     private static string WithoutMarkup(string html)
         => Regex.Replace(Regex.Replace(html ?? string.Empty, "<[^>]+>", " "), "\\s+", " ").Trim();
 
-    private static bool Aehnlich(string slug, string name)
+    private static bool Similar(string slug, string name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -511,7 +511,7 @@ public sealed class Subf2mClient
     {
         // SR-34: every HTML read of this client goes through the one shelf — the search page was
         // the last one that asked the site on every call.
-        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+        HtmlShelf.Fetch fetched = await HtmlShelf.GetAsync(
             "subf2m",
             url,
             async token =>
@@ -528,8 +528,8 @@ public sealed class Subf2mClient
             ct,
             _logger).ConfigureAwait(false);
 
-        LastStatus = geholt.Status;
-        return geholt.Body;
+        LastStatus = fetched.Status;
+        return fetched.Body;
     }
 
     private async Task<HttpResponseMessage> SendRequestAsync(string url, CancellationToken ct)

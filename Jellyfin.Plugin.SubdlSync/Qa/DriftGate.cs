@@ -181,7 +181,7 @@ public static class DriftGate
     {
         var starts = new List<double>();
         var ends = new List<double>();
-        var texte = new List<string>();
+        var texts = new List<string>();
         string normalised = srtText.Replace("\r\n", "\n", StringComparison.Ordinal);
         foreach (string block in Regex.Split(normalised, @"\n[ \t]*\n"))
         {
@@ -207,7 +207,7 @@ public static class DriftGate
                 : string.Empty;
             starts.Add(ToSeconds(m, 1));
             ends.Add(ToSeconds(m, 5));
-            texte.Add(text);
+            texts.Add(text);
         }
 
         if (starts.Count == 0)
@@ -218,9 +218,9 @@ public static class DriftGate
         // DL-27: the all-caps rule applies only when the FILE uses lower-case letters at
         // all. Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
         // lower case; there the rule would discard every dialogue line as noise.
-        bool upperRule = UsesLowercase(texte);
-        var weights = new List<double>(texte.Count);
-        foreach (string text in texte)
+        bool upperRule = UsesLowercase(texts);
+        var weights = new List<double>(texts.Count);
+        foreach (string text in texts)
         {
             weights.Add(IsSpeechCue(text, upperRule) ? 1.0 : 0.0);
         }
@@ -239,15 +239,15 @@ public static class DriftGate
     /// <param name="texte">Cue texts of the file.</param>
     /// <returns>True when at least <see cref="CapsRuleMinLowercaseShare"/> of the lines carry a
     /// lower-case letter.</returns>
-    public static bool UsesLowercase(IReadOnlyList<string> texte)
+    public static bool UsesLowercase(IReadOnlyList<string> texts)
     {
-        if (texte.Count == 0)
+        if (texts.Count == 0)
         {
             return true;
         }
 
         int withLower = 0;
-        foreach (string text in texte)
+        foreach (string text in texts)
         {
             // DL-27: markup and credit lines do not count. Measured on an Arabic file
             // with <font> attributes and Latin translator names: raw 27 percent of the lines
@@ -260,11 +260,11 @@ public static class DriftGate
             }
         }
 
-        return (double)withLower / texte.Count >= CapsRuleMinLowercaseShare;
+        return (double)withLower / texts.Count >= CapsRuleMinLowercaseShare;
     }
 
     /// <summary>
-    /// LG-11: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted along.
+    /// LG-11: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted langs.
     /// Whether a subtitle line carries spoken dialogue, i.e. whether the offset fit
     /// may score on it. Music lines (<c>♪</c>/<c>♫</c>), bracketed sound labels
     /// (<c>[door slams]</c>, <c>{phone rings}</c>) and bare capitalised sound words
@@ -434,23 +434,23 @@ public static class DriftGate
             await drain.ConfigureAwait(false);
 
             // A trailing partial frame is dropped, exactly as the old length/frame division did.
-            double[] fertig = levels.ToArray();
-            if (fertig.Length > 0)
+            double[] done = levels.ToArray();
+            if (done.Length > 0)
             {
                 // DL-19: only a complete envelope is stored — an aborted decode run
                 // (cancellation, ffmpeg error) leaves no half file under the right key.
-                bool abgelegt = AudioFitCache.Store(mediaPath, audioMap, fertig);
+                bool stored = AudioFitCache.Store(mediaPath, audioMap, done);
                 Pipeline.LogUtil.Detail(
                     Configuration.LogLevelMode.Debug,
                     logger,
                     "[Sub Scribe-Cache] audio fit {Gespeichert} {File} ({Track}) — {N} frame(s), DL-19",
-                    abgelegt ? "stored" : "not stored",
+                    stored ? "stored" : "not stored",
                     Path.GetFileName(mediaPath),
                     audioMap,
-                    fertig.Length);
+                    done.Length);
             }
 
-            return fertig;
+            return done;
         }
         finally
         {

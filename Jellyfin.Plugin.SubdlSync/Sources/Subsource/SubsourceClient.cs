@@ -202,7 +202,7 @@ public sealed class SubsourceClient
             return new SubsourcePage(false, response.Status, Array.Empty<SubsourceEntry>(), 0, response.Reason);
         }
 
-        var eintraege = new List<SubsourceEntry>();
+        var entries = new List<SubsourceEntry>();
         int pages = 0;
         try
         {
@@ -217,7 +217,7 @@ public sealed class SubsourceClient
 
             if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
             {
-                return new SubsourcePage(true, response.Status, eintraege, pages, null);
+                return new SubsourcePage(true, response.Status, entries, pages, null);
             }
 
             foreach (JsonElement entry in data.EnumerateArray())
@@ -228,7 +228,7 @@ public sealed class SubsourceClient
                     continue;
                 }
 
-                eintraege.Add(new SubsourceEntry(
+                entries.Add(new SubsourceEntry(
                     subtitleId,
                     NumberOf(entry, "movieId"),
                     Text(entry, "language") ?? string.Empty,
@@ -245,7 +245,7 @@ public sealed class SubsourceClient
             return new SubsourcePage(false, response.Status, Array.Empty<SubsourceEntry>(), 0, ex.Message);
         }
 
-        return new SubsourcePage(true, response.Status, eintraege, pages, null);
+        return new SubsourcePage(true, response.Status, entries, pages, null);
     }
 
     /// <summary>
@@ -321,7 +321,7 @@ public sealed class SubsourceClient
         for (int currentAttempt = 0; currentAttempt < WaitedRetries; currentAttempt++)
         {
 // SR-24, SR-28
-            if (response.Status != 429 || TageskontingentErschoepft(response.Body)
+            if (response.Status != 429 || TageskontingentExhausted(response.Body)
                 || IsResponseExhausted(response) || !SubsourceBackoff.IsWaitedOut(response.WindowSeconds))
             {
                 break;
@@ -339,7 +339,7 @@ public sealed class SubsourceClient
     }
 
     /// <summary>
-    /// ONE fetch without retry. The response's deadline and window are read along, because the
+    /// ONE fetch without retry. The response's deadline and window are read langs, because the
     /// wait time of the special rule comes from them.
     /// </summary>
     /// <param name="path">Path including query.</param>
@@ -368,7 +368,7 @@ public sealed class SubsourceClient
                 : null));
 
         // SR-24: the source names all three buckets in the same response — hour and day are
-        // read along, so that the run knows BEFORE the next call whether the source has to pause.
+        // read langs, so that the run knows BEFORE the next call whether the source has to pause.
         return new Raw(
             LastStatus,
             body,
@@ -398,7 +398,7 @@ public sealed class SubsourceClient
     /// </summary>
     /// <param name="body">The body of the response.</param>
     /// <returns>True when the source names an exhausted fetch quota.</returns>
-    private static bool TageskontingentErschoepft(byte[] body)
+    private static bool TageskontingentExhausted(byte[] body)
     {
         if (body.Length == 0)
         {
@@ -511,8 +511,8 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The number.</returns>
-    private static int NumberOf(JsonElement objekt, string name)
-        => objekt.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number
+    private static int NumberOf(JsonElement obj, string name)
+        => obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number
             && value.TryGetInt32(out int number)
             ? number
             : 0;
@@ -521,8 +521,8 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The text.</returns>
-    private static string? Text(JsonElement objekt, string name)
-        => objekt.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+    private static string? Text(JsonElement obj, string name)
+        => obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
 
@@ -533,9 +533,9 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The rate, or 0.</returns>
-    private static double Rate(JsonElement objekt, string name)
+    private static double Rate(JsonElement obj, string name)
     {
-        if (!objekt.TryGetProperty(name, out JsonElement value))
+        if (!obj.TryGetProperty(name, out JsonElement value))
         {
             return 0;
         }
@@ -546,8 +546,8 @@ public sealed class SubsourceClient
         }
 
         return value.ValueKind == JsonValueKind.String
-            && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double roh)
-            ? roh
+            && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double raw)
+            ? raw
             : 0;
     }
 
@@ -558,9 +558,9 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The strings in the source's order.</returns>
-    private static IReadOnlyList<string> ReadFrom(JsonElement objekt, string name)
+    private static IReadOnlyList<string> ReadFrom(JsonElement obj, string name)
     {
-        if (!objekt.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
+        if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
         {
             return Array.Empty<string>();
         }

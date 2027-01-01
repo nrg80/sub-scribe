@@ -131,7 +131,7 @@ public sealed class DownloadSearchTracker
     /// switched-on source has no note of its own, reads for a different language list, or is older
     /// than the window (cadence minus tolerance). The collective note decides nothing and is no
     /// longer written; a language change makes the entry due by itself, because the note carries the
-    /// language along — nobody has to delete anything.
+    /// language langs — nobody has to delete anything.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="gap">Refetch gap.</param>
@@ -162,12 +162,12 @@ public sealed class DownloadSearchTracker
         if (sourceKeys is not { Count: > 0 })
         {
             // Without a source directory, what counts is whether any note is still within the window.
-            return stand.Values.All(z => Faellig(z, deadlineValue, languages));
+            return stand.Values.All(z => Due(z, deadlineValue, languages));
         }
 
         foreach (string key in sourceKeys)
         {
-            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, deadlineValue, languages))
+            if (!stand.TryGetValue(key, out var slip) || Due(slip, deadlineValue, languages))
             {
                 return true;
             }
@@ -181,9 +181,9 @@ public sealed class DownloadSearchTracker
     /// <param name="frist">The window (cadence minus tolerance).</param>
     /// <param name="languages">The language list set today.</param>
     /// <returns>True when this source is due again.</returns>
-    private static bool Faellig((DateTime NoteTicks, string LanguageList) zettel, TimeSpan deadlineValue, string languages)
-        => !string.Equals(zettel.LanguageList, languages, StringComparison.OrdinalIgnoreCase)
-            || DateTime.UtcNow - zettel.NoteTicks >= deadlineValue;
+    private static bool Due((DateTime NoteTicks, string LanguageList) slip, TimeSpan deadlineValue, string languages)
+        => !string.Equals(slip.LanguageList, languages, StringComparison.OrdinalIgnoreCase)
+            || DateTime.UtcNow - slip.NoteTicks >= deadlineValue;
 
     /// <summary>
     /// RS-17: the tolerance before the deadline expires — three hours (operator instruction
@@ -238,7 +238,7 @@ public sealed class DownloadSearchTracker
 
         TimeSpan deadlineValue = NextAskGap(gap) - Tolerance(gap);
         Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
-        return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, deadlineValue, Normalize(languages ?? new List<string>()));
+        return !stand.TryGetValue(sourceKey, out var slip) || Due(slip, deadlineValue, Normalize(languages ?? new List<string>()));
     }
 
     /// <summary>Reads the source timestamps from the stored form.</summary>

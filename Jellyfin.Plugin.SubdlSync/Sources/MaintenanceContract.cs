@@ -285,7 +285,7 @@ public sealed record SourceQuotaAnswer(
     /// SR-40: Does this source keep a quota at all? Only then does its row belong on the page —
     /// even when the number cannot be read at the moment (for instance because the login fails with
     /// HTTP 503). Before, "unreadable and no limit" alone decided about omitting, and with that the
-    /// whole bar block of opensubtitles.com disappeared along with the failed login (measured
+    /// whole bar block of opensubtitles.com disappeared langs with the failed login (measured
     /// 30.11.2026 on prod). A source without a quota still reports no row at all.
     /// </summary>
     public bool KeepsQuota { get; init; }

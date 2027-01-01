@@ -170,8 +170,8 @@ public static class Provenance
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
     /// <returns>The sentence for the log, or null.</returns>
     public static string? OriginBlockedReason(string? origin)
-        => Parse(origin) is { } bekannt
-            ? "origin:" + Name(bekannt) + " — downloaded there, never uploaded"
+        => Parse(origin) is { } known
+            ? "origin:" + Name(known) + " — downloaded there, never uploaded"
             : null;
 
     /// <summary>

@@ -452,12 +452,12 @@ public sealed class OpenSubtitlesClient
             fields["out_fps"] = outFps;
         }
 
-        string nutzlast = JsonSerializer.Serialize(fields);
+        string payload = JsonSerializer.Serialize(fields);
 
         return await SendOnceAsync(
             HttpMethod.Post,
             "/download",
-            nutzlast,
+            payload,
             body => ParseTicket(body),
             ct).ConfigureAwait(false);
     }
@@ -541,8 +541,8 @@ public sealed class OpenSubtitlesClient
             ["subfilename"] = delivery.FileName,
             ["moviefilename"] = delivery.MovieFileName ?? delivery.FileName,
             ["moviehash"] = delivery.MovieHash ?? string.Empty,
-            ["moviebytesize"] = delivery.MovieSize is { } groesse
-                ? groesse.ToString(CultureInfo.InvariantCulture)
+            ["moviebytesize"] = delivery.MovieSize is { } size
+                ? size.ToString(CultureInfo.InvariantCulture)
                 : string.Empty,
         };
 
@@ -566,11 +566,11 @@ public sealed class OpenSubtitlesClient
             fields["high_definition"] = 1;
         }
 
-        string nutzlast = JsonSerializer.Serialize(fields);
+        string payload = JsonSerializer.Serialize(fields);
         return await SendOnceAsync(
             HttpMethod.Post,
             "/subtitles/upload",
-            nutzlast,
+            payload,
             body => new OsUploadResult(true, LastStatus, Shorten(body)),
             ct).ConfigureAwait(false);
     }
@@ -640,16 +640,16 @@ public sealed class OpenSubtitlesClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The read response, or the reason.</returns>
     private async Task<T> SendOnceAsync<T>(
-        HttpMethod methode, string path, string? nutzlast, Func<string, T> parseFn, CancellationToken ct)
+        HttpMethod method, string path, string? payload, Func<string, T> parseFn, CancellationToken ct)
     {
         for (int currentAttempt = 0; currentAttempt < 2; currentAttempt++)
         {
-            using HttpRequestMessage request = Message(methode, path, nutzlast);
-            TraceCall(methode.Method, TraceUrl(path));
+            using HttpRequestMessage request = Message(method, path, payload);
+            TraceCall(method.Method, TraceUrl(path));
             using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             LastStatus = (int)response.StatusCode;
-            TraceResponse(methode.Method, TraceUrl(path), LastStatus);
+            TraceResponse(method.Method, TraceUrl(path), LastStatus);
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && currentAttempt == 0
                 && HasCredentials)
@@ -672,9 +672,9 @@ public sealed class OpenSubtitlesClient
     /// <param name="path">Path including query, from <c>/</c>.</param>
     /// <param name="nutzlast">The JSON body, or null.</param>
     /// <returns>The finished request.</returns>
-    private HttpRequestMessage Message(HttpMethod methode, string path, string? nutzlast)
+    private HttpRequestMessage Message(HttpMethod method, string path, string? payload)
     {
-        var request = new HttpRequestMessage(methode, BaseUrl + path);
+        var request = new HttpRequestMessage(method, BaseUrl + path);
         request.Headers.TryAddWithoutValidation("Api-Key", ApiKey);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
@@ -684,9 +684,9 @@ public sealed class OpenSubtitlesClient
             request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _token);
         }
 
-        if (nutzlast is not null)
+        if (payload is not null)
         {
-            request.Content = new StringContent(nutzlast, Encoding.UTF8, "application/json");
+            request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         }
 
         return request;
@@ -825,15 +825,15 @@ public sealed class OpenSubtitlesClient
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            JsonElement daten = doc.RootElement.TryGetProperty("data", out JsonElement d) ? d : default;
+            JsonElement data = doc.RootElement.TryGetProperty("data", out JsonElement d) ? d : default;
             return new OsAccount(
                 status,
-                (int)Number(daten, "allowed_downloads"),
-                (int)Number(daten, "remaining_downloads"),
+                (int)Number(data, "allowed_downloads"),
+                (int)Number(data, "remaining_downloads"),
                 ResetOf(body),
-                Text(daten, "level"),
-                daten.ValueKind == JsonValueKind.Object
-                    && daten.TryGetProperty("vip", out JsonElement vip)
+                Text(data, "level"),
+                data.ValueKind == JsonValueKind.Object
+                    && data.TryGetProperty("vip", out JsonElement vip)
                     && vip.ValueKind == JsonValueKind.True,
                 null);
         }
@@ -857,14 +857,14 @@ public sealed class OpenSubtitlesClient
         {
             using JsonDocument doc = JsonDocument.Parse(body);
             JsonElement rootDir = doc.RootElement;
-            if (rootDir.TryGetProperty("reset_time_utc", out JsonElement direkt))
+            if (rootDir.TryGetProperty("reset_time_utc", out JsonElement direct))
             {
-                return ParseTime(direkt);
+                return ParseTime(direct);
             }
 
-            if (rootDir.TryGetProperty("data", out JsonElement daten))
+            if (rootDir.TryGetProperty("data", out JsonElement data))
             {
-                return ParseTime(daten);
+                return ParseTime(data);
             }
         }
         catch (JsonException)
@@ -921,31 +921,31 @@ public sealed class OpenSubtitlesClient
             return null;
         }
 
-        System.Text.RegularExpressions.Match absolut = System.Text.RegularExpressions.Regex.Match(
+        System.Text.RegularExpressions.Match absolute = System.Text.RegularExpressions.Regex.Match(
             body,
             @"\((\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC\)",
             System.Text.RegularExpressions.RegexOptions.None,
             TimeSpan.FromMilliseconds(200));
-        if (absolut.Success
-            && DateTime.TryParse(absolut.Groups[1].Value, CultureInfo.InvariantCulture,
+        if (absolute.Success
+            && DateTime.TryParse(absolute.Groups[1].Value, CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime time))
         {
             return time;
         }
 
-        System.Text.RegularExpressions.Match relativ = System.Text.RegularExpressions.Regex.Match(
+        System.Text.RegularExpressions.Match relative = System.Text.RegularExpressions.Regex.Match(
             body,
             @"renewed in (\d+) hours?(?: and (\d+) minutes?)?",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase,
             TimeSpan.FromMilliseconds(200));
-        if (relativ.Success
-            && int.TryParse(relativ.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hours))
+        if (relative.Success
+            && int.TryParse(relative.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hours))
         {
-            int minuten = relativ.Groups[2].Success
-                && int.TryParse(relativ.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m)
+            int minutes = relative.Groups[2].Success
+                && int.TryParse(relative.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m)
                     ? m
                     : 0;
-            return DateTime.UtcNow.AddHours(hours).AddMinutes(minuten);
+            return DateTime.UtcNow.AddHours(hours).AddMinutes(minutes);
         }
 
         return null;
@@ -970,9 +970,9 @@ public sealed class OpenSubtitlesClient
                 return Shorten(body);
             }
 
-            if (rootDir.TryGetProperty("message", out JsonElement nachricht) && nachricht.ValueKind == JsonValueKind.String)
+            if (rootDir.TryGetProperty("message", out JsonElement message) && message.ValueKind == JsonValueKind.String)
             {
-                return nachricht.GetString();
+                return message.GetString();
             }
 
             if (rootDir.TryGetProperty("errors", out JsonElement error) && error.ValueKind == JsonValueKind.Array)

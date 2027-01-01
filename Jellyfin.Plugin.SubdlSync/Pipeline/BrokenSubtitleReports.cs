@@ -120,10 +120,10 @@ public static class BrokenSubtitleReports
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
 // UP-51
-            int? toleranz = NumberAfter(text, "tolerance ±");
+            int? tolerance = NumberAfter(text, "tolerance ±");
             if (span != null && runtime != null)
             {
-                return RuntimeMismatch(span.Value, runtime.Value, toleranz);
+                return RuntimeMismatch(span.Value, runtime.Value, tolerance);
             }
 
             return null;

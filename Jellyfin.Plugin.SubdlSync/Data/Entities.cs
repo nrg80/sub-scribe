@@ -462,7 +462,7 @@ public class TrackEntity : SubtitleState
 
     /// <summary>
     /// The OSHash of the file the track belongs to — the address under which the callers
-    /// keep it today (ST-08). It is a property of the file and is carried along on a re-hash.
+    /// keep it today (ST-08). It is a property of the file and is carried langs on a re-hash.
     /// </summary>
     public string MediaHash { get; set; } = string.Empty;
 

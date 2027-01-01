@@ -115,10 +115,10 @@ public sealed class Addic7edClient
     public const string BaseUrl = "https://www.addic7ed.com";
 
     /// <summary>The series page a redirect leads to.</summary>
-    public const string ShowPfad = "/show/";
+    public const string ShowPath = "/show/";
 
     /// <summary>The film page a redirect leads to.</summary>
-    public const string MoviePfad = "/movie/";
+    public const string MoviePath = "/movie/";
 
 
     /// <summary>
@@ -128,18 +128,18 @@ public sealed class Addic7edClient
     public static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(60);
 
     /// <summary>One row of the season table.</summary>
-    private static readonly Regex TabellenLine = new(
+    private static readonly Regex TablesLine = new(
         "<tr class=\"(?:epodd|epeven)[^\"]*\">(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>One cell of a row.</summary>
-    private static readonly Regex Zelle = new("<td[^>]*>(.*?)</td>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+    private static readonly Regex Cell = new("<td[^>]*>(.*?)</td>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>The line that opens a block of a page (<c>Version FEVER, Duration: 0.00</c>).</summary>
     private static readonly Regex Block = new(
         "Version\\s+([^,<]{1,80}?),\\s*Duration", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>The language cell of a block — plain text, not a code.</summary>
-    private static readonly Regex SprachZelle = new(
+    private static readonly Regex SpokeCell = new(
         "class=\"language\">\\s*([^<]*)", RegexOptions.IgnoreCase);
 
     /// <summary>The download link of a block or a row.</summary>
@@ -158,7 +158,7 @@ public sealed class Addic7edClient
         "href=\"serie/(?<slug>[^/\"]+)/(?<s>\\d+)/(?<e>\\d+)/[^\"]*\"[^>]*>(?<text>[^<]*)</a>",
         RegexOptions.IgnoreCase);
 
-    /// <summary>The file name the site sends along with the body.</summary>
+    /// <summary>The file name the site sends langs with the body.</summary>
     private static readonly Regex FileNameRegex = new(
         "filename=\"?([^\";]+)\"?", RegexOptions.IgnoreCase);
 
@@ -253,8 +253,8 @@ public sealed class Addic7edClient
 
         string path = response.RequestMessage?.RequestUri?.AbsolutePath ?? "/search.php";
 
-        if (path.StartsWith(ShowPfad, StringComparison.Ordinal)
-            && int.TryParse(path[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
+        if (path.StartsWith(ShowPath, StringComparison.Ordinal)
+            && int.TryParse(path[ShowPath.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
             && showId > 0)
         {
             // SR-37: the number the site named is kept — the next episode of this series reads it
@@ -263,8 +263,8 @@ public sealed class Addic7edClient
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (path.StartsWith(MoviePfad, StringComparison.Ordinal)
-            && int.TryParse(path[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
+        if (path.StartsWith(MoviePath, StringComparison.Ordinal)
+            && int.TryParse(path[MoviePath.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
             SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // SR-37
@@ -281,11 +281,11 @@ public sealed class Addic7edClient
         }
 
         IReadOnlyList<(string Slug, int Season, int Episode, string Text)> rows = ParseSearchPage(html);
-        var passend = rows
+        var matching = rows
             .Where(z => z.Season == season && z.Episode == episode)
             .ToList();
 
-        if (passend.Count == 0)
+        if (matching.Count == 0)
         {
             return Addic7edResolve.Nothing(
                 LastStatus,
@@ -297,18 +297,18 @@ public sealed class Addic7edClient
         // otherwise the site's first. Compared in the punctuation-free form (SR-36): the printed row
         // carries the episode title behind a colon and a dash.
         string wasSearched = Addic7edLanguages.TitleForm(name);
-        string slug = passend.FirstOrDefault(z =>
+        string slug = matching.FirstOrDefault(z =>
             Addic7edLanguages.TitleForm(z.Text).Contains(wasSearched, StringComparison.Ordinal)).Slug;
-        bool benannt = !string.IsNullOrEmpty(slug);
-        if (!benannt)
+        bool named = !string.IsNullOrEmpty(slug);
+        if (!named)
         {
-            slug = passend[0].Slug;
+            slug = matching[0].Slug;
         }
 
         // SR-36: only a slug the site named FOR THIS TITLE is kept — the next episode of this title
         // then reads it instead of paying the same search again. The fallback row (several series on
         // the same S/E, none carrying our name) is a guess and is never remembered.
-        if (benannt)
+        if (named)
         {
             SiteNumberCache.PutValue("addic7ed", name, null, "slug|" + slug);
         }
@@ -339,18 +339,18 @@ public sealed class Addic7edClient
 
         // SR-34: the season page is a page like any other — it goes through the one shelf, so the
         // private season scope of SR-37 is gone. The key is the URL, not a composed triple.
-        string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
-        HtmlShelf.Fetch geholt = await FetchShelfPageAsync(url, referer, ct).ConfigureAwait(false);
-        LastStatus = geholt.Status;
+        string referer = BaseUrl + ShowPath + showId.ToString(CultureInfo.InvariantCulture);
+        HtmlShelf.Fetch fetched = await FetchShelfPageAsync(url, referer, ct).ConfigureAwait(false);
+        LastStatus = fetched.Status;
 
-        if (geholt.Status < 200 || geholt.Status > 299 || geholt.Body is null)
+        if (fetched.Status < 200 || fetched.Status > 299 || fetched.Body is null)
         {
             return new Addic7edAnswer(
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
         _trace?.Invoke($"addic7ed season page {pageKey} read (SR-34)");
-        return new Addic7edAnswer(ParseSeasonPage(geholt.Body), LastStatus, null);
+        return new Addic7edAnswer(ParseSeasonPage(fetched.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -369,22 +369,22 @@ public sealed class Addic7edClient
         }
 
         string url = BaseUrl + pagePath;
-        HtmlShelf.Fetch geholt = await FetchShelfPageAsync(url, BaseUrl + "/", ct).ConfigureAwait(false);
-        LastStatus = geholt.Status;
+        HtmlShelf.Fetch fetched = await FetchShelfPageAsync(url, BaseUrl + "/", ct).ConfigureAwait(false);
+        LastStatus = fetched.Status;
 
-        if (geholt.Status == (int)HttpStatusCode.NotFound)
+        if (fetched.Status == (int)HttpStatusCode.NotFound)
         {
             // "Addic7ed - You shouldn't be here" — a page the site does not know, no network fault.
             return new Addic7edAnswer(Array.Empty<Addic7edRow>(), LastStatus, null);
         }
 
-        if (geholt.Status < 200 || geholt.Status > 299 || geholt.Body is null)
+        if (fetched.Status < 200 || fetched.Status > 299 || fetched.Body is null)
         {
             return new Addic7edAnswer(
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        return new Addic7edAnswer(ParsePage(geholt.Body), LastStatus, null);
+        return new Addic7edAnswer(ParsePage(fetched.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -418,7 +418,7 @@ public sealed class Addic7edClient
         // SR-29: the site's content-type LIES — it says `text/srt; charset=` (empty) resp.
         // `charset=ASCII` on a file that is UTF-8 without a BOM. The bytes are therefore handed on
         // unchanged; the run's own decoder decides.
-        byte[] roh = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        byte[] raw = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
 
         string name = string.Empty;
         if (response.Content.Headers.TryGetValues("Content-Disposition", out IEnumerable<string>? values))
@@ -430,7 +430,7 @@ public sealed class Addic7edClient
             }
         }
 
-        return new Addic7edDownload(roh, name, LastStatus, roh.Length == 0 ? "the site delivered nothing" : null);
+        return new Addic7edDownload(raw, name, LastStatus, raw.Length == 0 ? "the site delivered nothing" : null);
     }
 
     /// <summary>
@@ -447,18 +447,18 @@ public sealed class Addic7edClient
             return rows;
         }
 
-        foreach (Match hit in TabellenLine.Matches(html))
+        foreach (Match hit in TablesLine.Matches(html))
         {
-            var zellen = Zelle.Matches(hit.Groups[1].Value)
+            var cells = Cell.Matches(hit.Groups[1].Value)
                 .Select(m => m.Groups[1].Value)
                 .ToList();
 
-            if (zellen.Count < 9)
+            if (cells.Count < 9)
             {
                 continue;
             }
 
-            Match link = DownloadLink.Match(zellen[9]);
+            Match link = DownloadLink.Match(cells[9]);
             if (!link.Success)
             {
                 continue;
@@ -466,15 +466,15 @@ public sealed class Addic7edClient
 
             string path = "/" + link.Groups[1].Value;
             rows.Add(new Addic7edRow(
-                NumberOf(zellen[0]),
-                NumberOf(zellen[1]),
-                Text(zellen[3]),
-                Text(zellen[4]),
+                NumberOf(cells[0]),
+                NumberOf(cells[1]),
+                Text(cells[3]),
+                Text(cells[4]),
                 SubIdOf(path),
                 path,
-                zellen[5].Contains("Completed", StringComparison.OrdinalIgnoreCase),
-                Haken(zellen[7]),
-                Haken(zellen[6]),
+                cells[5].Contains("Completed", StringComparison.OrdinalIgnoreCase),
+                Hook(cells[7]),
+                Hook(cells[6]),
 
                 // The season table names no fetch counter and no uploader — the page of a single
                 // episode does. Nothing is invented here.
@@ -500,11 +500,11 @@ public sealed class Addic7edClient
             return rows;
         }
 
-        MatchCollection bloecke = Block.Matches(html);
-        for (var i = 0; i < bloecke.Count; i++)
+        MatchCollection blocks = Block.Matches(html);
+        for (var i = 0; i < blocks.Count; i++)
         {
-            Match headerValue = bloecke[i];
-            int endTicks = i + 1 < bloecke.Count ? bloecke[i + 1].Index : html.Length;
+            Match headerValue = blocks[i];
+            int endTicks = i + 1 < blocks.Count ? blocks[i + 1].Index : html.Length;
             string block = html[headerValue.Index..endTicks];
 
             Match link = DownloadLink.Match(block);
@@ -514,7 +514,7 @@ public sealed class Addic7edClient
             }
 
             string path = "/" + link.Groups[1].Value;
-            Match language = SprachZelle.Match(block);
+            Match language = SpokeCell.Match(block);
             Match fetches = DownloadCountRegex.Match(block);
             Match hochlader = Hochlader.Match(block);
 
@@ -544,7 +544,7 @@ public sealed class Addic7edClient
     public static IReadOnlyList<(string Slug, int Season, int Episode, string Text)> ParseSearchPage(string html)
     {
         var rows = new List<(string, int, int, string)>();
-        var gesehen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         if (string.IsNullOrEmpty(html))
         {
             return rows;
@@ -556,7 +556,7 @@ public sealed class Addic7edClient
             int season = NumberOf(m.Groups["s"].Value);
             int episode = NumberOf(m.Groups["e"].Value);
             string text = WebUtility.HtmlDecode(m.Groups["text"].Value.Trim());
-            if (slug.Length == 0 || !gesehen.Add(slug + "/" + season.ToString(CultureInfo.InvariantCulture) + "/" + episode.ToString(CultureInfo.InvariantCulture)))
+            if (slug.Length == 0 || !seen.Add(slug + "/" + season.ToString(CultureInfo.InvariantCulture) + "/" + episode.ToString(CultureInfo.InvariantCulture)))
             {
                 continue;
             }
@@ -592,8 +592,8 @@ public sealed class Addic7edClient
     /// <summary>Is the check mark of a flag column set? The site writes it as an HTML entity (code 10004).</summary>
     /// <param name="zelle">The cell.</param>
     /// <returns>True when the mark stands there.</returns>
-    private static bool Haken(string zelle)
-        => zelle.Contains("10004", StringComparison.Ordinal) || zelle.Contains("\u2714", StringComparison.Ordinal);
+    private static bool Hook(string cell)
+        => cell.Contains("10004", StringComparison.Ordinal) || cell.Contains("\u2714", StringComparison.Ordinal);
 
     /// <summary>Reads a number out of a cell; a thousands separator is dropped (<c>1,234</c>).</summary>
     /// <param name="text">The cell.</param>

@@ -106,8 +106,8 @@ public static class SubsourceLanguages
         }
 
         // The base code before region or script.
-        int schnitt = text.IndexOf('_', StringComparison.Ordinal);
-        var basis = schnitt > 0 ? text[..schnitt] : text;
+        int cut = text.IndexOf('_', StringComparison.Ordinal);
+        var basis = cut > 0 ? text[..cut] : text;
 
         // Chinese without a specifier is the simplified variant — the same decision as with the
         // other sources (<c>zh-cn</c>).
@@ -162,7 +162,7 @@ public static class SubsourceLanguages
     /// <returns>The table.</returns>
     private static IReadOnlyDictionary<string, string> BuildBySite()
     {
-        var tafel = new Dictionary<string, string>(StringComparer.Ordinal)
+        var panel = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // Measured (30.11.2026) — the core.
             ["english"] = "eng",
@@ -249,7 +249,7 @@ public static class SubsourceLanguages
             ["scottish_gaelic"] = "gla",
         };
 
-        return tafel;
+        return panel;
     }
 
     /// <summary>

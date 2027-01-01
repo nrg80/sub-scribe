@@ -121,7 +121,7 @@ public static class StoreFileSwitch
                 logger?.LogInformation(
                     "[Sub Scribe] format change verified: {Records} record(s), marks per source {Marks} — previous file kept beside it (SR-04/SR-04).",
                     files,
-                    string.Join(", ", Belege(validationStep.Marks)));
+                    string.Join(", ", Proofs(validationStep.Marks)));
             }
 
             // A left-over side file of the LIVE file would be applied to the new file after the rename
@@ -152,9 +152,9 @@ public static class StoreFileSwitch
         }
     }
 
-    private static IEnumerable<string> Belege(Dictionary<string, int> belege)
+    private static IEnumerable<string> Proofs(Dictionary<string, int> proofs)
     {
-        foreach (var pairItem in belege)
+        foreach (var pairItem in proofs)
         {
             yield return pairItem.Key + "=" + pairItem.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }

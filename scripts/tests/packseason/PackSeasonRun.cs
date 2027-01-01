@@ -48,7 +48,7 @@ public static class Program
                 "episode 1 cannot join (the episode is not in the library)");
 
             Check("CF-19: the season verdict is read back with the same signature",
-                PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, Sig, out string grund),
+                PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, Sig, out string reason),
                 "StillImpossible = false");
 
             Check("CF-19: the read reason names the missing episode",

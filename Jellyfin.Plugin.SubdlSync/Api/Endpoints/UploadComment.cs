@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// </code>
 /// The site turns every line break into a space (seen in production on 17.11.2026), so a visible
 /// dash separates the three parts.
-/// The comment is the only place where the correct episode title travels along — the file name is
+/// The comment is the only place where the correct episode title travels langs — the file name is
 /// built by the site from its own episode entry (measured on "Mo" S01E05: library "Tombstone",
 /// site "Episode 5"). A line is dropped when its content is missing; nothing is guessed.
 /// </summary>

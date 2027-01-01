@@ -68,8 +68,8 @@ public static class SettingsChangeLog
             return;
         }
 
-        string previous = Anzeige(field.Kind, oldValue);
-        string fresh = Anzeige(field.Kind, newValue);
+        string previous = Display(field.Kind, oldValue);
+        string fresh = Display(field.Kind, newValue);
         if (string.Equals(previous, fresh, StringComparison.Ordinal))
         {
             fresh += " (new)";
@@ -96,7 +96,7 @@ public static class SettingsChangeLog
             return;
         }
 
-        foreach (PropertyInfo eigenschaft in typeof(PluginConfiguration)
+        foreach (PropertyInfo property in typeof(PluginConfiguration)
                      .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                      .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
                      .OrderBy(p => p.Name, StringComparer.Ordinal))
@@ -105,8 +105,8 @@ public static class SettingsChangeLog
             object? fresh;
             try
             {
-                previous = before is null ? null : eigenschaft.GetValue(before);
-                fresh = eigenschaft.GetValue(after);
+                previous = before is null ? null : property.GetValue(before);
+                fresh = property.GetValue(after);
             }
             catch (TargetInvocationException)
             {
@@ -118,14 +118,14 @@ public static class SettingsChangeLog
                 continue;
             }
 
-            string displayPrevious = Anzeige(eigenschaft.Name, previous);
-            string displayFresh = Anzeige(eigenschaft.Name, fresh);
+            string displayPrevious = Display(property.Name, previous);
+            string displayFresh = Display(property.Name, fresh);
             if (string.Equals(displayPrevious, displayFresh, StringComparison.Ordinal))
             {
                 displayFresh += " (new)";
             }
 
-            RowText(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, displayPrevious, displayFresh);
+            RowText(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", property.Name, displayPrevious, displayFresh);
         }
     }
 
@@ -151,7 +151,7 @@ public static class SettingsChangeLog
         LogUtil.Detail(mode.Value, logger, template, args);
     }
 
-    private static string Anzeige(SourceFieldKind art, string? value)
+    private static string Display(SourceFieldKind art, string? value)
     {
         if (string.IsNullOrEmpty(value))
         {
@@ -181,17 +181,17 @@ public static class SettingsChangeLog
         "RandomMonthlyTime", "RandomMonthlyDay", "RandomPruneTime", "RandomOshashTime"
     };
 
-    private static string Anzeige(string name, object? value)
+    private static string Display(string name, object? value)
     {
         if (value is string text && ValueVisible.Contains(name))
         {
             return text.Length == 0 ? "empty" : "\"" + text + "\"";
         }
 
-        return Anzeige(value);
+        return Display(value);
     }
 
-    private static string Anzeige(object? value) => value switch
+    private static string Display(object? value) => value switch
     {
         null => "(nichts)",
         bool b => b ? "true" : "false",

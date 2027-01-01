@@ -259,7 +259,7 @@ SourceSettingsFile.Save(osAn, OsEngine.SourceKey, OsEngine.Declared, new Diction
     [SourceSwitches.DownloadField] = "true",
 });
 SourceSwitches.DataFolder = () => osAn;
-bool richtungWithVierter = Mutate(c =>
+bool directionWithFourth = Mutate(c =>
 {
     c.DownloadEnabled = false;
     c.TvSubtitlesDownloadEnabled = false;
@@ -268,13 +268,13 @@ bool richtungWithVierter = Mutate(c =>
 SourceSwitches.DataFolder = () => switchDirPath;
 Check(
     "the fourth SourceInfo decides the direction with it: its switch on keeps it alive, its switch off lets it rest",
-    richtungWithVierter && !Mutate(c =>
+    directionWithFourth && !Mutate(c =>
     {
         c.DownloadEnabled = false;
         c.TvSubtitlesDownloadEnabled = false;
         c.MovieSubtitlesDownloadEnabled = false;
     }).AnyDownloadEnabled,
-    "os an → Richtung an=" + richtungWithVierter);
+    "os an → Richtung an=" + directionWithFourth);
 
 // --- the maintenance workers say MANUAL, not off -----------------------------
 const string DB = WorkerOffState.DatabaseWorkerKey;

@@ -104,9 +104,9 @@ public static class Addic7edLanguages
         (69, "Spanish (Argentina)", "SPA"),
     };
 
-    private static readonly IReadOnlyDictionary<int, (string Site, string Code)> ById = Bauen();
+    private static readonly IReadOnlyDictionary<int, (string Site, string Code)> ById = Build();
 
-    private static readonly IReadOnlyDictionary<string, int> BySite = Umdrehen();
+    private static readonly IReadOnlyDictionary<string, int> BySite = Flip();
 
     private static readonly IReadOnlyDictionary<string, int> ByCode = byCode();
 
@@ -126,8 +126,8 @@ public static class Addic7edLanguages
             return null;
         }
 
-        string? kanonisch = LanguageMapper.Canonical(code);
-        return kanonisch is not null && ByCode.TryGetValue(kanonisch, out int id)
+        string? canonical = LanguageMapper.Canonical(code);
+        return canonical is not null && ByCode.TryGetValue(canonical, out int id)
             ? id.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : null;
     }
@@ -145,15 +145,15 @@ public static class Addic7edLanguages
             return null;
         }
 
-        string roh = text.Trim();
+        string raw = text.Trim();
 
-        if (int.TryParse(roh, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id)
+        if (int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id)
             && ById.TryGetValue(id, out (string Site, string Code) perId))
         {
             return perId.Code;
         }
 
-        return BySite.TryGetValue(Normalisieren(roh), out int number) && ById.TryGetValue(number, out (string Site, string Code) perName)
+        return BySite.TryGetValue(Normalize(raw), out int number) && ById.TryGetValue(number, out (string Site, string Code) perName)
             ? perName.Code
             : null;
     }
@@ -171,8 +171,8 @@ public static class Addic7edLanguages
             return null;
         }
 
-        string? kanonisch = LanguageMapper.Canonical(code);
-        return kanonisch is not null && ByCode.TryGetValue(kanonisch, out int id)
+        string? canonical = LanguageMapper.Canonical(code);
+        return canonical is not null && ByCode.TryGetValue(canonical, out int id)
             ? ById[id].Site
             : null;
     }
@@ -184,7 +184,7 @@ public static class Addic7edLanguages
     /// </summary>
     /// <param name="text">The spelling.</param>
     /// <returns>The comparable form.</returns>
-    public static string Normalisieren(string text)
+    public static string Normalize(string text)
         => string.Join(
             " ",
             (text ?? string.Empty)
@@ -211,7 +211,7 @@ public static class Addic7edLanguages
     public static string TitleForm(string text)
     {
         var build = new StringBuilder((text ?? string.Empty).Length);
-        foreach (char c in Normalisieren(text))
+        foreach (char c in Normalize(text))
         {
             if (char.IsLetterOrDigit(c))
             {
@@ -223,7 +223,7 @@ public static class Addic7edLanguages
     }
 
 
-    private static IReadOnlyDictionary<int, (string Site, string Code)> Bauen()
+    private static IReadOnlyDictionary<int, (string Site, string Code)> Build()
     {
         var table = new Dictionary<int, (string, string)>();
         foreach ((int id, string site, string code) in Rows)
@@ -234,12 +234,12 @@ public static class Addic7edLanguages
         return table;
     }
 
-    private static IReadOnlyDictionary<string, int> Umdrehen()
+    private static IReadOnlyDictionary<string, int> Flip()
     {
         var table = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach ((int id, string site, _) in Rows)
         {
-            table[Normalisieren(site)] = id;
+            table[Normalize(site)] = id;
         }
 
         return table;

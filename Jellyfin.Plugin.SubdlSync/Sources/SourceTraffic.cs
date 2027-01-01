@@ -667,8 +667,8 @@ public static class SourceTraffic
     /// <returns>The status, or 0 when none is readable.</returns>
     private static int TrailingStatus(string line)
     {
-        int pfeil = line.LastIndexOf('→');
-        string rest = pfeil >= 0 ? line[(pfeil + 1)..].Trim() : string.Empty;
+        int arrow = line.LastIndexOf('→');
+        string rest = arrow >= 0 ? line[(arrow + 1)..].Trim() : string.Empty;
         int endTicks = 0;
         while (endTicks < rest.Length && char.IsAsciiDigit(rest[endTicks]))
         {

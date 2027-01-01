@@ -28,7 +28,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <para>
 /// WHY A SEPARATE ENDPOINT AND NOT <c>updatePluginConfiguration</c>. The page saves
 /// everything in one go today, and that is exactly why nobody could configure a single source
-/// until now: one write for one source would have sent the values of all the others along.
+/// until now: one write for one source would have sent the values of all the others langs.
 /// Here one call writes EXACTLY ONE file (<c>sources/&lt;key&gt;.json</c>) — the other source files
 /// stay byte-identical, and the suite checks that.
 /// </para>

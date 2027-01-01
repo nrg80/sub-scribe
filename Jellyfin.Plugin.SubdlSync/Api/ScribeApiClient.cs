@@ -1577,7 +1577,7 @@ public sealed class ScribeApiClient
                 if (root.TryGetProperty("subtitles", out var subsEl) && subsEl.ValueKind == JsonValueKind.Array)
                 {
                     batch = new List<SubtitleCandidate>();
-                    var befund = new List<JsonAnomalyRecord>();
+                    var finding = new List<JsonAnomalyRecord>();
                     foreach (var s in subsEl.EnumerateArray())
                     {
                         // QA-15/QA-15: a hit whose field shape the documentation does not allow is
@@ -1589,7 +1589,7 @@ public sealed class ScribeApiClient
                         // named (sub + attribute), the hit falls, the run continues.
                         JsonAnomalies.Take();
                         var ident = ScribeFieldSchema.Identity(s);
-                        var falsch = ScribeFieldSchema.Check(s);
+                        var wrong = ScribeFieldSchema.Check(s);
 
                         SubtitleCandidate? cand;
                         try
@@ -1602,14 +1602,14 @@ public sealed class ScribeApiClient
                         }
 
                         var notable = JsonAnomalies.Take();
-                        if (falsch.Count > 0 || notable.Count > 0)
+                        if (wrong.Count > 0 || notable.Count > 0)
                         {
                             string version = typeof(ScribeApiClient).Assembly.GetName().Version?.ToString() ?? string.Empty;
-                            foreach (var f in falsch)
+                            foreach (var f in wrong)
                             {
                                 var message = Pipeline.MetadataMismatchReports.Build(
                                     f, ident.SubId, ident.Name, ident.Language, version);
-                                befund.Add(new JsonAnomalyRecord(
+                                finding.Add(new JsonAnomalyRecord(
                                     f.Path, f.Received, f.Kind, f.Documented, ident.SubId, ident.Name, ident.Language));
                                 if (message == null)
                                 {
@@ -1623,7 +1623,7 @@ public sealed class ScribeApiClient
                                 }
                             }
 
-                            befund.AddRange(notable);
+                            finding.AddRange(notable);
                             LastRejectedByFormat++;
                             continue;
                         }
@@ -1640,11 +1640,11 @@ public sealed class ScribeApiClient
                     // QA-15: one line per search — how many hits fell because of it and which
                     // field arrived in which shape. The sub is named alongside, so that the spot stays findable;
                     // nothing is reported individually, it is counted.
-                    LastJsonMismatches = befund;
-                    if (befund.Count > 0)
+                    LastJsonMismatches = finding;
+                    if (finding.Count > 0)
                     {
                         LogInfo($"[Sub Scribe] {LastRejectedByFormat} hits discarded — field shape not as documented: "
-                            + string.Join("; ", JsonAnomalies.Lines(befund)));
+                            + string.Join("; ", JsonAnomalies.Lines(finding)));
                     }
                 }
             }

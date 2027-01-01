@@ -118,19 +118,19 @@ public sealed class SourceSettings
     /// <returns>The effective value.</returns>
     public bool Switch(string key)
     {
-        string roh = Text(key).Trim();
-        if (roh.Length == 0)
+        string raw = Text(key).Trim();
+        if (raw.Length == 0)
         {
             return false;
         }
 
-        if (bool.TryParse(roh, out bool an))
+        if (bool.TryParse(raw, out bool an))
         {
             return an;
         }
 
-        return roh is "1" || string.Equals(roh, "an", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(roh, "yes", StringComparison.OrdinalIgnoreCase);
+        return raw is "1" || string.Equals(raw, "an", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -610,20 +610,20 @@ public static partial class SeasonPack
     /// <returns>True if a technical word stands there.</returns>
     private static bool IsTechnicalSection(string section)
     {
-        if (IsTechnicalToken(section) || EndetTechnisch(section))
+        if (IsTechnicalToken(section) || EndsTechnical(section))
         {
             return true;
         }
 
         // The hyphen separates words too: in "The.Rainmaker S02E01-HDTV-X64-NGP" the last word
         // before the group is "X64" — without this split the real group NGP would be lost.
-        string[] woerter = section.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
-        if (woerter.Length == 0)
+        string[] words = section.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
         {
             return false;
         }
 
-        return IsTechnicalToken(woerter[^1]) || EndetTechnisch(woerter[^1]);
+        return IsTechnicalToken(words[^1]) || EndsTechnical(words[^1]);
     }
 
     /// <summary>
@@ -632,7 +632,7 @@ public static partial class SeasonPack
     /// </summary>
     /// <param name="word">A word from the section before the hyphen.</param>
     /// <returns>True if the word ends on a technical token.</returns>
-    private static bool EndetTechnisch(string word)
+    private static bool EndsTechnical(string word)
     {
         string[] parts = word.Split('.', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)

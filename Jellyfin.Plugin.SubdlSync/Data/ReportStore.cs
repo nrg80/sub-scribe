@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Data;
 /// days regardless of whether done or not. What was reported is marked as done."): a report job.
 /// <para>
 /// WHY ITS OWN FILE: until then open reports lay in <c>_pendingReports</c>, a field list of the
-/// run. A stop marker, a crash or an exhausted quota took them along, and a
+/// run. A stop marker, a crash or an exhausted quota took them langs, and a
 /// "Reset database" of the plugin would have deleted them too. A finding that was measured, however, is no
 /// run intermediate value: it belongs on disk before anything is sent.
 /// </para>
@@ -100,7 +100,7 @@ public sealed class ReportJob
 
 /// <summary>
 /// SR-28: the own report database. A file next to the main database, own schema, own
-/// cleanup rule — so that a "Reset database" of the plugin does not take the report store along.
+/// cleanup rule — so that a "Reset database" of the plugin does not take the report store langs.
 /// </summary>
 public sealed class ReportStore
 {
@@ -447,7 +447,7 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>UP-41: delete all blocks (reset scope <c>reports</c> takes them along).</summary>
+    /// <summary>UP-41: delete all blocks (reset scope <c>reports</c> takes them langs).</summary>
     /// <returns>The number of deleted blocks.</returns>
     public int ClearDuplicates()
     {
