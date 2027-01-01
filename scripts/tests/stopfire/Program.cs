@@ -235,15 +235,15 @@ Check("RS-11: below the cap a fire is allowed, at the cap not",
     ScribeSchedulerCoordinator.FireWithinCap(5, 6) && ScribeSchedulerCoordinator.FireWithinCap(0, 6)
     && !ScribeSchedulerCoordinator.FireWithinCap(6, 6) && !ScribeSchedulerCoordinator.FireWithinCap(0, 0),
     "the limit is wrong");
-var (tag0, stunde0) = coord.FireCounts(upload: false);
-var (upTag0, upStunde0) = coord.FireCounts(upload: true);
-Check("RS-11: a fresh coordinator counts zero", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
-    $"{tag0}/{stunde0} and {upTag0}/{upStunde0}");
+var (day0, stunde0) = coord.FireCounts(upload: false);
+var (upDay0, upStunde0) = coord.FireCounts(upload: true);
+Check("RS-11: a fresh coordinator counts zero", day0 == 0 && stunde0 == 0 && upDay0 == 0 && upStunde0 == 0,
+    $"{day0}/{stunde0} and {upDay0}/{upStunde0}");
 coord.ResetFireCounts(upload: false);
-string zahlDatei = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
+string countFile = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
 Check("RS-11: the counters travel in recovery-fires.json",
-    zahlDatei.Contains("downloadDayCount", StringComparison.Ordinal) && zahlDatei.Contains("uploadHourCount", StringComparison.Ordinal),
-    zahlDatei.Length > 200 ? "keys missing" : zahlDatei);
+    countFile.Contains("downloadDayCount", StringComparison.Ordinal) && countFile.Contains("uploadHourCount", StringComparison.Ordinal),
+    countFile.Length > 200 ? "keys missing" : countFile);
 
 // --- RS-15 (29.12.2026): a stop marker beats the persisted fire file -------------------------
 // Case 1: a cancelled fire is gone from the file, and a new coordinator does not resurrect it.

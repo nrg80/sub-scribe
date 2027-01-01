@@ -556,10 +556,10 @@ internal static class Program
             // ST-26: the single upload to the series address is no longer a ticket, but a JOB to
             // the engine. The anchor is therefore the single-upload method — its job is checked,
             // not the container's (the container carries the pack name, not the group).
-            int einzelAt = pipeline.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", StringComparison.Ordinal);
-            int ticketAt = einzelAt < 0
+            int singleAt = pipeline.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", StringComparison.Ordinal);
+            int ticketAt = singleAt < 0
                 ? -1
-                : pipeline.IndexOf("Bytes = System.Text.Encoding.UTF8.GetBytes(srtContent)", einzelAt, StringComparison.Ordinal);
+                : pipeline.IndexOf("Bytes = System.Text.Encoding.UTF8.GetBytes(srtContent)", singleAt, StringComparison.Ordinal);
             int ticketEnd = ticketAt < 0
                 ? -1
                 : pipeline.IndexOf("AsPack = false,", ticketAt, StringComparison.Ordinal);
@@ -681,8 +681,8 @@ internal static class Program
         // Therefore FillAsync only collects and does not send itself; singles (UploadSinglesAsync) are
         // called only by the buffer path, and SendAsync reports the case only as SinglesFallback.
         int fillNurStart = coordinator.IndexOf("public async Task<PackPlan?> FillAsync(", StringComparison.Ordinal);
-        int fillNurEnde = coordinator.IndexOf("public async Task<PackSend> SendAsync(", StringComparison.Ordinal);
-        string fillNur = fillNurStart > 0 && fillNurEnde > fillNurStart ? coordinator[fillNurStart..fillNurEnde] : string.Empty;
+        int fillNurEnd = coordinator.IndexOf("public async Task<PackSend> SendAsync(", StringComparison.Ordinal);
+        string fillNur = fillNurStart > 0 && fillNurEnd > fillNurStart ? coordinator[fillNurStart..fillNurEnd] : string.Empty;
         Check(fillNur.Length > 0
               && !fillNur.Contains("UploadSinglesAsync(", StringComparison.Ordinal)
               && !fillNur.Contains("UploadAsync(", StringComparison.Ordinal),
@@ -1245,8 +1245,8 @@ internal static class Program
             // The dispatch: ONE job with AsPack=true to the engine — with the number that the run
             // resolved, the finished container and the pack name in the release field.
             int packVersand = tvstPipe.IndexOf("private async Task<Sources.SourcePackRequest> PackRequestForAsync(", StringComparison.Ordinal);
-            int packEnde = packVersand < 0 ? -1 : tvstPipe.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", packVersand, StringComparison.Ordinal);
-            string sender = packVersand < 0 || packEnde < 0 ? string.Empty : tvstPipe[packVersand..packEnde];
+            int packEnd = packVersand < 0 ? -1 : tvstPipe.IndexOf("private async Task<UploadResult> SendToTvSubtitlesAsync(", packVersand, StringComparison.Ordinal);
+            string sender = packVersand < 0 || packEnd < 0 ? string.Empty : tvstPipe[packVersand..packEnd];
             Check(sender.Contains("AsPack = true", StringComparison.Ordinal)
                   // SR-14: the number comes from the store; if missing, the engine creates it on request.
                   && sender.Contains("MediaId = bekannteSerienId", StringComparison.Ordinal)
@@ -1271,9 +1271,9 @@ internal static class Program
                   && tvstPipe.IndexOf("var excluded = _sources.PackSlotExcluded();", tvstSlot, StringComparison.Ordinal) > tvstSlot,
                 "SR-05/SR-05/ST-36: the second source joins the SAME slot, from the switch alone — the run's kind no longer decides");
 
-            int paarSchleife = tvstPipe.IndexOf("foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)", StringComparison.Ordinal);
-            int sammler = paarSchleife < 0 ? -1 : tvstPipe.IndexOf("FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)", paarSchleife, StringComparison.Ordinal);
-            Check(paarSchleife > 0 && sammler > paarSchleife
+            int pairLoop = tvstPipe.IndexOf("foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)", StringComparison.Ordinal);
+            int sammler = pairLoop < 0 ? -1 : tvstPipe.IndexOf("FillAsync(packImdb, packSeason, packLang, packHi, slotSources, runCt)", pairLoop, StringComparison.Ordinal);
+            Check(pairLoop > 0 && sammler > pairLoop
                   && tvstPipe.IndexOf("PlanPacksFromStore(completeSeasons, sources: slotSources)", tvstSlot, StringComparison.Ordinal) > tvstSlot,
                 "SR-05: ONE loop over the pairs, ONE collection per pair, and the plan asks every source of the slot");
 
@@ -1305,16 +1305,16 @@ internal static class Program
             var plan = einmal.FillAsync("tt1", 1, "EN", false, quellen, CancellationToken.None).GetAwaiter().GetResult();
             Check(plan != null && einmalFiller.Calls.Count == 8,
                 "SR-05: the members are collected ONCE for both sources (8 episodes, not 16)");
-            var zipNamen = new List<string>();
+            var zipNames = new List<string>();
             if (plan?.TvstZip != null)
             {
                 using var gelesen = new ZipArchive(new System.IO.MemoryStream(plan.TvstZip));
-                zipNamen.AddRange(gelesen.Entries.Select(e => e.FullName));
+                zipNames.AddRange(gelesen.Entries.Select(e => e.FullName));
             }
 
             Check(plan != null && plan!.SubdlFiles.Count == 8 && plan.TvstFiles.Count == 8
                   && plan.SubdlFiles[0].FileName != plan.TvstFiles[0].FileName
-                  && zipNamen.SequenceEqual(plan.TvstFiles.Select(f => f.FileName)),
+                  && zipNames.SequenceEqual(plan.TvstFiles.Select(f => f.FileName)),
                 "SR-06: ONE plan carries both namings AND the finished zip — both containers are built from the same members, before the slot");
 
             var fuerSubdl = einmal.SendAsync(plan!, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, CancellationToken.None).GetAwaiter().GetResult();
@@ -1342,16 +1342,16 @@ internal static class Program
             // SR-23: the hourly budget is no verdict.
             var koord = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
             int kontingent = koord.IndexOf("if (result.Verdict == UploadVerdict.NoVerdict)", StringComparison.Ordinal);
-            int kontingentEnde = koord.IndexOf("if (!result.Ok && result.SourceAccepted)", StringComparison.Ordinal);
-            string kontingentZweig = kontingent >= 0 && kontingentEnde > kontingent ? koord[kontingent..kontingentEnde] : string.Empty;
-            int dublettenZweig = koord.IndexOf("\"duplicate-content\", StringComparison.Ordinal)", StringComparison.Ordinal);
-            Check(kontingentZweig.Length > 0 && dublettenZweig > kontingent
-                  && kontingentZweig.Contains("upload-hourly-cap", StringComparison.Ordinal)
-                  && kontingentZweig.Contains("hourly budget spent", StringComparison.Ordinal)
-                  && kontingentZweig.Contains("PackSendOutcome.LeftOpen", StringComparison.Ordinal)
-                  && !kontingentZweig.Contains("Refuse(", StringComparison.Ordinal)
-                  && !kontingentZweig.Contains("RecordPackRefusal", StringComparison.Ordinal)
-                  && !kontingentZweig.Contains("_countFailed", StringComparison.Ordinal),
+            int quotaEnd = koord.IndexOf("if (!result.Ok && result.SourceAccepted)", StringComparison.Ordinal);
+            string quotaBranch = kontingent >= 0 && quotaEnd > kontingent ? koord[kontingent..quotaEnd] : string.Empty;
+            int dublettenBranch = koord.IndexOf("\"duplicate-content\", StringComparison.Ordinal)", StringComparison.Ordinal);
+            Check(quotaBranch.Length > 0 && dublettenBranch > kontingent
+                  && quotaBranch.Contains("upload-hourly-cap", StringComparison.Ordinal)
+                  && quotaBranch.Contains("hourly budget spent", StringComparison.Ordinal)
+                  && quotaBranch.Contains("PackSendOutcome.LeftOpen", StringComparison.Ordinal)
+                  && !quotaBranch.Contains("Refuse(", StringComparison.Ordinal)
+                  && !quotaBranch.Contains("RecordPackRefusal", StringComparison.Ordinal)
+                  && !quotaBranch.Contains("_countFailed", StringComparison.Ordinal),
                 "SR-23: the hourly cap writes NO verdict and no refusal — the pair stays open and is not counted as failed");
 
             // The one row per pair: both reasons in ONE row, on the normal level.
@@ -1448,41 +1448,41 @@ internal static class Program
                         "SR-06: the refusal stands on the SAME signature only — a changed or unknown one does not");
 
                     // (b) Same signature: NO collection call, exactly ONE line with both facts.
-                    var frageFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
-                    var frageLog = new List<string>();
-                    var frage = NewCoordinator(frageLog, f650Complete, f650Packable, frageFiller, dryConfig, reg);
+                    var questionFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
+                    var questionLog = new List<string>();
+                    var frage = NewCoordinator(questionLog, f650Complete, f650Packable, questionFiller, dryConfig, reg);
                     frage.SeasonSignature = (_, _) => "sig-A";
-                    var fragePlan = frage
+                    var questionPlan = frage
                         .FillAsync("tt650", 2, "EN", false, new[] { Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource }, CancellationToken.None)
                         .GetAwaiter().GetResult();
-                    Check(fragePlan == null && frageFiller.Calls.Count == 0,
+                    Check(questionPlan == null && questionFiller.Calls.Count == 0,
                         "SR-06: a refusal with an unchanged signature extracts NOTHING — the filler is never asked (0 calls)",
-                        frageFiller.Calls.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        questionFiller.Calls.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-                    var f650Zeilen = frageLog.Where(l => l.Contains("SR-06", StringComparison.Ordinal)).ToList();
-                    Check(f650Zeilen.Count == 1
-                          && f650Zeilen[0].Contains("no source left open", StringComparison.Ordinal)
-                          && f650Zeilen[0].Contains("subdl refused", StringComparison.Ordinal)
-                          && f650Zeilen[0].Contains("duplicate upload", StringComparison.Ordinal)
-                          && f650Zeilen[0].Contains("signature unchanged", StringComparison.Ordinal)
-                          && f650Zeilen[0].Contains("nothing is extracted", StringComparison.Ordinal),
+                    var f650Lines = questionLog.Where(l => l.Contains("SR-06", StringComparison.Ordinal)).ToList();
+                    Check(f650Lines.Count == 1
+                          && f650Lines[0].Contains("no source left open", StringComparison.Ordinal)
+                          && f650Lines[0].Contains("subdl refused", StringComparison.Ordinal)
+                          && f650Lines[0].Contains("duplicate upload", StringComparison.Ordinal)
+                          && f650Lines[0].Contains("signature unchanged", StringComparison.Ordinal)
+                          && f650Lines[0].Contains("nothing is extracted", StringComparison.Ordinal),
                         "SR-06: ONE line names the pair and the source with its reason, date and the unchanged signature",
-                        f650Zeilen.Count == 1 ? f650Zeilen[0] : f650Zeilen.Count + " lines");
-                    Check(frageLog.Count(l => l.Contains("season pack", StringComparison.Ordinal)) == 1
+                        f650Lines.Count == 1 ? f650Lines[0] : f650Lines.Count + " lines");
+                    Check(questionLog.Count(l => l.Contains("season pack", StringComparison.Ordinal)) == 1
                           && string.IsNullOrEmpty(frage.LastSkipReason),
                         "SR-06: the pair reports itself ONCE — the line is already written, the pipeline adds none (SR-06)");
 
                     // (c) Different signature (new episode / new file): it is collected again.
-                    var neuFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
-                    var neuLog = new List<string>();
-                    var fresh = NewCoordinator(neuLog, f650Complete, f650Packable, neuFiller, dryConfig, reg);
+                    var newFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
+                    var newLog = new List<string>();
+                    var fresh = NewCoordinator(newLog, f650Complete, f650Packable, newFiller, dryConfig, reg);
                     fresh.SeasonSignature = (_, _) => "sig-B";
-                    var neuPlan = fresh
+                    var newPlan = fresh
                         .FillAsync("tt650", 2, "EN", false, new[] { Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource }, CancellationToken.None)
                         .GetAwaiter().GetResult();
-                    Check(neuPlan != null && neuFiller.Calls.Count == 8,
+                    Check(newPlan != null && newFiller.Calls.Count == 8,
                         "SR-06: a CHANGED signature is collected again — all 8 episodes are asked for",
-                        neuFiller.Calls.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        newFiller.Calls.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
                     // (d) The GUI reset (ST-18) clears the signature too — otherwise the pack would stay
                     // closed forever.
@@ -1509,17 +1509,17 @@ internal static class Program
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource,
                         absorbedIds: null,
                         fingerprint: "fingerprint-of-the-pack");
-                    var hatFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
-                    var hatLog = new List<string>();
-                    var hat = NewCoordinator(hatLog, f650Complete, f650Packable, hatFiller, dryConfig, reg);
+                    var hasFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
+                    var hasLog = new List<string>();
+                    var hat = NewCoordinator(hasLog, f650Complete, f650Packable, hasFiller, dryConfig, reg);
                     hat.SeasonSignature = (_, _) => "sig-A";
-                    var hatPlan = hat
+                    var hasPlan = hat
                         .FillAsync("tt650", 2, "EN", false, new[] { Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource }, CancellationToken.None)
                         .GetAwaiter().GetResult();
-                    Check(hatPlan == null
-                          && hatFiller.Calls.Count == 0
-                          && hatLog.Count(l => l.Contains("SR-05", StringComparison.Ordinal)) == 1
-                          && hatLog.All(l => !l.Contains("SR-06", StringComparison.Ordinal)),
+                    Check(hasPlan == null
+                          && hasFiller.Calls.Count == 0
+                          && hasLog.Count(l => l.Contains("SR-05", StringComparison.Ordinal)) == 1
+                          && hasLog.All(l => !l.Contains("SR-06", StringComparison.Ordinal)),
                         "SR-06: a container that is up wins over the refusal — the HasPack gate answers, once (SR-05)");
 
                 // The wiring: without the signature on the call `RefusedSignature` would stay empty and the gate
@@ -1528,8 +1528,8 @@ internal static class Program
                 var koord650 = File.ReadAllText(
                     Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
                 int ruf = koord650.IndexOf("_registry.RecordPackRefusal(", StringComparison.Ordinal);
-                string rufStelle = ruf < 0 ? string.Empty : koord650[ruf..Math.Min(koord650.Length, ruf + 400)];
-                Check(ruf > 0 && rufStelle.Contains("signature: SeasonSignature?.Invoke", StringComparison.Ordinal),
+                string rufPlace = ruf < 0 ? string.Empty : koord650[ruf..Math.Min(koord650.Length, ruf + 400)];
+                Check(ruf > 0 && rufPlace.Contains("signature: SeasonSignature?.Invoke", StringComparison.Ordinal),
                     "SR-06: the refusal call hands the season signature over — without it the gate could never close a pair");
                 }
             }
@@ -1612,10 +1612,10 @@ internal static class Program
             "IsEmpty=false");
 
         var trocken = new RunSummary { IsDryRun = true, SeasonPacksUploaded = 2 };
-        var deltaTrocken = StatusCounterDelta.From(trocken, null);
-        Check(deltaTrocken.SeasonPacksUploaded == 0 && deltaTrocken.IsEmpty,
+        var deltaDry = StatusCounterDelta.From(trocken, null);
+        Check(deltaDry.SeasonPacksUploaded == 0 && deltaDry.IsEmpty,
             "CF-17: a dry run counts no season packs (LG-04 applies to them too)",
-            $"packs={deltaTrocken.SeasonPacksUploaded}");
+            $"packs={deltaDry.SeasonPacksUploaded}");
 
         var runterPack = new DownloadRunSummary { SeasonPacksDownloaded = 3 };
         var deltaRunter = StatusCounterDelta.From(null, runterPack);
@@ -1669,24 +1669,24 @@ internal static class Program
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Check(istPack != null, "SR-35: the question 'is this a container' stands as its own method");
 
-        bool PackFrage(bool fullSeason, int members)
+        bool PackQuestion(bool fullSeason, int members)
             => (bool)istPack!.Invoke(null, new object?[]
             {
                 new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { FullSeason = fullSeason, ContainerFileCount = members },
             })!;
 
-        Check(PackFrage(true, 0) && PackFrage(false, 20) && !PackFrage(false, 0),
+        Check(PackQuestion(true, 0) && PackQuestion(false, 20) && !PackQuestion(false, 0),
             "SR-35: a container counts when the ENGINE says so (FullSeason) OR the SourceInfo names two "
             + "members — the measured subsource container reports 0 files and is still one",
-            $"engineYes={PackFrage(true, 0)} members={PackFrage(false, 20)} single={PackFrage(false, 0)}");
+            $"engineYes={PackQuestion(true, 0)} members={PackQuestion(false, 20)} single={PackQuestion(false, 0)}");
 
-        int ohneSig = dlPipeline.IndexOf("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal);
-        int erfolgsZweig = dlPipeline.IndexOf("if (!downloadSuccess)", StringComparison.Ordinal);
-        int packZweig = dlPipeline.IndexOf("CountSeasonPack(cand, true)", StringComparison.Ordinal);
-        Check(erfolgsZweig > 0 && ohneSig > erfolgsZweig && packZweig > ohneSig,
+        int withoutSig = dlPipeline.IndexOf("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal);
+        int erfolgsBranch = dlPipeline.IndexOf("if (!downloadSuccess)", StringComparison.Ordinal);
+        int packBranch = dlPipeline.IndexOf("CountSeasonPack(cand, true)", StringComparison.Ordinal);
+        Check(erfolgsBranch > 0 && withoutSig > erfolgsBranch && packBranch > withoutSig,
             "SR-35: significance is checked BEFORE the container branch — every stored find lands "
             + "in exactly one bucket: without significance in its own, with significance as pack or subtitle",
-            $"erfolgZweig={erfolgsZweig} ohneSig={ohneSig} packZweig={packZweig}");
+            $"erfolgZweig={erfolgsBranch} ohneSig={withoutSig} packZweig={packBranch}");
         Check(!dlPipeline.Contains("CountSeasonPack(cand, downloadSuccess)", StringComparison.Ordinal),
             "SR-35: the pack counter no longer gets significance passed through — it is resolved above, "
             + "and a pack without significance now counts as 'without significance' instead of not at all");

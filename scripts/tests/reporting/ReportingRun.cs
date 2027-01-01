@@ -79,12 +79,12 @@ internal static class ReportingRun
             "the attribution carries the plugin version and no account name (SR-33)");
 
         // SR-33: no report names an account — not even to SubDL; the site knows the sender.
-        string? ohneKonto = BrokenSubtitleReports.Build(
+        string? withoutAccount = BrokenSubtitleReports.Build(
             "3767750-8689923", "Breaking.Bad.S04E01.Box.Cutter.WEB-DL", "en",
             BrokenSubtitleReports.NoCues, "12.1.12.343")?.Comment;
-        Check(ohneKonto != null
-              && ohneKonto.EndsWith("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343.", StringComparison.Ordinal)
-              && !ohneKonto.Contains("account", StringComparison.OrdinalIgnoreCase),
+        Check(withoutAccount != null
+              && withoutAccount.EndsWith("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343.", StringComparison.Ordinal)
+              && !withoutAccount.Contains("account", StringComparison.OrdinalIgnoreCase),
             "SR-33: no report names an account");
 
         Check((Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(": no usable cues.", StringComparison.Ordinal),
@@ -130,15 +130,15 @@ internal static class ReportingRun
         Check((Comment(BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240)) ?? string.Empty)
                 .Contains(": cue span 2394s vs. runtime 1290s (tolerance ±240s).", StringComparison.Ordinal),
             "the tolerance of the runtime gate survives into the text");
-        string? mitDatei = BrokenSubtitleReports.Build(
+        string? withFile = BrokenSubtitleReports.Build(
             "ZSYjzoshjd", "The.Middle.S04 HDTV.XviD-FUM", "EN",
             BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240), "12.4.2.40",
             "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv")?.Comment;
-        Check((mitDatei ?? string.Empty).StartsWith(
+        Check((withFile ?? string.Empty).StartsWith(
                 "Package ZSYjzoshjd ('The.Middle.S04 HDTV.XviD-FUM', EN) — for \"The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv\":",
                 StringComparison.Ordinal),
             "a season-pack report names the episode it was measured against, uncut");
-        Check((mitDatei ?? string.Empty).Contains(
+        Check((withFile ?? string.Empty).Contains(
                 "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv", StringComparison.Ordinal),
             "the file name is complete, not shortened with an ellipsis");
         Check(!(Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(" — for ", StringComparison.Ordinal),
@@ -404,9 +404,9 @@ internal static class ReportingRun
         // Previously the API trace was detached BEFORE the flush; therefore the log lacked the
         // line "API call POST …/report" for every report — on 16.11. the statistics counted 2 reports,
         // only one was visible. The source must perform the flush BEFORE detaching.
-        string berichtQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");
-        int flusch = berichtQuelle.IndexOf("FlushReportsAsync(summary, ct)", StringComparison.Ordinal);
-        int abhaengen = berichtQuelle.IndexOf("_api.DebugTrace -= OnApiTrace", StringComparison.Ordinal);
+        string reportSource = Read(plugin, "Pipeline/DownloadPipeline.cs");
+        int flusch = reportSource.IndexOf("FlushReportsAsync(summary, ct)", StringComparison.Ordinal);
+        int abhaengen = reportSource.IndexOf("_api.DebugTrace -= OnApiTrace", StringComparison.Ordinal);
         Check(flusch > 0 && abhaengen > 0 && flusch < abhaengen,
             "QA-16: reports are filed while the API trace is still attached");
 
@@ -450,43 +450,43 @@ internal static class ReportingRun
             "DL-03: the page carries the share and nothing else — no floor to type in");
 
 // CF-14
-        string meldeOrdner = Path.Combine(Path.GetTempPath(), "sub-scribe-report-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(meldeOrdner);
-        Func<string?> vorherMeldeOrdner = Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder;
-        Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder = () => meldeOrdner;
+        string reportFolder = Path.Combine(Path.GetTempPath(), "sub-scribe-report-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(reportFolder);
+        Func<string?> beforeReportFolder = Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder;
+        Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder = () => reportFolder;
         try
         {
-            var alteWahl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
+            var oldWahl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
                 ReportBrokenSubtitles = false
             };
             Check(!Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken(
-                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, alteWahl),
+                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, oldWahl),
                 "CF-14: a source file that says nothing falls back to the old switch — off stays off");
 
-            alteWahl.ReportBrokenSubtitles = true;
+            oldWahl.ReportBrokenSubtitles = true;
             Check(Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken(
-                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, alteWahl),
+                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, oldWahl),
                 "CF-14: with no file and the old switch on, the source reports");
 
-            Directory.CreateDirectory(Jellyfin.Plugin.SubScribe.Sources.SourceSettingsFile.DirIn(meldeOrdner));
+            Directory.CreateDirectory(Jellyfin.Plugin.SubScribe.Sources.SourceSettingsFile.DirIn(reportFolder));
             File.WriteAllText(
                 Jellyfin.Plugin.SubScribe.Sources.SourceSettingsFile.PathIn(
-                    meldeOrdner, Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.SourceKey),
+                    reportFolder, Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.SourceKey),
                 "{\"schema\":1,\"key\":\"subdl\",\"reportEnabled\":\"false\"}");
             Check(!Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken(
-                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, alteWahl),
+                      Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl, oldWahl),
                 "CF-14: the card wins — a tick set to off in the source file silences that source");
-            Check(!Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken("subdl", alteWahl)
-                  && Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken("tvsubtitles", alteWahl),
+            Check(!Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken("subdl", oldWahl)
+                  && Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.ReportsBroken("tvsubtitles", oldWahl),
                 "CF-14: the row's own key is enough — one source switched off does not silence the others");
         }
         finally
         {
-            Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder = vorherMeldeOrdner;
+            Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder = beforeReportFolder;
             try
             {
-                Directory.Delete(meldeOrdner, recursive: true);
+                Directory.Delete(reportFolder, recursive: true);
             }
             catch (IOException)
             {
@@ -501,14 +501,14 @@ internal static class ReportingRun
 
 // SR-33
         var uhr = TimeProvider.System;
-        var mitGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
+        var withGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, uhr);
-        Check(mitGrund.Outcome == SourceOutcome.Failed && mitGrund.Reason == "HTTP 403: forbidden",
+        Check(withGrund.Outcome == SourceOutcome.Failed && withGrund.Reason == "HTTP 403: forbidden",
             "SR-33: the source's reason stands in the answer, not a blanket sentence");
 
-        var ohneGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
+        var withoutGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Failed), null, uhr);
-        Check(ohneGrund.Outcome == SourceOutcome.Failed && ohneGrund.Reason == "the source did not confirm the report",
+        Check(withoutGrund.Outcome == SourceOutcome.Failed && withoutGrund.Reason == "the source did not confirm the report",
             "SR-33: the old sentence remains only as a fallback when no reason is given");
 
         var belegt = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
@@ -517,10 +517,10 @@ internal static class ReportingRun
             "SR-33: die Auslastung traegt ihren Grund ebenfalls");
 
         string apiClient = Read(plugin, "Api/ScribeApiClient.cs");
-        int leerId = apiClient.IndexOf("no subtitle id", StringComparison.Ordinal);
-        int leerKategorie = apiClient.IndexOf("no category", StringComparison.Ordinal);
-        int meldeAufruf = apiClient.IndexOf("{ApiBase}/report", StringComparison.Ordinal);
-        Check(leerId > 0 && leerKategorie > leerId && meldeAufruf > leerKategorie,
+        int emptyId = apiClient.IndexOf("no subtitle id", StringComparison.Ordinal);
+        int emptyKategorie = apiClient.IndexOf("no category", StringComparison.Ordinal);
+        int reportAufruf = apiClient.IndexOf("{ApiBase}/report", StringComparison.Ordinal);
+        Check(emptyId > 0 && emptyKategorie > emptyId && reportAufruf > emptyKategorie,
             "SR-33: missing identifier and missing category stand BEFORE the call — nothing goes out");
         Check(apiClient.Contains("answer without success:", StringComparison.Ordinal)
               && apiClient.Contains("answer is not JSON:", StringComparison.Ordinal)
@@ -542,32 +542,32 @@ internal static class ReportingRun
         Directory.CreateDirectory(sperrDir);
         var sperrStore = new ReportStore(sperrDir, null);
         sperrStore.Ensure();
-        DateTime sperrJetzt = new(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc);
+        DateTime sperrNow = new(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc);
         const string sperrKey = "SubDL|4711|DEU|Some.Release.2026";
 
         Check(ReportStore.RetentionDays == 65,
             "UP-41: the lock shares the retention time of the report database (65 days)");
 
-        bool geschrieben = sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt);
-        Check(geschrieben && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt),
+        bool geschrieben = sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrNow);
+        Check(geschrieben && sperrStore.IsDuplicateBlocked(sperrKey, sperrNow),
             "UP-41: a candidate discarded as known is locked");
 
-        Check(sperrStore.LiveDuplicateKeys(sperrJetzt).Contains(sperrKey),
+        Check(sperrStore.LiveDuplicateKeys(sperrNow).Contains(sperrKey),
             "UP-41: the run's lock list carries the key");
 
-        Check(!sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
+        Check(!sperrStore.IsDuplicateBlocked(sperrKey, sperrNow.AddDays(66)),
             "UP-41: after 65 days the candidate is free again — not forever");
 
-        sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt.AddDays(30));
-        Check(sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(70)),
+        sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrNow.AddDays(30));
+        Check(sperrStore.IsDuplicateBlocked(sperrKey, sperrNow.AddDays(70)),
             "UP-41: a repeated finding extends the lock by the full retention time");
 
         // Two locks with different ages: one expires, the other was extended.
-        const string sperrAlt = "SubDL|4712|ENG|Old.Release.2026";
-        sperrStore.RememberDuplicate(sperrAlt, "SubDL", "ENG", "Old.Release.2026", "Folge.mkv", sperrJetzt);
-        Check(sperrStore.PurgeDuplicates(sperrJetzt.AddDays(66)) == 1
-              && !sperrStore.IsDuplicateBlocked(sperrAlt, sperrJetzt.AddDays(66))
-              && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
+        const string sperrOld = "SubDL|4712|ENG|Old.Release.2026";
+        sperrStore.RememberDuplicate(sperrOld, "SubDL", "ENG", "Old.Release.2026", "Folge.mkv", sperrNow);
+        Check(sperrStore.PurgeDuplicates(sperrNow.AddDays(66)) == 1
+              && !sperrStore.IsDuplicateBlocked(sperrOld, sperrNow.AddDays(66))
+              && sperrStore.IsDuplicateBlocked(sperrKey, sperrNow.AddDays(66)),
             "UP-41: the refresh only cleans expired locks");
 
         var ueberlebt = new ReportJob
@@ -581,10 +581,10 @@ internal static class ReportingRun
             Category = "not_a_subtitle",
             Comment = "gemessen",
         };
-        bool meldungGeschrieben = sperrStore.Add(ueberlebt);
+        bool messageGeschrieben = sperrStore.Add(ueberlebt);
         int geloescht = sperrStore.ClearDuplicates();
         (int offen, _, _) = sperrStore.Counts();
-        Check(meldungGeschrieben && geloescht == 1 && offen == 1,
+        Check(messageGeschrieben && geloescht == 1 && offen == 1,
             "UP-41: clearing the locks leaves the reports standing");
 
         string pipelineQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");

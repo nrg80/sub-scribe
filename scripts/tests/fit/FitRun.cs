@@ -558,8 +558,8 @@ internal static class FitRun
         int daneben = 0;
         for (int c = 0; c < st.Length; c++)
         {
-            bool imAbschnitt = st[c] > 1790 && st[c] < 1990;
-            if (!imAbschnitt && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
+            bool inAbschnitt = st[c] > 1790 && st[c] < 1990;
+            if (!inAbschnitt && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
             {
                 daneben++;
             }
@@ -585,29 +585,29 @@ internal static class FitRun
 
         // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
         var sauber = new List<double>();
-        var sauberEnde = new List<double>();
+        var sauberEnd = new List<double>();
         foreach ((double inselAb, double inselBis) in sprech)
         {
             sauber.Add(inselAb);
-            sauberEnde.Add(inselBis);
+            sauberEnd.Add(inselBis);
         }
 
-        var fitSauber = OffsetFit.Fit(sauber.ToArray(), sauberEnde.ToArray(), level, null, null);
+        var fitSauber = OffsetFit.Fit(sauber.ToArray(), sauberEnd.ToArray(), level, null, null);
         Check(!fitSauber.Residual && fitSauber.MovedCues == 0,
             "a file that sits gets no local intervention");
 
         // Gegenprobe 2: nur EIN Fenster sieht etwas -> kein Eingriff (Stetigkeitsregel).
         var einzeln = new List<double>();
-        var einzelnEnde = new List<double>();
+        var singleEnd = new List<double>();
         foreach ((double inselAb, double inselBis) in sprech)
         {
             bool verspaetet = inselAb >= 1800.0 && inselAb < 1845.0;
             einzeln.Add(verspaetet ? inselAb + 1.0 : inselAb);
-            einzelnEnde.Add((verspaetet ? inselAb + 1.0 : inselAb) + (inselBis - inselAb));
+            singleEnd.Add((verspaetet ? inselAb + 1.0 : inselAb) + (inselBis - inselAb));
         }
 
-        var fitEinzeln = OffsetFit.Fit(einzeln.ToArray(), einzelnEnde.ToArray(), level, null, null);
-        Check(!fitEinzeln.Residual, "a single window without neighbours is not enough");
+        var fitSingle = OffsetFit.Fit(einzeln.ToArray(), singleEnd.ToArray(), level, null, null);
+        Check(!fitSingle.Residual, "a single window without neighbours is not enough");
     }
 
     /// <summary>
@@ -632,10 +632,10 @@ internal static class FitRun
             "UTF-8 stays unchanged");
 
         // 3. UTF-8 with BOM: the BOM must not land in the text.
-        byte[] mitBom = new byte[utf8.Length + 3];
-        mitBom[0] = 0xEF; mitBom[1] = 0xBB; mitBom[2] = 0xBF;
-        utf8.CopyTo(mitBom, 3);
-        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(mitBom) == Gruss,
+        byte[] withBom = new byte[utf8.Length + 3];
+        withBom[0] = 0xEF; withBom[1] = 0xBB; withBom[2] = 0xBF;
+        utf8.CopyTo(withBom, 3);
+        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(withBom) == Gruss,
             "UTF-8 with BOM is read back without BOM");
 
         // 4. UTF-16LE with BOM.
@@ -750,12 +750,12 @@ internal static class FitRun
     {
         // 1. File profile: lowercase present or not.
         var withLower = new List<string> { "Hello there.", "How are you?", "Fine." };
-        var ohneKlein = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
-        Check(DriftGate.UsesLowercase(withLower) && !DriftGate.UsesLowercase(ohneKlein),
+        var withoutKlein = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
+        Check(DriftGate.UsesLowercase(withLower) && !DriftGate.UsesLowercase(withoutKlein),
             "file profile detects lowercase correctly");
 
         // 2. A file without lowercase letters: sound-word rule off, all lines are dialogue.
-        string arabic = BuildSrt(ohneKlein);
+        string arabic = BuildSrt(withoutKlein);
         (_, _, double[] ag) = DriftGate.ParseCuesWeighted(arabic);
         Check(ag.Length == 3 && ag.All(w => w == 1.0),
             "arabic file: all lines count as dialogue");
@@ -773,13 +773,13 @@ internal static class FitRun
 
         // 4a. Markup does not count: Arabic dialogue with Latin <font> attributes stays
         //     a file without lowercase (measured: raw 27 percent, after deduction 0 percent).
-        var mitAuszeichnung = new List<string>
+        var withAuszeichnung = new List<string>
         {
             "<font color=\"#fcc800\">\u0645\u0631\u062d\u0628\u0627</font>",
             "<i>\u0643\u064a\u0641 \u062d\u0627\u0644\u0643</i>",
             "\u0628\u062e\u064a\u0631",
         };
-        Check(!DriftGate.UsesLowercase(mitAuszeichnung),
+        Check(!DriftGate.UsesLowercase(withAuszeichnung),
             "latin markup does not tip the file profile");
 
         // 5. The threshold sits between the camps: 20 percent lowercase counts as

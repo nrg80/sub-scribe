@@ -42,7 +42,7 @@ public static class Program
             const string Imdb = "tt0000001";
             const int Season = 3;
             const string Sig = "aired=8|files=8|size=123456|stamp=2026-12-13";
-            const string AndereSig = "aired=8|files=8|size=123999|stamp=2026-12-14";
+            const string OtherSig = "aired=8|files=8|size=123999|stamp=2026-12-14";
 
             PackSeasonStore.Put(Imdb, Season, PackSeasonStore.SeasonTag, Sig, PackSeasonStore.NoPack,
                 "episode 1 cannot join (the episode is not in the library)");
@@ -56,7 +56,7 @@ public static class Program
                 && g2.Contains("not in the library", StringComparison.Ordinal), "reason: " + (g2 ?? "empty"));
 
             Check("CF-19: a changed season lifts the verdict",
-                !PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, AndereSig, out _),
+                !PackSeasonStore.StillImpossible(Imdb, Season, PackSeasonStore.SeasonTag, OtherSig, out _),
                 "old signature still applied");
 
             // A pair verdict must NOT replace or hide the season verdict.

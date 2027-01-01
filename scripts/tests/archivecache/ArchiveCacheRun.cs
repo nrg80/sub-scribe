@@ -384,13 +384,13 @@ internal static class Program
         Check(logRec.Lines.Any(x => x.Contains("configured", StringComparison.Ordinal)),
             "CF-22: enabling names folder, retention and size (" + logRec.Join() + ")");
 
-        byte[] einZip = Zip(64 * 1024);
-        string einSchluessel = ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9001.zip")!;
-        logCache.Put(einSchluessel, einZip);
+        byte[] oneZip = Zip(64 * 1024);
+        string oneKey = ArchiveKey.FromUrl("https://dl.subdl.com/subtitle/9001.zip")!;
+        logCache.Put(oneKey, oneZip);
         Check(logRec.Lines.Any(x => x.Contains("stored", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
             "CF-22: a store names key, bytes and the state of the cache (" + logRec.Join() + ")");
 
-        logCache.TryGet(einSchluessel, out _);
+        logCache.TryGet(oneKey, out _);
         Check(logRec.Lines.Any(x => x.Contains("hit", StringComparison.Ordinal) && x.Contains("9001", StringComparison.Ordinal)),
             "CF-22: a hit names key, bytes and age (" + logRec.Join() + ")");
 
@@ -403,10 +403,10 @@ internal static class Program
             "CF-22: a refused store names the reason (not a ZIP) (" + logRec.Join() + ")");
 
         // Expiry: an old ZIP drops on read and names reason and age.
-        string altPfad = Path.Combine(logBasis, "archive-cache", "9001.zip");
-        File.SetLastWriteTimeUtc(altPfad, DateTime.UtcNow.AddDays(-30));
+        string oldPfad = Path.Combine(logBasis, "archive-cache", "9001.zip");
+        File.SetLastWriteTimeUtc(oldPfad, DateTime.UtcNow.AddDays(-30));
         logRec.Lines.Clear();
-        logCache.TryGet(einSchluessel, out _);
+        logCache.TryGet(oneKey, out _);
         Check(logRec.Lines.Any(x => x.Contains("expired", StringComparison.Ordinal) && x.Contains("removed", StringComparison.Ordinal)),
             "CF-22: an expired ZIP is reported as expired and as removed (" + logRec.Join() + ")");
 
@@ -472,21 +472,21 @@ internal static class Program
         var namen = new ArchiveDiskCache();
         namen.Configure(dir + "-namen", 14, 512);
         Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "SR-35: harmless key is written");
-        string namenOrdner = namen.DirectoryPath ?? (dir + "-namen");
-        string[] dateien = System.IO.Directory.GetFiles(namenOrdner);
+        string namesFolder = namen.DirectoryPath ?? (dir + "-namen");
+        string[] dateien = System.IO.Directory.GetFiles(namesFolder);
         Check(dateien.Length == 1 && dateien[0].EndsWith("os-1.zip", StringComparison.Ordinal),
             "SR-35: a key of letters and digits keeps its name");
         Check(namen.PutBody("os:f:4711", einzelneSrt, "x.srt"),
             "SR-35: a key WITH colon is also stored");
-        dateien = System.IO.Directory.GetFiles(namenOrdner);
-        string mitDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
-        Check(mitDoppelpunkt.Length > 0,
+        dateien = System.IO.Directory.GetFiles(namesFolder);
+        string withDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
+        Check(withDoppelpunkt.Length > 0,
             "SR-35: the colon is replaced in the file name");
-        Check(!mitDoppelpunkt.Contains(':', StringComparison.Ordinal),
+        Check(!withDoppelpunkt.Contains(':', StringComparison.Ordinal),
             "SR-35: no colon in the file name — Windows and some SMB shares reject it");
-        Check(mitDoppelpunkt.Contains('-', StringComparison.Ordinal) && mitDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
+        Check(withDoppelpunkt.Contains('-', StringComparison.Ordinal) && withDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
             "SR-35: the sanitized name carries a short hash so two keys do not fall on one file entry");
-        Check(namen.TryGetBody("os:f:4711", out byte[]? ueberPunkt, out _) && ueberPunkt != null,
+        Check(namen.TryGetBody("os:f:4711", out byte[]? overPunkt, out _) && overPunkt != null,
             "SR-35: the same key finds its entry again (read and write compute the same)");
 
         Console.WriteLine(Failures.Count == 0

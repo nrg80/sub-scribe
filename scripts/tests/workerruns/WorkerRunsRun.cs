@@ -43,7 +43,7 @@ public static class Program
             {
                 var registry = new WorkerRunRegistry(db, null);
                 registry.Start("SubdlSyncUploadTask", "Upload", "running");
-                var startVorher = db.WorkerRuns.FindById("SubdlSyncUploadTask")?.Started;
+                var startBefore = db.WorkerRuns.FindById("SubdlSyncUploadTask")?.Started;
 
                 // CF-18: progress writes INTO the running row and leaves start/end alone.
                 registry.NoteProgress("SubdlSyncUploadTask", "scanning 750 of 2649");
@@ -54,8 +54,8 @@ public static class Program
                         laufend != null && string.Equals(laufend.Detail, "scanning 750 of 2649", StringComparison.Ordinal),
                         "detail: " + (laufend?.Detail ?? "no row"));
                     Check("CF-18: progress leaves the start timestamp untouched",
-                        laufend?.Started == startVorher,
-                        "before " + startVorher?.ToString("O") + ", after " + laufend?.Started?.ToString("O"));
+                        laufend?.Started == startBefore,
+                        "before " + startBefore?.ToString("O") + ", after " + laufend?.Started?.ToString("O"));
                 }
 
                 registry.Finish("SubdlSyncUploadTask", "Upload", WorkerRunRegistry.Outcome.Ok, "2 upload queued");

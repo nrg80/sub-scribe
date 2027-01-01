@@ -490,26 +490,26 @@ internal static class Program
             endpoint.Provider == SubtitleProvider.MovieSubtitles && endpoint.Wired,
             "provider=" + endpoint.Provider);
 
-        var serieAmFilmEndpunkt = await endpoint.SendAsync(FilmTicket(season: 2, episode: 5)).ConfigureAwait(false);
+        var seriesAmFilmEndpunkt = await endpoint.SendAsync(FilmTicket(season: 2, episode: 5)).ConfigureAwait(false);
         Check("a ticket with season and episode is refused — a film has neither (TM-14)",
-            !serieAmFilmEndpunkt.Ok && endpointHandler.Requests == 0
-            && serieAmFilmEndpunkt.Reason!.Contains("no season and no episode", StringComparison.Ordinal),
-            "found: " + serieAmFilmEndpunkt.Reason);
+            !seriesAmFilmEndpunkt.Ok && endpointHandler.Requests == 0
+            && seriesAmFilmEndpunkt.Reason!.Contains("no season and no episode", StringComparison.Ordinal),
+            "found: " + seriesAmFilmEndpunkt.Reason);
 
         var packAmFilmEndpunkt = await endpoint.SendAsync(FilmTicket(seasonPack: true)).ConfigureAwait(false);
         Check("a season pack is refused — this source uploads one film file (TM-14)",
             !packAmFilmEndpunkt.Ok && packAmFilmEndpunkt.Reason!.Contains("no season packs", StringComparison.Ordinal),
             "found: " + packAmFilmEndpunkt.Reason);
 
-        var fremdeSprache = await endpoint.SendAsync(FilmTicket(lang: "xx")).ConfigureAwait(false);
+        var fremdeLanguage = await endpoint.SendAsync(FilmTicket(lang: "xx")).ConfigureAwait(false);
         Check("a language the site does not carry is refused, before anything is built (TM-14)",
-            !fremdeSprache.Ok && fremdeSprache.Reason!.Contains("has no language 'xx'", StringComparison.Ordinal),
-            "found: " + fremdeSprache.Reason);
+            !fremdeLanguage.Ok && fremdeLanguage.Reason!.Contains("has no language 'xx'", StringComparison.Ordinal),
+            "found: " + fremdeLanguage.Reason);
 
-        var ohneNummer = await endpoint.SendAsync(FilmTicket(movieId: null, year: 0)).ConfigureAwait(false);
+        var withoutNumber = await endpoint.SendAsync(FilmTicket(movieId: null, year: 0)).ConfigureAwait(false);
         Check("without the film number AND without a year nothing is guessed — refused (TM-14)",
-            !ohneNummer.Ok && ohneNummer.Reason!.Contains("title AND its year", StringComparison.Ordinal),
-            "found: " + ohneNummer.Reason);
+            !withoutNumber.Ok && withoutNumber.Reason!.Contains("title AND its year", StringComparison.Ordinal),
+            "found: " + withoutNumber.Reason);
         Check("a refused ticket built no request at all — not even a search",
             endpointHandler.Requests == 0, "requests=" + endpointHandler.Requests);
 
@@ -524,22 +524,22 @@ internal static class Program
         // sends the form fields in the site's order and passes the response through.
         var scharf = new MovieSubtitlesUploadEndpoint(new MovieSubtitlesClient(new HttpClient(endpointHandler)), dryRun: false);
         var angenommen = await scharf.SendAsync(FilmTicket()).ConfigureAwait(false);
-        var gesendeterRumpf = endpointHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(endpointHandler.LastBody);
+        var gesendeterBody = endpointHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(endpointHandler.LastBody);
         Check("a real send posts the form's fields in the form's order, release field carries the group only and the full release moves to the comment (TM-14, UP-17)",
             endpointHandler.Requests == 1
-            && gesendeterRumpf.Contains("name=\"tvid\"\r\n\r\n24811", StringComparison.Ordinal)
-            && gesendeterRumpf.Contains("name=\"lang\"\r\n\r\ngr", StringComparison.Ordinal)
-            && gesendeterRumpf.Contains("name=\"rip\"\r\n\r\nWEB-DL", StringComparison.Ordinal)
-            && gesendeterRumpf.Contains("name=\"release\"\r\n\r\nGRP", StringComparison.Ordinal)
-            && gesendeterRumpf.Contains("name=\"comments\"\r\n\r\nIMDb: tt15398776 / TMDb: 872585 — Samplemovie — 2023 — Release: Samplemovie.2023.1080p.WEB-DL.DDP5.1.Atmos.H.264-GRP", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"tvid\"\r\n\r\n24811", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"lang\"\r\n\r\ngr", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"rip\"\r\n\r\nWEB-DL", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"release\"\r\n\r\nGRP", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"comments\"\r\n\r\nIMDb: tt15398776 / TMDb: 872585 — Samplemovie — 2023 — Release: Samplemovie.2023.1080p.WEB-DL.DDP5.1.Atmos.H.264-GRP", StringComparison.Ordinal)
             // author is omitted as long as the plugin names none — a missing part overwrites nothing
-            && !gesendeterRumpf.Contains("name=\"author\"", StringComparison.Ordinal)
-            && gesendeterRumpf.Contains("name=\"UFile\"; filename=\"Samplemovie.WEB-DL.GRP.gr.srt\"", StringComparison.Ordinal)
-            && gesendeterRumpf.IndexOf("name=\"tvid\"", StringComparison.Ordinal)
-               < gesendeterRumpf.IndexOf("name=\"comments\"", StringComparison.Ordinal)
-            && gesendeterRumpf.IndexOf("name=\"comments\"", StringComparison.Ordinal)
-               < gesendeterRumpf.LastIndexOf("name=\"go\"", StringComparison.Ordinal),
-            "body: " + (gesendeterRumpf.Length > 400 ? gesendeterRumpf[..400] : gesendeterRumpf));
+            && !gesendeterBody.Contains("name=\"author\"", StringComparison.Ordinal)
+            && gesendeterBody.Contains("name=\"UFile\"; filename=\"Samplemovie.WEB-DL.GRP.gr.srt\"", StringComparison.Ordinal)
+            && gesendeterBody.IndexOf("name=\"tvid\"", StringComparison.Ordinal)
+               < gesendeterBody.IndexOf("name=\"comments\"", StringComparison.Ordinal)
+            && gesendeterBody.IndexOf("name=\"comments\"", StringComparison.Ordinal)
+               < gesendeterBody.LastIndexOf("name=\"go\"", StringComparison.Ordinal),
+            "body: " + (gesendeterBody.Length > 400 ? gesendeterBody[..400] : gesendeterBody));
 
         Check("an answer with 2xx is reported as ACCEPTED with NO id — never an invented one (TM-14)",
             angenommen.Ok && !angenommen.DryRun && angenommen.Id is null
@@ -548,13 +548,13 @@ internal static class Program
 
         var eigeneKennung = Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
             SubtitleProvider.MovieSubtitles, "abc123", "Samplemovie.2023.1080p.WEB-DL", new DateTime(2026, 11, 15, 18, 4, 5, DateTimeKind.Utc));
-        var kennungTeile = eigeneKennung.Split(':');
+        var idTeile = eigeneKennung.Split(':');
         Check("the mark for an id-less upload is ours, prefixed with the source (TM-12/TM-14)",
-            kennungTeile.Length == 4
-            && kennungTeile[0] == "own" && kennungTeile[1] == "moviesubtitles"
-            && kennungTeile[2] == "20261115T180405Z"
-            && kennungTeile[3].Length == 8
-            && kennungTeile[3].All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))
+            idTeile.Length == 4
+            && idTeile[0] == "own" && idTeile[1] == "moviesubtitles"
+            && idTeile[2] == "20261115T180405Z"
+            && idTeile[3].Length == 8
+            && idTeile[3].All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))
             && Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.IsOwnUploadId(eigeneKennung)
             && eigeneKennung != Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
                 SubtitleProvider.MovieSubtitles, "abc124", "Samplemovie.2023.1080p.WEB-DL", new DateTime(2026, 11, 15, 18, 4, 5, DateTimeKind.Utc)),
@@ -591,8 +591,8 @@ internal static class Program
         };
 
         var rohAngenommen = new List<string>();
-        var rumpfGleich = new List<string>();
-        var rumpfAbweichend = new List<string>();
+        var bodyEqual = new List<string>();
+        var bodyAbweichend = new List<string>();
         var rohBytes = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var fall in ripFaelle)
         {
@@ -605,58 +605,58 @@ internal static class Program
             }
             else
             {
-                rumpfAbweichend.Add("\"" + fall.Roh + "\" REFUSED: " + roh.Reason);
+                bodyAbweichend.Add("\"" + fall.Roh + "\" REFUSED: " + roh.Reason);
             }
 
             if (roh.Bytes == ziel.Bytes)
             {
-                rumpfGleich.Add(fall.Roh);
+                bodyEqual.Add(fall.Roh);
             }
             else
             {
-                rumpfAbweichend.Add("\"" + fall.Roh + "\" " + roh.Bytes + " != \"" + fall.Erwartet + "\" " + ziel.Bytes);
+                bodyAbweichend.Add("\"" + fall.Roh + "\" " + roh.Bytes + " != \"" + fall.Erwartet + "\" " + ziel.Bytes);
             }
         }
 
         Check("a raw quality passes through the movie endpoint — the measured Ok=false case is gone (TM-16)",
             rohAngenommen.Count == ripFaelle.Length,
-            "angenommen: " + string.Join(", ", rohAngenommen) + " | " + string.Join("; ", rumpfAbweichend));
+            "angenommen: " + string.Join(", ", rohAngenommen) + " | " + string.Join("; ", bodyAbweichend));
 
         Check("the payload of the raw value is byte-identical to the payload of its mapped value — dry run as well as live (TM-16)",
-            rumpfGleich.Count == ripFaelle.Length,
-            "gleich: " + string.Join(", ", rumpfGleich) + " | " + string.Join("; ", rumpfAbweichend));
+            bodyEqual.Count == ripFaelle.Length,
+            "gleich: " + string.Join(", ", bodyEqual) + " | " + string.Join("; ", bodyAbweichend));
 
         // The sharp path goes against a count handler, NOT against the site: it proves what is in the payload.
         var ripHandler = new CountingHandler();
         var ripScharf = new MovieSubtitlesUploadEndpoint(new MovieSubtitlesClient(new HttpClient(ripHandler)), dryRun: false);
         var webScharf = await ripScharf.SendAsync(FilmTicket(rip: "web")).ConfigureAwait(false);
-        var webRumpf = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
+        var webBody = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
         Check("'web' goes out as 'WEB', and the dry run names the same length (TM-16)",
             webScharf.Ok && ripHandler.Requests == 1
-            && webRumpf.Contains("name=\"rip\"\r\n\r\nWEB\r\n", StringComparison.Ordinal)
-            && !webRumpf.Contains("name=\"rip\"\r\n\r\nWEB-", StringComparison.Ordinal)
+            && webBody.Contains("name=\"rip\"\r\n\r\nWEB\r\n", StringComparison.Ordinal)
+            && !webBody.Contains("name=\"rip\"\r\n\r\nWEB-", StringComparison.Ordinal)
             && ripHandler.LastBody!.Length == rohBytes["web"],
             "requests=" + ripHandler.Requests + ", trocken=" + rohBytes["web"]
             + ", ernst=" + (ripHandler.LastBody?.Length ?? 0)
-            + ", rumpf=" + (webRumpf.Length > 300 ? webRumpf[..300] : webRumpf));
+            + ", rumpf=" + (webBody.Length > 300 ? webBody[..300] : webBody));
 
         var hdtvScharf = await ripScharf.SendAsync(FilmTicket(rip: "HDTV")).ConfigureAwait(false);
-        var hdtvRumpf = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
-        var x265Trocken = await endpoint.SendAsync(FilmTicket(rip: "x265")).ConfigureAwait(false);
+        var hdtvBody = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
+        var x265Dry = await endpoint.SendAsync(FilmTicket(rip: "x265")).ConfigureAwait(false);
         Check("HDTV and x265 send the EMPTY rip field — allowed, nothing invented (TM-16)",
             hdtvScharf.Ok && ripHandler.Requests == 2
-            && hdtvRumpf.Contains("name=\"rip\"\r\n\r\n\r\n", StringComparison.Ordinal)
-            && x265Trocken.Ok && rohBytes["x265"] == rohBytes[string.Empty],
+            && hdtvBody.Contains("name=\"rip\"\r\n\r\n\r\n", StringComparison.Ordinal)
+            && x265Dry.Ok && rohBytes["x265"] == rohBytes[string.Empty],
             "hdtv-requests=" + ripHandler.Requests
             + ", x265-Bytes=" + rohBytes["x265"] + ", leer-Bytes=" + rohBytes[string.Empty]);
 
         var webdlScharf = await ripScharf.SendAsync(FilmTicket(rip: "WEB-DL")).ConfigureAwait(false);
-        var webdlRumpf = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
+        var webdlBody = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
         Check("WEB-DL stays WEB-DL — the tvst mapping ('WEB-DL' -> 'WEB') is NOT borrowed (TM-16)",
             webdlScharf.Ok && ripHandler.Requests == 3
-            && webdlRumpf.Contains("name=\"rip\"\r\n\r\nWEB-DL\r\n", StringComparison.Ordinal)
+            && webdlBody.Contains("name=\"rip\"\r\n\r\nWEB-DL\r\n", StringComparison.Ordinal)
             && TvSubtitlesClient.RipFromQuality("WEB-DL") == "WEB",
-            "rumpf=" + (webdlRumpf.Length > 300 ? webdlRumpf[..300] : webdlRumpf));
+            "rumpf=" + (webdlBody.Length > 300 ? webdlBody[..300] : webdlBody));
 
         // ---- 4h. TM-16: CREATE A MOVIE — with duplicate protection and honest id ------------
         // User request 2026-11-16: "Then test creating a new one once". A movie that the site does NOT
@@ -673,8 +673,8 @@ internal static class Program
             && anlage.Name == "Sample Film" && anlage.Year == 2026,
             "fields: " + string.Join(",", anlage.Fields.Select(f => f.Key + "=" + f.Value)));
 
-        var (anlageRumpf, _) = MovieSubtitlesClient.BuildAddMovieBody(anlage);
-        var anlageText = Encoding.UTF8.GetString(anlageRumpf);
+        var (anlageBody, _) = MovieSubtitlesClient.BuildAddMovieBody(anlage);
+        var anlageText = Encoding.UTF8.GetString(anlageBody);
         Check("the body carries exactly these three fields, in this order — and nothing else (TM-16)",
             anlageText.Contains("name=\"name\"\r\n\r\nSample Film\r\n", StringComparison.Ordinal)
             && anlageText.Contains("name=\"year\"\r\n\r\n2026\r\n", StringComparison.Ordinal)
@@ -687,74 +687,74 @@ internal static class Program
             && !anlageText.Contains("tvid", StringComparison.Ordinal),
             "body: " + anlageText);
 
-        var anlageLeer = new AddMovieSiteHandler();
-        var anlageLeerClient = new MovieSubtitlesClient(new HttpClient(anlageLeer));
-        var jahrGrenze = MovieSubtitlesClient.MaxAddMovieYear;
+        var anlageEmpty = new AddMovieSiteHandler();
+        var anlageEmptyClient = new MovieSubtitlesClient(new HttpClient(anlageEmpty));
+        var yearLimit = MovieSubtitlesClient.MaxAddMovieYear;
         Check("an empty name and an implausible year are refused BEFORE sending — without a request (TM-16)",
             Refused(() => MovieSubtitlesClient.BuildAddMovie("   ", 2026))
             && Refused(() => MovieSubtitlesClient.BuildAddMovie(string.Empty, 2026))
             && Refused(() => MovieSubtitlesClient.BuildAddMovie("X", 1887))
-            && Refused(() => MovieSubtitlesClient.BuildAddMovie("X", jahrGrenze + 1))
+            && Refused(() => MovieSubtitlesClient.BuildAddMovie("X", yearLimit + 1))
             // the limits themselves are allowed — and a one-letter title too (there is the movie "X")
             && !Refused(() => MovieSubtitlesClient.BuildAddMovie("X", 1888))
-            && !Refused(() => MovieSubtitlesClient.BuildAddMovie("X", jahrGrenze))
-            && anlageLeer.Posts == 0 && anlageLeer.Gets == 0,
-            "grenze=" + jahrGrenze + ", posts=" + anlageLeer.Posts);
+            && !Refused(() => MovieSubtitlesClient.BuildAddMovie("X", yearLimit))
+            && anlageEmpty.Posts == 0 && anlageEmpty.Gets == 0,
+            "grenze=" + yearLimit + ", posts=" + anlageEmpty.Posts);
 
         // Dry run: the same body, no byte on the wire. The length is that of the live case,
         // because the payload is built BEFORE the switch — as with the upload (TM-16).
-        var anlageTrocken = await anlageLeerClient.AddMovieAsync(anlage).ConfigureAwait(false);
+        var anlageDry = await anlageEmptyClient.AddMovieAsync(anlage).ConfigureAwait(false);
         Check("the dry run builds the same body and sends nothing (TM-16)",
-            anlageTrocken.Outcome == MovieSubtitlesAddOutcome.DryRun && !anlageTrocken.Ok
-            && anlageTrocken.Status is null && anlageTrocken.MovieId is null
-            && anlageTrocken.BodyBytes == anlageRumpf.Length
-            && anlageLeer.Posts == 0 && anlageLeer.Gets == 0,
-            "bytes=" + anlageTrocken.BodyBytes + " expectedCount=" + anlageRumpf.Length
-            + " posts=" + anlageLeer.Posts + " gets=" + anlageLeer.Gets);
+            anlageDry.Outcome == MovieSubtitlesAddOutcome.DryRun && !anlageDry.Ok
+            && anlageDry.Status is null && anlageDry.MovieId is null
+            && anlageDry.BodyBytes == anlageBody.Length
+            && anlageEmpty.Posts == 0 && anlageEmpty.Gets == 0,
+            "bytes=" + anlageDry.BodyBytes + " expectedCount=" + anlageBody.Length
+            + " posts=" + anlageEmpty.Posts + " gets=" + anlageEmpty.Gets);
 
         // The real case against a count handler: POST to /add-movie.php, then the follow-up search.
-        var anlageSeite = new AddMovieSiteHandler();
-        anlageSeite.Films.Add((4242, "Sample Film", 2026));
-        var anlageClient = new MovieSubtitlesClient(new HttpClient(anlageSeite));
+        var anlagePage = new AddMovieSiteHandler();
+        anlagePage.Films.Add((4242, "Sample Film", 2026));
+        var anlageClient = new MovieSubtitlesClient(new HttpClient(anlagePage));
         var anlageErnst = await anlageClient.AddMovieAsync(anlage, dryRun: false).ConfigureAwait(false);
-        var gesendeteAnlage = anlageSeite.LastPostBody == null
+        var gesendeteAnlage = anlagePage.LastPostBody == null
             ? string.Empty
-            : Encoding.UTF8.GetString(anlageSeite.LastPostBody);
+            : Encoding.UTF8.GetString(anlagePage.LastPostBody);
         Check("the live case posts multipart to /add-movie.php and reads the id from the follow-up search (TM-16)",
             anlageErnst.Ok && anlageErnst.Outcome == MovieSubtitlesAddOutcome.Created
-            && anlageErnst.MovieId == 4242 && anlageSeite.Posts == 1 && anlageSeite.Gets >= 1
-            && anlageSeite.LastPostUrl == "https://www.moviesubtitles.org/add-movie.php"
-            && anlageSeite.LastReferer == "https://www.moviesubtitles.org/add-movie.php"
-            && anlageSeite.LastContentType!.StartsWith("multipart/form-data; boundary=", StringComparison.Ordinal)
+            && anlageErnst.MovieId == 4242 && anlagePage.Posts == 1 && anlagePage.Gets >= 1
+            && anlagePage.LastPostUrl == "https://www.moviesubtitles.org/add-movie.php"
+            && anlagePage.LastReferer == "https://www.moviesubtitles.org/add-movie.php"
+            && anlagePage.LastContentType!.StartsWith("multipart/form-data; boundary=", StringComparison.Ordinal)
             && gesendeteAnlage.Contains("name=\"name\"\r\n\r\nSample Film\r\n", StringComparison.Ordinal)
-            && anlageErnst.BodyBytes == anlageRumpf.Length,
+            && anlageErnst.BodyBytes == anlageBody.Length,
             "outcome=" + anlageErnst.Outcome + " id=" + (anlageErnst.MovieId?.ToString() ?? "<null>")
-            + " posts=" + anlageSeite.Posts + " gets=" + anlageSeite.Gets
-            + " url=" + (anlageSeite.LastPostUrl ?? "<null>")
-            + " bytes=" + anlageErnst.BodyBytes + "/" + anlageRumpf.Length);
+            + " posts=" + anlagePage.Posts + " gets=" + anlagePage.Gets
+            + " url=" + (anlagePage.LastPostUrl ?? "<null>")
+            + " bytes=" + anlageErnst.BodyBytes + "/" + anlageBody.Length);
 
         // An HTTP error is NOT an acceptance: Ok=false, the status is the reason, no follow-up search.
-        var fehlerSeite = new AddMovieSiteHandler
+        var errorPage = new AddMovieSiteHandler
         {
             PostStatus = HttpStatusCode.InternalServerError,
             PostBody = "<html><b>error:</b> could not add movie</html>",
         };
-        var anlageFehler = await new MovieSubtitlesClient(new HttpClient(fehlerSeite))
+        var anlageError = await new MovieSubtitlesClient(new HttpClient(errorPage))
             .AddMovieAsync(anlage, dryRun: false).ConfigureAwait(false);
         Check("an HTTP error on creation is Ok=false with the status as reason (TM-16)",
-            !anlageFehler.Ok && anlageFehler.Outcome == MovieSubtitlesAddOutcome.HttpError
-            && anlageFehler.Reason == "HTTP 500" && anlageFehler.Status == 500
-            && anlageFehler.MovieId is null
-            && anlageFehler.Response!.Contains("could not add movie", StringComparison.Ordinal)
-            && fehlerSeite.Posts == 1 && fehlerSeite.Gets == 0,
-            "ok=" + anlageFehler.Ok + " reason=" + anlageFehler.Reason
-            + " gets=" + fehlerSeite.Gets + " answer=" + anlageFehler.Response);
+            !anlageError.Ok && anlageError.Outcome == MovieSubtitlesAddOutcome.HttpError
+            && anlageError.Reason == "HTTP 500" && anlageError.Status == 500
+            && anlageError.MovieId is null
+            && anlageError.Response!.Contains("could not add movie", StringComparison.Ordinal)
+            && errorPage.Posts == 1 && errorPage.Gets == 0,
+            "ok=" + anlageError.Ok + " reason=" + anlageError.Reason
+            + " gets=" + errorPage.Gets + " answer=" + anlageError.Response);
 
         // CREATED, ID NOT READABLE: the POST is accepted, the follow-up search finds nothing. Then
         // NO number is invented — and all spellings are queried before that is decided. The body
         // is the REAL response of the site from 2026-11-16 (8467 bytes, "Movie has been added. Thank you.").
-        var stummSeite = new AddMovieSiteHandler { PostBody = Fixture("add-movie-added.html") };
-        var stumm = await new MovieSubtitlesClient(new HttpClient(stummSeite))
+        var stummPage = new AddMovieSiteHandler { PostBody = Fixture("add-movie-added.html") };
+        var stumm = await new MovieSubtitlesClient(new HttpClient(stummPage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("The Gridfilm", 2026), dryRun: false)
             .ConfigureAwait(false);
         Check("created without readable id: honest result with the text of the answer, no invented number (TM-16)",
@@ -762,29 +762,29 @@ internal static class Program
             && stumm.MovieId is null && stumm.Status == 200
             && stumm.Response!.Contains("Movie has been added", StringComparison.Ordinal)
             && stumm.Response!.Contains("Thank you", StringComparison.Ordinal)
-            && stummSeite.Posts == 1 && stummSeite.Gets == 12
-            && stummSeite.Queries.Take(3).SequenceEqual(new[] { "The Gridfilm", "Gridfilm", "Gridfilm, The" })
-            && stummSeite.Queries.Count == 12,
-            "outcome=" + stumm.Outcome + " gets=" + stummSeite.Gets
-            + " queries=" + string.Join(" | ", stummSeite.Queries));
+            && stummPage.Posts == 1 && stummPage.Gets == 12
+            && stummPage.Queries.Take(3).SequenceEqual(new[] { "The Gridfilm", "Gridfilm", "Gridfilm, The" })
+            && stummPage.Queries.Count == 12,
+            "outcome=" + stumm.Outcome + " gets=" + stummPage.Gets
+            + " queries=" + string.Join(" | ", stummPage.Queries));
 
         // SR-46-Nachtrag 2: MsubMovieLookup refuses creation when no year is known.
-        var lookupOhneJahr = new AddMovieSiteHandler();
-        var clientOhneJahr = new MovieSubtitlesClient(new HttpClient(lookupOhneJahr));
-        var ohneJahr0 = await new MsubMovieLookup(clientOhneJahr)
+        var lookupWithoutYear = new AddMovieSiteHandler();
+        var clientWithoutYear = new MovieSubtitlesClient(new HttpClient(lookupWithoutYear));
+        var withoutYear0 = await new MsubMovieLookup(clientWithoutYear)
             .FindOrCreateAsync("Mystery Film", 0, dryRun: false, CancellationToken.None)
             .ConfigureAwait(false);
-        var ohneJahrNull = await new MsubMovieLookup(clientOhneJahr)
+        var withoutYearNull = await new MsubMovieLookup(clientWithoutYear)
             .FindOrCreateAsync("Mystery Film", null, dryRun: false, CancellationToken.None)
             .ConfigureAwait(false);
         Check("without a known year no movie is created (SR-46-addendum 2)",
-            ohneJahr0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
-            && ohneJahr0.TitleId is null
-            && ohneJahrNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
-            && ohneJahrNull.TitleId is null
-            && lookupOhneJahr.Posts == 0 && lookupOhneJahr.Gets == 0,
-            "state0=" + ohneJahr0.State + " stateNull=" + ohneJahrNull.State
-            + " posts=" + lookupOhneJahr.Posts + " gets=" + lookupOhneJahr.Gets);
+            withoutYear0.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && withoutYear0.TitleId is null
+            && withoutYearNull.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.NotAskable
+            && withoutYearNull.TitleId is null
+            && lookupWithoutYear.Posts == 0 && lookupWithoutYear.Gets == 0,
+            "state0=" + withoutYear0.State + " stateNull=" + withoutYearNull.State
+            + " posts=" + lookupWithoutYear.Posts + " gets=" + lookupWithoutYear.Gets);
 
         // ---- 4h2. TM-16: the ANSWER to add-movie.php is read — at the real bytes ----------
         // Live measured on 2026-11-16 with two real POSTs (multipart, go=1): success = HTTP 200, 8467
@@ -792,7 +792,7 @@ internal static class Program
         // already exist". Both fixtures are these responses, unchanged. A third sentence is NOT
         // measured — and the unchanged form (8399 bytes) is the live response to a POST that
         // creates nothing: it carries no marker.
-        var clientQuelle = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        var clientSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
         Check("the two measured responses are recognized by their marker, everything else is NOT a creation (TM-16)",
             MovieSubtitlesClient.ClassifyAddMovieAnswer("Movie has been added. Thank you.")
                 == MovieSubtitlesAddOutcome.Created
@@ -807,51 +807,51 @@ internal static class Program
             + MovieSubtitlesClient.AddMovieExistsMarker + "'");
 
         // Success + follow-up search names the movie: the number comes from the follow-up search, not from the response.
-        var echtErfolgSeite = new AddMovieSiteHandler { PostBody = Fixture("add-movie-added.html") };
-        echtErfolgSeite.Films.Add((26230, "The Little Rascals", 1994));
-        var echtErfolg = await new MovieSubtitlesClient(new HttpClient(echtErfolgSeite))
+        var echtErfolgPage = new AddMovieSiteHandler { PostBody = Fixture("add-movie-added.html") };
+        echtErfolgPage.Films.Add((26230, "The Little Rascals", 1994));
+        var echtErfolg = await new MovieSubtitlesClient(new HttpClient(echtErfolgPage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("The Little Rascals", 1994), dryRun: false)
             .ConfigureAwait(false);
         Check("the real success answer yields 'created' with the number from the follow-up search — exactly one POST (TM-16)",
             echtErfolg.Ok && echtErfolg.Outcome == MovieSubtitlesAddOutcome.Created
             && echtErfolg.MovieId == 26230 && echtErfolg.Reason is null && echtErfolg.Status == 200
             && echtErfolg.Response!.Contains("Movie has been added", StringComparison.Ordinal)
-            && echtErfolgSeite.Posts == 1,
+            && echtErfolgPage.Posts == 1,
             "outcome=" + echtErfolg.Outcome + " id=" + (echtErfolg.MovieId?.ToString() ?? "<null>")
-            + " posts=" + echtErfolgSeite.Posts);
+            + " posts=" + echtErfolgPage.Posts);
 
         // "already exists" + follow-up search names the movie: Ok=false (NOTHING created), the number is
         // adopted, and NO second POST happens.
-        var besitzSeite = new AddMovieSiteHandler { PostBody = Fixture("add-movie-exists.html") };
-        besitzSeite.Films.Add((23716, "Sample Film 2", 2017));
-        var besitz = await new MovieSubtitlesClient(new HttpClient(besitzSeite))
+        var besitzPage = new AddMovieSiteHandler { PostBody = Fixture("add-movie-exists.html") };
+        besitzPage.Films.Add((23716, "Sample Film 2", 2017));
+        var besitz = await new MovieSubtitlesClient(new HttpClient(besitzPage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("Sample Film 2", 2017), dryRun: false)
             .ConfigureAwait(false);
         Check("'This Movie already exist' leads to the follow-up search and the existing number — no second POST (TM-16)",
             !besitz.Ok && besitz.Outcome == MovieSubtitlesAddOutcome.Exists && besitz.MovieId == 23716
             && besitz.Reason == "This Movie already exist" && besitz.Status == 200
-            && besitzSeite.Posts == 1 && besitzSeite.Gets >= 1,
+            && besitzPage.Posts == 1 && besitzPage.Gets >= 1,
             "ok=" + besitz.Ok + " outcome=" + besitz.Outcome
             + " id=" + (besitz.MovieId?.ToString() ?? "<null>")
-            + " posts=" + besitzSeite.Posts + " gets=" + besitzSeite.Gets);
+            + " posts=" + besitzPage.Posts + " gets=" + besitzPage.Gets);
 
         // "already exists" WITHOUT a hit in the follow-up search — the live measured rule case: the site
         // refuses, but does not list the movie anywhere. No id, no second POST, no error.
-        var geisterSeite = new AddMovieSiteHandler { PostBody = Fixture("add-movie-exists.html") };
-        var geist = await new MovieSubtitlesClient(new HttpClient(geisterSeite))
+        var ghostPage = new AddMovieSiteHandler { PostBody = Fixture("add-movie-exists.html") };
+        var geist = await new MovieSubtitlesClient(new HttpClient(ghostPage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("The Little Rascals", 1994), dryRun: false)
             .ConfigureAwait(false);
         Check("'already exists' without a hit is 'exists-id-not-readable' — no id, no second POST (TM-16)",
             !geist.Ok && geist.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId && geist.MovieId is null
-            && geisterSeite.Posts == 1 && geisterSeite.Gets == 12
+            && ghostPage.Posts == 1 && ghostPage.Gets == 12
             && geist.Response!.Contains("This Movie already exist", StringComparison.Ordinal),
-            "ok=" + geist.Ok + " outcome=" + geist.Outcome + " posts=" + geisterSeite.Posts
-            + " gets=" + geisterSeite.Gets);
+            "ok=" + geist.Ok + " outcome=" + geist.Outcome + " posts=" + ghostPage.Posts
+            + " gets=" + ghostPage.Gets);
 
         // The unchanged form is the live response to a POST that creates nothing. It carries
         // no marker — therefore no search, no storage and no claim.
-        var formularSeite = new AddMovieSiteHandler { PostBody = Fixture("add-movie.html") };
-        var formular = await new MovieSubtitlesClient(new HttpClient(formularSeite))
+        var formularPage = new AddMovieSiteHandler { PostBody = Fixture("add-movie.html") };
+        var formular = await new MovieSubtitlesClient(new HttpClient(formularPage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("The Little Rascals", 1994), dryRun: false)
             .ConfigureAwait(false);
         Check("the unchanged form is NOT a creation: 'rejected', no GET, no id (TM-16)",
@@ -859,14 +859,14 @@ internal static class Program
             && formular.MovieId is null && formular.Status == 200
             && formular.Reason!.StartsWith("no creation marker", StringComparison.Ordinal)
             && formular.Response!.Contains("Add Movie", StringComparison.Ordinal)
-            && formularSeite.Posts == 1 && formularSeite.Gets == 0,
+            && formularPage.Posts == 1 && formularPage.Gets == 0,
             "outcome=" + formular.Outcome + " reason=" + formular.Reason
-            + " gets=" + formularSeite.Gets);
+            + " gets=" + formularPage.Gets);
 
         Check("the client classifies the answer, the resolver leads it into three branches (TM-16)",
-            clientQuelle.Contains("ClassifyAddMovieAnswer(plain)", StringComparison.Ordinal)
-            && clientQuelle.Contains("MovieSubtitlesAddOutcome.Rejected", StringComparison.Ordinal)
-            && clientQuelle.Contains("MovieSubtitlesAddOutcome.ExistsUnknownId", StringComparison.Ordinal)
+            clientSource.Contains("ClassifyAddMovieAnswer(plain)", StringComparison.Ordinal)
+            && clientSource.Contains("MovieSubtitlesAddOutcome.Rejected", StringComparison.Ordinal)
+            && clientSource.Contains("MovieSubtitlesAddOutcome.ExistsUnknownId", StringComparison.Ordinal)
             // SR-14: the three branches are now led by the title-question side (the lookup path only resolves).
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieLookup.cs"))
                 .Contains("MovieSubtitlesAddStatus.Take", StringComparison.Ordinal)
@@ -877,70 +877,70 @@ internal static class Program
             "client/aufloeser-Bindung");
 
 // TM-16
-        var retrySeite = new AddMovieSiteHandler
+        var retryPage = new AddMovieSiteHandler
         {
             PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
             RevealAfterGets = 3,
         };
-        retrySeite.FilmsAfter.Add((5555, "Retry Film", 2026));
-        var retryClient = new MovieSubtitlesClient(new HttpClient(retrySeite));
+        retryPage.FilmsAfter.Add((5555, "Retry Film", 2026));
+        var retryClient = new MovieSubtitlesClient(new HttpClient(retryPage));
         var retryStopwatch = System.Diagnostics.Stopwatch.StartNew();
         var retryErnst = await retryClient.AddMovieAsync(
             MovieSubtitlesClient.BuildAddMovie("Retry Film", 2026), dryRun: false).ConfigureAwait(false);
         retryStopwatch.Stop();
         Check("the follow-up search finds the id only after several attempts — result Created with id",
             retryErnst.Ok && retryErnst.Outcome == MovieSubtitlesAddOutcome.Created && retryErnst.MovieId == 5555
-            && retrySeite.Posts == 1 && retrySeite.Gets >= 2 && retrySeite.Gets <= 12
+            && retryPage.Posts == 1 && retryPage.Gets >= 2 && retryPage.Gets <= 12
             && retryStopwatch.ElapsedMilliseconds >= 1000,
             "outcome=" + retryErnst.Outcome + " id=" + (retryErnst.MovieId?.ToString() ?? "<null>")
-            + " posts=" + retrySeite.Posts + " gets=" + retrySeite.Gets
+            + " posts=" + retryPage.Posts + " gets=" + retryPage.Gets
             + " ms=" + retryStopwatch.ElapsedMilliseconds);
 
         // Shelf case: a one-hour-old search list for the title is on the shelf and does not contain the new movie.
         // The follow-up search must still ask the site freshly and find it.
-        var regalRoot = Path.Combine(Path.GetTempPath(), "mst-regal-" + Environment.ProcessId);
-        string regalKey = "search:" + "Regal Film".ToUpperInvariant();
+        var shelfRoot = Path.Combine(Path.GetTempPath(), "mst-regal-" + Environment.ProcessId);
+        string shelfKey = "search:" + "Regal Film".ToUpperInvariant();
         try
         {
-            if (Directory.Exists(regalRoot))
+            if (Directory.Exists(shelfRoot))
             {
-                Directory.Delete(regalRoot, true);
+                Directory.Delete(shelfRoot, true);
             }
 
-            Directory.CreateDirectory(regalRoot);
-            ApiSearchCache.Attach(regalRoot, null, LogLevelMode.Debug);
-            var alteListe = new List<MovieSubtitlesMovie>
+            Directory.CreateDirectory(shelfRoot);
+            ApiSearchCache.Attach(shelfRoot, null, LogLevelMode.Debug);
+            var oldList = new List<MovieSubtitlesMovie>
             {
                 new(1111, "Alter Regal Film", 2025, Array.Empty<string>()),
             };
             ApiSearchCache.Put(
                 MovieSubtitlesClient.MovieListScope,
-                regalKey,
-                System.Text.Json.JsonSerializer.Serialize(alteListe),
+                shelfKey,
+                System.Text.Json.JsonSerializer.Serialize(oldList),
                 MovieSubtitlesClient.MovieListLifetime);
 
-            var regalSeite = new AddMovieSiteHandler
+            var shelfPage = new AddMovieSiteHandler
             {
                 PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
             };
-            regalSeite.Films.Add((2222, "Regal Film", 2026));
-            var regalClient = new MovieSubtitlesClient(new HttpClient(regalSeite));
-            var regalErnst = await regalClient.AddMovieAsync(
+            shelfPage.Films.Add((2222, "Regal Film", 2026));
+            var shelfClient = new MovieSubtitlesClient(new HttpClient(shelfPage));
+            var shelfErnst = await shelfClient.AddMovieAsync(
                 MovieSubtitlesClient.BuildAddMovie("Regal Film", 2026), dryRun: false).ConfigureAwait(false);
             Check("the follow-up search asks the site freshly, even if the shelf holds an old list — Created with id",
-                regalErnst.Ok && regalErnst.Outcome == MovieSubtitlesAddOutcome.Created && regalErnst.MovieId == 2222
-                && regalSeite.Posts == 1 && regalSeite.Gets >= 1 && regalSeite.Gets <= 12,
-                "outcome=" + regalErnst.Outcome + " id=" + (regalErnst.MovieId?.ToString() ?? "<null>")
-                + " posts=" + regalSeite.Posts + " gets=" + regalSeite.Gets);
+                shelfErnst.Ok && shelfErnst.Outcome == MovieSubtitlesAddOutcome.Created && shelfErnst.MovieId == 2222
+                && shelfPage.Posts == 1 && shelfPage.Gets >= 1 && shelfPage.Gets <= 12,
+                "outcome=" + shelfErnst.Outcome + " id=" + (shelfErnst.MovieId?.ToString() ?? "<null>")
+                + " posts=" + shelfPage.Posts + " gets=" + shelfPage.Gets);
         }
         finally
         {
             ApiSearchCache.Attach(null, null, LogLevelMode.Debug);
             try
             {
-                if (Directory.Exists(regalRoot))
+                if (Directory.Exists(shelfRoot))
                 {
-                    Directory.Delete(regalRoot, true);
+                    Directory.Delete(shelfRoot, true);
                 }
             }
             catch (IOException)
@@ -949,37 +949,37 @@ internal static class Program
         }
 
         // No hit after all attempts: unchanged CreatedIdUnknown.
-        var nieSeite = new AddMovieSiteHandler
+        var niePage = new AddMovieSiteHandler
         {
             PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",
         };
-        var nieErnst = await new MovieSubtitlesClient(new HttpClient(nieSeite))
+        var nieErnst = await new MovieSubtitlesClient(new HttpClient(niePage))
             .AddMovieAsync(MovieSubtitlesClient.BuildAddMovie("Nie Film", 2026), dryRun: false)
             .ConfigureAwait(false);
         Check("if the search stays empty after all attempts, CreatedIdUnknown remains unchanged",
             nieErnst.Ok && nieErnst.Outcome == MovieSubtitlesAddOutcome.CreatedIdUnknown && nieErnst.MovieId is null
-            && nieSeite.Posts == 1 && nieSeite.Gets == 4,
-            "outcome=" + nieErnst.Outcome + " gets=" + nieSeite.Gets);
+            && niePage.Posts == 1 && niePage.Gets == 4,
+            "outcome=" + nieErnst.Outcome + " gets=" + niePage.Gets);
 
         // ---- the duplicate protection: three cases, one decision each --------------------------
         var isPresent = new[] { new MovieSubtitlesMovie(4, "Gridfilm, The", 1999, Array.Empty<string>()) };
-        var gleichesJahr = MovieSubtitlesClient.ResolveForAdd(isPresent, "The Gridfilm", 1999);
+        var gleichesYear = MovieSubtitlesClient.ResolveForAdd(isPresent, "The Gridfilm", 1999);
         Check("duplicate, same year: the existing number is taken, nothing created (TM-16)",
-            gleichesJahr.Status == MovieSubtitlesAddStatus.Take && gleichesJahr.MovieId == 4
-            && gleichesJahr.Hits == 1 && gleichesJahr.Answers == 1,
-            "status=" + gleichesJahr.Status + " id=" + (gleichesJahr.MovieId?.ToString() ?? "<null>"));
+            gleichesYear.Status == MovieSubtitlesAddStatus.Take && gleichesYear.MovieId == 4
+            && gleichesYear.Hits == 1 && gleichesYear.Answers == 1,
+            "status=" + gleichesYear.Status + " id=" + (gleichesYear.MovieId?.ToString() ?? "<null>"));
 
-        var anderesJahr = MovieSubtitlesClient.ResolveForAdd(isPresent, "The Gridfilm", 2026);
+        var anderesYear = MovieSubtitlesClient.ResolveForAdd(isPresent, "The Gridfilm", 2026);
         Check("SR-46: a namesake with a different year is not a duplicate — it is created, the found year appears only in the result",
-            anderesJahr.Status == MovieSubtitlesAddStatus.Create && anderesJahr.MovieId is null
-            && anderesJahr.FoundYear == 1999 && anderesJahr.Hits == 1,
-            "status=" + anderesJahr.Status + " foundYear=" + anderesJahr.FoundYear);
+            anderesYear.Status == MovieSubtitlesAddStatus.Create && anderesYear.MovieId is null
+            && anderesYear.FoundYear == 1999 && anderesYear.Hits == 1,
+            "status=" + anderesYear.Status + " foundYear=" + anderesYear.FoundYear);
 
-        var keinTreffer = MovieSubtitlesClient.ResolveForAdd(
+        var keinHit = MovieSubtitlesClient.ResolveForAdd(
             Array.Empty<MovieSubtitlesMovie>(), "The Gridfilm", 1999);
         Check("duplicate, no hit: create (TM-16)",
-            keinTreffer.Status == MovieSubtitlesAddStatus.Create && keinTreffer.MovieId is null
-            && keinTreffer.Hits == 0);
+            keinHit.Status == MovieSubtitlesAddStatus.Create && keinHit.MovieId is null
+            && keinHit.Hits == 0);
 
         var zweimal = new[]
         {
@@ -994,16 +994,16 @@ internal static class Program
 
         // The one search round on the net: the site's substring filter does NOT find "The Gridfilm", the
         // core it does — and after the first hit with this year no further query is made.
-        var suchSeite = new AddMovieSiteHandler();
-        suchSeite.Films.Add((4, "Gridfilm, The", 1999));
-        var such = await new MovieSubtitlesClient(new HttpClient(suchSeite))
+        var searchPage = new AddMovieSiteHandler();
+        searchPage.Films.Add((4, "Gridfilm, The", 1999));
+        var such = await new MovieSubtitlesClient(new HttpClient(searchPage))
             .CheckForAddAsync("The Gridfilm", 1999).ConfigureAwait(false);
         Check("the one search round takes the spelling the site understands — and stops at the hit (TM-16)",
             such.Status == MovieSubtitlesAddStatus.Take && such.MovieId == 4
-            && suchSeite.Gets == 2 && suchSeite.Queries[0] == "The Gridfilm"
-            && suchSeite.Posts == 0,
-            "status=" + such.Status + " gets=" + suchSeite.Gets
-            + " queries=" + string.Join(" | ", suchSeite.Queries));
+            && searchPage.Gets == 2 && searchPage.Queries[0] == "The Gridfilm"
+            && searchPage.Posts == 0,
+            "status=" + such.Status + " gets=" + searchPage.Gets
+            + " queries=" + string.Join(" | ", searchPage.Queries));
 
         var namensvetter = new AddMovieSiteHandler();
         namensvetter.Films.Add((4, "Gridfilm, The", 1999));
@@ -1016,26 +1016,26 @@ internal static class Program
             "status=" + namensvetterCheck.Status + " foundYear=" + namensvetterCheck.FoundYear
             + " posts=" + namensvetter.Posts);
 
-        var blindSeite = new AddMovieSiteHandler { ThrowOnSearch = true };
-        var blind = await new MovieSubtitlesClient(new HttpClient(blindSeite))
+        var blindPage = new AddMovieSiteHandler { ThrowOnSearch = true };
+        var blind = await new MovieSubtitlesClient(new HttpClient(blindPage))
             .CheckForAddAsync("Sample Film", 2026).ConfigureAwait(false);
         Check("an unreadable search does NOT mean the film does not exist — nothing is created (TM-16)",
             blind.Status == MovieSubtitlesAddStatus.Unclear && blind.MovieId is null && blind.Answers == 0
-            && blindSeite.Posts == 0,
+            && blindPage.Posts == 0,
             "status=" + blind.Status + " answers=" + blind.Answers);
 
         // SR-14: creation sits in the SEND JOB and nowhere else — the workflow still reads and writes
         // the stock itself, the site of the movie query does not know it. The new number goes into
         // the same column as the resolution.
-        var anlageUploadQuelle = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-        var anlageDownloadQuelle = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        var anlageSendeAuftrag = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Msub/MsubEngine.cs"));
+        var anlageUploadSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var anlageDownloadSource = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var anlageSendAuftrag = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Msub/MsubEngine.cs"));
         var anlageLookup = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieLookup.cs"));
         Check("creation happens only in the send job — no workflow calls a creating lookup path (TM-16, SR-14)",
-            anlageSendeAuftrag.Contains("FindOrCreateAsync(", StringComparison.Ordinal)
-            && !anlageUploadQuelle.Contains("ResolveOrCreateForMediaAsync", StringComparison.Ordinal)
-            && !anlageDownloadQuelle.Contains("ResolveOrCreateForMediaAsync", StringComparison.Ordinal)
-            && anlageDownloadQuelle.Contains(
+            anlageSendAuftrag.Contains("FindOrCreateAsync(", StringComparison.Ordinal)
+            && !anlageUploadSource.Contains("ResolveOrCreateForMediaAsync", StringComparison.Ordinal)
+            && !anlageDownloadSource.Contains("ResolveOrCreateForMediaAsync", StringComparison.Ordinal)
+            && anlageDownloadSource.Contains(
                 "ResolveForMediaAsync(Registry, mediaHash, movie, _config.DownloadDryRun, ct, mediaPath)", StringComparison.Ordinal));
 
         Check("creation decides the duplicate, and the new number goes into MsubMovieId (TM-16)",
@@ -1044,7 +1044,7 @@ internal static class Program
             // "created, number not readable" is its own state and not an invented number
             && anlageLookup.Contains("SourceTitleState.CreatedWithoutId", StringComparison.Ordinal)
             // the RUN writes the new number into the same column as the resolution
-            && anlageUploadQuelle.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNummer)", StringComparison.Ordinal)
+            && anlageUploadSource.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNummer)", StringComparison.Ordinal)
             // TM-16: the column is written in the store (hash OR path), not in the site
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"))
                 .Contains("media.MsubMovieId = movieId.ToString(", StringComparison.Ordinal));
@@ -1069,8 +1069,8 @@ internal static class Program
             Directory.CreateDirectory(fm517Root);
 
             // (a) row present, hash missing: write via the path, row count unchanged.
-            var pfadSeite = new AddMovieSiteHandler();
-            pfadSeite.Films.Add((13392, "Sample Film 2", 2015));
+            var pfadPage = new AddMovieSiteHandler();
+            pfadPage.Films.Add((13392, "Sample Film 2", 2015));
             using (var db = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(
                 Path.Combine(fm517Root, "mit-zeile"), null))
             {
@@ -1078,8 +1078,8 @@ internal static class Program
                 reg.EnsureFile(fm517Hash, jellyfinItemId: null, path: fm517Pfad);
                 int beforeNow = db.Files.Count();
 
-                var aufloeser = new MsubMovieResolver(new MovieSubtitlesClient(new HttpClient(pfadSeite)), null);
-                var ohneHash = await aufloeser
+                var aufloeser = new MsubMovieResolver(new MovieSubtitlesClient(new HttpClient(pfadPage)), null);
+                var withoutHash = await aufloeser
                     .ResolveForMediaAsync(
                         reg,
                         mediaHash: null,
@@ -1091,7 +1091,7 @@ internal static class Program
 
                 int afterwards = db.Files.Count();
                 Check("without media hash, but with path row: the found movie number is then in the row (TM-16)",
-                    ohneHash.Resolved && ohneHash.MovieId == 13392 && ohneHash.Status == MsubMovieStatus.Found
+                    withoutHash.Resolved && withoutHash.MovieId == 13392 && withoutHash.Status == MsubMovieStatus.Found
                     && db.Files.FindById(fm517Hash)?.MsubMovieId == "13392"
                     && reg.MsubMovieIdAtPath(fm517Pfad) == "13392"
                     && afterwards == beforeNow && beforeNow == 1,
@@ -1109,20 +1109,20 @@ internal static class Program
                         mediaPath: fm517Pfad)
                     .ConfigureAwait(false);
                 Check("the number stored via the path is read next time by readCounts, not newly wasSearched (TM-16)",
-                    zweite.Status == MsubMovieStatus.Stored && zweite.MovieId == 13392 && pfadSeite.Gets == 1,
-                    "status=" + zweite.Status + " gets=" + pfadSeite.Gets);
+                    zweite.Status == MsubMovieStatus.Stored && zweite.MovieId == 13392 && pfadPage.Gets == 1,
+                    "status=" + zweite.Status + " gets=" + pfadPage.Gets);
             }
 
             // (b) No row, no hash: nothing is written, and the message says why.
-            var leereSeite = new AddMovieSiteHandler();
-            leereSeite.Films.Add((13392, "Sample Film 2", 2015));
-            using (var dbLeer = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(
+            var leerePage = new AddMovieSiteHandler();
+            leerePage.Films.Add((13392, "Sample Film 2", 2015));
+            using (var dbEmpty = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(
                 Path.Combine(fm517Root, "ohne-zeile"), null))
             {
-                var regLeer = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(dbLeer, null, null);
-                var ohneZeile = await new MsubMovieResolver(new MovieSubtitlesClient(new HttpClient(leereSeite)), null)
+                var regEmpty = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(dbEmpty, null, null);
+                var withoutLine = await new MsubMovieResolver(new MovieSubtitlesClient(new HttpClient(leerePage)), null)
                     .ResolveForMediaAsync(
-                        regLeer,
+                        regEmpty,
                         mediaHash: null,
                         new TmdbMovieInfo("Sample Film 2", "Sample Film 2", 2015),
                         dryRun: false,
@@ -1130,13 +1130,13 @@ internal static class Program
                         mediaPath: "/opt/data/jf-test/media/films-test/Ohne Zeile (2000)/Ohne Zeile (2000).mkv")
                     .ConfigureAwait(false);
                 Check("without hash AND without path row: nothing written, the number counts only for this run (TM-16)",
-                    ohneZeile.Resolved && ohneZeile.MovieId == 13392
-                    && dbLeer.Files.Count() == 0
+                    withoutLine.Resolved && withoutLine.MovieId == 13392
+                    && dbEmpty.Files.Count() == 0
                     && MediaNumberNote.Of(Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None) == MediaNumberNote.NotStored
                     && MediaNumberNote.NotStored.Contains("applies to this run only", StringComparison.Ordinal)
                     && MediaNumberNote.Of(Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.ByPath)
                         == MediaNumberNote.ByPath,
-                    "rows=" + dbLeer.Files.Count());
+                    "rows=" + dbEmpty.Files.Count());
             }
 
             // (c) Two rows with the same path: the path is then NO address — none is chosen.
@@ -1231,12 +1231,12 @@ internal static class Program
             && !strictFilm.IsSeries,
             "found=" + strictFilm.Found + " tmdb=" + (strictFilm.Tmdb ?? "<null>") + " imdb=" + (strictFilm.Imdb ?? "<null>"));
 
-        var suchUrls = tmdbHandler.Urls.Where(u => u.Contains("search/", StringComparison.Ordinal)).ToList();
+        var searchUrls = tmdbHandler.Urls.Where(u => u.Contains("search/", StringComparison.Ordinal)).ToList();
         Check("the search request carried the pure title — the bracket-year never went to TMDb",
-            suchUrls.Count == 1
-            && suchUrls[0].Contains("query=Samplemovie&", StringComparison.Ordinal)
+            searchUrls.Count == 1
+            && searchUrls[0].Contains("query=Samplemovie&", StringComparison.Ordinal)
             && !tmdbHandler.Urls.Any(u => u.Contains("2023", StringComparison.Ordinal)),
-            "gefragt: " + string.Join(" | ", suchUrls));
+            "gefragt: " + string.Join(" | ", searchUrls));
 
         // The measured store state: the movie entry carried tmdb=1422 (from the series metadata template),
         // and the log line read "keeping Jellyfin's ids". With the pure title the response is
@@ -1321,14 +1321,14 @@ internal static class Program
         // The code queries add.php?let=<number> and requires name="lang", tvid AND "movie-". The site
         // uses "let" as a letter list and does not know "movie-" on the form page. Both
         // fixtures come from the real site; here only counting happens, nothing is changed.
-        var briefSeite = Fixture("add-let-O.html");
-        var formSeite = Fixture("add-tvid-24811.html");
+        var briefPage = Fixture("add-let-O.html");
+        var formPage = Fixture("add-tvid-24811.html");
         Check("TM-17: the letter page carries no upload form",
-            !briefSeite.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase),
+            !briefPage.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase),
             "name=\"lang\" is on add-let-O.html");
         Check("TM-17: the form page carries the language selector, but no 'movie-'",
-            formSeite.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase)
-            && !formSeite.Contains("movie-", StringComparison.Ordinal),
+            formPage.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase)
+            && !formPage.Contains("movie-", StringComparison.Ordinal),
             "form page without language selector or with 'movie-'");
 
         Console.WriteLine();
