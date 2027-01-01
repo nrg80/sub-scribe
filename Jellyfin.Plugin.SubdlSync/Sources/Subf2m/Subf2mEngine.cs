@@ -196,13 +196,7 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // SR-26: the search runs ONLY with the IMDb id, never with the title (operator instruction
-        // 09.12.2026: "We do no title search at f2m."). "Matrix" names ten foreign titles, and
-        // "Matrix 1999" hits, next to the right page, also a sequel with a similar year —
-        // the runtime gate does not separate the two. The name only orders the pages that were found
-        // (SR-26 d), it does not filter. For a series the id is the series' id: the site
-        // delivers the season page, `PasstZurFolge` picks the episode locally — one question per
-        // season, not per episode.
+// SR-26
         IReadOnlyList<string> terms = SearchQueries(request.ImdbId);
         if (terms.Count == 0)
         {
@@ -407,14 +401,7 @@ public sealed class Subf2mEngine : ISourceEngine
         (IReadOnlyList<Subf2mFile> files, int inZip, int status, byte[]? archive) =
             await _client.DownloadAsync(entry, ct).ConfigureAwait(false);
 
-        // SR-29 (l): the container moves into the shared store — but ONLY a real archive with
-        // several files. A single fetch applies to exactly one episode and would be put in front of
-        // the next episode under the same key (the same limit as in the read part above). Without this
-        // line the read part was dead code: measured 09.12.2026 there was not a single `Put` in the
-        // whole Subf2m folder, so the season ZIP was loaded again for every episode.
-        // SR-34 (operator instruction 12.12.2026: "we cache everything"): the single fetch is
-        // stored as well. The key names slug, page id and entry number, i.e. exactly this
-        // file — the earlier limit (containers only) therefore falls away; the store packs non-ZIPs itself.
+// SR-29, SR-34
         if (archive is { Length: > 0 } && _context.ArchiveCache is { } ablage)
         {
             ablage.PutBody(cacheKey, archive, files.Count == 1 ? files[0].Name : null);
@@ -431,11 +418,7 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mFile? picked = SelectFile(files, episode, request.MemberName);
         if (picked is null)
         {
-            // LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): the container
-            // is FETCHED — it cost quota and lies in the store. It counts as one file with
-            // its entries, even when the wanted episode was not in it. Until 12.4.2.146 only an
-            // error stood here, and the fetch vanished from the statistics without a trace (measured:
-            // 46 ZIPs, 515 such lines, SeasonPacks 0).
+// LG-06
             _context.Trace?.Invoke(
                 $"[Sub Scribe-Cache] container fetched \"{cacheKey}\" — {inZip} file(s), "
                 + "none matches episode " + episode.ToString(CultureInfo.InvariantCulture) + " (LG-06)");
@@ -454,10 +437,7 @@ public sealed class Subf2mEngine : ISourceEngine
             SourceNeutral.ContentHash(picked.Bytes))
         {
             Status = status,
-            // LG-06 (operator, 14.12.2026: "The zip file counting still does not work"):
-            // subf2m opens the season ZIP and delivers ONE episode out of it. The body therefore says
-            // nothing about the container — this number is the measurement. Measured 14.12.2026: a
-            // season ZIP with 23 entries that was counted as one file with one subtitle.
+// LG-06
             ContainerSubtitles = inZip,
         };
     }

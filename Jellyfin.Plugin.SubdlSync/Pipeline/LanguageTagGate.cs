@@ -283,9 +283,7 @@ public sealed class LanguageTagGate
 
             if (skipped > 0)
             {
-                // Normal, not PerItem: "this file was NOT opened again" is the whole point of the
-                // record, and the sibling UP-18 line is at Normal for the same reason. At PerItem
-                // the operator could never tell a skipped file from an untouched one.
+// UP-18
                 LogUtil.Normal(_logger,
                     "[Sub Scribe-D] {File} — {Count} track(s) already ran through language detection; container not re-opened (UP-18).",
                     System.IO.Path.GetFileName(mediaPath), skipped);

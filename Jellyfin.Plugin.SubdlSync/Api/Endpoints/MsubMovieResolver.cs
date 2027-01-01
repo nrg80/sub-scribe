@@ -169,10 +169,7 @@ public sealed class MsubMovieResolver
             return new MsubMovieResolution(null, MsubMovieStatus.NoYear);
         }
 
-        // SR-37 (operator order 23.12.2026: "Can that be cached?"): the number the site named
-        // for THIS title once. The store above hangs on the media hash, so a second file of the same
-        // film pays the site's search again; this fact hangs on title and year. Measured 23.12.2026:
-        // search.php answers in 5.3 s, the film page itself in 0.36 s.
+// SR-37
         int? movieId;
         if (SiteNumberCache.TryGet("msub", title, movie.ReleaseYear, out int rememberedValue))
         {

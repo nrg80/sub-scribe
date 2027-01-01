@@ -151,12 +151,7 @@ public sealed class WyzieStatus : ISourceStatus
                 };
             }
 
-            // SR-38 (operator 21./22.12.2026: "Does not sound like once"): the day counter of
-            // /usage does not roll over at midnight, it rolls over on the next BILLED request. A client
-            // that only reads /usage therefore never sees the new window and keeps the source out for
-            // ever. A Spent is evidence up to its reset, not beyond it: once the reset is past and the
-            // balance still reads zero, exactly ONE probe is let through — remembered per window in
-            // wyzie-quota-state.json, so restarts and further runs cannot repeat it.
+// SR-38
             string folder = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
             WyzieQuotaState.Condition rememberedValue = folder.Length > 0 ? WyzieQuotaState.Lies(folder) : new WyzieQuotaState.Condition();
             long? probeFenster = rememberedValue.Reset > 0 ? rememberedValue.Reset : null;

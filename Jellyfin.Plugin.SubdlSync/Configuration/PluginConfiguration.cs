@@ -262,15 +262,7 @@ public class PluginConfiguration : BasePluginConfiguration
     {
         // CF-01: default = NO library selected (explicit opt-in)
         SelectedLibraries = new List<string>();
-        // RS-01 (03.10.2026, user decision): the transfer RATE per hour, clamped 100-500. It paces
-        // the interval between two real transfers (3600/rate, ±30 %, RS-03) — it is NOT a ceiling.
-        // The plugin kept a per-run hourly call bucket here until 03.10.2026 and could stop a run on
-        // it; SubDL publishes DAILY counters only, so that budget was our own invention and stopped
-        // runs the server would have allowed. Removed.
-        // (17.09.2026): default raised 100 -> 400, range 100-500 (user decision, Matrix DM)
-        // Operator order 18.11.2026: range 50-500, default 450 — SubDL allows 500 uploads or
-        // downloads per hour, so the ceiling of the range IS the server's own limit and the
-        // default sits just below it (RS-01).
+// RS-01, RS-03
         UploadsPerHour = 450;
         // UP-25: default DryRun OFF — user explicitly wants uploads to run live when enabled.
         DryRun = false;

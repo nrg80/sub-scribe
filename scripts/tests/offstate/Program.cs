@@ -14,8 +14,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 using Jellyfin.Plugin.SubScribe.Sources.Yts;
 using Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
-// T158 / LG-17 (operator order 19.10.2026): a worker that cannot start reads "off".
-// The conditions are the code's own hard refusals, so they are driven through the REAL gate.
+// LG-17
 string root = ScribeRepoPaths.Root;
 int f = 0;
 
@@ -204,10 +203,7 @@ Check("the third SourceInfo has an upload path, but its switch is off without a 
     && Mutate(c => { c.MovieSubtitlesUploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles),
     "TM-14: the path is built, the switch stays off until the language mapping is occupied");
 
-// TM-14 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into tvst
-// and moviesub itself"): the order sorts TWO sources — SubDL and the tvst family — and the
-// family resolves to its address by media type. Therefore the setting has two values, and in
-// EVERY media type exactly two sources stand in the question order.
+// TM-14
 Check("the order has two values and sorts the family, not its addresses",
     Enum.GetValues<PluginConfiguration.DownloadSourceOrder>().Length == 2
     && SourceOrder.ForMedia(PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst, isSeries: true)
@@ -226,7 +222,6 @@ Check("the family is ONE SourceInfo with two addresses, and the media type choos
     && !SourceOrder.FamilyFirst(PluginConfiguration.DownloadSourceOrder.SubdlFirst),
     "TM-14: two addresses, one SourceInfo");
 
-// --- the lamps are NOT repainted (operator: note it, do not grey the row) ---
 var gate = Mutate(c => c.UploadEnabled = false);
 Check("the lamp override is gone from the registry", typeof(WorkerRunRegistry.Outcome).GetField("Off") == null);
 Check("no PaintsOff decision remains", typeof(WorkerOffState).GetMethod("PaintsOff") == null);
@@ -367,16 +362,12 @@ Check("RS-08_T: user-stop branch keeps Outcome.Cancelled with the original detai
     dispatcher.Contains("Outcome.Cancelled")
     && dispatcher.Contains("user stop — quota/rate limit had stopped the run before"));
 
-// --- UP-24 (operator order 04.11.2026): "deferred does not override fail" --------------------
-// An open fire on a broken worker must not be read as a mere deferral.
+// UP-24
 Check("the deferral note carries a BROKEN worker's outcome, not just 'deferred'",
     quota.Contains("Outcome.Failed") && quota.Contains("\"last run failed\""));
 Check("the broken worker's own cause travels with it",
     quota.Contains("string.IsNullOrWhiteSpace(row!.Detail) ? string.Empty : \": \" + row.Detail.Trim()"));
-// UP-29 (operator finding 15.11.2026): the reason belongs to the PENDING attempt, not to the row.
-// A fresh deferral must not wear the previous run's cause — live 15.11.2026: the scan deferral was
-// printed as "download quota/rate limit — rescheduled — next attempt 4:24 AM". The row's detail stays
-// the fallback for a fire that carries no token (an older state file, or a foreign failure).
+// UP-29
 Check("a deferred row names the reason of the PENDING attempt and falls back to the row's detail",
     quota.Contains("reason = fireReason ?? row!.Detail ?? string.Empty;"));
 Check("a pending attempt without a row still says why it waits",
@@ -402,16 +393,7 @@ Check("a pending fire turns the LAMP to defer for every outcome",
 Check("a failed row is no longer exempt from the deferral lamp",
     !page.Contains("wo !== 'failed' && wo !== 'run'"));
 
-// --- UP-32 (operator order 05.11.2026): "for upload postprocessing in the worker status please
-// use schedule instead of defer. The first run is scheduled" -------------------------
-// The page uses the word "deferred" for an empty reason. For postprocessing this is
-// wrong: every completed upload run terminates the job exactly once, and this first run is
-// scheduled — nothing was deferred. The pair is checked: the word is there, AND it hangs on the
-// postprocessing worker, not on all.
-// DL-23 (operator 11.11.2026, "wieso wird postprocessing jetzt 2x gemeldet?"): UP-32 gave the
-// postprocessing the word `schedule` on THIS line — but the armed order has its own line on the page
-// ("Postprocessing due <when>"), so the same moment stood twice. The word is gone; the worker is
-// skipped here entirely unless its run failed, which is the one thing only this line can say.
+// DL-23, UP-32
 Check("the postprocessing no longer rides on the deferral line",
     quota.Contains("&& !isFailed)") && quota.Contains("continue;"),
     "the armed order is shown once — by its own line (UP-27)");

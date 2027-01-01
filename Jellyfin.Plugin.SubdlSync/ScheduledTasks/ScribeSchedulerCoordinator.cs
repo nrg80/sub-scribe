@@ -141,12 +141,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private DateTime? _recoveryFireDownloadUtc;
     private DateTime? _recoveryFireUploadUtc;
 
-    // UP-29 (operator finding 15.11.2026, "a defer by 15 min shows up nowhere, instead the defer goes
-    // to the old anchor"): every pending fire carries WHY it waits. Until now the moment and the
-    // reason were read from two different places — the moment from the fire, the reason from the
-    // worker row — so a fresh deferral was printed with the PREVIOUS run's cause (live 15.11.2026
-    // 03:49: fire at 04:24 for a quota reset, while the real wait was the library scan that had
-    // just deferred the seed by 15 min).
+// UP-29
     //
     // A TOKEN, not a sentence: the fire file is a hand-rolled {"download":"…","upload":"…"} pair that
     // LoadRecoveryFires splits on ',' and ':' — a sentence containing either character would break
@@ -154,17 +149,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private string? _recoveryFireDownloadWhy;
     private string? _recoveryFireUploadWhy;
 
-    // SR-24 (operator decision 30.11.2026: "Then the function goes with it" + earlier "only those
-    // engines that ran into the quota refire"): the fire remembers WHICH sources requested it.
-    // The set travels with the due time, so that a run asks only those engines when it fires — the
-    // others have missed nothing in the meantime. Empty means "no restriction" (all engines);
-    // that is the normal case (anchor, arrival, manual run, deferral).
+// SR-24
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireUploadSources = new(StringComparer.Ordinal);
 
-    // SR-24 (operator instruction 04.12.2026: "Introduce a separate recovery fire for the hourly limit
-    // of subsource. Moment is the hour after next plus 5 min plus 35 min. So ss hourly exhausted at
-    // 13:22 -> recovery between 15:05 and 15:35"): there are TWO fire pools per direction.
+// SR-24
     //
     //  - DAY: the MAXIMUM of the reported deadlines is voted on — and WITHOUT jitter ("please with the
     //    metric daily limits without jitter. The jitter then on top"). Only on the winner comes ONE roll
@@ -202,9 +191,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     private string[]? _firedScopeUpload;
 
-    // RS-15 (operator finding 29.12.2026): the recovery-fire fields are read, written and persisted
-    // from the API thread (Stop), the scheduler tick and pipeline threads. One lock keeps the in-memory
-    // state and the file in step: PersistRecoveryFires builds the snapshot and writes it inside the lock.
+// RS-15
     private readonly object _fireLock = new();
 
     // DL-28 (20.09.2026): one-time global catch-up. If any anchor window is
@@ -219,20 +206,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private DateTime _refetchDeferredUntil = DateTime.MinValue;
     private string? _lastPruneMarker; // Dedup for the weekly database refresh job
     private string? _lastOshashMarker; // ST-05: dedup for the weekly oshash-refresh job
-    // UP-27 (operator decision 02.11.2026): there is no fixed anchor and no marker any more. The
-    // postprocessing is ARMED — one timestamp, overwritten by every finished upload run ("the last
-    // order wins"). MinValue means nothing is armed, i.e. no upload run is waiting to be resolved.
+// UP-27
     private DateTime _postprocessArmUtc = DateTime.MinValue;
     // (user decision 14.09.2026): when the anchor fire defers on a busy
     // lock, back off JobSpacingMinutes instead of probing every 30 s — and the
     // reschedule is NOT bound to the 30-min anchor window anymore.
     private DateTime _pruneDeferredUntil = DateTime.MinValue;
     private DateTime _oshashDeferredUntil = DateTime.MinValue;
-    // UP-29 (operator order 15.11.2026, "that should have been the case long ago"): every slot's pending moment
-    // carries its own reason token, not just the two direction fires. Without it the status line paired
-    // a fresh attempt with the PREVIOUS run's cause — the defect the download deferral showed live on
-    // 15.11.2026 ("a defer by 15 min shows up nowhere, instead the defer goes to the old anchor").
-    // Tokens only: the state file splits on ',' and ':'.
+// UP-29
     private string? _refreshFireWhy;
     private string? _oshashFireWhy;
     private string? _postprocessFireWhy;
@@ -398,14 +379,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             PersistRecoveryFires();
         }
 
-        // LG-16 (operator order 19.10.2026, "A. For upload and download"): the lamp must stop claiming a
-        // deferral it no longer has. Until now a stop only cleared the fire, so the row kept reading
-        // "defer" (live 19.10.2026 01:34: the fire was cancelled and the download row still said defer,
-        // detail "download limit spent (50/50)" from the evening before). The row now carries the
-        // cancellation: word "cancel", the moment it happened, and why. A stop is NOT a run, so it has a
-        // moment and no beginning/end — MarkCancelled stamps BOTH with now. Finish() would keep the old
-        // start (that is its job for real runs), and the display reads Started, so the cancellation would
-        // wear the previous run's date — exactly what happened on the test bench on 19.10.2026.
+// LG-16
         try
         {
             var row = CancelledRow(upload);
@@ -659,8 +633,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             delay = 1440;
         }
 
-        // UP-27 (operator order 02.11.2026, "0 inactive"): a zero delay disables the postprocessing —
-        // no order is armed at all, and an order that is still open is cancelled.
+// UP-27
         if (delay <= 0)
         {
             CancelUploadPostprocessing($"delay is 0 — the postprocessing is inactive ({reason})");
@@ -1051,10 +1024,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return null;
         }
 
-        // UP-32 (operator finding 06.12.2026, verbatim: "The defer fire is still reported twice in the
-        // worker status line"): the reason names only the CAUSE. When the next attempt
-        // rises, the line says so itself at its end ("— next attempt …"); a "— rescheduled" or
-        // "retry in N min" in the reason was the second announcement of the same due time.
+// UP-32
         if (why.StartsWith("scan", StringComparison.Ordinal))
         {
             return "library scan running";
@@ -1081,8 +1051,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     public DateTime? GetPendingFireUtc(bool upload)
     {
-        // SR-24: a direction can now carry TWO fires (day and hour). To the outside the
-        // earlier due time counts — that is the next run the operator must see.
+// SR-24
         lock (_fireLock)
         {
             var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
@@ -1736,9 +1705,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // request would consume two reschedule slots.
             if (!overload && !alreadyJittered)
             {
-                // SR-24 (operator instruction 04.12.2026): the reported deadline goes BARE into the vote.
-                // The winner is the maximum of all deadlines reported up to here; ONLY then comes ONE
-                // roll of 30..240 minutes.
+// SR-24
                 dailyBasis = dailyBasisBefore.HasValue && dailyBasisBefore.Value > fireAtUtc
                     ? dailyBasisBefore.Value
                     : fireAtUtc;
@@ -2302,23 +2269,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // directions (GUI General). No per-direction scheduling anymore — one
         // rhythm drives the cycle tick (the dispatcher sequences seed→down→up).
         //
-        // The "no scheduled refetch fires" decision for OnArrival/Manual is applied
-        // AFTER the three independent anchor jobs below, NOT here. Those jobs — refresh,
-        // OSHash refresh and upload postprocessing — each have their OWN setting and
-        // their own diced anchor, and are documented as independent of the pipeline.
-        // Gating them on RefetchInterval silenced all three: with RefetchInterval=Manual
-        // the tick returned before reaching them, so not one anchor-driven run ever
-        // happened (measured 26.09.2026 over every log: 0 "Database refresh fire at", 0
-        // "OSHash-refresh fire at", 0 "Postprocessing fire at" — the only runs were
-        // manual API triggers and one lock-recovery start).
-        // SR-38 (operator order 25.12.2026: "I would like the API ping at reset time plus 5
-        // plus 20 minutes, when wyzie is configured", corrected the same night: "plus 5 plus 10
-        // minutes and, as a fallback, still at run... please only trigger if required. That means: do
-        // not trigger when quota is still free."): the day counter of wyzie.io rolls over on the next
-        // BILLED request, not on the clock — until here the bar kept the old day until a run happened.
-        // One probe request 5..10 minutes after the reset settles that, and only when one is OWED: with
-        // a balance above zero the engine decides "Frei" and nothing goes out. The marker file in the
-        // plugin's data folder keeps it at ONE per day, so neither a restart nor this tick repeats it.
+// SR-38
         {
             var dayStart = nowUtc.Date;
             var pingFaellig = dayStart.AddMinutes(
@@ -2442,11 +2393,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
         }
 
-        // UP-27 (operator decision 02.11.2026): the fixed postprocessing anchor is GONE — no interval,
-        // no diced day+time, no minimum spacing. One armed moment decides, and every finished upload run
-        // re-arms it ("the last order wins"). Upload switched off means nothing is armed at all: the
-        // postprocessing resolves rejected uploads, work that only exists while the direction is on
-        // (UP-27).
+// UP-27
         if (Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue)
         {
             if (nowUtc >= _postprocessArmUtc)
@@ -2519,11 +2466,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 return;
             }
 
-            // SR-11 (operator order 21.11.2026, "Refetch counts the postprocessing too"): a pending
-            // or running upload postprocessing holds the refetch back like a held run lock — same deferral,
-            // same deadline, same 16× budget, and the marker is NOT consumed, so the slot is picked up once
-            // the postprocessing is done. It sits BEFORE the lock test on purpose: while the postprocessing
-            // runs it is the lock holder, and "run holds the lock" then named the wrong cause.
+// SR-11
             var postprocessHold = AnchorJobGate.UploadPostprocessHold(
                 nowUtc,
                 GetUploadPostprocessDue(),

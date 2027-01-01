@@ -133,26 +133,13 @@ public class ScribeStatusController : ControllerBase
         var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var plugin = Plugin.Instance;
 
-        // LG-20 (operator instruction 18.12.2026: "draw the lamps as soon as they are there please"): one source per
-        // call. Before, the whole response waited for the slowest — tvst takes 40 s (SR-47), and
-        // the whole block stood on "Checking…" that long (measured 40.3 s on 18.12.2026).
+// LG-20, SR-47
         if (!string.IsNullOrWhiteSpace(only))
         {
             return await GetSingleStatusAsync(cfg, plugin, only!.Trim(), ct).ConfigureAwait(false);
         }
 
-        // SR-13 (operator decision 24.11.2026: "That could also be brought into the maintenance/status
-        // engine."): The page no longer builds source clients or reads credentials
-        // from the plugin configuration. It asks each source for its self-report and only
-        // paints tiles — which lights a source sets is decided by the source.
-        // SR-47 (operator decision 15.12.2026: "Ok" on the finding that one sluggish tvst paints seven
-        // lights red): the sources are asked IN PARALLEL, each with its own time limit.
-        // Before, a foreach ran over ONE HttpClient with a 15 s timeout, and the
-        // `catch (OperationCanceledException) { throw; }` tore down the whole
-        // response when one source was slow — HTTP 500, and the page painted all eight lights red ("Status probe failed").
-        // Measured on 15.12.2026: tvsubtitles.net needed 11.9 s for the start page; three fetches
-        // took 20.1 / 16.5 / 16.3 s, the third answered 500. Now a sluggish source costs
-        // exactly its own light.
+// SR-13, SR-47
         var lichter = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(Timeout.InfiniteTimeSpan))
         {
@@ -459,8 +446,7 @@ public class ScribeStatusController : ControllerBase
     /// <returns>The page's tile.</returns>
     private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
     {
-        // SR-43 (operator correction 01.12.2026: "please do not omit com net org api"): the
-        // label stays COMPLETE — address and " API" belong to the source's name.
+// SR-43
         Label = licht.Label,
         Configured = licht.Configured,
         Light = licht.Health switch
@@ -493,12 +479,7 @@ public class ScribeStatusController : ControllerBase
 
         var row = plugin.GetStatusStats();
 
-        // UP-33 (operator order 06.12.2026, verbatim: "i want the statistics to become live, e.g.
-        // being updated every page intervall"): the stored counters get the state of the
-        // RUNNING run added. `AddStatusCounters` only writes at the end of a run — without this addition
-        // the statistics jumped in one go instead of working along. Counting happens only while the run
-        // is running: after the end its numbers already stand in the row, a second addition would be
-        // double.
+// UP-33
         var runFetch = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
         var runSubmission = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
         long runningFetch = runFetch.Running ? 1 : 0;
@@ -734,13 +715,7 @@ public class ScribeStatusController : ControllerBase
         // queued items due and armed its fire for 04:37 the next day, then ran normally at 10:30 and
         // 13:50 — its last row read ok, the lamp went green, and the backlog was still waiting.
         //
-        // Read from the coordinator rather than the stored row: the fire is live state, the row is a
-        // record. Keys are the worker keys, so every worker can hold one.
-        //  (operator instruction 06.12.2026, verbatim: "Only the lamp. From recovery-fires.json"):
-        // The fire comes from the durable copy, not from the coordinator's store. The
-        // store hides expired appointments (ST-01), the file does not — it says whether something
-        // is pending, even when the appointment has passed and nobody has picked it up. Without a fire the
-        // state of the run applies.
+// ST-01
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
         if (TryReadFire("download", out DateTime feuerDownload, out _))
         {
@@ -752,16 +727,7 @@ public class ScribeStatusController : ControllerBase
             pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = feuerUpload;
         }
 
-        // LG-17 (operator order 19.10.2026): the off state is NOT painted onto the lamps, and this
-        // endpoint does not carry it either — it rides on the deferral status line, which the quota
-        // answer feeds (ScribeQuotaService.LocalRateLimitState → `local.off`). The outcome, the detail and
-        // a pending fire here stay exactly as they are, so a run never disappears behind a switch.
-        // UP-27 (operator order 02.11.2026, "write a log line under the workers when a
-        // postprocessing is due. Line is dropped when started"): the armed moment is reported on its
-        // OWN field. It deliberately does NOT ride on the worker row: every finished upload run arms it,
-        // so the row would sit on yellow "defer" permanently and the light would stop meaning anything.
-        // LG-18 (operator instruction 19.11.2026): the deferred cycle has no worker row on
-        // which its report could hang — hence its own fields, as with postprocessing (UP-27).
+// LG-17, LG-18, UP-27
         DateTime? cycleDue = null;
         string? cycleWhy = null;
         int cycleAttempt = 0;
@@ -799,19 +765,11 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
-        // UP-33 (operator 21.12.2026, verbatim: "both should reflect what is happening right now"):
-        // while a direction works, its lamp IS the live state. The stored row is written when the run
-        // ends — and a deferral can be stored while the queue is still being worked through — so the
-        // page showed "defer" beside a moving bar on 21.12. The live progress is the truth for the
-        // moment; the row stays the truth for a finished run.
+// UP-33
         var liveDownload = Registry.LiveRunProgress.Get(upload: false);
         var liveUpload = Registry.LiveRunProgress.Get(upload: true);
 
-        // SR-42 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
-        // line and only when it is due. Nobody gave the order to write that in there"): the
-        // restart belongs to the workers list, not in the quota box. Only a
-        // PENDING fire is reported — GetPendingFires already omits expired appointments (ST-01), and the
-        // fetch is the direction in question (ss, os, subdl).
+// SR-42, ST-01
         DateTime? recoveryFire = null;
         if (workerFires.TryGetValue(
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.DownloadWorkerKey,
@@ -896,11 +854,7 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
-        // RS-11-Nachtrag 5 (operator 29.12.2026): Kind stays the real type (day/hour/database/
-        // oshash/postprocess/refetch); a bool Respaced says that the appointment was shifted due to
-        // lock-spacing. Day/hour carry the token "respaced" (lock-busy/rate-limit respacing),
-        // the maintenance slots carry "lockbusy", and the refetch anchor from GetCycleDeferral is the
-        // deferred cycle anchor.
+// RS-11
         var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, bool Respaced, System.DateTime At, int RetryCount, int RetryLimit)>();
         try
         {
@@ -945,11 +899,7 @@ public class ScribeStatusController : ControllerBase
                     }
                 }
 
-                // RS-11-Nachtrag 6 (operator instruction 29.12.2026): refetch follows the direction
-                // switches. Both on → both; only download → download; only upload → upload; neither →
-                // the refetch row is omitted entirely, unless the library id correction worker is
-                // enabled, in which case the cycle still runs and the row shows a seed cycle without
-                // a direction pipeline.
+// RS-11
                 string? refetchDirection = cfg.AnyDownloadEnabled && cfg.AnyUploadEnabled ? "both"
                     : cfg.AnyDownloadEnabled ? "download"
                     : cfg.AnyUploadEnabled ? "upload"
@@ -1083,11 +1033,7 @@ public class ScribeStatusController : ControllerBase
                 Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
-            // RS-11-Nachtrag 5: the unified next-fire list with ISO-8601 UTC stamps and a Respaced flag.
-            // Empty directions are omitted by the page, not by the endpoint.
-            // RS-11-Nachtrag 7 (operator instruction 29.12.2026): RetryCount is the already-consumed
-            // counter (0 = none); RetryLimit is 16 for respaced rows or the configured fire cap for
-            // day/hour rows (0 = no counter). The page computes the displayed x as min(count + 1, limit).
+// ISO-8601, RS-11
             FireNext = fireNextItems.Select(x => new
             {
                 x.Direction,
@@ -1109,11 +1055,7 @@ public class ScribeStatusController : ControllerBase
                 Ended = r.Ended?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload),
                 Detail = LiveDetail(r.Id, r.Detail, liveDownload, liveUpload),
-                // UP-25 (operator order 02.11.2026): while a worker runs, the dry flag is the LIVE one.
-                // The stored row is written when the run ENDS ("run" can also be written by the wait cap
-                // of a cycle that is still working), so reading the row alone left "run" without the
-                // marker exactly when the operator was watching. The live configuration is the truth
-                // during a run; the stored flag stays the truth for a finished one.
+// UP-25
                 DryRun = IsLive(r) ? LiveDryFlag(r) : r.DryRun,
                 // LG-18: per worker, plus the moment the fire is due so the page can name it.
                 Deferred = workerFires.ContainsKey(r.Id),
@@ -1409,10 +1351,7 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
-        // SR-43 (operator instruction 01.12.2026: "cut the lamp texts so short that everything fits in one phone line
-        // inclucive system messages like the ssl connect...."): a system message is a state,
-        // not a stack trace. Known cases get one word, everything else is truncated; the full text
-        // still stands in the log, where one needs it.
+// SR-43
     private static string Short(string? text)
         {
         if (string.IsNullOrWhiteSpace(text))

@@ -11,7 +11,6 @@
 // ST-22_T / ST-22: a season goes up as ONE pack — but only when the season is complete and
 // every episode passed the gates the single path applies.
 //
-// THE RULES THE OPERATOR SET (01.11.2026):
 //
 //   completeness  "is the season complete" — asked at IMDb, because the claim
 //                 is_full_season=true is about the season that AIRED, not about the folder.
@@ -269,9 +268,7 @@ internal static class Program
         string hash = "0123456789abcdef0123456789abcdef";
         Check(SeasonPack.NeutralFileName(true, "tt0944947", 1, 3, "DE", hash) == $"tt0944947.S01E03.{hash}.DE.srt", "series form carries SxxEyy");
         Check(SeasonPack.NeutralFileName(false, "tt0944947", 0, 0, "DE", hash) == $"tt0944947.{hash}.DE.srt", "movie form carries no episode");
-        // UP-35 (operator decision 01.11.2026): the SDH variant has to be readable in the NAME. The
-        // `hi` field SubDL carries ends where the name begins — the zip, the member file and the entry
-        // title show nothing but the name, so two English packs were indistinguishable but for the hash.
+// UP-35
         Check(SeasonPack.Name("tt0944947", 1, "eng", true) == "tt0944947.S01.eng.SDH",
             "an SDH pack states the variant in its name");
         Check(SeasonPack.NeutralFileName(true, "tt0944947", 1, 3, "EN", hash, true)
@@ -384,8 +381,7 @@ internal static class Program
             "an episode title after the last dash is no group");
         Check(SeasonPack.ReleaseGroup("Show.S01.1080p.WEB.x265-AAC5.1") == null,
             "a technical token with a dot is no group");
-        // UP-07 (operator order 03.11.2026): the four spellings found in the library — and the ones
-        // that must stay null because the name states no group.
+// UP-07
         Check(SeasonPack.ReleaseGroup("Toy.Story.1995.1080p.BRrip.x264.YIFY") == "YIFY",
             "UP-07: a dot-separated scene group is read (x264.YIFY)");
         Check(SeasonPack.ReleaseGroup("Too Good to be True 2024 S01E02 1080p WEB-DL HEVC x265 GRP") == "GRP",
@@ -547,9 +543,7 @@ internal static class Program
               == "Foundation S01 - complete season [FR]",
             "no names, no facts — the neutral label stands in");
         Check(coordinator.Contains("DRY-RUN would upload season pack", StringComparison.Ordinal), "a dry run names the pack it would send and sends nothing");
-        // UP-14/UP-44: the id comes from mySubtitles right after the upload. When the list has
-        // nothing matching, the note stays WITHOUT an id — the name is no handle (operator order
-        // 11.12.2026: "uploaded now, replaced by the id later").
+// UP-14, UP-44
         Check(coordinator.Contains("ResolveOwnPackIdAsync", StringComparison.Ordinal)
               && !coordinator.Contains("?? plan.Name", StringComparison.Ordinal)
               && coordinator.Contains("the note says uploaded and stays without an id", StringComparison.Ordinal),
@@ -557,11 +551,7 @@ internal static class Program
 
         var pipeline = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
 
-        // TM-15 (operator 15.11.2026: "Release on tvst is not perfect"): the tvst ticket carries the
-        // GROUP, never the media file name. The page cuts the release at the dash, so a file name
-        // arrives there as "The Sample.S01E21.MULTI.1080p.WEB-DL" and the group is lost; an empty
-        // field is allowed and is the majority on the page, hence the `?? string.Empty`. Bound as
-        // source text, so a later edit cannot quietly put the file name back.
+// TM-15
         {
             // ST-26: the single upload to the series address is no longer a ticket, but a JOB to
             // the engine. The anchor is therefore the single-upload method — its job is checked,
@@ -609,10 +599,7 @@ internal static class Program
             "a season that is only partly queued is not the season that aired");
         Check(coordinator.Contains("&& _packable.Contains((imdbId!, season))", StringComparison.Ordinal),
             "buffering still asks the plan, which now holds every complete season");
-        // UP-20 (operator order 02.11.2026): "refetch und manual: erst einzelupload, dann
-        // staffelpack". No season is buffered any more — the packable set stays EMPTY, every
-        // position goes up the single way, and the container is planned at the END of the run from
-        // the store (which by then holds this run's own uploads).
+// UP-20
         Check(pipeline.Contains("var packable = new HashSet<(string ImdbId, int Season)>();", StringComparison.Ordinal),
             "nothing is held back for a pack: the packable set is empty and every position goes single first");
         Check(!pipeline.Contains("items = OrderForClosure(items, packable);", StringComparison.Ordinal),
@@ -621,10 +608,7 @@ internal static class Program
             "UP-20: the pack phase runs before the single uploads, stated where it is enforced");
         Check(pipeline.Contains("PlanPacksFromStore(completeSeasons, sources: slotSources)", StringComparison.Ordinal),
             "and the plan is made from the queue, before any single went up — for every source of the slot (SR-05)");
-        // ST-36 (operator requirement 2026-11-22: "Season packs only for refetch and manual runs (i.e.
-        // not for arrival runs) — and equal for all sources"): the arrival-run branch UP-20 was
-        // dropped without replacement. It was the inequality itself — the same run built two SubDL packs at 2026-11-21 09:58
-        // while tvsubtitles.net stayed outside with "stays with a full run".
+// ST-36, UP-20
         Check(!pipeline.Contains("no queue of this run was a whole season", StringComparison.Ordinal)
               && !pipeline.Contains("the pack is built from the queued items of this run", StringComparison.Ordinal)
               && !pipeline.Contains("brought all {Aired} episode(s)", StringComparison.Ordinal),
@@ -647,9 +631,7 @@ internal static class Program
         Check(index.Contains("caching.graphql.imdb.com", StringComparison.Ordinal), "IMDb is asked first");
         Check(index.Contains("/tv/{tmdbId}/season/{season}", StringComparison.Ordinal), "TMDB is the fallback");
 
-        // ── 7. UP-22: a pack completed from what is already uploaded ───────────
-        // Operator order 02.11.2026, revised the same day: a season may be FILLED with episodes whose
-        // subtitle is already up — and a season whose episodes are ALL up is a pack of its own.
+// UP-22
         Console.WriteLine("7. Filling a pack");
         var airedEight = Enumerable.Range(1, 8).ToList();
         var sevenOfEight = Enumerable.Range(1, 7).ToList();
@@ -678,9 +660,7 @@ internal static class Program
             "the candidate is canonicalised before it is gated and hashed");
         Check(fill.Contains("GateReject(srt, lang, runtimeMs", StringComparison.Ordinal),
             "the same gates as the single path run on the filler");
-        // SR-45 (operator 2026-12-26): "Not the track must be refused, but the pack with the
-        // language." The filler no longer asks the store for the text; the rejection happens one
-        // level higher, across pack and language.
+// SR-45
         Check(!fill.Contains("Registry.IsContentKnown(contentHash)", StringComparison.Ordinal)
               && fill.Contains("SR-45", StringComparison.Ordinal),
             "the filler no longer refuses a single track by content — the language verdict decides (SR-45)");
@@ -966,9 +946,7 @@ internal static class Program
                  < uploadSrc2.IndexOf("allSubs = ContainerSubtitleStreams(item);", StringComparison.Ordinal),
             "DL-14: the object's own list is only the fallback for a manager that has nothing");
 
-        // DL-12 (operator 11.11.2026, "aber wir fassen nur denselben release zusammen"): a pack carries
-        // ONE release. The real helper is asked with the measured situation — eight episodes over three
-        // encodes (GRP 4, MeGusta 2, two renamed files without a release).
+// DL-12
         var aired = new[] { 1, 2, 3, 4, 5, 6, 7, 8 };
         var split = new (string Group, IEnumerable<int> Episodes)[]
         {
@@ -1000,10 +978,7 @@ internal static class Program
         Check(uploadSrc3.Contains("a pack carries one release, stays single", StringComparison.Ordinal),
             "DL-12: the refusal says why it refused");
 
-        // DL-13 (operator order 12.11.2026): the DOWNLOAD side gets the counterpart. An episode that
-        // came out of a season pack hands the rest of the SAME release to the run loop, which works
-        // them right after it. Only the same release counts, and completeness of the season is
-        // explicitly NOT required this time.
+// DL-13
         string dlPipeline = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
         Check(dlPipeline.Contains("RememberPackCover(item, season, episode, cand);", StringComparison.Ordinal),
             "DL-13: a save out of a pack records the cover for the run loop");
@@ -1026,10 +1001,7 @@ internal static class Program
             "DL-13: no completeness check — whatever the release covers is served");
         Check(coverAt > 0 && !coverBody.Contains("_packCover = null;\n        if (cand.UnpackFiles.Count < 2)", StringComparison.Ordinal),
             "DL-13: a save from a single-file follow-up does not wipe the pack cover");
-        // DL-04 (operator decision 13.11.2026): the ranking pays attention to the PRICE — nothing
-        // that costs a download is taken while something free is on offer — and, at the same price,
-        // a season pack beats a single because one fetch serves the whole season. The cache question
-        // is asked by ENTRY ID, the address the download actually uses.
+// DL-04
         int rankAt = dlPipeline.IndexOf("private long CandidateRank", StringComparison.Ordinal);
         string rankBody = rankAt < 0 ? string.Empty : dlPipeline[rankAt..Math.Min(dlPipeline.Length, rankAt + 2200)];
         Check(rankAt > 0 && !dlPipeline.Contains("private long PackPreference", StringComparison.Ordinal),
@@ -1107,9 +1079,7 @@ internal static class Program
         Check(dlSource.Contains("summary.Reject(\"format-api\", _api.LastRejectedByFormat", StringComparison.Ordinal),
             "QA-15: the count reaches the run's closing line");
 
-        // ---- QA-15: jedes Metadatenfeld robust, Meldung + droppen, kein Run-Fail ----------------
-        // Operator-Anweisung 17.11.2026: „in jedem Metadatenfeld Robustheit gegen Falscheintrag.
-        // report and drop, no run fail." The table that decides this is checked.
+// QA-15
         string sauber = """
         { "url": "/subtitle/1-2.zip", "release_name": "X", "language": "de", "season": 1, "episode": 2,
           "framerate": 2, "fps": "23.976", "hi": true, "full_season": false, "download_count": 12,
@@ -1399,10 +1369,7 @@ internal static class Program
                 "SR-05: the slot answers from the OUTCOMES of both sends, not from a store row afterwards");
         }
 
-        // ── 10b. SR-05: a pack completes a pair only for ITS source ────────────────────────────
-        // Finding 20.11.2026 (operator: "uploads at subdl count as done at subdl, updates at tvst
-        // count as done at tvst"): the plan read the source-blind sum, a SubDL pack finished the
-        // season for tvsubtitles too. Measured: 36 seasons / 177 pairs finished early, tvst packs 0.
+// SR-05
         Console.WriteLine("10b. SR-05: a pack completes a pair only for ITS source");
         {
             Check(uploadSrc.Contains("private HashSet<(string Language, bool HearingImpaired)> PacksOfAllSlotSources(string imdbId, int season)", StringComparison.Ordinal)
@@ -1634,11 +1601,7 @@ internal static class Program
             "ST-37: the flag applies per run, not across runs",
             "_packIdentity.Clear() at run start");
 
-        // CF-17 (operator instruction 2026-11-26, verbatim: "season packs uploaded under subtitles
-        // uploaded … season packs then only under seasonpacks, no longer counted under subtitles.
-        // A zip is a season pack"): the accepted container counts as ONE season pack, its
-        // episodes no longer count as subtitles — and the counter goes through the one place that
-        // writes the statistic (StatusCounterDelta), not past it.
+// CF-17
         var hochPack = new RunSummary { SeasonPacksUploaded = 2 };
         var deltaNurPack = StatusCounterDelta.From(hochPack, null);
         Check(deltaNurPack.SeasonPacksUploaded == 2 && deltaNurPack.Uploaded == 0,
@@ -1678,8 +1641,7 @@ internal static class Program
             "CF-17/LG-05/CF-16: the upload run attaches the pack counter",
             "Lambda in the UploadPipeline call");
 
-        // LG-06 (operator, 2026-12-14: "Take zip file, count contents"): the coordinator counts
-        // the container that goes out — not the member count of the plan.
+// LG-06
         Check(coordinatorSrc.Contains("UploadCount.ForDeliveredContainer(", StringComparison.Ordinal)
               && coordinatorSrc.Contains("prepared.Request.Bytes,", StringComparison.Ordinal)
               && coordinatorSrc.Contains("containerSubtitles", StringComparison.Ordinal)
@@ -1687,10 +1649,7 @@ internal static class Program
             "LG-06: the pack count comes from the handed-over container, not from ordered.Count",
             "one count for both dispatch points");
 
-        // CF-16 (operator decision 2026-11-26: "2. For upload and download" — the statistic counts
-        // per source): a run with two accepting sources is TWO deliveries. Until now the caller counted
-        // one, regardless of how many sources received the text (on 2026-11-26: 42 subtitles, 70
-        // deliveries to subdl and tvst).
+// CF-16
         string resultSrc = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "UploadResult.cs"));
         Check(resultSrc.Contains("public int AcceptedSources { get; set; } = 1;", StringComparison.Ordinal),
             "CF-16: the result carries the number of accepting sources (default 1 for a single dispatch)");

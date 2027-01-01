@@ -133,9 +133,7 @@ public sealed class SubsourceEngine : ISourceEngine
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
             Group: SourceField.Badges, Help: null),
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
-            // SR-29 (operator announcement 30.11.2026: "enter the api key, and the wording as with the subdl free key
-            // after registration at subsource.com, linked with subsource"): the same sentence and the same
-            // link as on the SubDL card, only with this site's address.
+// SR-29
             Help: "Free API key after registration at subsource.net.",
             HelpUrl: "https://subsource.net", HelpLink: "subsource.net"),
         // SR-32: the site carries season containers (measured: The.Rookie.S01.1080p…-NTb, id 2575332,
@@ -144,11 +142,7 @@ public sealed class SubsourceEngine : ISourceEngine
         // keys and the same labelling as with SubDL and tvsubtitles.
         new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
-        // SR-15 (operator finding 04.12.2026: "Why does ss actually have no prefer season pack switch
-        // with function text description like subdl?"): the switch WAS declared — but with a condition
-        // in the language of the secret fields (`VisibleWhen(packsEnabled, "set")`). A switch answers
-        // "true"/"false", never "set"; the condition was therefore never met and the line stayed
-        // invisible forever. Now without a condition — exactly as with SubDL.com and tvsubtitles.net.
+// SR-15
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
     };
@@ -171,9 +165,7 @@ public sealed class SubsourceEngine : ISourceEngine
         _context = context ?? throw new ArgumentNullException(nameof(context));
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // SR-34 (operator announcement 30.11.2026: "And subsource too has packs that should be cached"):
-        // the shared archive store. A container's ZIP is fetched ONCE and stored; every
-        // further episode of the same container comes from the store without costing a second fetch.
+// SR-34
         _ablage = context.ArchiveCache;
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
@@ -270,10 +262,7 @@ public sealed class SubsourceEngine : ISourceEngine
         // Titles are searched, not created — the interface knows no create route.
         CanCreateTitle = false,
 
-        // SR-24 (operator announcement 30.11.2026): the headers of EVERY response name the pools
-        // (x-ratelimit-remaining-hour/-day, measured 1798/1800 and 6730/7200) — so the source carries
-        // a readable quota, and the run asks it about that. If hour or day stands at 0, the
-        // source pauses for the rest of the run; only the minute window is waited out.
+// SR-24
         CanQuota = true,
 
         ServesSeries = true,
@@ -352,11 +341,7 @@ public sealed class SubsourceEngine : ISourceEngine
         var candidates = new List<SourceCandidate>();
         var gesehen = new HashSet<int>();
 
-        // UP-50 (operator 27.12.2026: "And subsource does not support a list?"): the source takes
-        // a comma-separated language list. Measured against the real API (/subtitles?movieId=26604):
-        // language=german -> 7 rows, english -> 50, german,english -> 50 rows with BOTH languages in
-        // the answer. Before, the engine asked once per language, although one request delivers both.
-        // Each row carries its own language; the check below sifts them by target language.
+// UP-50
         var fragen = languages.Count > 0
             ? new List<string?> { string.Join(",", languages) }
             : new List<string?> { null };
@@ -596,8 +581,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 return null;
             }
 
-            // SR-32: a container only counts when the operator wants it. If "Season packs" or
-            // "Prefer season pack" is off, it stays in the site's list — but it is not offered.
+// SR-32
             if (behaelter && !PreferSeasonZip)
             {
                 return null;
@@ -738,9 +722,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
                 zip = file.Bytes;
 
-                // SR-34 (operator instruction 12.12.2026: "we cache everything"): a single
-                // SRT is stored too — the key names the entry number, so exactly this file,
-                // and the store packs the body into a one-entry container.
+// SR-34
                 _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
             }
 

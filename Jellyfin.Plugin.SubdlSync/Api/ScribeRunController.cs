@@ -81,8 +81,6 @@ public class ScribeRun : ControllerBase
             return StatusCode(503, new { ok = false, error = "plugin-not-loaded" });
         }
 
-        // The same barrier as in the schedule, but ONLY this one: a disabled direction does not start
-        // by hand either — there is no fire in the way there, but an operator setting.
         bool enabled = dir == "download" ? config.AnyDownloadEnabled : config.AnyUploadEnabled;
         if (!enabled)
         {
@@ -109,8 +107,6 @@ public class ScribeRun : ControllerBase
         }
         else
         {
-            // Not an error: the dispatcher accepts no second cycle. The operator gets the
-            // reason in plain text instead of a silent button.
             LogUtil.Normal(_logger,
                 "[Sub Scribe-D] {Direction} run started by hand ({Reason}) — refused: a cycle is already running or this direction is queued.",
                 dir == "download" ? "download" : "upload", reason);

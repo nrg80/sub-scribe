@@ -54,10 +54,7 @@ public class ScribeQuota : ControllerBase
     // different path (quota query per source instead of one /me call) — and with the same
     // five-minute deadline, so that reloading the page triggers no third-party calls.
     //
-    // SR-42 (operator order 20.12.2026: "apparently it waits until responses from all APIs are
-    // available and then draws. just poll per source and then draw individually"):
-    // the cache is per SOURCE, not one list for everything. A page that asks one source at a time
-    // draws each bar as soon as that source answers, instead of waiting for the slowest one.
+// SR-42
     private static readonly System.Collections.Generic.Dictionary<string, (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)> _cachedRows =
         new(StringComparer.Ordinal);
 
@@ -195,9 +192,7 @@ public class ScribeQuota : ControllerBase
             return coord.PendingFireReason(upload: true);
         }
 
-        // UP-29 (operator order 15.11.2026, "that should have been the case long ago"): the maintenance slots carry
-        // their reason the same way. They deferred for one cause only — a busy run lock — but they used
-        // to print the previous run's text beside a fresh moment, exactly like the direction rows did.
+// UP-29
         if (string.Equals(workerKey, "SubdlSyncDatabaseRefreshTask", StringComparison.Ordinal))
         {
             return coord.PendingMaintenanceReason("refresh");
@@ -220,10 +215,7 @@ public class ScribeQuota : ControllerBase
     {
         var entries = new System.Collections.Generic.List<object>();
 
-        // LG-17 (operator order 19.10.2026): the switched-off directions belong on the SAME line as the
-        // deferral ("as status text where the deferred fire at x pm also stands"), so they travel in the
-        // same payload. Read before any early return — a page with nothing deferred still has to state
-        // that a direction is off.
+// LG-17
         var offEntries = StatusNotes();
         try
         {
@@ -253,23 +245,13 @@ public class ScribeQuota : ControllerBase
                     Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
                     StringComparison.Ordinal);
 
-                // UP-24 (operator decision 04.11.2026): a failure keeps its voice until the worker's
-                // NEXT run succeeds — not only while a retry happens to be pending. The row's own red
-                // lamp says "failed" (or yellow "defer" while a fire waits) but it never carries the
-                // cause, so without this the reason vanishes the moment the fire is consumed.
-                // A worker with nothing to report stays silent: no fire and no failure, no entry.
+// UP-24
                 if (!hasFire && !isFailed)
                 {
                     continue;
                 }
 
-                // UP-29 (operator finding 15.11.2026, "defer by 15 min appears nowhere,
-                // instead defer to the old anchor"): the reason is taken from the PENDING FIRE,
-                // not from the worker row. The row is the last run's verdict and — by design, UP-24 —
-                // keeps its text until the next successful run; pairing it with a fresh moment printed
-                // "download quota/rate limit — rescheduled — next attempt 4:24 AM" while the real wait
-                // was the library scan that had just deferred the seed by 15 minutes. The direction
-                // mapping lives in the helper, so this loop stays direction-blind (UP-24).
+// UP-24, UP-29
                 var fireReason = PendingReasonForWorker(coord, worker.Key);
 
                 var reason = string.Empty;
@@ -295,14 +277,7 @@ public class ScribeQuota : ControllerBase
                     reason = fireReason ?? string.Empty;
                 }
 
-                // DL-23 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
-                // postprocessing order has its OWN line on the page ("Postprocessing due <when>", UP-27),
-                // so it must not be repeated here — the same moment stood twice, once as "Postprocessing
-                // due 9:04 PM" and once as "Postproc.: schedule — next attempt Wed 9:04 PM".
-                // UP-32 had given it the word "schedule" on this line; that turned a duplicate into a
-                // duplicate with a nicer word. The schedule is the other line's job. What stays is the one
-                // thing this line alone can say: a FAILED postprocessing run, whose cause would otherwise
-                // vanish (UP-24).
+// DL-23, UP-24, UP-27, UP-32
                 if (string.Equals(worker.Key, Jellyfin.Plugin.SubScribe.Registry.WorkerOffState.PostprocessWorkerKey, StringComparison.Ordinal)
                     && !isFailed)
                 {
@@ -430,10 +405,7 @@ public class ScribeQuota : ControllerBase
                 notes.Add("upload manual");
             }
 
-            // LG-17 (operator order 19.10.2026, "Upload Postprocessing off please replace completely with manual
-            // setting"): the postprocessing has exactly ONE wording
-            // is off or the cadence sits on Manual, the fact is the same: it does not run by itself, and
-            // its button does. No "off" for this worker.
+// LG-17
             if (!config.IsUploadEnabled(SubtitleProvider.Subdl) || manual(postKey, config))
             {
                 notes.Add("upload postprocessing manual");
@@ -528,12 +500,7 @@ public class ScribeQuota : ControllerBase
         return rows;
     }
 
-    // SR-30 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
-    // the order subsouce, subdl, os"): the bars follow the same order as cards, tabs and runs — the
-    // operator's stored list, otherwise the seats. The order of the self-report is NOT authoritative
-    // for that: it leads with SubDL, because that is where the account sits, and the bars would
-    // thereby lag behind the page.
-    // SR-42: wyzie.io stands BEFORE opensubtitles.com, exactly like its light on the page.
+// SR-30, SR-42
     private static System.Collections.Generic.List<string> QuotaOrder()
     {
         var plugin = Plugin.Instance;

@@ -60,27 +60,7 @@ public sealed class SourceRegistry
     /// </para>
     /// </summary>
     public static IReadOnlyList<SourceCapabilities> Seats { get; } =
-        // SR-29 (operator announcement 30.11.2026: "please sort subsource to pos 3 in the
-        // order by default"): subsource.net sits on the third seat, behind SubDL and
-        // tvsubtitles, ahead of moviesubtitles and opensubtitles. The line here is the order —
-        // cards, registers and the query fallback read it (CF-22/SR-05).
-        // SR-30 (operator announcement 30.11.2026: "Ss is no.1. subdl is no. 2. Tvst is no. 3. Mst is no.4.
-        // os is no. 5"): the default order is set anew — the fifth source leads.
-        // SR-29 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
-        // tvsubtitles.net, that is in place 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
-        // moviesubtitles.org, opensubtitles.com.
-        // SR-32 (operator instruction 20.12.2026: "in the sort order please by default
-        // second-to-last before os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
-        // SR-29 (operator instruction 20.12.2026: "please add, before moviesubtitles"):
-        // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
-        // far more films there, but its strength is English, so it must not stand before the
-        // German-carrying sources.
-        // SR-29 (operator instruction 20.12.2026: "seat DIRECTLY BEFORE tvst"): addic7ed.com sits
-        // directly in front of tvsubtitles.net — both media types, German included, but it is addressed
-        // by NAME only, so a run that knows just an id cannot enter it and it must not lead.
-        // SR-30 (operator instruction 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
-        // 5: yts-subs, 6: mst, 7: subdl 8: os, 9: wyzie" — the order specification, not the
-        // stored list of the operator (which still takes precedence).
+// CF-22, SR-05, SR-29, SR-30, SR-32
         new[] { SubsourceEngine.Seat, Subf2mEngine.Seat, Addic7edEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, SubdlEngine.Seat, OsEngine.Seat, Wyzie.WyzieEngine.Seat };
 
     /// <summary>SR-05: the seat of a source, or null for a name this build does not know.</summary>
@@ -245,10 +225,6 @@ public sealed class SourceRegistry
         var msub = new MsubEngine(
             context.Msub, context, Settings(context, MsubEngine.SourceKey, MsubEngine.Declared));
 
-        // The fourth source: it reads its credentials (consumer key, account, password) from its
-        // own file and is handed the run's HttpClient — it builds neither client nor
-        // connection itself. It knows no operator upload switch in the plugin configuration;
-        // its switch sits in its own file, as with the others.
         var os = new OsEngine(context, Settings(context, OsEngine.SourceKey, OsEngine.Declared));
 
         // The fifth source: it reads its key from its own file and is handed the run's
@@ -544,12 +520,7 @@ public sealed class SourceRegistry
 
             SourceCapabilities caps = inner.Capabilities;
 
-            // RS-16 (operator instruction 09.12.2026: "f2m and mst need none either"): "ready" asks
-            // for what THIS source needs — not whether there is an account for it. The rule
-            // stands in SourceSwitches since SR-05: only the main search demands its key, every
-            // other one reads publicly or carries its credentials in its own file. Via
-            // `IsConfiguredForDownload(provider)` all sources without an account entry counted as "not
-            // ready" — measured on 09.12.2026, tvsubtitles, subf2m and moviesubtitles needed none.
+// RS-16, SR-05
             Capabilities = caps with
             {
                 DownloadEnabled = SourceSwitches.DownloadOn(caps.Key, config),

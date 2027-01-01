@@ -320,11 +320,7 @@ public sealed class SubsourceClient
 
         for (int currentAttempt = 0; currentAttempt < WaitedRetries; currentAttempt++)
         {
-            // SR-24 (operator announcement 30.11.2026: "In the daily or hourly limit subsource then goes into
-            // pause for the run. Sit out the minute limit but with plus 2 plus 5 seconds jitter then"): only
-            // the MINUTE window is sat out. If the hourly or the daily bucket stands at 0, the
-            // source gives up — no waiting, no retrying; the run takes it out of the chain for the rest
-            // (SR-28), and the next anchor brings it back.
+// SR-24, SR-28
             if (response.Status != 429 || TageskontingentErschoepft(response.Body)
                 || IsResponseExhausted(response) || !SubsourceBackoff.IsWaitedOut(response.WindowSeconds))
             {

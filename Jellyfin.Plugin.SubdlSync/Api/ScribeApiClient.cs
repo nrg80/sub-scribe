@@ -42,13 +42,7 @@ public sealed class ScribeApiClient
     public const string ApiBase = "https://api.subdl.com";
     private readonly HttpClient _http;
 
-    // ST-04/ST-04 (operator order 02.11.2026: "only the disk cache from now on"): ONE archive cache,
-    // and it is the disk cache. It answers inside a run as well — the pack is fetched once and
-    // every further episode of it is a read from disk — so the run-scoped layer that used to sit
-    // in front of it was removed rather than kept alongside. Two layers meant two code paths and
-    // a summary line whose second number was always 0 in practice.
-    // Disabled until the pipeline configures it (days and megabytes, either at 0 = off); while
-    // it is off nothing is cached, not even within a run.
+// ST-04
     private readonly ArchiveDiskCache _archiveDiskCache = new();
     private string? _token;
 
@@ -552,9 +546,7 @@ public sealed class ScribeApiClient
     /// <returns>The client, owned by the caller.</returns>
     public static HttpClient NewHttpClient(TimeSpan? timeout = null)
     {
-        // SR-22 (operator instruction 29.11.2026: "The api rate limit on the api calls, the other
-        // limit on upload/download" and "like the others too"): the throttling belongs on the
-        // API call, not on the fetch — and it belongs in THIS one place.
+// SR-22
         //
         // What was measured was the opposite: the chain built from the registration (SubDL, TMDb) carried
         // `PacingHandler`, none of the chains built here did — so tvsubtitles, moviesubtitles AND the
@@ -564,15 +556,7 @@ public sealed class ScribeApiClient
         // the one chain. That is why the pause now sits here: whoever builds a client gets it,
         // and a fifth source inherits it without knowing about it.
         //
-        // The pause is `MinCallPauseSec` (default 0.5 s) and pulls AFTER every external answer. The
-        // daily quota stays untouched by it: it hangs on fetch and submission (`WaitOutDailyLimitAsync`
-        // or the quota of the source), not on the pacing of the requests.
-        // The inner handler stays the one `new HttpClient()` would have taken: only the pause is
-        // added, nothing else changes (cookies, redirects, compression, timeout). That is the
-        // operator's condition of 29.11.2026: "Please break nothing". The three legacy clients read and
-        // set their cookies themselves via headers anyway (ST-25), they do not depend on the handler.
-        // TM-20: the one response store sits in THIS chain — every source that builds its client here
-        // inherits it without knowing about it. Only addresses with an entry in the policy are answered.
+// ST-25, TM-20
         var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
@@ -1536,12 +1520,7 @@ public sealed class ScribeApiClient
             // ended up written next to six different episodes (26.09.2026).
             url += "&unpack=1";
 
-            // TM-03 (operator order 10.10.2026): name the integration. Verified live before the
-            // change went in — the same search with and without this parameter returned an
-            // IDENTICAL payload (HTTP 200, status true, 10 candidates, same content signature),
-            // and an unknown value (client=bogus_wert) was accepted just as silently, so the
-            // documented value list is a convention rather than a server-side check. Our value
-            // cannot break a call, whatever SubDL does with it.
+// TM-03
             url += $"&client={Uri.EscapeDataString(IntegrationClient)}";
 
             url += $"&page={page}";
@@ -1841,9 +1820,7 @@ public sealed class ScribeApiClient
             return attempt with { Content = null };
         }
 
-        // DL-10 (operator order 12.11.2026, "archive always as a whole"): no second shape. If the
-        // archive itself was refused, that refusal IS the finding — asking for a single file would
-        // spend another quota unit on a shape that cannot hold more than the archive does.
+// DL-10
         return attempt with { Content = null };
     }
 

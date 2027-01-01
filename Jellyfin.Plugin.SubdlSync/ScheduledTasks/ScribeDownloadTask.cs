@@ -99,32 +99,18 @@ public class ScribeDownloadTask : IScheduledTask
             return;
         }
 
-        // Operator order 08.10.2026: this task WAITS for a cycle whose seed may run for minutes, so
-        // marking its direction running here lit a lamp for work that had not started — measured on
-        // prod, the Seeder scanned while Download and Upload were both already blue. The direction
-        // marks itself when its own run begins (ScribeEventDispatcher.MarkDirectionRunning); this
-        // task only records the outcome it waited for.
         var config = plugin.Configuration;
         // TM-28: the library id correction worker needs the seeder even when both directions
         // are switched off, so the task starts the cycle whenever EITHER a direction or the ids
         // worker has work. The dispatcher then decides what actually runs.
         if (!config.AnyDownloadEnabled && !config.CorrectLibraryIdsEnabled)
         {
-            // LG-16 (operator decision 20.10.2026: "We have no disabled in the traffic light").
-            // The lamps know run/ok/fail/cancel/skip/defer — a disabled direction rendered as a
-            // grey "skip", which reads like a run that skipped something. Nothing ran, so nothing
-            // is claimed: the log carries the line, the row stays as it is.
+// LG-16
             LogUtil.Normal(_logger, "[Sub Scribe-D] Download pipeline disabled — run skipped, no worker row (LG-16).");
             return;
         }
 
-        // RS-22 was dropped on 30.11.2026 (operator decision: "Then the feature goes away with it").
-        // The anchor stepped back as long as a restart fire was pending for this direction — measured
-        // on 03.12.2026 five times, every time for an appointment a good 20 hours in the future. The
-        // step-back saved nothing: an exhausted source switches itself off within the run (RS-04,
-        // SR-41, SR-24), the anchor then only asks the remaining engines. In return the library keeps
-        // running. SR-24: a fire brings its scope along (only the exhausted engines) and is picked up
-        // here once.
+// RS-04, RS-22, SR-24, SR-41
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: false);
 
         // RT-05 (user decision 12.09.2026): the task hands over to the event
@@ -151,14 +137,7 @@ public class ScribeDownloadTask : IScheduledTask
         }
         try
         {
-            // The cycle's real end. A false return means the wait cap expired while the cycle was
-            // still working — the seeder, not this task, is the honest status source then. This task
-            // does no work of its own: it starts the cycle and waits.
-            // UP-33 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
-            // total queue"): this task does no work of its own — it waits for the cycle. So that the
-            // bar in Jellyfin's task list moves anyway, the waiting side reports the live state of the
-            // direction every three seconds. Before that the bar stayed without a value, because the dispatcher
-            // gave its progress to a progress object without a receiver.
+// UP-33
             var waitFlag = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
             progress?.Report(1);
             while (!waitFlag.IsCompleted)
@@ -183,18 +162,12 @@ public class ScribeDownloadTask : IScheduledTask
             // 429 after 2 of 1144 items, and a failed upload cycle, both shown as ok before).
             var (seedOutcome, seedDetail) = dispatcher.GetSeederOutcome();
             var (dirOutcome, dirDetail) = dispatcher.GetDirectionOutcome(upload: false);
-            // Operator order 08.10.2026: the direction writes its OWN row (start to finish) when its
-            // run begins, so this task must not repaint it with a cycle-level summary — that summary
-            // is what made every direction row carry the seeder's sentence. It writes only for a
-            // direction whose run never began (empty queue, lock busy), where the row would otherwise
-            // keep a stale outcome.
             if (dispatcher.DirectionRowWritten(upload: false))
             {
                 return;
             }
 
-            // LG-16 (operator decision 20.10.2026): a download held back by a spent allowance ran
-            // nothing, so it gets no row at all — least of all one carrying the seeder's sentence.
+// LG-16
             if (dispatcher.DownloadHeldByAllowance())
             {
                 return;
@@ -243,12 +216,7 @@ public class ScribeDownloadTask : IScheduledTask
         }
         finally
         {
-            //  (operator 14.12.2026: "Yes. Like upload please"): the same assurance the
-            // upload got with CF-18. If this task ends while its row still says
-            // "run", it is closed here with the result of the run. Measured on
-            // 13.12.2026: the download finished cleanly at 22:32:07 ("download: finished — lock
-            // released"), but the traffic light showed "failed" with "the row was still open at the next
-            // start — no end was recorded", because nobody had written the end to THIS row.
+// CF-18
             try
             {
                 var row = plugin.WorkerRuns.List()

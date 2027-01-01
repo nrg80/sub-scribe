@@ -8,10 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T161 / ST-04, ST-04: an archive is fetched once — for the whole run AND for the next run.
-// There is ONE cache since the operator order of 02.11.2026 ("nur noch den Platten-Cache"): the
-// disk cache. The run-scoped layer that used to sit in front of it is gone, so these checks
-// prove the remaining single layer covers both cases:
+// ST-04
 //
 //   inside a run   the second pass of the same archive is a hit, no second quota unit
 //   across runs    the same hit survives a new cache instance pointed at the same folder
@@ -333,9 +330,7 @@ internal static class Program
             "DL-15: pick by name, then the episode match — one shared order instead of one per route");
         string pipeSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
 
-        // DL-10 (operator order 12.11.2026: "Archive always as a whole. Into the cache, then unpack.
-        // Harmonise v2 paths"): every fetch goes through ONE helper, the archive is fetched
-        // whole, and no route fetches a single member url any more.
+// DL-10
         Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(Sources.SourceCapabilities caps, SubtitleCandidate cand, CancellationToken ct", StringComparison.Ordinal),
             "DL-10: one helper owns the way to the bytes");
         // SR-18: the path stays ONE helper, and it still asks for the entry id — now
@@ -351,11 +346,7 @@ internal static class Program
             "DL-10: one address — the pipeline no longer calls the v1 route at all");
         Check(!pipeSource.Contains("DownloadSubtitleFileAsync(want.Url", StringComparison.Ordinal),
             "DL-10: no member url is fetched on its own");
-        // DL-28 (operator order 12.11.2026): "Nach Abschluss des download runs, wenn ein sub für die
-        // betreffende lib herunterladen wurde, bitte die Funktion nach neuen und aktualisierten subs
-        // für die lib antriggern (kein Vollständiger jf database scan)." The run reports the files it
-        // wrote to the monitor, which makes the server look for new and updated files in exactly
-        // those paths — and it never starts the full database scan.
+// DL-28
         Check(pipeSource.Contains("TriggerLibraryRefreshForSavedSubtitles(summary);", StringComparison.Ordinal),
             "DL-28: the run end triggers the library update");
         // SR-23: a container counts in `SeasonPacksDownloaded`, not in `Downloaded` — the condition
@@ -376,8 +367,6 @@ internal static class Program
             "DL-28: nothing is replaced or force-saved — only new and updated files are looked at");
         Check(pipeSource.Contains("scan for new and updated files queued", StringComparison.Ordinal),
             "DL-28: the run says which library it queued");
-        // Operator decision 15.12.2026 ("Now a fixed feature, no longer toggleable"):
-        // the switch is gone — the hand-over is no setting any more.
         Check(!pipeSource.Contains("RefreshLibraryAfterDownload", StringComparison.Ordinal),
             "DL-28: the hand-over is fixed, no switch decides about it");
         Check(!pipeSource.Contains("archiveRoute", StringComparison.Ordinal),
@@ -386,10 +375,7 @@ internal static class Program
             "DL-10: no single-file shape behind the archive — a refused archive is the finding");
 
         Console.WriteLine();
-        // CF-22 (operator 26.11.2026: "Then please add extensive debug logging for all cache
-        // operations"): EVERY cache operation logs a line — hit, miss with
-        // reason, store with reason, trim, purge. Before it said nothing: the SubDL client had
-        // two lines on a channel Jellyfin does not write, the tvst client none at all.
+// CF-22
         Console.WriteLine("CF-22: every cache operation is logged");
         string logBasis = Path.Combine(Path.GetTempPath(), "cache-log-" + Guid.NewGuid().ToString("N")[..8]);
         var logRec = new Rec();
@@ -458,9 +444,7 @@ internal static class Program
         stumm.Configure(kleinBasis, 7, 1);
         Check(stumm.Enabled, "CF-22: without a logger the cache keeps working, it just says nothing");
 
-        // ── 7. SR-34: ALLES wird abgelegt — auch eine einzelne SRT ────────────────
-        // Operator instruction 12.12.2026: "we cache everything. Zips, season packs, single subs, what
-        // is not zipped gets zipped. Everything we download."
+// SR-34
         Console.WriteLine("7. SR-34: a plain body is wrapped and served again");
         var all = new ArchiveDiskCache();
         all.Configure(dir + "-alles", 14, 512);

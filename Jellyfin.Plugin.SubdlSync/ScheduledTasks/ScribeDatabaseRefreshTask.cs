@@ -107,9 +107,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubdlSyncDatabaseRefreshTask", Name);
 
-        // SR-28 (operator instruction 03.12.2026: "Include the database in the database reset and refresh"):
-        // the report database is maintained here, because this task also runs when
-        // no download takes place — retention time 65 days for every state, done or not.
+// SR-28
         try
         {
             var messages = new Data.ReportStore(plugin.DataFolderPath, _logger);
@@ -157,12 +155,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         try
         {
-            // DL-19 (operator order 06.12.2026, verbatim: "Additionally clean up for all caches in
-            // the db refresh. Audio cache in the db refresh"): every store previously cleaned up only ON
-            // WRITE. A store that sees nothing new for a long time therefore kept its old entries
-            // indefinitely — the refresh also runs when nothing is fetched, and now cleans
-            // every store by its own rules: envelopes (3 days / 128 MB), archive and
-            // extraction tracks (15 days / 256 MB), TMDB facts and raw answers (TM-20).
+// DL-19, TM-20
             try
             {
                 var cfg = plugin.Configuration;
@@ -263,11 +256,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     (removedPrunedSubtitles, removedPrunedMedia) = registry.PruneDeadMediaAndSubtitles(allItems);
                 }
 
-                // ---- Phase 1b (operator order 08.10.2026: "Alleinige Aufgabe database refresh") ----
-                // Media rows whose FILE is gone while the Jellyfin item is still there. This is the
-                // case the pipelines' file-missing give-up (QA-03) used to clean up after three failed
-                // runs; that mechanism is gone, so the refresh owns it now — and owns it better: it is
-                // keyed on the PATH, not on an item id, so it also reaches rows whose item is fine.
+// QA-03
                 //
                 // FAIL-SAFE FIRST, exactly like phases 3 and 4: every root the stored media paths live
                 // under must exist AND list cleanly. An unmounted volume reports every path as missing,
@@ -303,16 +292,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 progress.Report(50);
 
-                // ---- Phase 3: oshash cache paths ----
-                // LG-09 (operator 14.12.2026: "Debug level please"): the cleaner ran without a logger and
-                // therefore stayed silent about its inventory — 1,691 records were there, the log said nothing.
+// LG-09
                 var oshash = new Registry.OshashCache(db, _logger);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
-                // SR-28 (operator decision 03.12.2026): the cleaner of the pack rows is gone.
-                // It inferred non-existence from a missing container id and took
-                // verdict and proof of real packs with it; the gate now compares the version of the season
-                // and resets the source note instead of deleting it. Nothing remains here.
+// SR-28
 
                 // ST-02: verdicts without proof (duplicate-self-echo / duplicate-content, without a mark and
                 // without a known origin) are discarded — the pairs are open again and the
@@ -780,11 +764,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 continue;
             }
 
-            // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget and no longer
-            // makes a pair actionless. The filter that used to sit here called an item "not missing
-            // work" once its candidates had been gate-rejected enough times — a give-up the operator
-            // removed, and the reason a file with only badly ripped candidates was never searched
-            // again. Every open pair is actionable now.
+// DL-21
             var actionable = openPairs;
             if (actionable.Count == 0)
             {

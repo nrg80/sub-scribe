@@ -58,13 +58,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         Api.ExternalApiPacer.Configure(config.MinCallPauseSec);
 
-        // TM-03: the client identity travels with EVERY call this client makes — and it is not
-        // only a SubDL caller: the registrator hands this very HttpClient to TmdbImdbResolver, so
-        // the TMDb id lookups carry the same agent. Intended, per the operator decision recorded on
-        // DefaultUserAgent. The per-request header inside ScribeApiClient covers search, download
-        // and upload; the login call builds its own request and carried no agent at all (verified
-        // 10.10.2026: the call succeeds with the plugin agent, with the old one and with none), so
-        // the identity is set once here as the client's own default rather than at a fourth site.
+// TM-03
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ScribeApiClient.DefaultUserAgent);
 
         // SR-12/SR-13: the credential does NOT live here any more. Each engine sets it from its own file

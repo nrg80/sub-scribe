@@ -139,8 +139,7 @@ public class StatsProbe : ControllerBase
 
         RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
         RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
-        // LG-06 (operator, 14.12.2026: "take zip file, count contents"): what is counted is the
-        // submitted body. A single body with HI and plain text is TWO subtitles, not one.
+// LG-06
         RowPaar(
             "upload-single-hi-and-plain",
             (1, 2),

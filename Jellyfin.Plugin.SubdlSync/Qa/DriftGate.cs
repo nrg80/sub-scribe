@@ -358,10 +358,7 @@ public static class DriftGate
         string audioMap = "0:a:0",
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
-        // DL-19 (operator request 05.12.2026: "cache the audiosync preparation for 3 days 128mb
-        // ceiling"): the envelope depends on file and track, not on the subtitle. It is therefore
-        // stored ONCE per episode and read for the following candidates of the same episode — the
-        // audio comparison cost 22 s median on 05.12.2026, and an episode has several candidates.
+// DL-19
         if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] wasCached))
         {
             Pipeline.LogUtil.Detail(

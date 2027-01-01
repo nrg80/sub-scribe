@@ -77,8 +77,6 @@ public static class SourceSettingsSeed
             string file = SourceSettingsFile.PathIn(dataDir, key);
             if (File.Exists(file))
             {
-                // An existing file is an operator decision (or an earlier
-                // import) — it is not overwritten.
                 continue;
             }
 
@@ -113,9 +111,6 @@ public static class SourceSettingsSeed
                 [SubdlEngine.FieldAccount] = config.Username ?? string.Empty,
                 [SubdlEngine.FieldBaseUrl] = ScribeApiClient.ApiBase,
 
-                // "Prefer season zips" is new; there is no legacy value. The declaration's default
-                // is the value the operator named (on) — that is why it already stands here and
-                // not only once somebody reads the file.
                 [SubdlEngine.FieldPreferSeasonZip] = "true",
             }),
             (TvstEngine.SourceKey, TvstEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)

@@ -188,9 +188,7 @@ public class FileEntity
     /// </summary>
     public string FileId { get; set; } = string.Empty;
 
-    // ST-20 (operator correction 22.11.2026): the FILE CARRIES NO PACK. A file contains tracks in
-    // many languages, and a source's pack maintains ONE language (and HI) — the affiliation is
-    // therefore that of the track. ST-20: it also carries no display string any more; its id IS the text.
+// ST-20
 
     /// <summary>
     /// ST-21: the OSHash (size plus the first and last 64 KB). It is the property by which the file
@@ -452,10 +450,7 @@ public class TrackEntity : SubtitleState
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // ST-19 (operator correction 22.11.2026): THE PACK HOLDS THE MEMBERSHIP, not the track. A field
-    // `PackId` here was the fault that pulled all 315 tracks into the EN-HI pack: it came from the
-    // FILE, and a file carries tracks in many languages. The affiliation now stands in the
-    // mapping table `pack_track` (PackId, TrackId) — the pack's array, row by row and queryable.
+// ST-19
 
     /// <summary>
     /// ST-21: the TRACK NUMBER per file — from ONE number space for embedded tracks and sidecars,

@@ -15,10 +15,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-// RS-05: operator order 28.12.2026: "the API limit reached at subdl is different, it goes straight
-// into daily recovery". A 429 whose body names the daily allowance skips the retry ladder and is
-// handed to the caller immediately so that the source engine can read /api/v2/me and schedule the
-// daily-recovery fire.
+// RS-05
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 

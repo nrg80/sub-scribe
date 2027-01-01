@@ -111,19 +111,11 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
 
 
 
-        // SR-08 (operator instruction 21.11.2026: "Within tvst first the season zip, then single, then
-        // hi."): two lists, because it is two pages and three stages. `hits` carries the REGULAR page
-        // (stage 1 and 2), `hiTreffer` the HI page (stage 3). The HI hits are appended only at the end —
-        // they are collected where they arise (ZIP names, ear image), but passed on only after
-        // both regular stages are through.
+// SR-08
         var hits = new List<SubtitleHit>();
         var hiHits = new List<SubtitleHit>();
 
-        // SR-08 (operator instruction 21.11.2026): STAGE 1 is the season ZIP. Measured on a show S02:
-        // 27 files for 9 episodes in ONE ZIP per language (610.807 B), Regular and HI separated by `.HI.`.
-        // The ZIP lies in the disk cache (SR-10); the client's memo holds only the names
-        // (CF-22) — so the season costs ONE fetch instead of one per episode, and without holding the bytes
-        // for the whole run.
+// CF-22, SR-08, SR-10
         bool regulaerGedeckt = false;
         bool hiGedeckt = false;
 
@@ -197,10 +189,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // If both are covered, the episode page is not queried at all.
         if (!regulaerGedeckt || !hiGedeckt)
         {
-            // RS-17 (operator instruction 09.12.2026: "If it isn't even listed on tvst in
-            // the overview"): the season page lists PER EPISODE the languages that exist. If it does not name the
-            // wanted one, the single path is as hopeless as the package — and the page
-            // is not fetched for it. Measured on "The Middle" season 8: en and fr, no de.
+// RS-17
             if (!await _client.SeasonCarriesLanguageAsync(showId.Value, query.Season, language, cancellationToken)
                     .ConfigureAwait(false))
             {
@@ -407,15 +396,9 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
 
         if (ticket.SeasonPack)
         {
-            // SR-05 (operator specification 20.11.2026): a season pack goes to the
-            // season slot of the site as ONE zip (episode=0) — not as an episode without a number. The file must be a zip
-            // (otherwise the site would place an .srt in the season slot).
+// SR-05
             //
-            // CF-24 (operator 26.11.2026: "Yes, take it out"): the global
-            // pack switch formerly read here is gone. It had already been replaced on 23.11.2026 by the source's
-            // "Packs" switch (ST-29), but lived on as a parameter of this endpoint and rejected packs
-            // with a reason that no longer exists. Who may pack is decided by the source alone
-            // (PackSlot, ST-26) — the endpoint knows no switch any more.
+// CF-24, ST-26, ST-29
             if (!ticket.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 return new EndpointAnswer(
@@ -492,11 +475,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                     ticket.Release,
                     tmdb,
                     ticket.ImdbId,
-                    // UP-35 (operator instruction 17.11.2026: "Then put it into the comments in future"):
-                    // the episode title stands in the comment. The site builds the FILE NAME from its own
-                    // episode entry — visible on "Mo" S01E05: Jellyfin lists "Tombstone", the site shows
-                    // "Episode 5", and the name is not a field we send. The comment is the place where
-                    // the right title comes along.
+// UP-35
                     commentExtra: null,
                     doubleEpisode: ticket.DoubleEpisode,
                     hearingImpaired: ticket.HearingImpaired,
@@ -513,14 +492,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
         var result = await _client.UploadAsync(upload, _dryRun, cancellationToken).ConfigureAwait(false);
         var ok = !_dryRun && result.Status is >= 200 and < 300;
 
-        // TM-19 (operator decision 18.11.2026: "Do we need the identifier anywhere? If not
-        // it can go, we write none or our own"): reading the identifier back is GONE.
-        // TM-12 had built it in because the site returns no id on upload; it was read back
-        // from the episode page, with a 60 s deadline. Measured on 18.11.2026: **88 attempts, 0
-        // readable identifiers, ~15 s waiting each** — with a file of ~24 tracks that is six minutes
-        // of runtime for nothing. The number is needed nowhere: it only stands as a mark in the store
-        // ("uploaded for tvst"), and without it `MarkOf` writes the own mark
-        // `own:tvsubtitles:<Zeit>:<hex>`. The site is never addressed with this number.
+// TM-12, TM-19: reading the identifier back is GONE
         string? id = null;
 
         // SR-05: a successful pack writes its row — in ITS source, not in SubDL's.

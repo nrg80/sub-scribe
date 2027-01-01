@@ -126,8 +126,7 @@ internal static class ReportingRun
         Check(BrokenSubtitleReports.FindingFromGateFailure("runtime (span 2433s vs runtime 1290s (tolerance ±600s))")
               == BrokenSubtitleReports.RuntimeMismatch(2433, 1290, 600),
             "the runtime gate's numbers become the finding, the tolerance included (UP-51)");
-        // --- 2c. UP-51 (operator order 07.12.2026: "Please put the full uncut file name in the
-        // report and also the tolerance") — the report names the measured episode ------------------
+// UP-51
         Check((Comment(BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240)) ?? string.Empty)
                 .Contains(": cue span 2394s vs. runtime 1290s (tolerance ±240s).", StringComparison.Ordinal),
             "the tolerance of the runtime gate survives into the text");
@@ -323,13 +322,7 @@ internal static class ReportingRun
         string summaryLine = Regex.Match(pipeline, @"{Reported} reported \(\{ReportsDeferred\} deferred\)").Value;
         Check(summaryLine.Length > 0, "the run summary names reports and deferrals");
 
-        // -------------------------------------------------------------------------------------------
-        // DL-16 (operator order 10.11.2026): "for empty subs move the one-time refetch to ten seconds.
-        // Report only after the second failure." One empty answer proves nothing — it
-        // was measured that night: a release answered 200 with nothing and delivered 83,119 B a few
-        // hours later. So the candidate is asked once more, and only the second empty answer is a
-        // finding. Driven through the source of the real walk plus the REAL delta builder.
-        // -------------------------------------------------------------------------------------------
+// DL-16
         Check(pipeline.Contains("asking once more in 10 s (DL-16)", StringComparison.Ordinal)
               && pipeline.Contains("await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);", StringComparison.Ordinal),
             "DL-16: an empty answer is asked once more after ten seconds");
@@ -352,9 +345,7 @@ internal static class ReportingRun
         Check(pipeline.Contains("DownloadOutcome.None(\"candidate\")", StringComparison.Ordinal),
             "DL-15: a candidate dropped before any request starts from a verdict of its own, not the last one");
 
-        // DL-16 (operator order 10.11.2026: "Should the SDH path report" — yes): the SDH walk measures
-        // the same verdicts and filed nothing, because only the main path reported. The wordings come
-        // verbatim from the run of that morning, and the mapping is the REAL one.
+// DL-16
         string? hiStructureFinding = BrokenSubtitleReports.FindingFromGateFailure(
             "structure: monotonic=True min=200ms max=3579000ms");
         Check(!string.IsNullOrEmpty(hiStructureFinding),
@@ -375,13 +366,11 @@ internal static class ReportingRun
               && pipeline.Contains("string.Equals(row.SourceId, hiKennung, StringComparison.Ordinal)", StringComparison.Ordinal),
             "DL-16: the SDH finding is queued right there, not at a run end that only runs when nothing was saved");
 
-        // DL-15 (operator order 10.11.2026): a gate verdict died as soon as a LATER candidate saved
-        // the language, because the only flush sat behind "nothing was saved". It is filed where it is
-        // measured now — before the walk moves on.
+// DL-15
         int gateFact = pipeline.IndexOf("qaRejectedFacts[identifier] = new ReportFacts", StringComparison.Ordinal);
         // SR-28: the anchor names the head of the DL-15 site, not the mere abbreviation — a reference
         // to DL-15 in a later comment would otherwise shift the cut.
-        int gateFile = pipeline.IndexOf("DL-15 (operator order 10.11.2026)", StringComparison.Ordinal);
+        int gateFile = pipeline.IndexOf("// DL-15, DL-16", StringComparison.Ordinal);
         int runEndFlush = pipeline.IndexOf("if (!savedAny && attempts > 0)", StringComparison.Ordinal);
         Check(gateFact > 0 && gateFile > gateFact && runEndFlush > gateFile
               && pipeline[gateFile..runEndFlush].Contains("QueueReport(row);", StringComparison.Ordinal),
@@ -421,11 +410,7 @@ internal static class ReportingRun
         Check(flusch > 0 && abhaengen > 0 && flusch < abhaengen,
             "QA-16: reports are filed while the API trace is still attached");
 
-        // DL-03 (operator decision 25.11.2026: "C", then "7 min floor", then "only in percent with
-        // floor for series and movie", then "Please make the floor fixed, not configurable. Only the percentages
-        // einstellbar"): the window is a SHARE of the runtime with a FIXED floor under it. The two
-        // measured cases below are the REAL ones from the run of that morning — both were reported to
-        // SubDL under the fixed 600 s window, both carry 88 % and 91 % of their film.
+// DL-03
         Check(Jellyfin.Plugin.SubScribe.Qa.RuntimeWindow.FilmFloorSeconds == 420
               && Jellyfin.Plugin.SubScribe.Qa.RuntimeWindow.EpisodeFloorSeconds == 240
               && Jellyfin.Plugin.SubScribe.Qa.RuntimeWindow.FloorFor(false) == 420
@@ -464,10 +449,7 @@ internal static class ReportingRun
               && !Read(plugin, "Configuration/configPage.html").Contains("DownloadRuntimeToleranceEpisodeSec", StringComparison.Ordinal),
             "DL-03: the page carries the share and nothing else — no floor to type in");
 
-        // CF-14 (operator decision 25.11.2026: "Report subtitles in downloads can basically be completely replaced
-        // by the tickbox in the source windows"): the card decides, the old switch only survives as
-        // the fallback for a source file that says nothing. The behaviour is asked on the real switches, not
-        // read off the source text.
+// CF-14
         string meldeOrdner = Path.Combine(Path.GetTempPath(), "sub-scribe-report-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(meldeOrdner);
         Func<string?> vorherMeldeOrdner = Jellyfin.Plugin.SubScribe.Sources.SourceSwitches.DataFolder;
@@ -517,10 +499,7 @@ internal static class ReportingRun
         Check(!Read(plugin, "Configuration/configPage.html").Contains("ReportBrokenSubtitles", StringComparison.Ordinal),
             "CF-14: the download section carries no report switch any more — the card is the only place");
 
-        // ── SR-33 (operator order 01.12.2026: "Thought we had all this long ago"): the outcome
-        // of a report carries its reason. Measured on 01.12.2026 the same call answers with
-        // the correct id {"success":true,"state":"created"} — the blanket sentence claimed instead
-        // eight rejections that never happened.
+// SR-33
         var uhr = TimeProvider.System;
         var mitGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
             new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, uhr);

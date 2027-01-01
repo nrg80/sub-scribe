@@ -73,9 +73,7 @@ public sealed class TvstEngine : ISourceEngine
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // ST-29: the four options as a row at the top of the card, each with its own switch.
-        // The defaults are the operator's from 15.11.2026 (CF-13): download on, upload off — an
-        // upload leaves the machine and is therefore opt-in.
+// CF-13, ST-29
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false", Group: SourceField.Badges,
             Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
@@ -85,12 +83,7 @@ public sealed class TvstEngine : ISourceEngine
         new(FieldReportEnabled, "Report", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: "Sends a report for a broken subtitle of this source. Default: on."),
 
-        // ST-29 (operator announcement 22.11.2026: "Season zip toggle also for tvst"): level 1 of the search is
-        // the season ZIP — ONE fetch for the whole season instead of one per episode. The switch says whether
-        // this path is taken first; off means: only the single-episode path of the episode page.
-        // Operator instruction 25.11.2026: "Please also take the gui description for prefer season zips to the
-        // tvst window. And change the wording in both to prefer season pack" — same name, same
-        // help line as on the SubDL card (CF-10: at most 80 characters).
+// CF-10, ST-29
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
         // ST-30: the address is no longer a field — it is fixed in this build's client.
@@ -606,16 +599,7 @@ public sealed class TvstEngine : ISourceEngine
         var list = await _client.ShowsAsync(ct).ConfigureAwait(false);
         var exact = TvSubtitlesClient.ResolveShow(list, name);
 
-        // SR-27/SR-46: the series list carries NO year — "Trinity" from 2009 and "Trinity" from 2026 look
-        // the same there. Only the site search adds the period; only it can say whether the
-        // namesake starts in our year. If it does not, there is NO upload: that
-        // would be a foreign series (measured 03.12.2026: "Trinity Blood" was given the year 2026 this way).
-        // SR-37 (operator 23.12.2026: "Ok"): the years table answers the common case without any
-        // search. Measured: one fetch of tvshows.html (12,1 s, 2.825 series with years) instead of a
-        // 5–10 s search per series. Only the CLEAR case is taken here — the series stands in the list
-        // and its first air year IS our year. Everything else (a namesake, a different first year, a
-        // series the table does not carry) keeps the old way below, because that is where the
-        // first-year rule of SR-27/SR-46 lives.
+// SR-27, SR-37, SR-46
         if (year is int unserJahr && exact is int fromList)
         {
             try

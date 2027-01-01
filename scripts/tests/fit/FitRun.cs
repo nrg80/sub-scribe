@@ -3,19 +3,6 @@
 //
 // T119/T120/T121: the offset fit, driven on real files and on planted truths.
 //
-// Two-sided on purpose:
-//   A) PLANTED truths on a file the operator confirmed as good. A staircase is written
-//      into a copy, the fit runs, and the applied correction is compared with the
-//      planted truth PER CUE. A control with nothing planted must come out unchanged
-//      (T119).
-//   B) REAL files, compared against the PYTHON REFERENCE at
-//      /opt/data/drift-lab/RC/sy-1.0.0-rc1 — the artefact the operator listened to and
-//      accepted. Same audio, same cues: the segment offsets must agree. Agreement
-//      across two independent implementations is the strongest check available here,
-//      because it fails on a porting mistake that either side alone would share (T120).
-//   C) The two defects as arithmetic (T121): a window outside the audio is excluded
-//      rather than clipped, and the score is taken over the cue SPAN, not over one
-//      frame at the cue start.
 //
 // Usage: fitrun
 using System;
@@ -76,10 +63,6 @@ internal static class FitRun
 
         Console.WriteLine();
         Console.WriteLine("=== T120: real files, against the Python reference ===");
-        // The RAW files, not the ones on Jellyfin: the operator has already accepted
-        // corrected versions there, and a fit on an already-synced file correctly finds
-        // no gain — which would look like a porting failure. The Python reference ran on
-        // exactly these two files.
         RealCheck(
             "BCS S01E04 SDH",
             goodMkv,
@@ -549,8 +532,6 @@ internal static class FitRun
             }
         }
 
-        // The cues sit on the speech starts, except in [1800 s, 1980 s): there they are
-        // one second TOO LATE — exactly the error the operator hears.
         var starts = new List<double>();
         var ends = new List<double>();
         for (int k = 0; k < sprech.Count; k++)

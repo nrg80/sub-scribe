@@ -129,14 +129,7 @@ internal static class MediaNameParser
     internal static ParsedMediaName Parse(string fileName)
     {
 
-        // TM-25 (11.10.2026, operator decision): names that dress their letters in presentation forms
-        // ("[𝐜𝐅𝐩𝐑] 𝐃𝐀𝐅𝐓 𝐒𝐓𝐀𝐓𝐄 (𝟐𝟎𝟐𝟒)") hide EVERYTHING from the parser — the bold digits are not a year
-        // to any of the patterns below, so such a name yielded the whole string as title and no year
-        // (measured: 0 of 12 resolved). Folding is applied only when such a character is present, so
-        // ordinary names pass through byte-identical and nothing else can shift.
-        // ST-41 (24.11.2026): the same fold the archive side reads with (Text.TextFold) replaces the
-        // old Unicode normalization — that one needs ICU, so on a host without it this branch did
-        // nothing at all and the parser saw the dressed name anyway.
+// ST-41, TM-25
         fileName = TextFold.Normalize(fileName);
         if (string.IsNullOrWhiteSpace(fileName))
         {

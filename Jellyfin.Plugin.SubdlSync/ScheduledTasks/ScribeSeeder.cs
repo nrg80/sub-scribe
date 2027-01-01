@@ -394,11 +394,7 @@ public sealed class ScribeSeeder
                     snapshot.IdCandidates.Add(idCandidate);
                 }
 
-                // ST-08 (operator decision 15.12.2026: "The jf database is there for that"): no
-                // File.Exists on the media file. Whether the item exists is
-                // stated by Jellyfin — the second opinion from disk was a panic brake against
-                // a window in which the database lags behind anyway, and cost
-                // 2,748 stats per run.
+// ST-08
 
                 var qi = new QueueItem
                 {
@@ -433,9 +429,7 @@ public sealed class ScribeSeeder
                 // RT-08: the same for the loose .srt files beside the media.
                 long beforeObserve = itemTakt.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
-                // CF-25: the pass reports two numbers; the rename count is what the statistics line
-                // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
-                // operator asked about.
+// CF-25
                 _ = ObserveSidecarFacts(mediaPath); // CF-21: nothing is renamed any more, so nothing to count
                 profile.ObserveMs += itemTakt.ElapsedMilliseconds - beforeObserve;
 
@@ -467,21 +461,7 @@ public sealed class ScribeSeeder
                 // ChangedUtc stays the tombstone clock).
                 qi.SortCreatedUtc = item.DateCreated.ToUniversalTime();
 
-                // 12.09.2026 (user decision): the seeder only queues ACTUAL todo —
-                // items the pipelines would skip locally (settled uploads, refetch
-                // gap, nothing-missing downloads, QA-exhausted) never enter the
-                // queue. Defense in depth stays: the pipelines keep their checks.
-                // 13.09.2026 (user decision): a directed cycle seeds ONLY its
-                // direction — an upload-button fire must not fill the download
-                // queue (and vice versa).
-                // DL-07 (operator order 08.10.2026): the download queue fills exactly like the
-                // download switch allows it. `downloadAllowed` is that same kind of flag — lowered
-                // by the dispatcher when SubDL has no download allowance left — so a spent limit
-                // keeps items out of the queue the way switching the direction off does.
-                // TM-14: queuing asks the DIRECTION, not SubDL — otherwise a run fills with
-                // SubDL and leaves tvst on an empty queue (measured 15.11.2026: "0 download queued"
-                // although 27 episodes without ES subtitles were sitting there). `downloadAllowed` only says
-                // whether the SubDL account may still; if another source is there, it does not stop queuing.
+// DL-07, TM-14
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
                 long beforeDownTor = itemTakt.ElapsedMilliseconds;
@@ -526,12 +506,7 @@ public sealed class ScribeSeeder
                     long beforeHash = itemTakt.ElapsedMilliseconds;
                     try
                     {
-                        // RT-10 (operator 16.12.2026: "It is a waste for a small
-                        // task"): the scan built a NEW ContentHashRegistry per item — and every
-                        // fresh access reads the file-hash table again. CF-20 had already stopped
-                        // that for the source check but left the line before it in place;
-                        // measured, the scan thus cost 604 s for 2,771 titles (218 ms per title, of which
-                        // 489 s in the source check). Now ONE access applies per scan.
+// CF-20, RT-10
                         episodeHash = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
                             .GetMediaHash(mediaPath);
                     }
@@ -600,10 +575,6 @@ public sealed class ScribeSeeder
                 list.AddRange(withoutIds);
             }
 
-            // Operator order 08.10.2026: name ONLY the directions this scan covered. The scan is
-            // gated to one direction and leaves the foreign queue structurally empty, so formatting
-            // both counts unconditionally printed a hard `0` for the direction it was never asked
-            // about — read as "nothing to do" when the truth is "not asked".
             bool coversUp = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly;
             bool coversDown = dir != ScribeEventDispatcher.CycleDirection.UploadOnly;
             string covered = coversUp && coversDown
@@ -860,10 +831,7 @@ public sealed class ScribeSeeder
                 return false;
             }
 
-            // DL-21 (operator order 08.10.2026): the QA retry limit is the FIT's budget, so it no
-            // longer drops a pair out of the open list. A pair whose candidates were all gate-rejected
-            // stays open and is searched again — the burned-release memory (ST-12) keeps the run from
-            // re-fetching the same discards, and the download budget (DL-01) bounds each run.
+// DL-01, DL-21, ST-12
             var open = OpenPairsOf(item, mediaPath, targetRaw, config.DownloadOnlyMissing, probe, gateListing);
             LogUtil.Detail(
                 _logger,
@@ -1189,12 +1157,7 @@ public sealed class ScribeSeeder
         {
             var db = Plugin.Instance!.SharedDbContext;
 
-            // LG-09: every silent exit names its reason. Without this line, "0 upload
-            // queued" cannot be told from "nothing to check".
-            // UP-49 (operator 27.12.2026: "A title where nothing is open should not appear in the seeder
-            // at all — no line, no task"): the reason line is buffered while the sources are
-            // asked. Only when THIS item really has work (at least one source answers yes) the reasons of
-            // the other sources are printed. An item with nothing to do leaves no line at all.
+// LG-09, UP-49
             bool Nein(string reason, string file)
             {
                 string row = "[Sub Scribe-Seed] skip \"" + file + "\" — " + reason + " [LG-09]";
@@ -1258,16 +1221,7 @@ public sealed class ScribeSeeder
                 return true;
             }
 
-            // UP-36/UP-36 (operator decision 16.11.2026: "And the queue is only built from files
-            // whose source stamp is not closed?"): the queue arises from the open stamp.
-            // If the file is closed for this source — stamp present and track signature unchanged — it is
-            // not even queued here: no entry, no extraction, no API call. Exactly
-            // that makes the full pass cheap without needing a second (incremental) mode.
-            // The signature counts PAIRS, not tracks (UP-36), and the question is the same
-            // one the head of the run asks (IsCompleteFor).
-            // UP-36/UP-36 (operator correction 17.11.2026): signature and stamp ask PER TRACK, not per
-            // (language, HI) pair — the verdicts in the store hang on the position. The same signature as in the
-            // head of the run, otherwise one writes what the other does not read (PositionSignatureOf).
+// UP-36
             var seedPosen = textStreams
                 .Select(s => (
                     Position: allSubs.FindIndex(x => x == s),
@@ -1281,22 +1235,7 @@ public sealed class ScribeSeeder
                 return Nein("file mark closed for this source (IsCompleteFor)", Path.GetFileName(mediaPath));
             }
 
-            // ============================================================
-            // QA-13 (operator instruction 16.11.2026: "Check already in the seeder whether language / sub
-            // is already marked as uploaded. If yes skip. Check for subdl and tvst,
-            // each its own queue"): the SITE's language applies here already, not only in the
-            // chain (there since QA-13). If the site carries NONE of the tagged languages of this file,
-            // it can never get anything here — its mark stays empty forever, and the entry
-            // stood in its queue in every run anyway (measured 16.11.: Cunk on Cinema
-            // S01E01–E06, 6 entries, 22 languages each, 8 of them ID/HE/NO/TH/VI/HR/TL/ET, which tvst
-            // does not carry — 156 self-echo lines, 0 real uploads).
-            // Untagged tracks keep the entry open: their language is only known after
-            // extraction, and nothing is guessed.
-            // The rest of the check stays unchanged — the marks per source are still read by
-            // ArePositionsTerminalFor/CountKnownPairsFor (TM-14).
-            // ============================================================
-            // CF-23: the check applies to every source that carries a CLOSED language list — the
-            // source's language statement says so itself (SubDL carries none and stays open).
+// CF-23, QA-13, TM-14
             if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(source))?.Language?.Supported is not null)
             {
                 bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));
@@ -1561,13 +1500,7 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-            // CF-21 (operator order 25.12.2026): the switch does what its name says — with
-            // "language codes added" on, the scan WRITES the detected codes into the container.
-            // CF-21 had switched that write off on 13.12. and kept the detected language in the
-            // store only; the switch then no longer added anything, while the statistics still
-            // counted the file. The known cost is back: a tag write rewrites the file, changes its
-            // hash and forces the registry rows to move with it (QA-02) — which is exactly what the
-            // identity pair below handles.
+// CF-21, QA-02
             var resolved = gate.RunAsync(
                     mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
                 .GetAwaiter().GetResult();
@@ -1882,15 +1815,7 @@ public sealed class ScribeSeeder
                     //
                     // Detection needs no ffmpeg here: an .srt is plain text and is already in hand.
                     //
-                    // LG-10 (user decision 07.10.2026): the gate is `Allocate missing language codes`,
-                    // the SAME switch that governs the container write (QA-02). A rename allocates a
-                    // missing language code too — it writes it into the NAME instead of the container —
-                    // so two different switches for one act would let the operator ask for allocation
-                    // and still be left with a library that reads as unlabelled. It used to hang off
-                    // `UploadResolveUnd`, which is the UPLOADER's und-resolution switch on the Upload
-                    // tab: that decides whether the upload direction looks at an untagged stream, and it
-                    // was never the right owner of a seeder pass that serves BOTH directions. The
-                    // container path never consulted it either — this makes the two halves agree.
+// LG-10, QA-02
                     var config = Plugin.Instance?.Configuration;
                     if (config?.AllocateMissingLanguageCodes != true)
                     {
@@ -1923,11 +1848,7 @@ public sealed class ScribeSeeder
                 string contentHash = knownHash ?? Registry.ContentHashRegistry.ComputeHash(content);
                 string factPath = loosePath;
 
-                // CF-21 (operator decision 13.12.2026, "leave renaming entirely"): the seeder
-                // no longer touches any file. Up to here a loose <Film>.srt got a
-                // language code written into its name after language detection — the same treatment of
-                // a foreign file that CF-21 ended for the container. The detected
-                // language sits in the store; the name stays as the operator created it.
+// CF-21
                 if (wasUnlabeled)
                 {
                     LogUtil.Detail(
@@ -2032,13 +1953,7 @@ public sealed class ScribeSeeder
                 "[Sub Scribe-Seed] scan allocation (RT-10): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
                 allocMb, Items, Items == 0 ? 0 : allocMb / Items);
 
-            // LG-07 (operator order 25.12.2026: "measurement lines for seeder up and download,
-            // debug level in the plugin"): the phases alone could not answer where the time sat —
-            // "sources 464 s" names a block, not a cause. This line counts what the store did in it.
-            // Written with the [D] marker at INFORMATION, not at real debug level: Jellyfin filters
-            // a LogDebug record before the sink, so the first version of this line reached no log on
-            // production (measured 25.12.2026, 0 of 160,080 debug records written). The plugin's own
-            // mode stays the switch — the line appears exactly when LogMode is Debug (ST-34).
+// LG-07, ST-34
             var now = Data.StoreProbe.Take();
             var seitStart = now.Minus(ProbeStart);
             LogUtil.Detail(

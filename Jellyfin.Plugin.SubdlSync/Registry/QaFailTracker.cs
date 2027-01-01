@@ -60,18 +60,7 @@ public sealed class QaFailTracker
             return new List<string>();
         }
 
-        // The language comparison runs in LINQ-to-objects, NOT pushed down as SQL.
-        // No provider can translate string.Equals(..., StringComparison.OrdinalIgnoreCase) and
-        // emitted `(($.ItemId = @p0) AND (( = $.Language) = true))`, which failed the entire
-        // ST-15: no construct the database cannot translate may cross into a query.
-        // download cycle with "Invalid BsonExpression when converted from Linq expression".
-        // Same pattern as ContentHashRegistry.GetRejectedCandidates; the ItemId index still
-        // does the heavy lifting.
-        // DL-16 (operator order 09.11.2026): a reported candidate is SPENT. Once a defect is on
-        // file with SubDL there is nothing left to learn from the same package, and every further
-        // fetch costs a quota unit — so a row blocks as soon as it carries a report. An "empty"
-        // row without a report still blocks nothing: that is the case where the switch was off,
-        // and a single hiccup must not burn a candidate for good.
+// DL-16, ST-15
         return SourceStore.BadApplesOf(_db, subjekt, language)
             .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null)
             .Select(x => x.SourceId)

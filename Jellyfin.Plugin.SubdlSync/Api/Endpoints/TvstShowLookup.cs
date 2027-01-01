@@ -243,8 +243,6 @@ public sealed class TvstShowLookup
     /// <returns>The number, or null when no response shows it.</returns>
     private async Task<int?> FindShowIdAsync(string title, CancellationToken ct)
     {
-        // operator 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
-        // enough. Four attempts with 1 s / 2 s / 4 s pauses keep the total wait under 10 s and let the site settle.
         int[] delays = { 1000, 2000, 4000 };
         for (var attempt = 0; attempt <= delays.Length; attempt++)
         {

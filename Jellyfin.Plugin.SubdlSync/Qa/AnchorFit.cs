@@ -141,10 +141,6 @@ public static class AnchorFit
         int nullIndex = (int)Math.Round(MaxOffsetSec / GridSec);
         double ohne = median(passung, 0, rows.Length, nullIndex);
 
-        // RECURSIVE SPLITTING (operator note 06.12.2026: "Why 2 pieces? We constantly have
-        // multiple blocks because of ads"). Ad blocks produce several jumps in one
-        // episode, not one. That is why every section is checked again, and a cut is only
-        // placed when it clearly raises the gain — otherwise free choice overfits (see above).
         var pieceList = new List<(int From, int Index)>();
         Teilen(passung, 0, rows.Length, 0, pieceList);
         pieceList.Sort((a, b) => a.From.CompareTo(b.From));

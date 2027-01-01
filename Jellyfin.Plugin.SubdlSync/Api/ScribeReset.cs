@@ -120,18 +120,14 @@ public class ScribeReset : ControllerBase
                     }
                 }
 
-                // UP-26 (operator order 03.11.2026): the archive cache goes with the database. A reset
-                // says "forget everything"; keeping hundreds of megabytes of fetched archives behind
-                // would mean the next run serves files from a state that no longer exists anywhere.
+// UP-26
                 int purgedArchives = ArchiveDiskCache.PurgeDirectory(dataDir, _logger);
 
                 // TM-20: a reset means "forget everything" — the TMDb store is a file and is
                 // deleted along with it.
                 ApiSearchCache.Clear();
 
-                // LG-03 (operator order 12.12.2026: "Close gaps"): the measurement store of the
-                // audio matching previously sat in NO reset — the refresh pruned only expired rows,
-                // a "Reset all" left up to 128 MB of measurements behind. It now goes along.
+// LG-03
                 bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
 
                 // LG-03: the list of entries that disappeared from the library (purged-items.json)
@@ -485,9 +481,7 @@ public class ScribeReset : ControllerBase
         bool urteile = parts.Count == 0 || parts.Contains("both") || parts.Contains("verdicts");
         bool season = parts.Contains("pack");
 
-        // ST-43 (operator instruction 24.11.2026): "all entries of the file" — the only route that
-        // ALSO takes completed verdicts and the sidecars. `all` includes the other axes;
-        // afterwards the next scan sees the file as new.
+// ST-43
         bool all = parts.Contains("all") || parts.Contains("everything") || parts.Contains("file");
 
         try
@@ -551,9 +545,7 @@ public class ScribeReset : ControllerBase
                 var (s, v) = registry.ReopenForRetry(hash, stempel, urteile);
                 stampTotal += s;
                 verdictsTotal += v;
-                // SR-06: the reset applies to the FILE and the season it sits in — a remembered
-                // refusal of the season pack falls with it. Otherwise the episode would go up again and the pack
-                // would stay stuck on a refusal the operator has just withdrawn.
+// SR-06
                 packAbsagen += registry.ReopenPackRefusals(hash);
                 if (season)
                 {

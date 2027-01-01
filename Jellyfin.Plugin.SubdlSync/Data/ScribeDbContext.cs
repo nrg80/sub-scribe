@@ -1740,12 +1740,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
 
-            // LG-05 (operator instruction 12.12.2026: "Single subtitles downloaded (files/subs)"): the
-            // two sub numbers next to the file numbers. They reach an existing file additively,
-            // like the counters of CF-17 — and exactly this case was the defect on 12.12.2026: the
-            // first version raised the marker and forgot the columns, the fresh file had them from the
-            // model, the existing one did not, and the statistics answered empty, because every SELECT through
-            // the model failed on "no such column: DownloadedSubs".
+// CF-17, LG-05
             if (!existing.Contains("DownloadedSubs"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN DownloadedSubs INTEGER NOT NULL DEFAULT 0;");
@@ -1951,13 +1946,7 @@ public sealed class ScribeDbContext : IDisposable
 
             _db.Database.ExecuteSqlRaw("VACUUM;");
 
-            // ST-03 (operator order 10.10.2026): refresh the query statistics in the SAME pass.
-            // VACUUM shrinks the file; ANALYZE is what fills sqlite_stat1 — the row count and the
-            // rows-per-key average of every index — and sqlite_stat1 is what the query planner reads
-            // to pick an index. Without it the planner only guesses, and the guess is measurably
-            // wrong: on "MediaHash = ? AND Status = ?" against this schema it chose IX_embeds_Status
-            // before the statistics existed and IX_embeds_MediaHash after, and MediaHash is the
-            // selective one (13 rows per key against 29).
+// ST-03
             //
             // Its OWN try, deliberately: a statistics failure must NOT be reported as a failed
             // compaction. The file WAS shrunk at this point, and the outcomes below ("recovered",
@@ -2765,13 +2754,7 @@ public sealed class ScribeSqliteContext : DbContext
         Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
         Database.ExecuteSqlRaw("PRAGMA synchronous=NORMAL;");
 
-        // ST-47 (operator question 15.12.2026: "Are there generell recommendations how to handle a
-        // sqllite db to optimise pace and ram at the same time?"): the page cache is explicitly
-        // set to the default of 2 MB per connection (-2000 counts KiB; a positive value counted
-        // pages). Measured on 15.12.2026 on a file with 50,000 rows / 14.9 MB: cache_size
-        // 100 KiB to 100 MB change neither the runtime (0.46-0.54 s) nor the peak RSS — the
-        // operating system's page cache does the work, not SQLite. The cap stands here
-        // so that the value does not drift with another SQLite translation; it yields no more RAM.
+// ST-47
         Database.ExecuteSqlRaw("PRAGMA cache_size=-2000;");
     }
 

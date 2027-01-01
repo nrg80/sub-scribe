@@ -106,10 +106,6 @@ public sealed class WyzieEngine : ISourceEngine
         DisplayName = "wyzie.io",
         TabName = "wyzie",
         ShortName = "wyzie",
-        // The document at sub.wyzie.io/openapi.json (49 paths, read on 23.12.2026) carries no route
-        // that publishes a subtitle: POST /upload carries a VIDEO into the Censor pipeline, /sync
-        // re-times an own subtitle and never stores it. The upload slot therefore stays closed, and
-        // the operator's decision of 23.12.2026 ("3") leaves wyzie as a pure place to find subtitles.
         CanUpload = false,
         CanReport = false,
         ServesSeries = true,
@@ -118,11 +114,7 @@ public sealed class WyzieEngine : ISourceEngine
         // Every row carries `isHearingImpaired`, and `hi=true` asks for the variant.
         CanHearingImpaired = true,
 
-        // SR-39 (operator 23.12.2026: "Can hi and non-hi also be combined in one search?"): the open answer already carries BOTH sides — measured the same day on
-        // three titles: tt0118715 open 163 rows with 18 HI vs `hi=true` 18 rows, none missing;
-        // tt0898266 S01E01 103 rows with 2 HI vs 2, none missing; tt0212671 S04E22 28 rows with 1 HI
-        // vs 1, none missing. So the second request bought nothing. The cache asks once without the
-        // marker and narrows the side locally afterwards.
+// SR-39
         SearchSweepsBothHiSides = true,
 
         // One row = one file. No season archive was measured and none is claimed.
@@ -133,8 +125,6 @@ public sealed class WyzieEngine : ISourceEngine
         // sources with a wired download endpoint, and that catalogue is fed by this flag.
         UsesEngineEndpoint = true,
 
-        // The interface is searched by IMDb or TMDb id; a title search does not exist there, and the
-        // operator's rule is explicit: "only via imdb or tmdb id" (20.12.2026).
         SearchesByImdb = true,
         SearchesByTmdb = true,
         SearchesByName = false,
@@ -188,8 +178,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         Capabilities = Seat with
         {
-            // SR-39: the season question only when the operator turned it on — the capability is
-            // what makes the answer store ask a season in one key instead of one per episode.
+// SR-39
             SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? false,
             Diagnostics = new WyzieDiagnostics(_client),
         };
@@ -223,9 +212,7 @@ public sealed class WyzieEngine : ISourceEngine
             // source first, exactly as at subsource.net.
             new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
                 Group: SourceField.Badges),
-            // CF-10/SR-44 (operator instruction 20.12.2026: "please use sub.wyzie/redeem as a link like
-            // all the others, omit the word free"): the address is a link like on the
-            // other cards, and the sentence says key, not free key.
+// CF-10, SR-44
             new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty,
                 Required: true,
                 Help: "Key at sub.wyzie.io/redeem.",
@@ -235,9 +222,7 @@ public sealed class WyzieEngine : ISourceEngine
 
         foreach (string library in FreeSources)
         {
-            // SR-44 (operator instruction 20.12.2026: "free next to each other, pro below"):
-            // the libraries stand as two strips — the free four in one row, the nine Pro ones in the
-            // next. The caption carries the word, the switches carry only their codename.
+// SR-44
             fields.Add(new SourceField(
                 library,
                 library,
@@ -258,16 +243,13 @@ public sealed class WyzieEngine : ISourceEngine
 
         fields.Add(new SourceField(
             FieldAiTranslations,
-            // SR-44 (operator finding 20.12.2026: "german text has landed in the wyzie gui again"):
-            // the page is English — the label and its help sentence follow.
+// SR-44
             "AI translations",
             SourceFieldKind.Switch,
             Default: "false",
             Help: "Includes machine-translated rows. Off: machine=exclude."));
 
-        // SR-39 (operator 23.12.2026: "Also with pack switch for wyzie"): the same "Packs"
-        // switch the other sources carry. Off by default, because the document names the price of the
-        // season question — "episodes x one search", charged up front for the whole season.
+// SR-39
         fields.Add(new SourceField(
             FieldPacksEnabled,
             "Packs",
@@ -313,8 +295,6 @@ public sealed class WyzieEngine : ISourceEngine
         string? identifier = request.ImdbId;
         if (string.IsNullOrWhiteSpace(identifier) || !identifier.Trim().StartsWith("tt", StringComparison.OrdinalIgnoreCase))
         {
-            // Operator instruction 20.12.2026: "search via wyzie.io please only via imdb or tmdb id"
-            // — measured: a bare number IS the TMDb id (603 answers The Matrix), a title is never asked.
             string? tmdb = request.TmdbId;
             identifier = !string.IsNullOrWhiteSpace(tmdb) && tmdb.Trim().All(char.IsDigit)
                 ? tmdb.Trim()
@@ -356,14 +336,7 @@ public sealed class WyzieEngine : ISourceEngine
             }
         }
 
-        // SR-39 (operator 23.12.2026: "Season plus languages all hits and the candidate list into the
-        // api cache"): ONE question for every language. The service's own document says `language` is
-        // "comma separated: ISO 639-1 codes (en) or BCP 47 tags (pt-BR, zh-TW, es-419)" and that a
-        // search costs "1 request per source" — the language list is free. The first build of this
-        // requirement dropped the parameter and narrowed locally; the service then answered rows in
-        // every language and the local table dropped all of them (measured 24.–26.12.2026: 706
-        // answers, 0 candidates). The languages therefore travel WITH the query, and the local check
-        // below runs as a second look only.
+// SR-39
         var requested = new HashSet<string>(StringComparer.Ordinal);
         foreach (string language in request.Languages)
         {
@@ -393,11 +366,7 @@ public sealed class WyzieEngine : ISourceEngine
                 "wyzie.io knows none of the languages this request names"));
         }
 
-        // SR-39 (operator 23.12.2026: "Build it please"): the season question. The interface offers
-        // ONE call for every episode of a season (`/search/season`, documented in
-        // sub.wyzie.io/openapi.json) — the answer carries, per episode, the subtitle the service itself
-        // picked. The price is named by the document as well: episodes × one search, charged up front,
-        // which is why the switch is off by default and why the operator decides per source.
+// SR-39
         if (Capabilities.SearchTakesSeasonAlone
             && request.IsSeries
             && request.Season is > 0
@@ -470,8 +439,7 @@ public sealed class WyzieEngine : ISourceEngine
                 continue;
             }
 
-            // LG-06 (the same rule as at subsource.net): a row the service marks as
-            // machine translated is not a candidate unless the operator asked for them.
+// LG-06
             if (ExcludeMachine && (hit.Machine || hit.Ai))
             {
                 continue;

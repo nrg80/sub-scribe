@@ -126,17 +126,7 @@ public sealed class SubtitleCoverage
         // 1. The files beside the media file. Each name states its own data — including forced,
         //    which is why the listing carries all three parts (ST-06).
         //
-        // DL-21 (operator order 09.11.2026: "ok is only once a version exists that passed the
-        // significance … of course only if auto sync is on. If off we can close
-        // with the first 51 download"): while the audio fit is ON, a file from the
-        //    reserved ORIGINAL block (51–99) is NOT evidence. An original is the untouched download kept beside a correction — it exists
-        //    because the alignment was refused, so counting it would report a language as covered
-        //    by the very file that proved it wrong. The pair stays open and a later candidate gets
-        //    its chance; the original keeps sitting there as the fallback it is. Names without a
-        //    slot (written before DL-20) are not in either block and still count.
-        // ST-08: the caller can read the name list ONCE per item and pass it in here;
-        // then the directory listing drops away. During a run it is even switched off entirely
-        // (`listDirectory: false`) — the seeder wrote those rows seconds earlier.
+// DL-20, DL-21, ST-08
         //
         // ST-08 (b) — until 15.12.2026 only asserted, not implemented: if BOTH the list and the directory
         // were missing, NO evidence at all was available here, the store rows were read nowhere

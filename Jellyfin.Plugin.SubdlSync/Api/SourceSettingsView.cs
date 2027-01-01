@@ -110,16 +110,11 @@ public sealed record SourceEntryView(
     string Key,
     string DisplayName,
 
-    // CF-14 (operator wish 25.11.2026: "We could introduce abbreviations for the tabs SubDL, tvst, mst"):
-    // the tab carries the source's abbreviation, the card header continues to carry the full name. It comes from
-    // the source's capabilities (SourceCapabilities.Tab), not from a list in the page.
+// CF-14
     string TabName,
     bool Configured,
 
-    // ST-32 (operator finding 22.11.2026: "The on under change order never goes off"): the indicator of the
-    // order showed "configured" — that is, only whether the file is complete. Whoever switches both directions
-    // of a source off still reads the file as complete, and the indicator stayed on "on".
-    // "Participates" is the right statement: configured AND at least one direction open.
+// ST-32
     bool Participates,
     string? Hint,
     string? File,
@@ -231,23 +226,14 @@ public static class SourceSettingsView
         var merged = new Dictionary<string, string>(current.Stored, StringComparer.Ordinal);
         var writtenCounts = new List<string>();
 
-        // SR-20: what was explicitly cleared in THIS call. A mandatory field that the operator
-        // is deleting right now is therefore not "missing" but "gone" — the source then shows as not
-        // configured (`Configured: false`), and that is a valid statement, not an error.
+// SR-20
         var geloescht = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (KeyValuePair<string, string?> paar in updates ?? new Dictionary<string, string?>())
         {
             SourceField field = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
 
-            // SR-20 (operator instruction 29.11.2026: "Please fix secret fields"): a secret could
-            // NOT be deleted via this route — neither with `null` nor with `""`; both were
-            // silently ignored (`written: []`), the old value stayed in the file.
-            // Now two separate statements: `null` means "I say nothing about it" and leaves the value
-            // standing; the explicitly empty text means "delete it" and removes the entry. The page
-            // only ever sends a secret when something was really typed (ST-33/CF-15), so
-            // an empty field cannot come from there — but for scripts and the operator the way
-            // is open.
+// CF-15, SR-20, ST-33
             if (field.IsSecret && paar.Value is null)
             {
                 continue;
@@ -395,9 +381,7 @@ public static class SourceSettingsView
         bool eingerichtet = settings.IsConfigured;
         if (!settings.IsConfigured)
         {
-            // ST-30 (operator announcement 22.11.2026: "Too much talk in sources gui description."): brief,
-            // english, without lecturing. The page is English; a German sentence in the middle of the card was
-            // the most conspicuous remnant of the old implementation.
+// ST-30
             hintText = "Not configured: " + settings.Problem + ".";
         }
         else
@@ -415,12 +399,7 @@ public static class SourceSettingsView
         // then the legacy value, then the source default — exactly as the run decides via
         // SourceSwitches.UploadOn / SourceSwitches.DownloadOn.
         //
-        // SR-24 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
-        // off, the order indicator green anyway): a direction may only count if the source
-        // has it AT ALL. The fifth source cannot upload (`CanUpload = false`), so it never
-        // writes an `uploadEnabled` into its file — the fallback "file says nothing = on" turned that into
-        // a yes and kept the indicator green although both existing directions were off. The card said
-        // "Download off", the order said "on": two statements about the same source.
+// SR-24
         bool kannUpload = engine.Capabilities.CanUpload;
         bool uploadDirection = kannUpload && SourceSwitches.UploadOn(key, config);
         bool downloadDirection = SourceSwitches.DownloadOn(key, config);

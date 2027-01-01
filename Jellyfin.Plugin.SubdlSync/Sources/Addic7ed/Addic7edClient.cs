@@ -209,9 +209,7 @@ public sealed class Addic7edClient
             return Addic7edResolve.Nothing(0, "no name");
         }
 
-        // SR-37 (operator order 23.12.2026: "Can this be cached?"): the site's OWN number for
-        // this name is remembered once — measured in one prod run: 43 requests of 10 to 38 s, all of
-        // them the same series resolved again. Only a number the site really named is stored.
+// SR-37
         if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? rememberedValue)
             && !string.IsNullOrWhiteSpace(rememberedValue))
         {
@@ -335,11 +333,7 @@ public sealed class Addic7edClient
             + "&langs=" + Uri.EscapeDataString(langs)
             + "&hd=-1&hi=-1";
 
-        // SR-37 (operator 23.12.2026: "Then improve Addic7ed"): the season table is a page about
-        // the SERIES and the season, not about the file — measured the same day: 6.3 s for German and
-        // 7.5 s for English, paid again for every single episode of that season. It therefore goes into
-        // the answer shelf (one hour, as every other page answer), and an episode of the same season
-        // reads it instead of asking again.
+// SR-37
         string pageKey = showId.ToString(CultureInfo.InvariantCulture) + "|"
             + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
 

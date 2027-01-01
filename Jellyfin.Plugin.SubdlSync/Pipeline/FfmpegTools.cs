@@ -292,11 +292,7 @@ public static class FfmpegTools
                 return (result, -1);
             }
 
-            // UP-03 (operator approval 18.11.2026, "yes"): a cancellation now REALLY ends ffmpeg.
-            // Previously only the wait broke off (`WaitForExitAsync(ct)`), the process kept running and
-            // wrote into a directory that the finally block had just deleted — invisible in the
-            // regular run, with the lookahead run (ExtractionLookahead) it would be an
-            // orphan process that overtakes the next extraction.
+// UP-03
             string stderr;
             try
             {

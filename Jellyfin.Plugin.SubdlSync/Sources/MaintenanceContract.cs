@@ -278,11 +278,7 @@ public sealed record SourceQuotaAnswer(
     int Remaining = -1,
     DateTimeOffset? ResetAtUtc = null,
     string? Reason = null,
-    // SR-22 (operator task 29.11.2026: "now SubDL needs plan: free, Opensubtitles plan: XXX"):
-    // Every source names its plan ITSELF — "Sub leecher" at opensubtitles.com, "Free" at subdl.com.
-    // The name is not invented in the UI and not looked up from a list in the plugin:
-    // it is what the source says about the account that delivered the numbers. null means "this
-    // source names no plan" — then none stands there either.
+// SR-22
     string? Plan = null)
 {
     /// <summary>

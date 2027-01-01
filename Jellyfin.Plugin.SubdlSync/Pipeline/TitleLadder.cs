@@ -133,9 +133,7 @@ internal static class TitleLadder
         if (!dryRun && !lastFault && !onlyFromShelf)
         {
             Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(source, titleId, lastReason ?? "?");
-            // ST-46/TM-18 addendum (operator 29.11.2026: "we can no longer close on pause"):
-            // the lock is a pause. The line therefore names the date on which the title comes back
-            // of its own accord, instead of claiming "for good" (that was the state before ST-46).
+// ST-46, TM-18
             DateTime awayAgain = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(
                 DateTime.UtcNow,
                 Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.KeyOf(source, titleId));

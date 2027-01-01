@@ -391,9 +391,6 @@ public sealed class OpenSubtitlesClient
             fields.Add("languages=" + string.Join(",", query.Languages));
         }
 
-        // ai_translated is documented (include|exclude). The site defaults to `include`; the
-        // engine explicitly sends `exclude` as long as the operator does not allow machine-translated
-        // subtitles — otherwise subtitles he switches off at SubDL would mix in.
         if (query.AiTranslated is { Length: > 0 })
         {
             fields.Add("ai_translated=" + query.AiTranslated);
@@ -610,14 +607,9 @@ public sealed class OpenSubtitlesClient
     /// <returns>The account's numbers, or the reason.</returns>
     public async Task<OsAccount> AccountAsync(CancellationToken ct, bool freshSignIn = false)
     {
-        // SR-21 (operator instruction 30.11.2026: "Do not cache the login traffic light. Not for subdl, not for
-        // os."): the traffic light really logs in. Until here it took the token from the
-        // process store (valid for 24 hours) — a changed password thus stayed invisible, and the
-        // traffic light said "OK" to a session nobody could substantiate.
+// SR-21
         if (!await SignInAsync(force: freshSignIn, ct).ConfigureAwait(false))
         {
-            // The login status is the reason — "no access stored" and "the source is throttling"
-            // are two different pieces of information, and the operator should be able to tell them apart.
             return new OsAccount(LastStatus, 0, -1, null, string.Empty, false,
                 HasCredentials ? "sign in failed (HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture) + ")" : "no credentials");
         }

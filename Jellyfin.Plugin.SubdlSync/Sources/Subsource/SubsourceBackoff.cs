@@ -93,9 +93,6 @@ public static class SubsourceBackoff
             return Addition(MinuteLow, MinuteHigh, anteil);
         }
 
-        // Operator announcement 01.12.2026: only the minute window is waited out ("wait until reset plus 3
-        // plus 5 seconds"). Nobody waits out an hour or day window — the source drops out of
-        // the chain for the rest of the run; the day budget sets its fire from DayRecoveryOffset.
         return TimeSpan.Zero;
     }
 

@@ -488,11 +488,7 @@ public sealed class UploadPipeline : IPackFiller
     /// </summary>
     public bool IsArrivalRun { get; set; }
 
-    // UP-20 (operator order 02.11.2026): there is no per-trigger difference left. Every run — arrival,
-    // refetch, manual, scheduled — asks the SAME question: are the episodes this run queued the whole
-    // season? If yes, a pack is built out of those items and nothing else; if no, the run stays a single
-    // uploader. The old fill-only route (a container assembled from what an earlier run had left in the
-    // store) is gone: it produced packs out of material no run had touched.
+// UP-20
 
     // ── RT-05: queue-driven operation (user decision 12.09.2026) ───────────
     // Same contract as the download pipeline: QueueFilter restricts the item
@@ -570,9 +566,7 @@ public sealed class UploadPipeline : IPackFiller
         var tvstHttp = ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout);
         _tvstClient = new Api.TvSubtitlesClient(tvstHttp);
 
-        // QA-10 (operator order 17.11.2026: „And logging for uploads?"): the upload direction of
-        // the tvst family is traced too — the same two Debug lines per request as SubDL, so an upload
-        // run proves which address it posted to and what came back.
+// QA-10
         _tvstClient.DebugTrace += OnApiTrace;
 
         // TM-14: the same for the film address of the family — one client, one resolver, one run.
@@ -633,20 +627,14 @@ public sealed class UploadPipeline : IPackFiller
     {
         var summary = new RunSummary();
 
-        // LG-07 (operator order 18.11.2026: „Also please introduce diagnostic points (log level detail) for the
-        // whole upload lookahead (pack etc.) and the download."): the run itself is measured,
-        // not only the single track. The lines stand on `Detail` (i.e. in the Debug log mode) and name
-        // the duration per section: item list, pack phase, item loop, run total.
+// LG-07
         var runClock = System.Diagnostics.Stopwatch.StartNew();
 
         // ST-34: the counters of the sources begin with THIS run; the summary line stands in the finally,
         // so also after an abort.
         Sources.SourceTraffic.BeginRun(_sources.Keys);
 
-        // UP-27 (operator order 02.11.2026, "cancel existing jobs already at upload start"):
-        // an order left over from an earlier run is dropped the moment THIS run starts. It would fire
-        // against state this run is about to change, and the run's own end sets the new moment — so the
-        // order is cancelled here and armed again in the finally below.
+// UP-27
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.CancelUploadPostprocessing("upload run started");
 
         // TM-15: the creation lock of the tvst show resolution is valid per run, not per process — here is
@@ -715,12 +703,7 @@ public sealed class UploadPipeline : IPackFiller
         watchdog.Heartbeat();
         watchdog.Start();
 
-        // LG-01 (fixed 09.09.2026): run START is Normal-level (user decision) —
-        // critical errors, rate limits, run started/finished.
-        // (10.09.2026): moved AFTER CollectItems — FilesSeen was always 0 here,
-        // logging "0 items queued" although the scan runs 15 lines later and found 304.
-        // UP-25 (operator order 02.11.2026): one spelling for the mode. Inline it is the lowercase
-        // word "dry" (as in the workers line), on an event line it is the prefix "DRY-RUN".
+// LG-01, UP-25
         LogUtil.Normal(_logger, _config.DryRun
             ? "[Sub Scribe] upload: started, dry"
             : "[Sub Scribe] upload: started");
@@ -774,22 +757,14 @@ public sealed class UploadPipeline : IPackFiller
         _allPacksSource.Clear();
         _packAbsorbed.Clear(); // UP-20: the memory of this run's packs, not the previous run's
 
-        // UP-33 (operator finding 06.12.2026: „The upload shows strange percentages"): the lookahead of the
-        // season packs reported nothing at all, which is why the line stood at „0 of 244 (0.0 %)" for 10 minutes.
-        // It now reports its pairs (phase „packs"), and the single-item loop afterwards restores
-        // the queue denominator. Its size is noted here ONCE, before the lookahead
-        // changes the denominator.
+// UP-33
         int workQueue = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).QueueTotal;
 
         // QA-06: the library is read block by block — identifiers and slot fields per block, no
         // object stays alive beyond the block. Until 12.4.2.157 a list of all
         // 2,765 Jellyfin objects stood here, which the run carried along until its end.
         //
-        // UP-04 (operator 16.12.2026: „I only need to extract what I hand to the engine
-        // "): if there is a queue, ONLY it is resolved — one object per entry,
-        // no library walk. Measured on 16.12.2026: an upload run with 19 entries read 1,701
-        // objects (3,683 ms) and thereby touched the whole library, although 1,687 of them were
-        // skipped immediately.
+// UP-04
         var items = new List<UploadSlot>();
         if (QueueFilter is { Count: > 0 })
         {
@@ -876,43 +851,18 @@ public sealed class UploadPipeline : IPackFiller
         // library holds are exactly the episodes that aired (IMDb, TMDB as the fallback). A run that
         // sees only part of a season does not make it incomplete — the folder decides, not the queue.
         //
-        // UP-20 (operator order 02.11.2026): "refetch and manual: single upload first, then
-        // season pack". Nothing is held back for a pack any more. Every position goes up the SINGLE
-        // way first, and the pack is assembled at the END of the run out of what is in the store by
-        // then — this run's own uploads included — deleting the singles it absorbs (UP-19). An
-        // arrival run builds NO pack at all — not from the library and not from its own arrivals
-        // (ST-36, below; the UP-20 branch that packed a run's own episodes is gone).
+// ST-36, UP-19, UP-20
         SeasonPackCoordinator? packCoordinator = null;
         IReadOnlyDictionary<(string ImdbId, int Season), IReadOnlyList<int>> completeSeasons
             = new Dictionary<(string ImdbId, int Season), IReadOnlyList<int>>();
-        // ST-36 (operator order 22.11.2026: "Season packs only on refetch and manual runs (so
-        // not on arrival runs) — and the same for all sources"): the UP-20 branch that let an
-        // arrival run pack its own episodes is gone. An arrival run now takes no pack scope at all; it
-        // says so in one line and uploads single. Only a full, refetch or manual run asks the
-        // completeness question over the library.
-        // ST-29 (announcement 23.11.2026: "Upload tab / upload season packs can then be dropped. Packing one
-        // means upload and download for packs of the respective endpoint, ok"): the global
-        // pack switch of the GUI no longer exists. Packing happens when at least one source has
-        // its "Packs" switch open — and only those that have it open are addressed (PackSlot).
+// ST-29, ST-36, UP-20
         if (PackSlotSources().Count > 0)
         {
             if (IsArrivalRun)
             {
-                // ST-36 (operator order 22.11.2026: „Season packs only on refetch and manual runs
-                // (so not on arrival runs) — and the same for all sources"): an arrival run
-                // gets NO pack scope any more. Until 12.3.3.0 UP-20 applied here — the arrival run
-                // packed its own episodes when they happened to be a whole season. That was the
-                // source of the inequality: the same run built two SubDL packs on 21.11.2026 at 09:58
-                // (Sample Show S02, regular 524,500 B and HI 574,748 B), while tvsubtitles.net in the same
-                // run was excluded with „stays with a full run". Whoever arrives uploads single;
-                // whoever packs is the refetch or the manual run.
+// ST-36, UP-20
                 //
-                // CF-24 (operator 26.11.2026: „Yes. Should have been that way long ago"): the question stands BEFORE the
-                // check, not after it. Until 12.3.8.65 `CompleteSeasonsAsync` ran first and the
-                // arrival branch threw the result away — measured in the arrival run 26.11.2026:
-                // "RUN upload — pack phase done after 166343 ms", containing 128 seasons with at least
-                // two episodes, 1,093 verdict lines over 124 seasons, 1,084 language pairs and 85
-                // candidates, all for nothing. An arrival run does not ask the completeness question.
+// CF-24
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] arrival run — no season pack, the episodes go up single and the season stays with the next full, refetch or manual run (ST-36).");
@@ -921,10 +871,8 @@ public sealed class UploadPipeline : IPackFiller
             else
             {
                 completeSeasons = await CompleteSeasonsAsync(runCt).ConfigureAwait(false);
-                // UP-20 (operator approval 20.11.2026: „Yes. But only for the full run, refetch or
-                // manual") — a full run packs from the LIBRARY and the store, not from its
-                // queue. Before, the same narrowing applied here as on the arrival run: the run at
-                // 05:05 had 71 complete seasons in front of it and 0 packs in the result.
+// UP-20
+                // Pack building first, then single uploads: the pack phase runs before the item loop.
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] full run — the pack scope is the library: {N} complete season(s); the packs are assembled from the store at the end of this run (UP-20).",
@@ -1018,8 +966,7 @@ public sealed class UploadPipeline : IPackFiller
         // a release match skips them. No extra 8000-item fetch needed; also 's
         // blanket (imdb, episode, lang) skip would block desired second releases.
 
-        // UP-20 (operator order 03.11.2026): "Pack building first, then single uploads. On pack building
-        // identified single uploads, remember the single upload for later."
+// UP-20
         //
         // The pack is built and sent FIRST, out of the queued episodes of this run. Only afterwards do
         // the single uploads run — and they skip every position a pack of this run already carries,
@@ -1032,29 +979,12 @@ public sealed class UploadPipeline : IPackFiller
             // planning does not. Only that way can one see which of the two parts holds the time.
             var fuellTakt = System.Diagnostics.Stopwatch.StartNew();
             int fillAttempts = 0;
-            // LG-10 (operator 19.11.2026, after „Was a season pack built now?" — no, and in the log
-            // only the candidate line stood for the season): here it is counted per season whether the
-            // planning had a pair for it at all. Seasons without a pair get their one line further down.
+// LG-10
             var geplantProStaffel = new Dictionary<(string ImdbId, int Season), int>();
 
-            // SR-05 (operator order 20.11.2026: „one slot per pair"): ONE slot per pair, holding BOTH
-            // sources. Until 12.2.0.8 two separate phases ran — first the SubDL packs, then the
-            // tvst packs —, and the members were collected twice and judged twice.
-            // Now the coordinator collects ONCE (FillAsync), and the pipeline sends from that to
-            // EVERY source of the slot SIMULTANEOUSLY (SendAsync per source, Task.WhenAll).
+// SR-05
             //
-            // Which sources stand in the slot is decided by the run and the switches, not by the pair:
-            //   • an arrival run does not pack at all — it uploads single and leaves the season to the
-            //     next full, refetch or manual run (ST-36, formerly UP-20),
-            //   • the second source depends on ITS upload switch (TM-14),
-            //   • the source's "Packs" switch applies to BOTH directions (ST-29, formerly the global
-            //     switch UploadSeasonPacks from SR-05 — it no longer exists since 23.11.2026).
-            // ST-36 (operator order 22.11.2026: „Season packs only on refetch and manual runs —
-            // and the same for all sources"): the slot no longer asks which KIND the run is. An
-            // arrival run never arrives here with a scope anyway (above, ST-36), and for the sources only
-            // the source switch applies. Thus the slot reports the same sources symmetrically for every
-            // run in which packing happens at all — before, tvsubtitles.net was left out on every arrival run
-            // although the run on 21.11.2026 at 09:58 built two SubDL packs.
+// SR-05, ST-29, ST-36, TM-14, UP-20
             var slotSources = PackSlotSources();
             // ST-26: the REASON too names no source name any more — the registry says whom its
             // switch keeps out of the slot (formerly: a comparison against `PackEntity.TvSubtitlesSource`).
@@ -1066,10 +996,6 @@ public sealed class UploadPipeline : IPackFiller
 
             var packPaare = PlanPacksFromStore(completeSeasons, sources: slotSources);
 
-            //  (operator order 20.11.2026: „Definitely log tvst pack building and transmission
-            // "): the phase names itself at the Normal level — with the number of pairs, the scope
-            // and the sources of the slot, and if a source is not among them, with its reason. Before
-            // it was completely silent when the upload switch of tvsubtitles.net was off.
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] PACK — one slot per pair (SR-05): {Count} pair(s) to build, {Seasons} complete season(s) in scope, sources {Sources}{Out}",
@@ -1309,9 +1235,7 @@ public sealed class UploadPipeline : IPackFiller
 
         bool allSourcesGone = false; // UP-39: only when every source strikes does the run end
 
-        // UP-03 (operator approval 18.11.2026): index instead of foreach and ONE lookahead — the extraction
-        // of the next file runs while this one sends. `using` cleans it up at run end, also
-        // on the abort path.
+// UP-03
         using var leadTime = new ExtractionLookahead();
         var itemTakt = System.Diagnostics.Stopwatch.StartNew();
 
@@ -1335,24 +1259,14 @@ public sealed class UploadPipeline : IPackFiller
             // in-run shortcut; the store remains the truth for the next run.
             _itemGedaechtnis.Clear();
 
-            // LG-07: the previous item ran for that long — the number makes visible whether the time sits in
-            // a single item (extraction, many tracks) or between the items.
-            // ST-16 (operator question 18.11.2026: „Why don't we write the store per file at
-            // the end?"): what the PREVIOUS item wrote now goes into the file. Until today
-            // everything hung in the ST-16 bracket until run end — and a restart in the middle of a run
-            // (happened twice on 18.11.) rolled the verdicts back: the same eight titles ran
-            // 482, 483 and 484 through the title ladder again. FlushPending is a no-op when nothing
-            // is open, so it costs a commit only for items with a write.
+// LG-07, ST-16
             Registry.Flush();
 
             LogUtil.Detail(_logger, "[Sub Scribe] RUN upload — item {Index}/{Count} {Name} — previous item took {Ms} ms (LG-07)",
                 itemIndex + 1, items.Count, item.Name, itemTakt.ElapsedMilliseconds);
             PhaseProbe.Start(_logger, itemIndex + 1, items.Count, item.Name);
             itemTakt.Restart();
-            // ST-35: the run only ends when EVERY upload-enabled source is out of it. One source that
-            // stopped answering is no reason to drop the run — the others still carry it (operator
-            // order 25.12.2026). This sits on the same lever as UP-39, but asks per source instead of
-            // counting three tracks without an answer.
+// ST-35, UP-39
             if (!allSourcesGone)
             {
                 var activeSources = _sources.Keys.Where(_sources.UploadOn).ToList();
@@ -1472,16 +1386,7 @@ public sealed class UploadPipeline : IPackFiller
             string? earlyHash = Registry.GetMediaHash(mediaPath);
             var sources = UploadSources(medienart);
 
-            // ============================================================
-            // UP-36 (operator finding 17.11.2026: „Certainly not gigabytes of extractions and
-            // hundreds of db accesses"): the CHEAP HEAD EXIT returns.
-            // 12.1.12.203 jumped out here with ONE look (GetMediaHash + IsSubtitlesUploaded,
-            // line 481-492, „without touching the OSHash cache, ffprobe, streams, or directory
-            // listings"). The port replaced that with GetMediaStreams, the position accounting per
-            // source and one verdict per text track: with 58 tracks that is 58 store lookups — for
-            // EVERY file of the library in EVERY cycle. Measured on 17.11.2026 (.449): 1,415
-            // files, 16,395 writes and 139 ffmpeg passes (94 GB read) for 155
-            // uploads.
+// UP-36
             //
             // The per-source completion stamp stands in the media row (UP-36); ONE look at it
             // answers the same question the head proves per position below. The signature is
@@ -1549,14 +1454,7 @@ public sealed class UploadPipeline : IPackFiller
                 .Where(p => p >= 0)
                 .Distinct()
                 .ToList();
-            // UP-36/UP-36/UP-36 (operator correction 17.11.2026: „Isn't the goal generally to write the
-            // verdict? A gap again already?"): the accounting PER SOURCE, here — before
-            // any work, from the store. It is counted PER TRACK, not per (language, HI) pair: the
-            // verdicts in the store stand per position, and the head proves further below at the same
-            // positions that „every text track rejected" applies (QA-01). The pair version asked with a
-            // different key and kept 22 mst files open although every track had a verdict.
-            // A track is decided when this source has uploaded it, a rejection verdict
-            // stands, or the provenance is known (IsEmbedTerminalFor — ONE rule, three callers).
+// QA-01, UP-36
             var kopfPosen = headAllSubs
                 .Where(Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream)
                 .Select(s => (
@@ -1644,14 +1542,7 @@ public sealed class UploadPipeline : IPackFiller
                     string.Join(", ", openSources.Select(Api.Endpoints.Provenance.Name)));
             }
 
-            // QA-03 REMOVED (operator order 08.10.2026: "Then please drop file-retry in code and gui.
-            // Sole task database refresh."). The file-missing give-up is no longer the
-            // pipeline's job: the SEEDER already refuses an item whose file is gone
-            // (ScribeSeeder.Scan: `!File.Exists(mediaPath)` -> continue), so a dead catalog entry
-            // never reaches this loop, and what the counter used to clean up — the registry rows and
-            // the OSHash entry of a vanished file — is now the DATABASE REFRESH's phase 3b
-            // (PruneMissingPathMediaAndSubtitles, behind the same RootsUsable fail-safe as its
-            // neighbours). Keeping a second, slower owner here is what the order removes.
+// QA-03
             //
             // The ONE check that stays is the bare existence read below: it is not a give-up, it is
             // the loop's precondition — the path is used for hashing and probing, and a file that
@@ -1700,12 +1591,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // QA-03/TM-06: id resolution in ONE pass. Raw JF ids first, then the
-            // optional upload ID quality gate (default ON) validates/corrects them
-            // against TMDB. An item that stays unresolvable is skipped for this run and
-            // retried by the next one: the give-up budget was REMOVED (operator order
-            // 08.10.2026, "please delete the id resolution retries as well"), so the ladder
-            // re-runs instead of retiring the item.
+// QA-03, TM-06
             var (imdbId, tmdbIdRaw, season, episode, isSeries) = ResolveIdsRaw(item);
 
 
@@ -1936,15 +1822,7 @@ public sealed class UploadPipeline : IPackFiller
                 .OrderBy(p => p)
                 .ToList();
 
-            // ============================================================
-            // UP-40 (operator decision 17.11.2026, variant B: „first check whether the file
-            // is there at all"): a track whose extraction failed is recorded as
-            // a refusal in the EXISTING store — reason `extraction-failed`, no new field,
-            // no schema step. That settles the track: the file can get its completeness
-            // mark, and the cheap head exit skips it. After
-            // `ExtractRetryAfter` (7 days) the refusal counts as stale, and the track gets
-            // its next attempt — without anyone having to delete anything.
-            // ============================================================
+// UP-40
             var gesperrtePositionen = new List<int>();
             if (textPositions.Count > 0)
             {
@@ -1975,37 +1853,13 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 
-            // ============================================================
-            // SR-27 (operator decision 04.12.2026, verbatim: "Track level is enough. We filter
-            // the duplicates ourselves, the rest subdl/tvst/mst recognises itself" and "We do not need pair
-            // level for single subs"): ONE question, and on the track.
-            // Finding 04.12.2026, 08:33 on Lupin S04E06: the head reported "11 of 42 track(s) open for
-            // tvsubtitles", and immediately afterwards the same file fell out here as "settled" — the
-            // PAIR side said "no source wants any more", and ArePositionsTerminal counts source-blind
-            // only status Uploaded/Rejected. Eleven tracks thus stood there without a mark while the file
-            // was discarded before any work; the same tracks went up only in the run at 21:29.
-            // Since SR-27 this brake asks the same as the send path: open is what
-            // OpenPositionsFor reports as open for a switched-on source (IsEmbedTerminalFor —
-            // uploaded, rejected, provenance known, or refused by the source).
-            // Two tracks of the same language are no reason to wait: the operator filters
-            // duplicates himself, and the sources recognise their own entries again.
-            // This one brake replaces the earlier second exit "all tracks were discarded"
-            // (QA-01) together with its pair follow-up (UP-40, operator order 06.12.2026: "1774 along with the
-            // UP-40 line out"): a discarded track is a final state for EVERY source
-            // (IsEmbedTerminalFor), so this line already covers the situation "everything discarded" — the
-            // second exit was dead code after that and the only remaining pair question in the head.
-            // ============================================================
+// QA-01, SR-27, UP-40
             bool settledPositions = textPositions.Count > 0
                 && (sources.Count == 0
                     || sources.All(source => Registry.OpenPositionsFor(mediaHash, source, textPositions).Count == 0));
             if (settledPositions)
             {
-                // UP-03 (operator decision 18.11.2026: „the former" — the pump runs permanently
-                // one file ahead): here too the lookahead is registered. Exactly this line was missing:
-                // 541 skips per run, and the pump never got an order because it was only registered after a
-                // real extraction. It ran empty, and the next file that
-                // really had to extract started cold (measured: 2 of 34 extractions from the
-                // lookahead).
+// UP-03
                 ReportLeadTime(leadTime, items, itemIndex, runCt);
                 summary.SettledItems++;
                 LogUtil.PerItem(_config.LogMode, _logger,
@@ -2755,13 +2609,7 @@ public sealed class UploadPipeline : IPackFiller
                             SeriesTitleFromPath(mediaPath), season, episode, Path.GetFileNameWithoutExtension(mediaPath))
                         : string.Empty);
 
-                // UP-25 (operator order 15.11.2026): the dry run plays through the CHAIN, no
-                // longer a single target. Until now ONE line stood here "[Sub Scribe] DRY-RUN would
-                // upload …" — it concealed that since TM-14 two endpoints are queried in sequence,
-                // and with that also the second switch. Now every source gets its own
-                // line, in the same order in which the chain would ask them, and only AFTER
-                // their toggle (and — live — their configuration) have been asked. No API call, no
-                // login: the run ends here before any endpoint is touched.
+// TM-14, UP-25
                 string dryHash = ContentHashRegistry.ComputeHash(cand.Srt);
                 var dryHerkunft = Registry.GetOrigin(dryHash).Origin;
                 // ST-45: the targets come from the registry, not from an enumeration in the caller —
@@ -2783,18 +2631,14 @@ public sealed class UploadPipeline : IPackFiller
                     // does not appear in the report, the other one does.
                     if (!SourceAllowed(source))
                     {
-                        // TM-14 (operator requirement: "Before we upload wrong languages, we upload nothing."): the fact that the family's film address does NOT send is, in the dry run,
-                        // information and not silence. It says why nothing goes out.
+// TM-14
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe] DRY-RUN {Name} [{Lang}] — source {Source} not sent: that source is switched off",
                             neutralName, cand.langCode, Api.Endpoints.Provenance.Name(source));
                         continue;
                     }
 
-                    // TM-01 (operator order: „a dry run needs no credentials"): a
-                    // source that lacks ONLY the configuration is still shown in the dry run
-                    // — it makes no call and therefore demands nothing. Live it falls
-                    // out of the chain (TM-01); the dry run says what WOULD happen.
+// TM-01
                     if (!Api.Endpoints.UploadGate.May(dryGate, source))
                     {
                         LogUtil.PerItem(_config.LogMode, _logger,
@@ -2852,11 +2696,7 @@ public sealed class UploadPipeline : IPackFiller
                 runCt.ThrowIfCancellationRequested();
                 watchdog.Heartbeat();
 
-                // UP-39 (operator rule 17.11.2026, tightened): the transfer pause hangs on a
-                // REAL transmission of THIS track. Before, the file flag stood there
-                // `itemUploadedThisRun`, which was set on the first upload and never
-                // reset for the file — every further track paid 9 s, even when it was only skipped
-                // (measured 17.11.: 41 such cases in 1,114 files, about 6 minutes a day).
+// UP-39
                 bool thisTrackUploaded = false;
 
                 // Check stop marker also between streams of the same item.
@@ -2996,11 +2836,7 @@ public sealed class UploadPipeline : IPackFiller
                 switch (result)
                 {
                     case { Ok: true }:
-                        // CF-16: one delivery per accepting source — not one per subtitle.
-                        // CF-16: both numbers come from ONE function, which the test bench also calls.
-                        // LG-06 (operator, 14.12.2026: „take the zip file, count the contents"): the
-                        // body submitted counts, not the assumption "one subtitle per source". An
-                        // SRT is one; a container with two versions (HI and plain text) are two.
+// CF-16, LG-06
                         var (uploadedFiles, uploadedSubtitles) = UploadCount.ForSingle(
                             result.AcceptedSources, System.Text.Encoding.UTF8.GetBytes(cand.Srt));
                         summary.Uploaded += uploadedFiles;
@@ -3008,13 +2844,7 @@ public sealed class UploadPipeline : IPackFiller
                         ReportOutcome(item, ItemOutcome.Done);
                         itemUploadedThisRun = true;
                         thisTrackUploaded = true; // UP-39: only THIS track has transmitted
-                        // CF-16 (operator finding 13.12.2026: „Isn't how to rob a bank up long
-                        // ago??"): HERE stood the success WITHOUT a mark. MarkEmbed/MarkSidecar only got
-                        // the content — without a timestamp and without an identifier SourceStore.WriteTrackMark
-                        // writes nothing („a mark without a completion is no mark", see the pre-check there).
-                        // The track row said „uploaded" afterwards, the mark was missing, and the next run
-                        // offered the same track again. Measured: one film went out 209 times, EN/ES/FR each
-                        // 18 times. Now the success writes its mark with timestamp and identifier.
+// CF-16
                         var angenommen = DateTime.UtcNow;
                         var annehmende = result.Source;
                         bool fromSubdl = annehmende == Configuration.SubtitleProvider.Subdl;
@@ -3065,10 +2895,7 @@ public sealed class UploadPipeline : IPackFiller
                             result.SourceId,
                             angenommen);
 
-                        // QA-10 (operator question 16.11.2026: „Why does the log say that after subdl
-                        // the upload happened, it is not currently uploading to tvst?"): the line did not name the
-                        // source — only the old prefix [SubDL] stood in front of it, and that reads like
-                        // „loaded to SubDL". Now the source stands in the line.
+// QA-10
                         LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] UPLOADED {File} [{Lang}] → {Source}", Path.GetFileName(fileName), cand.langCode, QuellName(result));
 
                         break;
@@ -3084,12 +2911,7 @@ public sealed class UploadPipeline : IPackFiller
                         string skipReason = RejectReason.DuplicateRemote == result.Reason
                             ? RejectReason.DuplicateRemote
                             : result.Reason ?? RejectReason.CandidateRejected;
-// TM-18 (operator decision 18.11.2026, route „A"): an ACCEPTED attempt without
-                        // an identifier gets its mark BEFORE the verdict falls. Otherwise
-                        // SettleDuplicateContent counts the source as open again (it lacks the evidence), the track
-                        // stays „still open", and the next run unpacks the same file again —
-                        // measured on „The End Of Oak Street" (18.11.2026): 209 open lines, 176 SKIPs,
-                        // 0 uploads, ~20 s per run, since early morning.
+// TM-18
                         if (result.SourceAccepted && result.Source is { } acceptedSource)
                         {
                             DateTime angenommenAm = DateTime.UtcNow;
@@ -3174,9 +2996,7 @@ public sealed class UploadPipeline : IPackFiller
                         break;
                 }
 
-                // ST-35 (operator announcement 22.11.2026: „That actually applies generally. When one source fails
-                // the others continue"): a rejected key too only takes THIS source out of
-                // the run. The others keep sending — their send does not need this key.
+// ST-35
                 if (_api.AuthBroken && !_sourcesOff.Contains(MainSearchKey))
                 {
                     summary.QuotaStopped++;
@@ -3203,10 +3023,7 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                // ST-35 (operator announcement 22.11.2026: „Only subdl drops out"): an exhausted SubDL account
-                // takes ONLY SubDL out of the run. The check therefore applies only as long as SubDL still
-                // plays along — otherwise it would trigger on every further entry and end the run
-                // exactly as it stood here before.
+// ST-35
                 if (_api.ServerRateLimited && !_sourcesOff.Contains(MainSearchKey))
                 {
                     // Arrival runs never wait out the daily limit
@@ -3241,11 +3058,7 @@ public sealed class UploadPipeline : IPackFiller
                     }
                 }
 
-                // RS-02 (operator order 18.11.2026): the pause no longer stands HERE, but
-                // as a slot BEFORE the send of the next track (see `WaitForTransferSlotAsync`).
-                // The reason is measured: waiting blindly after the transfer gave 8.2 s per
-                // track at 600/h instead of 6 s, because extraction and preparation came on top. `dieseSpurHochgeladen`
-                // stays as a counter for the summary — the pause no longer hangs on it.
+// RS-02
             }
 
             // UP-45: dispatch loop (QA, slot, send, store) completed.
@@ -3295,10 +3108,7 @@ public sealed class UploadPipeline : IPackFiller
         // an incomplete season must not lose the episodes it did have.
         if (packCoordinator != null)
         {
-            // UP-20 (operator order 03.11.2026: "Pack building first, then single uploads"): the pack phase
-            // now runs BEFORE the item loop — see the block above the loop. What stays here is the
-            // flush: nothing is buffered any more (the packable set is empty), so it is the safety net
-            // that makes sure no held-back candidate is lost when a run ends.
+// UP-20
             await packCoordinator.FlushAsync(runCt).ConfigureAwait(false);
         }
 
@@ -3360,14 +3170,8 @@ public sealed class UploadPipeline : IPackFiller
             // (CF-22) and survives the run — there is nothing left to clean up here, the deadline and the
             // cap of the store take care of that.
 
-            // UP-27 (operator decision 02.11.2026): the end of every upload run re-arms the upload
-            // postprocessing, and the last order wins — a run that ends later cancels the earlier
-            // order. This is what makes the handle remap (upload id -> entry id) land on the same
-            // day the pack was built instead of the next morning.
+// UP-27
             //
-            // A USER STOP cancels the order instead (operator order 02.11.2026: "A user stop also terminates
-            // the scheduled run from postprocessing") — stop means stop, the scheduled run goes
-            // with the run it belonged to. The next regular upload run arms it again.
             if (summary.StopRequested)
             {
                 ScheduledTasks.ScribeSchedulerCoordinator.Instance?.CancelUploadPostprocessing(
@@ -3375,11 +3179,7 @@ public sealed class UploadPipeline : IPackFiller
             }
             else if (PostprocessingSources() is { Count: > 0 } runout)
             {
-                // DL-23 (operator order 26.11.2026: "As soon as an upload runs that covers a source with
-                // postprocessing (currently only subdl) the pp should be scheduled"): the appointment
-                // hangs on the SOURCE with a follow-up, not on the number of uploads. A run that only
-                // delivered season containers needs the follow-up just as much — without it the
-                // handle number stays.
+// DL-23
                 ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ArmUploadPostprocessing(
                     $"upload run ended ({summary.Uploaded} uploaded, {summary.SeasonPacksUploaded} season pack(s); postprocessing for {string.Join(", ", runout)})");
             }
@@ -3500,10 +3300,7 @@ public sealed class UploadPipeline : IPackFiller
         // ---- B2 QA gates (UP-12–M16), each opt-in via config checkbox ----
         var stats = Qa.QaGates.ParseSrt(srtContent);
 
-        // UP-11 + UP-11 (operator order 01.11.2026): language verification — detected content
-        // language vs. stream tag. A track whose tag does not match its text is not thrown away any more: the
-        // detected language wins and the subtitle goes up under it, which is what the tag
-        // should have said in the first place. Only the checkbox decides whether this runs.
+// UP-11
         if (_config.QaVerifyLanguage)
         {
             correctedLang = Qa.QaGates.CorrectedLanguage(lang, srtContent);
@@ -3639,12 +3436,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // SR-45/SR-45 (operator 25.12.2026: "Any provenance is enough", "Uploaded,
-            // actually per source"): a loose file is no longer its own candidate once any provenance
-            // is attached to it OR the stock knows it as a FIND (downloaded or rejected on pickup).
-            // An upload receipt deliberately does NOT block here: it is per source and is checked
-            // against the target above — what sits with one source may go to a second. Without any trace
-            // the file is the operator's manual copy.
+// SR-45
             if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFindTrace(looseHash))
             {
                 continue;
@@ -3896,11 +3688,7 @@ public sealed class UploadPipeline : IPackFiller
         string language, string contentHash, bool hearingImpaired, string? releaseName = null,
         string? baseName = null)
     {
-        // SR-15: what is asked is the LANGUAGE INFORMATION OF THE SOURCE, not the table of an HTTP client. Every
-        // source says itself how an ISO code is spelled on its site.
-        // UP-16 (operator 27.12.2026: "OK for the recommendation"): the name carries the LANGUAGE in the
-        // house spelling — three letters, lower case (eng, deu). The source keeps hearing its own code in
-        // the language FIELD of the request, so nothing is lost where the site actually reads it.
+// SR-15, UP-16
         string identifier = (LanguageMapper.Canonical(language) ?? language ?? string.Empty).Trim().ToLowerInvariant();
         if (identifier.Length == 0)
         {
@@ -4086,26 +3874,14 @@ public sealed class UploadPipeline : IPackFiller
         bool forced = false,
         string framerate = ScribeFramerate.Unknown)
     {
-        // LG-07 (operator approval 18.11.2026: "Yes", after the measurement "8.4 s without a single
-        // log line"): the track is measured. Measured on 18.11.2026, the gap between two
-        // uploads was 9.6 s (median, rate 500/h) — of which 2.0 s network and the rest in a block that
-        // logged nothing. This line makes it visible: QA, source gates, slot, send.
-        // It stands on `Detail` and is thus visible only in the Detail log mode.
+// LG-07
         var takt = System.Diagnostics.Stopwatch.StartNew();
         long qaMs = 0, sourceMs = 0, slotMs = 0, versandMs = 0;
         // UP-45: the same places as the times, only with allocated bytes.
         long allocTakt = GC.GetTotalAllocatedBytes(false);
         long allocQa = 0, allocatedAtSources = 0, allocSlot = 0, allocVersand = 0;
 
-        // UP-20 (operator order 03.11.2026): a position a pack of this run already carries is not
-        // uploaded single. The pack is the only carrier — a second copy beside it would be the very
-        // duplicate the pack deletes again (UP-19). Positions of a pack that failed are not in the
-        // set and reach this line as usual.
-        // UP-40 (operator order 17.11.2026: „Subdl allows single uploads that are at the same time
-        // part of a season pack"): until today the exit UP-20 stood here — „what the
-        // pack of this run carries does not additionally go up as a single", written into the store as refusal
-        // `pack-carries-it` (127 rows). SubDL allows both, so the
-        // position now goes up as a single AND stands in the pack. The note remains as a line in the log.
+// UP-19, UP-20, UP-40
         if (isSeries && season > 0 && _packAbsorbed.Contains((imdbId, season, lang.ToUpperInvariant(), hearingImpaired)))
         {
             LogUtil.PerItem(
@@ -4184,9 +3960,7 @@ public sealed class UploadPipeline : IPackFiller
         // the own name says nothing. Unrecognized stays "web", which is what shipped before.
         string quality = SourceQuality.Detect(loosePath, mediaPath);
 
-        // TM-09 (operator order 18.10.2026): the frame rate code this upload reports, computed once
-        // per item by the caller; anything outside SubDL's table is "0" (default/unknown), which is
-        // what shipped before, so an unusual rate cannot become a wrong claim.
+// TM-09
 
         // UP-25: dry run — no API calls. UP-25: the CHAIN's own dry-run line is per source and sits
         // in the batch block above (before this method is even reached); this guard stays as the last
@@ -4198,21 +3972,7 @@ public sealed class UploadPipeline : IPackFiller
             return UploadResult.Skipped("dry-run");
         }
 
-        // UP-40 (23.09.2026): the legacy inline duplicate pre-check was removed with
-        // the phase-2 batched search. Duplicate handling is delegated to postprocessing.
-        // NOTE: skipPrecheck stays — it still guards the QA safety net above.
-        // UP-16 (user decision 09.09.2026 "if both are present, give both to the uploader"):
-        // tmdb_id is the SubDL-recommended field; imdb_id rides along too. The API-side
-        // precedence rule (tmdb empty → imdb only; both → both) lives in the client —
-        // here we simply forward what JF metadata provided.
-        // TM-11 (operator order 15.11.2026: "please make both upload and download individually switchable
-        // via the toggles"): the UPLOAD follows its switches. SubDL is called exactly as before when
-        // its switch is on — including the response body the caller reads below, which is why this is
-        // not folded into a generic call. The second source joins only when its switch is on, and only
-        // when SubDL is off or did not take the subtitle.
-        // TM-12 (operator order 15.11.2026): no cross-contamination. The subtitle's provenance is read
-        // from the store by its content hash; a known provenance may only go back to its OWN source.
-        // Unknown provenance (hand copy, embedded track, older row) stays allowed everywhere.
+// TM-11, TM-12, UP-16, UP-40
         var herkunft = Registry.GetOrigin(contentHashEarly).Origin;
         // TM-13: the decision for BOTH sources in one place — switch, provenance (TM-12) and
         // "this source already has it" (TM-12). A re-up to the same source is just as unwanted
@@ -4236,19 +3996,14 @@ public sealed class UploadPipeline : IPackFiller
             return UploadResult.Skipped(gate.SkipReason);
         }
 
-        // TM-13 (operator order 15.11.2026): a known provenance blocks ALL sources. The line
-        // names it, so that the run shows WHERE the text comes from and why it goes up nowhere.
+// TM-13
         if (Api.Endpoints.Provenance.OriginBlockedReason(herkunft) is { } herkunftGesperrt)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe] {Name} [{Lang}] — {Reason}", neutralName, lang, herkunftGesperrt);
         }
 
-        // TM-14 (operator order 15.11.2026) / TM-14 (clarification: „Tvst is splitted into tvst and
-        // moviesub itself"): ONE loop over the responsible sources — no case distinction
-        // any more that throws „everything except SubDL" into one branch. What stands in the list is decided by the
-        // order (family level) and the media kind: for a series SubDL and
-        // tvsubtitles.net stand in it, for a film SubDL and moviesubtitles.org.
+// TM-14
         //
         // PER SOURCE it holds: own switch, own configuration, own gate (provenance TM-12,
         // „this source already has it" TM-12), own attempt, own result, own mark — and an
@@ -4259,15 +4014,8 @@ public sealed class UploadPipeline : IPackFiller
         var results = new Dictionary<Configuration.SubtitleProvider, UploadResult>();
         var responsible = new List<Configuration.SubtitleProvider>();
 
-        // UP-39 (operator order 17.11.2026: „Parallel to subdl and tvst, so to speak"): the sources
-        // run SIMULTANEOUSLY per track instead of one after another. Measured on 17.11.2026 on one track
-        // (Elle S01E08): tvst 0.9 s, SubDL 6.8 s — the old chain waited for both in sequence
-        // (17.5 s per track, of which 9.8 s cadence). The cadence stays, but it is no longer paid twice per
-        // track, and the short tvst branch disappears inside the long SubDL branch.
+// UP-39
         //
-        // Offset: the second source starts 0-5 % of the transfer cadence later (at 400/h that is up to
-        // 0.45 s), so that no two requests leave the same run in the same millisecond —
-        // the operator wanted „a small offset plus minus 5 percent", not a simultaneous start.
         //
         // What stays UNCHANGED: the checks per source (switch, credentials, gate) run
         // further BEFORE the send and in chain order, so that the log shows the same order and
@@ -4294,12 +4042,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // TM-01 (operator order 15.11.2026): „If subdl is not configured -> skip subdl
-            // upload". The second question beside the switch: HAS this source what its upload needs?
-            // If it is missing, that is no error and no blocker any more (MissingCredentials knows only
-            // the TMDb key) — the source falls out of the chain, the other continues, and the
-            // reason stands once in the log. In the dry run the question does NOT apply: it makes no call
-            // and therefore needs no credentials (UP-25) — it shows what a real run would do.
+// TM-01, UP-25
             if (!_config.DryRun && !CapsOf(source).ReadyForUpload)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
@@ -4324,12 +4067,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // UP-39: what passed all checks is only NOTED now — started is
-            // collected behind the loop, so that the sources run simultaneously.
-            // TM-19 (operator question 18.11.2026: „Can't we first ask whether the id is usable, before the upload
-            // works?"): the source has already given a content-level no for EXACTLY this content —
-            // then it is not asked again as long as the text is the same. A temporary no
-            // (rate limit, timeout, abort) does not stand here, that is asked anew every time.
+// TM-19, UP-39
             if (Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.StillRefused(
                     mediaHash ?? string.Empty, subPos, SeasonPack.LangTag(lang, hearingImpaired), source.ToString(),
                     contentHashEarly, out string memoizedNo))
@@ -4393,15 +4131,7 @@ public sealed class UploadPipeline : IPackFiller
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                // UP-39: the HttpClient reports its timeout as TaskCanceledException — that is, as
-                // OperationCanceledException. That is NO abort of the run: this one source has
-                // failed, the other continues. Before, such a timeout tore down the whole run
-                // (measured 17.11.2026: moviesubtitles did not answer for 90 s, the run ended with
-                // „cancelled — 0 uploaded", although SubDL had already accepted the subtitle).
-                // ST-35 (operator announcement 22.11.2026: „When one source fails the others
-                // continue" — and the failed one is not asked again for 90 s per track): a
-                // source that runs into the timeout is out for the REST of the run. The same
-                // rule as UP-39 in the download; the next run asks it again.
+// ST-35, UP-39
                 _logger.LogWarning(
                     "[Sub Scribe] source {Source} did not answer for {Name} [{Lang}] (client timeout) — the other source keeps going.",
                     Api.Endpoints.Provenance.Name(source), quellName, lang);
@@ -4497,11 +4227,7 @@ public sealed class UploadPipeline : IPackFiller
         UploadResult? Ergebnis(Configuration.SubtitleProvider provider) =>
             results.TryGetValue(provider, out var e) ? e : null;
 
-        // TM-19 (operator question 18.11.2026: „Can't we first ask whether the id is usable, before the upload goes
-        // wrong?"): a source's no is remembered with the content hash — but only a content-level
-        // one („the source does not know the film", „the site rejected the series"). A temporary
-        // no (rate limit, timeout, abort) is NOT remembered: the next run must be allowed to ask anew
-        // it. If a source has taken the content, an old no is forgotten.
+// TM-19
         foreach (var (memoizedSource, rememberedValue) in results)
         {
             if (rememberedValue.Ok || rememberedValue.SourceAccepted)
@@ -4612,16 +4338,10 @@ public sealed class UploadPipeline : IPackFiller
                     }
                 }
             }
-            // UP-14 (operator order 02.11.2026): "we need the id for the upload". The upload answer
-            // of a single subtitle carries no id — it says "subtitle sent for review" — so the row
-            // kept NULL and the pack could never delete the single it absorbed. The id does exist:
-            // /user/mySubtitles lists every own upload with its UploadId. It is fetched right here,
-            // per upload, and written into the same row.
+// UP-14
             if (subdlGenommen && uploadId != null)
             {
-                // UP-14 (operator question 02.11.2026: "is the upload id listed in the log?"): yes,
-                // in every case. The id is the only handle that can delete this single when a pack
-                // replaces it, so it is named on the upload — not only when it had to be fetched.
+// UP-14
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] upload id {Id} from the upload answer for {File} [{Lang}].",
@@ -4629,12 +4349,7 @@ public sealed class UploadPipeline : IPackFiller
             }
             else if (subdlGenommen)
             {
-                // UP-39 (operator order 17.11.2026: „Ok for mysubtitels"): the id is NO longer
-                // fetched per upload. Measured on 17.11.2026: the answer never names it (0 of 2,790),
-                // and the own list costs 340 kB / 798 entries per fetch — with ~2,790 uploads a
-                // day that is about 950 MB and almost an hour of waiting time. Now the entry is only
-                // NOTED here; at run end ONE fetch gets the ids for all open uploads
-                // (ResolveDeferredUploadIdsAsync) and enters them into the rows.
+// UP-39
                 _offeneSubdlIds.Add(new PendingSubdlId(
                     imdbId, season, episode, lang, hearingImpaired,
                     mediaHash, subPos, loosePath != null, Path.GetFileName(loosePath), releaseName, DateTime.UtcNow));
@@ -4803,11 +4518,7 @@ public sealed class UploadPipeline : IPackFiller
             && string.Equals(kontingent.Window, "hour", StringComparison.Ordinal)
             && kontingent.ResetAtUtc is { } hourDeadline)
         {
-            // SR-24 (operator instruction 04.12.2026: „And pause is wrong. I want a recovery fire,
-            // as for the daily limit too"): the empty HOUR runs like the daily limit — a fire on
-            // the deadline of the report (next full hour) with the addition of the window (5..15 min).
-            // SR-24: the hourly window goes into its OWN hourly fire — anchor at the next-but-one full
-            // hour plus 5..35 minutes, independent of the direction's daily fire.
+// SR-24
             ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                 upload: true,
                 hourDeadline.UtcDateTime,
@@ -5194,9 +4905,6 @@ public sealed class UploadPipeline : IPackFiller
             }
         }
 
-        // Operator decision 26.11.2026: the signature stays as it is — it carries the files,
-        // not the rule. A stored verdict is instead explicitly reset in the expert view
-        // (pack verdict per season), so that it stays visible WHEN someone discards a verdict.
         return Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SignatureOf(aired, files);
     }
 
@@ -5273,10 +4981,7 @@ public sealed class UploadPipeline : IPackFiller
     {
         var result = new Dictionary<(string ImdbId, int Season), IReadOnlyList<int>>();
 
-        // LG-07 (operator: „I mean if something is off in the pack phase, I would still like to
-        // optimise it"): the pack phase is measured from the inside, so that the optimisation starts at the big
-        // number and not at the most conspicuous line. Three items: library walk,
-        // episode-count queries (IMDb/TMDb) and the language look into the files. All on `Detail`.
+// LG-07
         var packTick = System.Diagnostics.Stopwatch.StartNew();
         long walkMs = 0, airedMs = 0, fileMs = 0;
         int airedCalls = 0, fileScans = 0, airedFromStoreCount = 0;
@@ -5363,12 +5068,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // UP-38 (operator question 17.11.2026: „What about the excessive season-pack gathering, only
-            // to then find out that everything is already done?"): the CHEAPEST question first. If all
-            // pairs the store knows for this season are already packed, the season is done —
-            // then it costs neither a TMDb episode count nor a look into a file nor a hash.
-            // Before, the expensive chain (TMDb queries + release groups + files) ran for EVERY complete
-            // season, only to report „already up as a pack" at the end.
+// UP-38
             var seasonKnown = LanguagesOf(entry.Key.Item1, entry.Key.Item2);
             // SR-05: the intersection across the sources of the slot — a pack of one source says
             // nothing about the other.
@@ -5383,10 +5083,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // UP-23 (operator 18.11.2026: „first the store, if it has nothing pull from tmdb and then
-            // feed it into the store"): the episode count stands in the store. Measured 18.11.2026: 79 calls
-            // = 16,248 ms, a good fifth of the pack phase — and again after every restart, because
-            // SeasonEpisodeIndex only holds it in memory.
+// UP-23
             IReadOnlyList<int>? aired = null;
             long airedBefore = packTick.ElapsedMilliseconds;
             if (AiredSeasonStore.TryGet(entry.Key.Item1, entry.Key.Item2, out var storedValue)
@@ -5415,10 +5112,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // UP-21 (operator order 02.11.2026): the cheap questions come first — the store, not the
-            // release names. Is the season already up as a pack for the languages the store knows, and
-            // does any of them cover every aired episode? Only then are release groups worth reading,
-            // and only then does anything get extracted.
+// UP-21
             string seasonSignature = SeasonSignatureOf(ResolveItems(itemsOf[entry.Key]), aired);
 
             // UP-23: the signature is left for the coordinator — with it he writes the verdicts
@@ -5440,12 +5134,7 @@ public sealed class UploadPipeline : IPackFiller
 
             var known = LanguagesOf(entry.Key.Item1, entry.Key.Item2);
 
-            // UP-21 (operator order 03.11.2026, "why does the tracker go up one by one?"): the store names the
-            // languages it has already seen. A season whose texts go up for the FIRST time names none, so
-            // the plan refused the pack and the single phase sent 13 episodes one by one.
-            // UP-49: the languages of the files come from the census — the written finding, not from a
-            // live stream question that answers "nothing" right after arrival. The census is written in the
-            // same pass, so the later decision costs nothing.
+// UP-21, UP-49
             var pairs = new List<(string Language, bool HearingImpaired)>(known);
             long fileBefore = packTick.ElapsedMilliseconds;
             var seasonCensus = SeasonCensus(entry.Key.Item1, entry.Key.Item2, aired);
@@ -5462,12 +5151,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 
-            // UP-38 (operator: „Already up as a pack is something you can check with the first file
-            // and then skip the rest"): ONE look at the season instead of one query per
-            // pair, and ONE line instead of one per pair — measured on „The Thundermans" 67 queries and
-            // 67 lines in one minute, all with the same answer.
-            // SR-05: here too the intersection — a pair is only settled when every source of the
-            // slots have their own pack.
+// SR-05, UP-38
             var gepackt = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);
             var open = new List<(string Language, bool HearingImpaired)>();
             int alreadyPacked = 0;
@@ -5547,10 +5231,7 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // UP-07 (operator order 02.11.2026): "the season is complete when all episodes of the
-            // same release group are there". A pack carries one release, one quality, one
-            // frame rate — a season from two groups is no pack. The group that provides all
-            // aired episodes wins; only its files may come along.
+// UP-07
             var groupOf = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in ResolveItems(itemsOf[entry.Key]))
             {
@@ -6030,9 +5711,7 @@ public sealed class UploadPipeline : IPackFiller
 
         _census[key] = result;
 
-        // UP-49: the verdicts of the old file question are taken back the moment the census exists —
-        // they refused whole seasons because a stream list was still empty. Their removal is reported
-        // once, so an operator sees why a season suddenly opens up.
+// UP-49
         int previousVerdicts = Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.ForgetFileLanguageVerdicts(imdbId, season);
         if (previousVerdicts > 0)
         {
@@ -6235,10 +5914,7 @@ public sealed class UploadPipeline : IPackFiller
         ct.ThrowIfCancellationRequested();
         LastFillInconclusive = false;
 
-        // UP-22 (operator 04.11.2026, "improvement suggestions 1 to 4"): an episode can sit in the
-        // library more than once — a second release of the same episode. Until now FirstOrDefault
-        // decided, so a file that failed a gate killed the pack although another file of the SAME
-        // episode carried the language too. Every file is tried now, in library order.
+// UP-22
         var files = FindSeasonEpisodeItems(imdbId, season, episode)
             .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Path))
             .ToList();
@@ -6309,12 +5985,7 @@ public sealed class UploadPipeline : IPackFiller
     {
         string mediaPath = item.Path!;
 
-        // UP-22 (operator order 03.11.2026: "when one language fails and another one is there, also
-        // too"): a file may carry more than one track of the same language. Until
-        // now only the FIRST one was tried — if it failed (extraction, a quality gate, a lying language
-        // tag, text that is only known from a download), the whole pack died although a second track of
-        // that language sat in the same file. Every track of the language is tried now, in file order,
-        // and the first that passes every gate is the member.
+// UP-22
         var fillPositions = FindFillStreams(item, lang, hearingImpaired);
         if (fillPositions.Count == 0)
         {
@@ -6327,10 +5998,7 @@ public sealed class UploadPipeline : IPackFiller
 
         string? reason = null;
 
-        // UP-12 (operator 04.11.2026, "improvement suggestions"): a track whose verdict is already in
-        // the store is not extracted again. The single path has asked EmbedRejectedReason before doing
-        // any work since UP-12; the fill did not, so every run pulled a stream it had already refused
-        // out of the container once more.
+// UP-12
         string? fillMediaHash = MediaHashFor(mediaPath);
         if (!string.IsNullOrWhiteSpace(fillMediaHash))
         {
@@ -6359,19 +6027,7 @@ public sealed class UploadPipeline : IPackFiller
             }
         }
 
-        // UP-02 (operator 04.11.2026, "no persistent store"): the member's text comes out of the
-        // file, and it is written to the RUN's working directory — not held in memory for the whole
-        // run and not kept past it. Reading every subtitle track of every touched file into one
-        // dictionary is what made a run grow into the hundreds of megabytes (prod 04.11.2026: 689
-        // files, ~21.000 texts, ~900 MB); a second pack that asks for the same file reads its text
-        // back off the disk instead of calling ffmpeg again.
-        // UP-02 (addendum 20.11.2026 — defect against the existing requirement: the cache key carried language and variant, so every language unpacked the same episode again):
-        // ONE pass per file, not one per language. Until 12.2.0.11 the extracted texts lay under
-        // a name with language and variant, so every language unpacked the same episode again —
-        // measured on 20.11.2026: 15 s per episode and language, ten episodes = 2:45 per language, with around 20
-        // languages almost an hour for one season. Now, on the first touch, ALL
-        // dialogue tracks of the file are fetched in one ffmpeg pass and stored independently of the language
-        // (`WriteTrack`); every further language reads them from disk.
+// UP-02
         var allTracks = new List<int>();
 
         // CF-20 (concept paper "pack building without file access", stage 1): per position the
@@ -6453,13 +6109,7 @@ public sealed class UploadPipeline : IPackFiller
                 .ExtractAllAsync(_ffmpegPath, mediaPath, allTracks, _logger, _config, ct)
                 .ConfigureAwait(false);
 
-            // SR-09 (operator question 20.11.2026: „Sure that the extraction error is fixed for all ffmpeg
-            // calls?"): the exit code was THROWN AWAY here (`var (extracted, _)`).
-            // ExtractAllAsync says explicitly that it is the difference between „this track has
-            // no text" (0) and „the pass went wrong, follow up individually" (≠0) — the
-            // collector made the same verdict out of both and wrote „no pack (extraction failed)" into
-            // the store. Now, on ≠0, every empty position is followed up INDIVIDUALLY; only what even then
-            // stays empty counts as a finding — and even that is not stored as a content verdict.
+// SR-09
             if (exit != 0)
             {
                 var empty = extracted.Where(x => string.IsNullOrWhiteSpace(x.Value)).Select(x => x.Key).ToList();
@@ -6615,15 +6265,9 @@ public sealed class UploadPipeline : IPackFiller
             return null;
         }
 
-        // UP-19 (operator order 02.11.2026): filler must be text this account UPLOADED — a subtitle
-        // that is only known because it was DOWNLOADED must never be packed back up. Packing a
-        // download would put onto SubDL what is already there, under our name, as a new container.
-        // So the proof is the row of THIS track: uploaded, not merely "content known" (which counts a
-        // download and a reject just the same).
+// UP-19
         string contentHash = ContentHashRegistry.ComputeHash(srt);
-        // UP-05 (operator order 02.11.2026): one hash look per file. The proof and the candidate
-        // both asked MediaHashFor and each call wrote its own oshash line — two lines per file for
-        // one answer.
+// UP-05
         string? proofMediaHash = MediaHashFor(mediaPath);
         var uploadedRow = string.IsNullOrWhiteSpace(proofMediaHash)
             ? null
@@ -6634,16 +6278,10 @@ public sealed class UploadPipeline : IPackFiller
             "[Sub Scribe-Probe] check step {Imdb} S{Season}E{Episode} [{Lang}] — hash+proof {Mb:0.0} MB (UP-45)",
             imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired), (a2 - a1) / 1048576.0);
 
-        // UP-20 (operator order 03.11.2026): "Pack building first, then single uploads"): the pack runs BEFORE
-        // the single uploads, so for a new episode it is the FIRST publication of this text. The old proof
-        // ("the row must say uploaded") would forbid exactly that and no arrival could ever pack.
-        // SR-45: the protection UP-19 no longer decides here. Whether a pack can go up is judged at
-        // the level of PACK and LANGUAGE: the filler hands back a member per track, and only when no
-        // track of that language yields a usable text does the language verdict fall.
+// SR-45, UP-19, UP-20
         if (uploadedRow == null)
         {
-            // SR-45 (operator 26.12.2026: "It is not the track that must be refused, but the pack with
-            // the language"): a verdict on ONE track is not a verdict on the pack.
+// SR-45
             //
             // The filler asked until 12.4.3.70 whether this track (media hash and position) was
             // marked as downloaded or rejected, and left it out then. Measured on 26.12.2026:
@@ -6651,11 +6289,6 @@ public sealed class UploadPipeline : IPackFiller
             // uploaded file. A pack, however, is its own container with the whole season; the rejection
             // of a single does not tell whether SubDL will accept it.
             //
-            // Therefore the decision is now made only at pack and language level: only when no track
-            // of this language has a usable text does the language verdict fall (caller), and only that
-            // is stored. An embedded track is never a download anyway — it is inside the
-            // movie, it was not fetched (operator, literally: "No embedded subtitle comes out of
-            // a download").
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} [{Lang}] — first publication: the pack carries this text up, no single went up before it (UP-20).",
@@ -7116,12 +6749,7 @@ public sealed class UploadPipeline : IPackFiller
             pairs.Add((row.Language, row.HearingImpaired ?? false));
         }
 
-        // UP-42 (operator rule 11.12.2026: "It is enough when something stands in the field as a receipt —
-        // empty: not uploaded, something/id: uploaded"): The store is asked via the SEQUENCE,
-        // not via the media hash. The receipt stands in the `sidecar` row under the hash of the
-        // SUBTITLE FILE; GetEmbeds(mediaHash) looks for it under the hash of the MKV and never finds it.
-        // Measured 11.12.2026 on jf-test: ten episodes with Status=uploaded, Language=DEU, and the
-        // plan reported "Episodes with no uploaded row at all: 1,2,...,10".
+// UP-42
         foreach (var row in Registry.UploadedPairsOfEpisode(imdbId, season, episode.IndexNumber ?? 0))
         {
             pairs.Add(row);
@@ -7202,10 +6830,7 @@ public sealed class UploadPipeline : IPackFiller
                 entry.Key.Item1,
                 entry.Key.Item2,
                 episodes.Select(e => e.IndexNumber ?? 0).Where(n => n > 0));
-            // UP-21 (operator doubt 02.11.2026: "it cannot really be that so little gets through
-            // the reliability check"): the refusal below names which pair came closest and
-            // which episodes it lacks. Without that the line was a verdict with no evidence, and the
-            // difference between "one episode missing", "HI flag split" and "hash changed" was invisible.
+// UP-21
             var pairEpisodes = new Dictionary<(string langCode, bool Hi), SortedSet<int>>();
             var episodesWithAnyRow = new SortedSet<int>();
             foreach (var episode in episodes)
@@ -7224,10 +6849,7 @@ public sealed class UploadPipeline : IPackFiller
                         Path.GetFileName(path ?? episode.Name), ex.Message, entry.Key.Item1, entry.Key.Item2);
                     continue;
                 }
-                // UP-20 (operator order 03.11.2026): the pack is now planned BEFORE the singles, so the
-                // store says nothing about this run's episodes yet. What a pack can carry is what the
-                // FILE carries: its embedded dialogue tracks. The store rows stay the fallback for the
-                // case where the stream list cannot be read.
+// UP-20
                 var pairs = episode.IndexNumber is int episodeNumber
                             && seasonCensus.TryGetValue(episodeNumber, out var fromProfile)
                     ? fromProfile
@@ -7257,16 +6879,7 @@ public sealed class UploadPipeline : IPackFiller
 
             foreach (var pair in seen.Where(p => p.Value == episodes.Count))
             {
-                // UP-23 (operator doubt 02.11.2026, confirmed): the packs row is the ONLY proof. The
-                // second proof this used to accept — "every episode carries a SubdlId" — was wrong: a
-                // single upload writes its own id there too, so a season whose episodes all went up
-                // alone looked "already packed" and was never packed at all. 98 seasons were reported
-                // as inside a pack that never existed.
-                // UP-38: the same season question as in the collector, no second query per pair.
-                // SR-05: the question applies to ONE source — a tvst pack does not make the SubDL pack
-                // superfluous and vice versa.
-                // SR-05: therefore it is asked for EVERY source of the slot, and only when all of them
-                // carry it does the pair fall out of the planning.
+// SR-05, UP-23, UP-38
                 var alreadyPacked = new List<string>();
                 foreach (string source in effectiveSources)
                 {
@@ -7359,12 +6972,7 @@ public sealed class UploadPipeline : IPackFiller
             queued.TryGetValue(entry.Key, out var numbers);
             var have = numbers ?? new List<int>();
 
-            // UP-22 (operator order 02.11.2026): every season that is complete ON DISK is packable, no
-            // matter how much of it this run happens to have queued. The old rule — pack only when ALL
-            // episodes are queued, and fall back to singles otherwise — left a dead zone: a season with
-            // 7 of 8 queued was neither packed nor filled, and the queue drained into single uploads.
-            // What is queued goes into the buffer, what is missing is filled from what is already
-            // uploaded; the coordinator decides in one place whether the pack can go up or not.
+// UP-22
             packable.Add(entry.Key);
             LogUtil.Normal(
                 _logger,
@@ -7644,11 +7252,7 @@ public sealed class UploadPipeline : IPackFiller
             // TM-03: same client identity as every other SubDL call.
             var http = ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout);
 
-            // SR-12 (operator decision 24.11.2026: „Second narrow contract as maintenance engine.
-            // With credentials from the source config file"): the follow-up no longer talks to the
-            // source itself. It takes the second, narrow contract from the registry, and the access comes from
-            // `sources/subdl.json` — the plugin configuration is no longer read here (ST-27 has
-            // named this step as its own). Sign-in happens on first use.
+// SR-12, ST-27
             var pflege = Sources.SourceRegistry.BuildMaintenance(
                 new Sources.SourceEngineContext(
                     http,
@@ -7713,10 +7317,7 @@ public sealed class UploadPipeline : IPackFiller
                 .Where(o => o.Entry.State == Sources.SubmissionState.Rejected)
                 .ToList();
 
-            // UP-14 (operator order 03.11.2026): an entry that was still awaiting review when it was
-            // uploaded is stored with its upload id. Once SubDL publishes it, the delete route needs the
-            // entry id — and the published list names both numbers for the same entry, so the stored
-            // handle is moved over here instead of waiting for the next resolution to guess.
+// UP-14
             int remappedHandles = 0;
             int pagesWalked = 0;
             // SR-28: the watermark itself too is read via the guard — it comes from the
@@ -7725,11 +7326,7 @@ public sealed class UploadPipeline : IPackFiller
                 ? Sources.UtcGuard.ToUtc(waterLevelValue)
                 : DateTime.MinValue;
             DateTime newestSeen = DateTime.MinValue;
-            // UP-26 (operator decision 04.11.2026): walk down only until the entries are older than the
-            // last pass reached. The list is newest first, so this is where the work of the last days
-            // sits; a pass after a pause keeps going until the watermark and catches up on its own.
-            // maxPages stays as the ceiling of that walk, not as its length. SR-12: the watermark
-            // travels across the boundary as a question, instead of the follow-up walking the list itself.
+// SR-12, UP-26
             var waterLevel = watermark == DateTime.MinValue
                 ? (DateTimeOffset?)null
                 : new DateTimeOffset(watermark, TimeSpan.Zero);
@@ -7807,13 +7404,7 @@ public sealed class UploadPipeline : IPackFiller
 
             LogUtil.Normal(logger, "[Sub Scribe] Upload postprocessing: fetched {Total} mySubtitles entries, {Rejected} rejected to clean up.", einsendungen.Count, rejectedEntries.Count);
 
-            // UP-52 (operator 19.12.2026: „What for?"): the counter-check „is this rejected row
-            // a copy of something WE uploaded" has been dropped. It read all own uploads
-            // per rejected row (prod 4,457) and queried the media row again for every candidate
-            // — measured 18.4 s per row, thus for 1,399 rows a good seven hours.
-            // The yield was zero: in the measurement of 18.12.2026, 0 of 1,244 rows were a hit,
-            // all were foreign uploads. The memory that prevents the double upload is the
-            // receipt (UP-44) — it lies at the own subtitle, not at the foreign rejection.
+// UP-44, UP-52
             int unmatchedDeleted = 0, failedToDelete = 0;
 
             foreach (var (owner, rejected) in rejectedEntries)
@@ -8315,10 +7906,7 @@ public sealed class UploadPipeline : IPackFiller
 
         if (answer.Title.Settled)
         {
-            // TM-19 (operator 27.12.2026: "1 day, 7 days, 30 days wait before it is marked as never uploaded"): the site accepted the title and named no id. The film usually IS there and
-            // only the site's search index lags behind — measured 27.12.2026: created at 17:10, findable as
-            // 26318 the same evening, while the old rule had closed the pair for good. So: pause 12, 50, 156
-            // hours, mark nothing here, and let the next attempt read the number.
+// TM-19
             Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
                 "moviesubtitles", msubTitleId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
@@ -9230,38 +8818,16 @@ public sealed class UploadPipeline : IPackFiller
     private bool AnyUploadSourceStillWants(
         string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null)
     {
-        // UP-40 (operator order 05.12.2026: „Build"): a placeholder is NO language. `und` is the
-        // ISO 639-3 code for „undetermined"; `UN` does not exist as a language code, the plugin only carries it
-        // internally so that the placeholder passes through the conversion. No source can carry „UN", so
-        // this question must not answer „nobody wants it" for it — otherwise the track falls out
-        // before anyone knows its language (measured 05.12.2026 on 12.12.12.S01E05: 43 tracks, 43x
-        // „no source asks for this pair", 0 sends). The answer is: leave it open. The run
-        // detects the language afterwards and asks again with it (UploadPipeline, after the extraction).
+// UP-40
         if (IsLanguagePlaceholder(language))
         {
             return true;
         }
 
         return
-        // UP-40 (operator order 17.11.2026: „It is a verdict, close the pair."): a stored
-        // verdict is a final state — also for a SIDECAR file whose verdict hangs on the content and
-        // not on a position. Without this line a file whose only candidate had long been refused as
-        // „identical subtitle already known" stayed „still open" forever, was gone through again in every run
-        // and counted the same verdict again as „stopped before sending"
-        // (measured 17.11.2026: Best.Medicine.S02E06, five times the same sequence).
+// UP-40
         !Registry.PairIsDecided(mediaHash, language, hearingImpaired)
-        // UP-40 (operator approval 17.11.2026): this question now checks only the EVIDENCE. Until here it
-        // additionally asked queue (QA-04) and language set of the site (QA-13) — and thereby answered „nobody
-        // wants it" even when only the queue was empty or the language unknown on the site. The
-        // caller wrote that answer into the store as `duplicate-self-echo` („already uploaded"), and
-        // because „rejected" is a final state, the pair was closed forever with it. Measured 17.11.2026:
-        // 700 such rows on 43 files, for Invasion S01E03/04/08 38 tracks each (ET, HR, ES …) — whole
-        // files „done" without a single send; 5,114 such rows in the store.
-        // Queue and language set belong in the CHAIN: the chain checks both itself before it lets a source
-        // appear (QueuedForSource in the enqueuer, the language information of the source in SendToTv/
-        // SendToMsub, QA-13).
-        // ST-45: here too no enumeration — the media kind and the language are asked per engine by the gate,
-        // the targets come from the registry.
+// QA-04, QA-13, ST-45, UP-40
         && Api.Endpoints.UploadGate.Decide(
             origin: null,
             Api.Endpoints.UploadGate.TargetsFrom(
@@ -9406,14 +8972,7 @@ public sealed class UploadPipeline : IPackFiller
                 return true;
             }
 
-            // UP-43 (operator 19.12.2026: „We do have a data field per track per source. What
-            // is actually so incredibly difficult about tagging that as uploaded"): the evidence
-            // stands PER SOURCE in the mark matrix. A loose subtitle file has no track position —
-            // its evidence is written as a pair mark without a position (MarkSidecar, ST-19). The question
-            // about the position alone never found it and sent the same content to the source again
-            // (measured 19.12.2026: Frisco.King.S01E01 [ENG] went out twice, at 20:58 and 03:47, the
-            // second copy was refused by SubDL as a duplicate). Hence the same store, second
-            // view: position first, pair afterwards.
+// ST-19, UP-43
             if (subPos is not null && Marke(source, mediaHash, language, hearingImpaired, null))
             {
                 return true;
@@ -9618,14 +9177,7 @@ public sealed class UploadPipeline : IPackFiller
 
         if (beleg.Count == 0)
         {
-            // UP-40 (operator order 17.11.2026: „It must be a duplicate at the same source. It should
-            // be uploaded to tvst even if it is already present at subdl."): without evidence the text is
-            // a duplicate for NO source — it is only „present again in this file". Before,
-            // a source-neutral refusal was written here and the candidate dropped; with SubDL the
-            // text was there, tvst never got it.
-            // Now it holds: if any switched-on source may still take the text (provenance unknown),
-            // the candidate goes to the chain. Only when no source MAY take it — provenance known
-            // means: downloaded, goes up nowhere (TM-12) — is the pair decided.
+// TM-12, UP-40
             string? herkunftOhneBeleg = Registry.GetOrigin(contentHash).Origin;
             // ST-45: the provenance question applies equally to all sources — it is asked ONCE,
             // not per source (MayUpload no longer has a target parameter).

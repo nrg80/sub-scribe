@@ -17,8 +17,6 @@
 //      plus the archive holding the RESTORED bytes — i.e. still the file as
 //      downloaded, never the shifted one.
 //
-// Nothing else is touched: no media file, no registry entry, no log. The dry run is
-// the default; `--write` is the operator's switch.
 //
 // Usage: convrun <manifest.json> [--write]
 //   manifest.json: [{"srt": "...", "media": "...", "lang": "en.sdh"}, ...]

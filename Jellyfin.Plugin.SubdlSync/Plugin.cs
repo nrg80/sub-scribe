@@ -53,13 +53,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             _loggerFactory?.CreateLogger("SubDL-Lock")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
-        // LG-15 (operator instruction 19.11.2026): the same dead-run thought for the worker rows. The
-        // end of a row is written only by Finish and MarkCancelled, and both need the running
-        // process: if Jellyfin died in the middle of a run (19.11.2026, 04:36:40, download at item 1015/1417),
-        // "Ended" stayed empty and "Outcome" stayed at "run" — the display reported "running", and the stop button
-        // answered "no cycle active", because there was no cycle left that it could have aborted.
-        // Explicitly NO user stop (LG-15): the outcome is "failed", the detail names the
-        // reason, otherwise an operator would be credited with a button press that nobody made.
+// LG-15
         try
         {
             int beendet = WorkerRuns.CloseOpenRunsOnStartup(
@@ -83,11 +77,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 ex.Message);
         }
 
-        // QA-15: the tvst findings report through the same path as everything else — one reporting point.
-        // LG-09 (operator 19.12.2026: "Debug for the whole write / fetch chain"): the
-        // marker store keeps no logger of its own. The hook hangs here so that every row lands in the
-        // same log as the run that caused it — key and result per
-        // write and read operation.
+// LG-09, QA-15
         var marksLog = _loggerFactory?.CreateLogger("SubDL-Mark");
         Jellyfin.Plugin.SubScribe.Data.SourceStore.Trace = msg =>
         {
@@ -174,10 +164,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
-        // LG-03 (operator finding 12.12.2026: "Lots of zeros for yesterday 2 pm"): read fresh from the
-        // file. The row store of the area keeps its instances for life, and the statistics
-        // are written only once per run — the page therefore read the state that an
-        // earlier context had loaded.
+// LG-03
         var db = SharedDbContext;
         var row = db.StatusStats.ReadFresh("status");
         if (row == null)
@@ -444,11 +431,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             changed = true;
         }
 
-        // UP-30 (operator order 10.10.2026): "Never / manual for all 3 jobs resolve to manual".
-        // The three cadence menus had two spellings for ONE setting — the label read Manual while the
-        // stored value was Never — because the value had been frozen to avoid resetting a choice
-        // already made. Now the page offers Manual as the VALUE, so a file still carrying Never is
-        // read as Manual here, on every load.
+// UP-30
         //
         // Deliberately NOT written back, and deliberately NOT `changed = true`: these are USER fields
         // and this plugin persists only its own (CF-05), so the file keeps Never until its owner
@@ -920,11 +903,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             new PluginPageInfo
             {
                 Name = Name,
-                // SR-28 (operator request 03.12.2026: "In the menu. In the menu on the left side"):
-                // the page now hangs as its own item in the administration menu, instead of having to
-                // be searched for via Plugins -> All -> Sub Scribe. The four fields are the whole
-                // Mechanismus (Jellyfin.Model 12.1.0: PluginPageInfo.EnableInMainMenu/MenuSection/
-                // MenuIcon/DisplayName); without them the server registers only a configuration page.
+// SR-28
                 DisplayName = "Sub Scribe",
                 EnableInMainMenu = true,
                 MenuSection = "Plugins",

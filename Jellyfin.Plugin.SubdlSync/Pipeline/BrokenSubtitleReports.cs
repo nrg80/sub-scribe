@@ -119,9 +119,7 @@ public static class BrokenSubtitleReports
         {
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
-            // UP-51 (operator instruction 07.12.2026: "also the tolerance"): the gate's bracket is
-            // part of the measurement. A recipient who only reads "2394s vs. 1290s" cannot judge
-            // whether that is within range — the tolerance tells them, without them knowing the setting.
+// UP-51
             int? toleranz = NumberAfter(text, "tolerance ±");
             if (span != null && runtime != null)
             {

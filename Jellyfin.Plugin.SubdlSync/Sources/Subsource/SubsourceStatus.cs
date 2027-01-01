@@ -121,11 +121,7 @@ public sealed class SubsourceStatus : ISourceStatus
     {
         var response = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
 
-        // SR-24 (operator instruction 04.12.2026: "Yes, log it" — to the question whether the hour numbers should go
-        // into the log on every quota read): the display showed "4 of 1,800" in the hour,
-        // while the run had run into the wall exactly there minutes before. Without a history it was not
-        // possible to say which window had answered when with which numbers. Now every read stands
-        // in the log — window, verdict, numbers, appointment and the reason (which names the hour too).
+// SR-24
         _context.Logger?.LogInformation(
             "[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}",
             Key,
@@ -145,11 +141,7 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <summary>SR-24: the actual read — unchanged, only no longer the public entry.</summary>
     private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)
     {
-        // SR-24 (operator announcement 30.11.2026): the source does name its pots — in every answer
-        // stand x-ratelimit-remaining-hour and -day (measured: 1798/1800 and 6730/7200). Hour or day
-        // at 0 means: the source pauses for the rest of the run instead of waiting. The minute window
-        // does NOT count as exhausted here — it is waited out (plus 2 to 5 seconds of jitter).
-        // The counters apply globally to all endpoints (operator rule), so the direction does not matter.
+// SR-24
         _ = forDownload;
         string key = _settings.Secret(SubsourceEngine.FieldApiKey);
         if (key.Length == 0)
@@ -159,14 +151,7 @@ public sealed class SubsourceStatus : ISourceStatus
 
         SubsourceClient.SubsourceQuota topf = await Client(key).CountersAsync(ct).ConfigureAwait(false);
 
-        // SR-23 (operator announcement 01.12.2026: "Quota is exhausted why does it not say 1800/1800 there"):
-        // The three pots stand in EVERY answer of this client — the headers are read in AttemptAsync
-        // independently of the status code (measured on a 429: remaining-hour 0, limit-hour 1800,
-        // remaining-day 3592, limit-day 7200). That is why there is NO filtering by status code here:
-        // only an answer that really names no pot is "not readable". Before, the
-        // status filter threw the numbers away, the bar disappeared — and the run never learned that the hour
-        // is empty, but kept asking and collected 429 after 429 (measured: 298 titles with "did not
-        // answer", 0 saved).
+// SR-23
         if (topf.HourRemaining is null && topf.DayRemaining is null)
         {
             // Without a readable number, no zero but a statement (SR-13) — and the row stays
@@ -204,23 +189,13 @@ public sealed class SubsourceStatus : ISourceStatus
             // of the day shows 3,608/7,200, that of the hour 1,800/1,800. The verdict "Spent" applies to the
             // source, not to the individual pot; it decides the run, not the number at the bar.
             //
-            // SR-24 (operator instruction 04.12.2026: "And that running into the hourly quota of subsource can
-            // now also be delegated to the recovery fire. Plus 5 plus 15 minutes jitter", and after
-            // the integration: "And pause is wrong. I want a recovery fire, as for the daily limit
-            // too"): no special state any more. The empty hour reports "Spent" and carries an appointment like
-            // the daily limit — the next full hour; the extra of 5..15 minutes is added by the scheduler
-            // from `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
+// SR-24
             return new SourceQuotaAnswer(
-                // SR-24: the same answer as for the DAY budget — "Spent" and a fire. Operator:
-                // "And pause is wrong. I want a recovery fire, as for the daily limit too."
+// SR-24
                 SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // SR-24 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -> recovery
-                // at 16:05 to 16:35… flat according to this policy, without evaluating the reported time at the
-                // hour quota"): the anchor is the hour after next — flat, without a look at
-                // the reported time. The extra (5 fixed + up to 30 jitter) is added by the scheduler from
-                // `QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
+// SR-24
                 ResetAtUtc: new DateTimeOffset(
                     Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor(_context.Clock),
                     TimeSpan.Zero),
@@ -281,18 +256,7 @@ public sealed class SubsourceStatus : ISourceStatus
                 // hour row shows its real remainder (SR-40: remainder and limit from the same pot).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // SR-23 (operator correction 01.12.2026: "But ss resets later actually"): subsource
-                // DOES name its daily appointment — it stands in `x-ratelimit-reset`. Measured 01.12.2026
-                // 18:39 UTC at day 0/7200: "2026-12-02T06:23:48Z", unchanged for over 75 s, hence the
-                // DAY window and not the minute. The assumption from SR-40 ("the source names no
-                // daily appointment") was wrong. Order as with os (SR-24): self-report of the source,
-                // then UTC midnight as emergency anchor; the extra of 30..300 min is added on top
-                // according to the operator rule (SR-24) and is rolled once per installation (SR-23).
-                // SR-42 (operator instruction 02.12.2026: "Bar chart net what was reported for the limit
-                // in each case"): the bar shows what the source reports ITSELF — its appointment from
-                // `x-ratelimit-reset`, and nothing else. The rolled extra (30..300 min) does not belong
-                // on the bar but on the single row "Recovery fire" (the latest of the three
-                // daily fires, including jitter).
+// SR-23, SR-24, SR-40, SR-42
                 ResetAtUtc: topf.ResetUtc is { } frist
                     ? new DateTimeOffset(frist, TimeSpan.Zero)
                     : null,

@@ -191,15 +191,7 @@ public static class SidecarNaming
             suffix += ".forced";
         }
 
-        // DL-20 (operator order 08.10.2026): the slot is ALWAYS written and always two digits.
-        // The number is not decoration — it is the ONLY ordering signal Jellyfin has. It lists the
-        // external tracks in the order the file names sort, so a one-digit slot puts "en.10.srt"
-        // before "en.2.srt" while a bare "en.srt" sorts AFTER "en.99.srt" ('s' from ".srt" > '9').
-        // Measured on prod 08.10.2026 (BCS S01E05, six sidecars): the menu offered "99 – German"
-        // ABOVE "German", i.e. exactly inverted — the kept originals were listed before the
-        // corrected files instead of after them. Two digits keep the alphabet and the numbers in
-        // the same run: "<base>.<lang>.01.srt" … ".99.srt", corrected slots first (1…49), the
-        // reserved originals after them (51…99), exactly as DL-20 intends.
+// DL-20
         string slotSuffix = "."
             + slot.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
         // UP-08: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
@@ -503,12 +495,6 @@ public static class SidecarNaming
         {
             foreach (var f in Directory.EnumerateFiles(dir, baseName + "*"))
             {
-                // Operator order 28.11.2026 ("takes the jf from ass to sub"): Jellyfin reads external
-                // subtitles in more than one container, so a language that exists only as `.ass`
-                // (or `.ssa`/`.vtt`/`.sub`) IS present. Listing only `*.srt` made such a language
-                // look absent and the download fetched it a second time — the exact duplicate the
-                // coverage reader exists to prevent. The writer still writes `.srt` only; this is a
-                // READER widening, nothing else.
                 string sidecarExt = Path.GetExtension(f);
                 if (!SidecarExtensions.Contains(sidecarExt, StringComparer.OrdinalIgnoreCase))
                 {

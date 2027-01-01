@@ -13,23 +13,6 @@
 //
 // WHAT IS ASSERTED, against the shipped code:
 //
-//   1. THE VERDICT. `QaGates.CorrectedLanguage` answers the detected language
-//      when the tag lies, and null when the tag holds — the caller has no way to
-//      tell "no correction needed" from "no confident verdict", and neither may
-//      produce an upload under a guessed language.
-//   2. THE FAMILY STAYS. A tag that names a relative (Norwegian written form,
-//      Czech vs. Slovak, the Serbo-Croatian block) is not a lie; it is not
-//      corrected either, because the label the operator saw is the honest one.
-//   3. NO GUESSING. Text without a confident verdict corrects nothing.
-//   4. THE GATE IS THE SWITCH. The pipeline only asks for a correction while
-//      `QaVerifyLanguage` is on, and it writes no language mismatch reject any
-//      more — the old reject code stays readable for rows from older runs, but
-//      it is no longer produced.
-//   5. THE CORRECTION FOLLOWS. The corrected language replaces the tag in the
-//      candidate the rest of the run sees, so the upload name, the SubDL
-//      language and the season pack all carry the language the text is in.
-//   6. THE GUI SAYS SO. The checkbox description starts with "Corrects" and names
-//      the detected language as the one uploaded under.
 //
 // Usage: dotnet run --project scripts/tests/langcorrect/langcorrect.csproj [repo-root]
 
@@ -134,9 +117,7 @@ internal static class LangCorrectRun
             "the candidate the run keeps carries the corrected language");
         Check(pipeline.Contains("lang = correctedLang ?? lang;"),
             "the retry path corrects before it names the upload");
-        // UP-11 (operator order 02.11.2026): the log line states the finding — tag, detection,
-        // result — and does not call the tag a liar. The neutral wording is asserted, so it cannot
-        // drift back.
+// UP-11
         Check(pipeline.Contains("[Sub Scribe] LANGUAGE {File} — tagged {Tag}, detected {Lang}"),
             "the line names tag and detection side by side");
         Check(!pipeline.Contains("the tag lies"),

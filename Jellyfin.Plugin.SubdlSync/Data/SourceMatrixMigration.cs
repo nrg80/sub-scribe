@@ -139,10 +139,7 @@ public static class SourceMatrixMigration
                 : new List<LegacyIdValue>();
             var legacyMarks = marksTable ? LeseSourceMarks(conn) : new List<LegacyMark>();
 
-            // BACKUP FIRST — before the first change to the file, and with the COMPLETE
-            // legacy data in it (operator requirement 21.11.2026: "No duplicate data set … the
-            // legacy data may continue to exist only as a safety copy"). A WAL remnant is folded in
-            // beforehand, otherwise the copy lacks everything since the last checkpoint (ST-13).
+// ST-13
             Checkpoint(conn);
             string? sicherung = null;
             if (backup)
@@ -213,8 +210,7 @@ public static class SourceMatrixMigration
                 dropped.Add(table + "." + column);
             }
 
-            // ST-19: the legacy table falls the same way — a mark table beside the matrix would be the
-            // duplicate set that the operator requirement forbids.
+// ST-19
             if (marksTable)
             {
                 using var wayTable = conn.CreateCommand();

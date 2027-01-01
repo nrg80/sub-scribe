@@ -305,13 +305,7 @@ public sealed class WorkerRunRegistry
                 _db.WorkerRuns.Upsert(row);
             }
 
-            // LG-15 (operator finding 15.12.2026: "The run end state still is not
-            // persisted in a way that it survives the restart"): WITHOUT this call the cleanup stayed
-            // in the context. `Upsert` only notes an intent to write (RequestSave); if the
-            // process dies before another path saves, the file still says "run" with an empty
-            // end — and the next start finds the same corpse again. Proven on 15.12.2026 on
-            // jf-test: at 03:51 and 04:12 the start reported "closed 1 worker row(s)", the file
-            // afterwards showed `Outcome='run'`, `Ended=NULL`, and the run had long been over at 03:17.
+// LG-15
             _db.SaveNow();
 
             return offen.Count;
@@ -443,11 +437,6 @@ public sealed class WorkerRunRegistry
             return (Outcome.Skipped, Fallback(seederDetail));
         }
 
-        // GREEN: the work ran, and the row states ITS OWN result. Operator order 08.10.2026:
-        // "every worker reports only itself". The green fallback used to hand the SEEDER's string
-        // to EVERY direction row, so `Seeder` and `Upload` carried the identical sentence on the live
-        // endpoint while the upload row never said what the upload did — measured on prod, two rows,
-        // one string. The seeder's numbers belong on the seeder's row and nowhere else.
         return (Outcome.Ok, string.IsNullOrWhiteSpace(directionDetail) ? "cycle finished" : directionDetail!);
     }
 

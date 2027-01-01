@@ -83,8 +83,7 @@ public sealed class MsubEngine : ISourceEngine
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // ST-29: upload and download as badges like the other sources — the upload is real (already
-        // used) but stands at OFF until the operator switches it on.
+// ST-29
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false",
             Group: SourceField.Badges, Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
@@ -92,11 +91,7 @@ public sealed class MsubEngine : ISourceEngine
         // SR-32: the report switch — on by default, the site takes the report without a login.
         new(FieldReportEnabled, "Report", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
-        // ST-30: the address is no longer a field — it is fixed in the client of this build.
-        // ST-30 (operator finding 22.11.2026: "Not sure what access means for mst."): the field
-        // "Access" is gone as well. It was empty from the start and its help text itself said that the site
-        // requires no access (measured 15.11.2026: /login.php, /panel.php and /upload.php answer
-        // with 302 to /). A field that asks nothing and achieves nothing is a question without an answer.
+// ST-30
     };
 
     private readonly MovieSubtitlesClient _client;
@@ -167,10 +162,7 @@ public sealed class MsubEngine : ISourceEngine
         TabName = "mst",   // CF-14: label of the tab
         Family = "tvst",   // SR-05: one seat, two addresses
 
-        // ST-29: upload is a capability of THIS source. The operator demanded it
-        // ("We have already uploaded to mst"); the block is not the capability but the
-        // switch in the own file — its default is OFF (TM-14: "Before we upload wrong languages,
-        // we upload nothing.").
+// ST-29, TM-14
         CanUpload = true,
         // ST-29: moviesubtitles.org carries movies exclusively.
         ServesSeries = false,

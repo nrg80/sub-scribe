@@ -168,12 +168,7 @@ internal static class Program
         Check(body.Contains("if (prune != DateTime.MinValue && nowUtc < prune)", StringComparison.Ordinal),
             "the database deadline specifically is gated");
 
-        // ── 5. The upload postprocessing holds the refetch (SR-11) ──────────────
-        // Operator order 21.11.2026, „Retetch zählt auch den Postprocessing mit": while an upload
-        // postprocessing is armed or running, the refetch fire is deferred — like a held run lock, with a
-        // reason a reader can act on. The decision is a pure function so it can be checked here without a
-        // server: `ScribeSchedulerCoordinator.CheckAndFire` returns at once when `Plugin.Instance` is null,
-        // and `Plugin.Instance` has a private setter, so the tick itself is not driveable from a test.
+// SR-11
         Console.WriteLine("5. Upload postprocessing holds the refetch (SR-11)");
 
         var ppNow = new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc);

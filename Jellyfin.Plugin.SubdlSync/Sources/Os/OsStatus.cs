@@ -68,10 +68,7 @@ public sealed class OsStatus : ISourceStatus
         OpenSubtitlesClient client = Client();
         var lichter = new List<SourceStatusLight>(2);
 
-        // SR-28 (operator instruction 29.11.2026: "And the traffic light please like subdl into opensubtitles.com API
-        // and Login"): two rows as with subdl.com — address and login are two pieces of information. The
-        // address answers to the key alone (`/infos/formats`), the login needs the
-        // account fields (`/infos/user` and `/login`).
+// SR-28
         if (client.ApiKey.Length == 0)
         {
             lichter.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
@@ -110,9 +107,7 @@ public sealed class OsStatus : ISourceStatus
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // SR-31 (operator order 25.12.2026: "Please remove the 5 free downloads for os. Os requires
-        // configuration api plus login"): there is no anonymous use any more. Without an account the
-        // row is a warning that says what is missing — it is not a green line quoting a price.
+// SR-31
         if (!HatKonto)
         {
             lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
@@ -252,9 +247,6 @@ public sealed class OsStatus : ISourceStatus
     /// <returns>The suffix, or null.</returns>
     private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
     {
-        // Operator correction 29.11.2026: "and only if upload for subdl is switched on" — it is asked
-        // only when THIS source's upload direction is on. Otherwise the probe would be an API call without
-        // an addressee.
         if (!_settings.Switch(SourceSwitches.UploadField))
         {
             return null;
@@ -275,8 +267,6 @@ public sealed class OsStatus : ISourceStatus
         _erlaubnisWert = erlaubnis;
         _erlaubnisZeit = now;
 
-        // Operator instruction 29.11.2026: "API key not allowed for upload" — short, and exactly what the
-        // source says. No sentence about the switch, no explanation on the lamp.
         return erlaubnis == OsUploadPermission.NotEnabled ? _erlaubnisSatz : null;
     }
 

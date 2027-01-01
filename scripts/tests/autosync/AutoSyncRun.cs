@@ -448,10 +448,7 @@ public static class AutoSyncRun
                 measured, $"{src.Split("SyncMeasuredAsync(").Length - 1} occurrence(s), expected 3");
             f += measured ? 0 : 1;
 
-            // DL-22 (operator order 08.10.2026): the RAW call lives in the WORKER now, not in the
-            // pipeline. The assertion follows it — and gets stronger on the way: the pipeline must
-            // contain NO raw call at all (a second fit path there would bypass the worker), and the
-            // worker must contain exactly one.
+// DL-22
             string worker = System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Qa/AutoSyncWorker.cs");
             int raw = src.Split("SubtitleSync.SyncAsync(").Length - 1;
             Check("no raw fit call is left in the pipeline", raw == 0,
@@ -486,11 +483,7 @@ public static class AutoSyncRun
                 f += 1;
             }
 
-            // DL-22 (operator order 08.10.2026): the CONTRACT. The worker is handed the subtitle
-            // and hands back a status and its output — the operator's own words. Asserted on the
-            // worker's public surface, because the contract is what the download may rely on: a
-            // worker that returns only a bool, or that writes files itself, breaks the cut between
-            // "owns the outcome" and "owns the files and the counters".
+// DL-22
             if (System.IO.File.Exists(worker))
             {
                 string wsrc = System.IO.File.ReadAllText(worker);
@@ -513,9 +506,6 @@ public static class AutoSyncRun
                     ownStatus ? "the caller does not re-derive any of the three" : "a decision is missing");
                 f += ownStatus ? 0 : 1;
 
-                // The OPERATOR'S CUT: the worker must not write files or count statistics. Checked as
-                // an absence, because "helpfully" filing the artifact here is exactly the drift this
-                // boundary exists to prevent — two writers for one directory.
                 bool doesNotWrite = !wsrc.Contains("File.WriteAllBytes")
                                     && !wsrc.Contains("FittedToAudio")
                                     && !wsrc.Contains("AlreadyGoodAsDownloaded++");
@@ -603,8 +593,6 @@ public static class AutoSyncRun
 
         var five = new System.Collections.Generic.List<double> { 2.00, 1.25, 0.50, -0.50, 2.50 };
 
-        // The case the operator asked about: a better score, 887 moved cues, 2.50 s — refused because
-        // t = 1.71 misses DeployZ = 2.0. The reason must SAY that, with the numbers.
         string notSignificant = Jellyfin.Plugin.SubScribe.Qa.SubtitleSync.BuildRefusalReason(
             Make(Jellyfin.Plugin.SubScribe.Qa.OffsetFit.RevertCause.NotSignificant, 887, 887, 1.71, 2.50, 0.5591, 0.5667, five));
         bool nsOk = notSignificant.StartsWith("gain not statistically proven", StringComparison.Ordinal)
@@ -675,9 +663,6 @@ public static class AutoSyncRun
         {
             bool good = Jellyfin.Plugin.SubScribe.Qa.SubtitleSync.RefusalMeansAlreadyGood(reason);
             bool candidateSpecific = Jellyfin.Plugin.SubScribe.Qa.SubtitleSync.RefusalIsCandidateSpecific(reason);
-            // Operator order 18.10.2026: the two classes must be answered DIFFERENTLY, or the rule is not
-            // implemented. A thin gain keeps the 9x original and pulls the next candidate; the three
-            // genuine "no proven gain" shapes end the walk.
             bool routed = good == expectsAlreadyGood && (expectsAlreadyGood || candidateSpecific);
             Check($"{(expectsAlreadyGood ? "\"no proven gain\"" : "a thin gain")} routes as "
                 + (expectsAlreadyGood ? "already-good (walk ends)" : "candidate-specific (9x kept, next candidate)"),
@@ -917,12 +902,7 @@ public static class AutoSyncRun
             $"bom {rb3}, crlf {rc3} (preamble {u16[0]:X2} {u16[1]:X2})");
         f += rb3 && rc3 ? 0 : 1;
 
-        // ---- DL-18 (operator order, 07.10.2026): what this plugin WRITES is canonical.
-        // The corrected file used to be re-encoded to the fetched payload's byte style, and
-        // the stored hash was taken over the normalized text — the two agreed only because
-        // NormalizeSrt strips exactly what the style puts back. That is a coincidence, not an
-        // invariant, so it is now asserted instead of assumed: the bytes written are the bytes
-        // hashed, whatever style the payload arrived in.
+// DL-18
         foreach (var (label, payload) in new (string, byte[])[]
         {
             ("BOM + CRLF", bomCrlf),
@@ -978,8 +958,6 @@ public static class AutoSyncRun
         Check("the first original takes slot 51", nameOk, kept ?? "(null)");
         f += nameOk ? 0 : 1;
 
-        // The listing pattern is baseName + "*.srt". The original MUST match it: that match is the
-        // whole point — it is how the file becomes a track the operator can choose.
         bool listed = kept != null && MatchesGlob(kept, baseName);
         Check("the sidecar listing SEES the original (that is the point)", listed,
             listed ? "matched — it appears as its own track" : "not matched — invisible in the player");
@@ -1029,7 +1007,6 @@ public static class AutoSyncRun
         Check("every corrected slot taken → slot 1, never a reserved one", below, fallbackName);
         f += below ? 0 : 1;
 
-        // Operator order 02.11.2026: the block starts at 51, so 50 is NOT a reserved slot any more.
         bool block = SidecarNaming.IsOriginalSlot(51) && SidecarNaming.IsOriginalSlot(99)
                      && !SidecarNaming.IsOriginalSlot(50) && !SidecarNaming.IsOriginalSlot(49)
                      && !SidecarNaming.IsOriginalSlot(1);
@@ -1146,12 +1123,6 @@ public static class AutoSyncRun
 
         string src = System.IO.File.ReadAllText(pipeline);
 
-        // 1. BOTH give-ups are gone from the pipeline: the QA one and the file-missing one.
-        // `_idNotFound` went first (operator order 08.10.2026, "Id resolution retrys bitte auch löschen"),
-        // then `_fileRetries` (same day, "Dann bitte file-retry weg in code und gui. Alleinige Aufgabe
-        // database refresh."). Scoped to named trackers on purpose — a blanket search for "IsExhausted"
-        // would also match the surviving tracker's legitimate call and the assertion would then be about
-        // the wrong mechanism.
         bool noGiveUpCall = !src.Contains("_qaFails.IsExhausted", StringComparison.Ordinal);
         Check("the pipeline applies no QA give-up to a work list any more", noGiveUpCall,
             noGiveUpCall ? "no _qaFails.IsExhausted call" : "a QA give-up is still applied to a work list");
@@ -1312,12 +1283,7 @@ public static class AutoSyncRun
             budgetBeforeFetch ? "checked against refusalsThisRun" : "no budget stop found");
         f += budgetBeforeFetch ? 0 : 1;
 
-        // DL-21 (operator order 08.10.2026): "best subtitles to keep per language" is GONE, so the
-        // walk's stop is no longer a configured count. What remains is the rule the setting's default
-        // always expressed — one corrected file per language — and the counter that decides it is
-        // still `correctedSaved`: an unprocessed file is a FALLBACK (kept so the repeat costs no
-        // content) and must never end the walk, because that is exactly what made the repeat
-        // impossible.
+// DL-21
         bool walkStopsOnCorrection = src.Contains("if (correctedSaved >= 1)", StringComparison.Ordinal)
                                      && src.Contains("correctedSaved++;", StringComparison.Ordinal);
         Check("the walk stops on the first CORRECTED file; an unprocessed file never stops it",
@@ -1337,11 +1303,6 @@ public static class AutoSyncRun
             $"pipeline={settingGone} configType={fieldGone} gui={guiGone}");
         f += settingGone && fieldGone && guiGone ? 0 : 1;
 
-        // Operator order 08.10.2026: "Aus 2 variables mach eine." The search width and the Auto-Sync
-        // walk's limit are the SAME setting now, and the second knob ("Max candidates per language")
-        // is gone from config, pipeline and page. Asserted as the PAIR, because either half alone
-        // leaves the drift: a removed knob whose number still sits in the loop is a hidden second
-        // variable, and a merged read without the removal leaves the setting able to contradict it.
         bool capSettingGone = !src.Contains("DownloadMaxCandidatesPerLanguage", StringComparison.Ordinal);
         bool capFieldGone = cfgProbe.GetType().GetProperty("DownloadMaxCandidatesPerLanguage") == null;
         bool capGuiGone = !System.IO.File.Exists(guiPage)
@@ -1613,8 +1574,6 @@ public static class AutoSyncRun
             hiSymmetric ? "hiAligned includes hiGoodAsDownloaded" : "HI left on the old rule");
         f += hiSymmetric ? 0 : 1;
 
-        // The reserved copy must hold the SAME bytes as the corrected slot, or the two files differ
-        // and the operator's "identisch" is not met. Reusing the written array is what guarantees it.
         bool identicalBytes = src.Contains(": (goodAsDownloaded ? writeBytes : null);", StringComparison.Ordinal)
                               && src.Contains("hiGoodAsDownloaded ? hiWriteBytes : ContentHashRegistry.EncodeCanonical(hiUnsync!)",
                                               StringComparison.Ordinal);
@@ -1687,9 +1646,6 @@ public static class AutoSyncRun
                 $"MarkDownloaded(originalHash/…) {lockRows}/2");
             f += lockRows == 2 ? 0 : 1;
 
-            // And it must be the DOWNLOADED row, not a rejection: the operator kept the file on
-            // purpose, so calling it rejected would make the diagnostics report a defect that does
-            // not exist. This assertion keeps the vocabulary honest.
             bool noInventedReason = !System.Text.RegularExpressions.Regex.IsMatch(
                 src, "RejectReason" + @"\.OriginalKept");
             Check("no invented reject reason — the lock reuses the download treatment", noInventedReason,

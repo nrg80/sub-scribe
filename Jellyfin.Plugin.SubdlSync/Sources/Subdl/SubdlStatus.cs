@@ -91,9 +91,7 @@ public sealed class SubdlStatus : ISourceStatus
                 : null)
         {
             KeepsQuota = true,
-            // SR-40: the /me answer names its window itself (`"period": "day"` for `search` and
-            // `downloads`). Previously the line read "SubDL.com downloads 16 / 50" without a unit, although the
-            // unit stood in the same answer (operator finding 15.12.2026: "no hour or day").
+// SR-40
             Period = (forDownload ? numbers?.DownloadsPeriod : numbers?.SearchPeriod),
         };
     }
@@ -176,9 +174,7 @@ public sealed class SubdlStatus : ISourceStatus
             {
                 licht = SourceHealth.Bad;
 
-                // ST-34: the light's message is the old, English one and says what to do —
-                // not the engine's exception message. Three cases the operator
-                // has to tell apart: wrong password, wrong key, too fast.
+// ST-34
                 message = ex.Message.Contains("credentials wrong", StringComparison.OrdinalIgnoreCase)
                     ? "wrong username/password"
                     : ex.Message.Contains("not authorized", StringComparison.OrdinalIgnoreCase)

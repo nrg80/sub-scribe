@@ -445,13 +445,7 @@ public sealed class MovieSubtitlesClient
     public async Task<int?> FindMovieAsync(
         string? title, int? year, CancellationToken cancellationToken = default)
     {
-        // SR-37 (operator 23.12.2026: "Ok"): the letter list goes FIRST, the search only when it
-        // does not answer. One letter page carries every film of that letter (measured: "M" = 1.523
-        // films, 631 KB, 0,7 s) and rests an hour in the shelf (SR-37), while the search costs 5,3 s
-        // for ONE film. A hit in the list is a full answer — the list carries name AND year, so the
-        // same strict comparison decides. A MISS proves nothing: the list is a browse index, films
-        // without subtitles are not in it, so it never means "does not exist" — that is why the search
-        // stays behind it and not instead of it.
+// SR-37
         if (await TryFindInLetterListAsync(title, year, cancellationToken).ConfigureAwait(false) is { } inDirectory)
         {
             return inDirectory;
@@ -531,6 +525,7 @@ public sealed class MovieSubtitlesClient
 
     /// <summary>
     /// SR-37: the film in the site's own letter list — the cheap first look before the search.
+    /// A MISS proves nothing here: the list is a browse index, not a catalogue.
     /// </summary>
     /// <param name="title">The title as it is written.</param>
     /// <param name="year">The year, or null/0 when it is unknown.</param>
@@ -1814,9 +1809,6 @@ public sealed class MovieSubtitlesClient
     private async Task<MovieSubtitlesAddCheck> TryCheckForAddAsync(
         MovieSubtitlesAddMovie addMovie, CancellationToken cancellationToken)
     {
-        // operator 31.12.2026: the id is added almost instantly, but one follow-up pass is not always
-        // enough — the search may answer before the entry is visible. Four attempts with 1 s / 2 s / 4 s
-        // pauses keep the total wait under 10 s and let the site settle.
         int[] delays = { 1000, 2000, 4000 };
         MovieSubtitlesAddCheck last = new(MovieSubtitlesAddStatus.Unclear, null, 0, 0, 0);
         for (var attempt = 0; attempt <= delays.Length; attempt++)

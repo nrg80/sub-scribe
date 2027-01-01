@@ -134,10 +134,6 @@ public static class SourceOrder
             }
         }
 
-        // (operator instruction 20.12.2026: "yts subs in endpoint order please as said before
-        // moviesubtitles"): a source the stored list does not name takes its SEAT position, not the
-        // end. Before, a list saved before a source existed pushed the new one behind opensubtitles,
-        // although cards, lights and every run place it before moviesubtitles.
         var sitze = SourceRegistry.Seats.ToList();
         for (var i = 0; i < sitze.Count; i++)
         {
@@ -213,7 +209,6 @@ public static class SourceOrder
             }
         }
 
-        // 1. the operator's stored list, resolved to the seat that serves this media type.
         foreach (string part in Split(config?.SourceOrderList))
         {
             Add(ResolveSeat(seats, part, isSeries));
@@ -227,12 +222,6 @@ public static class SourceOrder
             Add(lead);
         }
 
-        // 3. the rest.  (operator instruction 20.12.2026: "yts subs in the endpoint order please, as said
-        //    before, before moviesubtitles"): a source the stored list does NOT name takes its
-        //    SEAT position instead of the end. Measured on prod: the stored list named seven sources
-        //    and not yts, so yts was asked AFTER moviesubtitles and opensubtitles, although cards,
-        //    lights and the seat order place it before moviesubtitles. Only when no list is stored do
-        //    the remaining seats follow in registry order (the old behaviour, unchanged).
         if (Split(config?.SourceOrderList).Any())
         {
             // The position is counted among the sources of THIS media type: a film source that is

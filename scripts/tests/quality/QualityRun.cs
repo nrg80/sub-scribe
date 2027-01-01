@@ -73,8 +73,6 @@ Check(
     SourceQuality.Allowed.Distinct().Count() == SourceQuality.Allowed.Count,
     "no value appears twice");
 
-// --- 2. the name table -------------------------------------------------------------------------
-// Real names from the operator's library first: the two that motivated the change.
 (string Name, string Expect)[] table =
 {
     ("Dark.Matter.2024.S02E07.The.Pyramid.1080p.WEBRip.10Bit.DDP5.1.x265-GRP.mkv", "web"),

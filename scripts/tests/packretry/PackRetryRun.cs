@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T162 / DL-17 (operator order 02.11.2026): a QA gate judges a FILE, not a candidate.
+// DL-17
 //
 // THE CASE: a season pack can carry several files for the same episode — a plain one and an SDH
 // one, or two release variants. The walk used to take the first name match, and a gate verdict on
@@ -147,11 +147,7 @@ internal static class Program
         Check(pipe.Contains("no usable file left in this archive", StringComparison.Ordinal),
             "and the reject line says the archive was exhausted, not that one file failed");
 
-        // ── 5. DL-17: the download drops invisible cues too ────────────────────
-        // Sampleland's real defect: a duplicate line timed 00:00:03,898 → 00:00:03,899, a cue of 1 ms.
-        // On the upload side it is dropped since DL-17; on the download side it used to convict the
-        // file. Both sides now use one rule, and — the operator's condition — the STATE HASH is taken
-        // over the corrected text, so it describes the bytes that end up on disk.
+// DL-17
         Console.WriteLine("5. Invisible cues on the download side (DL-17)");
         const string dirty =
             "1\r\n00:00:01,000 --> 00:00:03,000\r\nHello there.\r\n\r\n" +
@@ -212,8 +208,6 @@ internal static class Program
             "a UTF-8 payload stays UTF-8 even when the language has a codepage (QA-02)");
 
 
-        // The operator's condition, as an assertion: md5 over the CORRECTED bytes is the md5 the
-        // registry stores for the state.
         string hashOfCorrected = Convert.ToHexString(
             System.Security.Cryptography.MD5.HashData(corrected!)).ToLowerInvariant();
         Check(hashOfCorrected == ContentHashRegistry.ComputeHash(dirty),
@@ -305,9 +299,7 @@ internal static class Program
         Console.WriteLine("11. Filler must be uploaded, not downloaded");
         Check(upload.Contains("r.Status == SubtitleStatus.Uploaded", StringComparison.Ordinal),
             "the filler asks for an UPLOADED row of this very track");
-        // SR-45 (operator 2026-12-26): the filler no longer rejects any single track — the
-        // pack decides by language. A download can therefore no longer count as "just as proof",
-        // because no proof about the text is required anymore.
+// SR-45
         Check(upload.Contains("SR-45", StringComparison.Ordinal)
               && !upload.Contains("only known from a download or a rejection", StringComparison.Ordinal),
             "the filler no longer refuses a track by content — the language decides (SR-45)");
@@ -327,8 +319,7 @@ internal static class Program
               < coord.IndexOf("await engine.SendAsync(prepared.Request, ct)", StringComparison.Ordinal),
             "and it decides that BEFORE the pack is sent");
         var refresh = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
-        // SR-28 (operator decision 2026-12-03): the pruner is gone — it inferred non-existence from a
-        // missing id and took real verdicts with it.
+// SR-28
         Check(!refresh.Contains("PruneOrphanedPacks(", StringComparison.Ordinal)
               && !reg.Contains("public int PruneOrphanedPacks()", StringComparison.Ordinal),
             "no pruner deletes a pack row because a container id is missing (SR-28)");
@@ -487,10 +478,7 @@ internal static class Program
               && adopt.Contains("File.Exists", StringComparison.Ordinal),
             "UP-14: adoption resolves the media hash of the file and refuses a path that is gone");
 
-        // ── 27. ST-36: an arrival run packs NOTHING anymore ─────────────────────────────
-        // Operator requirement 2026-11-22: "Season packs only for refetch and manual runs (so not
-        // for arrival runs) — and equal for all sources." The former branch UP-20 (the run packs
-        // its own episodes) was dropped without replacement, along with the arrival-scoped shortcut `onlyEpisodes`.
+// ST-36, UP-20
         Console.WriteLine("27. An arrival run packs nothing at all");
         Check(upload.Contains("arrival run — no season pack", StringComparison.Ordinal)
               && !upload.Contains("brought all {Aired} episode(s)", StringComparison.Ordinal)
@@ -500,10 +488,7 @@ internal static class Program
               && !upload.Contains("HasOpenLanguage(", StringComparison.Ordinal),
             "ST-36: the arrival-only helpers fell with it — no dead scope cut, no second season question");
 
-        // CF-24 (operator 2026-11-26: "Yes. Should have been like this long ago"): the question stands BEFORE the check.
-        // Until 12.3.8.65 `CompleteSeasonsAsync` ran first and the arrival branch threw the result away
-        // (measured 2026-11-26: "pack phase done after 166343 ms" in an arrival run, 128 seasons,
-        // 1.093 Urteilszeilen, 1.084 Sprachpaare, 85 Kandidaten).
+// CF-24
         int arrivalLine = upload.IndexOf("arrival run — no season pack", StringComparison.Ordinal);
         int seasonQuestion = upload.IndexOf("CompleteSeasonsAsync(runCt)", StringComparison.Ordinal);
         Check(arrivalLine > 0 && seasonQuestion > arrivalLine,
@@ -693,10 +678,7 @@ internal static class Program
         Check(PickedWithName("16 - Relevance.en.srt").Entry == "16 - Relevance.en.srt",
             "DL-16: the resolution names the entry it took — that name is what a report has to say");
 
-        // DL-23 (operator instruction 2026-11-26: "As soon as a run uploads to a source that
-        // includes postprocessing (currently only subdl), pp should be scheduled"): the appointment depends on
-        // the SOURCE with follow-up, not on the number of uploads. A run that only delivered season containers
-        // needs it just as much — exactly this case was missing on 2026-11-26 on prod.
+// DL-23
         string uploadSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"));
         string contractSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "SourceContract.cs"));
         string subdlSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "Subdl", "SubdlEngine.cs"));

@@ -275,14 +275,7 @@ public sealed class ArchiveDiskCache
                 }
 
                 Hits++;
-                // SR-34 (operator question 01.12.2026: "Were the packs cached?"): a hit is an
-                // event that has to be visible in a normal run — before that it sat only on `Detail`, and
-                // with that "was the container stored?" could not be answered on a prod run.
-                // Failures stay on `Detail`: they are the normal case, not the exception.
-                // LG-09 (operator instruction 12.12.2026: "Read and write accesses, delete accesses for
-                // all cache operations — but level debug only"): the hit belongs on `Detail`.
-                // One line per access, not per run — with 968 hits a day the log would otherwise be
-                // unreadable, and the number is in the run summary anyway (TM-21).
+// LG-09, SR-34, TM-21
                 Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (LG-09)", key);
                 Log(
                     "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (CF-22)",
@@ -677,9 +670,7 @@ public sealed class ArchiveDiskCache
                 return (0, 0);
             }
 
-            // UP-48 (operator instruction 20.12.2026: "I do not want RAM to rise again"):
-            // the map holds one entry per store directory and never grows beyond that. The cap is a
-            // belt on top — a data folder that moves would otherwise leave its old key behind.
+// UP-48
             if (Inventory.Count >= 8)
             {
                 Inventory.Clear();

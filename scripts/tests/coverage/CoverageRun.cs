@@ -8,11 +8,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// DL-21 (operator order 09.11.2026): "ok ist erst wenn eine Version vorliegt die die
-// Signifikanz bestanden hat". A file from the reserved ORIGINAL block (51–99) is the untouched
-// download kept beside a refused alignment — it exists because the file proved wrong, so it must
-// not close the language pair. The pair stays open, the walk keeps its N attempts, and a later
-// candidate still has the chance to become slot 01.
+// DL-21
 //
 // The checks drive the REAL coverage reader against real files in a temp directory. A rule about
 // what a file on disk means cannot be verified by reading source text: the reader has to be asked.
@@ -91,9 +87,6 @@ internal static class Program
             File.WriteAllText(Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.de.srt"), "1\n00:00:01,000 --> 00:00:02,000\nx\n");
             Check(Open(de).Count == 0, "an unnumbered .de.srt still proves DE — the rule only touches the reserved block");
 
-            // 6c. Operator order 28.11.2026 ("nimmt den jf ass bis sub"): Jellyfin reads external
-            // subtitles from more than one container. A language that exists only as `.ass` is
-            // PRESENT — listing just `*.srt` made it look absent and fetched it a second time.
             File.WriteAllText(Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.it.ass"),
                 "[Script Info]\nScriptType: v4.00+\n");
             Check(Open(new SubtitleRef("IT", hearingImpaired: false)).Count == 0,
@@ -102,11 +95,6 @@ internal static class Program
                       x => x.Path.EndsWith(".ass", StringComparison.OrdinalIgnoreCase)),
                 "SidecarNaming.List returns the .ass sidecar (it used to enumerate *.srt only)");
 
-            // 6d. An explicit "und" (ISO 639-2 "undetermined") is a STATEMENT that the name carries
-            // no language — it must arrive as Lang == null so the language detection reacts, not as
-            // the invented code "UN" (detection would never run) and not as the null tuple (the file
-            // would be invisible to coverage AND detection). Operator question 28.11.2026: "zu null,
-            // aber nach der language detection oder davor".
             string undName = Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.und.01.srt");
             File.WriteAllText(undName, "1\n00:00:01,000 --> 00:00:02,000\nx\n");
             Check(SidecarNaming.Parse("The_Rainmaker_S02E03-HDTV-X264-NGP.und.01",

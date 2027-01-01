@@ -147,17 +147,6 @@ public sealed class GlobalRateLimiter
 
     // ---- RS-02: the rhythm as a slot before the transfer ------------------------------------
     //
-    // Operator instruction 18.11.2026: "Can the time difference since the last
-    // download/upload end be measured and the pause adjusted exactly? Then the
-    // download/upload rate limit pause would have to sit exactly before the
-    // upload/download that actually happens." Until here the pause was waited out
-    // BLINDLY after a transfer (TransferPauseMs/TransferPauseMsLessFit); extraction, gate checks and
-    // preparation of the next track came on top. Measured on 18.11.2026 at 600/h:
-    // configured 6 s, actually 8.2 s per track by wall clock (about 440/h). Now the
-    // class keeps a time anchor: the end of the last REAL transfer. Before the next transfer
-    // only the DIFFERENCE to the target (anchor + interval) is waited — preparation time is
-    // thus part of the pause instead of an extra, and the configured rate is the actual
-    // rate, as long as preparation takes less than the interval.
     //
     // The anchor is STATIC: upload and download share `UploadsPerHour` (one field, one
     // rate), so they also share the anchor — otherwise each direction would pay its own

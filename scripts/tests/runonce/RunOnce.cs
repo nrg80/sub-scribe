@@ -38,10 +38,6 @@ internal static class RunOnce
         string media = args[0], root = args[1], ffmpeg = args[2];
         _ffmpegPath = ffmpeg;
         _ffprobePath = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe");
-        // T178 (operator finding 15.11.2026, second occurrence): this harness DELETES its working
-        // directory. Handed a repository root by mistake — e.g. by a script that passes the checkout to
-        // every suite — it removes the sources. A directory carrying a repo marker is not a workdir, and
-        // refusing is the only safe direction.
         if (File.Exists(Path.Combine(root, "build.yaml"))
             || Directory.Exists(Path.Combine(root, ".git"))
             || File.Exists(Path.Combine(root, ".gitignore")))

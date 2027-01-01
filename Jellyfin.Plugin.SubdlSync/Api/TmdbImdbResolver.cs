@@ -986,10 +986,7 @@ public sealed class TmdbImdbResolver
                         hits = ReadTitleSearchHits(retryDoc);
                         if (hits.Count > 0)
                         {
-                            // The year was wrong; the title alone was enough. The RETRY stays
-                            // (TM-07); the counter that used to report it here was withdrawn
-                            // (operator order 08.10.2026), so nothing is raised — the log line
-                            // below the search is what names the recovery now.
+// TM-07
                         }
                     }
                 }

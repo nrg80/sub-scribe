@@ -63,11 +63,7 @@ public static class WorkerOffState
 
         if (string.Equals(workerKey, PostprocessWorkerKey, StringComparison.Ordinal))
         {
-            // UP-27 (operator decision 02.11.2026): the postprocessing has no cadence of its own any
-            // more — it is armed by every finished upload run. It is therefore exactly as far "off" as
-            // the upload direction is: no uploads means nothing to resolve.
-            // CF-23: "is the upload off" is the question about the switch of the MAIN SEARCH — it is
-            // chosen by its capability (IsMainSearch), not by its name.
+// CF-23, UP-27
             return !Sources.SourceRegistry.MainSearchUploadOn(config);
         }
 
@@ -103,10 +99,7 @@ public static class WorkerOffState
             return false;
         }
 
-        // LG-17 (operator order 19.10.2026): a direction that CAN run but whose refetch rhythm stands on
-        // Manual does not cycle on its own — the pipeline only runs when someone presses the button. That is
-        // "manual", not "off": the task would start. Only Manual counts (and the legacy Never, which is read
-        // as Manual); OnArrival is a different statement — arrivals do start it, so it is not manual.
+// LG-17
         if (string.Equals(workerKey, WorkerRunRegistry.DownloadWorkerKey, StringComparison.Ordinal)
             || string.Equals(workerKey, WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal))
         {

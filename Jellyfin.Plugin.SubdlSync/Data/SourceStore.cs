@@ -1088,20 +1088,13 @@ public static class SourceStore
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
 
-        // UP-42 (operator 19.12.2026: "adapt the old working state again") —
-        // the pair rule applies again: if the position finds no row, the mark is written on the PAIR
-        // (medium, language, HI), exactly as before schema 20. Without this fallback the run wrote
-        // `subjects=0 → NOTHING` and the receipt was missing on the next run.
+// UP-42
         if (subjects.Count == 0)
         {
             subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
         }
 
-        // UP-44 (operator 19.12.2026: "read the old state, understand it, apply it") — before schema 20 the
-        // mark was a bare key (medium, kind, language, HI) and needed no row. If there is
-        // neither track nor file, it is stored under exactly this key instead of expiring.
-        // UP-42: the receipt hangs on the EPISODE. It is written in addition to the file subject,
-        // so that another release file of the same episode finds it too.
+// UP-42, UP-44
         string? episode = EpisodeKey(db, mediaHash, language, hearingImpaired);
         if (episode != null && !subjects.Contains(episode))
         {
@@ -1707,10 +1700,7 @@ public static class SourceStore
     /// <returns>One of <see cref="Sources"/>.</returns>
     public static string SourceNameOf(string origin)
     {
-        // SR-21 (operator request 30.11.2026: "please also check the download mark for os"): a provenance
-        // that already is a source key stays itself. Up to here everything that did not look like
-        // "tvsub" or "movie/msub" fell back to SubDL — so a provenance "os" wrote its
-        // fetch id into the row of subdl.com, and SubDL saw a find it never made.
+// SR-21
         if (Array.IndexOf(MarkSources, origin) >= 0)
         {
             return origin;

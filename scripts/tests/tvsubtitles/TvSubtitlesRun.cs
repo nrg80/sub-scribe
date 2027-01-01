@@ -9,9 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 
-// TM-10_T / TM-10-TM-10 (operator order 15.11.2026): the tvsubtitles.net client is driven with the
-// pages the site actually served (fixtures/, captured 15.11.2026), never with the live site — a suite
-// that touches the network cannot tell a broken parser from a broken day on their side.
+// TM-10, TM-10_T
 //
 // Two halves:
 //   1. the PARSERS against real HTML: show list, seasons, episode pages, episode label, entries,
@@ -151,11 +149,7 @@ internal static class Program
             && Encoding.UTF8.GetString(isoBody)
                 .Contains("filename=\"The Sample - 2x24.gre.srt\"", StringComparison.Ordinal));
 
-        // ---- 2. the comment: three lines, the author stays out -----------------------------------
-        // UP-35 (Operator-Vorgabe 17.11.2026): "Imdb: xxx / tmdb: xxx" / "SxxEyy: Tvshow title/
-        // Episode Title" / "Year" — offizielle Schreibweise IMDb/TMDb, kein Client-Tag.
-        // UP-17 (Operator 28.12.2026): "Ist ok so. Einarbeiten bitte" — the full release name is appended
-        // as the last part when it is present; without it the comment stays as before.
+// UP-17, UP-35
         var kommentar = Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
             "tt1442464", "1422", 2, 24, "The Sample", "The Man Hunt", 2009);
         Check("the comment carries ids, episode line and year in three lines",
@@ -407,10 +401,7 @@ internal static class Program
             && TvstShowLookup.SettleStatus(TvstAddShowOutcome.Unclear, null) == TvstShowStatus.Unclear,
             "created+id, unclear+id, created without id, refused without id are four different answers");
 
-        // ---- 5b. TM-16: post-creation search — several attempts, fresh, with wait time -----
-        // The operator measured that the id is ready immediately, but the search can be empty at that moment.
-        // Therefore after the POST it is queried up to four times, always fresh (without
-        // shelf), with 1 s / 2 s / 4 s pause.
+// TM-16
         var delayedHandler = new DelayedTvstHandler(Fixture("add-tvshow-select.html"), revealSearchAfter: 2);
         var delayedLookup = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(delayedHandler)));
         var delayedStopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -645,13 +636,7 @@ internal static class Program
             }
         }
 
-        // ---- Season in the fixture, judged by what the site actually serves -----------------------
-        // Operator 17.11.2026: "season into fixture and check that tvst does the right thing". The
-        // pages below are season 1 of The Sample (show 512), captured page by page on 17.11.2026 and
-        // stored byte for byte. Nothing here builds its own HTML: the parser is asked the questions a
-        // real run asks, and the release column answers the one that was wrong until TM-15 — the site
-        // prints the uploader's GROUP there, not a file name. The single entry that does carry a file
-        // name is our own upload from before that fix, and it is the reason the group is sent.
+// TM-15
         var seasonDir = Path.Combine(_fixtures, "season-sample-s01");
         var seasonPage = await File.ReadAllTextAsync(Path.Combine(seasonDir, "tvshow-512-1.html")).ConfigureAwait(false);
         var seasonEpisodes = TvSubtitlesClient.ParseEpisodePages(seasonPage);
@@ -839,8 +824,7 @@ internal static class Program
             && tvstClient.Contains("\"sid\"", StringComparison.Ordinal)
             && tvstClient.Contains("ReportBadAsync", StringComparison.Ordinal));
 
-        // ── TM-26: the client rides along on every request to the site ─────────────────
-        // Operator order 16.11.2026: "Then let's simply send the client along to tvst."
+// TM-26
         var version = typeof(TvSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
         Check("TM-26: the client tag names the product and the real assembly version",
             TvSubtitlesClient.SiteClientQuery == "sub-scribe-" + version, TvSubtitlesClient.SiteClientQuery);
@@ -930,10 +914,7 @@ internal static class Program
                 && sid == 3234 && sst == 2 && slg == "en" && six >= 0),
             string.Join(",", ersteFolge.Select(h => h.Id)));
 
-        // --- ST-29: the season-ZIP toggle of this source -------------------------------------------
-        // Operator statement 22.11.2026: "Season zip toggle also for tvst". Off does NOT mean "no
-        // container", but "single path first": with PreferSeasonZip=false the season ZIP must not
-        // even be fetched (no season fetch, no ZIP fetch); the episode page delivers.
+// ST-29
         var ohneZipHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 5), EpisodesOnPages = { 1, 5 } };
         var ohneZip = new TvSubtitlesDownloadEndpoint(new TvSubtitlesClient(new HttpClient(ohneZipHandler)));
         var ohneZipTreffer = await ohneZip
@@ -1017,10 +998,7 @@ internal static class Program
             + " Anfragen vorher/nachher=" + kaputtVorher + "/" + kaputtHandler.Requests
             + " Treffer Folge 2=" + kaputtZweiteFolge.Count);
 
-        // --- SR-08: the three stages WITHIN tvst -------------------------------------------
-        // Operator instruction 2026-11-21: "Within tvst first season zip, then single, then hi."
-        // The stages are visible in the requests AND in the order of hits; both are
-        // measured here with one handler that records every request in order.
+// SR-08
 
         // (a) If the ZIP covers the regular page, the single entry of the episode page is NOT asked —
         //     even though the page would have a regular version. That is why episode 1 is in EpisodesOnPages.
@@ -1120,10 +1098,7 @@ internal static class Program
             "regular=" + string.Join(",", stufe3Seiten.Regular.Select(c => c.Url))
             + " hi=" + string.Join(",", stufe3Seiten.HearingImpaired.Select(c => c.Url)));
 
-        // --- SR-10: the season ZIP lives in the shared archive cache, serving EVERY engine ---------
-        // Operator decision 2026-11-21: "prefer tvst season packs and cache them too",
-        // today confirmed: the same cache for all sources, own key space per source, the same
-        // two GUI fields for deadline and size as properties of the cache, each engine for itself.
+// SR-10
         string fm665Basis = Path.Combine(Path.GetTempPath(), "tvst-pack-" + Guid.NewGuid().ToString("N")[..8]);
         static string ImArchiveCache(string d) => Path.Combine(d, "archive-cache");
 
@@ -1172,8 +1147,7 @@ internal static class Program
             fm665ZweitHandler.Requests == 0 && fm665Platte.Count == 4,
             "Anfragen " + fm665ZweitHandler.Requests + ", Eintraege " + fm665Platte.Count);
 
-        // CF-22 (operator 2026-11-26: "That was not the design"): the memo carries names and
-        // numbers, no bytes. Whoever needs the content fetches it via the member — from disk.
+// CF-22
         var fm766Mitglied = await fm665ZweitClient.DownloadPackMemberAsync(3234, 2, "en", 0).ConfigureAwait(false);
         var fm766ErstBytes = await fm665Client.DownloadPackMemberAsync(3234, 2, "en", 0).ConfigureAwait(false);
         Check("CF-22: the memo holds no bytes — the content comes from disk on demand",
@@ -1258,10 +1232,7 @@ internal static class Program
             && tvstClient.Contains("_archives?.Put(key, zip)", StringComparison.Ordinal),
             "TryGet stands before DownloadSeasonArchiveAsync, Put behind the fetch");
 
-        // RS-18_T / RS-18 (operator instruction 2026-12-09: "Memo duration seems a bit long to me.
-        // I'd say refetch interval minus 3 h dynamically"): a failure that is the site's ANSWER —
-        // "the season carries no ZIP for this language" — is remembered. Always within a run,
-        // beyond the run only with cadence (and then cadence minus three hours).
+// RS-18, RS-18_T
         string fm942Basis = Path.Combine(Path.GetTempPath(), "tvst-942-" + Guid.NewGuid().ToString("N")[..8]);
         var fm942Cache = new ArchiveDiskCache();
         fm942Cache.Configure(fm942Basis, 7, 256);
@@ -1334,9 +1305,7 @@ internal static class Program
             && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
             "three handover points (main search, HI search, additional source)");
 
-        // RS-17_T / RS-17 (operator instruction 2026-12-09: "If de is not listed by tvst at all
-        // in the overview"): the season page names the languages available per episode. If the
-        // wanted one is missing, the single path is just as hopeless as the pack — and is not asked.
+// RS-17, RS-17_T
         string fm943Basis = Path.Combine(Path.GetTempPath(), "tvst-943-" + Guid.NewGuid().ToString("N")[..8]);
         var fm943Cache = new ArchiveDiskCache();
         fm943Cache.Configure(fm943Basis, 7, 256);
@@ -1345,8 +1314,6 @@ internal static class Program
         var fm943Endpoint = new TvSubtitlesDownloadEndpoint(fm943Client);
         var fm943De = await fm943Endpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
-        // The core of the operator instruction "First see what is there, then access": the zip button is
-        // NOT pressed at all when the overview does not list the language.
         Check("RS-17 (e): if the overview does not list the language, the ZIP button is not pressed at all",
             fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.SeasonPages == 0
             && fm943Handler.DownloadPages == 0 && fm943Handler.EpisodePages == 0,

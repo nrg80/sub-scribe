@@ -541,10 +541,7 @@ public static partial class SeasonPack
 
         string name = releaseName.Trim();
 
-        // LG-10 (Operator-Befund 20.11.2026: Pierre S1 meldete release group "?"): here comes a PATH,
-        // extension included. "…5.1 GRP.mkv" ends on ".mkv", so the last dot token is the extension and
-        // the group token in front of it ("GRP") is never examined. The extension is dropped first; for
-        // dot-separated names ("…x264.YIFY.mkv") nothing changes — it was no candidate there anyway.
+// LG-10
         int extensionAt = name.LastIndexOf('.');
         if (extensionAt > 0 && IsVideoExtension(name[(extensionAt + 1)..]))
         {

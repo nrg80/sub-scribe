@@ -375,9 +375,6 @@ internal static class Program
 
             // ---- D: takeover on first start ----
             var ersterLauf = SourceSettingsSeed.Ensure(tmp, uebernahmeConfig);
-            // The fourth source has no legacy value in the plugin configuration (no account, no
-            // key) — on first start it gets NO file, but lives from the defaults of its
-            // declaration until the operator enters its key. That is why three still stand here.
             string[] quellen = { "subdl", "tvsubtitles", "moviesubtitles" };
             Check(ersterLauf.Count == 3 && quellen.All(k => File.Exists(SourceSettingsFile.PathIn(tmp, k))),
                 "ST-27 (D): the first start writes exactly one FileEntry per SourceInfo under sources/",
@@ -583,18 +580,10 @@ internal static class Program
                 .SelectMany(e => e.Fields.Select(f => e.Capabilities.Key + " " + f.Key + " = "
                     + (f.Default.Length == 0 ? "[empty]" : f.Default)))
                 .ToList();
-            // ST-28: the two direction switches stand BEFORE the credentials — the coarsest question to a
-            // source first. moviesubtitles only leads download (TM-14).
-            // ST-30: the ADDRESS is no longer a field (operator notice 22.11.2026: "Url is fixed, no gui
-            // need") — it stands as a constant in the client of this build. tvsubtitles now only
-            // explains its two directions.
-            // ST-29: the four possibilities stand as badges at the top of the card; tvsubtitles
-            // now also explains the season zip (operator notice "Seadon zip toggle also for tvst"), moviesubtitles
-            // only download (TM-14).
+// ST-28, ST-29, ST-30, TM-14
             var erwarteteFelder = new[]
             {
-                // SR-30 (operator instruction 20.12.2026): the order of the declaration follows the
-                // seat row — subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie.
+// SR-30
                 "subsource downloadEnabled = true",
                 "subsource apiKey = [empty]",
                 "subsource packsEnabled = true",
@@ -646,8 +635,7 @@ internal static class Program
                 "wyzie tango = false",
                 "wyzie delta = false",
                 "wyzie aiTranslations = false",
-                // SR-39 (operator 23.12.2026: "Auch mit pack Schalter fuer whyzie"): the pack question
-                // hangs on the common packs switch and is off by default.
+// SR-39
                 "wyzie packsEnabled = false"
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
@@ -668,10 +656,7 @@ internal static class Program
                 + "message about a non-declared field is noise",
                 string.Join(" | ", adressMeldungen));
 
-            // ST-31 (operator notice 22.11.2026: "Und order muss jetzt auf der general gui sein. Und für
-            // jede Anzahl quellen funktionieren."): the order is a LIST of keys and
-            // works for any count. The family is resolved to its side for the media kind,
-            // unknown drops out, unmentioned is appended, and without a list the legacy value applies.
+// ST-31
             var reiheKonfig = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
                 SourceOrderList = "moviesubtitles,subdl,tvsubtitles,unbekannt",
@@ -728,9 +713,6 @@ internal static class Program
             }
 
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            //  (operator instruction 20.12.2026): what the list does not name takes its
-            // SEAT — not the end. yts is thus before moviesubtitles, even if the
-            // saved list names seven old sources and does not know yts.
             Check(restFilm.Count == 8
                   && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
                   && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
@@ -752,15 +734,7 @@ internal static class Program
                 "ST-31: without saved list the old two-value setting still applies",
                 string.Join(", ", altSerie));
 
-            // ST-30 (operator notice 22.11.2026: "Too much talk in sources gui description. See previous
-            // implementation"): every description is a few words — as in the previous implementation
-            // ("Default: off."). A sentence with reasoning belongs in the docs, not on the card.
-            // ST-30 (operator notice 22.11.2026: "and leave out the blah blah … no further description"):
-            // a card carries NO description at all any more — only labels and switches.
-            // CF-10 (operator answer 25.11.2026: "80"): a field MAY carry a short help line — one
-            // line, at most 80 characters. The prohibition from ST-30 ("and leave out the blah blah") was read as
-            // a prohibition, meant was "short". Everything else of that rule remains (no placeholder,
-            // no set/not-set line, no request-per-season note).
+// CF-10, ST-30
             var mitText = registry.Engines
                 .SelectMany(e => e.Fields.Select(f => (Quelle: e.Capabilities.Key, Feld: f.Key, Text: f.Help)))
                 .Where(t => !string.IsNullOrWhiteSpace(t.Text))
@@ -778,10 +752,7 @@ internal static class Program
                         + mitText.Max(t => t.Text!.Length) + " characters")
                     : string.Join(" | ", zuLang.Select(t => t.Quelle + "/" + t.Feld + " = " + t.Text!.Length + " Zeichen")));
 
-            // CF-10 (operator notice 25.11.2026: "adjust api key description (Free API key after
-            // registration under Subdl.com << link as with tmdb"): a hint may carry an address as a link
-            // contribute. The source provides NO markup for this, but address and the word that is in the text to
-            // becomes a link — the text remains the same sentence and the page builds the anchor.
+// CF-10
             var mitAdresse = registry.Engines
                 .SelectMany(e => e.Fields.Select(f => (Quelle: e.Capabilities.Key, Feld: f.Key, f.Help, f.HelpUrl, f.HelpLink)))
                 .Where(t => !string.IsNullOrWhiteSpace(t.HelpUrl) || !string.IsNullOrWhiteSpace(t.HelpLink))
@@ -814,15 +785,13 @@ internal static class Program
                 string.Join(", ", arten.Select(kv => kv.Key + "=" + (kv.Value.ServesSeries ? "S" : "")
                     + (kv.Value.ServesMovies ? "F" : ""))));
 
-            // ST-30 (operator finding 22.11.2026: "Not sure what access means for mst."): no field that
-            // queries nothing. moviesubtitles requires no access — so the engine declares none.
+// ST-30
             Check(MsubEngine.Declared.All(f => f.Key != MsubEngine.FieldAccess)
                   && registry.Engines.SelectMany(e => e.Fields).All(f => f.Key != "access"),
                 "ST-30: moviesubtitles no longer carries an Access field — the site requires no access",
                 "fields: " + string.Join(", ", MsubEngine.Declared.Select(f => f.Key)));
 
-            // ST-28/CF-15: API key, Email, Password — as the operator names them. Secrets are
-            // the two keys and the password; the address remains plain text.
+// CF-15, ST-28
             var credentials = SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "password").ToList();
             Check(credentials.Count == 3
                   && credentials[0].Kind == SourceFieldKind.Secret
@@ -831,13 +800,7 @@ internal static class Program
                 "ST-28/CF-15: the card carries API key, Email and Password — two keys and one password as secret",
                 string.Join(" | ", credentials.Select(f => f.Key + "/" + f.Label + "/" + f.Kind)));
 
-            // -------------------------------------------------------------------------------------
-            // ST-33 (operator question 22.11.2026: "Please check whether the switches all
-            // are evaluated. For the endpoints in particular" and "Mst does not go off"): EVERY
-            // switch of EVERY source must have an effect that can be measured — not only in the
-            // file. Checked per source: direction off -> IsDownloadEnabled/IsUploadEnabled
-            // false, Pack off -> PackSlot without the source, Report off -> CanReport false.
-            // -------------------------------------------------------------------------------------
+// ST-33
             string schalterDir = Path.Combine(Path.GetTempPath(), "sub-scribe-schalter-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(schalterDir, "sources"));
             Func<string?> vorherSchalter = SourceSwitches.DataFolder;
@@ -869,7 +832,6 @@ internal static class Program
                       && alleAn.ByKey(TvstEngine.SourceKey)!.Capabilities.CanReport,
                     "ST-33: with report on subdl and tvst have a report path");
 
-                // (2) moviesubtitles.org: Download off — the operator finding "Mst does not go off".
                 QuelleSchreiben(schalterDir, MsubEngine.SourceKey, MsubEngine.Declared, new()
                 {
                     [MsubEngine.FieldDownloadEnabled] = "false",
@@ -934,10 +896,7 @@ internal static class Program
                 try { Directory.Delete(schalterDir, true); } catch (IOException) { }
             }
 
-            // -------------------------------------------------------------------------------------
-            // ST-35 (operator notice 22.11.2026: "Only subdl drops out"): an exhausted quota
-            // or a rejected key removes ONE source from the run — not the run.
-            // -------------------------------------------------------------------------------------
+// ST-35
             string f713Download = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
             Check(!f713Download.Contains("_stopRun = true", StringComparison.Ordinal)
                   && !f713Download.Contains("_stopRun = false", StringComparison.Ordinal),
@@ -965,9 +924,7 @@ internal static class Program
                 "ST-35: an upload 429 removes the main search from the run, instead of ending the run",
                 "no 'stopping upload run early' anymore");
 
-            // ST-35 (operator notice 22.11.2026: "Applies generally. When a source fails
-            // the others continue"): the rule applies to EVERY failure reason of a source, not only
-            // to the quota.
+// ST-35
             Check(!f713Upload.Contains("API key rejected (403) — upload stopped", StringComparison.Ordinal)
                   && !f713Upload.Contains("hourly cap (500/h) — run stopped", StringComparison.Ordinal),
                 "ST-35: a rejected key and the hourly budget no longer end the upload run",
@@ -1118,8 +1075,7 @@ internal static class Program
             var badges = SubdlEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var tvstBadges = TvstEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var msubBadges = MsubEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
-            // SR-29 (operator notice 30.11.2026): subsource.net is in the third seat, and the
-            // help text of its key field is the sentence of the SubDL card with the address of this site.
+// SR-29
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
             Check(sitzReihe.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
                 "SR-30: the default order is subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie (operator instruction 20.12.2026) — cards, registry and the fallback of the query read it",
@@ -1131,9 +1087,7 @@ internal static class Program
             Check(gebauteReihe.SequenceEqual(sitzReihe),
                 "SR-29: the built registry carries the same sequence as the seat row — cards and query see subsource at position 3",
                 "Registry: " + string.Join(",", gebauteReihe));
-            // SR-29 (operator notice 30.11.2026): "Subsource please as subsource.net consistently in the
-            // GUI" and "Os in the tab please write out to opensubtitles", afterwards "in the tab the .net
-            // leave out". The tab carries the short label, the card the full name.
+// SR-29
             Check(OsEngine.Seat.Tab == "opensubtitles",
                 "SR-29: the tab of the fourth SourceInfo is written out — opensubtitles instead of os",
                 OsEngine.Seat.Tab);
@@ -1198,9 +1152,7 @@ internal static class Program
                 registry, tmp, SubdlEngine.SourceKey,
                 new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = string.Empty });
             var nachLeerem = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
-            // SR-20 (operator instruction 29.11.2026: "Please fix secret fields"): the rule of ST-27
-            // now only applies to `null` ("I say nothing about it"). An explicitly empty text
-            // deletes — before it remained silently without effect, and a secret could not be removed.
+// SR-20, ST-27
             Check(leerGeheim.Ok && !nachLeerem.Has(SubdlEngine.FieldApiKey),
                 "SR-20: an explicitly empty secret field deletes the stored value",
                 "wasSet=" + nachLeerem.Has(SubdlEngine.FieldApiKey));
@@ -1216,9 +1168,7 @@ internal static class Program
             Check(stillGeheim.Ok && nachNull.Has(SubdlEngine.FieldApiKey),
                 "SR-20: null means 'I say nothing about it' — the stored value remains");
 
-            // ---- CF-11: the same switch, the same name, the same help line --------------------
-            // operator instruction 25.11.2026: "Please also add the GUI description for prefer season zips to the
-            // tvst window. And change wording in both to prefer season pack".
+// CF-11
             var subdlPack = SubdlEngine.Declared.First(f => f.Key == SubdlEngine.FieldPreferSeasonZip);
             var tvstPack = TvstEngine.Declared.First(f => f.Key == TvstEngine.FieldPreferSeasonZip);
             Check(string.Equals(subdlPack.Label, "Prefer season pack", StringComparison.Ordinal)
@@ -1233,8 +1183,7 @@ internal static class Program
                 "CF-11: the key in the FileEntry remains preferSeasonZip — only the label changes",
                 subdlPack.Key + " / " + tvstPack.Key);
 
-            // ---- CF-15: every written setting names itself ----------------------------
-            // operator request 25.11.2026: "Maybe that should go into debug. Which config is changed when".
+// CF-15
             var schreibLog = new Rec();
             var mitProtokoll = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
                 registry, tmp, SubdlEngine.SourceKey,
@@ -1758,11 +1707,6 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // (h) ST-28: the direction switches are in the source's file.
         //
-        //     Operator announcement 22.11.2026: "Enable upload/download pro source then please also into the source
-        //     field". The whole path is measured here: the engine DECLARES the two switches, the file
-        //     CARRIES them, the configuration reader ASKS for them first, and the amendment fetches the
-        //     old value exactly once.
-        // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         Console.WriteLine("(h) ST-28: uploadEnabled / downloadEnabled in the SourceInfo's FileEntry");
         Richtungen(root);
@@ -1770,11 +1714,6 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // (i) SR-12: the SECOND, narrow contract — account maintenance of the source.
         //
-        //     Operator decision 24.11.2026: "Second narrow contract as maintenance engine. With
-        //     credentials from the source config file". What is measured: the contract stands BESIDE the four
-        //     operations (ISourceEngine stays at four methods), only SubDL offers it, the access
-        //     comes from the source's file, and the follow-up no longer talks to the source itself.
-        // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         Console.WriteLine("(i) SR-12: account maintenance as second, narrow contract");
         Pflege(root, plugin);
@@ -1794,12 +1733,6 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // (n) CF-15: the eye on the secret field.
         //
-        //     Operator wish 25.11.2026: "Can we add an eye that reveals the password or the api
-        //     key instead of ... for as long as you press it?" The value of a secret field
-        //     leaves the plugin only on explicit request — via its own path, only
-        //     for a real secret field. What is measured is exactly that: the value comes, an unknown field
-        //     and an ordinary field are rejected, and the list carries nothing else.
-        // -----------------------------------------------------------------------------------------
         Console.WriteLine();
         Console.WriteLine("(n) CF-15: the eye on the secret field");
         Auge(plugin);
@@ -1920,39 +1853,15 @@ internal static class Program
         Check(osDatei.Contains("DownloadAsync(fileId, request.InFps, request.OutFps, ct)", StringComparison.Ordinal),
             "SR-19: the engine passes the rates through to the client");
 
-        // -----------------------------------------------------------------------------------------
-        // (s) SR-22: the bars PER SOURCE carry the plan the source itself names.
-        //     operator order 29.11.2026: „muss jetzt SubDL plan: free, Opensubtitles plan: XXX".
-        //     What is checked is the path, not a name: the plan sits on the slim quota contract,
-        //     both sources fill it from their own report, and the lines in the endpoint as well as
-        //     the indicator in the UI does not branch by source.
-        // -----------------------------------------------------------------------------------------
+// SR-22
         Console.WriteLine();
-        // -----------------------------------------------------------------------------------------
-        // SR-40 (operator finding 30.11.2026: „Subsource balken konnen so nicht stimmen os balken sind
-        // weg"): the bar calculates used = limit - remaining. Remaining and limit must come from the SAME pot
-        // come, and a source that keeps a quota retains its line even when it
-        // cannot read it right now (failed login, HTTP 503).
-        // -----------------------------------------------------------------------------------------
+// SR-40
         Console.WriteLine();
-        // -----------------------------------------------------------------------------------------
-        // SR-30 (operator finding 30.11.2026: "The order of sources seems to be rearranged after plugin
-        // update"): cards, saved list and run put the fifth source in place 1, but the
-        // traffic-light block of the page still stood in the old sequence and put it last.
-        // -----------------------------------------------------------------------------------------
+// SR-30
         Console.WriteLine();
-        // -----------------------------------------------------------------------------------------
-        // SR-41 (operator order 30.11.2026: "And please check whether the api rate limits and
-        // download/upload rate limits also affect subsource and os"): both throttles sit in
-        // shared code, not per source — the API pause in the one client factory, the
-        // transfer cadence in the shared fetch and send path. Measured on 30.11.2026.
-        // -----------------------------------------------------------------------------------------
+// SR-41
         Console.WriteLine();
-        // -----------------------------------------------------------------------------------------
-        // SR-41 (operator announcement 30.11.2026: "Exhausted fetch quota is not a reject but a
-        // pass." / "Not a pass but a skip") and SR-34 ("And subsource also has packs that
-        // should be cached").
-        // -----------------------------------------------------------------------------------------
+// SR-34, SR-41
         Console.WriteLine();
         Console.WriteLine("(w) exhausted quota is a skip, subsource packs are in the cache");
 
@@ -1989,9 +1898,7 @@ internal static class Program
               && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
             "SR-43: no path writes the full system message into the traffic light");
 
-        // SR-47 (operator decision 15.12.2026: „Ok" on the finding that a slow tvst colors seven
-        // lights red): the sources are asked in parallel, each with its own timeout, and
-        // a timeout only hits its own traffic lights.
+// SR-47
         Console.WriteLine("(z2) one slow source light does not turn the whole traffic light red (SR-47)");
         // LG-20: the flow starts one task per source; the combined answer collects them with
         // Task.WhenAll. Both paths ask in parallel — neither waits for the sources one after another.
@@ -2002,9 +1909,7 @@ internal static class Program
               && statusQuelle.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),
             "SR-47: every SourceInfo has its own timeout, only a real caller cancellation propagates further");
 
-        // SR-44 (operator finding 01.12.2026: "That you find the error why after plugin update the
-        // order changes"): a changed order must be verifiable in the log — the value
-        // stands there, instead of disappearing behind "set".
+// SR-44
         Console.WriteLine("(w2) a changed order appears with its value in the log (SR-44)");
         {
             string protokoll = File.ReadAllText(Path.Combine(plugin, "Configuration", "SettingsChangeLog.cs"));
@@ -2019,10 +1924,7 @@ internal static class Program
 
         Console.WriteLine("(y) every pack-capable SourceInfo stores its containers in the cache (SR-34)");
 
-        // SR-34 (operator announcement 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
-        // for the source exists, it is also cached"): the rule hangs on the CAPABILITY, not on the
-        // name. Every engine that offers containers must use the shared cache — the main search
-        // via `OwnsArchiveFetch` (the path lies in the pipeline), every other in its own engine.
+// SR-34
         var packQuellen = new List<string>();
         foreach (var datei in Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories))
         {
@@ -2041,8 +1943,7 @@ internal static class Program
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
             "SR-34: no pack-capable SourceInfo without a cache — " + string.Join(", ", packQuellen));
         string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
-        // LG-09 (operator instruction 12.12.2026: „aber Level Debug nur"): hits and cache are
-        // reported, but at `Detail` — on a day with 968 hits the log would otherwise be unreadable.
+// LG-09
         Check(ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
               && ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
               && ablageQuelle.Contains("(LG-09)", StringComparison.Ordinal),
@@ -2073,9 +1974,7 @@ internal static class Program
         Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
             "SR-34: the answerValue says whether the bytes came from the cache");
 
-        // SR-34 (operator instruction 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
-        // what is not zipped is zipped. Everything we download"): EVERY source asks the
-        // shared cache BEFORE the fetch — a hit costs no call and no unit.
+// SR-34
         string os980 = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
         Check(os980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
               && os980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal),
@@ -2208,13 +2107,7 @@ internal static class Program
         (byte[] muelleimer1120, string nameMuell1120) = YtsClient.Entpacke(new byte[] { 0x00, 0x01, 0x02 });
         Check(muelleimer1120.Length == 0, "SR-29: a body without subtitles is not emitted as FileEntry");
 
-        // -----------------------------------------------------------------------------------------
-        // SR-29 (operator instruction 20.12.2026: "addic7ed.com als NEUNTE Quelle einbauen, Sitzplatz
-        // DIREKT VOR tvst"): seat, capabilities and the language check PER LINE.
-        // The evidence is the REAL bodies of the feasibility study from 20.12.2026 (36 requests, all
-        // fetched with curl); they are fixtures in the repo: one season in German (16 lines) and one
-        // movie page (4 blocks). No network, no invented page.
-        // -----------------------------------------------------------------------------------------
+// SR-29
         var a7edKeys = mitTvst.Keys.ToList();
         int a7edPlatz = a7edKeys.IndexOf(Addic7edEngine.SourceKey);
         Check(a7edKeys.Count == 9
@@ -2388,9 +2281,7 @@ internal static class Program
             + "asks NOTHING — both cases are 'no search basis', no ErrorMessage and no request",
             a7edStille.Urls.Count + " Anfrage(n)");
 
-        // SR-44 (operator instruction 20.12.2026: "free nebenander, darunter pro nebeneinander" und
-        // "vielleicht auch nur mit einer ueberschrift: free libraries charlie, oscar ...."):
-        // the four free libraries stand in ONE row, the nine pro libraries in the next.
+// SR-44
         var frei1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupFree).ToList();
         var pro1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupPro).ToList();
         Check(frei1121.Count == 4 && pro1121.Count == 9
@@ -2463,16 +2354,11 @@ internal static class Program
             "SR-40: only a SourceInfo WITHOUT a quota loses its line — not one whose number is unreadable");
 
         string seiteText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        // SR-40 (operator finding 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
-        // für subsource"): the only deadline the source names belongs to the minute pot. At a
-        // day or hour count it was wrong; only what the source itself says may stand.
+// SR-40
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
             "SR-40: the statement of the fifth SourceInfo claims no deadline for day or hour");
-        // SR-24 (operator instruction 04.12.2026: „kann jetzt auch ins recovery fire delegiert werden. Plus
-        // 5 plus 15 Minuten jitter", reiterated: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
-        // fuer das tageslimit auch"): the empty hour no longer reports ANY special state, but like the
-        // day reports "Spent" with an appointment — the next full hour.
+// SR-24
         int stundenAuskunft = subsourceStatusText.IndexOf("topf.HourRemaining is 0 && topf.DayRemaining is not 0", StringComparison.Ordinal);
         string stundenAuskunftBlock = stundenAuskunft >= 0 ? subsourceStatusText.Substring(stundenAuskunft, 2800) : string.Empty;
         Check(stundenAuskunftBlock.Length > 0
@@ -2532,12 +2418,7 @@ internal static class Program
         Check(seite.Contains("z.direction === 'downloads'", StringComparison.Ordinal),
             "SR-22: the bars orient by the counter the line names");
 
-        // -----------------------------------------------------------------------------------------
-        // (t) SR-22: two limits, two places. operator instruction 29.11.2026: „Das api rate limit
-        //     auf die api calls, das andere limit auf upload/download" — and „wie die anderen auch".
-        //     What is checked is the SEPARATION: the cadence hangs on the HTTP chain (every source, every
-        //     attempt), the quota on fetch and delivery — and the cadence knows no quota.
-        // -----------------------------------------------------------------------------------------
+// SR-22
         Console.WriteLine();
         Console.WriteLine("(t) Rate-Limit am API-Aufruf, Kontingent an Abruf/Abgabe (SR-22)");
 
@@ -2591,13 +2472,7 @@ internal static class Program
         Check(ablauf.Contains("ScribeApiClient.NewHttpClient(", StringComparison.Ordinal),
             "SR-22: the run passes the client from this one place to the engines");
 
-        // -----------------------------------------------------------------------------------------
-        // (u) SR-22: the quota applies PER SOURCE and for ALL its endpoints. operator instruction
-        //     29.11.2026: „Api and download/upload rate limit apply globally for all endpoints".
-        //     What is checked is that the reaction to a 429 asks the source that sent it:
-        //     the old form without key answered with the first source of the registry (SubDL) and
-        //     booked an exhausted daily quota of opensubtitles.com as short-term throttling.
-        // -----------------------------------------------------------------------------------------
+// SR-22
         Console.WriteLine();
         Console.WriteLine("(u) Kontingent gilt je SourceInfo fuer alle Endpunkte (SR-22)");
 
@@ -2653,13 +2528,7 @@ internal static class Program
               && uploadDatei.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
             "SR-22: the same for the delivery");
 
-        // -----------------------------------------------------------------------------------------
-        // (v) SR-22: the debug channel of the fourth source. operator question 29.11.2026: „Haben wir debug
-        //     fuer os eingefuehrt?" — answer was no: 0 log calls in the client and in the engine,
-        //     while ScribeApiClient has 23 and the two side clients write two lines via SiteTrace
-        //     per request. What is checked is the channel and its promise: no query in the
-        //     line, so no key and no search word in a log file.
-        // -----------------------------------------------------------------------------------------
+// SR-22
         Console.WriteLine();
         Console.WriteLine("(v) Debug channel of the fourth SourceInfo (SR-22)");
 
@@ -2751,12 +2620,7 @@ internal static class Program
               && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
             "SR-20: the sentence stands at the traffic light, and the self-disclosure hangs on the same trace channel");
 
-        // -----------------------------------------------------------------------------------------
-        // (y) SR-24: the recovery fire hangs on the reset of the SOURCE. Operator instruction 29.11.2026:
-        //     "Ferner muesste das recovery fire fuer ost.com auch eingefuehrt werden". Previously it derived
-        //     exclusively from the SubDL header; the fourth source names its reset itself
-        //     (reset_time_utc, measured 23:59:59 UTC) and still ended up on the emergency anchor.
-        // -----------------------------------------------------------------------------------------
+// SR-24
         Console.WriteLine();
         Console.WriteLine("(y) Recovery fire from the reset of the SourceInfo (SR-24)");
 
@@ -2777,15 +2641,10 @@ internal static class Program
         Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
             "SR-24: the log names SourceInfo and its reset");
 
-        // Operator correction 29.11.2026: "API key not allowed for upload und nur wenn upload ...
-        // enabled" — short sentence, and the question is only asked when delivery is enabled.
         Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
             "SR-20: the question is only asked when the delivery direction of this SourceInfo is enabled");
         Check(osStatus2.Contains("\"API key not allowed for upload\"", StringComparison.Ordinal),
             "SR-20: the sentence is exactly \"API key not allowed for upload\"");
-        // Operator correction 29.11.2026: "The upload message and only that was already good on the traffic light.
-        // Reachable, API key not allowed for upload" — the numbers stay in the bar, the sentence about delivery
-        // stands at the traffic light. Exactly this separation: traffic light = state, bar = numbers.
         Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
             "SR-22: the traffic light does not repeat the numbers of the bar");
         Check(osStatus2.Contains("lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + \" · \" + abgabe };", StringComparison.Ordinal),
@@ -2807,8 +2666,7 @@ internal static class Program
             "SR-20: reachability is asked with the small answer (/infos/formats), not at the account");
         Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
             "SR-20: without an account the traffic light does NOT go to /infos/user (it answers 401 and turned red)");
-        // SR-31 (operator 25.12.2026): no anonymous access any more — without an account the line is a
-        // WARNING that names what is missing, and there is no free download any more.
+// SR-31
         Check(osStatus2.Contains("not configured — API key and login required", StringComparison.Ordinal),
             "SR-31: without an account the login line says 'not configured — API key and login required'");
         Check(osStatus2.Contains("not configured: API key and login required", StringComparison.Ordinal),
@@ -2894,10 +2752,7 @@ internal static class Program
         Check(lauf3.Contains("handing the wait to the recovery fire (SR-22)", StringComparison.Ordinal),
             "SR-22: the log says that the wait time goes to the fire");
 
-        // -----------------------------------------------------------------------------------------
-        // (ad) SR-24: "The later of all requirements must be taken each time" — one fire per
-        //      direction, and the LATER deadline wins (operator's example: subdl 01:00, os 00:30).
-        // -----------------------------------------------------------------------------------------
+// SR-24
         Console.WriteLine();
             Console.WriteLine("(ad) The later deadline wins (SR-24)");
 
@@ -3055,10 +2910,7 @@ internal static class Program
         var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
         TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
 
-        // SR-24 (operator announcement 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
-        // then" — the minute's extra has grown from 0.1-0.25 s to 2-5 s; hour and day windows
-        // are NO longer sat out (the source pauses for the rest of the run).
-        // Betreiberansage 01.12.2026: „Minute quota exceeded: wait until reset plus 3 plus 5 seconds".
+// SR-24
         Check(Z(60, 0.0) == TimeSpan.FromSeconds(3) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4.9) && Z(60, 0.999999) <= TimeSpan.FromSeconds(5),
             "SR-24: Minutenfenster — Zugabe 3 bis 5 s",
             Z(60, 0.0).TotalSeconds + " .. " + Z(60, 0.999999).TotalSeconds);
@@ -3072,7 +2924,7 @@ internal static class Program
         Check(System.IO.File.Exists(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs")),
             "SR-41: the special lock stands in its own FileEntry at the fifth SourceInfo");
 
-        // SR-29 (operator announcement 30.11.2026: „Subsource noch im manifest und in readme.md verankern").
+// SR-29
         string manifestText = File.ReadAllText(Path.Combine(root, "manifest.json"));
         Check(manifestText.Contains("subsource.net", StringComparison.Ordinal),
             "SR-29: the catalog overview in manifest.json names the fifth SourceInfo");
@@ -3081,9 +2933,7 @@ internal static class Program
               && readmeText.Contains("Free API key after registration at subsource.net.", StringComparison.Ordinal),
             "SR-29: the README lists the key of the fifth SourceInfo as a separate step");
 
-        // SR-40 (operator announcement 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
-        // werden"): WriteTrackMark exits when timestamp, fetch and delivery token are all empty — the
-        // fifth source had none of the three and therefore wrote NOTHING. Now it records its token.
+// SR-40
         string registryText = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
         int ssMarken = System.Text.RegularExpressions.Regex.Matches(
             registryText, @"WriteTrackMark\([^;]*SourceStore\.Subsource").Count;
@@ -3116,23 +2966,17 @@ internal static class Program
 
         var clientTyp = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceClient);
 
-        // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
-        // recovery fire." — there is no extra allowance for the hour budget any more, and one fire only
-        // the DAY budget: deadline plus 30 to 300 minutes, the later one remains.
         var stundenZugabe898 = b.GetMethod("HourRecoveryOffset", new[] { typeof(double) });
         bool StundenZugabePasst898 = stundenZugabe898 is not null
             && Enumerable.Range(0, 200).All(i =>
             {
                 var attempt = (TimeSpan)stundenZugabe898.Invoke(null, new object[] { i / 200d })!;
-                // Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -> recovery um 16:05
-                // bis 16:35" — also 5 Minuten fest und bis zu 30 Minuten Jitter darauf (5..35).
                 return attempt >= TimeSpan.FromMinutes(5) && attempt <= TimeSpan.FromMinutes(35);
             });
         var anker898 = b.GetMethod("HourRecoveryAnchor", new[] { typeof(TimeProvider) });
         bool AnkerPasst898 = false;
         if (anker898 is not null)
         {
-            // Beispiel des Betreibers: Limit um 14:38 -> Anker 16:00, Feuer 16:05..16:35.
             var probe = (DateTime)anker898.Invoke(null, new object[] { TimeProvider.System })!;
             var naechsteVolle = TimeProvider.System.GetUtcNow().UtcDateTime.Date
                 .AddHours(TimeProvider.System.GetUtcNow().UtcDateTime.Hour + 1);
@@ -3163,10 +3007,7 @@ internal static class Program
         Check(hatTopf,
             "SR-24: the client reads the two big pots (x-ratelimit-remaining-hour/-day) in a separate call");
 
-        // SR-24 (operator instruction 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
-        // fuer das tageslimit auch"): no separate hour special path any more. The empty hour reports
-        // "Spent" and runs through the same place as the day limit; the pause branch remains for a
-        // source that pauses on its own, and does not create a fire.
+// SR-24
         string pipeline835 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
@@ -3175,16 +3016,13 @@ internal static class Program
               && !stundenBlock.Contains("ScheduleRecoveryFire", StringComparison.Ordinal),
             "SR-24: the pause branch removes the SourceInfo from the run and does not create a fire itself");
 
-        // SR-24 (operator instruction 04.12.2026): the extra allowance is no longer randomized at the call site,
-        // but routed in the collection point from the WINDOW of the answer — "hour" into its own hour fire,
-        // everything else into the day coordination. Both call sites (search and fetch) take this path.
+// SR-24
         Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("readCounts.Window,", StringComparison.Ordinal)
               && pipeline835.Contains("abrufTopf.Window,", StringComparison.Ordinal),
             "SR-24/SR-24: the window of the answer decides the fire pot — hour into its own hour fire, day into the coordination");
 
-        // ---- SR-23 (operator instruction 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
-        // not available. Dementsprechend den Status anpassen"): three cases, three reactions.
+// SR-23
         Check(pipeline835.Contains("private const int FailuresUntilOutage", StringComparison.Ordinal)
               && pipeline835.Contains("FailuresUntilOutage = 3", StringComparison.Ordinal),
             "SR-23: a Server-ErrorMessage costs one of three strikes, not the whole run");
@@ -3215,10 +3053,7 @@ internal static class Program
         Check(registry871.Contains("suffix: () => Msub.MsubEngine.LastAnswer", StringComparison.Ordinal),
             "SR-23: mst passes its addition through to the status line (the other sources have none)");
 
-        // ---- SR-23 (operator announcement 01.12.2026: „Quota ist erschöpft wieso steht das da nicht
-        // 1800/1800"): the counters appear in EVERY response of the fifth source, even in a 429.
-        // It is therefore read BEFORE every status check, and a truly unreadable response keeps
-        // its line (KeepsQuota) instead of disappearing with the bar.
+// SR-23
         string subsourceStatus = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceStatus.cs"));
         Check(!subsourceStatus.Contains("if (topf.Status is < 200 or >= 300)", StringComparison.Ordinal),
             "SR-23: no status filter before reading the pots — a 429 names its numbers");
@@ -3251,9 +3086,7 @@ internal static class Program
               && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
             "SR-23: number and limit also come from the pot of the requested direction in the hour and spent branches");
 
-        // ---- SR-23 (operator instruction 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
-        // the variants are missing like a regular language, so the ladder also runs for them —
-        // one own pass per source with hi=1.
+// SR-23
         Check(pipeline835.Contains("var frageListe = new List<(string langCode, bool Variante)>()", StringComparison.Ordinal)
               && pipeline835.Contains("foreach (string l in missing) { frageListe.Add((l, false)); }", StringComparison.Ordinal)
               && pipeline835.Contains("foreach (string l in variantMissing) { frageListe.Add((l, true)); }", StringComparison.Ordinal),
@@ -3274,9 +3107,7 @@ internal static class Program
               && pipeline835.Contains("onlyVariants = true;", StringComparison.Ordinal),
             "SR-23: an additional source is asked even when ONLY the variant is missing — otherwise the ladder fails");
 
-        // ---- SR-25 (operator instruction 01.12.2026: „nur tvst und mst banner entfernen.
-        // Vielleicht nicht ganz so scharfe Kriterien", „Log zeile ist ok"): the banner line of the
-        // both collection pages is recognized solely by the host name and removed BEFORE the gates.
+// SR-25
         string srtMitBannern = string.Join("\n", new[]
         {
             "1", "00:00:00,330 --> 00:00:03,110", "The Show S02E04", "",
@@ -3307,10 +3138,7 @@ internal static class Program
         Check(stats877 != null && stats877.CueCount == 4 && stats877.Monotonic,
             "SR-25: the banner line is invisible to the gate anyway because of its crooked time line");
 
-        // SR-25 (operator instruction 02.12.2026: „Dann bau so wie geplant"): correction and
-        // Bannerbereinigung liegen an EINER Stelle — `PrepareFetchedBytes`, aufgerufen am Eingang
-        // of the gates (via `ref`, so the gate judges the bytes written) and in the
-        // HI branch. The four old call sites are gone.
+// SR-25
         Check(pipeline835.Contains("private byte[]? PrepareFetchedBytes(", StringComparison.Ordinal)
               && pipeline835.Split("= PrepareFetchedBytes(").Length - 1 == 2,
             "SR-25: Korrektur und Bannerbereinigung sitzen an einer Stelle (Tor-Eingang, HI-Zweig)");
@@ -3318,9 +3146,7 @@ internal static class Program
               && pipeline835.Contains("banner line(s) of the aggregator page removed", StringComparison.Ordinal),
             "SR-25: the four old call sites are gone, the log line per FileEntry remains");
 
-        // SR-25 (operator instruction 02.12.2026: „Bannerzeilen unter expert gui download aus der
-        // gui editierbar", „Einlesen nur beim start"): the list is a setting, in the GUI
-        // editable under Expert → Download, and is read once at startup.
+// SR-25
         string config883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "PluginConfiguration.cs"));
         string gui883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         Check(config883.Contains("public string DownloadBannerPatterns { get; set; }", StringComparison.Ordinal)
@@ -3332,10 +3158,7 @@ internal static class Program
                   new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" }),
             "SR-25: the field is in the GUI (Expert → Download) and the default names the four hosts");
 
-        // SR-25 (operator instruction 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
-        // tvst bannern entfernen"): measured 02.12.2026 on 31 files from opensubtitles.com — exactly
-        // one bore `Se7enOfNin9 for addic7ed.com` (The Hunting Party S02E06). The line is now dropped
-        // along with it, the dialogue next to it remains.
+// SR-25
         string srtMitAddic7ed = string.Join("\n", new[]
         {
             "1", "00:00:04,100 --> 00:00:06,200", "We bury what we find", "",
@@ -3348,11 +3171,7 @@ internal static class Program
               && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
             "SR-25: the addic7ed.com credit line is also dropped, the dialogue remains");
 
-        // SR-25 (operator instruction 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): measured on the corpus of
-        // subf2m.co — 4 of 329 files bore `<font color=#ff0000>[ wWw.F2M.Top ]</font>`.
-        // The line exists ENTIRELY in markup: the cleanup removes the `[…]` along with it, after that remains
-        // whitespace. A pattern that only matches the cleaned text would be a dead entry — the test
-        // below is therefore the real line, not its host name alone.
+// SR-25
         const string F2MZeile = "<font color=#ff0000>[ wWw.F2M.Top ]</font></font></b>";
         string srtMitF2m = string.Join("\n", new[]
         {
@@ -3369,11 +3188,7 @@ internal static class Program
         Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("We bury what we find"),
             "SR-25: a dialogue line is not a banner");
 
-        // SR-26 (operator instruction 02.12.2026: „ich will das das plugin resourceneffizent
-        // arbeitet. ohne GB an RAM"): ein Lauf nennt seine Kosten selbst — Allokation, lebender
-        // heap, working set. Until then, "the plugin needs 1 GB" was a guess from the
-        // process memory, which includes Jellyfin's scans; the three numbers separate "expensive"
-        // (allocation per run) from "holds memory" (heap, working set).
+// SR-26
         Check(pipeline835.Split("GC.GetTotalAllocatedBytes(precise: true)").Length - 1 >= 2,
             "SR-26: allocation is readCounts at run start and run end, not estimated");
         Check(pipeline835.Contains("memory: one run allocated", StringComparison.Ordinal)
@@ -3388,11 +3203,7 @@ internal static class Program
         Check(memoryUmfeld.Contains("LogUtil.Debug(", StringComparison.Ordinal),
             "SR-26: the line is logged at Debug and therefore only appears in debug mode");
 
-        // ---- RS-22_T / SR-28 (operator instruction 03.12.2026: „Ja aber in eine eigene datenbank.
-        // Vorhaltezeit 65 tage egal ob erledigt oder nicht. Was gemeldet wurde wird als erledigt
-        // markiert." + „Nach 65 tagen raus. Database in den database reset und refresh mit
-        // aufnehmen"): Report jobs live in their own file, survive the run and are
-        // only marked done after the source accepts.
+// RS-22_T, SR-28
         string meldeStore = File.ReadAllText(Path.Combine(plugin, "Data", "ReportStore.cs"));
         string meldeReset = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeReset.cs"));
         string meldeRefresh = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
@@ -3436,13 +3247,7 @@ internal static class Program
               && pipeline835.Contains("its content was already fetched once in this run (SR-28)", StringComparison.Ordinal),
             "SR-28: the run lock happens BEFORE the wasVerified fetch — no second request, a Skip instead of Reject");
 
-        // ---- RS-10 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber
-        // anscheinend nicht", danach „Mein Freund. Lies die Aufgabenstellung"): SR-24 lets four
-        // daily limits align to the maximum. Measured on prod at 17:27:08: subsource reported in the
-        // SEARCH „Daily request limit reached", but the search direction stood at „hour, 731/1800,
-        // Available" — the watcher dropped out before a vote was cast. The daily deadline (0/7200, reset
-        // 07.12. 08:09 UTC) only the display component read. In the pot lay only os (23:59:59 UTC), which
-        // fire stood at 01:55 local, seven hours before what subsource needs.
+// RS-10, SR-24
         int tagWacheIndex = pipeline835.IndexOf("response = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal);
         int erschoepftIndex = pipeline835.IndexOf("response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } frist", StringComparison.Ordinal);
         Check(tagWacheIndex > 0 && erschoepftIndex > tagWacheIndex,
@@ -3457,12 +3262,7 @@ internal static class Program
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(ssTagesfrist, osTagesfrist) == ssTagesfrist,
             "RS-10: with the measured deadlines subsource (07.12. 08:09 UTC) wins against os (06.12. 23:59 UTC) — both orders");
 
-        // ---- RS-06 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): Non-answer costs one of
-        // three strikes, only a source that ITSELF says it can no longer
-        // continue. Measured in run 17:12–18:40 on prod: tvsubtitles.net (2 errors in 469 calls) and
-        // moviesubtitles.org (0 errors in 33 calls) dropped out after each ONE non-answer for the whole
-        // run — both without daily quota; afterwards the run ended at 679 of 1478 titles with
-        // „no download source is left".
+// RS-06
         Check(pipeline835.Contains("private void MarkSourceDead(string key, bool sofort = false)", StringComparison.Ordinal)
               && pipeline835.Contains("strike {Strike} of {Limit}, the source keeps its place (RS-06)", StringComparison.Ordinal),
             "RS-06: the non-answerValue costs one of three strikes, the SourceInfo keeps its place");
@@ -3483,19 +3283,14 @@ internal static class Program
               && pipeline835[bestaetigt927..feuer927].Contains("return false;", StringComparison.Ordinal),
             "RS-06: the watcher now says whether the quota is confirmed exhausted — otherwise the SourceInfo no longer drops out");
 
-        // ---- SR-23 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
-        // der hourly Zähler auf null aber recovery at 4am?"): subsource names its daily deadline itself,
-        // and the hour line no longer judges with the day.
+// SR-23
         string backoff875 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs"));
 
         Check(backoff875.Contains("public static TimeSpan DayRecoveryOffsetOnce()", StringComparison.Ordinal)
               && backoff875.Contains("_dayOffsetOnce ??=", StringComparison.Ordinal),
             "SR-23: the addition of the daily fire is rolled ONCE per installation, not per response");
 
-        // SR-42 (Betreiberkorrektur 02.12.2026: „Balkendiagramm netto jeweils was für das limit
-        // gemeldet wurde"): the daily line takes the source's self-report LITERALLY. The rolled
-        // addition no longer stands on the bar — it belongs to the one line „Recovery fire", which the
-        // schedule leads (the latest of the pending daily fires, SR-24/SR-24).
+// SR-24, SR-42
         Check(subsourceStatus.Contains("ResetAtUtc: topf.ResetUtc is { } frist", StringComparison.Ordinal),
             "SR-42: the daily line carries the deadline of the SourceInfo literally — net, what it reports");
 
@@ -3506,9 +3301,7 @@ internal static class Program
         string status881 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
         string page = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
 
-        // SR-42 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
-        // zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben"): der
-        // Quota box carries NO fire any more — it describes the quota of the source, not our waiting time.
+// SR-42
         Check(!quota879.Contains("recoveryFire", StringComparison.Ordinal)
               && !quota879.Contains("RecoveryFireUtc", StringComparison.Ordinal),
             "SR-42: the quota information names no restart fire any more");
@@ -3531,9 +3324,7 @@ internal static class Program
         Check(subsourceStatus.Contains("if (!forDownload && topf.HourRemaining is not 0)", StringComparison.Ordinal),
             "SR-23: if only the DAY is empty, the hour line remains available and carries no fire");
 
-        // ---- SR-24 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim recovery
-        // fire plus 30... 300 minuten ansetzen. Alle 3 os, ss, subdl"): the rolled extra hangs on
-        // every daily limit, not just the daily budget of the fifth source.
+// SR-24
         string coordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
 
         string backoff880 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceBackoff.cs"));
@@ -3554,15 +3345,9 @@ internal static class Program
               && coordinator.Contains("StableOffset(upload, \"hour\", basis, HourJitterLowMinutes, HourJitterHighMinutes)", StringComparison.Ordinal),
             "SR-24: the addition uses the passed limits and is tied to the chosen point in time, not the event");
 
-        // SR-24 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
-        // order counted an UPLOAD direction that the fifth source does not even have — the
-        // fallback „file says nothing = on" turned the missing field into a yes. Now a
-        // direction only counts if the source supports it.
+// SR-24
         string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
-        // SR-24 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind bitte
-        // ein Recovery fire triggern. Mit dem Zeitpunkt den subdl meldet plus 30 min plus 300 min"): one
-        // 429 in SEARCH now asks the SEARCH quota and creates a fire from it — before, the
-        // source silently dropped out of the run.
+// SR-24
         Check(pipeline835.Contains("if (reason.Kind is Sources.SourceFault.RateLimited && _searchQuotaRead.Add(bremsName))", StringComparison.Ordinal)
               && pipeline835.Contains("private async Task<bool> BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
               && pipeline835.Contains("quotaConfirmed = await BewacheSuchKontingentAsync(bremsName, ct)", StringComparison.Ordinal)
@@ -3571,11 +3356,7 @@ internal static class Program
               && pipeline835.Contains("one recovery fire stands, {Fire} local (SR-24)", StringComparison.Ordinal),
             "SR-24/SR-24: an exhausted API-request SourceInfo sets a recovery fire — day on the reported deadline plus 30..240 min, hour into its own fire");
 
-        // SR-15 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
-        // mit funktion text beschreibung wie subdl?"): a VISIBILITY condition speaks the language
-        // of the FIELD it controls — a switch answers "true"/"false", only a secret field answers
-        // "set"/"not set". The fifth source had `VisibleWhen(packsEnabled, "set")`; the condition was
-        // never fulfilled and the switch remained invisible forever.
+// SR-15
         var engineTypen901 = new[]
         {
             typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine),
@@ -3631,11 +3412,6 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         Console.WriteLine("(am) Every SourceInfo reports its latest status — 0 hits are no disturbance (SR-41)");
 
-        // Betreiberansage 01.12.2026: „Zero hits muss sauber erkannt werden und ist keine Systemstörung"
-        // and „Für alle engines". Previously only tvst and msub reported their status; for subsource, os and
-        // the main search therefore stood in every summary line with „no answer", although the same runs
-        // 87 calls (subsource) and 96 calls (os) showed in their counters. The rule hangs on the
-        // ENGINE, not the name: whoever searches also says what it heard.
         var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
                 or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs" or "WyzieEngine.cs"
@@ -3776,14 +3552,7 @@ internal static class Program
             "Suchen=" + ssHuelle.Suchen + " Seiten=" + ssHuelle.Seiten);
 
 
-        // -----------------------------------------------------------------------------------------
-        // Bericht.
-        // -----------------------------------------------------------------------------------------
-        // ── SR-24 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden
-        // tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max,
-        // dann jitter 30 min bis 240 min." / „bitte mit den mettotageslimits ohne jitter. Den jitter
-        // dann on top" / „Für stundenlimit subsource ein eigenes recovery fire einführen… 13:22 ->
-        // Recovery zwischen 15:05 und 15:35"): two pots per direction.
+// SR-24
         //
         // (1) Vote without jitter: the reported deadline enters the comparison unadorned, the winner is
         // the maximum — only then comes the roll.
@@ -3813,7 +3582,6 @@ internal static class Program
             "SR-24 (2): the roll hangs on the chosen point in time — the same deadline yields the same appointment, day 30..240, hour 5..35",
             wurfDetail);
 
-        // (3) The operator's example: exhausted at 13:22 -> anchor 15:00 -> fire 15:05..15:35.
         var anker902 = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff)
             .GetMethod("HourRecoveryAnchor", BindingFlags.Public | BindingFlags.Static);
         bool ankerPasst902 = false;
@@ -3867,26 +3635,19 @@ internal static class Program
               && status902.Contains("\"[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}\"", StringComparison.Ordinal),
             "SR-24 (6): every quota reading logs a line with window, verdict, numbers, appointment and reason");
 
-        // (7) Die Workers-Zeile (Betreiberfrage 04.12.2026: „Und gibt es eine statuszeile unter workers
-        // dafür und geht die ampel auf defer?"): yes — GetPendingFires takes the EARLIER of the two pots per direction,
-        // both pots, from them ScribeStatusController bakes the light (Deferred/DeferUntil), and the reason
-        // belongs to the pending pot. Previously PendingFireReason only read the daily fire: if only the
-        // hour was pending, the line carried an appointment without cause.
         Check(coordinator.Contains("var downHour = _hourFireDownloadUtc;", StringComparison.Ordinal)
               && coordinator.Contains("if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)", StringComparison.Ordinal)
               && coordinator.Contains("\"hourquota\" => \"subsource hourly window spent", StringComparison.Ordinal),
             "SR-24 (7): the workers line carries the hour fire along — light on defer, appointment and its own reason");
 
-        // ── SR-24 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
-        // Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): two windows, not one.
+// SR-24
         Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow == TimeSpan.FromMinutes(15)
               && Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayHigh == TimeSpan.FromMinutes(45),
             "SR-24: the fifth SourceInfo rolls 15 to 45 minutes",
             "DayLow " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow.TotalMinutes
             + " / DayHigh " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayHigh.TotalMinutes);
 
-        // SR-24 (Betreiberanweisung 04.12.2026: „Erst max, dann jitter 30 min bis 240 min"): das obere Ende
-        // the DAILY fires drop from 300 to 240 minutes; rolling happens after the vote, once.
+// SR-24
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes == 30
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes == 240,
             "SR-24: the daily fires carry 30 to 240 minutes extra, after the vote");
@@ -3900,11 +3661,7 @@ internal static class Program
               && pipeline881.Contains("QuotaJitterMinutes(source, kontingent.Window)", StringComparison.Ordinal),
             "SR-24: both windows are wired into the fetch — the answer's window first, otherwise 30..300");
 
-        // -----------------------------------------------------------------------------------------
-        // ── SR-27 (Operatoranweisung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das
-        // Jahr ueberhaupt fuehrt"): the series list of the page carries NO year, the page search does.
-        // Gemessen 03.12.2026: „Trinity“ (Nr. 531, 2009-2009) und „Trinity Blood“ (Nr. 4272,
-        // 2005-2026) — our medium is "Trinity" from 2026.
+// SR-27
         const string suchSeite892 = "<a href=\"/tvshow-531.html\">Trinity (2009-2009)</a>"
             + "<a href=\"/tvshow-4272.html\">Trinity Blood (2005-2026)</a>";
         var treffer892 = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ParseShowSearchDetailed(suchSeite892);
@@ -5281,7 +5038,7 @@ internal static class Program
                 "ST-28 (1): the directions stand FIRST — the coarsest question to a source comes before the "
                 + "address and the accesses");
 
-            // The defaults are the operator's (CF-13): download on, upload off.
+// CF-13
             Check(SubdlEngine.Declared.First(f => f.Key == SourceSwitches.DownloadField).Default == "true"
                   && SubdlEngine.Declared.First(f => f.Key == SourceSwitches.UploadField).Default == "false"
                   && TvstEngine.Declared.First(f => f.Key == SourceSwitches.UploadField).Default == "false"
@@ -5563,9 +5320,7 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        // SR-29 (operator finding 20.12.2026: „Ja Connections ampel nachziehen"): addic7ed.com now has
-        // now its own tile — the status block of the page carries nine lights, in seat order
-        // (SR-30). The traffic light is the reachability of the page: no account, no key.
+// SR-29, SR-30
         Check(anbieter.SequenceEqual(new[] { "addic7ed", "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie", "yts" }),
             "SR-29: the nine sources with their own traffic light report themselves (subsource, subf2m, addic7ed, tvsubtitles, yts, moviesubtitles, subdl, os, wyzie)",
             anbieter.Length == 0 ? "none" : string.Join(", ", anbieter));
@@ -6495,9 +6250,7 @@ internal static class Program
             }
         }
 
-        // SR-36 / SR-38 (Betreiberanweisung 24.12.2026: "1 und 3"): addic7ed remembers what the
-        // page itself said, and leaves a title alone for the rest of the run after two empty answers.
-        // For SR-36 the test bench plugs in the shelf the way production does.
+// SR-36, SR-38
         string a7edRegal = Path.Combine(Path.GetTempPath(), "scribe-a7ed-regal-" + Guid.NewGuid().ToString("N"));
         Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(a7edRegal, null);
         try

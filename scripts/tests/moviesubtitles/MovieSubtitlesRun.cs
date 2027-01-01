@@ -876,11 +876,7 @@ internal static class Program
                 .Contains("SourceTitleState.ExistsWithoutId", StringComparison.Ordinal),
             "client/aufloeser-Bindung");
 
-        // ---- 4h3. TM-16: follow-up search after creation — several attempts, fresh, with waiting time -----
-        // The operator measured that the id is ready immediately, but the search can be empty at that moment.
-        // Therefore after the POST it is queried up to four times, always fresh (without
-        // shelf), with 1 s / 2 s / 4 s pause. As soon as the site delivers the id or unambiguously
-        // refuses, the leader stops.
+// TM-16
         var retrySeite = new AddMovieSiteHandler
         {
             PostBody = "<html><b>Movie has been added.</b> Thank you.</html>",

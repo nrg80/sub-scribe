@@ -53,27 +53,10 @@
 //
 // THE ORIGINAL IS KEPT, ALWAYS - AS A ONE-ENTRY ARCHIVE
 //
-// The unmodified bytes are written beside the corrected file as
-// `<base>.<lang>.srt.unsynced.zip` (DL-20), holding one entry named
-// `<base>.<lang>.srt.unsynced`, before the corrected file lands. The loose
-// copy is NOT written: exactly one artefact is kept, so unpacking is the
-// operator's step. The name sits AFTER `.srt` on purpose: this plugin finds
-// sidecars with `EnumerateFiles(dir, baseName + "*.srt")`, which ignores that
-// name, while `<base>.<lang>.unsynced.srt` WOULD match and the name parser
-// would then read `unsynced` as a language code (measured). Jellyfin does
-// not index the suffix form as an external subtitle track either, so exactly one
-// new track appears per corrected file. The entry keeps the `.unsynced` name
-// so that unpacking it into the media folder cannot clobber the corrected file.
+// DL-20
 //
 // THE SHIFT IS APPLIED TO TIMES ONLY
 //
-// Text is carried through byte-for-byte, the fitted shift is applied AS MEASURED,
-// and a cue that would land below zero is CLAMPED to zero (operator order,
-// 07.10.2026: the fit decides the offset, the clamp only stops a cue running off
-// the front of the file), and a cue is never
-// pulled further from its own segment's value than the order guard allows - the
-// guard exists because a large step can otherwise push a cue past its neighbour
-// and invert two lines.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -303,12 +286,7 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, $"not measured: only {fst.Length} cues");
         }
 
-        // DL-19 (operator instruction 05.12.2026: "Thought we first do the first subtitle external
-        // subtitle fit without non speech cues with significance rating again as a segment model. Only
-        // when that is no good does it become an audio fit"): the FIRST question concerns the embedded subtitle
-        // of the same file. It is the same witness as the candidate — time stamps for spoken lines — and
-        // needs no audio. If a text track is there, IT alone decides — the audio is asked
-        // only when the file has no usable text track (operator decision 06.12.2026).
+// DL-19
         string fileName = System.IO.Path.GetFileName(mediaPath);
         string? referenz = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
@@ -401,13 +379,7 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // UP-51 (operator decision 07.12.2026, verbatim: "The fit's job is not to
-                    // sort out wrong subtitles"): if the reference moves NO
-                    // line, there is nothing to correct — the subtitle sits where it is meant
-                    // to sit. Before, this case fell into "proves nothing" and landed among the
-                    // stored files without significance (measured 07.12.2026: four cases with
-                    // t = 0.00 and 0 moved lines). The reason begins with "no proven gain" so that
-                    // the existing rule from DL-21 applies: the file IS the good version.
+// DL-21, UP-51
                     if (refFit.Ran && refFit.MovedCues == 0)
                     {
                         return new Result(
@@ -421,10 +393,7 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // DL-19: the text reference is THERE and it proves NOTHING. That means the candidate
-                    // is not evidenced for this file, and the audio may not outvote that.
-                    // Operator decision 06.12.2026, verbatim: "textfit with t greater 3. Audio
-                    // only when no text track is there for the alignment."
+// DL-19
                     string warum = refFit.Ran
                         ? "t = " + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
                           + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved"
@@ -520,14 +489,7 @@ public static class SubtitleSync
             + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
     }
 
-    // DL-19 (operator instruction 06.12.2026, verbatim: "threshold on the audio route too"): the gain threshold applies
-    // to BOTH measurement routes. It was missing on the audio route, and so on 06.12.2026 in prod a
-    // shift of −20.00 s got through (t = +12.90, fit 0.4875 → 0.5701) — the search limit itself,
-    // carried by 1203 lines. The text route would have rejected it. Measured the same way: a
-    // shift above GainGateFromSec needs a gain of MinGainForLongShift.
-    // UP-51: the residual alignment evidences its offset per window (t >= 2 over its own lines)
-    // and by construction can only shift up to 2 s — the gain threshold of the WHOLE file would
-    // always reject it, because an error over two minutes barely moves the episode's score.
+// DL-19, UP-51
     double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
     if (!fit.Residual && largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
     {
@@ -547,16 +509,7 @@ public static class SubtitleSync
         return new Result(false, 0, srtText, null, "not applied: " + awhy);
     }
 
-    // LG-07 (operator order 09.10.2026): every NUMBER in this message is formatted with
-    // InvariantCulture. The interpolated forms were not, so they followed the HOST culture
-    // and the same line came out as "t = +8,62" on one day and "t = +8.62" on another —
-    // measured in prod, log_20261008 (comma) against log_20261009 (dot), from unchanged
-    // code. The operator parses these lines and the mixed form cost him a parser error, so
-    // the decimals are an interface now, not decoration. Only the formatting changes; the
-    // procedure that produces the numbers is untouched.
-    // UP-51: a SINGLE segment names its own offset. Before, the offset of the
-    // FIRST line stood here — in the residual alignment that is the 0 before the corrected section, and the message
-    // read "corrected constant +0.00s, 39 cue(s) moved" next to a real second.
+// LG-07, UP-51
     string how = fit.Segments == 1
         ? "constant " + (-fit.SegmentOffsetsSec[0]).ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
         : fit.Segments.ToString(CultureInfo.InvariantCulture) + " segments ("
@@ -742,10 +695,6 @@ public static class SubtitleSync
             }
         }
 
-        // The fitted shift is applied as measured; a cue that would land below zero is
-        // clamped to zero (operator order 07.10.2026). Clamping changes that one cue's
-        // relation to its neighbour, which is the accepted price of not refusing a whole
-        // file over a leading title card.
         var sb = new StringBuilder(srtText.Length);
         int last = 0;
         int clampedCount = 0;
@@ -810,8 +759,6 @@ public static class SubtitleSync
             return (false, srtText, "no timestamps found");
         }
 
-        // The shift is applied as measured; a cue that would land below zero is clamped to
-        // zero (operator order 07.10.2026).
         int touched = 0;
         int clampedFlat = 0;
         string outText = TsRegex.Replace(srtText, m =>

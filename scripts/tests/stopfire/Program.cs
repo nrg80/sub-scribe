@@ -36,7 +36,6 @@ bool hadDown = coord.CancelPendingFire(upload: false, reason: "stop marker downl
 Check("cancel(download) removes the last fire", hadDown && coord.GetPendingFires().Count == 0,
     $"had={hadDown}, left={coord.GetPendingFires().Count}");
 
-// Persisted: a restart must not resurrect a fire the operator cancelled.
 string file = Path.Combine(dir, "recovery-fires.json");
 string payload = File.Exists(file) ? File.ReadAllText(file) : "<missing>";
 Check("the cancellation is PERSISTED (a restart cannot resurrect it)",
@@ -95,12 +94,7 @@ Check("the row's time column reads Started (that is why the cancellation must st
 Check("the row is written AFTER the cancellation is persisted",
     cancels.IndexOf("PersistRecoveryFires()", StringComparison.Ordinal) < cancels.IndexOf("CancelledRow(upload)", StringComparison.Ordinal), "order vs persist");
 
-// --- UP-29 (operator finding 15.11.2026): a library-scan deferral is a SCHEDULED FIRE ----------
-// "defer um 15 min taucht nirgendwo auf, stattdessen defer auf den alten anchor". What the user saw:
-// the page paired a FRESH attempt with the PREVIOUS run's cause, because the reason came from the
-// worker row while the moment came from the fire, and the 15-minute wait was an in-process timer that
-// re-ran the ARRIVAL cycle (measured live: fired 03:53:10 into "event — no arrivals collected — no
-// run" while the deferred download never resumed).
+// UP-29
 string dir2 = Path.Combine(Path.GetTempPath(), "scandefer-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir2);
 var c2 = new ScribeSchedulerCoordinator(null, new TestPaths(dir2), NullLogger<ScribeSchedulerCoordinator>.Instance);
@@ -184,10 +178,7 @@ Check("the status accessor still refuses an elapsed deadline (ST-01 stays intact
     && src.Contains("if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)", StringComparison.Ordinal)
     && !src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 
-// --- UP-29: the SAME rule for the maintenance slots -------------------------------------------
-// Operator order 15.11.2026: "that should have been the case long ago". Database refresh, OSHash refresh and the
-// upload postprocessing defer for one cause — a busy run lock — and they wore the previous run's text
-// beside a fresh moment just like the direction rows did.
+// UP-29
 string dir3 = Path.Combine(Path.GetTempPath(), "maintfire-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir3);
 var c4 = new ScribeSchedulerCoordinator(null, new TestPaths(dir3), NullLogger<ScribeSchedulerCoordinator>.Instance);

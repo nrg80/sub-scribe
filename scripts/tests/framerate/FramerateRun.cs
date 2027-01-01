@@ -13,26 +13,7 @@
 //
 // THREE THINGS ARE ASSERTED, and the first two are executed rather than read:
 //
-//   1. THE TABLE IS SUBDL'S. Code 0 = default/unknown, 2 = 23.976, 3 = 25, 4 = 29.97, 5 = 24,
-//      7 = 30 — the mapping the download side already parses, confirmed against the live search API
-//      (120 entries: code 2 always with fps 23.976, code 0 always with fps null). CodeFor() is
-//      called for every one of those rates plus float noise, and for the rates the table does NOT
-//      know (48, 50, 59.94, 60): those must stay 0, because that is what shipped before and a rate
-//      outside the table cannot be claimed.
-//   2. NO INVENTED CODE ESCAPES. Every result must be in ScribeFramerate.Allowed, and Allowed must
-//      be exactly those six values — the server accepted an unknown `client` value silently for the
-//      quality field, so an invented code here would fail invisibly.
-//   3. THE FALLBACK IS EXECUTED TOO. The operator's library shows neither field as trustworthy: 27 files
-//      carry a broken average (1000) with a correct real rate, 18 a good average with a real rate 0.05+
-//      off, 11 have both mapping to different codes. CodeFor(average, real) must take the average when it
-//      maps, fall back to the real rate when it does not, and prefer the average on the 11 conflicts
-//      (consistency with the download gate, DL-03). Both fields are handed over once per ITEM, not per
-//      uploadable track.
-//   4. THE WIRING IS ON THE SOURCE. A green table with the upload still sending "0" is exactly the
-//      bug this replaced (the hardcoded quality of TM-09). So the client must send the PARAMETER,
-//      the pipeline must compute it from the item's video stream, and the phase-3 call must hand
-//      that value over. `production_type` is asserted to remain the literal "0": SubDL documents no
-//      value list for it, and guessing an enum is worse than an explicit default.
+// DL-03, TM-09
 //
 // Usage: dotnet build Jellyfin.Plugin.SubdlSync -c Release
 //        dotnet run --project scripts/tests/framerate/framerate.csproj [repo-root]
@@ -91,7 +72,6 @@ foreach ((double? fps, string want, string why) in cases)
     Check(got == want, $"CodeFor({(fps.HasValue ? fps.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")}) = {want}", $"{why} — got {got}");
 }
 
-// --- 1b. the fallback, executed (measured cases from the operator's library) ---
 var pairCases = new (double? Avg, double? Real, string Want, string Why)[]
 {
     (1000.0, 23.976025, "2", "broken average (one frame in 1 ms), real rate is good — 27 files in the library"),

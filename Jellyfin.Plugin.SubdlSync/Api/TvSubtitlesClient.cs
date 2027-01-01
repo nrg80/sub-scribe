@@ -389,12 +389,7 @@ public sealed class TvSubtitlesClient
             return _showsCache;
         }
 
-        // SR-37 (operator 23.12.2026: "series list 1 h to shelf"): the list is 210 KB and costs
-        // 11,3 s (measured). It only lived in this instance's memory, so every restart and every new
-        // client fetched it again — and both directions need it: the download resolves through it,
-        // the upload looks the series up in it (TvstShowLookup).
-        // SR-34: the series list is a page like any other — the one shelf inside GetStringAsync
-        // carries it now, so the private scope of SR-37 is gone.
+// SR-34, SR-37
         var html = await GetStringAsync(BaseUrl + "/add.html", null, cancellationToken).ConfigureAwait(false);
         var shows = ParseShows(html);
         if (shows.Count > 0)
@@ -1895,9 +1890,7 @@ public sealed class TvSubtitlesClient
             Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] no marker for \"{Key}\" — deadline {Ttl} (RS-18)",
                 key, SeasonMissTtl);
 
-            // RS-17 (e) (operator instruction 09.12.2026: "First see what is there, then access it"): the
-            // overview first. If it does not name the language, the season ZIP is not even
-            // requested — no grab at a button the site itself does not carry.
+// RS-17
             if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
             {
                 MerkeSeasonMiss(key);
@@ -2789,10 +2782,7 @@ public sealed class TvSubtitlesClient
 
     private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken, bool fresh = false)
     {
-        // SR-34 (operator order 25.12.2026: "Advantage: everything would first have to hit the cache
-        // requests"): every page of this client goes through the one shelf. Until here six of the ten
-        // fetch sites asked the site on every call — the search page, the show page, the episode
-        // index, the entry list and the subtitle page had no shelf at all.
+// SR-34
         if (fresh)
         {
             ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(WithClient(url)));

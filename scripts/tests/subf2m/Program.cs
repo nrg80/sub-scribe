@@ -262,8 +262,7 @@ SourceFetchAnswer firstEpisode = await engineWithStore
 Check(firstEpisode.HasBytes && !firstEpisode.ServedFromCache && mock.Requests == 1,
     "SR-29 (l): the first fetch pulls the container from the network",
     "Requests=" + mock.Requests);
-// LG-06 (operator, 14.12.2026: "The ZIP file count still does not work"): the engine returns ONE episode,
-// but its answer must name the container — otherwise the run counts the season ZIP as one file with one subtitle.
+// LG-06
 Check(firstEpisode.ContainerSubtitles == 2,
     "LG-06: the engine names the entries of the container it opened",
     "container=" + firstEpisode.ContainerSubtitles);
@@ -280,9 +279,7 @@ Check(secondEpisode.ContainerSubtitles == 2,
     "LG-06: the path from the store also names the entries of the container",
     "container=" + secondEpisode.ContainerSubtitles);
 
-// LG-06 (operator, 14.12.2026: "That is how it was meant from the start"): a fetched container counts
-// as ONE file with its entries, even when the wanted episode was not in it. Two paths:
-// fresh from the network and from the store — both report the container, neither vanishes.
+// LG-06
 var freshStore = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache();
 string freshDirectory = Path.Combine(Path.GetTempPath(), "subf2m-t618-" + Guid.NewGuid().ToString("N"));
 freshStore.Configure(freshDirectory, 1, 4);

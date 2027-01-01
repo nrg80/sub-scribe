@@ -72,13 +72,7 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
                 : ("tmdb:detail", TimeSpan.FromDays(3));
         }
 
-        // SR-35 (operator decision 12.12.2026: "What is cached is the parsed fetch — html/api(json...)",
-        // "then it is uniform"): the three subtitle interfaces are no longer stored HERE.
-        // Their result already lies parsed in the same store (CachedDownloadEndpoint, SR-35) — a
-        // raw JSON response next to it was a second copy of the same information, with its own lifetime, own
-        // key and own age. One rule for all: parsed is stored, raw is not.
-        // Only TMDb's id responses stay raw: they are not read as a hit list
-        // but as a fact (year, runtime, mapping) and carry no title search.
+// SR-35
 
         return null;
     }

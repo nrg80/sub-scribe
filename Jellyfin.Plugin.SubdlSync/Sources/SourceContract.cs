@@ -170,10 +170,7 @@ public sealed record SourceCapabilities
     /// </summary>
     public string ShortName { get; init; } = string.Empty;
 
-    // CF-14 (operator request 25.11.2026: "We can introduce abbreviations for the tabs SubDL, tvst, mst"):
-    // The tab label is NOT the short name of the row. SR-01 records that the row carries the source's
-    // short name per pair and all other rows stay unchanged; an abbreviation for the tab must therefore
-    // not drag the rows along. Hence a carrier of its own: empty means "take the short name".
+// CF-14, SR-01
     public string TabName { get; init; } = string.Empty;
 
     /// <summary>
@@ -1187,9 +1184,7 @@ public static class SourceNeutral
         // boundary does not reach into the pipeline.
         string marker = hearingImpaired ? ".SDH" : string.Empty;
 
-        // UP-16 (operator 27.12.2026: "Like recommendation. … I just do not want spaces"): when the
-        // run knows a release name, the name goes out in the shape the other uploads of these sites
-        // carry — release, then the identifier, then the language. Dots instead of spaces.
+// UP-16
         string rumpf = isSeries
             ? (ReleaseBase(baseName) is { Length: > 0 } fromTitle ? fromTitle : SeriesBase(null, season, episode, releaseName))
             : MovieBase(null, null, releaseName ?? baseName);

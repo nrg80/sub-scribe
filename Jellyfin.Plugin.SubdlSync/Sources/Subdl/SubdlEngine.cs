@@ -137,10 +137,7 @@ public sealed class SubdlEngine : ISourceEngine
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // ST-29: the four capabilities of this source form a row at the top of the card, each with
-        // its own switch (operator announcement 22.11.2026: "Badges upload /download /packs / report.
-        // Each with it's own toogle"). ST-28 had already brought the two directions here; now
-        // packs and reporting join them, because they are properties of THIS source as well.
+// ST-28, ST-29
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false", Group: SourceField.Badges,
             Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
@@ -152,12 +149,7 @@ public sealed class SubdlEngine : ISourceEngine
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
             Help: "Free API key after registration at subdl.com.",
             HelpUrl: "https://subdl.com", HelpLink: "subdl.com"),
-        // ST-28 (operator announcement 22.11.2026: "Subdl... Api key, email, password."): the three credentials
-        // a human enters at SubDL. Until now this said "Account"; that did not tell the page
-        // what belongs in it (namely the e-mail address of the account). The key in the file
-        // stays `account` — it is the stable name the inventory hangs on.
-        // CF-15 (operator finding 25.11.2026: "2 api keys one pw at a time"): the secrets are the two
-        // keys and the password — the address stays ordinary text and carries no eye.
+// CF-15, ST-28
         new(FieldAccount, "Email", SourceFieldKind.Text,
             Help: "Login credentials at subdl.com.",
             HelpUrl: "https://subdl.com", HelpLink: "subdl.com",
@@ -167,11 +159,7 @@ public sealed class SubdlEngine : ISourceEngine
             Help: null,
             VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set"),
             RequiredWhen: new SourceFieldVisibility(FieldUploadEnabled, "true")),
-        // ST-30: the address is NO field any more (operator announcement 22.11.2026: "Well address is not
-        // needed … Url is fixed, no gui need"). It stands as a constant in the client of this build; a
-        // setting for it would be a question nobody has to answer.
-        // Operator instruction 25.11.2026: "And wording in both to prefer season pack change" — the
-        // switch is named the same everywhere; the key in the file stays preferSeasonZip.
+// ST-30
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
         // ST-28: the three former "SubDL only" settings of the web UI. The defaults are
@@ -364,10 +352,6 @@ public sealed class SubdlEngine : ISourceEngine
         }
 
         var languages = SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl);
-        //  (operator rule 12.12.2026): the HI side is fetched ONLY when the request
-        // names it explicitly. Without the marker one fetch with the mixture the source
-        // offers stays as it is; `hi=1` and `hi=0` each go out separately. That is why subdl
-        // keeps the marker in the key — `SearchSweepsBothHiSides` stays off here.
         List<SubtitleCandidate>? found;
         try
         {
@@ -401,11 +385,7 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (found is null)
         {
-            // SR-23 (operator finding 05.12.2026, "SubDL also hit the api limit yesterday"): a 429
-            // with {"error":"daily_limit"} carries no numbers — no x-ratelimit-*, no
-            // retry-after. Until now that became "the search answered nothing usable", i.e. a
-            // network error with strikes; the source disappeared without a receipt, the recovery fire did not know
-            // "subdl", and the next follow-up run did not ask it at all.
+// SR-23
             //
             // The name in the body says: the quota is meant. Ask /api/v2/me once (a
             // single additional call, only in this exceptional case) — if a pot stands at 0 there,
@@ -416,13 +396,7 @@ public sealed class SubdlEngine : ISourceEngine
                 var readCounts = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
                 var numbers = _client.Quota;
 
-                // SR-23: `ReadQuotaAsync(forDownload: true)` answers `Spent` only when the
-                // DOWNLOAD pot is empty. The operator has however decided that one of the two
-                // suffices to switch the source off completely ("Search without download makes no sense").
-                // Therefore the state that was read decides here, not the label of the query: if
-                // any pot is empty, it is a receipt — otherwise it was incidental overload and stays
-                // a strike. Before that the branch "search allowance spent" was unreachable, and a
-                // `daily_limit` with an empty search pot ran into the strikes as a network error again.
+// SR-23
                 if (readCounts != Api.QuotaRead.Unreadable && numbers != null
                     && (numbers.SearchExhausted || numbers.DownloadsExhausted))
                 {

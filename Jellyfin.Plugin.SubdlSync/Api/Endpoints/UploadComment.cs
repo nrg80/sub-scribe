@@ -126,7 +126,6 @@ public static class UploadComment
             rows.Add("Release: " + cleaned);
         }
 
-        // Operator decision 17.11.2026: "a dash please" — the site knows no line breaks.
         return string.Join(" — ", rows);
     }
 }

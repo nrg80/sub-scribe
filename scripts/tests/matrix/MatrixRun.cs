@@ -9,9 +9,6 @@
 //
 // ST-36_T2 / ST-36 — THE MATRIX "SOURCE x FORM x LANGUAGE x DIRECTION".
 //
-// Operator order 22.11.2026, verbatim: "Please set up a test program for all sources:
-// single sub (non-hi), single sub (hi), pack non-hi, pack hi, each in various languages,
-// upload and download. With metadata (ids, imdb, tmdb, comment fields) etc"
 //
 // The matrix has 3 sources x 4 forms x 4 languages x 2 directions = 96 cells. Every cell is
 // RUN (not skipped) and covered by the same set of metadata checks; the cell count

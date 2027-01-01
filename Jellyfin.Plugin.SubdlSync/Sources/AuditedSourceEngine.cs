@@ -199,14 +199,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (OperationCanceledException ex)
             {
-                // ST-35 (operator order 25.12.2026: "all active sources must drop out, so that the
-                // whole run is ended. Otherwise the sources that still work keep running"): a client
-                // timeout is no verdict about the text and no reason to end the run. The source goes out
-                // for the REST of this run, every other source keeps sending, and the caller gets a
-                // plain "no answer" (outcome Failed, reason timeout) instead of an exception. Before,
-                // this exception travelled up through the title ladder and the pack path — both have no
-                // catch — and ended the whole run although the other sources were healthy (measured
-                // 25.12.2026: a 90 s tvsubtitles timeout ended a run after 191 of 649 entries, 0 uploaded).
+// ST-35
                 uhr.Stop();
                 SourceTraffic.MarkOutForRun(key);
                 SourceTraffic.NoteAnswer(key, SourceFaultInfo.Transient(ex.Message));

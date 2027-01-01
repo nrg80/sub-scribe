@@ -687,14 +687,6 @@ public static class OffsetFit
             largest = Math.Max(largest, Math.Abs(v));
         }
 
-        // The cause is read in the order that keeps the CLASSES apart (order 18.10.2026). The set of
-        // refused corrections is unchanged — {t <= DeployZ} contains {t <= 0}, so the union is the same
-        // as before — but WHICH cause is reported now follows the operator's definition: "no proven
-        // gain" is the untreated file being better or the difference being small, and only a correction
-        // that looks better yet cannot be proven is "statistically not proven" (which hunts a new
-        // candidate). Reading significance first put every clearly-worse correction into the hunting
-        // class: the dry run over real files showed t = -3.74 with the score dropping and still
-        // classified as unproven, which would have pulled a fresh download for a file that is fine.
         RevertCause cause = ClassifyCause(moved, scoreBefore, scoreAfter, tMoved, largest);
 
         // The measurement survives the revert here, so the refusal can REPORT what it found instead of
@@ -1114,14 +1106,6 @@ public static class OffsetFit
             }
         }
 
-        // A cue that lands below zero is CLAMPED to zero by the WRITER, never fixed here.
-        // Raising the whole file instead (what this block used to do) silently replaced the
-        // fitted shift with the largest one the first cue allows. Measured on BCS S01E04
-        // German: the fit's own peak is -9.00 s and the leading title card sits at 5.07 s,
-        // so the block lifted EVERY cue to -5.07 s — where t collapsed to +0.68 and the
-        // deploy rule reported "no proven gain" on a file that was nine seconds out
-        // (operator heard it, 07.10.2026). Operator order: apply the fit as measured, clamp
-        // whatever lands below zero.
         return guarded;
     }
 

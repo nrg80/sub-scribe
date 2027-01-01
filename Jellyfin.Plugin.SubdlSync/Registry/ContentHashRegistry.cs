@@ -955,12 +955,7 @@ public sealed class ContentHashRegistry : IDisposable
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired, subPos,
             moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
         InvalidateCaches();
-        // SR-21 (operator instruction 30.11.2026: "When too uploaded must also for os an uploaded
-        // mark in so that next time it does not do the same"): the fourth source gets its
-        // mark like the three legacy sources — the store keeps marks per SOURCE (`MarkSources`), the mark
-        // itself is source-independent. Before, nobody wrote it, because the legacy schema had only three
-        // columns: a subtitle submitted to opensubtitles.com stayed open for the next run and
-        // went out again.
+// SR-21
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
             osUploadedAt, null, osUploadId);
         InvalidateCaches();
@@ -1453,22 +1448,13 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // TM-13 (operator instruction 15.11.2026: "Origin subdl: never back to subdl, never to tvst"):
-        // a known FIND is not uploaded anywhere — neither back to its own source nor to the other. For
-        // EVERY source this track is thereby done; otherwise the seeder would put it up again in every run
-        // and the pipeline could never get rid of its verdict. Cost: one row access (sidecar by hash).
+// TM-13
         if (!string.IsNullOrEmpty(track.ContentHash) && GetOrigin(track.ContentHash).Origin is not null)
         {
             return true;
         }
 
-        // ST-40 (operator decision 24.11.2026: "Code: an mst rejection … closes the track permanently"):
-        // the remembered NO of a source (TM-19) closes the track for EXACTLY this source. Until now only
-        // the sending wrote it — the rejection prevented the second call, but the track stayed open:
-        // every file reported "14 of 37 track(s) open" and was extracted again in EVERY run and read out
-        // in an ffmpeg pass (measured 24.11.2026 on "Resident.Evil.2026": 06:30, 08:12, 09:04, 09:52
-        // with 37 tracks each, 112 DUE rows, 0 uploads). The other source stays open — the no applies
-        // only to the one that said it.
+// ST-40, TM-19
         if (SourceRefusalStore.RefusedAtPosition(mediaHash, track.SubPos, provider, track.ContentHash, out _))
         {
             return true;
@@ -1492,11 +1478,7 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // UP-40 (operator decision 29.12.2026: "A closed title lock must close every position for this source"):
-        // the title lock (TM-18/ST-46) and the spent no-id ladder (TM-19) close the whole film or show
-        // for this source, no matter which track is asked. This catches the chain where a sidecar refusal
-        // was stored under the loose position (subPos=-1) while the head asks the embedded position:
-        // the title lock is the same for both, so the position is terminal without touching the key path.
+// ST-46, TM-18, TM-19, UP-40
         if (IsTitleClosedForSource(mediaHash, provider))
         {
             return true;
@@ -1618,10 +1600,7 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // TM-14 (operator requirement 15.11.2026: "Before we upload wrong languages, we upload
-        // nothing"): a source without an UPLOAD path never holds anything. Without this row it would fall
-        // into the SubDL branch below and report its marks as its own — "this source already has it" for a
-        // path that does not exist.
+// TM-14
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
             return false;
@@ -1677,10 +1656,7 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // UP-42 (operator 19.12.2026: "adapt the old working state again"):
-        // read the same receipt as a PAIR too — medium, language, variant, source. That is the rule
-        // from before schema 20; without it the run writes the marker at the pair and the skip question
-        // does not see it, so the same subtitle would go out again on the next run.
+// UP-42
         if (SourceStore.TrackMark(_db, mediaHash, SourceInfo(provider), language, hearingImpaired).IsClosed)
         {
             return true;
@@ -2274,10 +2250,7 @@ public sealed class ContentHashRegistry : IDisposable
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
         InvalidateCaches();
-        // SR-40 (operator announcement 30.11.2026: "And please check that the download marks are
-        // written for ss as well"): the fifth source wrote NO mark AT ALL until now — WriteTrackMark exits when
-        // timestamp, fetch and submission identifier are all empty (measured in the source code, not in the run), and
-        // ss had none of the three. Effect: the same subtitle was fetched again on the next run.
+// SR-40
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired,
             SourceStore.SidecarPosition, null, ssDownloadId, null);
         InvalidateCaches();
@@ -2869,7 +2842,7 @@ public sealed class ContentHashRegistry : IDisposable
                       && string.Equals(x.Status, SubtitleStatus.Downloaded, StringComparison.Ordinal));
     }
 
-    // SR-28 (operator decision 03.12.2026): THE CLEANUP STOOD HERE.
+// SR-28
     //
     // `PruneOrphanedPacks` (UP-23/ST-03/ST-19) deleted every pack row whose container identifier
     // carried no subtitle row — and with it the verdict and the evidence of the source (`ForgetSubject`). The
@@ -2956,11 +2929,7 @@ public sealed class ContentHashRegistry : IDisposable
         // - not that it is up. Whoever asks "is the season packed?" therefore gets a no
         // here; whoever needs the reason takes `GetPack` and reads `RefusalReason`.
         //
-        // SR-28 (operator decision 03.12.2026): THE NOTE LEADS, and it carries the version.
-        // If a verdict exists for this source and the season has changed since, the
-        // verdict no longer applies for THIS run — the season is open again. Unknown (empty) does
-        // not mean "different": a row from before the column keeps blocking, otherwise a
-        // migration would upload every season of the library again.
+// SR-28
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
            && Belegbar(source, row)
@@ -3750,11 +3719,7 @@ public sealed class ContentHashRegistry : IDisposable
             .Where(t => string.Equals(t.MediaHash, mediaHash, StringComparison.Ordinal)
                         || string.Equals(t.FileId, media.FileId, StringComparison.Ordinal))
             .ToList();
-        // ST-43 (operator instruction 24.11.2026 "All 4"): the THIRD key. Sidecars carry
-        // their own path, and it begins with the directory + file stem of the media file
-        // ("<Folder>/<Stem>.<language>.<nn>.srt"). If a row lies under an identifier that has no
-        // file row any more (file repacked, re-read), this comparison catches it —
-        // without it the run stopped at 0 rows, although the .srt lay beside the file.
+// ST-43
         string? stem = null;
         if (!string.IsNullOrWhiteSpace(media.Path))
         {
@@ -4389,11 +4354,7 @@ public sealed class ContentHashRegistry : IDisposable
         // UP-36: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
 
-        // UP-40 (operator instruction 17.11.2026: "It must be duplicate to the same source. It should
-        // be uploaded to tvst even if it already exists at subdl."): a content verdict closes the
-        // pair only when the text must go up NOWHERE any more — that is, only with a known origin (it was
-        // downloaded, TM-12). If the origin is unknown, "present again in this file" is no
-        // duplicate for a source but a candidate: the pair stays open and the chain gets it.
+// TM-12, UP-40
         bool DarfNirgendsHoch(string? contentHash) =>
             !string.IsNullOrEmpty(contentHash) && GetOrigin(contentHash).Origin is not null;
 

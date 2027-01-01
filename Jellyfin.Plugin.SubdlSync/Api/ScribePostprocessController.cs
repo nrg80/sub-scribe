@@ -47,9 +47,7 @@ public class ScribePostprocessController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
-        // UP-27 (operator order 08.10.2026): a MANUAL trigger always runs, with upload switched on
-        // or off. The upload binding belongs to the automatic run only, and it is enforced where that
-        // run is armed (the scheduler's anchor).
+// UP-27
         LogUtil.Normal(_logger, "[Sub Scribe] Manual upload postprocessing triggered via API.");
         await UploadPipeline.RunUploadPostprocessingAsync().ConfigureAwait(false);
         return Ok(new { status = "postprocessing completed" });

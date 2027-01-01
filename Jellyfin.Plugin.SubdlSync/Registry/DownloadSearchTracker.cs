@@ -344,10 +344,7 @@ public sealed class DownloadSearchTracker
             return;
         }
 
-        // RS-19 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
-        // is to go): NO collective note is written here any more. What was asked stands in the
-        // source notes (LastSearchPerSource); this call only clears the empty marker —
-        // a hit means the next question no longer needs the long cadence.
+// RS-19
         _ = currentLanguages;
         _ = sources;
         media.LastSearchEmptyUtc = null;
