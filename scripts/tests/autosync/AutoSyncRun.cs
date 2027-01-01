@@ -1082,7 +1082,7 @@ public static class AutoSyncRun
         var oldOrdered = oldForm.OrderBy(n => n, StringComparer.Ordinal).ToList();
         bool oldBareLast = oldOrdered[oldOrdered.Count - 1] == $"{baseName}.eng.srt";
         bool oldTenBeforeTwo = oldOrdered.IndexOf($"{baseName}.eng.10.srt") < oldOrdered.IndexOf($"{baseName}.eng.2.srt");
-        Check("NEGATIVE CONTROL: the old bare name sorts LAST (that was the defect)", oldBareLast,
+        Check("NEGATIVE CONTROL: the old bare name sorts LAST (that whatText the defect)", oldBareLast,
             string.Join(" | ", oldOrdered.Select(n => n.Replace(baseName + ".", "…"))));
         Check("NEGATIVE CONTROL: the old form puts .10 before .2", oldTenBeforeTwo,
             string.Join(" | ", oldOrdered.Select(n => n.Replace(baseName + ".", "…"))));

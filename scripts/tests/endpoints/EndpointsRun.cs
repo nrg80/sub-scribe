@@ -2530,13 +2530,13 @@ internal static class Program
         // SR-14: the ladder stands in its own file, because the container dispatch uses the same one.
         var ladder610 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/TitleLadder.cs"));
         Check("TM-18: a disturbance does not count as failure and closes nothing",
-            ladder610.Contains("Func<T, bool>? stoerung,", StringComparison.Ordinal)
+            ladder610.Contains("Func<T, bool>? disturbance,", StringComparison.Ordinal)
             && ladder610.Contains("if (!lastFault)", StringComparison.Ordinal)
             && ladder610.Contains("if (!dryRun && !lastFault && !onlyFromShelf)", StringComparison.Ordinal)
             && ladder610.Contains("attempts without a verdict ({Reason}) — nothing closed, the next run asks again (TM-18)", StringComparison.Ordinal));
         Check("TM-18: 'exists, id not readable' counts as evidence, not as ladder failure",
             ladder610.Contains("Func<T, bool>? alreadyOccupied,", StringComparison.Ordinal)
-            && ladder610.Contains("if (gelungen(result) || (alreadyOccupied?.Invoke(result) ?? false))", StringComparison.Ordinal)
+            && ladder610.Contains("if (succeeded(result) || (alreadyOccupied?.Invoke(result) ?? false))", StringComparison.Ordinal)
             // SR-14: both addresses report the evidence NEUTRALLY from the order — Settled means
             // "title occupied, id missing".
             && up605.Contains("a => a.Title.Settled", StringComparison.Ordinal)
@@ -2920,7 +2920,7 @@ internal static class Program
             && downloadSource591.Split("catch (OperationCanceledException) when (!ct.IsCancellationRequested)").Length - 1 >= 3);
         Check("UP-39: there is no early run abort after three silent items; the exit when no source is left remains",
             !downloadSource591.Contains("_quellenAusfaelleInFolge", StringComparison.Ordinal)
-            && !downloadSource591.Contains("nothing was searched, the items stay due for the next run (UP-39)", StringComparison.Ordinal)
+            && !downloadSource591.Contains("nothing whatText searched, the items stay due for the next run (UP-39)", StringComparison.Ordinal)
             && downloadSource591.Contains("private bool _stopRunNoSources;", StringComparison.Ordinal)
             && downloadSource591.Contains("if (_stopRunNoSources)", StringComparison.Ordinal)
             && downloadSource591.Contains("no download source is left; stopping the run early (UP-39/RS-16)", StringComparison.Ordinal));
@@ -3445,16 +3445,16 @@ internal static class Program
             && status914.Contains("private bool TryReadFire(string moveDirection", StringComparison.Ordinal)
             && !status914.Contains("coord.GetPendingFires()", StringComparison.Ordinal));
         Check(": without fire a stored deferred is grey, not yellow",
-            page914.Contains("} else if (wo === 'deferred') {", StringComparison.Ordinal)
+            page914.Contains("} else if (whereText === 'deferred') {", StringComparison.Ordinal)
             && page914.Contains("oc = { color: '#767676', text: 'defer' };", StringComparison.Ordinal));
         string audio915 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Qa", "AudioFitCache.cs"));
         string refresh915 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
         Check("DL-19: the envelope is stored packed",
             audio915.Contains("MagicGzip = \"SSAF0002\"", StringComparison.Ordinal)
-            && audio915.Contains("byte[] blob = Packen(roh);", StringComparison.Ordinal)
+            && audio915.Contains("byte[] blob = Pack(raw);", StringComparison.Ordinal)
             && audio915.Contains("GZipStream", StringComparison.Ordinal));
         Check("DL-19: old, unpacked entries remain readable",
-            audio915.Contains("blob = Entpacken(blob);", StringComparison.Ordinal)
+            audio915.Contains("blob = Unpack(blob);", StringComparison.Ordinal)
             && audio915.Contains("SequenceEqual(Encoding.ASCII.GetBytes(Magic))", StringComparison.Ordinal));
         Check("DL-19: the refresh cleans up all three stores",
             refresh915.Contains("AudioFitCache.PruneFile(dataDir)", StringComparison.Ordinal)
@@ -4356,7 +4356,7 @@ internal static class Program
                     // reading the inventory already fails, and the check would miss the migration.
                     + "INSERT INTO media (Id, Path, JellyfinItemId, ImdbId, TmdbId, SdId, IsSeries, Season, "
                     + "Episode, LanguagesAvailable, SubtitlesUploadedAt, LastSearchUtc, LastSearchLanguages, "
-                    + "LastSeen) VALUES ('aaaa000000000009', '/data/serien/folge.mkv', 'jf-1', 'tt1442464', "
+                    + "LastSeen) VALUES ('aaaa000000000009', '/data/series/folge.mkv', 'jf-1', 'tt1442464', "
                     + "'1422', NULL, 1, 2, 24, 'DE', NULL, NULL, NULL, '2026-11-15T00:00:00');";
                 await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
             }
@@ -4767,7 +4767,7 @@ internal static class Program
                     + "LastSearchLanguages TEXT, LastSeen TEXT);"
                     + "INSERT INTO media (Id, Path, JellyfinItemId, ImdbId, TmdbId, TvstShowId, SdId, IsSeries, "
                     + "Season, Episode, LanguagesAvailable, SubtitlesUploadedAt, LastSearchUtc, LastSearchLanguages, "
-                    + "LastSeen) VALUES ('cccc000000000001', '/data/filme/dune.mkv', 'jf-2', 'tt1160419', "
+                    + "LastSeen) VALUES ('cccc000000000001', '/data/movies/dune.mkv', 'jf-2', 'tt1160419', "
                     + "'438631', NULL, NULL, 0, 0, 0, 'EN', NULL, NULL, NULL, '2026-11-15T00:00:00');"
                     // ST-21: a legacy file carries the OLD tables with their OLD keys and
                     // columns — created from this DDL, not derived from the new model. The
@@ -8104,7 +8104,7 @@ internal static class Program
         // LG-20: the traffic lights come as one stream, the individual fetches remain fallback.
         Check("LG-20: the endpoint writes NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "the stream is missing");
         Check("LG-20: every line is writtenCounts immediately", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(runningTasks)", StringComparison.Ordinal), "the flush per line is missing");
-        Check("LG-20: the page reads the stream and falls back individually", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("einzeln();", StringComparison.Ordinal), "the page does not read the stream");
+        Check("LG-20: the page reads the stream and falls back individually", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("fetchSingle();", StringComparison.Ordinal), "the page does not read the stream");
         // LG-05: single files and packs are kept separate so that "0 saved" does not look like idle.
         var dl1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var plg1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));

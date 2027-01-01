@@ -191,9 +191,9 @@ public class ScribeStatusController : ControllerBase
                     continue;
                 }
 
-                foreach (var licht in response.Lights)
+                foreach (var lightState in response.Lights)
                 {
-                    lichter[licht.Key] = Licht(licht);
+                    lichter[lightState.Key] = LightOf(lightState);
                 }
             }
         }
@@ -311,9 +311,9 @@ public class ScribeStatusController : ControllerBase
                     {
                         var response = await one.StatusAsync(eigenes.Token).ConfigureAwait(false);
                         var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var licht in response.Lights)
+                        foreach (var lightState in response.Lights)
                         {
-                            lichter[licht.Key] = Licht(licht);
+                            lichter[lightState.Key] = LightOf(lightState);
                         }
 
                         return (one.Key, lichter);
@@ -411,9 +411,9 @@ public class ScribeStatusController : ControllerBase
             try
             {
                 var response = await source.StatusAsync(eigenes.Token).ConfigureAwait(false);
-                foreach (var licht in response.Lights)
+                foreach (var lightState in response.Lights)
                 {
-                    responses[licht.Key] = Licht(licht);
+                    responses[lightState.Key] = LightOf(lightState);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -442,21 +442,21 @@ public class ScribeStatusController : ControllerBase
     /// SR-43: a traffic light from a source's self-report — in one place, so that the
     /// full call and the single call (LG-20) deliver the same shape.
     /// </summary>
-    /// <param name="licht">The source's light.</param>
+    /// <param name="lightState">The source's light.</param>
     /// <returns>The page's tile.</returns>
-    private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
+    private static ApiStatusDto LightOf(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight lightState) => new()
     {
 // SR-43
-        Label = licht.Label,
-        Configured = licht.Configured,
-        Light = licht.Health switch
+        Label = lightState.Label,
+        Configured = lightState.Configured,
+        Light = lightState.Health switch
         {
             Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Good => "green",
             Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn => "yellow",
             _ => "red",
         },
-        RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-        Message = Short(licht.Message),
+        RateLimited = lightState.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
+        Message = Short(lightState.Message),
     };
 
     /// <summary>

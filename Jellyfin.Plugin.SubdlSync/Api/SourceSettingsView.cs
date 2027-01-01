@@ -203,7 +203,7 @@ public static class SourceSettingsView
         ISourceEngine? engine = registry.ByKey(key);
         if (engine is null)
         {
-            return Fail("unbekannte Quelle '" + (key ?? string.Empty) + "'", key, logger);
+            return Fail("unknown source '" + (key ?? string.Empty) + "'", key, logger);
         }
 
         if (string.IsNullOrWhiteSpace(dataDir))
@@ -218,7 +218,7 @@ public static class SourceSettingsView
             .ToList();
         if (unknown.Count > 0)
         {
-            return new SourceSaveResult(false, "unbekannte Felder", unknown, Array.Empty<string>(), null);
+            return new SourceSaveResult(false, "unknown fields", unknown, Array.Empty<string>(), null);
         }
 
         // The state that applies: what the file carries — over it the passed fields.

@@ -148,14 +148,14 @@ public static class AudioFitCache
     public static string Key(string mediaPath, string audioMap)
     {
         var info = new FileInfo(mediaPath);
-        string roh = string.Join(
+        string raw = string.Join(
             "|",
             info.FullName ?? mediaPath,
             info.Exists ? info.Length.ToString(CultureInfo.InvariantCulture) : "0",
             info.Exists ? info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) : "0",
             audioMap,
             Magic);
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(roh));
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
         return Convert.ToHexString(hash, 0, 16).ToLowerInvariant();
     }
 
@@ -201,7 +201,7 @@ public static class AudioFitCache
             // DL-19: the zipped form carries its identifier only after unpacking — packed it is
             // the GZip header data. Everything else counts as a miss; old entries of form 0001
             // are read unchanged.
-            blob = Entpacken(blob);
+            blob = Unpack(blob);
             if (blob.Length < HeaderBytes
                 || !blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
             {
@@ -255,18 +255,18 @@ public static class AudioFitCache
 
         try
         {
-            byte[] roh = new byte[HeaderBytes + (levels.Length * 4)];
-            Encoding.ASCII.GetBytes(Magic).CopyTo(roh, 0);
-            BinaryPrimitives.WriteInt32LittleEndian(roh.AsSpan(8, 4), levels.Length);
+            byte[] raw = new byte[HeaderBytes + (levels.Length * 4)];
+            Encoding.ASCII.GetBytes(Magic).CopyTo(raw, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(8, 4), levels.Length);
             for (int i = 0; i < levels.Length; i++)
             {
-                BinaryPrimitives.WriteSingleLittleEndian(roh.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
+                BinaryPrimitives.WriteSingleLittleEndian(raw.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
             }
 
             // DL-19 ("zip the envelope"): the packed form is stored, and the
             // packed size is what is measured — the upper limit is meant to bound the space on disk, not the
             // size before packing.
-            byte[] blob = Packen(roh);
+            byte[] blob = Pack(raw);
 
             string key = Key(mediaPath, audioMap);
             using var cn = Open(db);
@@ -357,23 +357,23 @@ public static class AudioFitCache
     /// DL-19: packs an envelope with GZip. On an error the raw form goes out — an
     /// unpacked row is better than none.
     /// </summary>
-    /// <param name="roh">The envelope with header.</param>
+    /// <param name="raw">The envelope with header.</param>
     /// <returns>The form to be stored.</returns>
-    private static byte[] Packen(byte[] roh)
+    private static byte[] Pack(byte[] raw)
     {
         try
         {
             using var target = new MemoryStream();
             using (var zip = new System.IO.Compression.GZipStream(target, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
             {
-                zip.Write(roh, 0, roh.Length);
+                zip.Write(raw, 0, raw.Length);
             }
 
             return target.ToArray();
         }
         catch (Exception)
         {
-            return roh;
+            return raw;
         }
     }
 
@@ -383,7 +383,7 @@ public static class AudioFitCache
     /// </summary>
     /// <param name="blob">The stored form.</param>
     /// <returns>The envelope with header, or an empty sequence.</returns>
-    private static byte[] Entpacken(byte[] blob)
+    private static byte[] Unpack(byte[] blob)
     {
         if (blob.Length >= 8 && blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
         {

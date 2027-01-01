@@ -49,7 +49,7 @@ public static class Program
             // 1. THE ERROR: a mark without timestamp and without identifier is not written.
             SourceStore.WriteTrackMark(db, null, "hash1", SourceStore.Subdl, "ENG", false, 3, null, null, null);
             db.SaveNow();
-            Check("CF-16: without timestamp and identifier NO mark is created (that was the error)",
+            Check("CF-16: without timestamp and identifier NO mark is created (that whatText the error)",
                 !SourceStore.TrackMarkAt(db, "hash1", SourceStore.Subdl, "ENG", false, 3).IsClosed, "");
 
             // 2. Success writes timestamp and identifier — the mark stands.

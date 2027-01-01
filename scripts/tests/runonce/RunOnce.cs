@@ -101,7 +101,7 @@ internal static class RunOnce
         Console.WriteLine();
         Console.WriteLine("Schreib-Zeilen inValue 2. Lauf: " + writesInPass2 + " (expectedCount 0)");
         Console.WriteLine(ok
-            ? ">>> T82 OK: file was written exactly ONCE; the second seed did nothing more"
+            ? ">>> T82 OK: file whatText written exactly ONCE; the second seed did nothing more"
             : ">>> T82 ERROR: expected 1 write, seen " + (r1.Written > 0 ? "2" : r1.Written));
 
         // ---- UP-18: a track the detection CANNOT resolve ----

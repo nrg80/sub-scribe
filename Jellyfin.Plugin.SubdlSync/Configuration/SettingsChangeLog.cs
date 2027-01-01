@@ -72,7 +72,7 @@ public static class SettingsChangeLog
         string fresh = Anzeige(field.Kind, newValue);
         if (string.Equals(previous, fresh, StringComparison.Ordinal))
         {
-            fresh += " (neu)";
+            fresh += " (new)";
         }
 
         // LG-01/CF-15: a detail line — it stands at Information, so that the server level never
@@ -122,7 +122,7 @@ public static class SettingsChangeLog
             string displayFresh = Anzeige(eigenschaft.Name, fresh);
             if (string.Equals(displayPrevious, displayFresh, StringComparison.Ordinal))
             {
-                displayFresh += " (neu)";
+                displayFresh += " (new)";
             }
 
             RowText(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, displayPrevious, displayFresh);
@@ -185,7 +185,7 @@ public static class SettingsChangeLog
     {
         if (value is string text && ValueVisible.Contains(name))
         {
-            return text.Length == 0 ? "leer" : "\"" + text + "\"";
+            return text.Length == 0 ? "empty" : "\"" + text + "\"";
         }
 
         return Anzeige(value);
@@ -196,7 +196,7 @@ public static class SettingsChangeLog
         null => "(nichts)",
         bool b => b ? "true" : "false",
         Enum e => e.ToString(),
-        string s => s.Length == 0 ? "leer" : "gesetzt",
+        string s => s.Length == 0 ? "empty" : "set",
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         IEnumerable row => CountItems(row),
         _ => "set",

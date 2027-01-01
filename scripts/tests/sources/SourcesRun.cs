@@ -961,8 +961,8 @@ internal static class Program
                 "body without source name");
 
             Check(tor.Contains("foreach (var engine in sources.Engines)", StringComparison.Ordinal)
-                  && tor.Contains("if (!faehig.CanUpload)", StringComparison.Ordinal)
-                  && tor.Contains("isSeries ? !faehig.ServesSeries : !faehig.ServesMovies", StringComparison.Ordinal),
+                  && tor.Contains("if (!capable.CanUpload)", StringComparison.Ordinal)
+                  && tor.Contains("isSeries ? !capable.ServesSeries : !capable.ServesMovies", StringComparison.Ordinal),
                 "ST-45: the targets come from the registry — one more engine is included without change",
                 "TargetsFrom asks every engine");
 
@@ -1222,7 +1222,7 @@ internal static class Program
                   && configLines.Any(z => z.Contains("UploadEnabled", StringComparison.Ordinal)
                                            && z.Contains("->", StringComparison.Ordinal))
                   && configLines.Any(z => z.Contains("TmdbApiKey", StringComparison.Ordinal)
-                                           && z.Contains("gesetzt", StringComparison.Ordinal))
+                                           && z.Contains("set", StringComparison.Ordinal))
                   && configLines.All(z => !z.Contains("geheim-abc-123", StringComparison.Ordinal))
                   && configLines.All(z => !z.Contains("kennwort-xyz", StringComparison.Ordinal))
                   && configLines.All(z => !z.Contains("chars", StringComparison.Ordinal)),
@@ -1241,7 +1241,7 @@ internal static class Program
             var austauschLines = austauschLog.Lines.Select(l => l.Text).ToList();
             Check(austauschLines.Count == 1
                   && austauschLines[0].Contains("TmdbApiKey", StringComparison.Ordinal)
-                  && austauschLines[0].Contains("gesetzt -> gesetzt (neu)", StringComparison.Ordinal)
+                  && austauschLines[0].Contains("set -> set (new)", StringComparison.Ordinal)
                   && austauschLines.All(z => !z.Contains("geheim-abc-456", StringComparison.Ordinal)),
                 "CF-15 (D): a replaced key reads as \"set -> set (new)\" — "
                 + "the new value is not in the line",
@@ -1887,7 +1887,7 @@ internal static class Program
 
         Console.WriteLine("(z) no system message appears in full length in the traffic light (SR-43)");
         string statusSource = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
-        Check(statusSource.Contains("Message = Short(licht.Message)", StringComparison.Ordinal),
+        Check(statusSource.Contains("Message = Short(lightState.Message)", StringComparison.Ordinal),
             "SR-43: the engine message passes through the short form");
         Check(statusSource.Contains("Message = Short(ex.Message)", StringComparison.Ordinal),
             "SR-43: the exception message passes through the short form");
@@ -1895,7 +1895,7 @@ internal static class Program
               && statusSource.Contains("return \"timeout\";", StringComparison.Ordinal),
             "SR-43: TLS and time errors have one word each");
         Check(!statusSource.Contains("Message = ex.Message", StringComparison.Ordinal)
-              && !statusSource.Contains("Message = licht.Message", StringComparison.Ordinal),
+              && !statusSource.Contains("Message = lightState.Message", StringComparison.Ordinal),
             "SR-43: no path writes the full system message into the traffic light");
 
 // SR-47
@@ -2376,7 +2376,7 @@ internal static class Program
         // SR-42: the bars of a source are now created in subdlQuotaBar and drawn from the
         // answer OF THIS source.
         Check(pageText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
-              && pageText.Contains("subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason)", StringComparison.Ordinal),
+              && pageText.Contains("subdlQuotaBar(tagLabel, z.used, z.limit, whenText, z.reason)", StringComparison.Ordinal),
             "SR-40: without a limit the page draws the reason as text instead of an empty bar");
 
         Console.WriteLine("(s) quota bars per SourceInfo with plan (SR-22)");
@@ -2413,7 +2413,7 @@ internal static class Program
         string pageHtml = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         // SR-42: the heading per source sits in the renderer of ONE source block.
         Check(pageHtml.Contains("subdlQuotaDraw", StringComparison.Ordinal)
-              && pageHtml.Contains("' — plan: ' + tarif", StringComparison.Ordinal),
+              && pageHtml.Contains("' — plan: ' + rate", StringComparison.Ordinal),
             "SR-22: the UI draws a heading per SourceInfo with plan");
         Check(pageHtml.Contains("z.direction === 'downloads'", StringComparison.Ordinal),
             "SR-22: the bars orient by the counter the line names");
@@ -4295,7 +4295,7 @@ internal static class Program
             if (fall == "refused")
             {
                 Check(Urteilsklasse(oldVerdict) == "geschlossen" && Urteilsklasse(newVerdict) == "abgelehnt",
-                    "ST-26 (g3) tvsubtitles: the found difference — the same 200-answerValue was called „wasUploaded\" before and is called „abgelehnt\" now, because the sentence of the page decides",
+                    "ST-26 (g3) tvsubtitles: the found difference — the same 200-answerValue whatText called „wasUploaded\" before and is called „abgelehnt\" now, because the sentence of the page decides",
                     "alt " + Urteilsklasse(oldVerdict) + " / neu " + Urteilsklasse(newVerdict));
             }
         }
@@ -4355,7 +4355,7 @@ internal static class Program
             if (fall == "refused")
             {
                 Check(Urteilsklasse(oldVerdict) == "geschlossen" && Urteilsklasse(newVerdict) == "abgelehnt",
-                    "ST-26 (g4) moviesubtitles: same finding — „Movie cannot be uploaded\" came as HTTP 200 and was called „wasUploaded\" before",
+                    "ST-26 (g4) moviesubtitles: same finding — „Movie cannot be uploaded\" came as HTTP 200 and whatText called „wasUploaded\" before",
                     "alt " + Urteilsklasse(oldVerdict) + " / neu " + Urteilsklasse(newVerdict));
             }
         }
@@ -5122,7 +5122,7 @@ internal static class Program
 
             SourceSettings afterwards = SourceSettingsFile.Load(nachtrag, SubdlEngine.SourceKey, SubdlEngine.Declared);
             Check(afterwards.Switch(SourceSwitches.UploadField),
-                "ST-28 (4): a stored value remains (uploadEnabled=true was not overwritten)",
+                "ST-28 (4): a stored value remains (uploadEnabled=true whatText not overwritten)",
                 "uploadEnabled=" + afterwards.Switch(SourceSwitches.UploadField));
             Check(afterwards.Has(SourceSwitches.DownloadField) && !afterwards.Switch(SourceSwitches.DownloadField),
                 "ST-28 (4): the missing switch is appended with the CURRENT value — "

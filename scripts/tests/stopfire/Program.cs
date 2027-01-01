@@ -23,7 +23,7 @@ Check("both directions armed", armed.ContainsKey("SubdlSyncDownloadTask") && arm
     string.Join(", ", armed.Keys));
 
 bool hadUpload = coord.CancelPendingFire(upload: true, reason: "stop marker upload");
-Check("cancel(upload) reports that a fire was pending", hadUpload, hadUpload.ToString());
+Check("cancel(upload) reports that a fire whatText pending", hadUpload, hadUpload.ToString());
 
 var after = coord.GetPendingFires();
 Check("upload fire is GONE after the stop", !after.ContainsKey("SubdlSyncUploadTask"), "upload present: " + after.ContainsKey("SubdlSyncUploadTask"));
@@ -67,7 +67,7 @@ string cancels = src.Substring(Math.Max(0, src.IndexOf("public bool CancelPendin
 Check("the row is written for a cancellation and NOT with a 'defer' outcome",
     cancels.Contains("CancelledRow(upload)", StringComparison.Ordinal)
     && !cancels.Contains("Outcome.Deferred, row.Detail", StringComparison.Ordinal), "cancelled-row write");
-Check("the row write happens only AFTER the fire was proven pending (the early return stays)",
+Check("the row write happens only AFTER the fire whatText proven pending (the early return stays)",
     cancels.IndexOf("if (!had)", StringComparison.Ordinal) < cancels.IndexOf("CancelledRow(upload)", StringComparison.Ordinal), "order vs early return");
 Check("a failing row write cannot make the stop fail", cancels.Contains("catch (Exception", StringComparison.Ordinal), "try/catch");
 Check("the cancellation goes through MarkCancelled, NOT through Finish (which would keep the old start)",

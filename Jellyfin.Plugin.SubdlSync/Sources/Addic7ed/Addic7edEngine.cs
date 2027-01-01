@@ -305,7 +305,7 @@ public sealed class Addic7edEngine : ISourceEngine
             }
 
             _context.Trace?.Invoke(
-                $"addic7ed Seite {page} — {response.Rows.Count} block(s), {candidates.Count} candidate(s)");
+                $"addic7ed page {page} — {response.Rows.Count} block(s), {candidates.Count} candidate(s)");
             Verbuchen(candidates.Count);
             return new SourceSearchAnswer(candidates);
         }

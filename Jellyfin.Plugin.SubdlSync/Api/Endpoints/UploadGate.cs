@@ -117,19 +117,19 @@ public static class UploadGate
         var targets = new List<UploadTarget>();
         foreach (var engine in sources.Engines)
         {
-            var faehig = engine.Capabilities;
-            if (!faehig.CanUpload)
+            var capable = engine.Capabilities;
+            if (!capable.CanUpload)
             {
                 continue;
             }
 
             // ST-29: the media kind is a report of the source, not a name comparison.
-            if (isSeries ? !faehig.ServesSeries : !faehig.ServesMovies)
+            if (isSeries ? !capable.ServesSeries : !capable.ServesMovies)
             {
                 continue;
             }
 
-            var key = faehig.Key;
+            var key = capable.Key;
             var an = switchedOn(key) && (alsoTakes is null || alsoTakes(key));
             targets.Add(new UploadTarget(key, an, alreadyThere(key)));
         }

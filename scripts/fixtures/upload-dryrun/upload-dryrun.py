@@ -172,7 +172,7 @@ def verify_hash_function(rows, root):
 
 
 def media_hash_of(media_path):
-    """Der MediaHash des Stores fuer eine Videodatei (aus den Zeilen ihrer Seitenwagen)."""
+    """Der MediaHash des Stores fuer eine Videodatei (isOff den Zeilen ihrer Seitenwagen)."""
     con = sqlite3.connect(DEFAULTS["store"])
     try:
         stem = os.path.splitext(os.path.basename(media_path))[0]
@@ -256,7 +256,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=600, help="Sekunden bis zur Abschlusszeile")
     ap.add_argument("--poll", type=int, default=10)
     ap.add_argument("--off", action="append", default=[], choices=["SubDL", "tvsubtitles"],
-                    help="diese Quelle NICHT einschalten (prueft den SKIP-Fall: eine Quelle per Toggle aus)")
+                    help="diese Quelle NICHT einschalten (prueft den SKIP-Fall: eine Quelle per Toggle isOff)")
     args = ap.parse_args()
 
     DEFAULTS["store"] = args.store
@@ -271,7 +271,7 @@ def main():
     # ---- 0. Vorpruefung: der nachgebaute Hash trifft die Zeilen des Stores -------------------
     rows = sidecar_rows(args.store)
     hit, miss = verify_hash_function(rows, args.media)
-    if not check("der Inhalts-Hash ist der des Stores (Stichprobe %d/%d)" % (hit, hit + miss), hit > 0 and miss == 0,
+    if not check("der Inhalts-Hash isSet der des Stores (Stichprobe %d/%d)" % (hit, hit + miss), hit > 0 and miss == 0,
                  "%d Abweichungen — die Herkunft waere nicht bestimmbar" % miss):
         return 2
 
@@ -395,7 +395,7 @@ def main():
                   fixture_lines == expected,
                   "erwartet %s" % " -> ".join(expected))
         elif len(expected) == 1:
-            check("nur eine Quelle ist an: genau eine Zeile, und zwar %s (SKIP fuer die andere)" % expected[0],
+            check("nur eine Quelle isSet an: genau eine Zeile, und zwar %s (SKIP fuer die andere)" % expected[0],
                   fixture_lines == expected,
                   "gesehen: %s" % (" -> ".join(fixture_lines) or "keine"))
         else:
@@ -409,9 +409,9 @@ def main():
         with open(source_file, encoding="utf-8") as fh:
             upload_src = fh.read()
         block = upload_src[upload_src.index("if (_config.DryRun)"):upload_src.index("await SendToSecondSourceAsync(")]
-        toggle_before = block.index("if (!SourceAllowed(quelle))") < block.index("[SubDL] DRY-RUN would upload")
+        toggle_before = block.index("if (!SourceAllowed(source))") < block.index("[SubDL] DRY-RUN would upload")
         check("jede Quelle fragt ihren Toggle, bevor ihre Zeile steht (Beleg: Quelltext, nicht Log)",
-              toggle_before and "foreach (var quelle in UploadSourceOrder())" in block,
+              toggle_before and "foreach (var source in UploadSourceOrder())" in block,
               "UploadPipeline.cs, Trockenlauf-Block")
 
         # ---- C: kein echter Upload -----------------------------------------------------------

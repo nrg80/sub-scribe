@@ -468,14 +468,14 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var cells = Regex.Matches(content, "<td[^>]*>(?<Wert>[^<]*)</td>", RegexOptions.IgnoreCase);
+            var cells = Regex.Matches(content, "<td[^>]*>(?<Value>[^<]*)</td>", RegexOptions.IgnoreCase);
             if (cells.Count == 0)
             {
                 continue;
             }
 
             var year = Regex.Match(
-                cells[cells.Count - 1].Groups["Wert"].Value.Trim(),
+                cells[cells.Count - 1].Groups["Value"].Value.Trim(),
                 "^(?<FromYear>\\d{4})(?:-(?<ToYear>\\d{4}))?$");
             if (!year.Success
                 || !int.TryParse(link.Groups["Id"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number)

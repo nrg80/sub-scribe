@@ -389,9 +389,9 @@ Check("the note still appends the due moment after the reason",
     page.Contains("' — next attempt ' + when")
     && page.Contains("'; ' + (d.due2Kind || 'daily') + ' fire ' + when2"));
 Check("a pending fire turns the LAMP to defer for every outcome",
-    page.Contains("if (w.Deferred && wo !== 'run')"));
+    page.Contains("if (w.Deferred && whereText !== 'run')"));
 Check("a failed row is no longer exempt from the deferral lamp",
-    !page.Contains("wo !== 'failed' && wo !== 'run'"));
+    !page.Contains("whereText !== 'failed' && whereText !== 'run'"));
 
 // DL-23, UP-32
 Check("the postprocessing no longer rides on the deferral line",

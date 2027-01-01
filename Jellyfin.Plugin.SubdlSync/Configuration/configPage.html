@@ -1336,7 +1336,7 @@
             // CF-15 (Betreiberanweisung 25.11.2026: "Bitte auf das subdl muster vereinheitlichen"): der
             // abgelegte TMDb-Schluessel steht nur hier im Speicher der Seite, nicht im Feld. Das Feld
             // zeigt bei abgelegtem Wert dasselbe Punktmuster wie die Karten der Quellen (ST-32).
-            var subdlTmdbAbgelegt = '';
+            var subdlTmdbStored = '';
             // RS-11-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
             // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
             var subdlLastFireNext = [];
@@ -1486,13 +1486,13 @@
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
                     // auch nicht mehr (kein zweiter Ort fuer denselben Wert).
-                    subdlTmdbAbgelegt = String(config.TmdbApiKey || '');
-                    var subdlTmdbFeld = document.querySelector('#TmdbApiKey');
-                    if (subdlTmdbFeld) {
-                        subdlTmdbFeld.value = '';
-                        subdlTmdbFeld.placeholder = subdlTmdbAbgelegt ? '••••••••' : '';
+                    subdlTmdbStored = String(config.TmdbApiKey || '');
+                    var subdlTmdbField = document.querySelector('#TmdbApiKey');
+                    if (subdlTmdbField) {
+                        subdlTmdbField.value = '';
+                        subdlTmdbField.placeholder = subdlTmdbStored ? '••••••••' : '';
                     }
-                    subdlTmdbAugeStand();
+                    subdlTmdbEyeState();
                         subdlLoadQuota();
                         subdlStartQuotaPoll();
                         document.querySelector('#UploadsPerHour').value = config.UploadsPerHour;
@@ -1567,9 +1567,9 @@
                         // damit auf Platz 6, obwohl Karten, Ampelblock und Lauf es auf Platz 3 fuehren
                         // (Betreiberbefund 08.12.2026: "Weil wurde hier auf 6 einsortiert"). Ist keine Liste
                         // gespeichert, bleibt das Feld leer und die Sitzreihenfolge gilt — wie beim Server.
-                        var ordnung = document.getElementById('SourceOrderValue');
-                        if (ordnung) {
-                            ordnung.value = config.SourceOrderList || '';
+                        var orderRow = document.getElementById('SourceOrderValue');
+                        if (orderRow) {
+                            orderRow.value = config.SourceOrderList || '';
                         }
                         subdlPopulateLangList(config);
                         document.querySelector('#DownloadLanguagesDisplay').value = (config.DownloadLanguages || '');
@@ -1804,15 +1804,15 @@ workers.forEach(function (w) {
                                 // below the list (`last run failed: …  — next attempt …`), which is where
                                 // the cause belongs. Only `run` stays untouched — a live run is the
                                 // stronger and newer statement.
-                                var wo = (w.Outcome || '').toLowerCase();
+                                var whereText = (w.Outcome || '').toLowerCase();
                                 // (Betreiberanweisung 06.12.2026: "Defer feuer steht an -> gelb
                                 // defer. Ansonsten lauf status (ok, fail, whatever)"): Gelb gehoert dem
                                 // FEUER, nicht dem Wort der letzten Zeile. Der Endpunkt liest das Feuer
                                 // jetzt aus recovery-fires.json; ohne Feuer bleibt ein gespeichertes
                                 // "deferred" grau, weil nichts mehr aussteht.
-                                if (w.Deferred && wo !== 'run') {
+                                if (w.Deferred && whereText !== 'run') {
                                     oc = subdlWorkerOutcome('deferred');
-                                } else if (wo === 'deferred') {
+                                } else if (whereText === 'deferred') {
                                     oc = { color: '#767676', text: 'defer' };
                                 }
                                 var when = w.Started ? subdlFmtDateTime(w.Started) : '\u2014';
@@ -1928,22 +1928,22 @@ workers.forEach(function (w) {
                     ApiClient.fetch({
                         type: 'POST',
                         url: ApiClient.getUrl('Plugins/SubdlSync/Run', { direction: direction })
-                    }).then(function (antwort) {
-                        return antwort.text().then(function (text) {
-                            return { status: antwort.status, text: text || '' };
+                    }).then(function (answer) {
+                        return answer.text().then(function (text) {
+                            return { status: answer.status, text: text || '' };
                         });
-                    }).then(function (antwort) {
+                    }).then(function (answer) {
                         Dashboard.hideLoadingMsg();
-                        var koerper = null;
-                        try { koerper = JSON.parse(antwort.text); } catch (e) { koerper = null; }
-                        var gelungen = antwort.status >= 200 && antwort.status < 300 && koerper && koerper.started;
-                        if (gelungen) {
+                        var bodyObj = null;
+                        try { bodyObj = JSON.parse(answer.text); } catch (e) { bodyObj = null; }
+                        var succeeded = answer.status >= 200 && answer.status < 300 && bodyObj && bodyObj.started;
+                        if (succeeded) {
                             Dashboard.alert('Started: ' + direction);
                             return;
                         }
-                        var grund = (koerper && (koerper.reason || koerper.error)) || ('HTTP ' + antwort.status);
-                        var zusatz = antwort.status >= 300 ? ' — HTTP ' + antwort.status : '';
-                        Dashboard.alert('Not started (' + grund + '): ' + direction + zusatz);
+                        var reasonText = (bodyObj && (bodyObj.reason || bodyObj.error)) || ('HTTP ' + answer.status);
+                        var extraText = answer.status >= 300 ? ' — HTTP ' + answer.status : '';
+                        Dashboard.alert('Not started (' + reasonText + '): ' + direction + extraText);
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         Dashboard.alert('Could not start the ' + direction + ' run.');
@@ -1986,8 +1986,8 @@ workers.forEach(function (w) {
                    schickt KEIN Token — die Antwort war 401, und die Seite zeigte "failed" statt der
                    Ampeln. Der Kopf kommt jetzt aus derselben Sitzung, die ApiClient.ajax ohnehin nutzt;
                    zusaetzliche Koepfe (Content-Type) werden durchgereicht. */
-                function subdlAuthHeaders(zusatz) {
-                    var h = zusatz || {};
+                function subdlAuthHeaders(extraText) {
+                    var h = extraText || {};
                     h['Accept'] = 'application/json';
                     try {
                         var token = (typeof ApiClient !== 'undefined' && ApiClient.accessToken)
@@ -2003,36 +2003,36 @@ workers.forEach(function (w) {
                     var box = document.querySelector('#ScribeRunProgressBox');
                     if (!box) { return; }
                     box.innerHTML = '';
-                    var seiten = [['Download', res && res.download], ['Upload', res && res.upload]];
-                    for (var i = 0; i < seiten.length; i++) {
-                        var name = seiten[i][0];
-                        var s = seiten[i][1] || {};
+                    var pages = [['Download', res && res.download], ['Upload', res && res.upload]];
+                    for (var i = 0; i < pages.length; i++) {
+                        var name = pages[i][0];
+                        var s = pages[i][1] || {};
                         var row = document.createElement('div');
                         row.className = 'subdl-quota-row';
                         var lab = document.createElement('div');
                         lab.className = 'subdl-quota-label';
-                        var links = document.createElement('span');
-                        links.textContent = name;
-                        var rechts = document.createElement('span');
-                        var laeuft = !!s.running;
-                        function zahl(v) { var n = Number(v); return isFinite(n) ? n : 0; }
-                        var total = zahl(s.total);
-                        var done = zahl(s.done);
-                        var prozent = zahl(s.percent);
-                        rechts.textContent = laeuft
-                            ? (done.toLocaleString() + ' of ' + total.toLocaleString() + ' (' + prozent.toFixed(1) + ' %)')
+                        var leftSide = document.createElement('span');
+                        leftSide.textContent = name;
+                        var rightSide = document.createElement('span');
+                        var isRunning = !!s.running;
+                        function count(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+                        var total = count(s.total);
+                        var done = count(s.done);
+                        var percentValue = count(s.percent);
+                        rightSide.textContent = isRunning
+                            ? (done.toLocaleString() + ' of ' + total.toLocaleString() + ' (' + percentValue.toFixed(1) + ' %)')
                             : (total > 0 ? (done.toLocaleString() + ' of ' + total.toLocaleString() + ' — idle') : 'idle');
-                        lab.appendChild(links);
-                        lab.appendChild(rechts);
+                        lab.appendChild(leftSide);
+                        lab.appendChild(rightSide);
                         row.appendChild(lab);
                         var bar = document.createElement('div');
                         bar.className = 'subdl-bar';
                         var fill = document.createElement('div');
                         fill.className = 'subdl-bar-fill';
-                        fill.style.width = (laeuft ? prozent : 0) + '%';
+                        fill.style.width = (isRunning ? percentValue : 0) + '%';
                         bar.appendChild(fill);
                         row.appendChild(bar);
-                        if (laeuft && s.phase) {
+                        if (isRunning && s.phase) {
                             var ph = document.createElement('div');
                             ph.className = 'subdl-quota-reset';
                             ph.textContent = String(s.phase);
@@ -2089,23 +2089,23 @@ workers.forEach(function (w) {
                     var block = document.querySelector('#ScribeQuotaBox [data-quota-source="' + key + '"]');
                     if (!block) { return; }
                     if (!rows || !rows.length) { block.style.display = 'none'; return; }
-                    var tarif = '';
+                    var rate = '';
                     for (var i = 0; i < rows.length; i++) {
-                        if (rows[i] && rows[i].plan) { tarif = rows[i].plan; break; }
+                        if (rows[i] && rows[i].plan) { rate = rows[i].plan; break; }
                     }
-                    var teile = ['<div class="subdl-quota-source-name">'
-                        + name + (tarif ? ' — plan: ' + tarif : '') + '</div>'];
+                    var partList = ['<div class="subdl-quota-source-name">'
+                        + name + (rate ? ' — plan: ' + rate : '') + '</div>'];
                     for (var j = 0; j < rows.length; j++) {
                         var z = rows[j];
                         if (!z) { continue; }
-                        var etikett = z.direction === 'downloads' ? (name + ' downloads')
+                        var tagLabel = z.direction === 'downloads' ? (name + ' downloads')
                             : (z.direction === 'requests' ? (name + ' requests')
                             : (name + ' ' + (z.direction || 'requests')));
-                        var wann = z.resetAtUtc && !isNaN(new Date(z.resetAtUtc).getTime())
+                        var whenText = z.resetAtUtc && !isNaN(new Date(z.resetAtUtc).getTime())
                             ? subdlFmtReset(z.resetAtUtc) : '';
-                        teile.push(subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason));
+                        partList.push(subdlQuotaBar(tagLabel, z.used, z.limit, whenText, z.reason));
                     }
-                    block.innerHTML = teile.join('');
+                    block.innerHTML = partList.join('');
                     block.style.display = 'block';
                 }
 
@@ -2113,12 +2113,12 @@ workers.forEach(function (w) {
                     var box = document.querySelector('#ScribeQuotaBox');
                     if (!box) { return; }
                     if (box.getAttribute('data-layout') !== 'per-source') {
-                        var platz = [];
+                        var slot = [];
                         for (var q = 0; q < subdlQuotaOrder.length; q++) {
-                            platz.push('<div class="subdl-quota-source" data-quota-source="'
+                            slot.push('<div class="subdl-quota-source" data-quota-source="'
                                 + subdlQuotaOrder[q] + '" style="display:none;"></div>');
                         }
-                        box.innerHTML = platz.join('');
+                        box.innerHTML = slot.join('');
                         box.setAttribute('data-layout', 'per-source');
                     }
                     box.style.display = 'block';
@@ -2192,20 +2192,20 @@ workers.forEach(function (w) {
                             deferLine.textContent = localLines.join('  ·  ');
                         }
                         // SR-22: ältere Server ohne Quellenzeilen — dann der alte Block.
-                        var hatQuellen = !!(res && res.sources && res.sources.length);
-                        if (!hatQuellen) {
-                            var altBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">SubDL.com — plan: '
+                        var hasSources = !!(res && res.sources && res.sources.length);
+                        if (!hasSources) {
+                            var prevBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">SubDL.com — plan: '
                                 + ((res && res.plan) || 'Free') + '</div>'];
                             if (res && res.search) {
-                                altBlock.push(subdlQuotaBar('SubDL.com API calls', res.search.used, res.search.limit,
+                                prevBlock.push(subdlQuotaBar('SubDL.com API calls', res.search.used, res.search.limit,
                                     resetLocal(res.search.reset_at)));
                             }
                             if (res && res.downloads) {
-                                altBlock.push(subdlQuotaBar('SubDL downloads', res.downloads.used, res.downloads.limit,
+                                prevBlock.push(subdlQuotaBar('SubDL downloads', res.downloads.used, res.downloads.limit,
                                     resetLocal(res.downloads.reset_at)));
                             }
-                            altBlock.push('</div>');
-                            box.innerHTML = altBlock.join('');
+                            prevBlock.push('</div>');
+                            box.innerHTML = prevBlock.join('');
                             box.removeAttribute('data-layout');
                         }
                     }, function () { /* Sammelabruf still: die Balken stehen schon. */ });
@@ -2293,39 +2293,39 @@ workers.forEach(function (w) {
                 // Stempel und abgelehnte Urteile gefallen sind, damit der Klick nicht blind ist.
                 document.querySelector('#ResetPathRun').addEventListener('click', function (e) {
                     e.preventDefault();
-                    var feld = document.querySelector('#ResetPathInput');
-                    var ziel = document.querySelector('#ResetPathResult');
-                    var pfad = (feld.value || '').trim();
-                    var was = document.querySelector('#ResetPathWhat').value || 'both';
-                    if (!pfad) {
-                        ziel.textContent = 'Give the full path of the media file first.';
-                        feld.focus();
+                    var fieldEntry = document.querySelector('#ResetPathInput');
+                    var targetValue = document.querySelector('#ResetPathResult');
+                    var pathText = (fieldEntry.value || '').trim();
+                    var whatText = document.querySelector('#ResetPathWhat').value || 'both';
+                    if (!pathText) {
+                        targetValue.textContent = 'Give the full path of the media file first.';
+                        fieldEntry.focus();
                         return;
                     }
-                    if (!confirm('Reset this one file?\n\n' + pfad + '\n\nCleared: ' + was + '. Real uploads stay. The next scan looks at the file again.\n\nProceed?')) {
+                    if (!confirm('Reset this one file?\n\n' + pathText + '\n\nCleared: ' + whatText + '. Real uploads stay. The next scan looks at the file again.\n\nProceed?')) {
                         return;
                     }
                     Dashboard.showLoadingMsg();
                     ApiClient.ajax({
-                        url: ApiClient.getUrl('Plugins/SubdlReset/ResetPath', { confirm: 'true', path: pfad, what: was }),
+                        url: ApiClient.getUrl('Plugins/SubdlReset/ResetPath', { confirm: 'true', path: pathText, what: whatText }),
                         type: 'POST'
                     }).then(function (r) {
                         return r.json();
                     }).then(function (res) {
                         Dashboard.hideLoadingMsg();
                         if (res && res.ok) {
-                            ziel.textContent = 'Reset: ' + res.media + ' file(s), ' + res.stamps
+                            targetValue.textContent = 'Reset: ' + res.media + ' file(s), ' + res.stamps
                                 + ' stamp(s) and ' + res.verdicts + ' rejected verdict(s) cleared'
                                 + ((res.seasonVerdicts !== undefined && res.seasonVerdicts !== null)
                                     ? ', ' + res.seasonVerdicts + ' pack verdict(s) of this season cleared'
                                     : '')
                                 + ' — the next scan queues it again.';
                         } else {
-                            ziel.textContent = 'Not reset: ' + ((res && res.error) ? res.error : 'the plugin gave no answer');
+                            targetValue.textContent = 'Not reset: ' + ((res && res.error) ? res.error : 'the plugin gave no answer');
                         }
                     }).catch(function () {
                         Dashboard.hideLoadingMsg();
-                        ziel.textContent = 'Request failed — see the log.';
+                        targetValue.textContent = 'Request failed — see the log.';
                     });
                 });
 
@@ -2435,9 +2435,9 @@ workers.forEach(function (w) {
                         // silently degrading the pipeline.
                         // CF-15: ein leeres Feld heisst "unveraendert lassen" — genau wie in einer Karte
                         // der Quellen. Erst wenn jemand tippt, ist der Wert ein neuer.
-                        var tmdbFeldJetzt = document.querySelector('#TmdbApiKey');
-                        var tmdbGetippt = String((tmdbFeldJetzt && tmdbFeldJetzt.value) || '').trim();
-                        var tmdbKey = tmdbGetippt || subdlTmdbAbgelegt;
+                        var tmdbFieldNow = document.querySelector('#TmdbApiKey');
+                        var tmdbTyped = String((tmdbFieldNow && tmdbFieldNow.value) || '').trim();
+                        var tmdbKey = tmdbTyped || subdlTmdbStored;
                         if (!tmdbKey) {
                             try { Dashboard.hideLoadingMsg(); } catch (err) { /* non-fatal */ }
                             subdlNotify('TMDb API key is required to properly resolve IMDb / TMDb ids for upload and download.');
@@ -2451,14 +2451,14 @@ workers.forEach(function (w) {
                         config.TmdbApiKey = tmdbKey;
                         // CF-15: nach dem Speichern gilt der neue Wert als der abgelegte, und das Feld
                         // faellt auf das Punktmuster zurueck — der getippte Wert bleibt nicht stehen.
-                        subdlTmdbAbgelegt = tmdbKey;
-                        var tmdbNachSave = document.querySelector('#TmdbApiKey');
-                        if (tmdbNachSave) {
-                            tmdbNachSave.value = '';
-                            tmdbNachSave.type = 'password';
-                            tmdbNachSave.placeholder = subdlTmdbAbgelegt ? '••••••••' : '';
+                        subdlTmdbStored = tmdbKey;
+                        var tmdbAfterSave = document.querySelector('#TmdbApiKey');
+                        if (tmdbAfterSave) {
+                            tmdbAfterSave.value = '';
+                            tmdbAfterSave.type = 'password';
+                            tmdbAfterSave.placeholder = subdlTmdbStored ? '••••••••' : '';
                         }
-                        subdlTmdbAugeStand();
+                        subdlTmdbEyeState();
                         var uph = parseInt(document.querySelector('#UploadsPerHour').value) || 450;
                         config.DownloadQaRetryLimit = (function () { var v = parseInt(document.querySelector('#DownloadQaRetryLimit').value, 10); return isNaN(v) ? 3 : Math.min(20, Math.max(0, v)); })();
                         config.ArrivalDebounceMinutes = (function () { var v = parseInt(document.querySelector('#ArrivalDebounceMinutes').value, 10); return isNaN(v) ? 3 : Math.min(120, Math.max(1, v)); })();                                                config.RefetchInterval = document.querySelector('#RefetchInterval').value;
@@ -2495,13 +2495,13 @@ workers.forEach(function (w) {
                         config.SkipFilePatterns = document.querySelector('#SkipFiles').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
                         // ST-31: die Liste ist die Wahrheit. Die alte Zwei-Werte-Einstellung wird daraus
                         // abgeleitet, damit jeder Leser, den es noch gibt, dieselbe Reihenfolge sieht.
-                        var ordnungFeld = document.getElementById('SourceOrderValue');
-                        config.SourceOrderList = ordnungFeld ? ordnungFeld.value : (config.SourceOrderList || '');
+                        var orderField = document.getElementById('SourceOrderValue');
+                        config.SourceOrderList = orderField ? orderField.value : (config.SourceOrderList || '');
                         // SR-29 (j): eine LEERE Liste sagt nichts ueber den Vorlauf des Laufs — dann bleibt
                         // der alte Wert stehen, statt ihn beim blossen Speichern der Seite umzuwerfen.
-                        var erste = (config.SourceOrderList || '').split(',')[0].trim();
-                        if (erste) {
-                            config.DownloadOrder = (erste === 'subdl')
+                        var first = (config.SourceOrderList || '').split(',')[0].trim();
+                        if (first) {
+                            config.DownloadOrder = (first === 'subdl')
                                 ? 'SubdlFirst'
                                 : 'TvSubtitlesFirst';
                         }
@@ -2568,7 +2568,7 @@ workers.forEach(function (w) {
                 // EIN Strom. Acht Einzelabrufe stiessen an die Grenze von sechs Verbindungen je Host und
                 // kamen deshalb in zwei Wellen; der Strom schreibt jede Zeile, sobald ihre Quelle
                 // geantwortet hat.
-                var lampen = [
+                var lamps = [
                     ['#TmdbApiStatus', 'tmdb'],
                     ['#SubsourceStatus', 'subsource'],
                     ['#SubdlLoginStatus', 'subdlLogin'],
@@ -2582,35 +2582,35 @@ workers.forEach(function (w) {
                     ['#OsStatus', 'os'],
                     ['#OsLoginStatus', 'osLogin']
                 ];
-                var ziel = {};
-                lampen.forEach(function (l) {
-                    ziel[l[1].toLowerCase()] = l[0];
+                var targetValue = {};
+                lamps.forEach(function (l) {
+                    targetValue[l[1].toLowerCase()] = l[0];
                     subdlSetLight(l[0], 'grey', 'Checking…');
                 });
 
                 var dirList = document.querySelector('#ScribeDirStatusList');
                 if (dirList) { dirList.innerHTML = '<div class="fieldDescription">Loading…</div>'; }
 
-                var freigegeben = false;
-                var freigeben = function () { if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); } };
+                var released = false;
+                var release = function () { if (!released) { released = true; subdlOrderRelease(); } };
                 setTimeout(function () {
-                    if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); }
+                    if (!released) { released = true; subdlOrderRelease(); }
                 }, 5000);
 
-                var malen = function (key, dto) {
-                    var sel = ziel[String(key).toLowerCase()];
+                var paint = function (key, dto) {
+                    var sel = targetValue[String(key).toLowerCase()];
                     if (!sel || !dto) { return; }
                     // LG-20 (Betreiber 19.12.2026: „die ampel ist immer noch bogus"): der Strom
                     // liefert die Felder klein (`light`/`message`), die Einzelabrufe gross
                     // (`Light`/`Message`). Wer nur eine Schreibweise liest, malt nie — die Lampen
                     // bleiben auf „Checking…", obwohl alle Zeilen ankommen. Beide Formen annehmen.
-                    var lampe = dto.Light || dto.light;
-                    if (!lampe) { return; }
+                    var lamp = dto.Light || dto.light;
+                    if (!lamp) { return; }
                     var text = dto.Message || dto.message;
-                    subdlSetLight(sel, String(lampe).toLowerCase(), text);
+                    subdlSetLight(sel, String(lamp).toLowerCase(), text);
                 };
 
-                var verzeichnisse = function (dirs) {
+                var folderList = function (dirs) {
                     if (!dirList) { return; }
                     dirs = dirs || [];
                     if (dirs.length === 0) {
@@ -2637,8 +2637,8 @@ workers.forEach(function (w) {
                 };
 
                 // Rueckfall: ohne Strom (alter Browser) je Quelle ein Abruf.
-                var einzeln = function () {
-                    var holen = function (key) {
+                var fetchSingle = function () {
+                    var fetchBody = function (key) {
                         var url = ApiClient.getUrl('Plugins/SubdlSync/Status');
                         url += (url.indexOf('?') === -1 ? '?' : '&') + 'only=' + encodeURIComponent(key) + '&_t=' + Date.now();
                         return fetch(url, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); });
@@ -2646,22 +2646,22 @@ workers.forEach(function (w) {
                     // LG-20 (Betreiber 28.12.2026: „warum bleibt addic7ed auf Checking"): JEDE Quelle
                     // steht hier, auch die beiden, deren Abruf lange dauert. addic7ed und wyzie fehlten —
                     // ihre Kachel hing damit allein am Strom und blieb grau, wenn der vor der Antwort abbrach.
-                    ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie'].forEach(function (quelle) {
-                        holen(quelle).then(function (data) {
-                            Object.keys(data || {}).forEach(function (key) { malen(key, data[key]); });
-                            freigeben();
+                    ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie'].forEach(function (source) {
+                        fetchBody(source).then(function (data) {
+                            Object.keys(data || {}).forEach(function (key) { paint(key, data[key]); });
+                            release();
                         }).catch(function () {
-                            lampen.forEach(function (l) {
-                                if ((quelle === 'subdl' && (l[1] === 'subdl' || l[1] === 'subdlLogin')) ||
-                                    (quelle === 'os' && (l[1] === 'os' || l[1] === 'osLogin')) ||
-                                    l[1] === quelle) {
+                            lamps.forEach(function (l) {
+                                if ((source === 'subdl' && (l[1] === 'subdl' || l[1] === 'subdlLogin')) ||
+                                    (source === 'os' && (l[1] === 'os' || l[1] === 'osLogin')) ||
+                                    l[1] === source) {
                                     subdlSetLight(l[0], 'red', 'Status probe failed');
                                 }
                             });
-                            freigeben();
+                            release();
                         });
                     });
-                    holen('directories').then(function (data) { verzeichnisse(data && data.directories); })
+                    fetchBody('directories').then(function (data) { folderList(data && data.directories); })
                         .catch(function () { if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; } });
                 };
 
@@ -2670,35 +2670,35 @@ workers.forEach(function (w) {
                 // Browser nicht durch (Cache, Proxy, ein haengender Reader), blieben alle Lampen auf
                 // „Checking…", obwohl der Server jede Zeile in 15,7 s lieferte. Ein Einzelabruf ist
                 // billig, hat sein eigenes Zeitlimit und schreibt genau seine Zeile.
-                einzeln();
+                fetchSingle();
                 var url = ApiClient.getUrl('Plugins/SubdlSync/Status/Stream');
                 url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
                 fetch(url, { headers: subdlAuthHeaders() }).then(function (r) {
-                    if (!r.body || !r.body.getReader) { freigeben(); return; }
+                    if (!r.body || !r.body.getReader) { release(); return; }
                     var reader = r.body.getReader();
                     var decoder = new TextDecoder();
-                    var puffer = '';
-                    var lesen = function () {
-                        return reader.read().then(function (schritt) {
-                            if (schritt.done) { freigeben(); return; }
-                            puffer += decoder.decode(schritt.value, { stream: true });
-                            var zeilen = puffer.split('\n');
-                            puffer = zeilen.pop();
-                            zeilen.forEach(function (zeile) {
-                                if (!zeile.trim()) { return; }
+                    var buffer = '';
+                    var readBody = function () {
+                        return reader.read().then(function (step) {
+                            if (step.done) { release(); return; }
+                            buffer += decoder.decode(step.value, { stream: true });
+                            var lines = buffer.split('\n');
+                            buffer = lines.pop();
+                            lines.forEach(function (lineItem) {
+                                if (!lineItem.trim()) { return; }
                                 var dto = null;
-                                try { dto = JSON.parse(zeile); } catch (e) { return; }
-                                if (dto.done) { freigeben(); return; }
-                                if (dto.key === 'directories') { verzeichnisse(dto.directories); return; }
-                                malen(dto.key, dto.light);
+                                try { dto = JSON.parse(lineItem); } catch (e) { return; }
+                                if (dto.done) { release(); return; }
+                                if (dto.key === 'directories') { folderList(dto.directories); return; }
+                                paint(dto.key, dto.light);
                             });
-                            return lesen();
+                            return readBody();
                         });
                     };
-                    return lesen();
+                    return readBody();
                 }).catch(function () {
                     // LG-20: der Strom ist nur Nachfaerben — die Zeilen stehen schon aus `einzeln()`.
-                    freigeben();
+                    release();
                 });
             }
 
@@ -2733,28 +2733,28 @@ workers.forEach(function (w) {
             // Druck nimmt ihn wieder heraus. Wo der Wert nicht im Feld steht (ein abgelegtes Geheimnis),
             // holt es ihn ueber einen eigenen Weg und merkt ihn sich; wo er schon dasteht
             // (TMDb-Schluessel), schaltet es nur um.
-            function subdlAugeZeichnen(auge) {
+            function subdlAugeZeichnen(eye) {
                 var ns = 'http://www.w3.org/2000/svg';
-                var bild = document.createElementNS(ns, 'svg');
-                bild.setAttribute('viewBox', '0 0 24 24');
-                bild.setAttribute('width', '17');
-                bild.setAttribute('height', '17');
-                bild.setAttribute('fill', 'none');
-                bild.setAttribute('stroke', 'currentColor');
-                bild.setAttribute('stroke-width', '1.7');
-                bild.setAttribute('stroke-linecap', 'round');
+                var image = document.createElementNS(ns, 'svg');
+                image.setAttribute('viewBox', '0 0 24 24');
+                image.setAttribute('width', '17');
+                image.setAttribute('height', '17');
+                image.setAttribute('fill', 'none');
+                image.setAttribute('stroke', 'currentColor');
+                image.setAttribute('stroke-width', '1.7');
+                image.setAttribute('stroke-linecap', 'round');
                 var lid = document.createElementNS(ns, 'path');
                 lid.setAttribute('d', 'M1.8 12S5.6 5.4 12 5.4 22.2 12 22.2 12 18.4 18.6 12 18.6 1.8 12 1.8 12z');
                 var pupille = document.createElementNS(ns, 'circle');
                 pupille.setAttribute('cx', '12');
                 pupille.setAttribute('cy', '12');
                 pupille.setAttribute('r', '3.1');
-                bild.appendChild(lid);
-                bild.appendChild(pupille);
-                auge.appendChild(bild);
+                image.appendChild(lid);
+                image.appendChild(pupille);
+                eye.appendChild(image);
             }
 
-            function subdlAugeVerbinden(auge, input, holen) {
+            function subdlAugeVerbinden(eye, input, fetchBody) {
                 // (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
                 // nicht", „Subsource auch nicht"): Das Auge holte den Wert ERST beim Druecken und verwarf
                 // die Antwort, wenn der Finger schon wieder weg war — gemessen im Protokoll der Instanz:
@@ -2762,70 +2762,70 @@ workers.forEach(function (w) {
                 // Leitung laenger dauert als ein Druck. Jetzt wird der Wert EINMAL geholt und gemerkt:
                 // der erste Druck holt und blendet ein, solange die Antwort unterwegs ist dimmt das Auge,
                 // und verdeckt wird mit dem NAECHSTEN Druck auf dasselbe Auge.
-                var gemerkt = null;
-                var offen = false;
+                var cached = null;
+                var open = false;
 
-                function einblenden(wert) {
-                    input.value = wert;
+                function showBox(valueText) {
+                    input.value = valueText;
                     input.type = 'text';
                     input.setAttribute('data-shown-secret', 'true');
-                    auge.classList.add('shown');
-                    offen = true;
+                    eye.classList.add('shown');
+                    open = true;
                 }
 
-                function verbergen() {
+                function hideBox() {
                     if (input.getAttribute('data-shown-secret') === 'true') {
                         input.value = '';
                         input.removeAttribute('data-shown-secret');
                     }
 
                     input.type = 'password';
-                    auge.classList.remove('shown');
-                    offen = false;
+                    eye.classList.remove('shown');
+                    open = false;
                 }
 
-                auge.addEventListener('click', function (ev) {
+                eye.addEventListener('click', function (ev) {
                     ev.preventDefault();
-                    if (offen) { verbergen(); return; }
-                    if (gemerkt !== null) { einblenden(gemerkt); return; }
-                    if (input.value !== '') { einblenden(input.value); return; }
-                    if (!holen) { return; }
-                    auge.classList.add('laedt');
-                    holen().then(function (res) {
-                        auge.classList.remove('laedt');
+                    if (open) { hideBox(); return; }
+                    if (cached !== null) { showBox(cached); return; }
+                    if (input.value !== '') { showBox(input.value); return; }
+                    if (!fetchBody) { return; }
+                    eye.classList.add('laedt');
+                    fetchBody().then(function (res) {
+                        eye.classList.remove('laedt');
                         if (!res || !res.value) { return; }
-                        gemerkt = res.value;
-                        einblenden(gemerkt);
-                    }).catch(function () { auge.classList.remove('laedt'); });
+                        cached = res.value;
+                        showBox(cached);
+                    }).catch(function () { eye.classList.remove('laedt'); });
                 });
             }
 
             // CF-15: das Auge sitzt am TMDb-Schluessel wie an jedem Geheimfeld einer Karte.
             // Es erscheint nur, wenn ein Schluessel abgelegt ist; ein Druck zeigt ihn, der naechste nimmt
             // ihn wieder aus dem Feld, sodass dort das Punktmuster bleibt.
-            function subdlTmdbAugeStand() {
-                var auge = document.getElementById('TmdbApiKeyEye');
-                if (!auge) { return; }
-                auge.style.display = subdlTmdbAbgelegt ? '' : 'none';
+            function subdlTmdbEyeState() {
+                var eye = document.getElementById('TmdbApiKeyEye');
+                if (!eye) { return; }
+                eye.style.display = subdlTmdbStored ? '' : 'none';
             }
 
             (function () {
                 var tmdb = document.getElementById('TmdbApiKey');
-                var auge = document.getElementById('TmdbApiKeyEye');
-                if (!tmdb || !auge) { return; }
-                subdlAugeZeichnen(auge);
-                subdlAugeVerbinden(auge, tmdb, function () {
-                    return Promise.resolve(subdlTmdbAbgelegt ? { value: subdlTmdbAbgelegt } : null);
+                var eye = document.getElementById('TmdbApiKeyEye');
+                if (!tmdb || !eye) { return; }
+                subdlAugeZeichnen(eye);
+                subdlAugeVerbinden(eye, tmdb, function () {
+                    return Promise.resolve(subdlTmdbStored ? { value: subdlTmdbStored } : null);
                 });
-                subdlTmdbAugeStand();
+                subdlTmdbEyeState();
             }());
 
-            function subdlSourceHelp(feld) {
+            function subdlSourceHelp(fieldEntry) {
                 var div = document.createElement('div');
                 div.className = 'fieldDescription';
-                var text = feld.help === undefined || feld.help === null ? '' : String(feld.help);
-                var link = feld.helpLink ? String(feld.helpLink) : '';
-                var href = feld.helpUrl ? String(feld.helpUrl) : '';
+                var text = fieldEntry.help === undefined || fieldEntry.help === null ? '' : String(fieldEntry.help);
+                var link = fieldEntry.helpLink ? String(fieldEntry.helpLink) : '';
+                var href = fieldEntry.helpUrl ? String(fieldEntry.helpUrl) : '';
                 var at = (href && link) ? text.indexOf(link) : -1;
                 if (at < 0) { div.textContent = text; return div; }
                 div.appendChild(document.createTextNode(text.slice(0, at)));
@@ -2855,43 +2855,43 @@ workers.forEach(function (w) {
             // blieben leer — und weil `configured` fehlte, stand jede Quelle auf „aus".
             // Deshalb wird die Antwort EINMAL hier auf die kleine Schreibweise gebracht; die
             // Sprachtafel (DEU/ENG …) bleibt dabei unberuehrt, ihre Schluessel sind Daten.
-            function subdlSourceWert(obj, name) {
+            function subdlSourceValue(obj, name) {
                 if (!obj) { return undefined; }
                 if (Object.prototype.hasOwnProperty.call(obj, name)) { return obj[name]; }
-                var gross = name.charAt(0).toUpperCase() + name.slice(1);
-                if (Object.prototype.hasOwnProperty.call(obj, gross)) { return obj[gross]; }
+                var isLarge = name.charAt(0).toUpperCase() + name.slice(1);
+                if (Object.prototype.hasOwnProperty.call(obj, isLarge)) { return obj[isLarge]; }
                 return undefined;
             }
 
-            function subdlSourceFeld(feld) {
-                if (!feld) { return null; }
-                var vw = subdlSourceWert(feld, 'visibleWhen');
+            function subdlSourceFieldText(fieldEntry) {
+                if (!fieldEntry) { return null; }
+                var vw = subdlSourceValue(fieldEntry, 'visibleWhen');
                 return {
-                    key: subdlSourceWert(feld, 'key'),
-                    label: subdlSourceWert(feld, 'label'),
-                    kind: subdlSourceWert(feld, 'kind'),
-                    required: subdlSourceWert(feld, 'required') === true,
-                    help: subdlSourceWert(feld, 'help'),
+                    key: subdlSourceValue(fieldEntry, 'key'),
+                    label: subdlSourceValue(fieldEntry, 'label'),
+                    kind: subdlSourceValue(fieldEntry, 'kind'),
+                    required: subdlSourceValue(fieldEntry, 'required') === true,
+                    help: subdlSourceValue(fieldEntry, 'help'),
                     // CF-10: eine Adresse im Hilfetext — der Mapper muss sie durchreichen, sonst
                     // bleibt der Text ohne Link stehen (dieselbe Falle wie bei tabName in CF-14).
-                    helpUrl: subdlSourceWert(feld, 'helpUrl'),
-                    helpLink: subdlSourceWert(feld, 'helpLink'),
-                    'default': subdlSourceWert(feld, 'default'),
-                    value: subdlSourceWert(feld, 'value'),
-                    gesetzt: subdlSourceWert(feld, 'gesetzt') === true,
-                    min: subdlSourceWert(feld, 'min'),
-                    max: subdlSourceWert(feld, 'max'),
-                    options: subdlSourceWert(feld, 'options') || [],
+                    helpUrl: subdlSourceValue(fieldEntry, 'helpUrl'),
+                    helpLink: subdlSourceValue(fieldEntry, 'helpLink'),
+                    'default': subdlSourceValue(fieldEntry, 'default'),
+                    value: subdlSourceValue(fieldEntry, 'value'),
+                    gesetzt: subdlSourceValue(fieldEntry, 'gesetzt') === true,
+                    min: subdlSourceValue(fieldEntry, 'min'),
+                    max: subdlSourceValue(fieldEntry, 'max'),
+                    options: subdlSourceValue(fieldEntry, 'options') || [],
 
                     // ST-29: steht dieses Feld in der Reihe der Moeglichkeiten oben auf der Karte?
-                    badge: subdlSourceWert(feld, 'group') === 'badges',
+                    badge: subdlSourceValue(fieldEntry, 'group') === 'badges',
                     // SR-44: eine Bibliotheks-Zeile ("strip:free library") wird als Streifen
                     // gerendert — die Schalter nebeneinander, die Ueberschrift davor.
-                    strip: (subdlSourceWert(feld, 'group') || '').indexOf('strip:') === 0
-                        ? String(subdlSourceWert(feld, 'group')).slice(6) : null,
+                    strip: (subdlSourceValue(fieldEntry, 'group') || '').indexOf('strip:') === 0
+                        ? String(subdlSourceValue(fieldEntry, 'group')).slice(6) : null,
                     visibleWhen: vw ? {
-                        field: subdlSourceWert(vw, 'field'),
-                        value: subdlSourceWert(vw, 'value')
+                        field: subdlSourceValue(vw, 'field'),
+                        value: subdlSourceValue(vw, 'value')
                     } : null
                 };
             }
@@ -2908,60 +2908,60 @@ workers.forEach(function (w) {
                 'takesPrebuiltPack', 'servesSeries', 'servesMovies',
                 'searchesByImdb', 'searchesByTmdb', 'searchesByName', 'searchesByHash'];
 
-            function subdlSourceFaehigkeiten(caps) {
+            function subdlSourceCapabilities(caps) {
                 if (!caps) { return null; }
-                var pace = subdlSourceWert(caps, 'pace');
-                var sprachen = subdlSourceWert(caps, 'languages') || {};
-                var neu = { pace: pace ? {
-                    uploadsPerHour: subdlSourceWert(pace, 'uploadsPerHour'),
-                    minCallPauseSeconds: subdlSourceWert(pace, 'minCallPauseSeconds')
-                } : null, languages: sprachen };
+                var pace = subdlSourceValue(caps, 'pace');
+                var languageList = subdlSourceValue(caps, 'languages') || {};
+                var fresh = { pace: pace ? {
+                    uploadsPerHour: subdlSourceValue(pace, 'uploadsPerHour'),
+                    minCallPauseSeconds: subdlSourceValue(pace, 'minCallPauseSeconds')
+                } : null, languages: languageList };
                 for (var i = 0; i < SUBDL_SOURCE_CAP_KEYS.length; i++) {
                     var name = SUBDL_SOURCE_CAP_KEYS[i];
-                    neu[name] = subdlSourceWert(caps, name) === true;
+                    fresh[name] = subdlSourceValue(caps, name) === true;
                 }
-                return neu;
+                return fresh;
             }
 
-            function subdlSourceEintrag(eintrag) {
-                if (!eintrag) { return null; }
-                var felder = subdlSourceWert(eintrag, 'fields') || [];
-                var liste = [];
-                for (var i = 0; i < felder.length; i++) {
-                    var f = subdlSourceFeld(felder[i]);
-                    if (f && f.key) { liste.push(f); }
+            function subdlSourceEntry(entryItem) {
+                if (!entryItem) { return null; }
+                var fieldNames = subdlSourceValue(entryItem, 'fields') || [];
+                var itemList = [];
+                for (var i = 0; i < fieldNames.length; i++) {
+                    var f = subdlSourceFieldText(fieldNames[i]);
+                    if (f && f.key) { itemList.push(f); }
                 }
                 return {
-                    key: subdlSourceWert(eintrag, 'key'),
-                    displayName: subdlSourceWert(eintrag, 'displayName'),
+                    key: subdlSourceValue(entryItem, 'key'),
+                    displayName: subdlSourceValue(entryItem, 'displayName'),
                     // CF-14: der Endpunkt liefert das Feld, der Mapper muss es durchreichen — sonst
                     // faellt der Reiter still auf den vollen Namen zurueck (am 25.11.2026 genau so passiert).
-                    tabName: subdlSourceWert(eintrag, 'tabName'),
-                    configured: subdlSourceWert(eintrag, 'configured') === true,
-                    participates: subdlSourceWert(eintrag, 'participates') === true,
-                    hint: subdlSourceWert(eintrag, 'hint'),
-                    file: subdlSourceWert(eintrag, 'file'),
-                    capabilities: subdlSourceFaehigkeiten(subdlSourceWert(eintrag, 'capabilities')),
-                    counters: subdlSourceWert(eintrag, 'counters'),
-                    fields: liste
+                    tabName: subdlSourceValue(entryItem, 'tabName'),
+                    configured: subdlSourceValue(entryItem, 'configured') === true,
+                    participates: subdlSourceValue(entryItem, 'participates') === true,
+                    hint: subdlSourceValue(entryItem, 'hint'),
+                    file: subdlSourceValue(entryItem, 'file'),
+                    capabilities: subdlSourceCapabilities(subdlSourceValue(entryItem, 'capabilities')),
+                    counters: subdlSourceValue(entryItem, 'counters'),
+                    fields: itemList
                 };
             }
 
             // Die Antwort des Endpunkts, in beiden Schreibweisen lesbar.
-            function subdlSourceAntwort(res) {
+            function subdlSourceAnswer(res) {
                 if (!res) { return null; }
-                var roh = subdlSourceWert(res, 'sources') || [];
-                var liste = [];
-                for (var i = 0; i < roh.length; i++) {
-                    var e = subdlSourceEintrag(roh[i]);
-                    if (e && e.key) { liste.push(e); }
+                var rawText = subdlSourceValue(res, 'sources') || [];
+                var itemList = [];
+                for (var i = 0; i < rawText.length; i++) {
+                    var e = subdlSourceEntry(rawText[i]);
+                    if (e && e.key) { itemList.push(e); }
                 }
                 return {
-                    quellen: liste,
-                    fehler: subdlSourceWert(res, 'error'),
-                    unbekannt: subdlSourceWert(res, 'unknown') || [],
-                    geschrieben: subdlSourceWert(res, 'written') || [],
-                    quelle: subdlSourceEintrag(subdlSourceWert(res, 'source'))
+                    sourceList: itemList,
+                    fehler: subdlSourceValue(res, 'error'),
+                    unbekannt: subdlSourceValue(res, 'unknown') || [],
+                    written: subdlSourceValue(res, 'written') || [],
+                    source: subdlSourceEntry(subdlSourceValue(res, 'source'))
                 };
             }
 
@@ -2994,25 +2994,25 @@ workers.forEach(function (w) {
             function subdlSourceStrips(entry) {
                 var list = entry.fields || [];
                 var box = null;
-                var offen = null;
+                var open = null;
                 for (var i = 0; i < list.length; i++) {
                     if (!list[i].strip) { continue; }
                     if (!box) { box = subdlSourceEl('div', 'subdl-source-strips'); }
-                    if (offen !== list[i].strip) {
-                        offen = list[i].strip;
+                    if (open !== list[i].strip) {
+                        open = list[i].strip;
                         // SR-44 (Betreiberanweisung 20.12.2026: "die checkboxen bitte in einer neuen
                         // zeile -> free libraries neue zeile charlie, oscar .... pro libraries neue
                         // zeile foxtrot, india etc."): die Ueberschrift steht auf EIGENER Zeile,
                         // die Schalter stehen in der Zeile darunter.
-                        var streifen = subdlSourceEl('div', 'subdl-source-strip');
-                        streifen.setAttribute('data-source-strip', offen);
-                        streifen.appendChild(subdlSourceEl('span', 'subdl-strip-caption', offen));
-                        streifen.appendChild(subdlSourceEl('div', 'subdl-strip-row'));
-                        box.appendChild(streifen);
+                        var stripRow = subdlSourceEl('div', 'subdl-source-strip');
+                        stripRow.setAttribute('data-source-strip', open);
+                        stripRow.appendChild(subdlSourceEl('span', 'subdl-strip-caption', open));
+                        stripRow.appendChild(subdlSourceEl('div', 'subdl-strip-row'));
+                        box.appendChild(stripRow);
                     }
-                    var reihe = subdlSourceField(entry, list[i]);
-                    reihe.classList.add('subdl-badge');
-                    box.lastChild.lastChild.appendChild(reihe);
+                    var rowItem = subdlSourceField(entry, list[i]);
+                    rowItem.classList.add('subdl-badge');
+                    box.lastChild.lastChild.appendChild(rowItem);
                 }
                 return box;
             }
@@ -3151,23 +3151,23 @@ workers.forEach(function (w) {
                         boxWrap.classList.add('subdl-source-secret');
                         // Das Auge sitzt am FELD, nicht am Kasten: der Hilfetext steht mit im Kasten und
                         // haette das Zeichen sonst in die Mitte zwischen Feld und Text geschoben.
-                        var huelle = document.createElement('div');
-                        huelle.className = 'subdl-secret-wrap';
-                        boxWrap.replaceChild(huelle, input);
-                        huelle.appendChild(input);
-                        var auge = document.createElement('button');
-                        auge.type = 'button';
-                        auge.className = 'subdl-eye';
-                        auge.setAttribute('data-source-eye', field.key);
-                        auge.title = 'Press to show the stored value';
-                        subdlAugeZeichnen(auge);
-                        subdlAugeVerbinden(auge, input, function () {
+                        var handlerStub = document.createElement('div');
+                        handlerStub.className = 'subdl-secret-wrap';
+                        boxWrap.replaceChild(handlerStub, input);
+                        handlerStub.appendChild(input);
+                        var eye = document.createElement('button');
+                        eye.type = 'button';
+                        eye.className = 'subdl-eye';
+                        eye.setAttribute('data-source-eye', field.key);
+                        eye.title = 'Press to show the stored value';
+                        subdlAugeZeichnen(eye);
+                        subdlAugeVerbinden(eye, input, function () {
                             var url = ApiClient.getUrl('Plugins/SubdlSync/Sources/' + encodeURIComponent(entry.key)
                                 + '/secret/' + encodeURIComponent(field.key));
                             return fetch(url, { headers: subdlAuthHeaders() })
                                 .then(function (r) { return r.ok ? r.json() : null; });
                         });
-                        huelle.appendChild(auge);
+                        handlerStub.appendChild(eye);
                     }
                 } else {
                     // Ein Geheimnis bekommt KEIN data-value — der Wert steht damit nirgends im DOM.
@@ -3192,22 +3192,22 @@ workers.forEach(function (w) {
                     if (!ctrl) { continue; }
                     var kind = row.getAttribute('data-source-field-kind');
                     if (kind === 'choice' && row.hasAttribute('data-options')) {
-                        var optionen = [];
-                        try { optionen = JSON.parse(row.getAttribute('data-options')) || []; } catch (err) { optionen = []; }
-                        if (ctrl.options.length !== optionen.length) {
+                        var optionsList = [];
+                        try { optionsList = JSON.parse(row.getAttribute('data-options')) || []; } catch (err) { optionsList = []; }
+                        if (ctrl.options.length !== optionsList.length) {
                             ctrl.innerHTML = '';
-                            for (var o = 0; o < optionen.length; o++) {
+                            for (var o = 0; o < optionsList.length; o++) {
                                 var opt = document.createElement('option');
-                                opt.value = String(optionen[o]);
-                                opt.textContent = String(optionen[o]);
+                                opt.value = String(optionsList[o]);
+                                opt.textContent = String(optionsList[o]);
                                 ctrl.appendChild(opt);
                             }
                         }
                     }
                     if (!row.hasAttribute('data-value')) { continue; }
-                    var wert = row.getAttribute('data-value');
-                    if (kind === 'switch') { ctrl.checked = (wert === 'true'); }
-                    else { ctrl.value = wert; }
+                    var valueText = row.getAttribute('data-value');
+                    if (kind === 'switch') { ctrl.checked = (valueText === 'true'); }
+                    else { ctrl.value = valueText; }
                 }
             }
 
@@ -3225,8 +3225,8 @@ workers.forEach(function (w) {
                     // die neutrale Sprache des Schemas ("VisibleWhen apiKey = set"), kein angezeigtes
                     // Wort. ST-30 hatte hier einen Wahrheitswert zurueckgegeben; damit war die
                     // Bedingung nie erfuellt und Email und Passwort blieben unsichtbar.
-                    var abgelegt = row.getAttribute('data-gesetzt') === 'true';
-                    return (abgelegt || ctrl.value.length > 0) ? 'set' : 'not set';
+                    var stored = row.getAttribute('data-gesetzt') === 'true';
+                    return (stored || ctrl.value.length > 0) ? 'set' : 'not set';
                 }
                 if (kind === 'switch') { return ctrl.checked ? 'true' : 'false'; }
                 return String(ctrl.value);
@@ -3239,28 +3239,28 @@ workers.forEach(function (w) {
                 var rows = card.querySelectorAll('[data-visible-when-field]');
                 for (var i = 0; i < rows.length; i++) {
                     var row = rows[i];
-                    var ist = subdlSourceFieldState(card, row.getAttribute('data-visible-when-field'));
-                    var erwartet = row.getAttribute('data-visible-when-value');
-                    var sichtbar = ist !== null
-                        && String(ist).toLowerCase() === String(erwartet).toLowerCase();
-                    row.style.display = sichtbar ? '' : 'none';
+                    var isSet = subdlSourceFieldState(card, row.getAttribute('data-visible-when-field'));
+                    var expected = row.getAttribute('data-visible-when-value');
+                    var isVisible = isSet !== null
+                        && String(isSet).toLowerCase() === String(expected).toLowerCase();
+                    row.style.display = isVisible ? '' : 'none';
                 }
             }
 
             // ST-29: "TV shows", "Movies" oder beides — aus den Fähigkeiten der Quelle gelesen.
             function subdlSourceServes(entry) {
-                var faehig = entry.capabilities || {};
-                var serien = faehig.servesSeries === true;
-                var filme = faehig.servesMovies === true;
-                var wort = serien && filme ? 'TV shows + movies'
-                    : serien ? 'TV shows'
-                    : filme ? 'Movies'
+                var capable = entry.capabilities || {};
+                var series = capable.servesSeries === true;
+                var movies = capable.servesMovies === true;
+                var wordText = series && movies ? 'TV shows + movies'
+                    : series ? 'TV shows'
+                    : movies ? 'Movies'
                     : '';
-                if (!wort) { return null; }
-                var tag = subdlSourceEl('span', 'subdl-source-serves', wort);
-                tag.title = serien && filme
+                if (!wordText) { return null; }
+                var tag = subdlSourceEl('span', 'subdl-source-serves', wordText);
+                tag.title = series && movies
                     ? 'This source carries series and films.'
-                    : serien ? 'This source carries series only.'
+                    : series ? 'This source carries series only.'
                     : 'This source carries films only.';
                 return tag;
             }
@@ -3366,26 +3366,26 @@ workers.forEach(function (w) {
                     if (!ctrl) { continue; }
                     var key = row.getAttribute('data-source-field-row');
                     var kind = row.getAttribute('data-source-field-kind');
-                    var wert;
+                    var valueText;
                     var name = row.getAttribute('data-source-field-label') || key;
-                    if (kind === 'switch') { wert = !!ctrl.checked; }
+                    if (kind === 'switch') { valueText = !!ctrl.checked; }
                     else if (kind === 'secret') {
                         // Ein Geheimnis geht nur mit, wenn wirklich etwas getippt wurde. Ein Wert, den
                         // gerade das Auge zeigt (CF-15), ist der ABGELEGTE — er ist keine Aenderung.
                         if (ctrl.value === '') { continue; }
                         if (ctrl.getAttribute('data-shown-secret') === 'true') { continue; }
-                        wert = ctrl.value;
-                    } else { wert = ctrl.value; }
+                        valueText = ctrl.value;
+                    } else { valueText = ctrl.value; }
 
                     // ST-33: NUR Geaendertes geht mit. Vorher schickte jedes Speichern alle vier
                     // Schalter mit, und die Rueckmeldung nannte sie alle — "download enabled" stand
                     // also auch dann in der Liste, wenn nur ein anderes Kaestchen bewegt wurde. Was
                     // unveraendert ist, bleibt in der Datei stehen und steht nicht in der Meldung.
-                    if (typeof wert === 'boolean') {
-                        if (row.getAttribute('data-value') === (wert ? 'true' : 'false')) { continue; }
-                    } else if (wert === row.getAttribute('data-value')) { continue; }
+                    if (typeof valueText === 'boolean') {
+                        if (row.getAttribute('data-value') === (valueText ? 'true' : 'false')) { continue; }
+                    } else if (valueText === row.getAttribute('data-value')) { continue; }
 
-                    body[key] = wert;
+                    body[key] = valueText;
                     labels[key] = name;
                 }
                 return body;
@@ -3400,51 +3400,51 @@ workers.forEach(function (w) {
 
                 // ST-33: nichts bewegt, nichts zu schreiben — dann auch keine Anfrage und keine
                 // Liste von Feldnamen, die niemand angefasst hat.
-                var rumpf = subdlSourceBody(card);
-                if (Object.keys(rumpf).length === 0) {
+                var bodyText = subdlSourceBody(card);
+                if (Object.keys(bodyText).length === 0) {
                     subdlSourceResult(key, 'ok', '\u2714 nothing changed');
                     return;
                 }
                 fetch(ApiClient.getUrl('Plugins/SubdlSync/Sources/' + encodeURIComponent(key)), {
                     method: 'POST',
                     headers: subdlAuthHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify(rumpf)
+                    body: JSON.stringify(bodyText)
                 }).then(function (r) {
                     return r.text().then(function (text) {
                         var res = null;
                         try { res = text ? JSON.parse(text) : null; } catch (err) { res = null; }
                         if (!r.ok) {
-                            var grund = (res && res.error) ? res.error : ('HTTP ' + r.status);
+                            var reasonText = (res && res.error) ? res.error : ('HTTP ' + r.status);
                             if (res && res.unknown && res.unknown.length) {
-                                grund = grund + ': ' + res.unknown.join(', ');
+                                reasonText = reasonText + ': ' + res.unknown.join(', ');
                             }
-                            throw new Error(grund);
+                            throw new Error(reasonText);
                         }
                         return res;
                     });
                 }).then(function (res) {
                     // ST-27: auch die Antwort auf das Schreiben kommt in der Schreibweise des
                     // Endpunkts — einmal uebersetzen, dann weiter wie gehabt.
-                    var ant = subdlSourceAntwort(res);
+                    var ant = subdlSourceAnswer(res);
                     // Erfolg: die Karte wird mit dem Stand NACH dem Schreiben neu befuellt und nennt
                     // die Felder, die wirklich geschrieben wurden.
-                    if (ant && ant.quelle) {
-                        var neu = subdlSourceRenderCard(ant.quelle);
-                        card.parentNode.replaceChild(neu, card);
-                        subdlSourceApplyValues(neu);
-                        subdlSourceApplyVisibility(neu);
+                    if (ant && ant.source) {
+                        var fresh = subdlSourceRenderCard(ant.source);
+                        card.parentNode.replaceChild(fresh, card);
+                        subdlSourceApplyValues(fresh);
+                        subdlSourceApplyVisibility(fresh);
 
                         // ST-32: die Ampel der Reihenfolge haengt an "participates" — sie muss nach
                         // dem Schalten sofort mitgehen, sonst steht dort weiter "on".
                         if (window.__subdlQuellen) {
-                            var liste = window.__subdlQuellen.quellen || [];
-                            for (var q = 0; q < liste.length; q++) {
-                                if (liste[q].key === key) { liste[q] = ant.quelle; }
+                            var itemList = window.__subdlQuellen.sourceList || [];
+                            for (var q = 0; q < itemList.length; q++) {
+                                if (itemList[q].key === key) { itemList[q] = ant.source; }
                             }
-                            subdlOrderDraw(window.__subdlQuellen);
+                            subdlOrderPaint(window.__subdlQuellen);
                             // ST-32: dieselbe Antwort traegt auch die Reiter — die Ampel am Reiter
                             // muss mit demselben Klick ausgehen wie die Ampel der Reihenfolge.
-                            subdlSourceTabs(liste, key);
+                            subdlSourceTabs(itemList, key);
                         }
                     }
                     // ST-32 (Betreiberbefund 22.11.2026: "Wenn ich in den sources was austicke … als
@@ -3455,22 +3455,22 @@ workers.forEach(function (w) {
                     // Download on/off. Off message bitte rot und mit rotem kreuzchen statt haken"):
                     // die Meldung nennt die Beschriftung des Feldes und den Zustand — "Download off" —,
                     // und ein ausgeschalteter Zustand steht rot mit Kreuz. Ein "on" bleibt gruen mit Haken.
-                    var namen = window.__subdlSourceLabels || {};
-                    var teile = [];
-                    var aus = false;
-                    for (var feldName in rumpf) {
-                        var bez = namen[feldName] || feldName;
-                        if (typeof rumpf[feldName] === 'boolean') {
-                            teile.push(bez + ' ' + (rumpf[feldName] ? 'on' : 'off'));
-                            if (!rumpf[feldName]) { aus = true; }
+                    var names = window.__subdlSourceLabels || {};
+                    var partList = [];
+                    var isOff = false;
+                    for (var fieldName in bodyText) {
+                        var labelText = names[fieldName] || fieldName;
+                        if (typeof bodyText[fieldName] === 'boolean') {
+                            partList.push(labelText + ' ' + (bodyText[fieldName] ? 'on' : 'off'));
+                            if (!bodyText[fieldName]) { isOff = true; }
                         } else {
-                            teile.push(bez);
+                            partList.push(labelText);
                         }
                     }
-                    var geschrieben = teile.length
-                        ? teile.join(', ')
-                        : ((ant && ant.geschrieben.length) ? ant.geschrieben.join(', ') : '—');
-                    subdlSourceResult(key, aus ? 'fail' : 'ok', (aus ? '✖ ' : '✔ ') + geschrieben);
+                    var written = partList.length
+                        ? partList.join(', ')
+                        : ((ant && ant.written.length) ? ant.written.join(', ') : '—');
+                    subdlSourceResult(key, isOff ? 'fail' : 'ok', (isOff ? '✖ ' : '✔ ') + written);
                 }).catch(function (err) {
                     // Eine Abweisung steht im KLARTEXT der Antwort an der Karte (400, unbekanntes
                     // Feld, Pflichtfeld leer, Grenze verletzt, Adresse ungueltig).
@@ -3489,32 +3489,32 @@ workers.forEach(function (w) {
             // Liste die alte Vorbelegung (tvst, mst, subdl, ss, os), und ein Klick auf einen Pfeil schrieb
             // genau die auch beim Speichern fest. Betreiberbefund: „schon wieder anders als ich sie
             // eingestellt habe".
-            var subdlOrderBereit = false;      // die Konfiguration ist gelesen
-            var subdlOrderWartend = null;      // Quellen-Antwort, die auf die Konfiguration wartet
-            var subdlOrderGeaendert = false;   // der Betreiber hat mit den Pfeilen sortiert
+            var subdlOrderReady = false;      // die Konfiguration ist gelesen
+            var subdlOrderWaiting = null;      // Quellen-Antwort, die auf die Konfiguration wartet
+            var subdlOrderChanged = false;   // der Betreiber hat mit den Pfeilen sortiert
 
-            function subdlOrderFreigeben() {
-                subdlOrderBereit = true;
-                var payload = subdlOrderWartend;
-                subdlOrderWartend = null;
+            function subdlOrderRelease() {
+                subdlOrderReady = true;
+                var payload = subdlOrderWaiting;
+                subdlOrderWaiting = null;
                 if (payload) {
                     subdlOrderSeed(payload);
-                    subdlOrderDraw(payload);
+                    subdlOrderPaint(payload);
                 }
             }
 
             function subdlOrderSeed(payload) {
-                if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }
+                if (!subdlOrderReady) { subdlOrderWaiting = payload; return; }
                 // Was der Betreiber mit den Pfeilen sortiert hat, wird nicht ueberschrieben.
-                if (subdlOrderGeaendert) { return; }
-                var quellen = (payload && payload.quellen) || [];
-                var vorhanden = quellen.map(function (q) { return q.key; });
+                if (subdlOrderChanged) { return; }
+                var sourceList = (payload && payload.sourceList) || [];
+                var presentFlag = sourceList.map(function (q) { return q.key; });
                 // SR-30: die Wahrheit steht im Feld (dort schreibt die Konfiguration ihre Liste hinein,
                 // und von dort liest das Speichern). Erst danach die gelesene Konfiguration, erst zuletzt
                 // die alte Zwei-Werte-Vorbelegung.
-                var feld = document.getElementById('SourceOrderValue');
-                var liste = (feld && feld.value) || '';
-                if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }
+                var fieldEntry = document.getElementById('SourceOrderValue');
+                var itemList = (fieldEntry && fieldEntry.value) || '';
+                if (!itemList) { itemList = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }
 
                 // SR-29 (j), SR-30: ist keine Liste gespeichert, zeigt die Ordnung die SITZREIHENFOLGE —
                 // genau die, die der Server über DisplayKeys liefert. Hier stand bis 12.4.2.45 die alte
@@ -3524,7 +3524,7 @@ workers.forEach(function (w) {
                 // auf 6 einsortiert"). Der Vorlauf der alten Einstellung gilt für den LAUF, nicht für die
                 // Anzeige. Liste leer heisst jetzt: `vorhanden` (Sitzreihenfolge) gilt unverändert.
 
-                var gespeichert = liste
+                var savedValue = itemList
                     .split(',')
                     .map(function (k) { return k.trim(); })
                     .filter(function (k, i, a) { return k && a.indexOf(k) === i; });
@@ -3534,31 +3534,31 @@ workers.forEach(function (w) {
                 // eine Quelle, die die gespeicherte Liste NICHT nennt, bekommt ihren SITZPLATZ, nicht
                 // das Ende. Vorher landete eine nach dem Speichern neu hinzugekommene Quelle hinter
                 // opensubtitles, obwohl Karten, Ampel und Lauf sie vor moviesubtitles fuehren.
-                var reihe = gespeichert.filter(function (k) { return vorhanden.indexOf(k) >= 0; });
-                for (var i = 0; i < vorhanden.length; i++) {
-                    if (vorhanden[i] && reihe.indexOf(vorhanden[i]) < 0) {
-                        reihe.splice(Math.min(i, reihe.length), 0, vorhanden[i]);
+                var rowItem = savedValue.filter(function (k) { return presentFlag.indexOf(k) >= 0; });
+                for (var i = 0; i < presentFlag.length; i++) {
+                    if (presentFlag[i] && rowItem.indexOf(presentFlag[i]) < 0) {
+                        rowItem.splice(Math.min(i, rowItem.length), 0, presentFlag[i]);
                     }
                 }
-                subdlOrderKeys = reihe;
+                subdlOrderKeys = rowItem;
             }
 
-            function subdlOrderDraw(payload) {
+            function subdlOrderPaint(payload) {
                 var rows = document.getElementById('SourceOrderRows');
                 if (!rows) { return; }
-                var quellen = (payload && payload.quellen) || [];
+                var sourceList = (payload && payload.sourceList) || [];
                 rows.innerHTML = '';
                 subdlOrderKeys.forEach(function (key, pos) {
-                    var quelle = null;
-                    for (var j = 0; j < quellen.length; j++) {
-                        if (quellen[j].key === key) { quelle = quellen[j]; }
+                    var source = null;
+                    for (var j = 0; j < sourceList.length; j++) {
+                        if (sourceList[j].key === key) { source = sourceList[j]; }
                     }
-                    if (!quelle) { return; }
+                    if (!source) { return; }
 
                     var row = subdlSourceEl('div', 'subdl-order-row');
                     row.setAttribute('data-source-key', key);
                     row.appendChild(subdlSourceEl('span', 'subdl-order-name',
-                        (pos + 1) + '. ' + quelle.displayName));
+                        (pos + 1) + '. ' + source.displayName));
 
                     // ST-31 (Betreiberansage 22.11.2026: "Tvshows movies etc muss bei endpoint order nicht
                     // stehen"): die Art steht auf der KARTE, nicht in der Reihenfolge — die Zeile nennt
@@ -3567,47 +3567,47 @@ workers.forEach(function (w) {
                     // Ampel hing an "configured" — also nur an der Vollstaendigkeit der Datei. Wer beide
                     // Richtungen ausschaltet, hat trotzdem eine vollstaendige Datei, und die Ampel blieb
                     // auf "on". Jetzt haengt sie an "participates" (eingerichtet UND eine Richtung offen).
-                    var licht = subdlSourceEl('span', 'subdl-order-state ' + (quelle.participates ? 'on' : 'off'),
-                        quelle.participates ? 'on' : 'off');
-                    licht.title = quelle.participates
+                    var lightState = subdlSourceEl('span', 'subdl-order-state ' + (source.participates ? 'on' : 'off'),
+                        source.participates ? 'on' : 'off');
+                    lightState.title = source.participates
                         ? 'This source takes part in the run.'
-                        : (quelle.configured
+                        : (source.configured
                             ? 'Both directions are switched off — this source stays out of the run.'
                             : 'This source is missing a required field and stays out of the run.');
-                    row.appendChild(licht);
+                    row.appendChild(lightState);
 
-                    var hoch = subdlOrderButton('\u25B2', pos === 0, function () { subdlOrderMove(pos, -1, payload); });
-                    hoch.title = 'ask earlier';
-                    var runter = subdlOrderButton('\u25BC', pos === subdlOrderKeys.length - 1,
+                    var upBtn = subdlOrderButton('\u25B2', pos === 0, function () { subdlOrderMove(pos, -1, payload); });
+                    upBtn.title = 'ask earlier';
+                    var downBtn = subdlOrderButton('\u25BC', pos === subdlOrderKeys.length - 1,
                         function () { subdlOrderMove(pos, 1, payload); });
-                    runter.title = 'ask later';
-                    row.appendChild(hoch);
-                    row.appendChild(runter);
+                    downBtn.title = 'ask later';
+                    row.appendChild(upBtn);
+                    row.appendChild(downBtn);
                     rows.appendChild(row);
                 });
 
-                var feld = document.getElementById('SourceOrderValue');
-                if (feld) { feld.value = subdlOrderKeys.join(','); }
+                var fieldEntry = document.getElementById('SourceOrderValue');
+                if (fieldEntry) { fieldEntry.value = subdlOrderKeys.join(','); }
             }
 
-            function subdlOrderButton(text, aus, klick) {
+            function subdlOrderButton(text, isOff, click) {
                 var b = subdlSourceButton('button', 'emby-button');
                 b.type = 'button';
                 b.className = 'raised emby-button subdl-order-move';
                 b.textContent = text;
-                b.disabled = aus;
-                if (!aus) { b.addEventListener('click', klick); }
+                b.disabled = isOff;
+                if (!isOff) { b.addEventListener('click', click); }
                 return b;
             }
 
-            function subdlOrderMove(pos, schritt, payload) {
-                var ziel = pos + schritt;
-                if (ziel < 0 || ziel >= subdlOrderKeys.length) { return; }
-                var hilfe = subdlOrderKeys[pos];
-                subdlOrderKeys[pos] = subdlOrderKeys[ziel];
-                subdlOrderKeys[ziel] = hilfe;
-                subdlOrderGeaendert = true;   // SR-30: diese Folge gehoert dem Betreiber
-                subdlOrderDraw(payload);
+            function subdlOrderMove(pos, step, payload) {
+                var targetValue = pos + step;
+                if (targetValue < 0 || targetValue >= subdlOrderKeys.length) { return; }
+                var helpText = subdlOrderKeys[pos];
+                subdlOrderKeys[pos] = subdlOrderKeys[targetValue];
+                subdlOrderKeys[targetValue] = helpText;
+                subdlOrderChanged = true;   // SR-30: diese Folge gehoert dem Betreiber
+                subdlOrderPaint(payload);
             }
 
             function subdlSourcesRender(payload) {
@@ -3620,7 +3620,7 @@ workers.forEach(function (w) {
                 window.__subdlQuellen = payload;
                 // ST-27: `payload` ist die schon uebersetzte Antwort (subdlSourceAntwort) —
                 // die Schreibweise des Endpunkts kommt hier nicht mehr durch.
-                var list = (payload && payload.quellen) ? payload.quellen : [];
+                var list = (payload && payload.sourceList) ? payload.sourceList : [];
                 for (var i = 0; i < list.length; i++) {
                     var card = subdlSourceRenderCard(list[i]);
                     box.appendChild(card);
@@ -3635,7 +3635,7 @@ workers.forEach(function (w) {
                 // ST-31: dieselbe Antwort traegt die Reihenfolge — eine Zeile je Quelle.
                 // SR-30: gezeichnet wird erst nach der Konfiguration (sonst Vorbelegung).
                 subdlOrderSeed(payload);
-                if (subdlOrderBereit) { subdlOrderDraw(payload); }
+                if (subdlOrderReady) { subdlOrderPaint(payload); }
             }
 
             // Betrieb: die Quellen stehen als Reiter, nicht als Stapel. Ein Reiter je Quelle, darunter
@@ -3671,44 +3671,44 @@ workers.forEach(function (w) {
                 // die Reiterleiste wurde nach dem Speichern nicht neu gezeichnet, also blieb die Ampel
                 // am Reiter auf "on", waehrend die Reihenfolge oben schon "off" zeigte. Welcher Reiter
                 // offen ist, bleibt dabei offen — ein Neuezeichnen darf nicht auf den ersten zurueckspringen.
-                var offen = keepKey || '';
-                if (!offen) {
+                var open = keepKey || '';
+                if (!open) {
                     var aktivBtn = strip.querySelector('.subdl-source-tab.active');
-                    offen = aktivBtn ? aktivBtn.getAttribute('data-source-tab') : '';
+                    open = aktivBtn ? aktivBtn.getAttribute('data-source-tab') : '';
                 }
                 strip.innerHTML = '';
                 var keys = [];
                 for (var i = 0; i < (list || []).length; i++) {
-                    var eintrag = list[i];
-                    if (!eintrag || !eintrag.key) { continue; }
-                    var card = document.getElementById(subdlSourceId('SourceCard', eintrag.key));
+                    var entryItem = list[i];
+                    if (!entryItem || !entryItem.key) { continue; }
+                    var card = document.getElementById(subdlSourceId('SourceCard', entryItem.key));
                     if (!card) { continue; }
                     card.classList.add('subdl-source-pane');
-                    keys.push(eintrag.key);
+                    keys.push(entryItem.key);
 
                     var btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'subdl-source-tab raised emby-button';
-                    btn.setAttribute('data-source-tab', eintrag.key);
+                    btn.setAttribute('data-source-tab', entryItem.key);
                     btn.setAttribute('role', 'tab');
                     // CF-14: der Reiter traegt die Abkuerzung (SubDL, tvst, mst), der Kartenkopf den vollen Namen.
-                    btn.textContent = eintrag.tabName || eintrag.displayName || eintrag.key;
-                    btn.title = eintrag.displayName || eintrag.key;
-                    var an = subdlSourceTabState(list, eintrag.key);
+                    btn.textContent = entryItem.tabName || entryItem.displayName || entryItem.key;
+                    btn.title = entryItem.displayName || entryItem.key;
+                    var an = subdlSourceTabState(list, entryItem.key);
                     // Die Ampel steht am Reiter, nicht im Kartenkopf (Betreiberbefund 25.11.2026:
                     // "3x on/off ist ein bisschen viel auf einer seite"). Gruen gefuellt = die Quelle
                     // nimmt teil, hohler grauer Ring = sie nimmt nicht teil; der Tooltip nennt den Grund.
-                    var lampe = subdlSourceEl('span', 'subdl-source-tab-lamp ' + (an ? 'on' : 'off'), '');
-                    lampe.title = an ? 'on - this source takes part'
+                    var lamp = subdlSourceEl('span', 'subdl-source-tab-lamp ' + (an ? 'on' : 'off'), '');
+                    lamp.title = an ? 'on - this source takes part'
                                      : 'off - this source is not configured or both directions are closed';
-                    btn.appendChild(lampe);
+                    btn.appendChild(lamp);
                     btn.addEventListener('click', (function (k) {
                         return function () { subdlSourceTab(k); };
-                    })(eintrag.key));
+                    })(entryItem.key));
                     strip.appendChild(btn);
                 }
                 strip.style.display = keys.length > 1 ? '' : 'none';
-                if (keys.length) { subdlSourceTab(keys.indexOf(offen) >= 0 ? offen : keys[0]); }
+                if (keys.length) { subdlSourceTab(keys.indexOf(open) >= 0 ? open : keys[0]); }
             }
 
             function subdlLoadSources() {
@@ -3727,7 +3727,7 @@ workers.forEach(function (w) {
                             return res;
                         });
                     })
-                    .then(function (res) { subdlSourcesRender(subdlSourceAntwort(res)); })
+                    .then(function (res) { subdlSourcesRender(subdlSourceAnswer(res)); })
                     .catch(function (err) {
                         box.innerHTML = '';
                         box.appendChild(subdlSourceEl('div', 'fieldDescription subdl-source-hint',

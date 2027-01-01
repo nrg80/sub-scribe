@@ -33,10 +33,10 @@ internal static class TitleLadder
     /// <param name="source">The source key — it is part of the lock key.</param>
     /// <param name="titleId">The identifier of the title in question.</param>
     /// <param name="versuch">One attempt: the send job with the title question.</param>
-    /// <param name="gelungen">Is the title in place? Then the ladder is done.</param>
+    /// <param name="succeeded">Is the title in place? Then the ladder is done.</param>
     /// <param name="reason">The attempt's plain text for log and lock.</param>
     /// <param name="schonBelegt">TM-18/TM-18: proven, but without a readable identifier — no failure.</param>
-    /// <param name="stoerung">TM-18: no judgement — no failure, closes nothing.</param>
+    /// <param name="disturbance">TM-18: no judgement — no failure, closes nothing.</param>
     /// <param name="zwischenZug">What to do before every further attempt (e.g. clear a run cache).</param>
     /// <param name="trockenlauf">A dry run drives exactly one attempt and closes nothing.</param>
     /// <param name="logMode">How loudly the run logs.</param>
@@ -47,10 +47,10 @@ internal static class TitleLadder
         string source,
         string titleId,
         Func<Task<T>> currentAttempt,
-        Func<T, bool> gelungen,
+        Func<T, bool> succeeded,
         Func<T, string?> reason,
         Func<T, bool>? alreadyOccupied,
-        Func<T, bool>? stoerung,
+        Func<T, bool>? disturbance,
         Action betweenAttempts,
         bool dryRun,
         Jellyfin.Plugin.SubScribe.Configuration.LogLevelMode logMode,
@@ -92,7 +92,7 @@ internal static class TitleLadder
 
             // TM-18: a proof without resolution ("exists, identifier not readable") is NO failure
             // of the ladder — the pair is closed via TM-18, the title stays open.
-            if (gelungen(result) || (alreadyOccupied?.Invoke(result) ?? false))
+            if (succeeded(result) || (alreadyOccupied?.Invoke(result) ?? false))
             {
                 Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Clear(source, titleId);
                 return (result, true, false);
@@ -112,7 +112,7 @@ internal static class TitleLadder
                 return (result, false, false);
             }
 
-            lastFault = stoerung?.Invoke(result) ?? false;
+            lastFault = disturbance?.Invoke(result) ?? false;
             if (!lastFault)
             {
                 // TM-18: a disturbance does not count as a failure — it is no judgement.

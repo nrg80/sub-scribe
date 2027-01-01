@@ -157,7 +157,7 @@ public static class RealAutoSync
             bool applied = r.Applied;
             bool landed = Math.Abs(afterMedian) < 0.7;
             bool better = Math.Abs(afterMedian) < Math.Abs(plantedMedian);
-            Console.WriteLine($"    planted {planted:+0.0;-0.0}s: was {plantedMedian:+0.00;-0.00}s from plain; "
+            Console.WriteLine($"    planted {planted:+0.0;-0.0}s: whatText {plantedMedian:+0.00;-0.00}s from plain; "
                 + $"feature {r.Reason}; now {afterMedian:+0.00;-0.00}s");
             Console.WriteLine($"    [{(applied && landed && better ? "PASS" : "FAIL")}] applied, landed within 0.7 s, better than before");
             failures += applied && landed && better ? 0 : 1;
