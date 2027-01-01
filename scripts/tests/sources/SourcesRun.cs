@@ -3781,7 +3781,7 @@ internal static class Program
 
     /// <summary>
     /// ST-34: a collecting logger for the checks — each line with its LEVEL, so that „echte
-    /// Debug-Stufe" is measured and not just claimed.
+    /// debug stage" is measured and not just claimed.
     /// </summary>
     internal sealed class Rec : Microsoft.Extensions.Logging.ILogger
     {

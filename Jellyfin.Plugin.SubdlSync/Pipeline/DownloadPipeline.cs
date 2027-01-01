@@ -3219,7 +3219,7 @@ public sealed class DownloadPipeline : IDisposable
                 }
             }
 
-            // DL-03 + DL-03 Stufe 1: try candidates in score order until one passes all checks
+            // DL-03 + DL-03 step 1: try candidates in score order until one passes all checks
             bool savedAny = false;
             int attempts = 0;
 
@@ -4105,7 +4105,7 @@ public sealed class DownloadPipeline : IDisposable
                         }
                     }
 
-                    // DL-03 Stufe 2 (structure, fixed part): corruption check on the
+                    // DL-03 step 2 (structure, fixed part): corruption check on the
                     // already-downloaded bytes — free (no extra quota), rejects broken
                     // SRTs (no timings, non-monotonic timestamps, implausible cue
                     // durations) BEFORE they are saved next to the media file.
@@ -4126,7 +4126,7 @@ public sealed class DownloadPipeline : IDisposable
                         return "min-cues (" + (srtStats?.CueCount ?? 0) + ")";
                     }
 
-                    // DL-03 Stufe 2 (runtime): cue span vs item runtime
+                    // DL-03 step 2 (runtime): cue span vs item runtime
                     if (!RuntimeMatches(item, candidateBytes, lang, out string? runtimeReason) && runtimeReason != null)
                     {
                         return "runtime (" + runtimeReason + ")";
@@ -6647,7 +6647,7 @@ public sealed class DownloadPipeline : IDisposable
         return score;
     }
 
-    /// <summary>Video FPS from the item's primary video stream (DL-03 Stufe 1). Null when unknown.</summary>
+    /// <summary>Video FPS from the item's primary video stream (DL-03 step 1). Null when unknown.</summary>
     private double? GetVideoFps(BaseItem item)
     {
         try
@@ -6885,7 +6885,7 @@ public sealed class DownloadPipeline : IDisposable
         return Api.SubtitleTextDecoding.Decode(bytes, language);
     }
 
-    /// <summary>DL-03 Stufe 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
+    /// <summary>DL-03 step 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
     private bool RuntimeMatches(BaseItem item, byte[] srtBytes, string? language, out string? reason)
     {
         reason = null;

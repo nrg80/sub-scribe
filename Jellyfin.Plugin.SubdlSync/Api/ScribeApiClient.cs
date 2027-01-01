@@ -2753,7 +2753,7 @@ public sealed class SubtitleCandidate
     public double? FpsLiteral { get; set; }
 
     /// <summary>
-    /// Gets the real FPS (DL-03 Stufe 1): the literal the API sent when present, else the rate
+    /// Gets the real FPS (DL-03 step 1): the literal the API sent when present, else the rate
     /// belonging to the framerate code. 0 when neither is known.
     /// </summary>
     public double Fps
