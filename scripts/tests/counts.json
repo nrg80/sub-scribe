@@ -1337,7 +1337,7 @@
   },
   "TM-07_T": {
    "suite": "endpoints",
-   "checks": 8,
+   "checks": 9,
    "requirement": "TM-07"
   },
   "ST-38_T": {

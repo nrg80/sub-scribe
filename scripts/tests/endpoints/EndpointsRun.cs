@@ -5857,6 +5857,12 @@ internal static class Program
             && string.Equals(recoveredMerge.Imdb, "tt36885662", StringComparison.Ordinal),
             $"imdb={recoveredMerge.Imdb ?? "null"} corrected={recoveredMerge.Corrected}");
 
+        string? legacyImdb = await recoverResolver.ResolveImdbAsync("291086", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ResolveImdbAsync falls back to legacy imdbid field in /external_ids",
+            string.Equals(legacyImdb, "tt36885664", StringComparison.Ordinal),
+            "legacy=" + (legacyImdb ?? "null"));
+
         // Empty cache values must not be delivered as an answer: an empty first call
         // is not cached, the second call fetches fresh.
         var emptyCacheResolver = new TmdbImdbResolver(new HttpClient(new EmptyCacheTmdbHandler()), "empty-cache-key");
@@ -10182,18 +10188,30 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"imdbid\":\"tt36885662\"}",
+                        "{\"id\":291084,\"imdb_id\":\"tt36885662\"}",
                         Encoding.UTF8,
                         "application/json"),
                 });
             }
 
-            if (url.Contains("/tv/291084", StringComparison.Ordinal))
+            if (url.Contains("/tv/291086/external_ids", StringComparison.Ordinal))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"id\":291084,\"imdbid\":null}",
+                        "{\"id\":291086,\"imdbid\":\"tt36885664\"}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291084", StringComparison.Ordinal)
+                || url.Contains("/tv/291086", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"id\":0,\"imdbid\":null}",
                         Encoding.UTF8,
                         "application/json"),
                 });

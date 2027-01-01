@@ -754,6 +754,34 @@ public sealed class TmdbImdbResolver
     /// <param name="isSeries">True for tv, false for movie.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>IMDb ID (tt…) or null.</returns>
+    /// <summary>
+    /// Reads the IMDb id from a TMDB JSON element. The real field name is <c>imdb_id</c>
+    /// (verified 01.01.2027 for /tv/{id}/external_ids); <c>imdbid</c> is kept as a fallback
+    /// for legacy fixtures and the /find endpoint.
+    /// </summary>
+    private static string? ReadImdbFromElement(JsonElement element)
+    {
+        if (element.TryGetProperty("imdb_id", out var primary) && primary.ValueKind == JsonValueKind.String)
+        {
+            string? v = primary.GetString();
+            if (!string.IsNullOrWhiteSpace(v))
+            {
+                return v;
+            }
+        }
+
+        if (element.TryGetProperty("imdbid", out var fallback) && fallback.ValueKind == JsonValueKind.String)
+        {
+            string? v = fallback.GetString();
+            if (!string.IsNullOrWhiteSpace(v))
+            {
+                return v;
+            }
+        }
+
+        return null;
+    }
+
     public async Task<string?> ResolveImdbAsync(string tmdbId, bool isSeries, CancellationToken ct)
     {
         if (!IsConfigured || string.IsNullOrWhiteSpace(tmdbId) || AuthBroken)
@@ -785,19 +813,12 @@ public sealed class TmdbImdbResolver
             else if (resp.IsSuccessStatusCode)
             {
                 using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-                if (doc.RootElement.TryGetProperty("imdbid", out var el) && el.ValueKind == JsonValueKind.String)
-                {
-                    string? v = el.GetString();
-                    if (!string.IsNullOrWhiteSpace(v))
-                    {
-                        imdb = v;
-                    }
-                }
+                imdb = ReadImdbFromElement(doc.RootElement);
             }
 
-            // TM-05 (24.09.2026): the DETAIL endpoint reports imdbid as null
+            // TM-05 (24.09.2026): the DETAIL endpoint reports imdb_id as null
             // for series (verified: tv/291084 and tv/95480 both null) while
-            // /external_ids returns the real tt… for the same id — so a series
+            // /external_ids returns the real tt… under the imdb_id field — so a series
             // never got an IMDb id and every upload was skipped as "no-imdb".
             // Only called when the detail call left it empty (one extra request,
             // cached like the rest).
@@ -814,14 +835,7 @@ public sealed class TmdbImdbResolver
                 else if (extResp.IsSuccessStatusCode)
                 {
                     using var extDoc = await JsonDocument.ParseAsync(await extResp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-                    if (extDoc.RootElement.TryGetProperty("imdbid", out var extEl) && extEl.ValueKind == JsonValueKind.String)
-                    {
-                        string? v = extEl.GetString();
-                        if (!string.IsNullOrWhiteSpace(v))
-                        {
-                            imdb = v;
-                        }
-                    }
+                    imdb = ReadImdbFromElement(extDoc.RootElement);
                 }
             }
         }
