@@ -100,7 +100,7 @@ used for containers (SR-34) and not for single fetches — a single file is epis
 | `goodTagOnly` | Good tag only | **off** | only entries the site rates `good` |
 
 `goodTagOnly` is off by default by the operator's decision (09.12.2026, answer to the question which
-default he wants: "Aus (alle Einträge)"). The filter is a switch and not a fixed rule because the rating
+default he wants: off, all entries). The filter is a switch and not a fixed rule because the rating
 belongs to the site, not to us.
 
 ## The handle
@@ -181,13 +181,13 @@ does not appear in the source's light either — those count what went out.
 
 ## The third strike carries a fire (SR-24, RS-06)
 
-Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
+Operator order 20.12.2026.
 Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (RS-05).
 Three failures inside the strike window (SR-24/RS-06) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
 hour (SR-24/SR-24). The source comes back on its own, once, without a user.
-Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+Since the operator order of 28.12.2026 the rule holds for **every**
 source. RS-06 replaced the fixed 120-second window and 30-second timeout with values derived from
 the API pace. RS-06 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
 tick). The split by quota capability (SR-24) and the forced pause (SR-24) have fallen.

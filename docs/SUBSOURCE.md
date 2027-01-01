@@ -314,5 +314,5 @@ pace**, 62.5 s at the default tick) costs one strike at once and is not retried 
 transient network failure counts the same way (RS-06); a caller stop never does. A bodyless 429
 still walks the 5/25/125 ladder first (RS-05) — this source's own wait then runs on top of it.
 
-Since (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+Since the operator order of 28.12.2026 the rule holds for **every**
 source; the former split by quota capability (SR-24) and the forced pause (SR-24) have fallen.
