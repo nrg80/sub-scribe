@@ -579,7 +579,7 @@ internal static class ReportingRun
             ReleaseName = "Andere.Sache",
             Finding = "not a subtitle",
             Category = "not_a_subtitle",
-            Comment = "gemessen",
+            Comment = "measured",
         };
         bool messageWritten = sperrStore.Add(survived);
         int deleted = sperrStore.ClearDuplicates();

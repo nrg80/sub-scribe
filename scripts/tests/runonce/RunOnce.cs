@@ -203,7 +203,7 @@ internal static class RunOnce
         //   red    = something is broken (exception, failed cycle)
         //   grey   = intentionally not run (disabled), never run, or scan without change
         Console.WriteLine();
-        Console.WriteLine("=== LG-16/LG-17: Ampel-Kriterien ===");
+        Console.WriteLine("=== LG-16/LG-17: status-light criteria ===");
 
         var cases = new (string Name, bool Finished, string Seed, string SeedDetail,
                          string Dir, string DirDetail, string WantOutcome)[]

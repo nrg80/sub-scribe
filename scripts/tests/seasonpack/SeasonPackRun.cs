@@ -775,7 +775,7 @@ internal static class Program
               < seasonIndexSrc.IndexOf("FromImdbAsync(imdbId, season, logger, ct)", StringComparison.Ordinal),
               "UP-23: TMDb is asked before IMDb");
 
-        // ── UP-07: Vollstaendigkeit je Release-Gruppe ──────────────────────────
+        // ── UP-07: completeness per release group ──────────────────────────
         var uploadSrc = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check(uploadSrc.Contains("SeasonPack.ReleaseGroup(") && uploadSrc.Contains("completeGroup"),
               "UP-07: the season is completed per release group");
@@ -1292,7 +1292,7 @@ internal static class Program
                 "ST-26: the run wires the request builder, and a tvst pair counts as the season's one line (LG-10)");
         }
 
-        // ── 10. SR-05/SR-06/SR-23: EIN Slot je Paar, beide Quellen ------------------------------
+        // ── 10. SR-05/SR-06/SR-23: ONE slot per pair, both sources ------------------------------
         Console.WriteLine("10. SR-05: one slot per pair, both sources");
         {
             var sourceList = new[] { "subdl", "tvsubtitles" };

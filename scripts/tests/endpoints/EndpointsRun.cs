@@ -267,7 +267,7 @@ internal static class Program
             pipeline664.Contains("var hiBySource = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);", StringComparison.Ordinal)
             && pipeline664.Contains("hiBySource[MainSearchKey] = result.HiCandidates;", StringComparison.Ordinal)
             && pipeline664.Contains("hiBySource[key] = hiBasket;", StringComparison.Ordinal)
-            && !pipeline664.Contains("fremdHiProSprache", StringComparison.Ordinal)
+            && !pipeline664.Contains("foreignHiByLanguage", StringComparison.Ordinal)
             && !pipeline664.Contains("hiCandidates.AddRange(listValue);", StringComparison.Ordinal)
             && !pipeline664.Contains("hiCandidates = result.HiCandidates;", StringComparison.Ordinal),
             "one basket per SourceInfo, no spilling into the SubDL pool");
@@ -4919,7 +4919,7 @@ internal static class Program
                     + " tvst=" + markReg.IsUploadedTo(film, "DE", false, SubtitleProvider.TvSubtitles));
 
                 // And settle writes the same mark when ONLY the film address holds the content.
-                markReg.EnsureFile("eeee000033334444", null, "/media/films/zweiter.mkv");
+                markReg.EnsureFile("eeee000033334444", null, "/media/films/second.mkv");
                 bool set = markReg.RecordSkippedContent("eeee000033334444", false, 1, "DE", false, false, hash,
                     Jellyfin.Plugin.SubScribe.Data.RejectReason.DuplicateContent,
                     new[] { SubtitleProvider.MovieSubtitles });
@@ -6181,7 +6181,7 @@ internal static class Program
         Check(
             "ST-46: closed titles do not all ask in the same minute — the spread really spreads",
             versaetze.Count >= 150 && versaetze.Max() - versaetze.Min() > 180,
-            $"{versaetze.Count} verschiedene Versaetze ueber {versaetze.Max() - versaetze.Min()} min");
+            $"{versaetze.Count} different offsets over {versaetze.Max() - versaetze.Min()} min");
 
         string ladder771 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "TitleLadder.cs"));
         string store771 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "TitleFailureStore.cs"));
@@ -7417,7 +7417,7 @@ internal static class Program
         Check(
             "UP-42: the media hash remains the second witness",
             pipe977.Contains("foreach (var row in Registry.GetEmbeds(mediaHash))", StringComparison.Ordinal),
-            "zweiter Zeuge entfernt");
+            "second witness removed");
         Check(
             "UP-42: the receipt also counts for the season question",
             reg977.Contains("foreach (var row in _db.Sidecars", StringComparison.Ordinal)
@@ -7801,7 +7801,7 @@ internal static class Program
             && walk1049.Contains("return WholeLibrary(libraryManager, folder, scope);", StringComparison.Ordinal),
             "the walk does not check its completeness");
         Check(
-            "QA-06: both Directions lesen ueber den Walk",
+            "QA-06: both directions read over the walk",
             down1048.Contains("foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))", StringComparison.Ordinal)
             && !down1048.Contains("private List<BaseItem> CollectItems(", StringComparison.Ordinal)
             && up1049.Contains("internal readonly record struct UploadSlot(", StringComparison.Ordinal)
@@ -9703,11 +9703,11 @@ internal static class Program
 
         if (_failures > 0)
         {
-            Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
+            Console.WriteLine($">>> ENDPUNKTE: {_failures} of {_checks} checks failed");
             return 1;
         }
 
-        Console.WriteLine($">>> ENDPUNKTE OK: {_checks} Pruefungen bestanden");
+        Console.WriteLine($">>> ENDPUNKTE OK: {_checks} checks passed");
         return 0;
     }
 

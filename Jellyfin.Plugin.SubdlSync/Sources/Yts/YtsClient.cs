@@ -268,7 +268,7 @@ public sealed class YtsClient
         }
 
         byte[] raw = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-        (byte[] file, string name) = Entpacke(raw);
+        (byte[] file, string name) = Unpack(raw);
         return new YtsDownload(file, name, LastStatus, file.Length == 0 ? "no subtitle in the archive" : null);
     }
 
@@ -277,9 +277,9 @@ public sealed class YtsClient
     /// passed through — the site has answered a plain file before on other paths, and a downloaded
     /// body is only discarded when it carries no subtitle at all.
     /// </summary>
-    /// <param name="roh">The body.</param>
+    /// <param name="raw">The body.</param>
     /// <returns>The file and its name.</returns>
-    public static (byte[] Bytes, string Name) Entpacke(byte[] raw)
+    public static (byte[] Bytes, string Name) Unpack(byte[] raw)
     {
         if (raw.Length < 4 || raw[0] != (byte)'P' || raw[1] != (byte)'K')
         {

@@ -175,7 +175,7 @@ Check("an explicitly switched-off tvst download stays off",
     "CF-13: false → Download OFF, the default does not override a decision");
 Check("without a set switch the tvst-UPLOAD stays off, even when the legacy value is on",
     !Mutate(c => { c.DownloadEnabled = true; c.UploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.TvSubtitles),
-    "CF-13: null → Upload AUS (unveraendert)");
+    "CF-13: null → upload OFF (unchanged)");
 
 // TM-14 (user order 15.11.2026: "Third source. Only series go to tv show and movies to
 // moviesubtitles."): the third source has its own switches, and they fall like tvst —
@@ -274,7 +274,7 @@ Check(
         c.TvSubtitlesDownloadEnabled = false;
         c.MovieSubtitlesDownloadEnabled = false;
     }).AnyDownloadEnabled,
-    "os an → Richtung an=" + directionWithFourth);
+    "os on → direction on=" + directionWithFourth);
 
 // --- the maintenance workers say MANUAL, not off -----------------------------
 const string DB = WorkerOffState.DatabaseWorkerKey;
@@ -378,7 +378,7 @@ Check("a failure keeps its note WITHOUT a pending fire (no early return)",
 Check("a healthy worker with no fire says nothing",
     quota.Contains("if (!hasFire && !isFailed)") && quota.Contains("due = hasFire"));
 // The rule hangs on the worker, not on a direction: Download, Seeder, Auto-Sync and the three
-// Wartungs-Worker laufen durch dieselbe Schleife.
+// maintenance workers run through the same loop.
 var noteStart = quota.IndexOf("private static object LocalRateLimitState()");
 var noteEnd = noteStart < 0 ? -1 : quota.IndexOf("private static", noteStart + 10);
 var noteBody = noteEnd > noteStart ? quota.Substring(noteStart, noteEnd - noteStart) : string.Empty;

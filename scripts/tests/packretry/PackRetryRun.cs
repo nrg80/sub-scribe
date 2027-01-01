@@ -546,7 +546,7 @@ internal static class Program
         Check(upload.Contains("public IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages", StringComparison.Ordinal),
             "the filler can name the languages a season's files carry without extracting anything");
 
-        // ── 32. UP-21: die Episoden einer Staffel werden zur Pack-Zeit wirklich gefunden ─
+        // ── 32. UP-21: the season episodes are really found at pack time ─
         Console.WriteLine("32. The files are reachable when the pack phase asks");
         // UP-44: the cache has kept ids since 2026-12-15; what the scan found is passed on.
         Check(upload.Contains("_seasonEpisodeIds[known.Key] = known.Value;", StringComparison.Ordinal),

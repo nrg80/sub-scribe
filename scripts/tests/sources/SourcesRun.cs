@@ -95,7 +95,7 @@ internal static class Program
 
         Check(engineFiles.Count >= 3,
             "ST-26: under Sources/<SourceInfo>/ each SourceInfo has one FileEntry (three adapters)",
-            engineFiles.Count + " FileEntry(en): " + string.Join(", ", engineFiles.Select(Path.GetFileName)));
+            engineFiles.Count + " file(s): " + string.Join(", ", engineFiles.Select(Path.GetFileName)));
 
         var storeNames = new[] { "Data.", "Pipeline." };
         var storeHit = engineFiles
@@ -282,7 +282,7 @@ internal static class Program
               && typeof(ISourceEngine).GetProperty("Capabilities") is not null
               && typeof(ISourceEngine).GetProperty("Fields") is not null,
             "ST-27 (d): the contract has exactly TWO properties — capabilities and fields (properties counted separately from operations)",
-            typeof(ISourceEngine).GetProperties().Length + " Eigenschaft(en): "
+            typeof(ISourceEngine).GetProperties().Length + " property(ies): "
             + string.Join(", ", typeof(ISourceEngine).GetProperties().Select(p => p.Name)));
 
         // -----------------------------------------------------------------------------------------
@@ -742,7 +742,7 @@ internal static class Program
             var multiline = withText.Where(t => t.Text!.Contains('\n')).ToList();
             Check(multiline.Count == 0,
                 "CF-10: a hint is ONE line - no text with line break",
-                multiline.Count == 0 ? "0 mehrzeilige" : string.Join(" | ",
+                multiline.Count == 0 ? "0 multiline" : string.Join(" | ",
                     multiline.Select(t => t.SourceFile + "/" + t.Field)));
             var zuLang = withText.Where(t => t.Text!.Length > 80).ToList();
             Check(zuLang.Count == 0,
@@ -750,7 +750,7 @@ internal static class Program
                 zuLang.Count == 0
                     ? (withText.Count == 0 ? "0 hints" : withText.Count + " hints, longest "
                         + withText.Max(t => t.Text!.Length) + " characters")
-                    : string.Join(" | ", zuLang.Select(t => t.SourceFile + "/" + t.Field + " = " + t.Text!.Length + " Zeichen")));
+                    : string.Join(" | ", zuLang.Select(t => t.SourceFile + "/" + t.Field + " = " + t.Text!.Length + " characters")));
 
 // CF-10
             var withAddress = registry.Engines
@@ -1079,7 +1079,7 @@ internal static class Program
             var sitzSeries = SourceRegistry.Seats.Select(x => x.Key).ToList();
             Check(sitzSeries.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
                 "SR-30: the default order is subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie (operator instruction 20.12.2026) — cards, registry and the fallback of the query read it",
-                "Reihe: " + string.Join(",", sitzSeries));
+                "sequence: " + string.Join(",", sitzSeries));
             // SR-29: the cards and the query read the BUILT registry, not the seat list — both
             // must carry the same sequence. On 30.11.2026 only the seat list was in third place here,
             // engine list not: the cards showed subsource still at position 5.
@@ -1550,7 +1550,7 @@ internal static class Program
         Check(oldHit.Count == 0,
             "ST-35 (b): NoVerdict and Deferred no longer occur in the Sources/ source code",
             oldHit.Count == 0
-                ? "0 Treffer in " + Directory.GetFiles(sourcesDir, "*.cs", SearchOption.AllDirectories).Length + " FileEntry(en)"
+                ? "0 hits in " + Directory.GetFiles(sourcesDir, "*.cs", SearchOption.AllDirectories).Length + " file(s)"
                 : string.Join(" | ", oldHit.Take(4)));
 
         // The fixtures are the ANSWERS of the clients, not the network: every case below is an
@@ -1563,7 +1563,7 @@ internal static class Program
             UploadResult.NoVerdict("rate-limited", busy: true), now.AddSeconds(90), clockWatch);
         Check(brakeReason.Outcome == SourceOutcome.Busy && brakeReason.RetryAfterSeconds > 0,
             "ST-35 (c): a 429 response yields Busy with RetryAfterSeconds > 0 — not Failed",
-            "Ausgang=" + brakeReason.Outcome + ", Wartezeit=" + (brakeReason.RetryAfterSeconds?.ToString() ?? "null"));
+            "outcome=" + brakeReason.Outcome + ", wait=" + (brakeReason.RetryAfterSeconds?.ToString() ?? "null"));
         Check(brakeReason.Outcome != SourceOutcome.Failed,
             "ST-35 (c): the same 429 is explicitly not booked as a failure",
             brakeReason.Outcome.ToString());
@@ -2084,10 +2084,10 @@ internal static class Program
                 strom1120.Write(srt1120, 0, srt1120.Length);
             }
 
-            (byte[] gepackt1120, string name1120) = YtsClient.Entpacke(probe1120.ToArray());
-            Check(gepackt1120.Length > 0 && name1120 == "Inception-German.srt",
+            (byte[] packed1120, string name1120) = YtsClient.Unpack(probe1120.ToArray());
+            Check(packed1120.Length > 0 && name1120 == "Inception-German.srt",
                 "SR-29: the ZIP is unpacked and the subtitle file is chosen (" + name1120 + ", "
-                + gepackt1120.Length + " B)");
+                + packed1120.Length + " B)");
         }
 
         // SR-29 (found live on 20.12.2026 on jf-test): the run names its target languages as
@@ -2104,8 +2104,8 @@ internal static class Program
             "SR-29: an EN request yields " + ytsEnCandidates.Count + " candidates — no HI filter "
             + "(the page marks no variant; a filter threw away all 402 lines live)");
 
-        (byte[] muelleimer1120, string nameMuell1120) = YtsClient.Entpacke(new byte[] { 0x00, 0x01, 0x02 });
-        Check(muelleimer1120.Length == 0, "SR-29: a body without subtitles is not emitted as FileEntry");
+        (byte[] trash1120, string nameTrash1120) = YtsClient.Unpack(new byte[] { 0x00, 0x01, 0x02 });
+        Check(trash1120.Length == 0, "SR-29: a body without subtitles is not emitted as FileEntry");
 
 // SR-29
         var a7edKeys = withTvst.Keys.ToList();
@@ -2256,15 +2256,15 @@ internal static class Program
 
         // And the two cases where the source may ask NOTHING: without a name and with a language
         // the page does not carry. Both are "no search basis" — no error, no request.
-        var a7edStille = new StatusFänger();
-        var a7edStillEngine = new Addic7edEngine(
+        var a7edSilent = new StatusCatcher();
+        var a7edSilentEngine = new Addic7edEngine(
             null,
-            new SourceEngineContext(new HttpClient(a7edStille), NullLogger.Instance, TimeProvider.System),
+            new SourceEngineContext(new HttpClient(a7edSilent), NullLogger.Instance, TimeProvider.System),
             seasonPacks: false);
-        var a7edWithoutNames = a7edStillEngine.SearchAsync(
+        var a7edWithoutNames = a7edSilentEngine.SearchAsync(
             new SourceSearchRequest { IsSeries = true, Season = 1, Episode = 1, Languages = new[] { "deu" } },
             CancellationToken.None).GetAwaiter().GetResult();
-        var a7edUnbekannt = a7edStillEngine.SearchAsync(
+        var a7edUnknown = a7edSilentEngine.SearchAsync(
             new SourceSearchRequest
             {
                 Name = "Game of Thrones",
@@ -2275,11 +2275,11 @@ internal static class Program
             },
             CancellationToken.None).GetAwaiter().GetResult();
         Check(a7edWithoutNames.Fault?.Kind == SourceFault.NoSearchBase
-              && a7edUnbekannt.Fault?.Kind == SourceFault.NoSearchBase
-              && a7edStille.Urls.Count == 0,
+              && a7edUnknown.Fault?.Kind == SourceFault.NoSearchBase
+              && a7edSilent.Urls.Count == 0,
             "SR-29: without a name and with a language the page does not carry, the SourceInfo "
             + "asks NOTHING — both cases are 'no search basis', no ErrorMessage and no request",
-            a7edStille.Urls.Count + " Anfrage(n)");
+            a7edSilent.Urls.Count + " request(s)");
 
 // SR-44
         var frei1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupFree).ToList();
@@ -3541,11 +3541,11 @@ internal static class Program
         Check(hasContainer && hasSingle,
             "SR-32: with preference the search delivers BOTH forms — the container (handle 'p:…') and the "
             + "Einzelfolge (Griff 's:…')",
-            "Kandidaten=" + ssWith.Candidates.Count + " Behälter=" + hasContainer + " Einzel=" + hasSingle);
+            "candidates=" + ssWith.Candidates.Count + " containers=" + hasContainer + " single=" + hasSingle);
         Check(withoutContainer,
             "SR-32: without preference the container stays out and only the single episode gets through — "
             + "the question 'container or episode' is answered by the SourceInfo, not the flow",
-            "Kandidaten=" + ssWithout.Candidates.Count + " ohneBehälter=" + withoutContainer);
+            "candidates=" + ssWithout.Candidates.Count + " ohnecontainers=" + withoutContainer);
         Check(ssEnvelope.Searches == 2 && ssEnvelope.Pages == 2,
             "SR-32: switching off happens at the OFFER, not the network — both searches read the same page "
             + "(two title searches, two pages), only the container drops out of the answerValue",
@@ -3763,10 +3763,10 @@ internal static class Program
             "SR-28: the SourceInfo's quota deadline is also readCounts through the watcher");
 
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (ST-26_T-ST-28_T, SR-12_T-SR-15_T4, SR-18_T-SR-32_T, ST-26-SR-28)");
+        Console.WriteLine("sources: " + _checks + " CheckRunen (ST-26_T-ST-28_T, SR-12_T-SR-15_T4, SR-18_T-SR-32_T, ST-26-SR-28)");
         if (Failures.Count == 0)
         {
-            Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
+            Console.WriteLine(">>> SOURCES OK: " + _checks + " CheckRunen bestanden");
             return 0;
         }
 
@@ -3896,7 +3896,7 @@ internal static class Program
         public SourceCapabilities Capabilities { get; } = new()
         {
             Key = Key,
-            DisplayName = "Prüfquelle",
+            DisplayName = "TestSource",
             CanUpload = true,
             CanReport = true,
         };
@@ -3907,7 +3907,7 @@ internal static class Program
             => Task.FromResult(SourceSearchAnswer.Empty);
 
         public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
-            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("Prüfung")));
+            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("CheckRun")));
 
         public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
             => Task.FromResult(_send);
@@ -4226,7 +4226,7 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(oldEnvelope.BodyEqual(newEnvelope),
-                "ST-26 (g2) SubDL-Behälter " + fall + ": derselbe Rumpf — Mitgliedsdateien, Release-Liste, Bereich und is_full_season",
+                "ST-26 (g2) SubDL-Behälter " + fall + ": derselbe body — Mitgliedsdateien, Release-Liste, Bereich und is_full_season",
                 BodyReport(oldEnvelope, newEnvelope));
 
             UploadResult fresh = UploadResult.FromAnswer(newExit);
@@ -4277,7 +4277,7 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(oldEnvelope.BodyEqual(newEnvelope),
-                "ST-26 (g3) tvsubtitles " + fall + ": derselbe Rumpf — Seriennummer, Staffel/Folge, Sprache, Rip, Gruppe, Kommentar",
+                "ST-26 (g3) tvsubtitles " + fall + ": derselbe body — Seriennummer, Staffel/Folge, Sprache, Rip, Gruppe, Kommentar",
                 BodyReport(oldEnvelope, newEnvelope));
 
             UploadResult oldVerdict = OldVerdict(oldAnswer.Sent, oldAnswer.Status, oldAnswer.Response);
@@ -4340,7 +4340,7 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(oldEnvelope.PostEqual(newEnvelope),
-                "ST-26 (g4) moviesubtitles " + fall + ": derselbe Rumpf — Filmnummer, Sprache, Rip, Release, Kommentar",
+                "ST-26 (g4) moviesubtitles " + fall + ": derselbe body — Filmnummer, Sprache, Rip, Release, Kommentar",
                 BodyReport(oldEnvelope, newEnvelope));
             Check(newEnvelope.FilmSearches == 0,
                 "ST-26 (g4) moviesubtitles " + fall + ": the movie id from the inventory leads — the send does not search the movie a second time",
@@ -4360,7 +4360,7 @@ internal static class Program
             }
         }
 
-        // --- (g5) MELDEN: SubDL und tvsubtitles, je Art des Ausgangs ----------------------------
+        // --- (g5) MELDEN: SubDL und tvsubtitles, je Art des outcomes ----------------------------
         foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
             (SubdlUploadFixture oldEnvelope, ScribeApiClient oldClient) = await NewSubdlAsync(fall).ConfigureAwait(false);
@@ -4405,7 +4405,7 @@ internal static class Program
                 "ST-26 (g5) tvsubtitles message " + fall + ": same body to the same address",
                 BodyReport(oldEnvelope, newEnvelope));
             Check(fresh.Outcome == Meldeausgang(previous.Outcome),
-                "ST-26 (g5) tvsubtitles-Meldung " + fall + ": derselbe Ausgang",
+                "ST-26 (g5) tvsubtitles-Meldung " + fall + ": derselbe outcome",
                 fall + ": alt " + previous.Outcome + " / neu " + fresh.Outcome);
         }
 
@@ -4426,7 +4426,7 @@ internal static class Program
                   && handlerStub.LastReportBody!.Contains("name=go", StringComparison.Ordinal)
                   && handlerStub.LastReportBody!.Contains("name=message", StringComparison.Ordinal),
                 "SR-32 moviesubtitles message " + fall + ": one request to report_bad.php with sid, go and message",
-                "Anfragen " + handlerStub.ReportCalls + ", Rumpf " + (handlerStub.LastReportBody ?? "-").Length + " B");
+                "requests " + handlerStub.ReportCalls + ", body " + (handlerStub.LastReportBody ?? "-").Length + " B");
             SourceOutcome expected = fall == "accepted" ? SourceOutcome.Accepted
                 : fall == "busy" ? SourceOutcome.Busy : SourceOutcome.Failed;
             Check(answer.Outcome == expected,
@@ -4438,12 +4438,12 @@ internal static class Program
         // Counted in the handler itself: every request whose host this suite does not know as a fixture,
         // and every one that lands on a path the fixture does not answer (then the
         // comparison would have opposed two empty bodies and measured nothing).
-        Check(AufzeichnenderHandler.ForeignHosts == 0,
+        Check(RecordingHandler.ForeignHosts == 0,
             "ST-26 (g6): no request of this section goes to an address that is not a fixture",
-            AufzeichnenderHandler.Requests + " Anfrage(n), davon " + AufzeichnenderHandler.ForeignHosts + " unknown");
-        Check(AufzeichnenderHandler.UnknownPaths == 0,
+            RecordingHandler.Requests + " request(s), davon " + RecordingHandler.ForeignHosts + " unknown");
+        Check(RecordingHandler.UnknownPaths == 0,
             "ST-26 (g6): every request hits a path the fixture answers — the comparison measures real bodies",
-            AufzeichnenderHandler.Requests + " Anfrage(n), davon " + AufzeichnenderHandler.UnknownPaths + " ohne Antwort");
+            RecordingHandler.Requests + " request(s), davon " + RecordingHandler.UnknownPaths + " ohne Antwort");
 
         int t344Checks = _checks - t344Start;
         Console.WriteLine("    ST-26_T5: " + t344Checks + " checks in this section");
@@ -4454,7 +4454,7 @@ internal static class Program
     /// path and body with replaced multipart boundary — and answers per case. The counters are static,
     /// so that the watcher at the end of the section sees EVERY request, also that of another handler.
     /// </summary>
-    private abstract class AufzeichnenderHandler : HttpMessageHandler
+    private abstract class RecordingHandler : HttpMessageHandler
     {
         /// <summary>Requests that landed in a fixture of this suite.</summary>
         public static int Requests;
@@ -4488,11 +4488,11 @@ internal static class Program
         /// </summary>
         /// <param name="andere">The other recording.</param>
         /// <returns>True if the POSTs are equal in order and content.</returns>
-        public bool PostEqual(AufzeichnenderHandler other)
+        public bool PostEqual(RecordingHandler other)
             => Calls.Where(c => c.Method == "POST").SequenceEqual(
                 other.Calls.Where(c => c.Method == "POST"));
 
-        public bool BodyEqual(AufzeichnenderHandler other)
+        public bool BodyEqual(RecordingHandler other)
             => Calls.Count == other.Calls.Count
                && Calls.Zip(other.Calls).All(p => p.First == p.Second);
 
@@ -4562,7 +4562,7 @@ internal static class Program
     /// report form. The case only decides the last step: the metadata answer and that
     /// des Meldeformulars.
     /// </summary>
-    private sealed class SubdlUploadFixture : AufzeichnenderHandler
+    private sealed class SubdlUploadFixture : RecordingHandler
     {
         /// <inheritdoc />
         protected override HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue)
@@ -4614,7 +4614,7 @@ internal static class Program
     /// ST-26: tvsubtitles.net — <c>add1.php</c> takes the submission, <c>report_bad.php</c> the report.
     /// The page answers BOTH with a page; "thank" means accepted.
     /// </summary>
-    private sealed class TvstUploadFixture : AufzeichnenderHandler
+    private sealed class TvstUploadFixture : RecordingHandler
     {
         /// <inheritdoc />
         protected override HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue)
@@ -4651,7 +4651,7 @@ internal static class Program
     /// ST-26: moviesubtitles.org — <c>add.php</c> takes the submission. This page also answers with
     /// HTTP 200 and a sentence when it rejects ("Movie cannot be uploaded").
     /// </summary>
-    private sealed class MsubUploadFixture : AufzeichnenderHandler
+    private sealed class MsubUploadFixture : RecordingHandler
     {
         /// <summary>Gets how often the film was searched for (must stay 0: the number leads).</summary>
         public int FilmSearches { get; private set; }
@@ -4787,11 +4787,11 @@ internal static class Program
     /// <param name="alt">The handler of the old path.</param>
     /// <param name="neu">The handler of the new path.</param>
     /// <returns>A line for the check.</returns>
-    private static string BodyReport(AufzeichnenderHandler previous, AufzeichnenderHandler fresh)
+    private static string BodyReport(RecordingHandler previous, RecordingHandler fresh)
     {
         if (previous.Calls.Count != fresh.Calls.Count)
         {
-            return previous.Calls.Count + " / " + fresh.Calls.Count + " Anfrage(n)";
+            return previous.Calls.Count + " / " + fresh.Calls.Count + " request(s)";
         }
 
         for (int i = 0; i < previous.Calls.Count; i++)
@@ -4800,11 +4800,11 @@ internal static class Program
             {
                 return "Anfrage " + (i + 1) + ": " + previous.Calls[i].Method + " " + previous.Calls[i].Path
                     + " / " + fresh.Calls[i].Method + " " + fresh.Calls[i].Path
-                    + " — Rumpf " + previous.Calls[i].Body.Length + " B / " + fresh.Calls[i].Body.Length + " B";
+                    + " — body " + previous.Calls[i].Body.Length + " B / " + fresh.Calls[i].Body.Length + " B";
             }
         }
 
-        return previous.Calls.Count + " Anfrage(n), Rumpf equal";
+        return previous.Calls.Count + " request(s), body equal";
     }
 
     /// <summary>
@@ -5230,7 +5230,7 @@ internal static class Program
                 [SubdlEngine.FieldPassword] = CheckPass,
             });
 
-            var fänger = new LoginFänger();
+            var fänger = new LoginCatcher();
             var careContext = new SourceEngineContext(
                 new HttpClient(fänger),
                 NullLogger.Instance,
@@ -5326,7 +5326,7 @@ internal static class Program
             provider.Length == 0 ? "none" : string.Join(", ", provider));
 
         // (3) A source without account answers with a green light — really measured, with its own handler.
-        var fänger = new StatusFänger();
+        var fänger = new StatusCatcher();
         var statusContext = new SourceEngineContext(new HttpClient(fänger), NullLogger.Instance, TimeProvider.System);
         var tvst = SourceRegistry.BuildStatus(statusContext, new PluginConfiguration())
             .Status.FirstOrDefault(s => s.Key == TvstEngine.SourceKey);
@@ -5354,7 +5354,7 @@ internal static class Program
                 [SubdlEngine.FieldApiKey] = checkApiKey,
             });
 
-            var accountFänger = new StatusFänger();
+            var accountFänger = new StatusCatcher();
             var accountContext = new SourceEngineContext(
                 new HttpClient(accountFänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var subdl = SourceRegistry.BuildStatus(accountContext, new PluginConfiguration())
@@ -5416,7 +5416,7 @@ internal static class Program
                   && quota.Contains("SourceSettingsFile", StringComparison.Ordinal)
                   && !quota.Contains("Configuration.ApiKey", StringComparison.Ordinal),
                 "SR-13 (7): no FileEntry outside Sources/ reads a source access datum from the configuration anymore",
-                hit.Count == 0 ? "0 Treffer" : string.Join(", ", hit.Take(3)));
+                hit.Count == 0 ? "0 hits" : string.Join(", ", hit.Take(3)));
         }
         finally
         {
@@ -5484,7 +5484,7 @@ internal static class Program
                 [SubdlEngine.FieldApiKey] = checkApiKey,
             });
 
-            var fänger = new StatusFänger();
+            var fänger = new StatusCatcher();
             var quotaContext = new SourceEngineContext(
                 new HttpClient(fänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var quotaRegistry = SourceRegistry.Build(quotaContext, new PluginConfiguration());
@@ -5496,7 +5496,7 @@ internal static class Program
                   && fänger.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
                   && fänger.Urls.All(u => u.Contains("api_key=" + checkApiKey, StringComparison.Ordinal)),
                 "SR-13 (5)/SR-24: the SourceInfo that carries the quota (SubDL's /me) is asked, with the key from the source file",
-                answer.State + ", " + fänger.Urls.Count + " Anfrage(n)");
+                answer.State + ", " + fänger.Urls.Count + " request(s)");
 
             // (6) A source without an account carries no quota — it says so instead of answering.
             var tvstQuota = SourceRegistry.BuildStatus(quotaContext, new PluginConfiguration())
@@ -5583,7 +5583,7 @@ internal static class Program
     /// A handler that keeps the requested addresses and answers 200 everywhere with a harmless body
     /// The REQUEST is measured, not the answer.
     /// </summary>
-    private sealed class StatusFänger : HttpMessageHandler
+    private sealed class StatusCatcher : HttpMessageHandler
     {
         /// <summary>Gets the requested addresses in the order of the call.</summary>
         public List<string> Urls { get; } = new();
@@ -5680,7 +5680,7 @@ internal static class Program
     /// A handler that holds the login request. Responds with 200 and a body that gives no
     /// information — the test measures the REQUEST, not the response.
     /// </summary>
-    private sealed class LoginFänger : HttpMessageHandler
+    private sealed class LoginCatcher : HttpMessageHandler
     {
         /// <summary>Gets the form-encoded body of the first request to <c>/login</c>.</summary>
         public string LoginBody { get; private set; } = string.Empty;
@@ -5841,7 +5841,7 @@ internal static class Program
               && catalog.AllDownloads.Single(e => e.Provider == SubtitleProvider.OpenSubtitles).Wired
               && config.IsDownloadEnabled(SubtitleProvider.OpenSubtitles),
             "the run asks the fourth source: its switch is on and its endpoint stands in the catalog",
-            "Reihe=" + string.Join(",", runSeries));
+            "sequence=" + string.Join(",", runSeries));
 
         // (8) And it really places the request: a counted fake answers the search, the
         //     consumer key comes from THIS file, the query goes out as imdbid, and
@@ -6001,8 +6001,8 @@ internal static class Program
                 "SeasonNo=" + seasonCount + " singleResult=" + singleCount + " Paar=" + pairCount + " tvst=" + tvstCount + " SourceInfo=" + sourceCount);
 
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(dryFolder997, null, LogLevelMode.Debug);
-            var aufzeichner997 = new AufzeichnerSource();
-            var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });
+            var recorder997 = new AufzeichnerSource();
+            var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(recorder997, null, new[] { "DEU" });
             // The running run passes the FILENAME as name ("…S02E03…"). It is exactly at this point
             // that the season row failed in the real run: without omitting the name, each episode
             // had its own key. The identifier represents the title.
@@ -6013,16 +6013,16 @@ internal static class Program
             var answer3997 = gehuellt997.SearchAsync(episode3997, CancellationToken.None).GetAwaiter().GetResult();
             var answer4997 = gehuellt997.SearchAsync(episode4997, CancellationToken.None).GetAwaiter().GetResult();
             Check(
-                aufzeichner997.Requests.Count == 1
-                && aufzeichner997.Requests[0].Episode == null
-                && aufzeichner997.Requests[0].Season == 2
+                recorder997.Requests.Count == 1
+                && recorder997.Requests[0].Episode == null
+                && recorder997.Requests[0].Season == 2
                 && answer3997.Candidates.Count == 2
                 && answer3997.Candidates.All(k => k.Episode == 3 || k.Episode == 0)
                 && answer4997.Candidates.Count == 2
                 && answer4997.Candidates.All(k => k.Episode == 4 || k.Episode == 0),
                 " dry: two episodes of a season cost ONE fetch, the engine sees no episode, each answerValue carries only its own episode (plus season pack)",
-                "Anfragen=" + aufzeichner997.Requests.Count + " Episode=" + (aufzeichner997.Requests.Count > 0 ? aufzeichner997.Requests[0].Episode?.ToString() ?? "null" : "—")
-                + " Treffer3=" + answer3997.Candidates.Count + " Treffer4=" + answer4997.Candidates.Count
+                "requests=" + recorder997.Requests.Count + " Episode=" + (recorder997.Requests.Count > 0 ? recorder997.Requests[0].Episode?.ToString() ?? "null" : "—")
+                + " hits3=" + answer3997.Candidates.Count + " hits4=" + answer4997.Candidates.Count
                 + " Folgen4=" + string.Join(",", answer4997.Candidates.Select(k => k.Episode)));
 
             // SR-36: the same question runs ONCE. Two callers, one key, one answer —
@@ -6049,7 +6049,7 @@ internal static class Program
                 && !ReferenceEquals(run1.Result, null)
                 && string.Equals(run1.Result.Candidates[0].ReleaseName, run2.Result.Candidates[0].ReleaseName, StringComparison.Ordinal),
                 "SR-36: both callers get the same narrowed answerValue — no empty and no foreign one",
-                "Treffer1=" + run1.Result.Candidates.Count + " Treffer2=" + run2.Result.Candidates.Count);
+                "hits1=" + run1.Result.Candidates.Count + " hits2=" + run2.Result.Candidates.Count);
 
             // (9) The quota is unique per source: the run's preset remains SubDL's answer,
             //     and when asked by key the fourth source answers itself (/infos/user).
@@ -6189,7 +6189,7 @@ internal static class Program
         Check(clientHit.Count == 0,
             "SR-15: the flow asks the SourceInfo for language information, not the panel of a client",
             clientHit.Count == 0
-                ? "0 Treffer in " + flow.Count + " FileEntry(en)"
+                ? "0 hits in " + flow.Count + " file(s)"
                 : string.Join(", ", clientHit));
     }
 
@@ -6292,7 +6292,7 @@ internal static class Program
             Check(a7edSearches1154 == 1 && a7edShelf1154 && a7edSlugCatcher.Urls.Count == 4,
                 "SR-36: the flat hit list names only the slug — it becomes rememberedValue, and three episodes "
                 + "pay ONE search instead of three (one search, three episode pages)",
-                a7edSearches1154 + " Suche(n), " + a7edSlugCatcher.Urls.Count + " Anfrage(n), Regal "
+                a7edSearches1154 + " Suche(n), " + a7edSlugCatcher.Urls.Count + " request(s), Regal "
                 + (a7edGemerkt1154 ?? "leer") + " | " + string.Join(" | ", a7edSlugCatcher.Urls));
 
             var a7edEmptyCatcher = new Addic7edFixture(a7edPage, "<table></table>");
@@ -6321,7 +6321,7 @@ internal static class Program
                   && a7edEmptyAnswers.All(a => a.Fault is null && a.Candidates.Count == 0),
                 "SR-38: twice empty and the title is done for this run — four episodes, two "
                 + "requests, no ErrorMessage",
-                a7edQuestions1155 + " Anfrage(n)");
+                a7edQuestions1155 + " request(s)");
         }
         finally
         {

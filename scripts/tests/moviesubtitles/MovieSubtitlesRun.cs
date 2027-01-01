@@ -1338,7 +1338,7 @@ internal static class Program
             return 1;
         }
 
-        Console.WriteLine($">>> MOVIESUBTITLES OK: {_checks} Pruefungen bestanden");
+        Console.WriteLine($">>> MOVIESUBTITLES OK: {_checks} checks passed");
         return 0;
     }
 

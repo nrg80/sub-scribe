@@ -337,14 +337,14 @@ internal static class Program
             .ConfigureAwait(false);
         Check(hits.Count >= 1 && hits.All(h => h.Id.All(char.IsDigit)),
             "msub: the movie page yields entries, the id is a number",
-            hits.Count + " Treffer: " + string.Join(",", hits.Select(h => h.Id)));
+            hits.Count + " hits: " + string.Join(",", hits.Select(h => h.Id)));
         Check(hits.All(h => string.Equals(h.Language, "en", StringComparison.Ordinal)),
             "msub: the language of an entry comes from ITS flag (en)", string.Join(",", hits.Select(h => h.Language)));
 
         var seasonQuery = await msub.SearchAsync(new SubtitleQuery("Samplemovie", null, null, 1, 1, "EN", 2023, "24811"))
             .ConfigureAwait(false);
         Check(seasonQuery.Count == 0, "msub: a season search yields NOTHING — the source has no seasons",
-            seasonQuery.Count.ToString(CultureInfo.InvariantCulture) + " Treffer");
+            seasonQuery.Count.ToString(CultureInfo.InvariantCulture) + " hits");
 
         var msubUpload = new MovieSubtitlesUploadEndpoint(msubClient, dryRun: true, null);
         byte[] srt = SrtBytes();
@@ -691,7 +691,7 @@ internal static class Program
             new SubtitleQuery("Samplemovie", null, null, 3, 7, lang.Code, 2023, "24811")).ConfigureAwait(false);
         Check(hits.Count == 0,
             cell + ": the season search of the source is empty — moviesubtitles.org has no season",
-            hits.Count.ToString(CultureInfo.InvariantCulture) + " Treffer");
+            hits.Count.ToString(CultureInfo.InvariantCulture) + " hits");
 
         // The same finding also as a rule of the source: its upload endpoint rejects a pack.
         var upload = new MovieSubtitlesUploadEndpoint(client, dryRun: true, null);

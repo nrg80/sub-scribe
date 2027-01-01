@@ -693,7 +693,7 @@ internal static class Program
         Check(
             "QA-12: the show list is fetched once and answered from memory the second time",
             list1.Count > 0 && list2.Count == list1.Count && cacheHandler.Requests == 1,
-            "Eintraege " + list1.Count + ", Anfragen " + cacheHandler.Requests.ToString(CultureInfo.InvariantCulture));
+            "entries " + list1.Count + ", requests " + cacheHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
         var emptyHandler = new CountingHandler { ReplyBody = "<html><body>kein select</body></html>" };
         var emptyClient = new TvSubtitlesClient(new HttpClient(emptyHandler));
@@ -702,7 +702,7 @@ internal static class Program
         Check(
             "QA-12: an empty answer is never remembered — one bad page must not decide the whole run",
             emptyHandler.Requests == 2,
-            "Anfragen " + emptyHandler.Requests.ToString(CultureInfo.InvariantCulture));
+            "requests " + emptyHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
         // A real creation changes the list: the store drops, the next query goes out again.
         var newHandler = new CountingHandler { ReplyBody = listenHtml, ReplyStatus = HttpStatusCode.OK };
@@ -718,7 +718,7 @@ internal static class Program
         Check(
             "QA-12: adding a show drops the remembered list, so its new id is seen",
             newHandler.Requests == 3,
-            "Anfragen " + newHandler.Requests.ToString(CultureInfo.InvariantCulture));
+            "requests " + newHandler.Requests.ToString(CultureInfo.InvariantCulture));
 
         // ---- QA-12: the resolved show id reaches the caller ---------------------------
         // Previously the download resolved the number anew on every search and never wrote it; only
@@ -981,7 +981,7 @@ internal static class Program
             brokenHits.Count > 0
             && brokenHits.All(h => !h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
             && !string.IsNullOrEmpty(brokenClient.LastSeasonPackError),
-            "Treffer=" + brokenHits.Count + " Reason=\"" + (brokenClient.LastSeasonPackError ?? "—") + "\"");
+            "hits=" + brokenHits.Count + " Reason=\"" + (brokenClient.LastSeasonPackError ?? "—") + "\"");
 
         int brokenBefore = brokenHandler.Requests;
         var brokenSecondEpisode = await brokenEndpoint
@@ -994,9 +994,9 @@ internal static class Program
             && brokenHandler.DownloadPages == 1
             && brokenHandler.Requests == brokenBefore
             && File.Exists(Path.Combine(brokenStore, "archive-cache", "tvst.3234.2.en.zip")),
-            "Staffelseiten=" + brokenHandler.SeasonPages + " ZIP-DownloadCountRegex=" + brokenHandler.DownloadPages
-            + " Anfragen vorher/nachher=" + brokenBefore + "/" + brokenHandler.Requests
-            + " Treffer Folge 2=" + brokenSecondEpisode.Count);
+            "seasonPages=" + brokenHandler.SeasonPages + " zipDownloads=" + brokenHandler.DownloadPages
+            + " requests before/after=" + brokenBefore + "/" + brokenHandler.Requests
+            + " hits episode 2=" + brokenSecondEpisode.Count);
 
 // SR-08
 
@@ -1134,7 +1134,7 @@ internal static class Program
         var fm665Zweit = await fm665Client.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
         Check("SR-10/SR-05: the same run does not ask twice — the cache on disk carries the second episode",
             fm665Zweit.Count == 4 && fm665Handler.Requests == 3,
-            "Anfragen " + fm665Handler.Requests);
+            "requests " + fm665Handler.Requests);
 
         // The NEXT run: new client, new cache instance, same directory, one handler that
         // counts every request — the zip must not even reach it.
@@ -1145,7 +1145,7 @@ internal static class Program
         var fm665Platte = await fm665ZweitClient.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
         Check("SR-10: the nextItem run reads the season ZIP from disk — 0 requests",
             fm665ZweitHandler.Requests == 0 && fm665Platte.Count == 4,
-            "Anfragen " + fm665ZweitHandler.Requests + ", Eintraege " + fm665Platte.Count);
+            "requests " + fm665ZweitHandler.Requests + ", entries " + fm665Platte.Count);
 
 // CF-22
         var fm766Member = await fm665ZweitClient.DownloadPackMemberAsync(3234, 2, "en", 0).ConfigureAwait(false);
@@ -1317,7 +1317,7 @@ internal static class Program
         Check("RS-17 (e): if the overview does not list the language, the ZIP button is not pressed at all",
             fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.SeasonPages == 0
             && fm943Handler.DownloadPages == 0 && fm943Handler.EpisodePages == 0,
-            "Treffer " + fm943De.Count + ", Uebersicht " + fm943Handler.EpisodeListPages
+            "hits " + fm943De.Count + ", overview " + fm943Handler.EpisodeListPages
             + ", Staffelseite " + fm943Handler.SeasonPages + ", ZIP " + fm943Handler.DownloadPages
             + ", Folgenseite " + fm943Handler.EpisodePages);
         Check("RS-17: the reason names the overview, not a missing ZIP",
@@ -1331,7 +1331,7 @@ internal static class Program
         Check("RS-17: the second episode of the same season does not press the broken button again",
             fm943DeNochmal.Count == 0 && fm943Handler.SeasonPages == fm943ZipBefore
             && fm943Handler.EpisodePages == 0,
-            "ZIP-Abrufe " + fm943Handler.SeasonPages + " (vorher " + fm943ZipBefore + ")");
+            "zip fetches " + fm943Handler.SeasonPages + " (vorher " + fm943ZipBefore + ")");
 
         // Counter-check: a language the overview NAMES keeps its path unchanged — and costs
         // no extra fetch (the overview is read only after an empty grab).
@@ -1369,7 +1369,7 @@ internal static class Program
 
         Check("RS-17 (e): a language the overview names keeps its path — first look, then access",
             fm943En.Count > 0 && fm943EnHandler.EpisodeListPages == 1 && fm943EnHandler.SeasonPages == 1,
-            "Treffer " + fm943En.Count + ", Uebersicht " + fm943EnHandler.EpisodeListPages
+            "hits " + fm943En.Count + ", overview " + fm943EnHandler.EpisodeListPages
             + ", Staffelseite " + fm943EnHandler.SeasonPages);
         Check("RS-17: both readers share ONE fetch of the season page, and invalidation clears both",
             tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
@@ -1419,11 +1419,11 @@ internal static class Program
         if (_failures > 0)
         {
 
-            Console.WriteLine($">>> TVSUBTITLES: {_failures} von {_checks} Pruefungen fehlgeschlagen");
+            Console.WriteLine($">>> TVSUBTITLES: {_failures} of {_checks} checks failed");
             return 1;
         }
 
-        Console.WriteLine($">>> TVSUBTITLES OK: {_checks} Pruefungen bestanden");
+        Console.WriteLine($">>> TVSUBTITLES OK: {_checks} checks passed");
         return 0;
     }
 
