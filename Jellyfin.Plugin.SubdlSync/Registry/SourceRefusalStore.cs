@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// TM-19 (operator approval 18.11.2026: "Ok", after the question "Yes but do we not also create
 /// at tvst?"): the **no of a source** is remembered together with the signature of the track, so that the same track is not
 /// asked again in every run.
 /// <para>
@@ -382,7 +381,6 @@ public static class SourceRefusalStore
     /// of <c>subPos</c>, language tag, content signature and reason wording. Other sources stay open.
     /// <para>
     /// The title lock (<see cref="TitleFailureStore"/>), the title pause and the title ladder
-    /// also close the title file-wide, but they are kept there and are not refusals.
     /// This method asks only the source-refusal table; because <see cref="ShouldRemember"/>
     /// only stores <see cref="Api.UploadVerdict.Refused"/>, pauses/NoVerdict never land here.
     /// </para>

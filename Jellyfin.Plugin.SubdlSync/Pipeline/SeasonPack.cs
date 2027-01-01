@@ -186,7 +186,6 @@ public static partial class SeasonPack
     /// <param name="season">Season number.</param>
     /// <param name="language">SubDL language code.</param>
     /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <returns>Pack title, also used as the download's ZIP name stem.</returns>
     public static string ReleaseLabel(string? seriesName, string imdbId, int season, string language, bool hearingImpaired)
     {
         string title = string.IsNullOrWhiteSpace(seriesName) ? imdbId : seriesName!.Trim();

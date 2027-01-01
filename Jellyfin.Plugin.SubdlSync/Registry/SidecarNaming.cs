@@ -194,7 +194,6 @@ public static class SidecarNaming
 // DL-20
         string slotSuffix = "."
             + slot.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-        // UP-08: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
         // case ("Movie.deu.01.srt"). Jellyfin accepts two letters, and T and B alike (measured on
         // its file name reader, which checks against TwoLetter, both ThreeLetter and the name);
         // T is chosen so that disk, store and client all say the same.
@@ -291,7 +290,6 @@ public static class SidecarNaming
     /// <summary>
     /// True when a name token marks a hearing-impaired variant rather than a language.
     /// <para>
-    /// Only <c>sdh</c> qualifies. The earlier rule also accepted <c>hi</c>, which is wrong on two
     /// counts: <c>hi</c> is the ISO 639-1 code for <b>Hindi</b> — the mapper maps <c>hin</c> to
     /// <c>HI</c>, so a real Hindi subtitle named <c>Movie.hi.srt</c> was read as a hearing-impaired
     /// marker and, because no language token preceded it, dropped entirely. And nothing in this
@@ -422,7 +420,6 @@ public static class SidecarNaming
         int end = parts.Length - 1;
 
         // DL-27: the numbered slot sits LAST and the markers come BEFORE the language token. A
-        // slot is 1-2 digits ("<base>.<lang>.02.srt"), which is also how it is told apart from a
         // 2-letter language or from a marker token. DL-20: the writer always writes TWO digits
         // ("01", not "1"), and this reader accepts both widths, so names written before the switch
         // keep parsing and the migration does not need a compat shim.
@@ -450,10 +447,8 @@ public static class SidecarNaming
             end--;
         }
 
-        // An explicit "und" is a STATEMENT, not an unresolvable token: ISO 639-2 "undetermined".
         // It therefore has to reach the callers as Lang == null — the same shape an unlabelled
         // "<base>.srt" produces — because that is the ONLY shape the language detection reacts to
-        // (UploadPipeline: `if (looseLangResolved == null)` → resolve-und switch, 2 KB floor,
         // QaGates.DetectLanguage). Read as a code instead, MapToSubdl falls back to the first two
         // letters and invents "UN": detection never runs, and the file counts as the language "UN".
         // The other wrong direction is the null TUPLE below (not a sidecar at all) — the file would
@@ -534,9 +529,7 @@ public static class SidecarNaming
     /// file system.
     /// </para>
     /// <para>
-    /// What is NOT here is deliberate: a stream without a path is no file, and `und` is no
     /// language — both become <c>null</c> instead of being guessed. A name Jellyfin does not
-    /// recognize as a subtitle is missing from this list; it is then also missing for coverage,
     /// which is the safe direction (ask again instead of wrongly concluding).
     /// </para>
     /// </summary>

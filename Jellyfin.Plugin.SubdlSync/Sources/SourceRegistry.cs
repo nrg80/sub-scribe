@@ -169,7 +169,6 @@ public sealed class SourceRegistry
         SourceSettingsSeed.Ensure(context.DataFolder, config);
 
         // ST-28: carry over the direction switches where they still sit in the plugin configuration.
-        // A marker of its own so that the carry-over also reaches an instance whose migration
         // (ST-27) ran long ago.
         var moveDirections = SourceSettingsSeed.EnsureDirectionSwitches(context.DataFolder, config);
         _ = SourceSettingsSeed.EnsureSubdlSwitches(context.DataFolder, config);   // ST-28

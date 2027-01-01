@@ -59,7 +59,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// languages inside (measured 27.12.2026). Each row names its own language and the engine sorts the
 /// answer by that; the per-language check of the candidates stays unchanged (SR-15).
 /// </para>
-/// </summary>
 public sealed class SubsourceEngine : ISourceEngine
 {
     /// <summary>The key of this source — the same value the inventory keeps.</summary>

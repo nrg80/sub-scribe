@@ -149,7 +149,6 @@ public sealed class GlobalRateLimiter
     //
     //
     // The anchor is STATIC: upload and download share `UploadsPerHour` (one field, one
-    // rate), so they also share the anchor — otherwise each direction would pay its own
     // rhythm and the sum would sit above the setting. It counts only REAL transfers
     // (QA-11/UP-39): a track without a transfer does not set it, so the next one starts
     // without waiting.

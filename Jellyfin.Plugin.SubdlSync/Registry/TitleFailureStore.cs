@@ -204,7 +204,6 @@ public static class TitleFailureStore
                 }
 
                 // TM-18: a lock resting on evidence is no lock. It falls away here
-                // (also from the store, so that the count does not keep running).
                 if (EvidenceReasons.Any(e => string.Equals(e, row.Reason, StringComparison.OrdinalIgnoreCase)))
                 {
                     var previous = db.TitleFailureRows.FirstOrDefault(r => r.Id == id);

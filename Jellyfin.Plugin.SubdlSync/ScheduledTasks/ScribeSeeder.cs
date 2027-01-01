@@ -255,10 +255,8 @@ public sealed class ScribeSeeder
         };
         LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan started ({Direction})", dirLabel);
 
-
         // RT-03: requirement marker added for traceability.
         // RT-03: selected libraries resolve to their media PATHS, so a
-        // selection also covers a library nested inside another one.
         var scope = LibraryScope.Create(_libraryManager, config.SelectedLibraries, _logger);
 
         // RT-04 (24.09.2026): the selected-library scope is a HARD gate for
@@ -436,7 +434,6 @@ public sealed class ScribeSeeder
                 // QA-02 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
                 // reason: `IsDownloadTodo` below asks `MissingLanguagesOf`, which reads the language
-                // of a track through `LanguageMapper` — for an untagged or `und` track that answer
                 // is "not present", so the item is queued and searched for a language its container
                 // demonstrably carries. Only a resolution that has already happened can change that
                 // answer. The pipeline's own gate stays for the upload direction and for a directed
@@ -779,7 +776,6 @@ public sealed class ScribeSeeder
     // RT-03 (24.09.2026): the old parent-walk / name-only resolvers
     // (IsInSelectedLibrary / IsInLibrary) are GONE — replaced by LibraryScope,
     // which matches the item PATH against the selected libraries' locations and
-    // therefore also works when libraries are nested. Do not re-add a
     // name-only scope check: it silently selects nothing for an inner library.
 
     // ── Seeder prefilter (12.09.2026, user decision "only actual todo in queue") ──
@@ -1419,14 +1415,11 @@ public sealed class ScribeSeeder
         return pendingList;
     }
 
-
     /// <summary>
-    /// QA-02 (user decision 30.09.2026): gives an untagged or <c>und</c> subtitle track its real
     /// language code, in the container and in the registry.
     /// <para>
     /// This runs in the SCAN, before <see cref="IsDownloadTodo"/> decides whether the item is
     /// queued. That order is the entire point: the queue gate reads a track's language through
-    /// <see cref="LanguageMapper"/>, which answers "absent" for an untagged or <c>und</c> track —
     /// so the item was queued and searched for a language it was carrying all langs. A resolution
     /// that has not happened yet cannot change that answer.
     /// </para>
@@ -1873,8 +1866,6 @@ public sealed class ScribeSeeder
             return new SidecarObservation(0);
         }
     }
-
-
 
     private static QueueItem Clone(QueueItem qi) => new()
     {

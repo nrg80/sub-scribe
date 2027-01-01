@@ -43,8 +43,6 @@ public sealed class Subf2mClient
     /// <summary>The site's address.</summary>
     public const string BaseUrl = "https://subf2m.co";
 
-
-
     /// <summary>Ordinal words of the season pages, as the site writes them.</summary>
     private static readonly string[] Ordinal =
     {
@@ -343,7 +341,6 @@ public sealed class Subf2mClient
     /// </summary>
     /// <param name="entries">The entries read.</param>
     /// <param name="siteCode">The wanted code in the path.</param>
-    /// <returns>True when the page carries this language (also for an empty list).</returns>
     public static bool LanguageMatches(IReadOnlyList<Subf2mEntry> entries, string siteCode)
     {
         if (entries.Count == 0)

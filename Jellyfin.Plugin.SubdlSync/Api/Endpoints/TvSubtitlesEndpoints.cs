@@ -109,8 +109,6 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // so that the next run does not have to fetch the show list at all (TM-15).
         _client.LastResolvedShowId = showId.Value;
 
-
-
 // SR-08
         var hits = new List<SubtitleHit>();
         var hiHits = new List<SubtitleHit>();
@@ -350,7 +348,6 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
 /// <summary>
 /// TM-11: the tvsubtitles.net upload endpoint. The site is written by a form, so the ticket is turned
 /// into the form's fields (TM-10) and sent as multipart. A dry run builds the same body and sends
-/// nothing — which is also the default, so a mis-wired caller cannot upload by accident.
 /// </summary>
 public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
 {

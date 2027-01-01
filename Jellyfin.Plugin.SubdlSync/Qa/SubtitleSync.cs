@@ -113,9 +113,7 @@ public static class SubtitleSync
     /// 05.12.2026 a subtitle of a DIFFERENT episode came through the
     /// old threshold 2.0 with three segments and t = 2.11.
     /// <para>
-    /// Operator decision 07.12.2026, verbatim: "offset and segments also come in through ads.
     /// The fit's job is not to sort out wrong subtitles." That removes the
-    /// justification for 3.0: segments and offset also arise from ad breaks in the
     /// recording, and sorting out a foreign subtitle is the candidate selection's job, not
     /// the fit's. Measured in the run of 07.12.2026 (10:50–11:58), the threshold 3.0 rejected thirty cases;
     /// their t values lay between 0.00 and 2.71, at 2.0 nine of them would have passed.
@@ -447,7 +445,6 @@ public static class SubtitleSync
 
         return Apply(fit, srtText);
     }
-
 
     /// <summary>
     /// DL-19: the application of a successful fit — refusals, limit, shift per line and

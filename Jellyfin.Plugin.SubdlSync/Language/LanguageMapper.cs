@@ -31,7 +31,6 @@ namespace Jellyfin.Plugin.SubScribe.Language;
 /// <para>
 /// UP-09: an unknown code is no longer guessed. Until 12.3.8.86 <see cref="MapToSubdl"/>
 /// cut off the first two letters — <c>FIJ</c> (Fijian) became <c>FI</c>
-/// (Finnish), <c>und</c> became <c>UN</c>. A valid code for the wrong language is
 /// worse than none: the search runs, finds nothing and reports nothing.
 /// </para>
 /// </remarks>
@@ -189,7 +188,6 @@ public static class LanguageMapper
     /// UP-09: does this code name a language — or precisely its absence?
     /// </summary>
     /// <param name="code">A language code.</param>
-    /// <returns>True for <c>und</c>, <c>mul</c>, <c>mis</c> and <c>zxx</c>.</returns>
     public static bool IsNoLanguage(string? code)
         => !string.IsNullOrWhiteSpace(code) && NoLanguageCodes.Contains(code.Trim());
 

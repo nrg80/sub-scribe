@@ -17,7 +17,6 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// TM-13 (operator order 15.11.2026: "Reup and cross-contamination shall be prevented. So also
 /// purely reup from tvst to tvst. No reup from subdl to subdl"): which sources may still take THIS
 /// subtitle, decided in ONE place.
 /// <para>
@@ -31,7 +30,6 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// </list>
 /// <para>
 /// ST-45 (statement 23.11.2026: "One rule instead of 3 is better. It is more about formulating the code
-/// so that it also works with a fourth, fifth, etc... endpoint"): the gate no longer
 /// enumerates sources. It gets a list of <see cref="UploadTarget"/> and walks it; the one rule stands
 /// in <see cref="Provenance.MayUpload"/> and applies to every target alike. Whoever builds the list
 /// asks the registry (<see cref="TargetsFrom"/>) — a fourth engine hanging there is thereby

@@ -70,7 +70,6 @@ public class ScribeDownloadTask : IScheduledTask
         // owns all scheduled fires (diced per-installation anchors + jitter). OnArrival =
         // watcher only; Manual = dashboard only. JF persists these defaults once at first
         // registration; existing installs must have their stored DailyTrigger cleared once
-        // (the coordinator also clears stale triggers at startup).
         return []; // empty — scheduled fires come from ScribeSchedulerCoordinator only
     }
 

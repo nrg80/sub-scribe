@@ -70,7 +70,6 @@ public sealed class ArchiveDiskCache
     private Configuration.LogLevelMode _mode;
 
     /// <summary>Initializes a new instance of the <see cref="ArchiveDiskCache"/> class.</summary>
-    /// <param name="logger">Optional logger; may also be attached later via <see cref="Attach"/>.</param>
     /// <param name="mode">Log level the cache reports at; default is the plugin's Debug mode.</param>
     public ArchiveDiskCache(Microsoft.Extensions.Logging.ILogger? logger = null, Configuration.LogLevelMode mode = Configuration.LogLevelMode.Debug)
     {

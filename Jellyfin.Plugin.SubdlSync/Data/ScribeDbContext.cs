@@ -1660,7 +1660,6 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Debug(_logger, "[Sub Scribe-DB] language values: all inside the canon (UP-08)");
             }
 
-
             // ST-19: the block that cleared the media row's attachment stamps (schema 16 migration) has
             // fallen away with the columns themselves — the stamps now stand as `file` rows in the
             // mark matrix. The language conversion itself stays untouched (known behaviour).
@@ -2412,7 +2411,6 @@ public sealed class ScribeSqliteContext : DbContext
     /// 10.0.11: the entry stays in the tracker and the next save throws the same exception. Only
     /// <see cref="ChangeTracker.Clear"/> drops it, which is why every tracked row is captured first
     /// and re-attached afterwards (as <c>Added</c>/<c>Modified</c>/<c>Deleted</c>/<c>Unchanged</c>).
-    /// The row cache of the areas points at these same instances, so re-attaching them is also what
     /// keeps "read a row, mutate it, save it" working — an untracked cached row would make a later
     /// save silently write nothing.
     /// </para>
@@ -2737,7 +2735,6 @@ public sealed class ScribeSqliteContext : DbContext
     /// half-written state.
     /// </para>
     /// <para>
-    /// The mode is stored IN the file, so this is a one-time change per database. It is also the
     /// reason the reset and restore paths must checkpoint before they copy the file: in WAL the
     /// committed writes sit in the side journal until a checkpoint, and a copy that ignores it is a
     /// backup missing everything since the last one.
@@ -3152,7 +3149,6 @@ public sealed class ScribeSet<TEntity>
                 }
                 catch (InvalidOperationException)
                 {
-                    // Not tracked is also detached.
                 }
             }
 
@@ -3525,7 +3521,6 @@ public sealed class ScribeSet<TEntity>
     {
         // ST-49: a yes/no question loads no area. `Rows()` pulls the WHOLE table into the
         // context — via `Exists` the content check asked for a text and afterwards held
-        // every track and every sidecar. First what already stands in the context (also rows not yet
         // written), then the database without tracking.
         var compiled = predicate.Compile();
         lock (_db.Gate)

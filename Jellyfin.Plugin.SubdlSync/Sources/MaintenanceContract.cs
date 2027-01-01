@@ -321,7 +321,6 @@ public sealed record SourceQuotaAnswer(
 
 /// <summary>
 /// SR-13: the THIRD, narrow contract — the self-report of a source. Operator decision
-/// 24.11.2026: "That could also be brought into the maintenance/status engine." Until then the
 /// status page built its clients itself and read the credentials from the plugin configuration; now
 /// it asks every source how it stands and only paints tiles.
 /// <para>
@@ -343,7 +342,6 @@ public interface ISourceStatus
     /// that then reads differently from the tile next to it.
     /// </summary>
     string Name { get; }
-
 
     /// <summary>
     /// Gets this light's own timeout (SR-47).

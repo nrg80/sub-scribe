@@ -25,7 +25,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 /// with a hand-kept list drifts apart from the store with the next language that is added there.
 /// </para>
 /// <para>
-/// Two measured details of the API: <c>language=fil</c> (Filipino) also returns native Tagalog
 /// (<c>tl</c>), and an unknown code is not refused — it answers rows in whatever language, so every
 /// hit's own <c>language</c> field is checked.
 /// </para>

@@ -47,7 +47,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// carries its language itself — it is therefore ALWAYS checked on the entry.</description></item>
 /// <item><description>There is NO episode parameter: <c>episode=1</c> and <c>episode=6</c> return
 /// the same rows. The episode stands in the release name (<c>releaseInfo[0]</c>, e.g.
-/// <c>06 In der Hoehle des Loewen</c>) — that is where <see cref="SubsourceEngine"/> reads it.</description></item>
 /// <item><description>A season pack is NOT recognisable from <c>files</c> (there it reads <c>null</c>
 /// even for a real pack); the feature is the release name, which names a season and no
 /// episode.</description></item>
@@ -463,8 +462,6 @@ public sealed class SubsourceClient
         => response.Headers.TryGetValues(name, out IEnumerable<string>? values)
             ? values.FirstOrDefault()
             : null;
-
-
 
     /// <summary>
     /// SR-24: does the hourly or the daily bucket of this response stand at 0? Then the source is paused for the

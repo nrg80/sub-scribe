@@ -44,7 +44,6 @@ public sealed class DownloadSearchTracker
     /// <param name="db">Database context.</param>
     /// <param name="logger">Optional logger.</param>
     /// <summary>
-    /// RS-18 (operator instruction 09.12.2026: "The empty gap would then also have to be adjusted or
     /// the functions merged"): ONE answer to "when is this entry asked again?" — the cadence that
     /// currently applies to it.
     /// <para>
@@ -198,7 +197,6 @@ public sealed class DownloadSearchTracker
     /// <summary>
     /// RS-17 (operator instruction 09.12.2026: "Maybe one can skip the sources that were
     /// successful within the refetch deadline"): remembers that ONE source has asked this entry
-    /// — also when the total stamp fails because another source was missing.
     /// Without this marker nobody knows who has already seen the entry, and the next round
     /// asks everyone again.
     /// </summary>

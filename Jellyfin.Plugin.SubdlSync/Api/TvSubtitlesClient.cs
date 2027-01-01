@@ -56,15 +56,11 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
-
-
     /// <summary>SR-37: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
     public const string ShowYearsScope = "page:tvst:shows-years";
 
     /// <summary>SR-37: one hour, like the plain series list.</summary>
     public static readonly TimeSpan ShowYearsLifetime = TimeSpan.FromHours(1);
-
-
 
     /// <summary>
     /// ST-25: the browser identifier this module sends langs even in a session of its own. Without it the
@@ -326,7 +322,6 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// QA-12 (operator instruction 17.11.2026: "Do we store the series and movieid of tvst?" — yes,
-    /// and also on download): the number the last search found in the series list.
     /// <para>
     /// Why it stands here: the endpoint resolves the number while searching and so far needed it only
     /// for the one fetch. Only the upload route could write it (<c>the page of the title question</c>) — which is why
@@ -712,12 +707,10 @@ public sealed class TvSubtitlesClient
 
     /// <summary>
     /// TM-15 (operator decision 15.11.2026, sharpened: "Fuzzy search after all. But
-    /// upper/lower case. And = und. Spaces more or less. Keep similarity strict"): the
     /// name on which two series names are compared — and the ONLY three adjustments that
     /// are allowed.
     /// <list type="bullet">
     /// <item><description>Upper/lower case does not count.</description></item>
-    /// <item><description><c>&amp;</c>, <c>and</c> and <c>und</c> count as the same word — as a word,
     /// not as a sequence of letters: "Rundschau" does not become "Randschau".</description></item>
     /// <item><description>Several or missing spaces do not count; every run of whitespace becomes
     /// a single space.</description></item>
@@ -755,7 +748,6 @@ public sealed class TvSubtitlesClient
     /// adjustments from <see cref="NormalizeShowName"/> and otherwise equality.
     /// <para>
     /// The former "contains" stage is GONE (operator decision 15.11.2026: "Keep similarity strict",
-    /// "Tmdb title also leads for duplicate entries"). It was the reason why a TMDb title the site
     /// spells differently silently pointed at a NAME-SIMILAR duplicate entry — and thereby at the
     /// wrong series, whose number would then have been in the store.
     /// </para>
@@ -1693,7 +1685,6 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
 
-
     /// <summary>
     /// SR-08: the entries of the season ZIP of one language. Empty when the site carries no ZIP for this
     /// language or it is not readable; the reason then sits in
@@ -2628,7 +2619,6 @@ public sealed class TvSubtitlesClient
         // never gets this far, which keeps the rule "a dry run changes nothing" intact.
         _showsCache = null;
 
-        // SR-34: the series list also lives in the shared page shelf; drop that row too so the
         // follow-up search after creating cannot be answered by the old list.
         ApiSearchCache.Remove(HtmlShelf.Scope, HtmlShelf.KeyOf(BaseUrl + "/add.html"));
 

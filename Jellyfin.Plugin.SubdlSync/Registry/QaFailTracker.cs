@@ -261,7 +261,6 @@ public sealed class QaFailTracker
     public void RecordSuccess(string itemId, string language)
     {
         // The stored language is the UPPER-CASE form the key builder wrote, so the comparison is
-        // ordinal and exact. It must not become a case-insensitive one: OrdinalIgnoreCase would also
         // match a row stored in another case, which the previous engine's exact EQ never did.
         // ST-19: the evidence hangs off the file; without it there is nothing to take back.
         SourceStore.ClearBadApples(_db, SourceStore.FileSubjectOfItem(_db, itemId), language);

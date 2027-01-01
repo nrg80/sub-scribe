@@ -1901,7 +1901,6 @@ public static class IdModel
         };
     }
 
-
     // ---------------------------------------------------------------- Write new rows
 
     private static void InsertPack(
@@ -2181,7 +2180,6 @@ public static class IdModel
         => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d) ? d : null;
 
     // The timestamps go into the file in the shape in which the store keeps them (the same one that
-    // Microsoft.Data.Sqlite also writes for a DateTime). NO ToUniversalTime: a value read from the legacy
     // inventory is already UTC, and a second shift by the zone offset would be an error
     // that looks like a correct time (measured: one hour off on a CET host).
     private static object NullableIso(DateTime? moment)

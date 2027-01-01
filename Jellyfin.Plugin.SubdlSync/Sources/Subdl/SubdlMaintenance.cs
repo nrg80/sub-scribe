@@ -31,7 +31,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 /// <para>
 /// The boundary rules apply: the HttpClient is PASSED IN (no own one, no own handler), there is
 /// no access to the store, pipeline or our identifiers, and only neutral data leaves the boundary.
-/// Login happens on first use, not in the constructor — the registry is also built for runs
 /// that never reach the follow-up.
 /// </para>
 /// </summary>

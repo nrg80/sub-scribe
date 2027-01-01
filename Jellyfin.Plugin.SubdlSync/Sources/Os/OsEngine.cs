@@ -563,7 +563,6 @@ public sealed class OsEngine : ISourceEngine
         try
         {
             // MEASURED: the file identifier MUST stand here. With the set identifier the source
-            // also answers 200 with a valid SRT, deducts the quota and delivers a completely foreign
             // subtitle — the error looks like a success.
             // SR-19: the conversion stands in the order (only sources with this capability get it
             // filled in). Without it the fetch goes out unchanged.

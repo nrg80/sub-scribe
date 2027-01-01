@@ -171,7 +171,6 @@ public sealed class CachedSearchEngine : ISourceEngine
             LogUtil.Detail(_logger, "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} candidate(s), no request spent (SR-34)",
                 _scope, key, kept.Candidates.Count);
 
-            // : a row from the store also carries the whole season — the caller's
             // episode is narrowed out exactly as with a freshly fetched response.
             return Narrow(kept, request);
         }

@@ -246,7 +246,6 @@ public sealed class MsubMovieResolver
         ContentHashRegistry registry, string? mediaHash, string? mediaPath, int movieId)
         => registry.SetMsubMovieId(mediaHash, mediaPath, movieId);
 
-    /// <summary>
     /// ST-17/TM-16: what the log line may say about storing — and what it may not.
     /// <para>
     /// Measured 16.11.2026 (jf-test 02:51): `[moviesubtitles] ?: 'Sample Film' (2015) is

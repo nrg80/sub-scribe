@@ -69,7 +69,6 @@ public sealed class WyzieEngine : ISourceEngine
     /// <summary>
     /// Field: take machine-translated rows as well. Off is the default — then the search sends
     /// <c>machine=exclude</c> and the service drops its own AI rows and the machine-translated
-    /// provider files before paging (operator instruction 20.12.2026: "ai flag also as toggle
     /// box. default off").
     /// </summary>
     public const string FieldAiTranslations = "aiTranslations";

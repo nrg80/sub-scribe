@@ -24,7 +24,6 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 /// <see cref="MovieSubtitlesClient"/>.
 /// <para>
 /// This source knows movies only: it searches by name (and compares title AND year strictly) and it
-/// knows no season containers. Since SR-32 it also reports: the entry page carries a "Report bad"
 /// form at <c>report_bad.php</c>, so <see cref="SourceCapabilities.CanReport"/> is true and
 /// <see cref="ReportAsync"/> sends through it.
 /// <para>

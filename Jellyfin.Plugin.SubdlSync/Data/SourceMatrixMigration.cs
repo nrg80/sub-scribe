@@ -109,7 +109,6 @@ public static class SourceMatrixMigration
 
             // ST-19: THE CONDITION IS THE CONTENT, NOT THE MARKER. As long as a wide
             // mark column stands anywhere, there is something to import; when all are gone, the run is done and a
-            // second start does nothing (idempotent). That way an aborted run is also caught up on the next
             // start instead of counting as "done" forever.
             // ST-19: the same applies to the last two remnants of a second legacy set — the legacy table
             // `source_marks` and the id column `SubdlId` on `embeds`/`sidecars`. If one of them still stands,
@@ -1242,7 +1241,6 @@ public static class SourceMatrixMigration
     /// number of remnants still waiting for an import. The format switch (SR-04) thereby checks
     /// that the new file really carries the predecessor's marks.
     /// <para>
-    /// ST-19: since 21.11.2026, "remnants" also means the legacy table <c>source_marks</c> — a second
     /// mark table in the new file would be the same duplicate set as a wide column.
     /// </para>
     /// </summary>

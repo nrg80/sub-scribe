@@ -50,7 +50,6 @@ public static class QaGates
         /// <summary>Longest cue duration in ms.</summary>
         public long MaxCueMs;
 
-
     }
 
     /// <summary>
@@ -61,7 +60,6 @@ public static class QaGates
     /// useless as a condition. Measured 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
     /// `www.moviesubtitles.org` — exactly one such line per file, as the last block.
     /// <para>
-    /// SR-25 (operator instruction 02.12.2026: "Please also remove Addicte7ed.com together with the mst and
     /// tvst banners"): addic7ed.com stands as the third host on the list. Measured
     /// 02.12.2026 on 31 stored subtitles from opensubtitles.com: exactly one carried such a
     /// line (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). It is recognised like the

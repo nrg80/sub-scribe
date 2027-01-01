@@ -80,10 +80,8 @@ public static class MarkKind
 /// </summary>
 public static class SourceStore
 {
-    /// <summary>Source name, as <see cref="PackEntity.SubdlSource"/> also carries it.</summary>
     public const string Subdl = "subdl";
 
-    /// <summary>Source name, as <see cref="PackEntity.TvSubtitlesSource"/> also carries it.</summary>
     public const string TvSubtitles = "tvsubtitles";
 
     /// <summary>The third source. The same value as <c>Api.Endpoints.Provenance.MovieSubtitles</c> — the store layer names it itself so that it does not depend on the API layer.</summary>
@@ -877,7 +875,6 @@ public static class SourceStore
             .ToList();
 
         // UP-44: if there is no row, the mark is read on the bare key — the same place
-        // where it is also written without a row.
         if (subjects.Count == 0)
         {
             return MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind };

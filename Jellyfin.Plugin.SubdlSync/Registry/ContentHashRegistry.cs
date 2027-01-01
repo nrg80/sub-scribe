@@ -514,7 +514,6 @@ public sealed class ContentHashRegistry : IDisposable
 
         if (!string.IsNullOrEmpty(mediaHash))
         {
-            // The path comes langs: a newly created row can afterwards also be found via it.
             EnsureFile(
                 mediaHash,
                 path: string.IsNullOrWhiteSpace(mediaPath) ? null : mediaPath,
@@ -2007,7 +2006,6 @@ public sealed class ContentHashRegistry : IDisposable
 
     /// <summary>
     /// SR-05 (operator specification 20.11.2026): the same map, but for ONE source. Since tvsubtitles.net
-    /// builds packs as well, the unfiltered map answers the question wrongly: it also names pairs
     /// that are packed only at the OTHER source — the tvst plan would then have held a season for done
     /// for which tvst never saw a container.
     /// </summary>
@@ -2846,7 +2844,6 @@ public sealed class ContentHashRegistry : IDisposable
     //
     // `PruneOrphanedPacks` (UP-23/ST-03/ST-19) deleted every pack row whose container identifier
     // carried no subtitle row — and with it the verdict and the evidence of the source (`ForgetSubject`). The
-    // measure was wrong: an identifier is also missing when the read-back of the published
     // list has not run yet (SR-28) or when the source names no identifier (UP-14: then
     // the NAME stands there). Measured over three days 01.–03.12.2026: the run referred to packs that
     // stood above, because `HasPack` only asks "marker there and no refusal" — and the cleanup took
@@ -3085,7 +3082,6 @@ public sealed class ContentHashRegistry : IDisposable
     /// and on asking whether a receipt at one source blocks the others: "Yes" — so no, the
     /// others stay open. What is at one source may go to a second; that is the distribution
     /// of our own text and the purpose of the plugin. The receipt is therefore asked per target
-    /// (<see cref="IsSidecarUploadedTo"/>). Mere sighting also does not count: the seeder sees every
     /// loose file once, including our own.
     /// </summary>
     /// <param name="contentHash">The content sum of the subtitle.</param>
@@ -3544,7 +3540,6 @@ public sealed class ContentHashRegistry : IDisposable
             return false; // no track evidence to which the marker could be mapped to a source
         }
 
-        // The same question that the chain also poses per track: has THIS source finished this track?
         // Cost: one row read per track — once per item in the head of the run, not per candidate.
         return tracks.All(track => IsEmbedTerminalFor(mediaHash, track.SubPos, provider));
     }
@@ -4023,7 +4018,6 @@ public sealed class ContentHashRegistry : IDisposable
             .Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals, listing, listDirectory)
             .Open(required);
 
-
     /// <summary>
     /// ST-02 (A): sidecar rows whose stored file path no longer exists.
     /// <para>
@@ -4082,7 +4076,6 @@ public sealed class ContentHashRegistry : IDisposable
     /// can name. An untagged track is invisible to that list BY CONSTRUCTION — the shared reader
     /// (<c>SidecarNaming.EmbeddedTracks</c>) drops every position whose tag does not map — so a row
     /// for such a track looked "stale" on every single run and was deleted. That destroyed two
-    /// kinds of work: the uploader's own verdict (<c>rejected / und-too-small</c>, stored with
     /// Language="UN") and the detection attempt record, both of which exist precisely for the
     /// tracks that cannot be resolved. Losing the first re-opens a settled question; losing the
     /// second re-opens the media file. Neither is this method's business.
@@ -4333,7 +4326,6 @@ public sealed class ContentHashRegistry : IDisposable
 
     /// <summary>
     /// UP-40 (operator instruction 17.11.2026: "The intention has already been communicated several
-    /// times. It is a verdict, close pair."): a stored verdict closes the pair — also for a
     /// sidecar file whose ruling hangs on the CONTENT and not on a position. UP-36 long ago fixed the
     /// same final state for embedded tracks; the pair question lacked the counterpart because
     /// it only read upload markers. Consequence in production (17.11.2026, `Best.Medicine.S02E06`): five times

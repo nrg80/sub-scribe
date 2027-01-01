@@ -93,7 +93,6 @@ public static class SeasonPurge
             // ---- season level: containers, membership, verdict ----------------------------
             var packs = db.PackRows.Where(p => p.ImdbId == id && p.Season == season).ToList();
             var packIds = packs.Select(p => p.PackId).ToList();
-            // CF-06: READING a set is also an operation on the context and belongs under the gate.
             List<PackTrackEntity> members;
             lock (db.Gate)
             {

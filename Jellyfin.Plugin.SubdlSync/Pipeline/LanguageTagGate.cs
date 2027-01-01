@@ -50,12 +50,9 @@ public sealed record LanguageResolution(
 }
 
 /// <summary>
-/// QA-02: the download quality gate that resolves untagged and 'und' subtitle tracks and —
 /// when enabled — writes the found language back into the container.
 /// <para>
 /// Both halves answer the SAME gap, which is why they are one gate rather than two features.
-/// A track whose tag is missing or <c>und</c> cannot be mapped: <see cref="LanguageMapper"/>
-/// has no entry for <c>und</c>, so the two-letter fallback turns it into the invented language
 /// <c>UN</c>, and a null tag maps to nothing at all and gets no registry row. Either way the
 /// area reads "language absent" for a track that is sitting right there, and the item is queued
 /// and searched for a language it already carries.
@@ -115,8 +112,6 @@ public sealed class LanguageTagGate
     /// </summary>
     /// <remarks>
     /// The definition of "untagged" lives here and nowhere else. It matches what the upload
-    /// pipeline has treated as undecided since UP-11: a NULL/empty tag means <c>und</c>, and
-    /// so does the literal <c>und</c>/<c>undefined</c>. Keeping one copy is deliberate —
     /// the four name parsers and the three HI readers that existed in parallel all drifted.
     /// </remarks>
     /// <param name="language">Raw tag from the stream.</param>

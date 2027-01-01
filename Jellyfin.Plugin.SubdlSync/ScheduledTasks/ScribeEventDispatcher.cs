@@ -1289,7 +1289,6 @@ public sealed class ScribeEventDispatcher : IDisposable
         LogUtil.PerItem(Plugin.Instance?.Configuration.LogMode ?? LogLevelMode.Normal, _logger, "[Sub Scribe-Dispatch] follow-up cycle done.");
     }
 
-
     /// <summary>
     /// Runs one direction against its queue: the pipeline gets the queued ids as
     /// QueueFilter and reports per-item outcomes via ItemResult → bookkeeping here.
@@ -1463,7 +1462,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 upload ? _uploadBySource : null).ConfigureAwait(false);
             // If this direction was stopped by marker, stop the whole cycle.
             // LG-15 (user decision 03.10.2026): gated on the MARKER, not on StopRequested alone.
-            // A shutdown also leaves StopRequested true (the pipeline keeps its partial result and
             // flags the stop), and this call sets Cancelled/"user stop" for BOTH directions — so a
             // restart at 14:18 painted the download as a user stop although its run had finished
             // clean ten minutes earlier, and the upload as stopped by a button nobody pressed.
@@ -2180,7 +2178,6 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
-        // LG-16: if THIS run opened the row, it is also closed here — if need be with
         // a neutral sentence. The old early exit left exactly that case standing in which the run
         // ended normally but set no sentence of its own: the row stayed on "run", and the next
         // process start wrote "process ended mid-run" over it, although nothing had been cancelled.
@@ -2188,7 +2185,6 @@ public sealed class ScribeEventDispatcher : IDisposable
         var (outcome, detail) = GetDirectionOutcome(upload);
         if (outcome == null && detail == null && !opened)
         {
-            // CF-18 (finding 13.12.2026, 15:36): a row can also have been opened by ANOTHER path —
             // for a manual run via the task, not via this dispatcher. The old
             // early exit then left it standing: the run ended cleanly at 15:02 ("upload: finished",
             // "cycle end"), the row stayed on "run", and the next process start wrote

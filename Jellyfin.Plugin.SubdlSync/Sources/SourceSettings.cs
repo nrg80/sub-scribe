@@ -111,7 +111,6 @@ public sealed class SourceSettings
 
     /// <summary>
     /// ST-27: a switch, with its default. What is stored is "true"/"false"; <c>1</c>/<c>0</c> and
-    /// <c>an</c>/<c>aus</c> are read as well, so that a hand-written file does not silently
     /// count as "off".
     /// </summary>
     /// <param name="key">The field key.</param>

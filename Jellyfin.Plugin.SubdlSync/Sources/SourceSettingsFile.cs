@@ -313,7 +313,6 @@ public static class SourceSettingsFile
                 JsonValueKind.True => true,
                 JsonValueKind.False => false,
 
-                // A switch stored as text ("true"/"false") also counts — the file is readable by hand,
                 // and an editor should not break it because of that.
                 JsonValueKind.String => bool.TryParse(flag.GetString(), out bool als)
                     ? als

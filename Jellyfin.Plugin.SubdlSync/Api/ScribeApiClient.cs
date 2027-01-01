@@ -144,8 +144,6 @@ public sealed class ScribeApiClient
     /// </summary>
     public bool AuthBroken { get; private set; }
 
-
-
     /// <summary>
     /// RS-07: server-reported UTC time when the daily download quota resets
     /// (x-ratelimit-reset header preferred, retry-after seconds as fallback).
@@ -646,12 +644,9 @@ public sealed class ScribeApiClient
     private void Trace(string method, string url, int status, string? detail = null)
         => TraceResponse(method, url, status, detail);
 
-
-
     /// <summary>
     /// Logs in with username/password (password grants upload rights). Returns the bearer token.
     /// The API key alone is NOT sufficient for uploads — login is mandatory (verified 07.09.2026).
-    /// DL-07 (09.09.2026): the login endpoint is also affected by transient server
     /// overloads — during the 09.09.2026 post-reset run it answered a 429 with a
     /// NON-JSON body ("Invalid..." plain text), which crashed the upload task with
     /// JsonReaderException. Now every call is retried up to 3 times: 429 → wait
@@ -707,7 +702,6 @@ public sealed class ScribeApiClient
             throw new InvalidOperationException("SubDL login failed: 429 persisted after retries.");
         }
 
-        // DL-07: the overload also produces non-JSON bodies (plain-text error pages)
         // → old code crashed with JsonReaderException. Retry those like a 5xx.
         bool jsonOk = false;
         try
@@ -771,8 +765,6 @@ public sealed class ScribeApiClient
 
         throw new InvalidOperationException("SubDL login failed: retries exhausted.");
     }
-
-
 
     /// <summary>
     /// Performs the 3-step upload: getNId → uploadSingleSubtitle → uploadSubtitle (UP-14).
@@ -1513,7 +1505,6 @@ public sealed class ScribeApiClient
             }
 
             // DL-11: ask SubDL to unpack season/range packs. With unpack=1 every
-            // candidate also carries "unpack_files" — the list of the individual
             // episode files inside the archive, each with its own season/episode and
             // a ready single-file url. Without it a pack is opaque, and the ZIP path
             // can only take the FIRST .srt — which is how one episode's subtitle
@@ -1692,10 +1683,6 @@ public sealed class ScribeApiClient
 
         return result;
     }
-
-
-
-
 
     /// <summary>
     /// V2 single-file download by nId — GET /api/v2/subtitles/{nId}/download?format=file
@@ -2106,7 +2093,6 @@ public sealed class ScribeApiClient
 
                 // The API serves the same full list for every page number, so a page that yields
                 // no new ids means we have seen everything: stop instead of re-reading it.
-                // This also covers the normal case of a short last page (< perPage).
                 if (added == 0 || subsEl.GetArrayLength() < perPage)
                 {
                     if (sawDuplicate)
@@ -2128,7 +2114,6 @@ public sealed class ScribeApiClient
 
         return result;
     }
-
 
     /// <summary>
     /// UP-27-b: fetch exactly one page of /user/mySubtitles for diagnostics.
@@ -2268,7 +2253,6 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"download attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // QA-06: the older route also reads only up to the limit.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -2742,7 +2726,6 @@ public sealed class SubtitleCandidate
     /// <summary>Gets or sets the target frame rate of the conversion (that of the video file).</summary>
     public double ConvertToFps { get; set; }
 
-
     /// <summary>Gets or sets the season (0 when absent).</summary>
     public int Season { get; set; }
 
@@ -3059,7 +3042,6 @@ public sealed class SubtitleCandidate
 
     /// <summary>Extracts an episode number from a file name — S01E06, s01.e06, 1x06,
     /// SubDL's S0106 style, and the bare "season.episode" form ("6.10 Pam Freakin' Staggs.srt").
-    /// Returns 0 when nothing is recognisable, and also 0 when the
     /// named season contradicts <paramref name="season"/>, so a same-numbered episode of
     /// another season is never picked.</summary>
     /// <param name="name">File name of the pack entry.</param>
@@ -3116,7 +3098,6 @@ public sealed class SubtitleCandidate
 
         return 0;
     }
-
 
     private static int GetInt(JsonElement el, string name)
     {

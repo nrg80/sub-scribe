@@ -55,7 +55,6 @@ internal static class MediaNameParser
         @"[\.\s_-][Ss](?<season>\d{1,2})[Ee](?<episode>\d{1,3})(?:[\.\s_-]|$)",
         RegexOptions.Compiled);
 
-    /// <summary>UP-06: the "1x01" spelling of season/episode (also "01x01", "2x8"). Common in
     /// Italian and older scene releases; read as a series marker like SxxExx.</summary>
     private static readonly Regex SeasonXEpisodePattern = new(
         @"(?<![\d])(?:^|[\.\s_\[\(])(?<season>[1-9]\d?)[xX](?<episode>\d{1,3})(?:[\.\s_\-\)\]]|$)",

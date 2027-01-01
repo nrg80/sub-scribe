@@ -140,7 +140,6 @@ public sealed class TmdbImdbResolver
         return $"https://api.themoviedb.org/3/{pathAndQuery}{sep}api_key={Uri.EscapeDataString(_apiKey)}";
     }
 
-
     /// <summary>Traces one TMDB round-trip with the api_key redacted (TM-02).</summary>
     private void TraceCall(string method, string url, int status)
     {
@@ -157,7 +156,6 @@ public sealed class TmdbImdbResolver
 
     /// <summary>Raised when Jellyfin's id and TMDB's id disagree (user wants a report).</summary>
     public event Action<string>? IdMismatch;
-
 
     /// <summary>
     /// TM-05 (24.09.2026): resolves a title WITHOUT assuming the media type —
@@ -1208,7 +1206,6 @@ public sealed class TmdbImdbResolver
     /// the 10 affected files had no path to a show id at all.
     ///
     /// SAFETY — this is NEVER a guess. Title search can return several shows ("Last Seen"
-    /// also matches "Last Seen On Holiday", "Last Seen Alive"); the episode-id equality
     /// check is the only thing that makes the mapping provable. No confirmed match ⇒
     /// (null, null) ⇒ the item is skipped, exactly like any other unresolvable series.
     /// </summary>
@@ -1706,7 +1703,6 @@ public sealed class TmdbImdbResolver
     /// Why this access is needed: the site has no id index. It finds a movie only via
     /// its title, and its filter is a substring comparison — without the YEAR a hit is a
     /// guess (`filter=dune` answers five movies). The year from the file name would be the second-best
-    /// source; TMDb is the one that also delivered the id on which the search rests.
     /// </para>
     /// <para>
     /// The record is cached like the other answers. A failure is not an error but
@@ -1810,7 +1806,6 @@ public sealed class TmdbImdbResolver
         return info;
     }
 
-
     /// <summary>
     /// QA-09: reads an answer — memory first, then the store. The store makes the answer survive a
     /// plugin restart; measured 16.11.2026 were 283 of 555 daily TMDb requests repeats caused by the 31
@@ -1872,7 +1867,6 @@ public sealed class TmdbImdbResolver
 /// first-air year and season count.
 /// <para>
 /// Deliberately a small record of its own instead of a reference to the JSON: the resolution needs
-/// exactly these four items, and what it does not need it also must not use by accident.
 /// </para>
 /// </summary>
 /// <param name="Name">The TMDb title of the series — it leads in search, creation and comparison.</param>
@@ -1886,7 +1880,6 @@ public sealed record TmdbSeriesInfo(string Name, string? OriginalName, int? Firs
 /// original title and release year.
 /// <para>
 /// Deliberately a small record of its own instead of a reference to the JSON: the search needs exactly
-/// these three items, and what it does not need it also must not use by accident.
 /// </para>
 /// </summary>
 /// <param name="Name">The TMDb title of the movie — it leads in the search and in the comparison.</param>

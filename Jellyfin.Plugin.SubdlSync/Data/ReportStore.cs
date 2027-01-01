@@ -328,7 +328,6 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// UP-41 (operator instruction 06.12.2026: "As in the report database. Can also go into the
     /// report database"): a candidate whose content was recognized as already known after the fetch
     /// is blocked for the retention period of the report database — <b>65 days</b>, explicitly
     /// not forever (SR-28: "permanently no"). Until here the block applied only within the running

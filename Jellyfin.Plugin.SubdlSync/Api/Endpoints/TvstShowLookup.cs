@@ -155,7 +155,6 @@ public sealed class TvstShowLookup
         if (found is > 0)
         {
             // SR-27/SR-46: what the site has created is LOOKED UP instead of believed — its form
-            // also attaches a title to an existing object with a similar name. If the
             // object does not start in our year, it is a foreign series: no submission.
             if (firstAirYear is int createdYear)
             {

@@ -130,7 +130,6 @@ public class DownloadRunSummary
     /// </summary>
     public int SkippedNoCandidates { get; set; }
 
-
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
 
@@ -147,7 +146,6 @@ public class DownloadRunSummary
     /// (not the number of episodes served).
     /// </summary>
     public int SeasonPackSubs { get; set; }
-
 
     /// <summary>Gets or sets the count of items skipped by the skip filters (dir/file patterns).</summary>
     public int SkippedByFilter { get; set; }
@@ -234,7 +232,6 @@ public class DownloadRunSummary
     /// LG-06 says since 10.12.2026: a download is the fetch, not the save; the
     /// reject line is a SUBSET of the download counters. The stored increment held to
     /// that, the running figure did not — it passed on only <see cref="Downloaded"/> (the
-    /// saved ones) and next to it <see cref="RejectedCandidates"/> (which also holds never-fetched ones). On the
     /// page it then said "0 downloaded / 3 rejected", which is exactly the contradiction that LG-06(c)
     /// rules out.
     /// </para>
@@ -894,7 +891,6 @@ public sealed class DownloadPipeline : IDisposable
         return striche;
     }
 
-
     // Per-item filename-title fallback (soft mode last rung)
 
     /// <summary>
@@ -918,7 +914,6 @@ public sealed class DownloadPipeline : IDisposable
     // When set, the item loop processes ONLY these item ids (the seeder filled
     // the queue). Null = classic full-scan behaviour (legacy manual runs).
     public HashSet<string>? QueueFilter { get; set; }
-
 
     /// <summary>Per-item outcome report for the queue bookkeeping (fired by ProcessItemAsync).</summary>
     public event Action<string, ItemOutcome>? ItemResult;
@@ -1001,8 +996,6 @@ public sealed class DownloadPipeline : IDisposable
         return outcome;
     }
 
-
-
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadPipeline"/> class.
     /// </summary>
@@ -1046,7 +1039,6 @@ public sealed class DownloadPipeline : IDisposable
         // states which endpoints exist; the ORDER comes from the configuration (SourceOrder),
         // not from the order of this array.
         // TM-14: the third source (moviesubtitles.org) is included — as a DOWNLOAD endpoint. It has
-        // no upload endpoint, which is why it is also not in the catalog's
         // upload list (SubtitleEndpointCatalog.HasUploadPath).
         // SR-10: every client gets THE SAME archive cache of the run (ST-04) — one store, one
         // deadline, one size limit; which source delivered a file is recorded in the key space
@@ -1252,7 +1244,6 @@ public sealed class DownloadPipeline : IDisposable
         // was fitted against) stays at Verbose. LG-02's "one summary line per direction" is not
         // violated: this is the run START line it already prescribes, carrying one more fact.
         // ST-34: the source counters belong to THIS run — the summary line stands in the finally,
-        // so also when the run aborts (then with the state up to the abort).
         Sources.SourceTraffic.BeginRun(Sources.SourceTraffic.KnownKeys);
 
         LogUtil.Normal(_logger, _config.DownloadDryRun
@@ -1420,7 +1411,7 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx - 1,
-                downloaded: summary.StatisticDownloaded,          // LG-06: LG-06 also applies while running
+                downloaded: summary.StatisticDownloaded,          
                 rejectedDownload: summary.StatisticRejected,      // LG-06: only what was fetched
                 seasonPacksDownloaded: summary.StatisticSeasonPacks, // LG-06
                 downloadedSubs: summary.DownloadedSubs, // SR-34: files/subs
@@ -1433,7 +1424,7 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx,
-                downloaded: summary.StatisticDownloaded,          // LG-06: LG-06 also applies while running
+                downloaded: summary.StatisticDownloaded,          
                 rejectedDownload: summary.StatisticRejected,      // LG-06: only what was fetched
                 seasonPacksDownloaded: summary.StatisticSeasonPacks, // LG-06
                 downloadedSubs: summary.DownloadedSubs, // SR-34: files/subs
@@ -1631,7 +1622,6 @@ public sealed class DownloadPipeline : IDisposable
 
             // LG-03: keep the partial summary even when the run is cancelled — the caller
             // reads StopRequested and the counters include the work that did land.
-            // ST-34: the summary line of the network work, one per source — stands in the finally, so that it also
             // appears after an abort.
             Sources.SourceTraffic.WriteSummary(_logger, Sources.SourceTraffic.KnownKeys);
 
@@ -1686,7 +1676,6 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>True when the wait completed and the download can be retried.</returns>
     /// <summary>
     /// LG-01 (user decision 09.09.2026): the TMDb call trace goes through ONE gate,
-    /// Verbose. LG-01 (28.09.2026): it also went through Detail, so at Debug mode every
     /// TMDb line appeared twice — Verbose is a SUBSET of Debug, not a separate tier, and
     /// "additionally at Debug (superset)" was the misconception behind the second call.
     /// Measured on the 28.09. download run: 198 duplicated messages, all TMDb.
@@ -2445,7 +2434,6 @@ public sealed class DownloadPipeline : IDisposable
 // SR-08
         //
         // SR-08 separated the two sides of ONE answer (regular against HI). That was not enough:
-        // the HI hits of all additional sources were afterwards tipped into the list that also feeds the
         // SubDL HI pool — so the HI side of one engine could be filled by the other. Here, therefore,
         // there is a basket PER SOURCE, and none knows the other.
         var hiBySource = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
@@ -2471,7 +2459,6 @@ public sealed class DownloadPipeline : IDisposable
             // requests in ~9 s, SubDL answered 429 and every result was silently discarded as
             // "no candidates".
             // QA-11: the 0.5 s pause before the search is dropped — the PacingHandler now applies it after
-            // EVERY external answer, so also after the previous one. Before, it was doubled (once before
             // the search, once after the answer before it).
             // (16.09.2026, user decision): this pause is the only one before a search. An
             // extra delay sat here once and doubled it — every search waited 2× MinCallPauseSec.
@@ -2712,7 +2699,6 @@ public sealed class DownloadPipeline : IDisposable
             if (caps.IsMainSearch)
             {
                 // TM-01: a source without what its path needs does not compete — it is
-                // then also not in the list of sources asked.
                 if (!caps.ReadyForDownload)
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -2746,7 +2732,6 @@ public sealed class DownloadPipeline : IDisposable
                 {
                     // ST-35: the main search has failed — the item continues with the remaining
                     // sources (they are asked later in this loop). Before, the whole run ended
-                    // here; that also stopped entries that tvst or mst
                     // could have served.
                     continue;
                 }
@@ -2755,7 +2740,6 @@ public sealed class DownloadPipeline : IDisposable
                 askedSources.Add(key);
                 _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // RS-17
 
-                // SR-41: the main search also says what it heard. Before, its name stood NAKED in
                 // the list, and "no status readable" could not be told apart from "did not answer"
                 // — an empty answer looked like a system fault. What is counted is the
                 // regular basket; the HI side of this source has its own.
@@ -2765,7 +2749,6 @@ public sealed class DownloadPipeline : IDisposable
 
             // TM-14: an additional source is asked for ALL missing languages — exactly once per
             // language — before the next source takes its turn. Without a missing language there is
-            // nothing to ask; then it is also not in the list of sources asked.
             // SR-23: "nothing to ask" now applies only to the regular side. If the variant is missing,
             // there is very well something to ask this source — otherwise the whole ladder drops out and
             // the HI search becomes a matter of the main search again.
@@ -3640,7 +3623,6 @@ public sealed class DownloadPipeline : IDisposable
                                             // success — only a proven HI save resets the QA counter.
                                             _qaFails.RecordSuccess(item.Id.ToString(), lang);
                                         }
-                                        // CF-17: the HI version can also come from an archive — then
                                         // it counts a season pack, not a subtitle.
                                         // LG-06: the fetch is counted above (ZaehleAbruf), so here too
                                         // no second count at the save.
@@ -3760,7 +3742,6 @@ public sealed class DownloadPipeline : IDisposable
                 return hiSaved;
             }
 
-
             //   correctedSaved  — candidates whose correction WAS applied. Only these end the walk
             //                     (DL-21): an unprocessed file is a fallback, never a "best".
             int refusalsThisRun = 0;
@@ -3876,7 +3857,6 @@ public sealed class DownloadPipeline : IDisposable
                     RememberSavedLibrary(item, mediaPath); // DL-28
                     ReportOutcome(item, ItemOutcome.Done);
                     // UP-25: `savedAny` stays set on purpose although nothing was saved. It is not
-                    // the mark's only reader: it also decides whether this language counts as a
                     // FAILED run (the QA retry counter below). Clearing it would make every dry run
                     // burn a retry on every language and give up after the limit. The completion
                     // mark is guarded at its own site instead.
@@ -3896,7 +3876,6 @@ public sealed class DownloadPipeline : IDisposable
 // QA-11, RS-03
                 _watchdog?.Heartbeat();
 
-                // UP-39: the FETCH of the file is also a question to ONE source. If it does not answer,
                 // that is its failure: the next candidate gets its turn, and the source stays out for
                 // the rest of the run. Before, this timeout flew through to the end of the run —
                 // the search part had been protected since UP-39, the fetch part was not.
@@ -4248,7 +4227,6 @@ public sealed class DownloadPipeline : IDisposable
                         // DL-16: a pack has many members and the report must say WHICH one is broken —
                         // otherwise the uploader has to guess. The member name is the one the gate
                         // actually measured; it goes into the finding, and the category is still read
-                        // from the part before it. ST-23: it also travels as its own field, so the
                         // report key separates two broken members of the same pack.
                         if (packFile != null && !string.IsNullOrWhiteSpace(packFile.Name))
                         {
@@ -4442,7 +4420,6 @@ public sealed class DownloadPipeline : IDisposable
                         Path.GetFileName(mediaPath), lang, Path.GetFileName(alreadyPresent));
                     // The existing file is named as the saved path on purpose: a run that was
                     // interrupted after the write and before the library refresh leaves the file
-                    // UNSEEN by Jellyfin — the skip must not also skip the hand-over.
                     RememberSavedLibrary(item, alreadyPresent);
                     ReportOutcome(item, ItemOutcome.Done);
                     continue;
@@ -4732,7 +4709,6 @@ public sealed class DownloadPipeline : IDisposable
                     // comes from the hi=1 search, not from the regular pool: the two pools share
                     // no releases (measured on tt0448694), so picking from the regular list could
                     // only ever find what the unfiltered response happened to mix in.
-                    // DL-27: `effectiveHi` also guards this — when the file we just saved WAS
                     // the pack's hearing-impaired entry, the HI variant is already on disk. The old
                     // condition (`!cand.HearingImpaired`) missed exactly that case, because a pack's
                     // header flag can be false while every file inside it is true.
@@ -4954,7 +4930,6 @@ public sealed class DownloadPipeline : IDisposable
             return 0;
         }
     }
-
 
     private IEnumerable<string> EmbeddedPresentLanguagesOf(BaseItem item)
     {
@@ -5187,7 +5162,6 @@ public sealed class DownloadPipeline : IDisposable
     /// DL-11: downloads the single file of a candidate that belongs to <paramref name="season"/>/
     /// <paramref name="episode"/>.
     /// <para>
-    /// DL-27: also reports WHERE the bytes came from, because a season or range pack carries one
     /// file per episode and EACH of those files states its own hearing-impaired flag — independently
     /// of the pack's own header, which is often the opposite of its contents (measured on
     /// <c>Mo.S01.WEBRip.x265-ION265</c>: header <c>hi=false</c>, all 8 files <c>hi=true</c>). That
@@ -5380,7 +5354,6 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>
     /// DL-17: drops the cues nobody can read and renumbers what is left. Wraps
-    /// <see cref="ContentHashRegistry.NormalizeSrt"/>, which is also what <c>EncodeCanonical</c> and
     /// <c>ComputeHash</c> use — one rule, so written bytes, hashed bytes and gated bytes are the same
     /// bytes. What comes out is always the CANONICAL form — UTF-8 without BOM, LF, no trailing blank
     /// line — for clean input as well, because the hash describes exactly that form. A clean file
@@ -5472,7 +5445,6 @@ public sealed class DownloadPipeline : IDisposable
 
         // TM-14: the media type is the first door — what is asked is the source's capability
         // (CF-23: <see cref="Sources.SourceCapabilities.Serves"/>), not its name. It stands here a
-        // second time because this method could also be called from a later rework — the caller has
         // already filtered it via DownloadQueryOrder.
         if (!caps.Serves(isSeries))
         {
@@ -6515,7 +6487,6 @@ public sealed class DownloadPipeline : IDisposable
         // TM-14: the last door before the network. Every caller already checks itself and skips
         // the candidate (the pass with `continue`, so that the other source keeps going) — here
         // the check still stands a second time, because the repetitions of this fetch
-        // (429, empty answer, quota) also run through this method, and a run does not re-read the switch
         // during its lifetime.
         if (!SourceAllowed(cand.Provider))
         {
@@ -6533,7 +6504,6 @@ public sealed class DownloadPipeline : IDisposable
         // RS-02: the slot BEFORE the fetch — measured from the end of the last real transfer,
         // not blindly after the save. Thus the configured rate is the actual rate:
         // the audio fit and gate checks of the next track are part of the pause, not a surcharge.
-        // The repetitions of this fetch (429, empty answer, DL-16) also pass through here and
         // get their own slot — a repetition is a transfer as well.
         // RS-02 (order 10.12.2026): what is waited for is "current download starts minus last
         // download ended", namely the REST up to the configured rate (500/h = 7.2 s, without
@@ -6550,7 +6520,6 @@ public sealed class DownloadPipeline : IDisposable
                 _limiter.TransferIntervalMs(),
                 (int)slotWaitTime.TotalMilliseconds);
         }
-
 
         // TM-11/TM-14: a candidate is fetched at ITS source. There is no second path any more.
         // SR-29: ONE fetch path for every source. The capability `OwnsArchiveFetch` is gone —
@@ -6614,7 +6583,6 @@ public sealed class DownloadPipeline : IDisposable
         return new CandidateAttempt(null, want, archive);
 
     }
-
 
     /// <summary>
     /// DL-04/DL-04: what a candidate COSTS this run, and how much it covers. The scarce unit is a
@@ -6702,7 +6670,6 @@ public sealed class DownloadPipeline : IDisposable
     private static HashSet<string> Tokenize(string s) =>
         new(s.Split(new[] { '.', '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
 
-
     /// <summary>Strict UTF-8: throws on a byte sequence that is not UTF-8 — the signal to look at the language.</summary>
     private static readonly System.Text.UTF8Encoding StrictUtf8 =
         new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -6741,7 +6708,6 @@ public sealed class DownloadPipeline : IDisposable
     /// removes the banner line of the aggregator sites from the bytes — BEFORE the gates, so that the gates
     /// judge exactly what is saved. It is recognised by the host name in the text
     /// (<see cref="Qa.QaGates.StripBanners"/>); foreign advertising stays.
-    /// SR-25 (02.12.2026): the list of hosts also carries `addic7ed.com` — the line
     /// `Se7enOfNin9 for addic7ed.com` came from an opensubtitles.com file and stayed so far.
     /// </summary>
     /// <para>
@@ -6914,7 +6880,6 @@ public sealed class DownloadPipeline : IDisposable
         // 195 umlauts in a 43,312-byte file, all to U+FFFD, not a single one preserved).
         return Api.SubtitleTextDecoding.Decode(bytes, language);
     }
-
 
     /// <summary>DL-03 Stufe 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
     private bool RuntimeMatches(BaseItem item, byte[] srtBytes, string? language, out string? reason)
@@ -7451,7 +7416,6 @@ public sealed class DownloadPipeline : IDisposable
             cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes), cand.Provider);
     }
 
-
     /// <summary>
     /// DL-16: files one stored defect with SubDL and marks the row when SubDL takes it. A report
     /// that is not taken (rate limited, refused) leaves the row unreported, so the next run picks it
@@ -7489,7 +7453,6 @@ public sealed class DownloadPipeline : IDisposable
         => string.Join('|', Api.Endpoints.Provenance.Name(cand.Provider), RemoteIdOf(cand), cand.Language, cand.ReleaseName);
 
     /// <summary>
-    /// UP-41 (operator order 06.12.2026: "As in the report database. Can also go into the
     /// report database"): the lock of a candidate whose content was already known now applies
     /// <b>65 days</b> instead of only in the running run. The operator had said "permanently no" —
     /// limited, not forever. The list is read once per run.

@@ -23,7 +23,6 @@
 // 0.15 s minimum island, which on a 44 min episode yields ~1400 islands against
 // ~540 cues — the surplus is what makes the anchor usable. A dedicated VAD would
 // be more accurate and is NOT required here, because the detector sums hundreds
-// of cues per window: the per-cue noise averages out (that is also why the
 // single-cue variant failed, 21 % precision).
 //
 // FAIL-OPEN, LIKE EVERY OTHER GATE
@@ -530,7 +529,6 @@ public static class DriftGate
         return psi;
     }
 
-    /// <summary>
     /// Decodes one audio stream to mono float samples at <see cref="SampleRate"/>.
     /// Reads the raw stream from stdout, so no temp file is written.
 

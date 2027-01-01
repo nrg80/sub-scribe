@@ -123,7 +123,6 @@ public static class AudioTrackChoice
 
     /// <summary>
     /// Canonical 2-letter form of a language tag in either length, or <c>""</c> when
-    /// the tag is missing, <c>und</c>/<c>undefined</c>, or unknown.
     /// </summary>
     /// <param name="tag">Tag as found in a file name or a container.</param>
     /// <returns>2-letter code, or empty.</returns>

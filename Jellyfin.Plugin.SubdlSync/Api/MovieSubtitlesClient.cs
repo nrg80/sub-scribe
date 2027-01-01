@@ -72,8 +72,6 @@ public sealed class MovieSubtitlesClient
     /// <summary>SR-37: one hour — a list only changes when the site adds a film, not by the minute.</summary>
     public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
 
-
-
     /// <summary>
     /// SR-15: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
     /// only the bridge remains for the callers that hold the fetch in hand anyway.
@@ -104,7 +102,6 @@ public sealed class MovieSubtitlesClient
     /// <para>
     /// THE DIFFERENCE FROM <see cref="TvSubtitlesClient.RipFromQuality"/> IS DELIBERATE: there the
     /// mapping ends at <c>HEVC</c>, because the site's select offers <c>HEVC</c>. Here it knows no
-    /// codec — and therefore there is also NO codec fallback here: <c>x265</c> alone yields the empty
     /// value, not <c>HEVC</c>. A codec as rip would be a claim about the source that the site
     /// does not make. For the same reason <c>HDTV</c> stays empty (the site does not know it), while
     /// <c>BluRay.x265</c> → <c>BluRay</c> and <c>WEB-DL.x265</c> → <c>WEB-DL</c>: the SOURCE stands
@@ -773,7 +770,6 @@ public sealed class MovieSubtitlesClient
     /// <summary>
     /// TM-14: the film for a title and a year — compared tightly, after the same normalisation
     /// that <see cref="TvSubtitlesClient.NormalizeShowName"/> applies for series (case does not
-    /// matter, <c>&amp;</c>/<c>and</c>/<c>und</c> as the same word, whitespace to one space), plus
     /// the site's article inversion (<c>Sample Film, The</c> = <c>The Sample Film</c>) and the year.
     /// <para>
     /// THE RULE ON AMBIGUITY: if more than one candidate remains after title AND year, NOTHING is
@@ -1164,7 +1160,6 @@ public sealed class MovieSubtitlesClient
     /// TM-14: fetches one subtitle — the redirect, the bytes, the right file out of the ZIP.
     /// <para>
     /// The site answers <c>download-&lt;id&gt;.html</c> with a 302 to a RELATIVE <c>files/…</c>. The
-    /// redirect is followed here (a handler may also follow it itself — then the final URI names the
     /// file); the bytes decide what came back, because the archive and a bare <c>.srt</c> both occur.
     /// </para>
     /// <para>
@@ -2079,7 +2074,6 @@ public sealed class MovieSubtitlesClient
 /// TM-14: one language of the site's own table — the select value, the display name as the form spells
 /// it, and the code the site writes into the download name.
 /// </summary>
-/// <param name="Code">The value of <c>&lt;option value="…"&gt;</c>, which is also what the upload sends.</param>
 /// <param name="Name">The display name, verbatim — <c>portugese(br)</c> keeps the site's spelling.</param>
 /// <param name="FileCode">The code as it appears in <c>files/…</c>; measured for <c>en</c> and <c>ru</c>,
 /// and by construction the select value itself (this site does not use an ISO3 form).</param>

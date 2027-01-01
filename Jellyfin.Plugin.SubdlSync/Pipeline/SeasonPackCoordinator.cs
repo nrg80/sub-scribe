@@ -156,7 +156,6 @@ public sealed class SeasonPackCoordinator
         public bool Delivered => Outcome is PackSendOutcome.Sent or PackSendOutcome.WouldSend;
     }
 
-
     private readonly ScribeApiClient _api;
     private readonly ContentHashRegistry _registry;
     private readonly ILogger _logger;
@@ -418,7 +417,6 @@ public sealed class SeasonPackCoordinator
     /// season not complete, language not in every aired episode, episode N cannot
     /// take part, quality/frame rate not uniform, text stems from a download of one of our
     /// sources (TM-12), HI/plain separated. Each of these was reached twice until 12.2.0.8 — once per source,
-    /// in two separate phases. The extraction also runs once.
     /// </para>
     /// <para>
     /// What a source has of its OWN is decided by the slot: "the container already lies with it"
@@ -517,7 +515,6 @@ public sealed class SeasonPackCoordinator
             foreach (string source in withoutPack)
             {
                 // A verdict that stands but describes another version: reset. `GetPack`
-                // also delivers the row when only the members still stand.
                 if (_registry.GetPack(imdbId, season, lang, hi, source) is not { } previousRow
                     || !string.IsNullOrWhiteSpace(previousRow.RefusalReason))
                 {
@@ -826,8 +823,6 @@ public sealed class SeasonPackCoordinator
     private bool TakesPrebuiltPack(string source)
         => _sources?.ByKey(source)?.Capabilities.TakesPrebuiltPack
             ?? string.Equals(source, PackEntity.TvSubtitlesSource, StringComparison.Ordinal);
-
-
 
     /// <summary>UP-23/SR-06: the verdict "no pack" is stored with a signature so that the next run does not unpack again. The name space stands ONCE in the store.</summary>
     private const string FillTagSuffix = Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.FillTagSuffix;
@@ -1403,7 +1398,6 @@ public sealed class SeasonPackCoordinator
         // `tt0000002.S01E01.<hash>.EN.srt` comes back as (s=1, e=1), `S01E01 - The Emperor's Peace.en.srt`
         // as (s=0, e=1). A member that names a season makes the whole submission an episode range
         // (episode_from/episode_end set, full_season=false, i.e. no pack). The members therefore
-        // carry the episode NUMBER AND TITLE and no season, which is also how the seasoned
         // uploaders' packs are built inside.
         var subdlFiles = ordered
             .Select(c => (FileName: SeasonPack.MemberFileName(

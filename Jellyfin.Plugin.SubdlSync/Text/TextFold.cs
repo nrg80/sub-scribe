@@ -43,7 +43,6 @@ namespace Jellyfin.Plugin.SubScribe.Text;
 /// the italic small h U+210E, the fullwidth forms U+FF01–U+FF5E, circled letters U+24B6–U+24E9,
 /// squared letters U+1F130–U+1F149, superscript/subscript DIGITS only, and the small capitals
 /// (a scattered set, mapped slot by slot). NOT covered on purpose: the modifier letters
-/// U+02B0–U+02FF — "ᵃ"/"ʸ" also stand for phonetic notation, so folding them would read a
 /// pronunciation hint as a letter.
 /// </para>
 /// </remarks>

@@ -217,7 +217,6 @@ public static class SourceSettingsSeed
     /// the card. The imported value is the one that applies TODAY; an already stored file is
     /// only extended by the three missing fields, otherwise it is left
     /// untouched.
-    /// </summary>
     /// <param name="dataDir">The plugin's data folder (null/empty = do nothing).</param>
     /// <param name="config">The configuration of this run.</param>
     /// <returns>The keys of the sources whose file was extended in THIS call.</returns>
@@ -453,7 +452,6 @@ public static class SourceSettingsSeed
     /// ST-28: which source carries which key and which switch it declares — the basis of the
     /// addendum. The mapping stands here because <see cref="SourceSwitches"/> already holds
     /// it.
-    /// </summary>
     private static readonly (SubtitleProvider Provider, string Key, IReadOnlyList<SourceField> Schema)[] DirectionPlan =
     {
         (SubtitleProvider.Subdl, SubdlEngine.SourceKey, SubdlEngine.Declared),

@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// UP-23 (operator instruction 18.11.2026: "The imdb/tmdb episode-count queries could also be
 /// saved in the store for the pack after the first time. So first the store, and if it has nothing pull from tmdb and then
 /// store it."): the episode count of a season lives in the store instead of only in memory.
 /// <para>

@@ -208,7 +208,6 @@ public sealed class SubtitleCoverage
     /// <para>
     /// The SAME expansion rule as the file reader applies here, and it has to: a subtitle of
     /// language L proves L whether or not it is the variant (SDH is the same dialogue with
-    /// annotations, ST-07), so a datum recorded as <c>DE (HI)</c> must also mark <c>DE</c> as
     /// covered. Skipping the expansion made a variant-only file look like it was missing its plain
     /// language and be fetched again — the exact conflation this model exists to remove, arriving
     /// from the other side.

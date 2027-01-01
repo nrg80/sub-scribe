@@ -93,7 +93,6 @@ public sealed class SubdlEngine : ISourceEngine
     public const string FieldReportEnabled = SourceSwitches.ReportField;
 
     /// <summary>
-    /// ST-28 (operator announcement 22.11.2026: "The 2 remaining subdl only settings can then also
     /// go into the endpoint box and the badge subdl only can be dropped"): the three settings that in
     /// the UI carried the marker "SubDL only" belong into the card of THIS source.
     /// </summary>
@@ -583,8 +582,6 @@ public sealed class SubdlEngine : ISourceEngine
         {
             return SourceSendAnswer.Rejected("no files to send") with { Title = title };
         }
-
-
 
         try
         {

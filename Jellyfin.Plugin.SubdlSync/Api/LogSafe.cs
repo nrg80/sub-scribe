@@ -36,7 +36,6 @@ public static class LogSafe
                 break;
             }
 
-            // QA-06: line separators (U+2028/U+2029) and bidi control characters also break
             // in some log views or render the text reversed.
             sb.Append(IsUnsafe(c) ? ' ' : c);
         }

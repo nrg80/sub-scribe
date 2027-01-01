@@ -53,11 +53,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     public static Func<string?> DataFolder { get; set; } = () => Plugin.Instance?.DataFolderPath;
 
-    /// <summary>
     // RS-21: requirement marker added for traceability.
     /// LG-12 (rev.10): crypto-RNG uint32 for jitter dicing — every recovery
     /// fire rolls its own offset, direction-independent.
-    /// </summary>
     private static uint GetCryptoUInt32()
     {
         var buf = RandomNumberGenerator.GetBytes(4);
@@ -313,7 +311,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     /// <summary>
     /// Clears the reschedule budget for every slot once the UTC day rolls over — the same boundary
-    /// the SubDL quota reset uses. Called from the scheduler tick (so it also happens while nothing
     /// else is running) and from <see cref="TryCountReschedule"/> (so a trigger arriving right after
     /// midnight is never counted against yesterday's budget).
     /// <para>
@@ -1269,7 +1266,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <para>
     /// Pure read: no marker, no state change, no log line. Manual/Never means no scheduled refresh.
     /// A pending deferral wins over the anchor. For Weekly/Monthly/Yearly the first future weekly
-    /// slot that also satisfies the cadence (every 1st/4th/52nd ISO week) is returned in UTC.
     /// </para>
     /// </summary>
     /// <returns>The next database refresh fire in UTC, or null when none is scheduled.</returns>
@@ -1582,7 +1578,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         => existing is { } e && e >= candidate ? e : candidate;
 
     /// <summary>
-    /// SR-24 (operator instruction 02.12.2026, verbatim: "Arrivals also trigger no recovery runs. They
     /// simply run when the lock is free, otherwise delayed by job spacing. An already pending recovery
     /// stays untouched. So the only thing that triggers a recovery run on an exhausted daily quota
     /// is a scheduled run."): an arrival cycle NEVER queues a fire — no daily quota fire,
@@ -2508,7 +2503,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // UP-30: during early startup the tasks may not be registered yet, and
             // QueueScheduledTask then drops the fire silently. Test this BEFORE the
             // marker is consumed so the slot stays claimable for the next tick.
-            // TM-28: the ids worker also needs a cycle, so at least one direction task
             // must be queued; when both directions are off we still need the seeder walk.
             bool idsOnlyCycle = config.CorrectLibraryIdsEnabled && !config.AnyDownloadEnabled && !config.AnyUploadEnabled;
             bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
@@ -2796,7 +2790,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         return ParseHhMm(parts[1], now);
     }
-
 
     /// <summary>True when today's weekday matches the diced weekly anchor "D".</summary>
     private static bool IsWeeklyDay(PluginConfiguration config, DateTime now)

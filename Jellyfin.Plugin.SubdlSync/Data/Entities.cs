@@ -92,7 +92,6 @@ public static class RejectReason
     public const string RuntimeMismatch = "runtime-mismatch";
 
     // --- rejected because the stream carries no usable language tag ---
-    /// <summary>Untagged stream, resolve-und disabled.</summary>
     public const string UndOff = "und-off";
 
     /// <summary>Untagged stream, too little text to detect a language.</summary>
@@ -126,7 +125,6 @@ public static class RejectReason
     // --- rejected by our own self-echo guard ---
     /// <summary>This (file, language, HI) pair was already uploaded in this run.</summary>
     public const string SelfEcho = "duplicate-self-echo";
-
 
     // --- download side: a candidate was fetched, screened and discarded ---
     /// <summary>A download candidate was fetched and failed a gate. The gate is the reason suffix.</summary>
@@ -378,7 +376,6 @@ public abstract class SubtitleState
 
     /// <summary>Rejection reason (one of <see cref="RejectReason"/>, suffixes allowed), else null.</summary>
     public string? Reason { get; set; }
-
 
     /// <summary>When <see cref="Status"/> was last set.</summary>
     public DateTime StatusAt { get; set; } = DateTime.UtcNow;
@@ -736,7 +733,6 @@ public class StatusStatsEntity
     /// </summary>
     public long SeasonPackSubsUploaded { get; set; }
 
-
     /// <summary>
     /// LG-04: candidates FETCHED and then thrown away, per direction — every reject path, not the QA
     /// gates alone. Renamed from <c>QaRejectedDownload</c> when the meaning widened: a fetched
@@ -747,7 +743,6 @@ public class StatusStatsEntity
     public long RejectedDownload { get; set; }
 
     /// <summary>
-    /// LG-04: upload candidates discarded before or instead of an upload — QA gates, und-off,
     /// unmapped language, self-echo, duplicate-remote, forced (ST-06). Same rule as the download:
     /// one field, every reject path.
     /// </summary>
@@ -794,7 +789,6 @@ public class StatusStatsEntity
     /// <summary>
     /// LG-05: media FILES whose language codes were written by the seeder's allocation pass — not a
     /// download and not an upload. One count is one file that got at least one real tag where it had
-    /// none (or had <c>und</c>), counted only when the write actually happened: a dry run, a disabled
     /// switch or a detector that could not decide all leave it at 0. Collapsed to one per file on
     /// purpose — a file with three tags is one file edited, and that is the question the line
     /// answers. It belongs on the status row because the row otherwise reports only what entered the
@@ -982,7 +976,6 @@ public class PackEntity
 /// WHY A TYPE OF ITS OWN: since ST-19 the verdict stands only in <c>source_matrix</c>, the members
 /// (release, episodes, absorbed identifiers) continue in <c>packs</c>. Whoever asks "is this container up?" or
 /// "why was it rejected?" needs both — and as ONE answer, not as two queries
-/// against two places. The type also makes visible that its verdict fields are NOT writable:
 /// writing happens via <c>ContentHashRegistry.RecordPack</c>/<c>RecordPackRefusal</c>.
 /// </para>
 /// </summary>
