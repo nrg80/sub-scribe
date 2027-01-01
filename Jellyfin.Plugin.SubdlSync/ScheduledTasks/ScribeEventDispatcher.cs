@@ -208,6 +208,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     // then ends WITHOUT a run (no arrivals, empty queue) would lose its number if this were
     // assigned rather than added.
     private int _pendingLanguageCodesAllocated;
+    private int _pendingIdsCorrected; // TM-27
     // Rev.3: the ITEM IDS the last seed added (per direction) — the
     // final sweep run processes ONLY these, never the retry-queued leftovers
     // of the earlier run in the same cycle.
@@ -1816,13 +1817,15 @@ public sealed class ScribeEventDispatcher : IDisposable
         // direction of the same cycle cannot report them a second time.
         long langAllocated = _pendingLanguageCodesAllocated;
         _pendingLanguageCodesAllocated = 0;
+        long idsCorrected = _pendingIdsCorrected;
+        _pendingIdsCorrected = 0;
         // LG-04 (user decision 28.09.2026: "a dry run never goes into the statistics"): the dry-run
         // filter lives in StatusCounterDelta.From, not here — this method stays a plain
         // write, and the rule sits in one testable place. A dry run does real work (search,
         // ranking, id test, QA) and so fills its summary, but it writes nothing to SubDL or
         // to disk; counting it reported subtitles nobody ever wrote. Live 28.09.2026: 771 of
         // the 858 "downloaded" entries came from one afternoon of dry runs.
-        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated);
+        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated, idsCorrected);
         if (delta.IsEmpty)
         {
             return;
@@ -1846,6 +1849,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.RejectedReasons,       // SR-26
                 delta.SeasonPackSubsUploaded, // LG-05: files/subs (upload)
                 delta.UploadedSubs, // : files/subs (upload, einzelne)
+                delta.IdsCorrected, // TM-27: Jellyfin ids corrected
                 // CF-16: the same cycle books its numbers exactly once — if it reports them again
                 // (a repeat within the same run), the journal creates no second row.
                 // CF-16 (finding 13.12.2026, 18:34): the identifier was ONLY the cycle start. The follow-up
@@ -2546,6 +2550,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // run consumes it. Double counting is impossible: the counter is cleared exactly
                 // once, by the writer, and only a scan adds to it.
                 _pendingLanguageCodesAllocated += snapshot.LanguageCodesAllocated;
+                _pendingIdsCorrected += snapshot.IdsCorrected; // TM-27
                 // Accumulate the leg, then report the cycle's running total — see SeederQueuedDetail.
                 // The gate mirrors the scan's own: a leg only counts the direction it was asked for,
                 // because the foreign queue is left structurally empty by that gate.
@@ -2583,6 +2588,7 @@ public sealed class ScribeEventDispatcher : IDisposable
                     var (checkedCount, correctedCount, _) = await _libraryIdsWorker
                         .RunAsync(snapshot.IdCandidates, config, CancellationToken.None)
                         .ConfigureAwait(false);
+                    snapshot.IdsCorrected = correctedCount; // TM-27: hand the corrections to the statistics row
                     string detail = checkedCount == 0
                         ? "nothing to test"
                         : $"{correctedCount} id(s) corrected of {checkedCount} tested";

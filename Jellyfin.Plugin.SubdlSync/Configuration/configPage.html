@@ -1662,7 +1662,8 @@
                                 // at 36 characters it still stays under the longest label the table carries.
                                 ['Downloads: Broken subtitles reported', s.BrokenReported || 0],
                                 ['Uploads: QA fails not sent', s.RejectedUpload || 0],
-                                ['Media files: language codes added', s.LanguageCodesAllocated || 0]
+                                ['Media files: language codes added', s.LanguageCodesAllocated || 0],
+                                ['Jellyfin ids corrected', s.IdsCorrected || 0]
                             ];
                             el.innerHTML = '';
                             rows.forEach(function (r) {

@@ -1765,6 +1765,13 @@ public sealed class ScribeDbContext : IDisposable
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN UploadedSubs INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column UploadedSubs added to status_stats.");
             }
+
+            // TM-27: the library id correction counter reaches an existing file additively — one PRAGMA per start, no schema bump.
+            if (!existing.Contains("IdsCorrected"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN IdsCorrected INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column IdsCorrected added to status_stats.");
+            }
         }
         catch (Exception ex)
         {

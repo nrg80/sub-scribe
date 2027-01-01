@@ -796,6 +796,15 @@ public class StatusStatsEntity
     /// </summary>
     public long LanguageCodesAllocated { get; set; }
 
+    /// <summary>
+    /// TM-27 (operator order 01.01.2027: "Jellyfin ids corrected als Statistikzaehler"): Jellyfin
+    /// library items whose IMDb/TMDb ids were corrected by the library id worker. The worker tests
+    /// each item's ids against TMDb by title and year and writes the corrected pair back to Jellyfin;
+    /// this counter rises by the number of real corrections, not by the number tested. It is neither a
+    /// download nor an upload — it is an edit the seeder's companion worker made to the library metadata.
+    /// </summary>
+    public long IdsCorrected { get; set; }
+
     /// <summary>Start of the counting period; set by "Reset statistics", null before first use.</summary>
     public DateTime? SinceUtc { get; set; }
 

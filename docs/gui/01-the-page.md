@@ -12,11 +12,8 @@ strip and above the tab content, and hold on every tab (SR-44). They sit in a th
 outer edges to the pixel (SR-44). The header sets `margin: 0` on its buttons, because the `emby-button` margin of
 `.3em` that Jellyfin gives every button lands outside a grid column (SR-44).
 
-The `Statistics` block carries eleven rows, in one order: the four direction counters (`Subtitles downloaded`, `Season packs downloaded`,
-`Subtitles uploaded`, `Season packs uploaded`), the downloaded files rejected after the fetch, the auto-sync pair, the broken reports,
-the upload QA fails and the two language-code rows. The auto-sync stands TWICE — `Downloads: Auto-Sync (text)` and
-`Downloads: Auto-Sync (audio)` — because the fit measures against two references; a single row read only the audio side and said 0 while the
-run was aligning against the embedded text track (DL-19, UP-51). Each row reads a field the statistics endpoint declares (CF-12).
+The `Statistics` block carries nine rows. The two volume counters lead (`Subtitles downloaded (files/subs)` and `Subtitles uploaded (files/subs)`). Then come the rejected downloads, the auto-sync pair, the broken reports, the upload QA fails, the media files whose language codes were written, and the Jellyfin ids corrected by the library id worker.
+The auto-sync stands TWICE — `Downloads: Auto-Sync (text)` and `Downloads: Auto-Sync (audio)` — because the fit measures against two references. A single row read only the audio side and said 0 while the run was aligning against the embedded text track (DL-19, UP-51). Each row reads a field the statistics endpoint declares. The `Jellyfin ids corrected` row reads the same `IdsCorrected` field that the reset endpoint returns (CF-12, TM-27).
 
 Most sections begin with an intro block that says what the section does; `Endpoint order`, `Quota`, `Statistics`,
 `Rate Limit`, `Retries` and `Skip filters` begin with the heading alone. Both controls at the end of the Status tab share one footprint:

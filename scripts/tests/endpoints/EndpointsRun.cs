@@ -3393,6 +3393,29 @@ internal static class Program
                 .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
+
+        // TM-27 (operator order 01.01.2027): "Jellyfin ids corrected" as a new statistics counter.
+        Check("TM-27: the new counter has its own column, entity field, ledger column, and additive migration",
+            ent928.Contains("public long IdsCorrected { get; set; }", StringComparison.Ordinal)
+            && ent928.Contains("// TM-27", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatisticsLedger.cs"))
+                .Contains("\"IdsCorrected\"", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("ALTER TABLE status_stats ADD COLUMN IdsCorrected", StringComparison.Ordinal));
+        Check("TM-27: the counter runs through the one writer (Delta, Plugin, Seeder snapshot, Live state)",
+            delta928.Contains("public long IdsCorrected { get; }", StringComparison.Ordinal)
+            && delta928.Contains("long idsCorrected = 0", StringComparison.Ordinal)
+            && plugin928.Contains("(\"IdsCorrected\", idsCorrected)", StringComparison.Ordinal)
+            && plugin928.Contains("row.IdsCorrected = 0;", StringComparison.Ordinal)
+            && live928.Contains("slot.IdsCorrected = Math.Max(0, idsCorrected);", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"))
+                .Contains("public int IdsCorrected { get; set; }", StringComparison.Ordinal));
+        Check("TM-27: both Stats endpoints project the new counter and the page shows the label",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("IdsCorrected = row.IdsCorrected", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Jellyfin ids corrected", StringComparison.Ordinal));
+
         var pipe939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var ent939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
         var db939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
@@ -5833,6 +5856,12 @@ internal static class Program
             recoveredMerge.Corrected
             && string.Equals(recoveredMerge.Imdb, "tt36885662", StringComparison.Ordinal),
             $"imdb={recoveredMerge.Imdb ?? "null"} corrected={recoveredMerge.Corrected}");
+
+        string? legacyImdb = await recoverResolver.ResolveImdbAsync("291086", true, CancellationToken.None).ConfigureAwait(false);
+        Check(
+            "TM-07: ResolveImdbAsync falls back to legacy imdbid field in /external_ids",
+            string.Equals(legacyImdb, "tt36885664", StringComparison.Ordinal),
+            "legacy=" + (legacyImdb ?? "null"));
 
         // Empty cache values must not be delivered as an answer: an empty first call
         // is not cached, the second call fetches fresh.
@@ -10159,18 +10188,30 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"imdbid\":\"tt36885662\"}",
+                        "{\"id\":291084,\"imdb_id\":\"tt36885662\"}",
                         Encoding.UTF8,
                         "application/json"),
                 });
             }
 
-            if (url.Contains("/tv/291084", StringComparison.Ordinal))
+            if (url.Contains("/tv/291086/external_ids", StringComparison.Ordinal))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"id\":291084,\"imdbid\":null}",
+                        "{\"id\":291086,\"imdbid\":\"tt36885664\"}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+
+            if (url.Contains("/tv/291084", StringComparison.Ordinal)
+                || url.Contains("/tv/291086", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"id\":0,\"imdbid\":null}",
                         Encoding.UTF8,
                         "application/json"),
                 });

@@ -50,7 +50,8 @@ public readonly struct StatusCounterDelta
         long seasonPackSubs = 0,
         IReadOnlyDictionary<string, int>? rejectedReasons = null,
         long seasonPackSubsUploaded = 0,
-        long uploadedSubs = 0)
+        long uploadedSubs = 0,
+        long idsCorrected = 0)
     {
         Uploaded = uploaded;
         Downloaded = downloaded;
@@ -67,6 +68,7 @@ public readonly struct StatusCounterDelta
         UploadedSubs = uploadedSubs; //
         FittedToSubtitle = fittedToSubtitle; // UP-51
         RejectedReasons = rejectedReasons ?? new Dictionary<string, int>(); // SR-26
+        IdsCorrected = idsCorrected; // TM-27
     }
 
     /// <summary>Gets subtitles uploaded by this run.</summary>
@@ -96,7 +98,10 @@ public readonly struct StatusCounterDelta
     /// <summary>Gets the LG-05 media files whose language codes were written into their container.</summary>
     public long LanguageCodesAllocated { get; }
 
-    /// <summary>Gets the DL-16 broken subtitles this run reported to SubDL and the portal accepted.</summary>
+    /// <summary>Gets the TM-27 library items whose IMDb/TMDb ids were corrected by the library id worker.</summary>
+    public long IdsCorrected { get; }
+
+    /// <summary>Gets the DL-16 broken subtitles this run reported to SubDL, accepted by the portal.</summary>
     public long BrokenReported { get; }
 
     /// <summary>
@@ -127,7 +132,7 @@ public readonly struct StatusCounterDelta
     public bool IsEmpty
         => Uploaded == 0 && Downloaded == 0
            && RejectedDownload == 0 && RejectedUpload == 0 && FittedToAudio == 0 && FittedToSubtitle == 0
-           && LanguageCodesAllocated == 0 && BrokenReported == 0
+           && LanguageCodesAllocated == 0 && BrokenReported == 0 && IdsCorrected == 0
            && SeasonPacksUploaded == 0 && SeasonPacksDownloaded == 0
            && DownloadedSubs == 0 && SeasonPackSubs == 0;
 
@@ -145,7 +150,7 @@ public readonly struct StatusCounterDelta
     /// passed through untouched. Zero already when a dry run or the switch stood the write down, so
     /// no dry-run filter is needed here: the count cannot exist in a run that wrote nothing.</param>
     /// <returns>The counters to add to the statistics row.</returns>
-    public static StatusCounterDelta From(RunSummary? upload, DownloadRunSummary? download, long languageCodesAllocated = 0)
+    public static StatusCounterDelta From(RunSummary? upload, DownloadRunSummary? download, long languageCodesAllocated = 0, long idsCorrected = 0)
     {
         bool uploadDry = upload?.IsDryRun == true;
         bool downloadDry = download?.IsDryRun == true;
@@ -171,6 +176,7 @@ public readonly struct StatusCounterDelta
             seasonPackSubsUploaded: uploadDry ? 0 : upload?.SeasonPackSubsUploaded ?? 0, // LG-05
             uploadedSubs: uploadDry ? 0 : upload?.UploadedSubs ?? 0, //
             // SR-26: the breakdown belongs to the fetch; a dry run contributes none.
-            rejectedReasons: downloadDry ? null : download?.RejectedByReason);
+            rejectedReasons: downloadDry ? null : download?.RejectedByReason,
+            idsCorrected: idsCorrected); // TM-27
     }
 }

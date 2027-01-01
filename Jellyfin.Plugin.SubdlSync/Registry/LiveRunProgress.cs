@@ -54,6 +54,8 @@ public static class LiveRunProgress
             slot.SeasonPackSubsUploaded = 0; // LG-05
             slot.UploadedSubs = 0; //
             slot.FittedToAudio = 0;
+            slot.FittedToSubtitle = 0;
+            slot.IdsCorrected = 0; // TM-27
         }
     }
 
@@ -116,7 +118,8 @@ public static class LiveRunProgress
         long uploadedSubs = 0,
         long fittedToAudio = 0,
         int? total = null,
-        long fittedToSubtitle = 0)
+        long fittedToSubtitle = 0,
+        long idsCorrected = 0)
     {
         var slot = Slot(upload);
         lock (Gate)
@@ -139,6 +142,7 @@ public static class LiveRunProgress
             slot.SeasonPacksUploaded = Math.Max(0, seasonPacksUploaded);
             slot.FittedToAudio = Math.Max(0, fittedToAudio);
             slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle); // UP-51
+            slot.IdsCorrected = Math.Max(0, idsCorrected); // TM-27
             slot.UpdatedUtc = DateTime.UtcNow;
         }
     }
@@ -187,7 +191,8 @@ public static class LiveRunProgress
                 UploadedSubs = slot.UploadedSubs,
                 SeasonPacksUploaded = slot.SeasonPacksUploaded,
                 FittedToAudio = slot.FittedToAudio,
-                FittedToSubtitle = slot.FittedToSubtitle // UP-51
+                FittedToSubtitle = slot.FittedToSubtitle, // UP-51
+                IdsCorrected = slot.IdsCorrected // TM-27
             };
         }
     }
@@ -219,6 +224,7 @@ public static class LiveRunProgress
         public long SeasonPacksUploaded;
         public long FittedToAudio;
         public long FittedToSubtitle;
+        public long IdsCorrected; // TM-27
     }
 }
 
@@ -284,6 +290,9 @@ public sealed class LiveRunSnapshot
 
     /// <summary>UP-51: how many subtitles of this run were aligned to the embedded text track.</summary>
     public long FittedToSubtitle { get; init; }
+
+    /// <summary>TM-27: how many library items had their IMDb/TMDb ids corrected during this run.</summary>
+    public long IdsCorrected { get; init; }
 
     /// <summary>The share of completed points in the queue, 0 to 100.</summary>
     public double Percent => Total <= 0 ? 0d : Math.Min(100d, Math.Round(Done * 100d / Total, 1));
