@@ -104,7 +104,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         SourceStatusLight licht;
         try
         {
@@ -135,10 +135,10 @@ public sealed class ReachabilityStatus : ISourceStatus
             licht = new SourceStatusLight(_lightKey, _label, SourceHealth.Bad, Configured: true, Message: WithSuffix(ex.Message));
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             new List<SourceStatusLight> { licht },
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 }

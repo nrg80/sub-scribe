@@ -83,8 +83,8 @@ public static class SiteNumberCache
         }
 
         // The stored value is the number, optionally with a slug behind it ("122|Malcolm_in_the_Middle").
-        string kopf = value.Split('|')[0];
-        if (!int.TryParse(kopf, NumberStyles.Integer, CultureInfo.InvariantCulture, out int readCounts) || readCounts <= 0)
+        string headerValue = value.Split('|')[0];
+        if (!int.TryParse(headerValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int readCounts) || readCounts <= 0)
         {
             return false;
         }
@@ -191,7 +191,7 @@ public static class SiteNumberCache
             return string.Empty;
         }
 
-        var bau = new StringBuilder(name.Length);
+        var build = new StringBuilder(name.Length);
         bool empty = false;
         foreach (char c in name.Trim())
         {
@@ -201,15 +201,15 @@ public static class SiteNumberCache
                 continue;
             }
 
-            if (empty && bau.Length > 0)
+            if (empty && build.Length > 0)
             {
-                bau.Append(' ');
+                build.Append(' ');
             }
 
             empty = false;
-            bau.Append(char.ToLowerInvariant(c));
+            build.Append(char.ToLowerInvariant(c));
         }
 
-        return bau.ToString();
+        return build.ToString();
     }
 }

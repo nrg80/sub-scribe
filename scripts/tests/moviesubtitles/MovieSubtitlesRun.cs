@@ -514,11 +514,11 @@ internal static class Program
             endpointHandler.Requests == 0, "requests=" + endpointHandler.Requests);
 
         // The dry run is the default: it builds the same payload and sends nothing.
-        var trocken = await endpoint.SendAsync(FilmTicket()).ConfigureAwait(false);
+        var dryRunFlag = await endpoint.SendAsync(FilmTicket()).ConfigureAwait(false);
         Check("a dry run reports the body it WOULD send and sends nothing (TM-14)",
-            trocken.Ok && trocken.DryRun && trocken.Id is null && trocken.Answer is null
-            && trocken.Bytes > 0 && endpointHandler.Requests == 0,
-            "bytes=" + trocken.Bytes + ", requests=" + endpointHandler.Requests);
+            dryRunFlag.Ok && dryRunFlag.DryRun && dryRunFlag.Id is null && dryRunFlag.Answer is null
+            && dryRunFlag.Bytes > 0 && endpointHandler.Requests == 0,
+            "bytes=" + dryRunFlag.Bytes + ", requests=" + endpointHandler.Requests);
 
         // The sharp path — against the count handler, NOT against the site. It proves that the endpoint
         // sends the form fields in the site's order and passes the response through.
@@ -546,19 +546,19 @@ internal static class Program
             && angenommen.Answer == "ok" && angenommen.Reason is null,
             "ok=" + angenommen.Ok + " id=" + (angenommen.Id ?? "<null>") + " answer=" + angenommen.Answer);
 
-        var eigeneKennung = Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
+        var ownIdValue = Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
             SubtitleProvider.MovieSubtitles, "abc123", "Samplemovie.2023.1080p.WEB-DL", new DateTime(2026, 11, 15, 18, 4, 5, DateTimeKind.Utc));
-        var idTeile = eigeneKennung.Split(':');
+        var idTeile = ownIdValue.Split(':');
         Check("the mark for an id-less upload is ours, prefixed with the source (TM-12/TM-14)",
             idTeile.Length == 4
             && idTeile[0] == "own" && idTeile[1] == "moviesubtitles"
             && idTeile[2] == "20261115T180405Z"
             && idTeile[3].Length == 8
             && idTeile[3].All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))
-            && Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.IsOwnUploadId(eigeneKennung)
-            && eigeneKennung != Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
+            && Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.IsOwnUploadId(ownIdValue)
+            && ownIdValue != Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.OwnUploadId(
                 SubtitleProvider.MovieSubtitles, "abc124", "Samplemovie.2023.1080p.WEB-DL", new DateTime(2026, 11, 15, 18, 4, 5, DateTimeKind.Utc)),
-            "found: " + eigeneKennung);
+            "found: " + ownIdValue);
 
         endpointHandler.Status = HttpStatusCode.InternalServerError;
         endpointHandler.Body = "<html><b>error:</b> no such film</html>";
@@ -597,7 +597,7 @@ internal static class Program
         foreach (var fall in ripFaelle)
         {
             var roh = await endpoint.SendAsync(FilmTicket(rip: fall.Roh)).ConfigureAwait(false);
-            var ziel = await endpoint.SendAsync(FilmTicket(rip: fall.Erwartet)).ConfigureAwait(false);
+            var targetValue = await endpoint.SendAsync(FilmTicket(rip: fall.Erwartet)).ConfigureAwait(false);
             rohBytes[fall.Roh] = roh.Bytes;
             if (roh.Ok && roh.DryRun && roh.Reason is null)
             {
@@ -608,13 +608,13 @@ internal static class Program
                 bodyAbweichend.Add("\"" + fall.Roh + "\" REFUSED: " + roh.Reason);
             }
 
-            if (roh.Bytes == ziel.Bytes)
+            if (roh.Bytes == targetValue.Bytes)
             {
                 bodyEqual.Add(fall.Roh);
             }
             else
             {
-                bodyAbweichend.Add("\"" + fall.Roh + "\" " + roh.Bytes + " != \"" + fall.Erwartet + "\" " + ziel.Bytes);
+                bodyAbweichend.Add("\"" + fall.Roh + "\" " + roh.Bytes + " != \"" + fall.Erwartet + "\" " + targetValue.Bytes);
             }
         }
 
@@ -636,9 +636,9 @@ internal static class Program
             && webBody.Contains("name=\"rip\"\r\n\r\nWEB\r\n", StringComparison.Ordinal)
             && !webBody.Contains("name=\"rip\"\r\n\r\nWEB-", StringComparison.Ordinal)
             && ripHandler.LastBody!.Length == rohBytes["web"],
-            "requests=" + ripHandler.Requests + ", trocken=" + rohBytes["web"]
+            "requests=" + ripHandler.Requests + ", dryRunFlag=" + rohBytes["web"]
             + ", ernst=" + (ripHandler.LastBody?.Length ?? 0)
-            + ", rumpf=" + (webBody.Length > 300 ? webBody[..300] : webBody));
+            + ", bodyValue=" + (webBody.Length > 300 ? webBody[..300] : webBody));
 
         var hdtvScharf = await ripScharf.SendAsync(FilmTicket(rip: "HDTV")).ConfigureAwait(false);
         var hdtvBody = ripHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(ripHandler.LastBody);
@@ -656,7 +656,7 @@ internal static class Program
             webdlScharf.Ok && ripHandler.Requests == 3
             && webdlBody.Contains("name=\"rip\"\r\n\r\nWEB-DL\r\n", StringComparison.Ordinal)
             && TvSubtitlesClient.RipFromQuality("WEB-DL") == "WEB",
-            "rumpf=" + (webdlBody.Length > 300 ? webdlBody[..300] : webdlBody));
+            "bodyValue=" + (webdlBody.Length > 300 ? webdlBody[..300] : webdlBody));
 
         // ---- 4h. TM-16: CREATE A MOVIE — with duplicate protection and honest id ------------
         // User request 2026-11-16: "Then test creating a new one once". A movie that the site does NOT
@@ -699,7 +699,7 @@ internal static class Program
             && !Refused(() => MovieSubtitlesClient.BuildAddMovie("X", 1888))
             && !Refused(() => MovieSubtitlesClient.BuildAddMovie("X", yearLimit))
             && anlageEmpty.Posts == 0 && anlageEmpty.Gets == 0,
-            "grenze=" + yearLimit + ", posts=" + anlageEmpty.Posts);
+            "boundaryValue=" + yearLimit + ", posts=" + anlageEmpty.Posts);
 
         // Dry run: the same body, no byte on the wire. The length is that of the live case,
         // because the payload is built BEFORE the switch — as with the upload (TM-16).
@@ -996,13 +996,13 @@ internal static class Program
         // core it does — and after the first hit with this year no further query is made.
         var searchPage = new AddMovieSiteHandler();
         searchPage.Films.Add((4, "Gridfilm, The", 1999));
-        var such = await new MovieSubtitlesClient(new HttpClient(searchPage))
+        var searchTerm = await new MovieSubtitlesClient(new HttpClient(searchPage))
             .CheckForAddAsync("The Gridfilm", 1999).ConfigureAwait(false);
         Check("the one search round takes the spelling the site understands — and stops at the hit (TM-16)",
-            such.Status == MovieSubtitlesAddStatus.Take && such.MovieId == 4
+            searchTerm.Status == MovieSubtitlesAddStatus.Take && searchTerm.MovieId == 4
             && searchPage.Gets == 2 && searchPage.Queries[0] == "The Gridfilm"
             && searchPage.Posts == 0,
-            "status=" + such.Status + " gets=" + searchPage.Gets
+            "status=" + searchTerm.Status + " gets=" + searchPage.Gets
             + " queries=" + string.Join(" | ", searchPage.Queries));
 
         var namensvetter = new AddMovieSiteHandler();
@@ -1099,7 +1099,7 @@ internal static class Program
                     + " rows=" + beforeNow + "->" + afterwards);
 
                 // The path is afterwards also the READ address: the second call no longer searches.
-                var zweite = await aufloeser
+                var secondLocal = await aufloeser
                     .ResolveForMediaAsync(
                         reg,
                         mediaHash: null,
@@ -1109,8 +1109,8 @@ internal static class Program
                         mediaPath: fm517Pfad)
                     .ConfigureAwait(false);
                 Check("the number stored via the path is read next time by readCounts, not newly wasSearched (TM-16)",
-                    zweite.Status == MsubMovieStatus.Stored && zweite.MovieId == 13392 && pfadPage.Gets == 1,
-                    "status=" + zweite.Status + " gets=" + pfadPage.Gets);
+                    secondLocal.Status == MsubMovieStatus.Stored && secondLocal.MovieId == 13392 && pfadPage.Gets == 1,
+                    "status=" + secondLocal.Status + " gets=" + pfadPage.Gets);
             }
 
             // (b) No row, no hash: nothing is written, and the message says why.
@@ -1241,11 +1241,11 @@ internal static class Program
         // The measured store state: the movie entry carried tmdb=1422 (from the series metadata template),
         // and the log line read "keeping Jellyfin's ids". With the pure title the response is
         // a correction, not a tolerance.
-        var pruefung = await tmdb.VerifyIdsAgainstTmdbAsync(
+        var checkItem = await tmdb.VerifyIdsAgainstTmdbAsync(
             "tt1442464", "1422", "Samplemovie (2023)", 2023, isSeries: false, runtimeSeconds: null, sharePercent: 0, season: null, episode: null, ct: CancellationToken.None).ConfigureAwait(false);
         Check("the measured store state (tmdb 1422) is now corrected instead of tolerated",
-            pruefung.Corrected && pruefung.Tmdb == "872585",
-            "corrected=" + pruefung.Corrected + " tmdb=" + (pruefung.Tmdb ?? "<null>"));
+            checkItem.Corrected && checkItem.Tmdb == "872585",
+            "corrected=" + checkItem.Corrected + " tmdb=" + (checkItem.Tmdb ?? "<null>"));
 
         // ---- 5. opt-in live run: the only part that touches the site — and it only READS ----------
         if (args.Contains("--live"))

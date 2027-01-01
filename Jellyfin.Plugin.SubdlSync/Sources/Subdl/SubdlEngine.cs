@@ -224,9 +224,9 @@ public sealed class SubdlEngine : ISourceEngine
             _client.Username = Account;
         }
 
-        if (Settings.Secret(FieldPassword) is { Length: > 0 } passwort)
+        if (Settings.Secret(FieldPassword) is { Length: > 0 } passwordValue)
         {
-            _client.Password = passwort;
+            _client.Password = passwordValue;
         }
 
         // ST-30: no address comparison any more. Since the address is not a field, `Settings.Url` reads the
@@ -400,11 +400,11 @@ public sealed class SubdlEngine : ISourceEngine
                 if (readCounts != Api.QuotaRead.Unreadable && numbers != null
                     && (numbers.SearchExhausted || numbers.DownloadsExhausted))
                 {
-                    string topf = numbers.SearchExhausted
+                    string pot = numbers.SearchExhausted
                         ? $"search allowance spent ({numbers.SearchUsed}/{numbers.SearchLimit})"
                         : $"download limit spent ({numbers.DownloadsUsed}/{numbers.DownloadsLimit})";
                     int? sekunden = SourceNeutral.SecondsUntil(numbers.ResetAtUtc, _context.Clock);
-                    return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, topf));
+                    return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, pot));
                 }
             }
 
@@ -483,16 +483,16 @@ public sealed class SubdlEngine : ISourceEngine
         // — the same cache, the same route as the entry handle.
         if (request.Handle.StartsWith(AddressPrefix, StringComparison.Ordinal))
         {
-            string adresse = request.Handle[AddressPrefix.Length..];
+            string requestUrl = request.Handle[AddressPrefix.Length..];
             try
             {
                 byte[]? member = await _client
-                    .ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _store).ConfigureAwait(false);
+                    .ExtractArchiveMemberAsync(requestUrl, request.MemberName, ct, _store).ConfigureAwait(false);
                 return member is { Length: > 0 } memberContent
                     ? new SourceFetchAnswer(
                         memberContent,
                         request.MemberName ?? string.Empty,
-                        adresse,
+                        requestUrl,
                         SourceNeutral.ContentHash(memberContent))
                     : SourceFetchAnswer.Because(SourceFaultInfo.NotFound("the archive delivered no such member"));
             }

@@ -1037,7 +1037,7 @@ public sealed class ScribeDbContext : IDisposable
 
             void Nimm(string ort, string? value)
             {
-                if (!SpracheUnbekannt(value))
+                if (!LanguageUnknown(value))
                 {
                     return;
                 }
@@ -1114,7 +1114,7 @@ public sealed class ScribeDbContext : IDisposable
     /// </summary>
     /// <param name="value">A stored language value.</param>
     /// <returns>True if it is three letters long and the table does not know it.</returns>
-    public static bool SpracheUnbekannt(string? value)
+    public static bool LanguageUnknown(string? value)
         => !string.IsNullOrWhiteSpace(value)
            && value.Trim().Length == 3
            && !Language.LanguageMapper.KnowsThreeLetter(value);
@@ -1267,15 +1267,15 @@ public sealed class ScribeDbContext : IDisposable
         // The verdicts carry the language in the key — here the tag after the second '|' decides.
         foreach (string id in _db.PackSeasonRows.AsNoTracking().Select(r => r.Id).ToList())
         {
-            int zweiter = id.IndexOf('|', id.IndexOf('|', StringComparison.Ordinal) + 1);
-            if (zweiter <= 0 || zweiter + 1 >= id.Length)
+            int secondItem = id.IndexOf('|', id.IndexOf('|', StringComparison.Ordinal) + 1);
+            if (secondItem <= 0 || secondItem + 1 >= id.Length)
             {
                 continue;
             }
 
-            string tag = id[(zweiter + 1)..];
-            int empty = tag.IndexOf(' ', StringComparison.Ordinal);
-            string language = empty < 0 ? tag : tag[..empty];
+            string dayName = id[(secondItem + 1)..];
+            int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
+            string language = empty < 0 ? dayName : dayName[..empty];
             string? iso = Language.LanguageMapper.Canonical(language);
             if (iso != null
                 && !string.Equals(iso, language, StringComparison.Ordinal)
@@ -1395,17 +1395,17 @@ public sealed class ScribeDbContext : IDisposable
             var verdictsById = verdictRows.ToDictionary(r => r.Id, StringComparer.Ordinal);
             foreach (var row in verdictRows)
             {
-                int zweiter = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
-                if (zweiter <= 0 || zweiter + 1 >= row.Id.Length)
+                int secondItem = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
+                if (secondItem <= 0 || secondItem + 1 >= row.Id.Length)
                 {
                     continue;
                 }
 
-                string kopf = row.Id[..(zweiter + 1)];
-                string tag = row.Id[(zweiter + 1)..];
-                int empty = tag.IndexOf(' ', StringComparison.Ordinal);
-                string language = empty < 0 ? tag : tag[..empty];
-                string variante = empty < 0 ? string.Empty : tag[empty..];
+                string headerValue = row.Id[..(secondItem + 1)];
+                string dayName = row.Id[(secondItem + 1)..];
+                int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
+                string language = empty < 0 ? dayName : dayName[..empty];
+                string variante = empty < 0 ? string.Empty : dayName[empty..];
                 // UP-09: the old verdicts carry the tag with TWO LETTERS ("EN non-HI") — written before
                 // the client was switched to one code. The migration pulls them along; only a tag without
                 // a language (season level) is left behind.
@@ -1427,7 +1427,7 @@ public sealed class ScribeDbContext : IDisposable
                 // and the checks keep it. Before, PackSeasonStore.KeyOf lowered the tag when writing
                 // ("ger non-hi"), the migration raised it at start ("DEU non-HI") — and every run created it
                 // lowercase again. That game ran 869 rows per start.
-                string newKey = kopf + kanon.ToUpperInvariant() + variante;
+                string newKey = headerValue + kanon.ToUpperInvariant() + variante;
 
                 // ST-51: if the key already stands like that, there is nothing to migrate. Before, every
                 // start rewrote the same 869 verdicts (remove, insert again right away) and reported them as
@@ -1530,10 +1530,10 @@ public sealed class ScribeDbContext : IDisposable
 
             foreach (var row in _db.Set<Registry.PackSeasonEntity>().AsNoTracking().ToList())
             {
-                int zweiter = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
-                string tag = zweiter > 0 && zweiter + 1 < row.Id.Length ? row.Id[(zweiter + 1)..] : string.Empty;
-                int empty = tag.IndexOf(' ', StringComparison.Ordinal);
-                outsideCanon += LanguageOutsideCanon(empty < 0 ? tag : tag[..empty]) ? 1 : 0;
+                int secondItem = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
+                string dayName = secondItem > 0 && secondItem + 1 < row.Id.Length ? row.Id[(secondItem + 1)..] : string.Empty;
+                int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
+                outsideCanon += LanguageOutsideCanon(empty < 0 ? dayName : dayName[..empty]) ? 1 : 0;
             }
 
             if (outsideCanon > 0)
@@ -1587,12 +1587,12 @@ public sealed class ScribeDbContext : IDisposable
                 // UP-09: the verdicts were missing from the finding — 1249 counted values therefore stayed without a name.
                 foreach (var row in _db.Set<Registry.PackSeasonEntity>().AsNoTracking().ToList())
                 {
-                    int zweiter = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
-                    string tag = zweiter > 0 && zweiter + 1 < row.Id.Length ? row.Id[(zweiter + 1)..] : string.Empty;
-                    int empty = tag.IndexOf(' ', StringComparison.Ordinal);
-                    if (LanguageOutsideCanon(empty < 0 ? tag : tag[..empty]))
+                    int secondItem = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
+                    string dayName = secondItem > 0 && secondItem + 1 < row.Id.Length ? row.Id[(secondItem + 1)..] : string.Empty;
+                    int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
+                    if (LanguageOutsideCanon(empty < 0 ? dayName : dayName[..empty]))
                     {
-                        Merke("packseason", tag);
+                        Merke("packseason", dayName);
                     }
                 }
 
@@ -2371,10 +2371,10 @@ public sealed class ScribeSqliteContext : DbContext
         /// <returns>The number of rows written.</returns>
         private int RetryAfterVanishedRows(DbUpdateConcurrencyException initially)
         {
-        DbUpdateConcurrencyException offen = initially;
-        for (int runde = 1; runde <= 200; runde++)
+        DbUpdateConcurrencyException pendingList = initially;
+        for (int round = 1; round <= 200; round++)
         {
-            var verschwunden = offen.Entries.ToList();
+            var verschwunden = pendingList.Entries.ToList();
             foreach (var entry in verschwunden)
             {
                 entry.State = EntityState.Detached;
@@ -2383,7 +2383,7 @@ public sealed class ScribeSqliteContext : DbContext
             Logger?.LogWarning(
                 "[Sub Scribe-DB] {Count} row(s) were already gone when the write ran — dropped as done, retry {Round} (ST-44/ST-44).",
                 verschwunden.Count,
-                runde);
+                round);
 
             try
             {
@@ -2391,11 +2391,11 @@ public sealed class ScribeSqliteContext : DbContext
             }
             catch (DbUpdateConcurrencyException weiter)
             {
-                offen = weiter;
+                pendingList = weiter;
             }
         }
 
-        throw offen;
+        throw pendingList;
     }
 
     /// <summary>ST-17: the one exception shape the tracker repair answers to.</summary>
@@ -3079,7 +3079,7 @@ public sealed class ScribeSet<TEntity>
                 string subject = id[..trenner];
                 string source = id[(trenner + 1)..];
                 return Expression.Lambda<Func<TEntity, bool>>(
-                    new ZweiFeldBinder(_keySqlPair.Parameters[1], _keySqlPair.Parameters[2], subject, source)
+                    new TwoFieldBinder(_keySqlPair.Parameters[1], _keySqlPair.Parameters[2], subject, source)
                         .Visit(_keySqlPair.Body)!,
                     _keySqlPair.Parameters[0]);
             }
@@ -3096,14 +3096,14 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>ST-50: puts the two key parts in place of the two value parameters; the entity stays.</summary>
-    private sealed class ZweiFeldBinder : ExpressionVisitor
+    private sealed class TwoFieldBinder : ExpressionVisitor
     {
         private readonly ParameterExpression _a;
         private readonly ParameterExpression _b;
         private readonly string _valueA;
         private readonly string _valueB;
 
-        public ZweiFeldBinder(ParameterExpression a, ParameterExpression b, string valueA, string valueB)
+        public TwoFieldBinder(ParameterExpression a, ParameterExpression b, string valueA, string valueB)
         {
             _a = a;
             _b = b;
@@ -3224,14 +3224,14 @@ public sealed class ScribeSet<TEntity>
     public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
     {
         // LG-07: counted, so a scan can tell database work from everything else.
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
         List<TResult> rows;
         lock (_db.Gate)
         {
             rows = _db.Set<TEntity>().AsNoTracking().Select(selector).ToList();
         }
 
-        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), rows.Count);
+        StoreProbe.ProjectCall(StoreProbe.Stop(clockWatch), rows.Count);
         return rows;
     }
 
@@ -3252,14 +3252,14 @@ public sealed class ScribeSet<TEntity>
         Expression<Func<TEntity, TResult>> selector)
     {
         // LG-07: counted, so a scan can tell database work from everything else.
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
         List<TResult> rows;
         lock (_db.Gate)
         {
             rows = _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
         }
 
-        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), rows.Count);
+        StoreProbe.ProjectCall(StoreProbe.Stop(clockWatch), rows.Count);
         return rows;
     }
 
@@ -3359,7 +3359,7 @@ public sealed class ScribeSet<TEntity>
     public IEnumerable<TEntity> Find(Expression<Func<TEntity, bool>> predicate)
     {
         var compiled = predicate.Compile();
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
         List<TEntity> hit;
         lock (_db.Gate)
         {
@@ -3367,7 +3367,7 @@ public sealed class ScribeSet<TEntity>
         }
 
         // LG-07: an in-memory find over a whole table is the expensive kind — it gets counted.
-        StoreProbe.FindCall(StoreProbe.Stop(uhr), hit.Count);
+        StoreProbe.FindCall(StoreProbe.Stop(clockWatch), hit.Count);
         return hit;
     }
 
@@ -3383,14 +3383,14 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The rows.</returns>
     public List<TEntity> LoadWhere(Expression<Func<TEntity, bool>> where)
     {
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
         List<TEntity> rows;
         lock (_db.Gate)
         {
             rows = _db.Set<TEntity>().AsNoTracking().Where(where).ToList();
         }
 
-        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), rows.Count);
+        StoreProbe.ProjectCall(StoreProbe.Stop(clockWatch), rows.Count);
         return rows;
     }
 
@@ -3406,20 +3406,20 @@ public sealed class ScribeSet<TEntity>
     /// <param name="start">Inclusive lower bound of the key.</param>
     /// <param name="ende">Exclusive upper bound of the key.</param>
     /// <returns>The rows in that range.</returns>
-    public List<TEntity> LoadRange(string start, string ende)
+    public List<TEntity> LoadRange(string start, string endTicks)
     {
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
         string table = _db.Model.FindEntityType(typeof(TEntity))?.GetTableName() ?? typeof(TEntity).Name.ToLowerInvariant();
         List<TEntity> rows;
         lock (_db.Gate)
         {
             rows = _db.Set<TEntity>()
-                .FromSqlRaw($"SELECT * FROM \"{table}\" WHERE SubjectId >= {{0}} AND SubjectId < {{1}}", start, ende)
+                .FromSqlRaw($"SELECT * FROM \"{table}\" WHERE SubjectId >= {{0}} AND SubjectId < {{1}}", start, endTicks)
                 .AsNoTracking()
                 .ToList();
         }
 
-        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), rows.Count);
+        StoreProbe.ProjectCall(StoreProbe.Stop(clockWatch), rows.Count);
         return rows;
     }
 
@@ -3853,9 +3853,9 @@ public sealed class ScribeSet<TEntity>
             // re-attached and throw. These areas are small by construction (117 rows measured), so
             // holding them for the context's lifetime is the cheap side of the trade.
             // LG-07: a full load is the one thing a scan must not do per item — it gets counted.
-            long uhr = StoreProbe.Start();
+            long clockWatch = StoreProbe.Start();
             _rowCache = _db.Set<TEntity>().ToList();
-            StoreProbe.RowLoad(StoreProbe.Stop(uhr), _rowCache.Count);
+            StoreProbe.RowLoad(StoreProbe.Stop(clockWatch), _rowCache.Count);
             _dirty = false;
         }
 

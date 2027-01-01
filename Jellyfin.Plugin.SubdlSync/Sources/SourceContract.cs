@@ -1147,12 +1147,12 @@ public static class SourceNeutral
     /// <returns>The wait time in seconds, or null.</returns>
     public static int? SecondsUntil(DateTime? resetUtc, TimeProvider clock)
     {
-        if (resetUtc is not { } frist)
+        if (resetUtc is not { } deadlineValue)
         {
             return null;
         }
 
-        double sekunden = (frist - clock.GetUtcNow().UtcDateTime).TotalSeconds;
+        double sekunden = (deadlineValue - clock.GetUtcNow().UtcDateTime).TotalSeconds;
         return sekunden <= 0 ? 0 : (int)Math.Ceiling(sekunden);
     }
 
@@ -1185,19 +1185,19 @@ public static class SourceNeutral
         string marker = hearingImpaired ? ".SDH" : string.Empty;
 
 // UP-16
-        string rumpf = isSeries
+        string bodyValue = isSeries
             ? (ReleaseBase(baseName) is { Length: > 0 } fromTitle ? fromTitle : SeriesBase(null, season, episode, releaseName))
             : MovieBase(null, null, releaseName ?? baseName);
-        if (string.IsNullOrEmpty(rumpf))
+        if (string.IsNullOrEmpty(bodyValue))
         {
-            rumpf = ReleaseBase(releaseName ?? baseName);
+            bodyValue = ReleaseBase(releaseName ?? baseName);
         }
 
-        if (rumpf is { Length: > 0 })
+        if (bodyValue is { Length: > 0 })
         {
             return string.IsNullOrWhiteSpace(imdbId)
-                ? $"{rumpf}.{code}{marker}.srt"
-                : $"{rumpf}.{imdbId}.{code}{marker}.srt";
+                ? $"{bodyValue}.{code}{marker}.srt"
+                : $"{bodyValue}.{imdbId}.{code}{marker}.srt";
         }
 
         return isSeries
@@ -1296,13 +1296,13 @@ public static class SourceNeutral
             lastItem = lastItem[(point + 1)..];
         }
 
-        int strich = lastItem.LastIndexOf('-');
-        if (strich < 0 || strich + 1 >= lastItem.Length)
+        int dashIndex = lastItem.LastIndexOf('-');
+        if (dashIndex < 0 || dashIndex + 1 >= lastItem.Length)
         {
             return string.Empty;
         }
 
-        string gruppe = lastItem[(strich + 1)..].Trim();
+        string gruppe = lastItem[(dashIndex + 1)..].Trim();
         bool viable = gruppe.Length is > 0 and <= 20
             && gruppe.All(c => char.IsLetterOrDigit(c))
             && gruppe.Any(char.IsLetter);
@@ -1380,22 +1380,22 @@ public static class SourceNeutral
             return string.Empty;
         }
 
-        var bau = new System.Text.StringBuilder(releaseName.Length);
+        var build = new System.Text.StringBuilder(releaseName.Length);
         foreach (char c in releaseName.Trim())
         {
             bool keep = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-';
             if (keep)
             {
-                bau.Append(c);
+                build.Append(c);
             }
-            else if (bau.Length > 0 && bau[^1] != '.')
+            else if (build.Length > 0 && build[^1] != '.')
             {
                 // A space, a bracket, an underscore — every separator becomes ONE dot.
-                bau.Append('.');
+                build.Append('.');
             }
         }
 
-        string roh = bau.ToString().Trim('.', '-');
+        string roh = build.ToString().Trim('.', '-');
         return roh.Length == 0 ? string.Empty : roh;
     }
 

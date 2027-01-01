@@ -80,7 +80,7 @@ Check(SubtitleFormats.Sniff("\0\0\0\0binary\0\0") == SubtitleFormat.Unknown
 string ass = AssHead
     + "\nDialogue: 0,0:00:01.50,0:00:03.00,Default,,0,0,0,,{\\i1}Hello{\\i0}\\NWorld\\hyou\n"
     + "Comment: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,Comment\n";
-bool okAss = SubtitleFormats.TryConvert(ass, "folge.ass", out string assSrt, out int assIn, out int assOut);
+bool okAss = SubtitleFormats.TryConvert(ass, "episodeNo.ass", out string assSrt, out int assIn, out int assOut);
 Check(okAss && assIn == 1 && assOut == 1 && !assSrt.Contains("Comment", StringComparison.Ordinal),
       "ASS: the dialogue line stays, the comment drops", $"{assIn} → {assOut}");
 Check(assSrt.Contains("00:00:01,500 --> 00:00:03,000", StringComparison.Ordinal),
@@ -141,9 +141,9 @@ if (!File.Exists(pipeline))
     pipeline = "/opt/data/cache/scratch/wt-dev/Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs";
 }
 
-string quelle = File.ReadAllText(pipeline);
-int umwandlung = quelle.IndexOf("ConvertForeignContainer(raw, language, fileForLog)", StringComparison.Ordinal);
-int unsichtbar = quelle.IndexOf("CorrectInvisibleCues(raw, language);", StringComparison.Ordinal);
+string sourceFile = File.ReadAllText(pipeline);
+int umwandlung = sourceFile.IndexOf("ConvertForeignContainer(raw, language, fileForLog)", StringComparison.Ordinal);
+int unsichtbar = sourceFile.IndexOf("CorrectInvisibleCues(raw, language);", StringComparison.Ordinal);
 Check(umwandlung >= 0 && unsichtbar > umwandlung,
       "the conversion sits in PrepareFetchedBytes before the invisible cut",
       umwandlung < 0 ? "call missing" : $"{umwandlung} < {unsichtbar}");

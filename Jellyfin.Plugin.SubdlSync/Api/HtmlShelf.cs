@@ -58,14 +58,14 @@ public static class HtmlShelf
             return string.Empty;
         }
 
-        int frage = url.IndexOf('?', StringComparison.Ordinal);
-        if (frage < 0)
+        int question = url.IndexOf('?', StringComparison.Ordinal);
+        if (question < 0)
         {
             return url.Trim();
         }
 
-        string path = url[..frage];
-        string[] parts = url[(frage + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries);
+        string path = url[..question];
+        string[] parts = url[(question + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries);
         var rest = new System.Collections.Generic.List<string>();
         foreach (string part in parts)
         {
@@ -147,13 +147,13 @@ public static class HtmlShelf
             return;
         }
 
-        string kopf = "[Sub Scribe-Page] " + was + " " + Scope + " \"" + site + " " + KeyOf(url) + "\"";
+        string headerValue = "[Sub Scribe-Page] " + was + " " + Scope + " \"" + site + " " + KeyOf(url) + "\"";
         string rest = minutes > 0
             ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B, " + minutes.ToString(CultureInfo.InvariantCulture) + " min (SR-34)"
             : bytes > 0
                 ? " — " + bytes.ToString(CultureInfo.InvariantCulture) + " B (SR-34)"
                 : " — asking the site (SR-34)";
 
-        Pipeline.LogUtil.Detail(logger, kopf + rest);
+        Pipeline.LogUtil.Detail(logger, headerValue + rest);
     }
 }

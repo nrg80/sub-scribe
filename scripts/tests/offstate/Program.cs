@@ -23,9 +23,9 @@ int f = 0;
 // to achieve this, SourceSwitches points to a temporary directory with an os.json that disables both directions.
 // Without this line the download direction would stay on, because the fourth source starts with default ON
 // and thus overrides the statement "switch off = worker off."
-string schalterDir = Path.Combine(Path.GetTempPath(), "offstate-os-" + Guid.NewGuid().ToString("N"));
-Directory.CreateDirectory(schalterDir);
-SourceSettingsFile.Save(schalterDir, OsEngine.SourceKey, OsEngine.Declared, new Dictionary<string, string>
+string switchDirPath = Path.Combine(Path.GetTempPath(), "offstate-os-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(switchDirPath);
+SourceSettingsFile.Save(switchDirPath, OsEngine.SourceKey, OsEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
@@ -33,7 +33,7 @@ SourceSettingsFile.Save(schalterDir, OsEngine.SourceKey, OsEngine.Declared, new 
 
 // Same for the fifth source: it also keeps its direction switches in its own file and
 // starts with default ON — without this entry "all off" would be a half statement.
-SourceSettingsFile.Save(schalterDir, SubsourceEngine.SourceKey, SubsourceEngine.Declared, new Dictionary<string, string>
+SourceSettingsFile.Save(switchDirPath, SubsourceEngine.SourceKey, SubsourceEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
@@ -41,7 +41,7 @@ SourceSettingsFile.Save(schalterDir, SubsourceEngine.SourceKey, SubsourceEngine.
 
 // And for the sixth source: subf2m.co starts like the others with default ON (download on,
 // packs on) — without its own entry "all off" would also be a half statement here.
-SourceSettingsFile.Save(schalterDir, Subf2mEngine.SourceKey, Subf2mEngine.Declared, new Dictionary<string, string>
+SourceSettingsFile.Save(switchDirPath, Subf2mEngine.SourceKey, Subf2mEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
@@ -49,7 +49,7 @@ SourceSettingsFile.Save(schalterDir, Subf2mEngine.SourceKey, Subf2mEngine.Declar
 
 // And for the seventh source: wyzie.io starts with default ON (download on, four free libraries
 // on) — without its own entry "all off" would also be a half statement here.
-SourceSettingsFile.Save(schalterDir, WyzieEngine.SourceKey, WyzieEngine.Declared, new Dictionary<string, string>
+SourceSettingsFile.Save(switchDirPath, WyzieEngine.SourceKey, WyzieEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
@@ -57,7 +57,7 @@ SourceSettingsFile.Save(schalterDir, WyzieEngine.SourceKey, WyzieEngine.Declared
 
 // And for the eighth source: yts-subs.com starts with default ON (download only) — without its own
 // entry "all off" would also be a half statement here.
-SourceSettingsFile.Save(schalterDir, YtsEngine.SourceKey, YtsEngine.Declared, new Dictionary<string, string>
+SourceSettingsFile.Save(switchDirPath, YtsEngine.SourceKey, YtsEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
@@ -65,12 +65,12 @@ SourceSettingsFile.Save(schalterDir, YtsEngine.SourceKey, YtsEngine.Declared, ne
 
 // And for the ninth source: addic7ed.com starts with default ON (download only) — without its own
 // entry "all off" would also be a half statement here (SR-29).
-SourceSettingsFile.Save(schalterDir, Addic7edEngine.SourceKey, Addic7edEngine.Declared, new Dictionary<string, string>
+SourceSettingsFile.Save(switchDirPath, Addic7edEngine.SourceKey, Addic7edEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",
 });
-SourceSwitches.DataFolder = () => schalterDir;
+SourceSwitches.DataFolder = () => switchDirPath;
 
 const string DL = WorkerRunRegistry.DownloadWorkerKey;   // SubdlSyncDownloadTask
 const string UL = WorkerRunRegistry.UploadWorkerKey;     // SubdlSyncUploadTask
@@ -265,7 +265,7 @@ bool richtungWithVierter = Mutate(c =>
     c.TvSubtitlesDownloadEnabled = false;
     c.MovieSubtitlesDownloadEnabled = false;
 }).AnyDownloadEnabled;
-SourceSwitches.DataFolder = () => schalterDir;
+SourceSwitches.DataFolder = () => switchDirPath;
 Check(
     "the fourth SourceInfo decides the direction with it: its switch on keeps it alive, its switch off lets it rest",
     richtungWithVierter && !Mutate(c =>

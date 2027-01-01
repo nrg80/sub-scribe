@@ -210,16 +210,16 @@ public static class Addic7edLanguages
     /// <returns>The comparable form without punctuation and without blanks.</returns>
     public static string TitleForm(string text)
     {
-        var bau = new StringBuilder((text ?? string.Empty).Length);
+        var build = new StringBuilder((text ?? string.Empty).Length);
         foreach (char c in Normalisieren(text))
         {
             if (char.IsLetterOrDigit(c))
             {
-                bau.Append(c);
+                build.Append(c);
             }
         }
 
-        return bau.ToString();
+        return build.ToString();
     }
 
 

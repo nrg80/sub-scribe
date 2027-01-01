@@ -97,7 +97,7 @@ public sealed class TvstEngine : ISourceEngine
     /// lives as long as the engine, so that its marker (the season ZIP, SR-08) and its counters apply to
     /// the whole run; the flow never sees it.
     /// </summary>
-    private readonly Api.Endpoints.TvSubtitlesDownloadEndpoint _weg;
+    private readonly Api.Endpoints.TvSubtitlesDownloadEndpoint _target;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TvstEngine"/> class.
@@ -115,7 +115,7 @@ public sealed class TvstEngine : ISourceEngine
         // RS-18: one line per request of this source — without it the log does not show which
         // page was fetched and whether the season marker took effect.
         _client.Logger = context.Logger;
-        _weg = new Api.Endpoints.TvSubtitlesDownloadEndpoint(_client);
+        _target = new Api.Endpoints.TvSubtitlesDownloadEndpoint(_client);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
         // ST-29: the "Packs" switch applies to both directions — if it is off, no
         // season archive is requested when fetching either (the preference stays its own switch).
@@ -266,7 +266,7 @@ public sealed class TvstEngine : ISourceEngine
             IReadOnlyList<Api.Endpoints.SubtitleHit> hit;
             try
             {
-                hit = await _weg.SearchAsync(
+                hit = await _target.SearchAsync(
                     new Api.Endpoints.SubtitleQuery(
                         request.Name, null, request.TmdbId, season, number, code,
                         Year: request.Year ?? 0,
@@ -333,7 +333,7 @@ public sealed class TvstEngine : ISourceEngine
 
         try
         {
-            Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
+            Api.Endpoints.SubtitlePayload? payload = await _target.FetchAsync(
                 new Api.Endpoints.SubtitleHit(
                     Configuration.SubtitleProvider.TvSubtitles,
                     identifier,

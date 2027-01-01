@@ -511,7 +511,7 @@ public sealed class WyzieEngine : ISourceEngine
             remembered.Pending,
             usage.LastDayUtc);
 
-        if (decision != WyzieQuotaState.Entscheid.Probe)
+        if (decision != WyzieQuotaState.Decision.Probe)
         {
             return "no probe owed (" + decision + ", balance " + usage.Balance.ToString(CultureInfo.InvariantCulture) + ")";
         }
@@ -519,7 +519,7 @@ public sealed class WyzieEngine : ISourceEngine
         // Written BEFORE the request: a crash during the call must not buy a second one.
         WyzieQuotaState.Schreib(folder, new WyzieQuotaState.Condition
         {
-            Reset = WyzieQuotaState.Fenster(now),
+            Reset = WyzieQuotaState.WindowAnchor(now),
             ProbedAt = now.ToString("O", CultureInfo.InvariantCulture),
             Pending = true,
         });

@@ -95,14 +95,14 @@ public static class EmbeddedSubtitleReference
             return [];
         }
 
-        int spuren = await CountSubtitleStreamsAsync(ffmpegPath, mediaPath, ct).ConfigureAwait(false);
-        if (spuren <= 0)
+        int trackList = await CountSubtitleStreamsAsync(ffmpegPath, mediaPath, ct).ConfigureAwait(false);
+        if (trackList <= 0)
         {
             return [];
         }
 
-        var targets = new string[spuren];
-        for (int i = 0; i < spuren; i++)
+        var targets = new string[trackList];
+        for (int i = 0; i < trackList; i++)
         {
             targets[i] = Path.Combine(Path.GetTempPath(), "sub-scribe-ref-" + Guid.NewGuid().ToString("N") + ".srt");
         }
@@ -122,7 +122,7 @@ public static class EmbeddedSubtitleReference
             psi.ArgumentList.Add("-y");
             psi.ArgumentList.Add("-i");
             psi.ArgumentList.Add(mediaPath);
-            for (int i = 0; i < spuren; i++)
+            for (int i = 0; i < trackList; i++)
             {
                 // One output per track — ffmpeg still decodes the file only once.
                 psi.ArgumentList.Add("-map");
@@ -139,8 +139,8 @@ public static class EmbeddedSubtitleReference
                 await proc.WaitForExitAsync(ct).ConfigureAwait(false);
             }
 
-            var texte = new string?[spuren];
-            for (int i = 0; i < spuren; i++)
+            var texte = new string?[trackList];
+            for (int i = 0; i < trackList; i++)
             {
                 if (!File.Exists(targets[i]))
                 {
@@ -161,7 +161,7 @@ public static class EmbeddedSubtitleReference
                 Configuration.LogLevelMode.Debug,
                 logger,
                 "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (DL-19)",
-                spuren,
+                trackList,
                 Path.GetFileName(mediaPath));
 
             return texte;
@@ -212,10 +212,10 @@ public static class EmbeddedSubtitleReference
                 return 0;
             }
 
-            string bericht = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
+            string reportText = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
             int number = 0;
-            foreach (string row in bericht.Split('\n'))
+            foreach (string row in reportText.Split('\n'))
             {
                 if (row.Contains(": Subtitle: ", StringComparison.Ordinal))
                 {
@@ -278,18 +278,18 @@ public static class EmbeddedSubtitleReference
     public static double[] BuildAnchors(string referenceSrt)
     {
         (double[] starts, _, double[] weights) = DriftGate.ParseCuesWeighted(referenceSrt);
-        var anker = new List<double>(starts.Length);
+        var anchorTicks = new List<double>(starts.Length);
         for (int i = 0; i < starts.Length; i++)
         {
             // Weight 0: music or sound description — no anchor for spoken time.
             if (weights[i] > 0.0)
             {
-                anker.Add(starts[i]);
+                anchorTicks.Add(starts[i]);
             }
         }
 
-        anker.Sort();
-        return anker.ToArray();
+        anchorTicks.Sort();
+        return anchorTicks.ToArray();
     }
 
     /// <summary>

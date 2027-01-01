@@ -114,15 +114,15 @@ public static class AutoSyncRun
         string? ffmpeg = new[] { "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg" }
             .FirstOrDefault(System.IO.File.Exists);
         string? media = null;
-        foreach (string wurzel in new[] { "/data/movies", "/media/films" })
+        foreach (string rootDir in new[] { "/data/movies", "/media/films" })
         {
-            if (!System.IO.Directory.Exists(wurzel))
+            if (!System.IO.Directory.Exists(rootDir))
             {
                 continue;
             }
 
             media = System.IO.Directory
-                .EnumerateFiles(wurzel, "*.mkv", System.IO.SearchOption.AllDirectories)
+                .EnumerateFiles(rootDir, "*.mkv", System.IO.SearchOption.AllDirectories)
                 .FirstOrDefault(p => new System.IO.FileInfo(p).Length > 50L * 1024 * 1024);
             if (media != null)
             {
@@ -139,21 +139,21 @@ public static class AutoSyncRun
         // The first subtitle index is not present in every file; ffmpeg then aborts immediately
         // (measured: exit 234, no process visible). Therefore candidates are tried until
         // one really reads — an environment gap must not make the case appear as a regression.
-        var kandidaten = new System.Collections.Generic.List<string>();
-        foreach (string wurzel in new[] { "/data/movies", "/media/films" })
+        var candidateList = new System.Collections.Generic.List<string>();
+        foreach (string rootDir in new[] { "/data/movies", "/media/films" })
         {
-            if (!System.IO.Directory.Exists(wurzel))
+            if (!System.IO.Directory.Exists(rootDir))
             {
                 continue;
             }
 
-            kandidaten.AddRange(System.IO.Directory
-                .EnumerateFiles(wurzel, "*.mkv", System.IO.SearchOption.AllDirectories)
+            candidateList.AddRange(System.IO.Directory
+                .EnumerateFiles(rootDir, "*.mkv", System.IO.SearchOption.AllDirectories)
                 .Where(p => new System.IO.FileInfo(p).Length > 50L * 1024 * 1024)
                 .Take(12));
         }
 
-        if (kandidaten.Count == 0)
+        if (candidateList.Count == 0)
         {
             Console.WriteLine("  [SKIP] no media file is reachable from here");
             return f;
@@ -161,18 +161,18 @@ public static class AutoSyncRun
 
         int beforeNow = FfmpegProcesses();
         System.Threading.CancellationTokenSource? cts = null;
-        System.Threading.Tasks.Task<(System.Collections.Generic.Dictionary<int, string?> Texts, int ExitCode)>? lauf = null;
+        System.Threading.Tasks.Task<(System.Collections.Generic.Dictionary<int, string?> Texts, int ExitCode)>? runInfo = null;
         bool lief = false;
-        foreach (string datei in kandidaten)
+        foreach (string fileItem in candidateList)
         {
-            using var versuch = new System.Threading.CancellationTokenSource();
+            using var attemptNo = new System.Threading.CancellationTokenSource();
             var probe = Jellyfin.Plugin.SubScribe.Pipeline.FfmpegTools.ExtractAllAsync(
                 ffmpeg,
-                datei,
+                fileItem,
                 new[] { 0 },
                 Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                 new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration(),
-                versuch.Token);
+                attemptNo.Token);
 
             for (int i = 0; i < 15 && !lief; i++)
             {
@@ -183,16 +183,16 @@ public static class AutoSyncRun
             if (lief)
             {
                 cts = new System.Threading.CancellationTokenSource();
-                lauf = Jellyfin.Plugin.SubScribe.Pipeline.FfmpegTools.ExtractAllAsync(
+                runInfo = Jellyfin.Plugin.SubScribe.Pipeline.FfmpegTools.ExtractAllAsync(
                     ffmpeg,
-                    datei,
+                    fileItem,
                     new[] { 0 },
                     Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                     new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration(),
                     cts.Token);
 
                 // End the probe process, then measure again: the cancellation below applies to the second run.
-                versuch.Cancel();
+                attemptNo.Cancel();
                 try
                 {
                     probe.GetAwaiter().GetResult();
@@ -217,7 +217,7 @@ public static class AutoSyncRun
             }
         }
 
-        if (lauf == null || cts == null)
+        if (runInfo == null || cts == null)
         {
             Console.WriteLine("  [SKIP] no candidate file exposed a readable subtitle stream");
             return f;
@@ -229,7 +229,7 @@ public static class AutoSyncRun
         cts.Cancel();
         try
         {
-            lauf.GetAwaiter().GetResult();
+            runInfo.GetAwaiter().GetResult();
         }
         catch (OperationCanceledException)
         {

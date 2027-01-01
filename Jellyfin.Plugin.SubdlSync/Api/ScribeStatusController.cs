@@ -289,9 +289,9 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var laeufe = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
+            var runningTasks = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
 
-            laeufe.Add(Task.Run(async () =>
+            runningTasks.Add(Task.Run(async () =>
             {
                 var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -302,21 +302,21 @@ public class ScribeStatusController : ControllerBase
 
             foreach (var source in registry.Status)
             {
-                var ein = source;
-                laeufe.Add(Task.Run(async () =>
+                var one = source;
+                runningTasks.Add(Task.Run(async () =>
                 {
                     using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    eigenes.CancelAfter(ein.StatusTimeout);
+                    eigenes.CancelAfter(one.StatusTimeout);
                     try
                     {
-                        var response = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                        var response = await one.StatusAsync(eigenes.Token).ConfigureAwait(false);
                         var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
                         foreach (var licht in response.Lights)
                         {
                             lichter[licht.Key] = Licht(licht);
                         }
 
-                        return (ein.Key, lichter);
+                        return (one.Key, lichter);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
@@ -324,16 +324,16 @@ public class ScribeStatusController : ControllerBase
                     }
                     catch (Exception ex)
                     {
-                        return (ein.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                        return (one.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
                         {
-                            [ein.Key] = new ApiStatusDto
+                            [one.Key] = new ApiStatusDto
                             {
-                                Label = ein.Key,
+                                Label = one.Key,
                                 Configured = true,
                                 Light = "red",
                                 RateLimited = false,
                                 Message = ex is OperationCanceledException
-                                    ? "timeout after " + (int)ein.StatusTimeout.TotalSeconds + " s"
+                                    ? "timeout after " + (int)one.StatusTimeout.TotalSeconds + " s"
                                     : Short(ex.Message),
                             },
                         });
@@ -341,10 +341,10 @@ public class ScribeStatusController : ControllerBase
                 }, ct));
             }
 
-            while (laeufe.Count > 0)
+            while (runningTasks.Count > 0)
             {
-                var fertig = await Task.WhenAny(laeufe).ConfigureAwait(false);
-                laeufe.Remove(fertig);
+                var fertig = await Task.WhenAny(runningTasks).ConfigureAwait(false);
+                runningTasks.Remove(fertig);
                 var (_, lichter) = await fertig.ConfigureAwait(false);
                 foreach (var kv in lichter)
                 {

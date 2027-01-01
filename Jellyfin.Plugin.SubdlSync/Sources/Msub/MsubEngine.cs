@@ -102,7 +102,7 @@ public sealed class MsubEngine : ISourceEngine
     /// lives as long as the engine, so that its page memo (15 minutes, TM-14) applies to the whole run
     /// and a page is fetched ONCE per movie, even when six languages are missing.
     /// </summary>
-    private readonly Api.Endpoints.MovieSubtitlesDownloadEndpoint _weg;
+    private readonly Api.Endpoints.MovieSubtitlesDownloadEndpoint _target;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MsubEngine"/> class.
@@ -115,7 +115,7 @@ public sealed class MsubEngine : ISourceEngine
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _client = client ?? new MovieSubtitlesClient(context.Http, context.Logger);
-        _weg = new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_client, context.Logger);
+        _target = new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_client, context.Logger);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
         // ST-30: the site requires no access — there is nothing to read.
         HasAccess = false;
@@ -237,7 +237,7 @@ public sealed class MsubEngine : ISourceEngine
             IReadOnlyList<Api.Endpoints.SubtitleHit> hit;
             try
             {
-                hit = await _weg.SearchAsync(
+                hit = await _target.SearchAsync(
                     new Api.Endpoints.SubtitleQuery(
                         request.Name,
                         null,
@@ -301,12 +301,12 @@ public sealed class MsubEngine : ISourceEngine
     private static string Short(string? text)
     {
         string sentence = (text ?? string.Empty).Split('\n')[0].Trim();
-        foreach (char ende in new[] { '.', ';' })
+        foreach (char endTicks in new[] { '.', ';' })
         {
-            int stelle = sentence.IndexOf(ende, StringComparison.Ordinal);
-            if (stelle > 0)
+            int place = sentence.IndexOf(endTicks, StringComparison.Ordinal);
+            if (place > 0)
             {
-                sentence = sentence[..stelle];
+                sentence = sentence[..place];
             }
         }
 
@@ -344,8 +344,8 @@ public sealed class MsubEngine : ISourceEngine
             // SR-34: ask the store first — a hit costs no fetch. The key names the
             // entry number of the movie page, i.e. exactly this one file.
             string cacheKey = "msub-" + identifier;
-            if (_context.ArchiveCache is { } ablage
-                && ablage.TryGetBody(cacheKey, out byte[]? fromStorage, out _)
+            if (_context.ArchiveCache is { } cacheStore
+                && cacheStore.TryGetBody(cacheKey, out byte[]? fromStorage, out _)
                 && fromStorage is { Length: > 0 })
             {
                 _context.Trace?.Invoke(
@@ -363,7 +363,7 @@ public sealed class MsubEngine : ISourceEngine
 
             // ST-26: the same fetch route as before — the movie page needs the entry number, not the
             // movie number.
-            Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
+            Api.Endpoints.SubtitlePayload? payload = await _target.FetchAsync(
                 new Api.Endpoints.SubtitleHit(
                     Configuration.SubtitleProvider.MovieSubtitles,
                     identifier,

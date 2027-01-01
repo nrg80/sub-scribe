@@ -126,12 +126,12 @@ public static class ExternalApiPacer
             return;
         }
 
-        if (!_lastCallEndUtc.TryGetValue(key, out var anker) || anker == DateTime.MinValue)
+        if (!_lastCallEndUtc.TryGetValue(key, out var anchorTicks) || anchorTicks == DateTime.MinValue)
         {
             return;
         }
 
-        TimeSpan isWaiting = anker.AddMilliseconds(ms) - DateTime.UtcNow;
+        TimeSpan isWaiting = anchorTicks.AddMilliseconds(ms) - DateTime.UtcNow;
         if (isWaiting <= TimeSpan.Zero)
         {
             return;

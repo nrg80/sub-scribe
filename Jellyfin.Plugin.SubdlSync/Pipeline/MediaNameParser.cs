@@ -265,9 +265,9 @@ internal static class MediaNameParser
         string title = NormalizeTitle(head);
 
         // Drop trailing quality tags that survived parsing.
-        foreach (var tag in TrailingTitleStrip)
+        foreach (var dayName in TrailingTitleStrip)
         {
-            int idx = title.LastIndexOf(tag, StringComparison.OrdinalIgnoreCase);
+            int idx = title.LastIndexOf(dayName, StringComparison.OrdinalIgnoreCase);
             if (idx > 3)
             {
                 title = title[..idx].TrimEnd(" ._-".ToCharArray());
@@ -323,9 +323,9 @@ internal static class MediaNameParser
         foreach (var word in words)
         {
             bool isDay = false;
-            foreach (var tag in TitleEndTokens)
+            foreach (var dayName in TitleEndTokens)
             {
-                if (word.Equals(tag, StringComparison.OrdinalIgnoreCase))
+                if (word.Equals(dayName, StringComparison.OrdinalIgnoreCase))
                 {
                     isDay = true;
                     break;

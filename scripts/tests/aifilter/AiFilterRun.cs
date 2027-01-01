@@ -100,21 +100,21 @@ internal static class AiFilterRun
         Check(AiTranslatedSubs.IsAiUploader("Crunchyroll", twoKonten), "the second account of the list matches");
         Check(!AiTranslatedSubs.IsAiUploader("CrunchyrollFan", twoKonten), "a neighbouring account still does not match the list");
         Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", twoKonten), "a different neighbour still does not match the list");
-        var liste = new List<SubtitleCandidate>
+        var listValue = new List<SubtitleCandidate>
         {
             new() { Author = "SUBDL AI", Language = "DE" },
             new() { Author = "saxec", Language = "EN" },
             new() { Author = "Crunchyroll", Language = "FR" },
         };
-        int fromList = AiTranslatedSubs.Remove(liste, twoKonten);
-        Check(fromList == 2 && liste.Count == 1 && liste[0].Author == "saxec",
+        int fromList = AiTranslatedSubs.Remove(listValue, twoKonten);
+        Check(fromList == 2 && listValue.Count == 1 && listValue[0].Author == "saxec",
             $"the list drops every listed account and keeps the rest (dropped {fromList})");
         var expectedAccounts = new HashSet<string>(StringComparer.Ordinal) { "subdlai", "crunchyroll" };
         Check(AiTranslatedSubs.KnownAccounts.Count == 2
               && expectedAccounts.SetEquals(AiTranslatedSubs.KnownAccounts)
               && AiTranslatedSubs.KnownAccounts.All(a => a == a.ToLowerInvariant()),
             "the shipped list contains exactly subdlai and crunchyroll, normalised");
-        Check(AiTranslatedSubs.Remove(liste, Array.Empty<string>()) == 0,
+        Check(AiTranslatedSubs.Remove(listValue, Array.Empty<string>()) == 0,
             "an empty list drops nothing");
 
         // --- 4. the switch ----------------------------------------------------

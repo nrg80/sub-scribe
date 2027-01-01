@@ -139,7 +139,7 @@ public static class AnchorFit
         }
 
         int nullIndex = (int)Math.Round(MaxOffsetSec / GridSec);
-        double ohne = median(passung, 0, rows.Length, nullIndex);
+        double withoutFlag = median(passung, 0, rows.Length, nullIndex);
 
         var pieceList = new List<(int From, int Index)>();
         Teilen(passung, 0, rows.Length, 0, pieceList);
@@ -154,7 +154,7 @@ public static class AnchorFit
         }
 
         (double Gewinn, int Index) bestes = BestPiece(passung, 0, rows.Length);
-        double gewinnOne = bestes.Gewinn - ohne;
+        double gewinnOne = bestes.Gewinn - withoutFlag;
 
         // Significance over the lines that move: gain per line, mean ÷ standard error.
         var gewinne = new List<double>();
@@ -217,11 +217,11 @@ public static class AnchorFit
 
         if (allZero)
         {
-            return new FitResult(true, offsets, starts, 0, 0, ohne, ohne, "nothing moved");
+            return new FitResult(true, offsets, starts, 0, 0, withoutFlag, withoutFlag, "nothing moved");
         }
 
         _ = gewinnOne;
-        return new FitResult(true, offsets, starts, gewinne.Count, t, ohne, withValue, null);
+        return new FitResult(true, offsets, starts, gewinne.Count, t, withoutFlag, withValue, null);
     }
 
     /// <summary>

@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </summary>
 public static class SubtitleTextDecoding
 {
-    private static readonly object Sperre = new();
+    private static readonly object GateLock = new();
     private static bool _registriert;
 
     /// <summary>
@@ -115,10 +115,10 @@ public static class SubtitleTextDecoding
             return 950;
         }
 
-        int strich = k.IndexOf('-', StringComparison.Ordinal);
-        if (strich > 0)
+        int dashIndex = k.IndexOf('-', StringComparison.Ordinal);
+        if (dashIndex > 0)
         {
-            k = k[..strich];
+            k = k[..dashIndex];
         }
 
         return k switch
@@ -218,7 +218,7 @@ public static class SubtitleTextDecoding
             return;
         }
 
-        lock (Sperre)
+        lock (GateLock)
         {
             if (_registriert)
             {

@@ -2694,7 +2694,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// </summary>
     private void RebuildUploadBySource()
     {
-        var karte = new Dictionary<Configuration.SubtitleProvider, HashSet<string>>();
+        var mapTable = new Dictionary<Configuration.SubtitleProvider, HashSet<string>>();
         foreach (var item in _uploadQueue)
         {
             if (item.Sources == null || item.Sources.Count == 0 || string.IsNullOrEmpty(item.ItemId))
@@ -2709,17 +2709,17 @@ public sealed class ScribeEventDispatcher : IDisposable
                     continue;
                 }
 
-                if (!karte.TryGetValue(source, out var itemQuantity))
+                if (!mapTable.TryGetValue(source, out var itemQuantity))
                 {
                     itemQuantity = new HashSet<string>(StringComparer.Ordinal);
-                    karte[source] = itemQuantity;
+                    mapTable[source] = itemQuantity;
                 }
 
                 itemQuantity.Add(item.ItemId);
             }
         }
 
-        _uploadBySource = karte;
+        _uploadBySource = mapTable;
     }
 
     private sealed class QueueFile

@@ -185,8 +185,8 @@ public class StatsProbe : ControllerBase
         return buffer.ToArray();
     }
 
-    private static string Subtitle(string tag)
+    private static string Subtitle(string dayName)
     {
-        return "1\r\n00:00:01,000 --> 00:00:03,000\r\n" + tag + "\r\n\r\n";
+        return "1\r\n00:00:01,000 --> 00:00:03,000\r\n" + dayName + "\r\n\r\n";
     }
 }

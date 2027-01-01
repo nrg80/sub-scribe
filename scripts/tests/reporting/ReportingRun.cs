@@ -500,19 +500,19 @@ internal static class ReportingRun
             "CF-14: the download section carries no report switch any more — the card is the only place");
 
 // SR-33
-        var uhr = TimeProvider.System;
+        var clockWatch = TimeProvider.System;
         var withGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
-            new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, uhr);
+            new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, clockWatch);
         Check(withGrund.Outcome == SourceOutcome.Failed && withGrund.Reason == "HTTP 403: forbidden",
             "SR-33: the source's reason stands in the answer, not a blanket sentence");
 
         var withoutGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
-            new ScribeReportResult(ScribeReportOutcome.Failed), null, uhr);
+            new ScribeReportResult(ScribeReportOutcome.Failed), null, clockWatch);
         Check(withoutGrund.Outcome == SourceOutcome.Failed && withoutGrund.Reason == "the source did not confirm the report",
             "SR-33: the old sentence remains only as a fallback when no reason is given");
 
         var belegt = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
-            new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429"), null, uhr);
+            new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429"), null, clockWatch);
         Check(belegt.Outcome == SourceOutcome.Busy,
             "SR-33: die Auslastung traegt ihren Grund ebenfalls");
 
@@ -583,13 +583,13 @@ internal static class ReportingRun
         };
         bool messageGeschrieben = sperrStore.Add(ueberlebt);
         int geloescht = sperrStore.ClearDuplicates();
-        (int offen, _, _) = sperrStore.Counts();
-        Check(messageGeschrieben && geloescht == 1 && offen == 1,
+        (int pendingList, _, _) = sperrStore.Counts();
+        Check(messageGeschrieben && geloescht == 1 && pendingList == 1,
             "UP-41: clearing the locks leaves the reports standing");
 
-        string pipelineQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");
-        Check(pipelineQuelle.Contains("BlockedCandidates().Contains(CandidateKey(hi))", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("RememberKnownContent(hi, mediaPath)", StringComparison.Ordinal),
+        string pipelineSourceFile = Read(plugin, "Pipeline/DownloadPipeline.cs");
+        Check(pipelineSourceFile.Contains("BlockedCandidates().Contains(CandidateKey(hi))", StringComparison.Ordinal)
+              && pipelineSourceFile.Contains("RememberKnownContent(hi, mediaPath)", StringComparison.Ordinal),
             "UP-41: the candidate is checked before the fetch and locked when discarded");
 
         Check(Read(plugin, "ScheduledTasks/ScribeDatabaseRefreshTask.cs").Contains("PurgeDuplicates(", StringComparison.Ordinal)
@@ -600,16 +600,16 @@ internal static class ReportingRun
         // otherwise two broken members of the same pack share a report key, and the second
         // job is swallowed as a duplicate. Measured on job 104 (10.12.2026): name in text,
         // column and log empty.
-        Check(pipelineQuelle.Contains("new ReportFacts(identifier, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("new ReportFacts(hiId, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
+        Check(pipelineSourceFile.Contains("new ReportFacts(identifier, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
+              && pipelineSourceFile.Contains("new ReportFacts(hiId, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
             "ST-23: both gate branches carry the member name as their own field");
         string qaTracker = Read(plugin, "Registry/QaFailTracker.cs");
         Check(qaTracker.Contains("member = detail.Member ?? string.Empty;", StringComparison.Ordinal)
               && qaTracker.Contains("member: member,", StringComparison.Ordinal)
               && qaTracker.Contains("member = previous?.Member ?? string.Empty;", StringComparison.Ordinal),
             "ST-23: the tracker passes the name on to the row and supplements it, instead of emptying it");
-        Check(pipelineQuelle.Contains("string member = row.Member ?? string.Empty;", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("DedupeKey = string.Join('|', source, identifier, member, lang, text.Category)", StringComparison.Ordinal),
+        Check(pipelineSourceFile.Contains("string member = row.Member ?? string.Empty;", StringComparison.Ordinal)
+              && pipelineSourceFile.Contains("DedupeKey = string.Join('|', source, identifier, member, lang, text.Category)", StringComparison.Ordinal),
             "ST-23: the report key carries the member name — two broken subs of one pack stay two jobs");
 
         try

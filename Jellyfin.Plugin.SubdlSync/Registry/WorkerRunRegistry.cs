@@ -283,10 +283,10 @@ public sealed class WorkerRunRegistry
     {
         try
         {
-            var offen = _db.WorkerRuns.FindAll()
+            var pendingList = _db.WorkerRuns.FindAll()
                 .Where(r => string.Equals(r.Outcome, Outcome.Running, StringComparison.Ordinal))
                 .ToList();
-            if (offen.Count == 0)
+            if (pendingList.Count == 0)
             {
                 return 0;
             }
@@ -294,7 +294,7 @@ public sealed class WorkerRunRegistry
             // Ended = now: when the process really died, nobody knows any more at start. The value
             // is the moment the corpse was found, and the detail says exactly that.
             var now = DateTime.UtcNow;
-            foreach (var row in offen)
+            foreach (var row in pendingList)
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
@@ -308,7 +308,7 @@ public sealed class WorkerRunRegistry
 // LG-15
             _db.SaveNow();
 
-            return offen.Count;
+            return pendingList.Count;
         }
         catch (Exception ex)
         {

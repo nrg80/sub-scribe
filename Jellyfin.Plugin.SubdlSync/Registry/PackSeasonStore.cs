@@ -132,15 +132,15 @@ public static class PackSeasonStore
     /// <returns>The tag with a canonical language code in upper case.</returns>
     private static string KanonischerDay(string? langTag)
     {
-        string tag = (langTag ?? string.Empty).Trim();
-        if (tag.Length == 0)
+        string dayName = (langTag ?? string.Empty).Trim();
+        if (dayName.Length == 0)
         {
             return string.Empty;
         }
 
-        int empty = tag.IndexOf(' ', StringComparison.Ordinal);
-        string language = empty < 0 ? tag : tag[..empty];
-        string rest = empty < 0 ? string.Empty : tag[empty..];
+        int empty = dayName.IndexOf(' ', StringComparison.Ordinal);
+        string language = empty < 0 ? dayName : dayName[..empty];
+        string rest = empty < 0 ? string.Empty : dayName[empty..];
         string? iso = Language.LanguageMapper.Canonical(language);
         return (iso ?? language).ToUpperInvariant() + rest;
     }

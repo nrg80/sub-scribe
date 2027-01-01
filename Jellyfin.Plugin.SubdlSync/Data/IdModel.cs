@@ -341,15 +341,15 @@ public static class IdModel
                 // The track numbers: one circle per file, embedded tracks first and in their
                 // observed order (SubPos), then the sidecars.
                 foreach (var gruppe in trackRows
-                             .Select(t => new { Zeile = t, FileEntry = FileFor(t.MediaHash) })
+                             .Select(t => new { RowText = t, FileEntry = FileFor(t.MediaHash) })
                              .GroupBy(x => x.FileEntry.FileId, StringComparer.Ordinal))
                 {
                     int number = 0;
                     var ids = new List<string>();
-                    foreach (var entry in gruppe.OrderBy(x => x.Zeile.SubPos).ThenBy(x => x.Zeile.ContentHash, StringComparer.Ordinal))
+                    foreach (var entry in gruppe.OrderBy(x => x.RowText.SubPos).ThenBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
                     {
                         var file = entry.FileEntry;
-                        var t = entry.Zeile;
+                        var t = entry.RowText;
                         t.FileId = file.FileId;
                         t.TrackNumber = number++;
                         string segment = NewTrackSegment(ids);
@@ -359,16 +359,16 @@ public static class IdModel
                 }
 
                 foreach (var gruppe in sidecarRows
-                             .Select(s => new { Zeile = s, FileEntry = FileFor(s.MediaHash) })
+                             .Select(s => new { RowText = s, FileEntry = FileFor(s.MediaHash) })
                              .GroupBy(x => x.FileEntry.FileId, StringComparer.Ordinal))
                 {
                     int number = trackRows.Count(t => string.Equals(t.FileId, gruppe.Key, StringComparison.Ordinal));
                     var ids = trackRows.Where(t => string.Equals(t.FileId, gruppe.Key, StringComparison.Ordinal))
                         .Select(t => ScribeIds.TrackPartOf(t.TrackId)).ToList();
-                    foreach (var entry in gruppe.OrderBy(x => x.Zeile.ContentHash, StringComparer.Ordinal))
+                    foreach (var entry in gruppe.OrderBy(x => x.RowText.ContentHash, StringComparer.Ordinal))
                     {
                         var file = entry.FileEntry;
-                        var s = entry.Zeile;
+                        var s = entry.RowText;
                         s.FileId = file.FileId;
                         s.TrackNumber = number++;
                         string segment = NewTrackSegment(ids);
@@ -1359,7 +1359,7 @@ public static class IdModel
         var referenzen = isPresent.ToDictionary(r => r.Key, r => r, StringComparer.Ordinal);
 
         var files = new Dictionary<string, (string FileId, string? ImdbId, int? Season, string? ItemId, string? SdId)>(StringComparer.OrdinalIgnoreCase);
-        var spuren = new List<(string FileId, int SubPos, string TrackId, string Language, bool Hi)>();
+        var trackList = new List<(string FileId, int SubPos, string TrackId, string Language, bool Hi)>();
         var wagen = new List<(string FileId, string TrackId, string Language, bool Hi)>();
         var packs = new List<(string PackId, string ImdbId, int Season, string Language, bool Hi, string Source)>();
 
@@ -1387,7 +1387,7 @@ public static class IdModel
             while (r.Read())
             {
                 string id = Text(r, 0) ?? string.Empty;
-                spuren.Add((ScribeIds.FileOf(id), Int(r, 1) ?? 0, id,
+                trackList.Add((ScribeIds.FileOf(id), Int(r, 1) ?? 0, id,
                     SourceStore.Normalise(Text(r, 2)), Bool(r, 3) ?? false));
             }
         }
@@ -1461,18 +1461,18 @@ public static class IdModel
                 else if (row.SubPos.HasValue)
                 {
                     // A track is unique via (file, position) — its own address.
-                    var spur = spuren.FirstOrDefault(t =>
+                    var trackRow = trackList.FirstOrDefault(t =>
                         string.Equals(t.FileId, file.FileId, StringComparison.Ordinal) && t.SubPos == row.SubPos!.Value);
-                    if (!string.IsNullOrEmpty(spur.TrackId))
+                    if (!string.IsNullOrEmpty(trackRow.TrackId))
                     {
-                        subjekte.Add(spur.TrackId);
+                        subjekte.Add(trackRow.TrackId);
                     }
                 }
                 else
                 {
                     // A pair-wide mark from schema 19/20 (without position) applies to EVERY track of the
                     // pair — otherwise the verdicts of such a file would be invisible after the ascent.
-                    subjekte.AddRange(spuren
+                    subjekte.AddRange(trackList
                         .Where(t => string.Equals(t.FileId, file.FileId, StringComparison.Ordinal)
                                     && string.Equals(t.Language, row.Language, StringComparison.Ordinal)
                                     && t.Hi == (row.HearingImpaired ?? false))

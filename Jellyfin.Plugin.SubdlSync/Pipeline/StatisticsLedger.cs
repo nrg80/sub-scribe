@@ -66,7 +66,7 @@ public static class StatisticsLedger
     /// <param name="operationId">Key of the operation.</param>
     /// <param name="deltas">Column and delta per entry.</param>
     /// <returns>True when at least one delta was booked as new.</returns>
-    public static bool RecordAll(ScribeDbContext db, string operationId, IEnumerable<(string column, long Wert)> deltas)
+    public static bool RecordAll(ScribeDbContext db, string operationId, IEnumerable<(string column, long DeltaValue)> deltas)
     {
         if (db == null || string.IsNullOrWhiteSpace(operationId))
         {
@@ -102,7 +102,7 @@ public static class StatisticsLedger
     /// <summary>True when the journal knows any events at all.</summary>
     /// <param name="db">The store.</param>
     /// <returns>True with at least one booked event.</returns>
-    public static bool HatEreignisse(ScribeDbContext db)
+    public static bool HasEvents(ScribeDbContext db)
         => db.ExecuteScalar("SELECT COUNT(*) AS Value FROM count_event;") > 0;
 
     /// <summary>The sum of one column — events plus the one-time takeover of the old state.</summary>

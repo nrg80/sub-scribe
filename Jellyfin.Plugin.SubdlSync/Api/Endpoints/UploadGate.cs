@@ -53,7 +53,7 @@ public static class UploadGate
         // After that only its switch and its mark decide per source.
         var herkunftErlaubt = Provenance.MayUpload(origin);
 
-        var offen = new List<UploadTarget>();
+        var pendingList = new List<UploadTarget>();
         var darf = new List<string>();
         foreach (var target in targets)
         {
@@ -62,7 +62,7 @@ public static class UploadGate
                 continue;
             }
 
-            offen.Add(target);
+            pendingList.Add(target);
             if (herkunftErlaubt && !target.AlreadyThere)
             {
                 darf.Add(target.Key);
@@ -82,7 +82,7 @@ public static class UploadGate
                 Array.Empty<string>(), Provenance.OriginBlockedReason(origin) ?? "no-upload-source");
         }
 
-        if (offen.Count == 0)
+        if (pendingList.Count == 0)
         {
             return new UploadGateResult(Array.Empty<string>(), "no-upload-source");
         }
@@ -90,7 +90,7 @@ public static class UploadGate
         // Otherwise the open sources already have the text — only they are named, because a
         // switched-off source is not "already uploaded" but off.
         return new UploadGateResult(
-            Array.Empty<string>(), "already-uploaded:" + string.Join("+", offen.Select(target => target.Key)));
+            Array.Empty<string>(), "already-uploaded:" + string.Join("+", pendingList.Select(target => target.Key)));
     }
 
     /// <summary>

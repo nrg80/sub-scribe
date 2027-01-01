@@ -552,8 +552,8 @@ public sealed class SeasonPackCoordinator
         // No verdict closed the pair, because nothing was ever refused — it stayed open for ever.
         // The table of the source is a fixed value; asking it BEFORE collecting costs nothing.
         long languageTick = System.Diagnostics.Stopwatch.GetTimestamp();
-        var languageMissing = withoutPack.Where(s => !Sources.SourceLanguages.NimmtSprache(s, lang)).ToList();
-        var missing = withoutPack.Where(s => Sources.SourceLanguages.NimmtSprache(s, lang)).ToList();
+        var languageMissing = withoutPack.Where(s => !Sources.SourceLanguages.TakesLanguage(s, lang)).ToList();
+        var missing = withoutPack.Where(s => Sources.SourceLanguages.TakesLanguage(s, lang)).ToList();
         _sprachTorTicks += System.Diagnostics.Stopwatch.GetTimestamp() - languageTick;
         _sprachTorN++;
 
@@ -614,7 +614,7 @@ public sealed class SeasonPackCoordinator
         if (_registry != null && !string.IsNullOrEmpty(fillSignature) && missing.Count > 0)
         {
             var isClosed = new List<string>();
-            var offen = new List<string>();
+            var pendingList = new List<string>();
             foreach (string source in missing)
             {
                 if (_registry.PackRefusalStands(imdbId, season, lang, hi, source, fillSignature))
@@ -623,11 +623,11 @@ public sealed class SeasonPackCoordinator
                 }
                 else
                 {
-                    offen.Add(source);
+                    pendingList.Add(source);
                 }
             }
 
-            if (isClosed.Count > 0 && offen.Count == 0)
+            if (isClosed.Count > 0 && pendingList.Count == 0)
             {
                 // ONE row per pair (SR-06): it names the pair and PER SOURCE the reason. It stands
                 // here on the normal level, therefore LastSkipReason stays empty — otherwise the
@@ -648,7 +648,7 @@ public sealed class SeasonPackCoordinator
                     _logger,
                     "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: {Closed} of {Missing} missing source(s) stand refused with an unchanged signature ({Reasons}); the collector builds it for {Remaining} (SR-06).",
                     imdbId, season, SeasonPack.LangTag(lang, hi), isClosed.Count, missing.Count,
-                    string.Join("; ", isClosed), JoinSources(offen));
+                    string.Join("; ", isClosed), JoinSources(pendingList));
             }
         }
 
@@ -1195,11 +1195,11 @@ public sealed class SeasonPackCoordinator
         if (result.Verdict == UploadVerdict.NoVerdict)
         {
 // SR-23
-            bool kontingent = string.Equals(result.Reason, "upload-hourly-cap", StringComparison.Ordinal);
+            bool quotaState = string.Equals(result.Reason, "upload-hourly-cap", StringComparison.Ordinal);
             return new PackSend(
                 source,
                 PackSendOutcome.LeftOpen,
-                kontingent
+                quotaState
                     ? "hourly budget spent — no verdict is written, the pair stays open for the next run (SR-23)"
                     : $"no answer ({ShortReason(result.Reason)}) — no verdict is written, the pair stays open for the next run (SR-23)");
         }
@@ -1267,7 +1267,7 @@ public sealed class SeasonPackCoordinator
         // are not guessed (DL-12). This site names no identifier (TM-19).
         if (engine.Capabilities.TakesPrebuiltPack)
         {
-            var imZip = Api.TvSubtitlesClient.EpisodesInZip(plan.TvstZip);
+            var inZipCount = Api.TvSubtitlesClient.EpisodesInZip(plan.TvstZip);
             _registry?.MarkAndFlush(() => _registry.RecordPack(
                 key.ImdbId,
                 key.Season,
@@ -1275,7 +1275,7 @@ public sealed class SeasonPackCoordinator
                 key.Hi,
                 plan.Releases[0],
                 packId: null,
-                imZip,
+                inZipCount,
                 absorbedIds: null,
                 fingerprint: null,
                 source: source,
@@ -1596,8 +1596,8 @@ public sealed class SeasonPackCoordinator
     {
         // SR-12: account bookkeeping via the second, narrow contract — the coordinator no longer calls the
         // source client itself; which source it asks is said by the registry.
-        var pflege = _sources?.Maintenance.Count > 0 ? _sources.Maintenance[0] : null;
-        if (pflege == null)
+        var care = _sources?.Maintenance.Count > 0 ? _sources.Maintenance[0] : null;
+        if (care == null)
         {
             _logger.LogDebug("[Sub Scribe] no source offers its submissions — pack id unknown (UP-14).");
             return null;
@@ -1607,7 +1607,7 @@ public sealed class SeasonPackCoordinator
         try
         {
             // UP-39: page 1 only — the API ignores page/per_page, page 2 repeats page 1.
-            var response = await pflege
+            var response = await care
                 .ListAsync(new Sources.SourceSubmissionQuery(MaxPages: 1), ct)
                 .ConfigureAwait(false);
             entries = response.Ok ? response.Submissions : null;
@@ -1650,7 +1650,7 @@ public sealed class SeasonPackCoordinator
         IReadOnlyList<Sources.SourceSubmission>? published;
         try
         {
-            var response = await pflege
+            var response = await care
                 .ListAsync(new Sources.SourceSubmissionQuery(Published: true, MaxPages: 2), ct)
                 .ConfigureAwait(false);
             published = response.Ok ? response.Submissions : null;

@@ -542,8 +542,8 @@ public sealed class MovieSubtitlesClient
 
         // The site files a title under its own first letter, and an article is written behind the
         // comma: "The Matrix" stands as "Matrix, The" under M — not under T.
-        var withoutArticle = LeadingArticle.Match(name) is { Success: true } artikel
-            ? name[artikel.Length..].Trim().TrimStart(',')
+        var withoutArticle = LeadingArticle.Match(name) is { Success: true } article
+            ? name[article.Length..].Trim().TrimStart(',')
             : name;
         var letter = withoutArticle.Length > 0 && char.IsAsciiLetter(withoutArticle[0])
             ? withoutArticle[0]

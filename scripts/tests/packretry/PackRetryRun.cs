@@ -116,7 +116,7 @@ internal static class Program
             "the filter compares the file's OWN flag, not the pack header");
         Check(api.Contains("public async Task<byte[]?> ExtractArchiveMemberAsync(string? archiveUrl, string? memberName, CancellationToken ct, ArchiveDiskCache? cache = null)", StringComparison.Ordinal),
             "the client can take a named member out of an archive");
-        Check(api.Contains("GetArchiveBodyAsync(fullUrl, ct, ablage)", StringComparison.Ordinal)
+        Check(api.Contains("GetArchiveBodyAsync(fullUrl, ct, cacheStore)", StringComparison.Ordinal)
               && api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
             "both the entry download and the member retry read through the ONE cached path");
         // ST-41/SR-16: the entry is compared via the one entry normalization on BOTH sides
@@ -138,7 +138,7 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
         Check(pipe.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal)
               && pipe.Contains("MemberName: sibling.Name", StringComparison.Ordinal)
-            && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _store)", StringComparison.Ordinal),
+            && subdlEngine.Contains(".ExtractArchiveMemberAsync(requestUrl, request.MemberName, ct, _store)", StringComparison.Ordinal),
             "and takes them out of the archive it already holds");
         Check(pipe.Contains("next file of the same archive accepted", StringComparison.Ordinal),
             "an accepted sibling is named in the log, not swapped in silently");

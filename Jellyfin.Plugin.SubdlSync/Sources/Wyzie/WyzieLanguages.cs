@@ -81,7 +81,7 @@ public static class WyzieLanguages
 
     private static IReadOnlyDictionary<string, string> BuildToSite()
     {
-        var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var mapTable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
@@ -97,16 +97,16 @@ public static class WyzieLanguages
                 page = "no";
             }
 
-            karte[LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant()] = page;
-            karte[LanguageMapper.Canonical(row.Bibliographic) ?? row.Bibliographic.ToUpperInvariant()] = page;
+            mapTable[LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant()] = page;
+            mapTable[LanguageMapper.Canonical(row.Bibliographic) ?? row.Bibliographic.ToUpperInvariant()] = page;
         }
 
-        return karte;
+        return mapTable;
     }
 
     private static IReadOnlyDictionary<string, string> BuildFromSite()
     {
-        var karte = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var mapTable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (LanguageTable.Row row in LanguageTable.Rows)
         {
@@ -122,9 +122,9 @@ public static class WyzieLanguages
             }
 
             string kanonisch = LanguageMapper.Canonical(row.Terminologic) ?? row.Terminologic.ToUpperInvariant();
-            karte.TryAdd(page, kanonisch);
+            mapTable.TryAdd(page, kanonisch);
         }
 
-        return karte;
+        return mapTable;
     }
 }

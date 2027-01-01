@@ -288,7 +288,7 @@ public class ScribeQuota : ControllerBase
                 // it showed only the earlier one (SR-24) — the daily fire was thereby invisible, although it stood
                 // in the file and the worker line carried it. The direction assignment lives in the helper,
                 // so that this loop stays direction-blind (UP-24, DL-23).
-                var zweites = SecondFireForWorker(coord, worker.Key);
+                var secondEntry = SecondFireForWorker(coord, worker.Key);
 
                 entries.Add(new
                 {
@@ -298,8 +298,8 @@ public class ScribeQuota : ControllerBase
                     due = hasFire
                         ? due.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
                         : string.Empty,
-                    due2 = zweites.Iso,
-                    due2Kind = zweites.Kind
+                    due2 = secondEntry.Iso,
+                    due2Kind = secondEntry.Kind
                 });
             }
         }

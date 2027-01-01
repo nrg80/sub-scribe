@@ -64,7 +64,7 @@ public sealed class OsStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         OpenSubtitlesClient client = Client();
         var lichter = new List<SourceStatusLight>(2);
 
@@ -118,21 +118,21 @@ public sealed class OsStatus : ISourceStatus
             try
             {
                 // SR-21: no remembered session — every check is a login.
-                OsAccount konto = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
-                if (konto.Ok)
+                OsAccount accountId = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
+                if (accountId.Ok)
                 {
-                    limit = konto.Allowed;
-                    remaining = konto.Remaining;
-                    reset = konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null;
+                    limit = accountId.Allowed;
+                    remaining = accountId.Remaining;
+                    reset = accountId.ResetUtc is { } deadlineValue ? new DateTimeOffset(deadlineValue, TimeSpan.Zero) : null;
                     lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
                         Configured: true, Message: "OK"));
                 }
                 else
                 {
                     lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
-                        konto.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
+                        accountId.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
                         Configured: true,
-                        Message: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture)));
+                        Message: accountId.Reason ?? "HTTP " + accountId.Status.ToString(CultureInfo.InvariantCulture)));
                 }
             }
             catch (OperationCanceledException)
@@ -149,24 +149,24 @@ public sealed class OsStatus : ISourceStatus
 
         // SR-20: may this key upload? The sentence sits on the API row (that is the place for the
         // state of the key), and only when this source's upload direction is switched on.
-        string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
-        if (abgabe is not null)
+        string? delivery = await UploadNoteAsync(client, ct).ConfigureAwait(false);
+        if (delivery is not null)
         {
-            int stelle = lichter.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
-            if (stelle >= 0)
+            int place = lichter.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
+            if (place >= 0)
             {
-                lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + " · " + abgabe };
+                lichter[place] = lichter[place] with { Message = lichter[place].Message + " · " + delivery };
             }
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             lichter,
             DownloadLimit: limit,
             DownloadRemaining: remaining,
             ResetAtUtc: reset,
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
@@ -198,27 +198,27 @@ public sealed class OsStatus : ISourceStatus
 
         try
         {
-            OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
-            if (!konto.Ok)
+            OsAccount accountId = await client.AccountAsync(ct).ConfigureAwait(false);
+            if (!accountId.Ok)
             {
                 // SR-40: the account carries a quota, it just cannot be read right now — the
                 // row therefore stays and names the reason, instead of disappearing with the bar.
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
-                    Reason: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture))
+                    Reason: accountId.Reason ?? "HTTP " + accountId.Status.ToString(CultureInfo.InvariantCulture))
                 {
                     KeepsQuota = true,
                 };
             }
 
             return new SourceQuotaAnswer(
-                konto.Remaining <= 0 ? SourceQuotaState.Spent : SourceQuotaState.Available,
-                konto.Allowed,
-                konto.Remaining,
-                konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
+                accountId.Remaining <= 0 ? SourceQuotaState.Spent : SourceQuotaState.Available,
+                accountId.Allowed,
+                accountId.Remaining,
+                accountId.ResetUtc is { } deadlineValue ? new DateTimeOffset(deadlineValue, TimeSpan.Zero) : null,
                 // SR-22: the tier comes from the same self-report as the numbers (`level`), with
                 // VIP accounts with the suffix that explains the 1,000 fetches.
-                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level))
+                Plan: string.IsNullOrWhiteSpace(accountId.Level) ? null : (accountId.Vip ? accountId.Level + " (VIP)" : accountId.Level))
             {
                 KeepsQuota = true,
             };
@@ -263,11 +263,11 @@ public sealed class OsStatus : ISourceStatus
             return null;
         }
 
-        OsUploadPermission erlaubnis = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
-        _permissionValue = erlaubnis;
+        OsUploadPermission permission = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
+        _permissionValue = permission;
         _permissionTime = now;
 
-        return erlaubnis == OsUploadPermission.NotEnabled ? _permissionSentence : null;
+        return permission == OsUploadPermission.NotEnabled ? _permissionSentence : null;
     }
 
     /// <summary>

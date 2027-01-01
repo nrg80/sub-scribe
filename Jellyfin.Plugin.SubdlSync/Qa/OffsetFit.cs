@@ -793,10 +793,10 @@ public static class OffsetFit
         var jeLine = new double[nFit];
         var occupied = new bool[nFit];
         var segmente = new List<(int Lo, int Hi, int State)>();
-        var fenster = new List<(double Ab, double Bis, double Versatz)>();
-        double ende = scoredEnds[nFit - 1];
+        var windowList = new List<(double Ab, double Bis, double OffsetMs)>();
+        double endTicks = scoredEnds[nFit - 1];
 
-        for (double t0 = 0; t0 + LocalWindowSeconds <= ende + 1; t0 += LocalHopSeconds)
+        for (double t0 = 0; t0 + LocalWindowSeconds <= endTicks + 1; t0 += LocalHopSeconds)
         {
             var idx = new List<int>();
             for (int c = 0; c < nFit; c++)
@@ -862,7 +862,7 @@ public static class OffsetFit
             }
 
             segmente.Add((idx[0], idx[^1] + 1, best));
-            fenster.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
+            windowList.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
         }
 
         // UP-51: one window alone does not count. Two OVERLAPPING windows must see the same
@@ -870,15 +870,15 @@ public static class OffsetFit
         // every offset equally well (music, silence, dense speech). Measured on BCS S05E10:
         // 43.5–46.5 min and 45.0–48.0 min both say -1.00 s (t 3.18 and 2.50), while a
         // single window at 28.5 min claimed +1.75 s with t 2.15 and had no neighbour.
-        var stabil = new List<(double Ab, double Bis, double Versatz)>();
-        foreach ((double ab, double bis, double versatz) in fenster)
+        var stabil = new List<(double Ab, double Bis, double OffsetMs)>();
+        foreach ((double ab, double bis, double offsetValue) in windowList)
         {
-            foreach ((double ab2, double bis2, double offset2) in fenster)
+            foreach ((double ab2, double bis2, double offset2) in windowList)
             {
                 bool overlapsWith = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
-                if (overlapsWith && Math.Abs(versatz - offset2) <= LocalAgreeToleranceSec)
+                if (overlapsWith && Math.Abs(offsetValue - offset2) <= LocalAgreeToleranceSec)
                 {
-                    stabil.Add((ab, bis, versatz));
+                    stabil.Add((ab, bis, offsetValue));
                     break;
                 }
             }
@@ -902,12 +902,12 @@ public static class OffsetFit
             // in the pooled test grows and tears the evidence just below the threshold (measured on
             // BCS S01E04 with a planted -1.2 s: windows +1.25 and +1.00, pooled t = +1.96).
             var deckend = new List<double>();
-            foreach ((double ab, double bis, double versatz) in stabil)
+            foreach ((double ab, double bis, double offsetValue) in stabil)
             {
                 if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
-                    && Math.Abs(jeLine[c] - versatz) <= LocalAgreeToleranceSec)
+                    && Math.Abs(jeLine[c] - offsetValue) <= LocalAgreeToleranceSec)
                 {
-                    deckend.Add(versatz);
+                    deckend.Add(offsetValue);
                 }
             }
 

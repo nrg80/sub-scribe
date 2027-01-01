@@ -99,7 +99,7 @@ public sealed class SubdlStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         var lichter = new List<SourceStatusLight>(2);
 
         bool hasKey = _settings.Secret(SubdlEngine.FieldApiKey) is { Length: > 0 };
@@ -188,7 +188,7 @@ public sealed class SubdlStatus : ISourceStatus
             lichter.Add(new SourceStatusLight(LoginLightKey, "SubDL.com Login", licht, Configured: true, Message: message));
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             lichter,
@@ -200,6 +200,6 @@ public sealed class SubdlStatus : ISourceStatus
                 // SR-28: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null,
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 }

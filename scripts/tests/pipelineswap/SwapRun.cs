@@ -89,19 +89,19 @@ internal static class SwapRun
             var f = line.Split(',');
             string type = f.FirstOrDefault(x => known.Contains(x)) ?? "video";
             if (type != "subtitle") continue;
-            string? tag = null;
+            string? tagName = null;
             for (int c = f.Length - 1; c >= 1; c--)
             {
                 var v = f[c];
                 if (known.Contains(v)) continue;
                 if (v.Any(ch => char.IsDigit(ch)) || v.Contains("_")) break;
-                if (v.Length >= 2 && v.Length <= 9 && v.All(char.IsLetter)) tag = v;
+                if (v.Length >= 2 && v.Length <= 9 && v.All(char.IsLetter)) tagName = v;
                 break;
             }
             outl.Add(new MediaBrowser.Model.Entities.MediaStream {
                 Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle,
                 Codec = f.Skip(1).FirstOrDefault(x => !known.Contains(x)) ?? "subrip",
-                Language = tag });
+                Language = tagName });
         }
         return outl;
     }

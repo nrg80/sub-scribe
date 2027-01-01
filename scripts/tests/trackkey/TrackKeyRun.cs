@@ -13,7 +13,7 @@ namespace TrackKeyRun;
 
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
@@ -23,29 +23,29 @@ public static class Program
         }
         else
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
     }
 
     public static int Main()
     {
-        string ordner = Path.Combine(Path.GetTempPath(), "trackkey-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(ordner);
-        string datei = Path.Combine(ordner, "Folge.S01E01.mkv");
+        string folderPath = Path.Combine(Path.GetTempPath(), "trackkey-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folderPath);
+        string fileItem = Path.Combine(folderPath, "Folge.S01E01.mkv");
 
-        File.WriteAllText(datei, "first-state");
-        string? genauBefore = ExtractedTrackStore.KeyFor("abc123", datei, 3);
+        File.WriteAllText(fileItem, "first-state");
+        string? genauBefore = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
         string? inhaltBefore = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
         Check("the exact key is built", genauBefore != null, "KeyFor returned null");
         Check("the content key is built", inhaltBefore != null, "ContentKeyFor returned null");
 
         // Tag the file: content grows, time changes.
-        File.WriteAllText(datei, "second-state-with-language-marker");
-        File.SetLastWriteTimeUtc(datei, DateTime.UtcNow.AddMinutes(5));
+        File.WriteAllText(fileItem, "second-state-with-language-marker");
+        File.SetLastWriteTimeUtc(fileItem, DateTime.UtcNow.AddMinutes(5));
 
-        string? genauNachher = ExtractedTrackStore.KeyFor("abc123", datei, 3);
+        string? genauNachher = ExtractedTrackStore.KeyFor("abc123", fileItem, 3);
         string? inhaltNachher = ExtractedTrackStore.ContentKeyFor("abc123", 3, ExtractedTrackStore.SignatureOf("subrip", "", false, false));
 
         Check("the exact key changes with the file", genauBefore != genauNachher,
@@ -64,11 +64,11 @@ public static class Program
         Check("without signature there is no content key", ExtractedTrackStore.ContentKeyFor("abc123", 3, null) == null, "");
         Check("signature without codec and title is no signature", ExtractedTrackStore.SignatureOf(null, null, false, false) == null, "");
 
-        Directory.Delete(ordner, recursive: true);
+        Directory.Delete(folderPath, recursive: true);
 
-        Console.WriteLine(fehler == 0
+        Console.WriteLine(errorText == 0
             ? ">>> TRACK KEY OK: 8 checks passed"
-            : $">>> TRACK KEY ERROR: {fehler} of 8");
-        return fehler == 0 ? 0 : 1;
+            : $">>> TRACK KEY ERROR: {errorText} of 8");
+        return errorText == 0 ? 0 : 1;
     }
 }

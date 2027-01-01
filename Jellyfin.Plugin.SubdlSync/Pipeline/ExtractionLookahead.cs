@@ -211,12 +211,12 @@ public sealed class ExtractionLookahead : IDisposable
     public void Dispose()
     {
         Task? pumpe;
-        Task<(Dictionary<int, string?> Texts, int ExitCode)>[] offen;
+        Task<(Dictionary<int, string?> Texts, int ExitCode)>[] pendingList;
 
         lock (_lock)
         {
             pumpe = _pumpe;
-            offen = _runs.Values.ToArray();
+            pendingList = _runs.Values.ToArray();
             try
             {
                 _cts?.Cancel();
@@ -247,7 +247,7 @@ public sealed class ExtractionLookahead : IDisposable
             }
         }
 
-        foreach (var run in offen)
+        foreach (var run in pendingList)
         {
             try
             {

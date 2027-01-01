@@ -15,13 +15,13 @@ namespace CountJournalRun;
 /// </summary>
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
         if (!ok)
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
         else
@@ -58,11 +58,11 @@ public static class Program
         // partial INSERT is silently dropped by SQLite (INSERT OR IGNORE) — exactly that was visible in the test run
         // to see. Therefore all columns are taken from the table itself.
         var spalten = new System.Collections.Generic.List<string>();
-        var werte = new System.Collections.Generic.List<string>();
+        var valueList = new System.Collections.Generic.List<string>();
         foreach (var name in db.ExecuteStringList("SELECT name AS Value FROM pragma_table_info('status_stats');"))
         {
             spalten.Add(name);
-            werte.Add(name switch
+            valueList.Add(name switch
             {
                 "Id" => "'status'",
                 // ExecuteSql formats the statement — curly braces must be doubled.
@@ -71,7 +71,7 @@ public static class Program
             });
         }
 
-        db.ExecuteSql("INSERT INTO status_stats (" + string.Join(", ", spalten) + ") VALUES (" + string.Join(", ", werte) + ");");
+        db.ExecuteSql("INSERT INTO status_stats (" + string.Join(", ", spalten) + ") VALUES (" + string.Join(", ", valueList) + ");");
         db.ExecuteSql("UPDATE status_stats SET Uploaded = 7, UploadedSubs = 5 WHERE Id = 'status';");
         StatisticsLedger.EnsureBaseline(db);
             StatisticsLedger.EnsureBaseline(db);
@@ -102,7 +102,7 @@ public static class Program
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> COUNTER JOURNAL OK" : $">>> COUNTER JOURNAL: {fehler} errors");
-        return fehler == 0 ? 0 : 1;
+        Console.WriteLine(errorText == 0 ? ">>> COUNTER JOURNAL OK" : $">>> COUNTER JOURNAL: {errorText} errors");
+        return errorText == 0 ? 0 : 1;
     }
 }

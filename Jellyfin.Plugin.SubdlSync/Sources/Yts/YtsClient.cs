@@ -75,7 +75,7 @@ public sealed class YtsClient
     public const string FileBase = "https://subtitles.yts-subs.com";
 
     /// <summary>One table row, from <c>data-id</c> to the closing tag.</summary>
-    private static readonly Regex Zeile = new(
+    private static readonly Regex RowText = new(
         "<tr\\s+data-id=\"(\\d+)\".*?</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>The language the row prints.</summary>
@@ -166,7 +166,7 @@ public sealed class YtsClient
                 Array.Empty<YtsRow>(), LastStatus, Found: false, Error: "yts-subs.com answered HTTP " + LastStatus);
         }
 
-        IReadOnlyList<YtsRow> rows = ParseFilmSeite(geholt.Body);
+        IReadOnlyList<YtsRow> rows = ParseFilmPage(geholt.Body);
         return new YtsAnswer(rows, LastStatus, Found: true, Error: null);
     }
 
@@ -175,11 +175,11 @@ public sealed class YtsClient
     /// </summary>
     /// <param name="html">The page.</param>
     /// <returns>One row per file, in the site's order.</returns>
-    public static IReadOnlyList<YtsRow> ParseFilmSeite(string html)
+    public static IReadOnlyList<YtsRow> ParseFilmPage(string html)
     {
         var rows = new List<YtsRow>();
         var gesehen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match hit in Zeile.Matches(html))
+        foreach (Match hit in RowText.Matches(html))
         {
             string block = hit.Value;
             Match language = SprachName.Match(block);
@@ -202,7 +202,7 @@ public sealed class YtsClient
             // carries the same word (<c>…-german-yify-119081</c>).
             if (code.Length == 0)
             {
-                code = YtsLanguages.FromSite(Sprachteil(slug)) ?? string.Empty;
+                code = YtsLanguages.FromSite(LanguagePart(slug)) ?? string.Empty;
             }
 
             Match note = Bewertung.Match(block);
@@ -224,7 +224,7 @@ public sealed class YtsClient
     /// </summary>
     /// <param name="slug">The slug.</param>
     /// <returns>The site's spelling, or empty when the slug has none.</returns>
-    public static string Sprachteil(string slug)
+    public static string LanguagePart(string slug)
     {
         if (string.IsNullOrWhiteSpace(slug))
         {

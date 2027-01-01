@@ -255,7 +255,7 @@ ORDER BY id;";
         using SqliteDataReader r = cmd.ExecuteReader();
         while (r.Read())
         {
-            list.Add(Lesen(r));
+            list.Add(ReadFrom(r));
         }
 
         return list;
@@ -515,12 +515,12 @@ ON CONFLICT(candidate_key) DO UPDATE SET
     private static string Stempel(DateTime value)
         => value.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
 
-    private static DateTime Zeit(string? value)
+    private static DateTime Time(string? value)
         => string.IsNullOrEmpty(value)
             ? default
             : DateTime.ParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
 
-    private static ReportJob Lesen(SqliteDataReader r) => new()
+    private static ReportJob ReadFrom(SqliteDataReader r) => new()
     {
         Id = r.GetInt64(0),
         DedupeKey = r.GetString(1),
@@ -535,12 +535,12 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         Comment = r.GetString(10),
         State = r.GetString(11),
         Attempts = r.GetInt32(12),
-        CreatedAt = Zeit(r.IsDBNull(13) ? null : r.GetString(13)),
-        LastTryAt = r.IsDBNull(14) ? null : Zeit(r.GetString(14)),
-        ReportedAt = r.IsDBNull(15) ? null : Zeit(r.GetString(15)),
-        RetryAt = r.IsDBNull(16) ? null : Zeit(r.GetString(16)),
+        CreatedAt = Time(r.IsDBNull(13) ? null : r.GetString(13)),
+        LastTryAt = r.IsDBNull(14) ? null : Time(r.GetString(14)),
+        ReportedAt = r.IsDBNull(15) ? null : Time(r.GetString(15)),
+        RetryAt = r.IsDBNull(16) ? null : Time(r.GetString(16)),
         LastError = r.IsDBNull(17) ? string.Empty : r.GetString(17),
-        ExpiresAt = Zeit(r.IsDBNull(18) ? null : r.GetString(18)),
+        ExpiresAt = Time(r.IsDBNull(18) ? null : r.GetString(18)),
     };
 
     private SqliteConnection Open()

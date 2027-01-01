@@ -15,13 +15,13 @@ namespace WorkerRunsRun;
 /// </summary>
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
         if (!ok)
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
         else
@@ -62,10 +62,10 @@ public static class Program
 
                 // SECOND session on the same file, while the first one is still open.
                 using var db2 = new ScribeDbContext(dir, null);
-                var zeile = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
+                var lineItem = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
                 Check("CF-18: the running state stands in the file entry",
-                    zeile != null && string.Equals(zeile.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal),
-                    "read: " + (zeile?.Outcome ?? "no row"));
+                    lineItem != null && string.Equals(lineItem.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal),
+                    "read: " + (lineItem?.Outcome ?? "no row"));
                 // Progress must NOT revive a completed row.
                 registry.NoteProgress("SubdlSyncUploadTask", "scanning 1000 of 2649");
                 var afterwards = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
@@ -76,7 +76,7 @@ public static class Program
                     "Outcome " + (afterwards?.Outcome ?? "-") + ", Detail " + (afterwards?.Detail ?? "-"));
 
                 Check("CF-18: the end timestamp stands in the file entry",
-                    zeile?.Ended != null, "Ended: " + (zeile?.Ended?.ToString("O") ?? "empty"));
+                    lineItem?.Ended != null, "Ended: " + (lineItem?.Ended?.ToString("O") ?? "empty"));
             }
         }
         finally
@@ -84,7 +84,7 @@ public static class Program
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> WORKER ROWS OK" : $">>> WORKER ROWS: {fehler} errors");
-        return fehler == 0 ? 0 : 1;
+        Console.WriteLine(errorText == 0 ? ">>> WORKER ROWS OK" : $">>> WORKER ROWS: {errorText} errors");
+        return errorText == 0 ? 0 : 1;
     }
 }

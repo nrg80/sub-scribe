@@ -449,13 +449,13 @@ public static class SourceStore
     public static List<string> FilesOfPack(ScribeDbContext db, string? packId)
     {
         var files = new HashSet<string>(StringComparer.Ordinal);
-        var spuren = db?.Tracks.FindAll().ToList() ?? new List<TrackEntity>();
+        var trackList = db?.Tracks.FindAll().ToList() ?? new List<TrackEntity>();
         foreach (string trackId in TracksOfPack(db, packId))
         {
-            var spur = spuren.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
-            if (spur != null && !string.IsNullOrEmpty(spur.FileId))
+            var trackRow = trackList.FirstOrDefault(t => string.Equals(t.TrackId, trackId, StringComparison.Ordinal));
+            if (trackRow != null && !string.IsNullOrEmpty(trackRow.FileId))
             {
-                files.Add(spur.FileId);
+                files.Add(trackRow.FileId);
             }
         }
 
@@ -589,12 +589,12 @@ public static class SourceStore
 
         // LG-07: the mark read is counted (count and time), because the scan cannot say
         // how much of its "sources" phase is marks until somebody counts them.
-        long uhr = StoreProbe.Start();
+        long clockWatch = StoreProbe.Start();
 
         // ST-49: reading a mark does not mean loading the area.
         var upload = db.Uploads.FindByIdDetached(key);
         var reference = db.References.FindByIdDetached(key);
-        StoreProbe.MarkRead(StoreProbe.Stop(uhr));
+        StoreProbe.MarkRead(StoreProbe.Stop(clockWatch));
         return Merge(upload, reference, source);
     }
 

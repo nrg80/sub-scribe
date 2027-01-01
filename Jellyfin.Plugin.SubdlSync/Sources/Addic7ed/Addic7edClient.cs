@@ -147,7 +147,7 @@ public sealed class Addic7edClient
         "href=\"/((?:original|updated)/[^\"]+)\"", RegexOptions.IgnoreCase);
 
     /// <summary>The number of fetches a block names.</summary>
-    private static readonly Regex Abrufe = new("([\\d.,]+)\\s*Downloads", RegexOptions.IgnoreCase);
+    private static readonly Regex DownloadCountRegex = new("([\\d.,]+)\\s*Downloads", RegexOptions.IgnoreCase);
 
     /// <summary>Who uploaded the file.</summary>
     private static readonly Regex Hochlader = new(
@@ -280,7 +280,7 @@ public sealed class Addic7edClient
             return Addic7edResolve.Nothing(LastStatus, "the result list carries no film page");
         }
 
-        IReadOnlyList<(string Slug, int Season, int Episode, string Text)> rows = ParseSuche(html);
+        IReadOnlyList<(string Slug, int Season, int Episode, string Text)> rows = ParseSearchPage(html);
         var passend = rows
             .Where(z => z.Season == season && z.Episode == episode)
             .ToList();
@@ -350,7 +350,7 @@ public sealed class Addic7edClient
         }
 
         _trace?.Invoke($"addic7ed season page {pageKey} read (SR-34)");
-        return new Addic7edAnswer(ParseStaffel(geholt.Body), LastStatus, null);
+        return new Addic7edAnswer(ParseSeasonPage(geholt.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -360,7 +360,7 @@ public sealed class Addic7edClient
     /// <param name="pagePath">The path on the site, starting with a slash.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The rows of the page.</returns>
-    public async Task<Addic7edAnswer> SeiteAsync(string pagePath, CancellationToken ct)
+    public async Task<Addic7edAnswer> PageBodyAsync(string pagePath, CancellationToken ct)
     {
         ResetStatus();
         if (string.IsNullOrWhiteSpace(pagePath) || !pagePath.StartsWith('/'))
@@ -384,7 +384,7 @@ public sealed class Addic7edClient
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        return new Addic7edAnswer(ParseSeite(geholt.Body), LastStatus, null);
+        return new Addic7edAnswer(ParsePage(geholt.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -439,7 +439,7 @@ public sealed class Addic7edClient
     /// </summary>
     /// <param name="html">The answer of <c>ajax_loadShow.php</c>.</param>
     /// <returns>One row per file, in the site's order.</returns>
-    public static IReadOnlyList<Addic7edRow> ParseStaffel(string html)
+    public static IReadOnlyList<Addic7edRow> ParseSeasonPage(string html)
     {
         var rows = new List<Addic7edRow>();
         if (string.IsNullOrEmpty(html))
@@ -466,8 +466,8 @@ public sealed class Addic7edClient
 
             string path = "/" + link.Groups[1].Value;
             rows.Add(new Addic7edRow(
-                Zahl(zellen[0]),
-                Zahl(zellen[1]),
+                NumberOf(zellen[0]),
+                NumberOf(zellen[1]),
                 Text(zellen[3]),
                 Text(zellen[4]),
                 SubIdOf(path),
@@ -492,7 +492,7 @@ public sealed class Addic7edClient
     /// </summary>
     /// <param name="html">The page.</param>
     /// <returns>One row per file, in the site's order.</returns>
-    public static IReadOnlyList<Addic7edRow> ParseSeite(string html)
+    public static IReadOnlyList<Addic7edRow> ParsePage(string html)
     {
         var rows = new List<Addic7edRow>();
         if (string.IsNullOrEmpty(html))
@@ -503,9 +503,9 @@ public sealed class Addic7edClient
         MatchCollection bloecke = Block.Matches(html);
         for (var i = 0; i < bloecke.Count; i++)
         {
-            Match kopf = bloecke[i];
-            int ende = i + 1 < bloecke.Count ? bloecke[i + 1].Index : html.Length;
-            string block = html[kopf.Index..ende];
+            Match headerValue = bloecke[i];
+            int endTicks = i + 1 < bloecke.Count ? bloecke[i + 1].Index : html.Length;
+            string block = html[headerValue.Index..endTicks];
 
             Match link = DownloadLink.Match(block);
             if (!link.Success)
@@ -515,20 +515,20 @@ public sealed class Addic7edClient
 
             string path = "/" + link.Groups[1].Value;
             Match language = SprachZelle.Match(block);
-            Match abrufe = Abrufe.Match(block);
+            Match fetches = DownloadCountRegex.Match(block);
             Match hochlader = Hochlader.Match(block);
 
             rows.Add(new Addic7edRow(
                 0,
                 0,
                 language.Success ? WebUtility.HtmlDecode(language.Groups[1].Value.Trim()) : string.Empty,
-                Text(kopf.Groups[1].Value),
+                Text(headerValue.Groups[1].Value),
                 SubIdOf(path),
                 path,
                 block.Contains("<b>Completed", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Corrected\"", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Hearing Impaired\"", StringComparison.OrdinalIgnoreCase),
-                abrufe.Success ? Count64(abrufe.Groups[1].Value) : 0,
+                fetches.Success ? Count64(fetches.Groups[1].Value) : 0,
                 hochlader.Success ? WebUtility.HtmlDecode(hochlader.Groups[1].Value.Trim()) : string.Empty));
         }
 
@@ -541,7 +541,7 @@ public sealed class Addic7edClient
     /// </summary>
     /// <param name="html">The answer of <c>search.php</c>.</param>
     /// <returns>Slug, season, episode and the printed line.</returns>
-    public static IReadOnlyList<(string Slug, int Season, int Episode, string Text)> ParseSuche(string html)
+    public static IReadOnlyList<(string Slug, int Season, int Episode, string Text)> ParseSearchPage(string html)
     {
         var rows = new List<(string, int, int, string)>();
         var gesehen = new HashSet<string>(StringComparer.Ordinal);
@@ -553,8 +553,8 @@ public sealed class Addic7edClient
         foreach (Match m in HitRow.Matches(html))
         {
             string slug = m.Groups["slug"].Value;
-            int season = Zahl(m.Groups["s"].Value);
-            int episode = Zahl(m.Groups["e"].Value);
+            int season = NumberOf(m.Groups["s"].Value);
+            int episode = NumberOf(m.Groups["e"].Value);
             string text = WebUtility.HtmlDecode(m.Groups["text"].Value.Trim());
             if (slug.Length == 0 || !gesehen.Add(slug + "/" + season.ToString(CultureInfo.InvariantCulture) + "/" + episode.ToString(CultureInfo.InvariantCulture)))
             {
@@ -598,7 +598,7 @@ public sealed class Addic7edClient
     /// <summary>Reads a number out of a cell; a thousands separator is dropped (<c>1,234</c>).</summary>
     /// <param name="text">The cell.</param>
     /// <returns>The number, 0 when there is none.</returns>
-    private static int Zahl(string? text)
+    private static int NumberOf(string? text)
         => int.TryParse(
             new string((text ?? string.Empty).Where(char.IsDigit).ToArray()),
             NumberStyles.Integer,

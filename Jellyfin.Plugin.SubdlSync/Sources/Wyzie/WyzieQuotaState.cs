@@ -36,7 +36,7 @@ public static class WyzieQuotaState
     public const string FileName = "wyzie-quota-state.json";
 
     /// <summary>What the engine may do with this source right now.</summary>
-    public enum Entscheid
+    public enum Decision
     {
         /// <summary>The pool has room; ask normally.</summary>
         Frei,
@@ -75,10 +75,10 @@ public static class WyzieQuotaState
     /// </summary>
     /// <param name="now">The moment of the question.</param>
     /// <returns>The window mark of the day that contains <paramref name="now"/>.</returns>
-    public static long Fenster(DateTimeOffset now)
+    public static long WindowAnchor(DateTimeOffset now)
     {
-        DateOnly tag = DateOnly.FromDateTime(now.UtcDateTime);
-        return new DateTimeOffset(tag.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+        DateOnly dayName = DateOnly.FromDateTime(now.UtcDateTime);
+        return new DateTimeOffset(dayName.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
     }
 
     /// <summary>
@@ -91,35 +91,35 @@ public static class WyzieQuotaState
     /// <param name="probePending">Whether that probe is still owed (written, not yet sent).</param>
     /// <param name="lastDay">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
     /// <returns>Free, blocked, or allowed to probe once.</returns>
-    public static Entscheid Entscheide(int balance, DateTimeOffset now, bool held, long? probeFenster, bool probePending, DateOnly? lastDay)
+    public static Decision Entscheide(int balance, DateTimeOffset now, bool held, long? probeWindow, bool probePending, DateOnly? lastDay)
     {
         if (held)
         {
-            return Entscheid.Locked;
+            return Decision.Locked;
         }
 
         if (balance > 0)
         {
-            return Entscheid.Frei;
+            return Decision.Frei;
         }
 
         // The counter names TODAY: the pool really is spent for this day, nothing to probe.
-        DateOnly heute = DateOnly.FromDateTime(now.UtcDateTime);
-        if (lastDay is { } tag && tag >= heute)
+        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
+        if (lastDay is { } dayName && dayName >= today)
         {
-            return Entscheid.Locked;
+            return Decision.Locked;
         }
 
         // The counter stands on an older day: the rollover never happened because only /usage was read.
         // Exactly one billed request per day may go out and trigger it.
         // SR-38: a marker that is still PENDING is an owed probe, not a spent one — reading the quota
         // row (admin page, status call) must not burn the day without a request ever leaving.
-        if (probeFenster == Fenster(now) && !probePending)
+        if (probeWindow == WindowAnchor(now) && !probePending)
         {
-            return Entscheid.Locked;
+            return Decision.Locked;
         }
 
-        return Entscheid.Probe;
+        return Decision.Probe;
     }
 
     /// <summary>The path of the state file inside the plugin's data folder.</summary>

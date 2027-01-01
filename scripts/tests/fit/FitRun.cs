@@ -506,14 +506,14 @@ internal static class FitRun
         // correct one, and then every offset is equally plausible.
         var sprech = new List<(double Ab, double Bis)>();
         uint saat = 12345;
-        double uhr = 20.0;
-        while (uhr < 3560.0)
+        double clockWatch = 20.0;
+        while (clockWatch < 3560.0)
         {
             saat = (saat * 1664525u) + 1013904223u;
             double dauer = 0.8 + ((saat >> 16) % 140) / 100.0;      // 0.8 .. 2.2 s
             double pause = 0.5 + ((saat >> 8) % 220) / 100.0;       // 0.5 .. 2.7 s
-            sprech.Add((uhr, uhr + dauer));
-            uhr += dauer + pause;
+            sprech.Add((clockWatch, clockWatch + dauer));
+            clockWatch += dauer + pause;
         }
 
         var level = new double[Frames];
@@ -536,11 +536,11 @@ internal static class FitRun
         var ends = new List<double>();
         for (int k = 0; k < sprech.Count; k++)
         {
-            double anfang = sprech[k].Ab;
-            double ende = sprech[k].Bis;
-            bool verspaetet = anfang >= 1800.0 && anfang < 1980.0;
-            starts.Add(verspaetet ? anfang + 1.0 : anfang);
-            ends.Add((verspaetet ? anfang + 1.0 : anfang) + (ende - anfang));
+            double startValue = sprech[k].Ab;
+            double endTicks = sprech[k].Bis;
+            bool verspaetet = startValue >= 1800.0 && startValue < 1980.0;
+            starts.Add(verspaetet ? startValue + 1.0 : startValue);
+            ends.Add((verspaetet ? startValue + 1.0 : startValue) + (endTicks - startValue));
         }
 
         double[] st = starts.ToArray();
@@ -571,17 +571,17 @@ internal static class FitRun
 
         // UP-51: two confirmed windows may differ by one step — the cues
         // of the section still carry ONE offset.
-        var werte = new List<double>();
+        var valueList = new List<double>();
         for (int c = 0; c < st.Length; c++)
         {
             if (st[c] > 1790 && st[c] < 1990 && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
             {
-                werte.Add(Math.Round(fit.AppliedShiftsSec[c], 3));
+                valueList.Add(Math.Round(fit.AppliedShiftsSec[c], 3));
             }
         }
 
-        Check(werte.Distinct().Count() == 1,
-            "the cues of the section carry one offset (" + string.Join(" / ", werte.Distinct()) + ")");
+        Check(valueList.Distinct().Count() == 1,
+            "the cues of the section carry one offset (" + string.Join(" / ", valueList.Distinct()) + ")");
 
         // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
         var sauber = new List<double>();
@@ -597,16 +597,16 @@ internal static class FitRun
             "a file that sits gets no local intervention");
 
         // Gegenprobe 2: nur EIN Fenster sieht etwas -> kein Eingriff (Stetigkeitsregel).
-        var einzeln = new List<double>();
+        var singleItem = new List<double>();
         var singleEnd = new List<double>();
         foreach ((double inselAb, double inselBis) in sprech)
         {
             bool verspaetet = inselAb >= 1800.0 && inselAb < 1845.0;
-            einzeln.Add(verspaetet ? inselAb + 1.0 : inselAb);
+            singleItem.Add(verspaetet ? inselAb + 1.0 : inselAb);
             singleEnd.Add((verspaetet ? inselAb + 1.0 : inselAb) + (inselBis - inselAb));
         }
 
-        var fitSingle = OffsetFit.Fit(einzeln.ToArray(), singleEnd.ToArray(), level, null, null);
+        var fitSingle = OffsetFit.Fit(singleItem.ToArray(), singleEnd.ToArray(), level, null, null);
         Check(!fitSingle.Residual, "a single window without neighbours is not enough");
     }
 

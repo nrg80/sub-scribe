@@ -979,7 +979,7 @@ public sealed class ScribeSeeder
         List<(string Path, string langCode, bool HearingImpaired, bool Forced)>? loose = null,
         string? knownHash = null)
     {
-        var offen = new List<Configuration.SubtitleProvider>();
+        var pendingList = new List<Configuration.SubtitleProvider>();
         try
         {
             // TM-14: only sources that really take part — switch AND configuration (TM-01).
@@ -992,12 +992,12 @@ public sealed class ScribeSeeder
             {
                 if (UploadTodoFor(item, mediaPath, config, source, probe, loose, knownHash, dropouts))
                 {
-                    offen.Add(source);
+                    pendingList.Add(source);
                 }
             }
 
             // UP-49: reasons only for an item that HAS work — otherwise the scan says nothing about it.
-            if (offen.Count > 0)
+            if (pendingList.Count > 0)
             {
                 foreach (string row in dropouts)
                 {
@@ -1005,7 +1005,7 @@ public sealed class ScribeSeeder
                 }
             }
 
-            return offen; // empty means: every source that took part has its mark
+            return pendingList; // empty means: every source that took part has its mark
         }
         catch
         {
@@ -1134,12 +1134,12 @@ public sealed class ScribeSeeder
         }
 
         var parts = snapshot.UploadBySource
-            .OrderByDescending(paar => paar.Value.Count)
-            .Select(paar => string.Format(
+            .OrderByDescending(pairItem => pairItem.Value.Count)
+            .Select(pairItem => string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 "{0} {1}",
-                Api.Endpoints.Provenance.Name(paar.Key),
-                paar.Value.Count));
+                Api.Endpoints.Provenance.Name(pairItem.Key),
+                pairItem.Value.Count));
         return " (" + string.Join(", ", parts) + ")";
     }
 
@@ -1248,7 +1248,7 @@ public sealed class ScribeSeeder
 
                     string? mapped = LanguageMapper.MapToSubdl(s.Language) ?? s.Language;
                     // SR-15: the SOURCE's language statement, not its HTTP client's table.
-                    return Sources.SourceLanguages.NimmtSprache(
+                    return Sources.SourceLanguages.TakesLanguage(
                         Api.Endpoints.SourceOrder.KeyOf(source), mapped);
                 });
                 if (!anyUntagged && !anyCarried)
@@ -1399,7 +1399,7 @@ public sealed class ScribeSeeder
         var required = Jellyfin.Plugin.SubScribe.Registry.SubtitleRef.Required(
             targets, Plugin.Instance?.Configuration.DownloadHearingImpaired == true);
 
-        var offen = (Plugin.Instance?.Registry
+        var pendingList = (Plugin.Instance?.Registry
                 ?? throw new InvalidOperationException("registry unavailable"))
             .OpenPairs(mediaPath, required, streamList, onlyOwnDownloads: !onlyMissing,
                 countOriginals: Plugin.Instance?.Configuration.QaDownloadAutoSync != true,
@@ -1413,10 +1413,10 @@ public sealed class ScribeSeeder
             + ", listing=" + (sidecarListing is null ? "directory read" : "caller snapshot (" + sidecarListing.Count + " entries)")
             + ", embedded=[" + (streamList == null ? "-" : string.Join(",", streamList)) + "]"
             + ", required [" + string.Join(", ", required.ConvertAll(r => r.ToString())) + "]"
-            + ", open " + offen.Count
-            + (offen.Count == 0 ? string.Empty : " = [" + string.Join(", ", offen.ConvertAll(r => r.ToString())) + "]"));
+            + ", open " + pendingList.Count
+            + (pendingList.Count == 0 ? string.Empty : " = [" + string.Join(", ", pendingList.ConvertAll(r => r.ToString())) + "]"));
 
-        return offen;
+        return pendingList;
     }
 
 
@@ -1977,10 +1977,10 @@ public sealed class ScribeSeeder
                 seitStart.ProjectRows,
                 seitStart.ProjectMs,
                 seitStart.MarkMs + seitStart.RowMs + seitStart.FindMs + seitStart.ProjectMs);
-            var fragen = Registry.ContentHashRegistry.GateStats();
-            if (fragen != null)
+            var questions = Registry.ContentHashRegistry.GateStats();
+            if (questions != null)
             {
-                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (CF-20): {Fragen}", fragen);
+                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (CF-20): {Fragen}", questions);
             }
         }
     }

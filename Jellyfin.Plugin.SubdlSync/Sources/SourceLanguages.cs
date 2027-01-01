@@ -62,7 +62,7 @@ public static class SourceLanguages
     /// <param name="key">The source's key.</param>
     /// <param name="language">The language code, in any spelling.</param>
     /// <returns>True when the source carries it or carries no list.</returns>
-    public static bool NimmtSprache(string? key, string? language)
+    public static bool TakesLanguage(string? key, string? language)
     {
         SourceLanguageVoice? stimme = Voice(key);
         return stimme is null || stimme.ToSite(language) is not null;

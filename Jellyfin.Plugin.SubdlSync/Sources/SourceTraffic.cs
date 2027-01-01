@@ -669,13 +669,13 @@ public static class SourceTraffic
     {
         int pfeil = line.LastIndexOf('→');
         string rest = pfeil >= 0 ? line[(pfeil + 1)..].Trim() : string.Empty;
-        int ende = 0;
-        while (ende < rest.Length && char.IsAsciiDigit(rest[ende]))
+        int endTicks = 0;
+        while (endTicks < rest.Length && char.IsAsciiDigit(rest[endTicks]))
         {
-            ende++;
+            endTicks++;
         }
 
-        return ende > 0 && int.TryParse(rest[..ende], NumberStyles.Integer, CultureInfo.InvariantCulture, out int status)
+        return endTicks > 0 && int.TryParse(rest[..endTicks], NumberStyles.Integer, CultureInfo.InvariantCulture, out int status)
             ? status
             : 0;
     }

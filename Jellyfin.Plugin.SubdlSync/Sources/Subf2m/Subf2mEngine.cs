@@ -402,9 +402,9 @@ public sealed class Subf2mEngine : ISourceEngine
             await _client.DownloadAsync(entry, ct).ConfigureAwait(false);
 
 // SR-29, SR-34
-        if (archive is { Length: > 0 } && _context.ArchiveCache is { } ablage)
+        if (archive is { Length: > 0 } && _context.ArchiveCache is { } cacheStore)
         {
-            ablage.PutBody(cacheKey, archive, files.Count == 1 ? files[0].Name : null);
+            cacheStore.PutBody(cacheKey, archive, files.Count == 1 ? files[0].Name : null);
         }
 
         if (files.Count == 0)
@@ -528,7 +528,7 @@ public sealed class Subf2mEngine : ISourceEngine
     }
 
     /// <summary>Unpacks a ZIP; a loose file comes back as one entry.</summary>
-    private static (IReadOnlyList<Subf2mFile> FileList, int ImZip) Extract(byte[] roh)
+    private static (IReadOnlyList<Subf2mFile> FileList, int InZipCount) Extract(byte[] roh)
     {
         var files = new List<Subf2mFile>();
         if (roh.Length < 2 || roh[0] != (byte)'P' || roh[1] != (byte)'K')

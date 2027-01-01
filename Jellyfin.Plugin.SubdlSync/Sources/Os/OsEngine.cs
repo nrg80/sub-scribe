@@ -293,32 +293,32 @@ public sealed class OsEngine : ISourceEngine
         string tmdb = DigitsOf(request.TmdbId);
         string? hash = LooksLikeMovieHash(request.OsHash) ? request.OsHash!.Trim().ToLowerInvariant() : null;
 
-        var fragen = new List<OsQuery>();
+        var questions = new List<OsQuery>();
         if (request.IsSeries)
         {
 // SR-21
             if (hash is not null)
             {
-                fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
+                questions.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
             }
 
             // Measured: the IMDb identifier of the EPISODE alone delivers its entries (1 for DE, 5 for EN),
             // WITH season_number/episode_number next to it it delivers 0. So first the episode without filter ...
             if (imdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: languages));
+                questions.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: languages));
             }
             else if (tmdb.Length > 0)
             {
 // SR-21
-                fragen.Add(new OsQuery(
+                questions.Add(new OsQuery(
                     OsSearchBy.Tmdb, tmdb, Series: true,
                     Season: request.Season, Episode: request.Episode, Languages: languages));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
                 // Without an identifier the name remains with season and episode (measured: 3 hits for S01E01).
-                fragen.Add(new OsQuery(
+                questions.Add(new OsQuery(
                     OsSearchBy.Name, request.Name, Series: true,
                     Season: request.Season, Episode: request.Episode, Languages: languages));
             }
@@ -329,41 +329,41 @@ public sealed class OsEngine : ISourceEngine
             // video file and not only the film.
             if (hash is not null)
             {
-                fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
+                questions.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages));
             }
 
             if (imdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Languages: languages));
+                questions.Add(new OsQuery(OsSearchBy.Imdb, imdb, Languages: languages));
             }
             else if (tmdb.Length > 0)
             {
-                fragen.Add(new OsQuery(OsSearchBy.Tmdb, tmdb, Languages: languages));
+                questions.Add(new OsQuery(OsSearchBy.Tmdb, tmdb, Languages: languages));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
-                fragen.Add(new OsQuery(
+                questions.Add(new OsQuery(
                     OsSearchBy.Name, request.Name, Year: request.Year, Languages: languages));
             }
         }
 
-        if (fragen.Count == 0)
+        if (questions.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "opensubtitles.com is searched by id, hash or name — the request carries none"));
         }
 
         string aiFilter = Settings.Switch(FieldAllowAiTranslatedSubs) ? "include" : "exclude";
-        fragen = fragen.Select(frage => frage with { AiTranslated = aiFilter }).ToList();
+        questions = questions.Select(question => question with { AiTranslated = aiFilter }).ToList();
 
-        Ask erste = await AskAsync(fragen, ct).ConfigureAwait(false);
-        if (erste.Fatal)
+        Ask firstItem = await AskAsync(questions, ct).ConfigureAwait(false);
+        if (firstItem.Fatal)
         {
-            return SourceSearchAnswer.Because(erste.Fault!);
+            return SourceSearchAnswer.Because(firstItem.Fault!);
         }
 
-        var hit = new List<OsHit>(erste.Hits);
-        SourceFaultInfo? error = erste.Fault;
+        var hit = new List<OsHit>(firstItem.Hits);
+        SourceFaultInfo? error = firstItem.Fault;
 
         // THE SERIES PATH IN TWO STAGES, because the request carries only ONE IMDb identifier and nobody says whether it is
         // the one of the episode or the one of the series:
@@ -483,17 +483,17 @@ public sealed class OsEngine : ISourceEngine
     /// <param name="fragen">The questions, in the order in which they are asked.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The hits of all questions, the last error and whether it ends the request.</returns>
-    private async Task<Ask> AskAsync(IReadOnlyList<OsQuery> fragen, CancellationToken ct)
+    private async Task<Ask> AskAsync(IReadOnlyList<OsQuery> questions, CancellationToken ct)
     {
         var hit = new List<OsHit>();
         SourceFaultInfo? error = null;
 
-        foreach (OsQuery frage in fragen)
+        foreach (OsQuery question in questions)
         {
             OsSearchPage page;
             try
             {
-                page = await _client.SearchAsync(frage, ct).ConfigureAwait(false);
+                page = await _client.SearchAsync(question, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -543,8 +543,8 @@ public sealed class OsEngine : ISourceEngine
 
 // SR-34
         string cacheKey = "os-" + fileId;
-        if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheKey, out byte[]? fromStorage, out int subsInStore)
+        if (_context.ArchiveCache is { } cacheStore
+            && cacheStore.TryGetBody(cacheKey, out byte[]? fromStorage, out int subsInStore)
             && fromStorage is { Length: > 0 })
         {
             _context.Trace?.Invoke(
@@ -649,7 +649,7 @@ public sealed class OsEngine : ISourceEngine
         // are only passed on here. If one is missing, it does NOT go out guessed (the hash only
         // when it has the shape of an OpenSubtitles hash): then the source assigns the entry to no
         // film — as before.
-        OsUpload abgabe = BuildUpload(request, language, imdb);
+        OsUpload delivery = BuildUpload(request, language, imdb);
 
         if (request.DryRun)
         {
@@ -660,7 +660,7 @@ public sealed class OsEngine : ISourceEngine
 
         try
         {
-            OsUploadResult result = await _client.UploadAsync(abgabe, ct).ConfigureAwait(false);
+            OsUploadResult result = await _client.UploadAsync(delivery, ct).ConfigureAwait(false);
             return Translate(result) with { Title = title };
         }
         catch (OperationCanceledException)
@@ -796,9 +796,9 @@ public sealed class OsEngine : ISourceEngine
     {
         if (status == 406)
         {
-            bool bremse = resetUtc is not null
+            bool brakeReason = resetUtc is not null
                 || Mentions(reason, "rate limit", "rate-limit", "quota", "limit", "allowed");
-            return bremse
+            return brakeReason
                 ? SourceFaultInfo.RateLimited(SourceNeutral.SecondsUntil(resetUtc, _context.Clock), reason ?? "HTTP 406")
                 : SourceFaultInfo.Rejected(reason ?? "HTTP 406");
         }

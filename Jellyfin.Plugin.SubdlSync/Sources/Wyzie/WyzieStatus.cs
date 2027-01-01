@@ -64,7 +64,7 @@ public sealed class WyzieStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         SourceStatusLight licht;
 
         string key = _settings.Secret(WyzieEngine.FieldApiKey);
@@ -111,11 +111,11 @@ public sealed class WyzieStatus : ISourceStatus
                         : "not reachable");
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             new List<SourceStatusLight> { licht },
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
@@ -154,40 +154,40 @@ public sealed class WyzieStatus : ISourceStatus
 // SR-38
             string folder = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
             WyzieQuotaState.Condition rememberedValue = folder.Length > 0 ? WyzieQuotaState.Lies(folder) : new WyzieQuotaState.Condition();
-            long? probeFenster = rememberedValue.Reset > 0 ? rememberedValue.Reset : null;
+            long? probeWindow = rememberedValue.Reset > 0 ? rememberedValue.Reset : null;
             var now = DateTimeOffset.UtcNow;
-            var entscheid = WyzieQuotaState.Entscheide(
+            var decisionValue = WyzieQuotaState.Entscheide(
                 usage.Balance,
                 now,
                 usage.Held,
-                probeFenster,
+                probeWindow,
                 rememberedValue.Pending,
                 usage.LastDayUtc);
 
-            if (entscheid == WyzieQuotaState.Entscheid.Probe && folder.Length > 0)
+            if (decisionValue == WyzieQuotaState.Decision.Probe && folder.Length > 0)
             {
                 // Written BEFORE the probe goes out: a crash during the request must not buy a second one.
                 WyzieQuotaState.Schreib(folder, new WyzieQuotaState.Condition
                 {
-                    Reset = WyzieQuotaState.Fenster(now),
+                    Reset = WyzieQuotaState.WindowAnchor(now),
                     ProbedAt = now.ToString("O", CultureInfo.InvariantCulture),
                     Pending = true,
                 });
             }
 
-            SourceQuotaState state = entscheid == WyzieQuotaState.Entscheid.Locked
+            SourceQuotaState state = decisionValue == WyzieQuotaState.Decision.Locked
                 ? SourceQuotaState.Spent
                 : SourceQuotaState.Available;
 
-            int grenze = usage.DailyLimit ?? usage.Balance;
+            int boundaryValue = usage.DailyLimit ?? usage.Balance;
 
-            string? reason = entscheid == WyzieQuotaState.Entscheid.Probe
+            string? reason = decisionValue == WyzieQuotaState.Decision.Probe
                 ? "reset passed — one probe request"
                 : usage.Held ? "key on hold" : null;
 
             return new SourceQuotaAnswer(
                 state,
-                grenze,
+                boundaryValue,
                 usage.Balance,
                 usage.ResetAtUtc,
                 Reason: reason,

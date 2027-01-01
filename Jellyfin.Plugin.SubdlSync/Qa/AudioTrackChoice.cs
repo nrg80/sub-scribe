@@ -127,14 +127,14 @@ public static class AudioTrackChoice
     /// </summary>
     /// <param name="tag">Tag as found in a file name or a container.</param>
     /// <returns>2-letter code, or empty.</returns>
-    public static string Canonical(string? tag)
+    public static string Canonical(string? dayName)
     {
-        if (string.IsNullOrWhiteSpace(tag))
+        if (string.IsNullOrWhiteSpace(dayName))
         {
             return string.Empty;
         }
 
-        string t = tag.Trim();
+        string t = dayName.Trim();
         if (t.Equals("und", StringComparison.OrdinalIgnoreCase)
             || t.Equals("undefined", StringComparison.OrdinalIgnoreCase))
         {

@@ -17,7 +17,7 @@ namespace DbGateRun;
 
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
@@ -27,7 +27,7 @@ public static class Program
         }
         else
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
     }
@@ -87,7 +87,7 @@ public static class Program
                 }
             });
 
-            var schreiber = new Thread(() =>
+            var writerStub = new Thread(() =>
             {
                 start.Wait();
                 for (int i = 0; i < Runden; i++)
@@ -110,10 +110,10 @@ public static class Program
             });
 
             leser.Start();
-            schreiber.Start();
+            writerStub.Start();
             start.Set();
             leser.Join(TimeSpan.FromSeconds(120));
-            schreiber.Join(TimeSpan.FromSeconds(120));
+            writerStub.Join(TimeSpan.FromSeconds(120));
 
             // DETERMINISTIC part: if a thread holds the gate, a write MUST wait.
             // That is the real promise — the stress test above can miss timing-wise.
@@ -132,11 +132,11 @@ public static class Program
             // Without pending changes SaveChanges returns immediately — the lock would then not be measurable.
             allRows[0].Reason = "blocking-" + Guid.NewGuid().ToString("N");
             long waitTime;
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            var clockWatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 ctx.SaveChanges();
-                waitTime = uhr.ElapsedMilliseconds;
+                waitTime = clockWatch.ElapsedMilliseconds;
                 Check("CF-06: a write operation waits as long as another holds the gate",
                     waitTime >= 150, "only " + waitTime + " ms — the gate does not catch");
             }
@@ -283,7 +283,7 @@ public static class Program
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> CONTEXT GATE OK" : $">>> CONTEXT GATE: {fehler} errors");
-        return fehler == 0 ? 0 : 1;
+        Console.WriteLine(errorText == 0 ? ">>> CONTEXT GATE OK" : $">>> CONTEXT GATE: {errorText} errors");
+        return errorText == 0 ? 0 : 1;
     }
 }

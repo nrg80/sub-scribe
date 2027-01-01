@@ -13,7 +13,7 @@ namespace PackSeasonRun;
 
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
@@ -23,7 +23,7 @@ public static class Program
         }
         else
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
     }
@@ -74,7 +74,7 @@ public static class Program
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> SEASON VERDICT OK" : $">>> SEASON VERDICT: {fehler} errors");
-        return fehler == 0 ? 0 : 1;
+        Console.WriteLine(errorText == 0 ? ">>> SEASON VERDICT OK" : $">>> SEASON VERDICT: {errorText} errors");
+        return errorText == 0 ? 0 : 1;
     }
 }

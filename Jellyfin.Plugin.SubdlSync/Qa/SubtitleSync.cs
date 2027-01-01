@@ -295,12 +295,12 @@ public static class SubtitleSync
         {
             // DL-19: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the
             // route that was already discarded once (see AnchorFit and DriftVerdict).
-            double[] anker = EmbeddedSubtitleReference.BuildAnchors(referenz);
-            if (anker.Length > 0)
+            double[] anchorTicks = EmbeddedSubtitleReference.BuildAnchors(referenz);
+            if (anchorTicks.Length > 0)
             {
                 try
                 {
-                    AnchorFit.FitResult refFit = AnchorFit.Fit(fst, fwt, anker);
+                    AnchorFit.FitResult refFit = AnchorFit.Fit(fst, fwt, anchorTicks);
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0
                         && !AnchorFit.BackedByGain(refFit))
                     {
@@ -373,7 +373,7 @@ public static class SubtitleSync
                             "corrected " + how + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture)
                             + " cue(s) moved, t = "
                             + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
-                            + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture)
+                            + ", anchors " + anchorTicks.Length.ToString(CultureInfo.InvariantCulture)
                             + ", score " + refFit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture)
                             + " -> " + refFit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture),
                             ViaSubtitleReference: true);
@@ -389,7 +389,7 @@ public static class SubtitleSync
                             null,
                             "no proven gain — the embedded subtitle moves 0 cue(s) (t = "
                             + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
-                            + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture) + ")",
+                            + ", anchors " + anchorTicks.Length.ToString(CultureInfo.InvariantCulture) + ")",
                             ViaSubtitleReference: true);
                     }
 

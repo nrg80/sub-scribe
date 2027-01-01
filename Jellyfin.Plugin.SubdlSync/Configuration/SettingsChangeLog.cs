@@ -78,7 +78,7 @@ public static class SettingsChangeLog
         // LG-01/CF-15: a detail line — it stands at Information, so that the server level never
         // has to be raised, and it appears as soon as the plugin mode is Debug. The marker "[D]"
         // is set by LogUtil.
-        Zeile(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, previous, fresh);
+        RowText(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, previous, fresh);
     }
 
     /// <summary>
@@ -113,7 +113,7 @@ public static class SettingsChangeLog
                 continue;
             }
 
-            if (Gleich(previous, fresh))
+            if (SameValue(previous, fresh))
             {
                 continue;
             }
@@ -125,7 +125,7 @@ public static class SettingsChangeLog
                 displayFresh += " (neu)";
             }
 
-            Zeile(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, displayPrevious, displayFresh);
+            RowText(logger, mode, "[Sub Scribe] setting written: {Property} {Old} -> {New}", eigenschaft.Name, displayPrevious, displayFresh);
         }
     }
 
@@ -140,7 +140,7 @@ public static class SettingsChangeLog
         return n.ToString(CultureInfo.InvariantCulture) + " value(s)";
     }
 
-    private static void Zeile(ILogger logger, LogLevelMode? mode, string template, params object?[] args)
+    private static void RowText(ILogger logger, LogLevelMode? mode, string template, params object?[] args)
     {
         if (mode is null)
         {
@@ -202,7 +202,7 @@ public static class SettingsChangeLog
         _ => "set",
     };
 
-    private static bool Gleich(object? previous, object? fresh)
+    private static bool SameValue(object? previous, object? fresh)
     {
         if (previous is null || fresh is null)
         {

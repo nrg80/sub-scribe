@@ -212,8 +212,8 @@ public sealed class YtsEngine : ISourceEngine
         // SR-34 ("we cache everything") for this source too: a row IS one file, so the store takes
         // it as well — the same file asked twice must not cost a second request.
         string cacheKey = "yts-" + slug + ".srt";
-        if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheKey, out byte[]? fromCache, out _)
+        if (_context.ArchiveCache is { } cacheStore
+            && cacheStore.TryGetBody(cacheKey, out byte[]? fromCache, out _)
             && fromCache is { Length: > 0 })
         {
             _context.Trace?.Invoke(

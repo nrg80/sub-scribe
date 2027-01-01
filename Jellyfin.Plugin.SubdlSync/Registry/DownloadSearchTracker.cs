@@ -151,7 +151,7 @@ public sealed class DownloadSearchTracker
         }
 
         Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
-        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
+        TimeSpan deadlineValue = NextAskGap(gap) - Tolerance(gap);
         string languages = Normalize(currentLanguages);
 
         if (stand.Count == 0)
@@ -162,12 +162,12 @@ public sealed class DownloadSearchTracker
         if (sourceKeys is not { Count: > 0 })
         {
             // Without a source directory, what counts is whether any note is still within the window.
-            return stand.Values.All(z => Faellig(z, frist, languages));
+            return stand.Values.All(z => Faellig(z, deadlineValue, languages));
         }
 
         foreach (string key in sourceKeys)
         {
-            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, languages))
+            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, deadlineValue, languages))
             {
                 return true;
             }
@@ -181,9 +181,9 @@ public sealed class DownloadSearchTracker
     /// <param name="frist">The window (cadence minus tolerance).</param>
     /// <param name="languages">The language list set today.</param>
     /// <returns>True when this source is due again.</returns>
-    private static bool Faellig((DateTime NoteTicks, string LanguageList) zettel, TimeSpan frist, string languages)
+    private static bool Faellig((DateTime NoteTicks, string LanguageList) zettel, TimeSpan deadlineValue, string languages)
         => !string.Equals(zettel.LanguageList, languages, StringComparison.OrdinalIgnoreCase)
-            || DateTime.UtcNow - zettel.NoteTicks >= frist;
+            || DateTime.UtcNow - zettel.NoteTicks >= deadlineValue;
 
     /// <summary>
     /// RS-17: the tolerance before the deadline expires — three hours (operator instruction
@@ -236,9 +236,9 @@ public sealed class DownloadSearchTracker
             return true;
         }
 
-        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
+        TimeSpan deadlineValue = NextAskGap(gap) - Tolerance(gap);
         Dictionary<string, (DateTime NoteTicks, string LanguageList)> stand = ParsePerSource(media.LastSearchPerSource);
-        return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, frist, Normalize(languages ?? new List<string>()));
+        return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, deadlineValue, Normalize(languages ?? new List<string>()));
     }
 
     /// <summary>Reads the source timestamps from the stored form.</summary>
@@ -254,15 +254,15 @@ public sealed class DownloadSearchTracker
 
         foreach (string part in storedValue.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
-            int gleich = part.IndexOf('=', StringComparison.Ordinal);
-            if (gleich <= 0)
+            int equal = part.IndexOf('=', StringComparison.Ordinal);
+            if (equal <= 0)
             {
                 continue;
             }
 
             // RS-19: the note reads "ticks|LANGS"; the old form without languages is still read
             // and counts as "other languages" — such entries are asked afresh once.
-            string value = part[(gleich + 1)..];
+            string value = part[(equal + 1)..];
             int trenner = value.IndexOf('|', StringComparison.Ordinal);
             string number = trenner < 0 ? value : value[..trenner];
             string languages = trenner < 0 ? string.Empty : value[(trenner + 1)..];
@@ -271,7 +271,7 @@ public sealed class DownloadSearchTracker
                 continue;
             }
 
-            stand[part[..gleich]] = (new DateTime(ticks, DateTimeKind.Utc), languages);
+            stand[part[..equal]] = (new DateTime(ticks, DateTimeKind.Utc), languages);
         }
 
         return stand;

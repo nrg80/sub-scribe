@@ -59,7 +59,7 @@ internal static class IncVerify
                     File.WriteAllText(p01, expect, new UTF8Encoding(false));
                 }
             }
-            Console.WriteLine($"  {(eq ? "gleich " : (apply ? "GESCHRIEBEN" : "ABWEICHT"))} {Path.GetFileName(p01),-62} rev={r.Reverted,-5} segs={r.Segments}");
+            Console.WriteLine($"  {(eq ? "equal " : (apply ? "GESCHRIEBEN" : "ABWEICHT"))} {Path.GetFileName(p01),-62} rev={r.Reverted,-5} segs={r.Segments}");
         }
 
         Console.WriteLine($"\ngleich: {same}  abweichend: {differ}  fehlend: {missing}");

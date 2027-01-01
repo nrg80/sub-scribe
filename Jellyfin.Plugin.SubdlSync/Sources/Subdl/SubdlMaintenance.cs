@@ -96,7 +96,7 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             {
                 // UP-26: walk up to the watermark, then stop — the list is newest first.
                 // SR-28: the comparison value is read through the guard as well (DateTimeOffset.ToOffset throws outside the range).
-                var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
+                var watermark = query.NewerThan is { } boundaryValue ? boundaryValue.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,

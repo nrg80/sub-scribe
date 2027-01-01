@@ -307,12 +307,12 @@ public sealed class LanguageTagGate
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 var (pos, stream) = pending[i];
-                if (!onDisk.TryGetValue(pos, out string? tag) || string.IsNullOrWhiteSpace(tag))
+                if (!onDisk.TryGetValue(pos, out string? dayName) || string.IsNullOrWhiteSpace(dayName))
                 {
                     continue;
                 }
 
-                string? real = LanguageMapper.MapToSubdl(tag);
+                string? real = LanguageMapper.MapToSubdl(dayName);
                 if (real == null)
                 {
                     continue;

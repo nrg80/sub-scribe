@@ -141,8 +141,8 @@ public static class Subf2mLanguages
             return LanguageMapper.Canonical(fromName);
         }
 
-        return LanguageMapper.MapToSubdlName(text.Replace('-', ' ')) is { } zwei
-            ? LanguageMapper.Canonical(zwei)
+        return LanguageMapper.MapToSubdlName(text.Replace('-', ' ')) is { } twoCount
+            ? LanguageMapper.Canonical(twoCount)
             : null;
     }
 
@@ -213,10 +213,10 @@ public static class Subf2mLanguages
     private static IReadOnlyDictionary<string, string> BuildByName()
     {
         var tafel = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            string name = paar.Key.Replace('-', ' ').Replace('_', ' ');
-            tafel.TryAdd(name, paar.Key);
+            string name = pairItem.Key.Replace('-', ' ').Replace('_', ' ');
+            tafel.TryAdd(name, pairItem.Key);
         }
 
         // The names the site writes itself and which are not a key.
@@ -239,12 +239,12 @@ public static class Subf2mLanguages
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
         var tafel = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, string> paar in BySite)
+        foreach (KeyValuePair<string, string> pairItem in BySite)
         {
-            string? kanon = LanguageMapper.Canonical(paar.Value.Replace("zh-hant", "zh", StringComparison.Ordinal));
+            string? kanon = LanguageMapper.Canonical(pairItem.Value.Replace("zh-hant", "zh", StringComparison.Ordinal));
             if (kanon is not null)
             {
-                tafel.TryAdd(kanon, paar.Key);
+                tafel.TryAdd(kanon, pairItem.Key);
             }
         }
 

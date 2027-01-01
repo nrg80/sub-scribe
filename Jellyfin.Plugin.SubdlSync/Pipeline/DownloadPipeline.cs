@@ -793,10 +793,10 @@ public sealed class DownloadPipeline : IDisposable
             return; // already out — no second read, no second line
         }
 
-        Sources.SourceQuotaAnswer? kontingent = null;
+        Sources.SourceQuotaAnswer? quotaState = null;
         try
         {
-            kontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+            quotaState = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -813,7 +813,7 @@ public sealed class DownloadPipeline : IDisposable
                 ex.Message);
         }
 
-        if (kontingent is { } readCounts
+        if (quotaState is { } readCounts
             && readCounts.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
         {
             MarkSourceDead(key, sofort: true);
@@ -822,11 +822,11 @@ public sealed class DownloadPipeline : IDisposable
                 summary.QuotaStopped++;
             }
 
-            if (readCounts.ResetAtUtc is { } frist)
+            if (readCounts.ResetAtUtc is { } deadlineValue)
             {
                 ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                     upload: false,
-                    frist.UtcDateTime,
+                    deadlineValue.UtcDateTime,
                     readCounts.Window,
                     key);
             }
@@ -1761,8 +1761,8 @@ public sealed class DownloadPipeline : IDisposable
         }
 
 // RS-04, RS-16, SR-13
-        var kontingent = await _sources.QuotaAsync(source, forDownload: true, ct).ConfigureAwait(false);
-        var read = kontingent.State switch
+        var quotaState = await _sources.QuotaAsync(source, forDownload: true, ct).ConfigureAwait(false);
+        var read = quotaState.State switch
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
@@ -1790,7 +1790,7 @@ public sealed class DownloadPipeline : IDisposable
             _logger.LogWarning(
                 "[Sub Scribe-D] 429 is a short-term rate limit — download allowance still has {Remaining}/{Limit} left; "
                 + "run respaced by JobSpacingMinutes, item stays due (RS-04).",
-                kontingent.Remaining, kontingent.Limit);
+                quotaState.Remaining, quotaState.Limit);
             return false;
         }
 
@@ -1818,7 +1818,7 @@ public sealed class DownloadPipeline : IDisposable
         }
 
 // SR-24
-        DateTime? sourceReset = sourceDeadline ?? kontingent.ResetAtUtc?.UtcDateTime;
+        DateTime? sourceReset = sourceDeadline ?? quotaState.ResetAtUtc?.UtcDateTime;
         var reset = sourceReset ?? _api.RateLimitResetUtc;
 
         if (sourceReset.HasValue)
@@ -1902,7 +1902,7 @@ public sealed class DownloadPipeline : IDisposable
         // run then asks only it — the other engines have missed nothing in the meantime.
         // SR-24: the extra depends on the WINDOW of the statement — the empty hour of the fifth source gets
         // 5..15 min, its day 15..45 min (SR-24), every other source the general 30..300 min (SR-24).
-        var additionWindow = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(source, kontingent.Window)
+        var additionWindow = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(source, quotaState.Window)
             ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
                 ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
@@ -2073,8 +2073,8 @@ public sealed class DownloadPipeline : IDisposable
         }
 
 // RS-17, RS-18
-        TimeSpan takt = DownloadSearchTracker.NextAskGap(refetchGap);
-        _seasonMissTtl = takt > SeasonMissLead ? takt - SeasonMissLead : TimeSpan.Zero;
+        TimeSpan tickWatch = DownloadSearchTracker.NextAskGap(refetchGap);
+        _seasonMissTtl = tickWatch > SeasonMissLead ? tickWatch - SeasonMissLead : TimeSpan.Zero;
 
         // REMOVED (user decision 11.09.2026): move detection was dropped —
         // a moved file is simply treated as new content; MissingLanguages (file
@@ -2564,8 +2564,8 @@ public sealed class DownloadPipeline : IDisposable
                     // item waits for the next regular anchor instead of the reset.
                     // SR-13: allowance via the status contract.
                     // SR-22: the source asked for is the one that searched (the main search source of this run).
-                    var kontingent = await _sources.QuotaAsync(MainSearchKey, forDownload: false, ct).ConfigureAwait(false);
-                    var read = kontingent.State switch
+                    var quotaState = await _sources.QuotaAsync(MainSearchKey, forDownload: false, ct).ConfigureAwait(false);
+                    var read = quotaState.State switch
                     {
                         Sources.SourceQuotaState.Available => QuotaRead.Available,
                         Sources.SourceQuotaState.Spent => QuotaRead.Spent,
@@ -2582,7 +2582,7 @@ public sealed class DownloadPipeline : IDisposable
 // SR-24
                         summary.QuotaStopped++;
                         MarkSourceDead(MainSearchKey);
-                        DateTime hourFire = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
+                        DateTime hourFire = quotaState.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
                         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, hourFire);
                         _logger.LogWarning(
                             "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (SR-24).",
@@ -3105,11 +3105,11 @@ public sealed class DownloadPipeline : IDisposable
             // on an empty main answer. Here the answer is only READ, not fetched again:
             // `fremdProSprache` is the only access to it, and there is no second call that
             // could bypass it (no double fetch, for EVERY source).
-            if (foreignProLanguage.TryGetValue(lang, out var fremd) && fremd.Count > 0)
+            if (foreignProLanguage.TryGetValue(lang, out var foreignList) && foreignList.Count > 0)
             {
                 // Append instead of replace (TM-14). The rest of the run (ranking, gates, fit,
                 // store) stays the same — the hits merely come from elsewhere.
-                candidates.AddRange(fremd);
+                candidates.AddRange(foreignList);
                 langCands = candidates.Where(c => c.Language == lang).ToList();
             }
 
@@ -5021,7 +5021,7 @@ public sealed class DownloadPipeline : IDisposable
         // answered with "matrix-runs-on-windows-xp", "matrix-dezionized", "the-matrix-1999" — the
         // right page was missing in the first three). With the year it names "the-matrix" in second place.
         // TM-05: the file name's year wins over Jellyfin's year; otherwise the series uses its first-air year.
-        int? suchJahr = MediaNameParser.Parse(mediaPath).Year
+        int? searchYearValue = MediaNameParser.Parse(mediaPath).Year
             ?? ((item as Movie)?.ProductionYear is int py ? py
                 : (item as Episode)?.Series?.ProductionYear is int sy ? sy
                 : null);
@@ -5069,7 +5069,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: suchJahr,
+                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: searchYearValue,
                         seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
             if (mainAnswer is null)
@@ -5139,7 +5139,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: suchJahr,
+                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: searchYearValue,
                         seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
                 var hi = hiAnswer?.Candidates
@@ -5696,10 +5696,10 @@ public sealed class DownloadPipeline : IDisposable
 
             if (roh.Length >= 2)
             {
-                string zwei = roh[..2];
+                string twoCount = roh[..2];
                 foreach (string s in languages)
                 {
-                    if (string.Equals(s, zwei, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(s, twoCount, StringComparison.OrdinalIgnoreCase))
                     {
                         return s.ToUpperInvariant();
                     }
@@ -5864,9 +5864,9 @@ public sealed class DownloadPipeline : IDisposable
         var byKey = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
         if (hiBySource is not null)
         {
-            foreach (var paar in hiBySource)
+            foreach (var pairItem in hiBySource)
             {
-                byKey[Api.Endpoints.Provenance.Name(paar.Key)] = paar.Value;
+                byKey[Api.Endpoints.Provenance.Name(pairItem.Key)] = pairItem.Value;
             }
         }
 
@@ -6111,7 +6111,7 @@ public sealed class DownloadPipeline : IDisposable
             }
         }
 
-        if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } frist)
+        if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } deadlineValue)
         {
             // RS-06: the source did NOT declare that its allowance is used up — so for the run this is
             // no failure but a failed attempt (strike), and no fire is set.
@@ -6121,17 +6121,17 @@ public sealed class DownloadPipeline : IDisposable
 // SR-24
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
             upload: false,
-            frist.UtcDateTime,
+            deadlineValue.UtcDateTime,
             response.Window,
             key);
 
-        var feuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);
+        var fireUtc = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);
         _logger.LogWarning(
             "[Sub Scribe-D] {Source}: its request allowance is spent ({Reason}) — one recovery fire stands, {Fire} local (SR-24).",
             key,
             response.Reason ?? "spent",
-            feuer.HasValue
-                ? TimeZoneInfo.ConvertTimeFromUtc(feuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            fireUtc.HasValue
+                ? TimeZoneInfo.ConvertTimeFromUtc(fireUtc.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : "next scheduled run");
 
         return true;
@@ -6386,12 +6386,12 @@ public sealed class DownloadPipeline : IDisposable
         CancellationToken ct,
         string? language = null)
     {
-        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } bremse)
+        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } brakeReason)
         {
             return answer;
         }
 
-        DateTime? frist = bremse.RetryAfterSeconds is { } sekunden && sekunden > 0
+        DateTime? deadlineValue = brakeReason.RetryAfterSeconds is { } sekunden && sekunden > 0
             ? DateTime.UtcNow.AddSeconds(sekunden)
             : null;
 
@@ -6399,9 +6399,9 @@ public sealed class DownloadPipeline : IDisposable
             _logger,
             "[Sub Scribe-D] {Source} says the allowance is spent ({Reason}) — handing the wait to the recovery fire (SR-22).",
             engine.Capabilities.DisplayName,
-            bremse.Reason ?? "rate limited");
+            brakeReason.Reason ?? "rate limited");
 
-        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist).ConfigureAwait(false))
+        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, deadlineValue).ConfigureAwait(false))
         {
             // SR-41: the source may not for this run — that is a skip, not a reject.
             return Sources.SourceFetchAnswer.Because(

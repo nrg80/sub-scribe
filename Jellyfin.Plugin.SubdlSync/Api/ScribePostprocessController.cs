@@ -72,7 +72,7 @@ public class ScribePostprocessController : ControllerBase
         // the plugin configuration. It asks page by page (StartPage/MaxPages=1), because exactly that is
         // the question of this endpoint: does the page deliver a new page at all?
         using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(60));
-        var pflege = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildMaintenance(
+        var care = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildMaintenance(
             new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
                 http,
                 plugin.LoggerFactory?.CreateLogger("SubDL-CountMySubtitles")
@@ -89,7 +89,7 @@ public class ScribePostprocessController : ControllerBase
         bool paginationUnsupported = false;
         string? source = null;
 
-        var maintenance = System.Linq.Enumerable.FirstOrDefault(pflege.Maintenance);
+        var maintenance = System.Linq.Enumerable.FirstOrDefault(care.Maintenance);
         if (maintenance == null)
         {
             return StatusCode(503, new { error = "no source offers its submissions" });

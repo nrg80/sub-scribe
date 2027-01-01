@@ -116,10 +116,10 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             // UP-41: the candidate locks ("content already known") live in the same file and
             // share the retention time — they are cleared here as well.
             int sperren = messages.PurgeDuplicates(DateTime.UtcNow);
-            (int offen, int erledigt, int givenUp) = messages.Counts();
+            (int pendingList, int erledigt, int givenUp) = messages.Counts();
             LogUtil.Normal(_logger,
                 "[Sub Scribe-Refresh] report database: {Gone} expired removed, {Blocks} candidate lock(s) cleared, {Open} open, {Done} done, {Failed} abandoned (SR-28, UP-41).",
-                way, sperren, offen, erledigt, givenUp);
+                way, sperren, pendingList, erledigt, givenUp);
         }
         catch (Exception ex)
         {

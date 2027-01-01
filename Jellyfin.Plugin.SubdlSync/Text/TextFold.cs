@@ -100,24 +100,24 @@ public static class TextFold
 
         // Discard leading and trailing whitespace, then check whether anything inside needs collapsing.
         int start = 0;
-        int ende = folded.Length - 1;
-        while (start <= ende && char.IsWhiteSpace(folded[start]))
+        int endTicks = folded.Length - 1;
+        while (start <= endTicks && char.IsWhiteSpace(folded[start]))
         {
             start++;
         }
 
-        while (ende >= start && char.IsWhiteSpace(folded[ende]))
+        while (endTicks >= start && char.IsWhiteSpace(folded[endTicks]))
         {
-            ende--;
+            endTicks--;
         }
 
-        if (start > ende)
+        if (start > endTicks)
         {
             return string.Empty;
         }
 
         bool inside = false;
-        for (int i = start; i <= ende; i++)
+        for (int i = start; i <= endTicks; i++)
         {
             if (char.IsWhiteSpace(folded[i]))
             {
@@ -126,14 +126,14 @@ public static class TextFold
             }
         }
 
-        if (start == 0 && ende == folded.Length - 1 && !inside)
+        if (start == 0 && endTicks == folded.Length - 1 && !inside)
         {
             return folded;
         }
 
-        var sb = new StringBuilder(ende - start + 1);
+        var sb = new StringBuilder(endTicks - start + 1);
         bool space = false;
-        for (int i = start; i <= ende; i++)
+        for (int i = start; i <= endTicks; i++)
         {
             char c = folded[i];
             if (char.IsWhiteSpace(c))

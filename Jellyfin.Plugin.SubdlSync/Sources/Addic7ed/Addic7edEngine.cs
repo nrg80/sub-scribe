@@ -293,7 +293,7 @@ public sealed class Addic7edEngine : ISourceEngine
         {
             // ONE page carries every language of a film — the language is filtered while reading.
             string page = Addic7edClient.MoviePfad + target.Number.ToString(CultureInfo.InvariantCulture);
-            Addic7edAnswer response = await SeiteAsync(page, ct).ConfigureAwait(false);
+            Addic7edAnswer response = await PageBodyAsync(page, ct).ConfigureAwait(false);
             if (response.Error is not null)
             {
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
@@ -335,7 +335,7 @@ public sealed class Addic7edEngine : ISourceEngine
                 page = "/serie/" + Uri.EscapeDataString(target.Slug) + "/"
                     + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture) + "/"
                     + (request.Episode ?? 0).ToString(CultureInfo.InvariantCulture) + "/" + id;
-                Addic7edAnswer response = await SeiteAsync(page, ct).ConfigureAwait(false);
+                Addic7edAnswer response = await PageBodyAsync(page, ct).ConfigureAwait(false);
                 if (response.Error is not null)
                 {
                     return SourceSearchAnswer.Because(SourceFaultInfo.Transient(response.Error));
@@ -373,8 +373,8 @@ public sealed class Addic7edEngine : ISourceEngine
         // must not cost a second request.
         string cacheKey = "addic7ed-" + Addic7edClient.SubIdOf(file) + "-"
             + (file.Split('/').LastOrDefault() ?? "0") + ".srt";
-        if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheKey, out byte[]? fromCache, out _)
+        if (_context.ArchiveCache is { } cacheStore
+            && cacheStore.TryGetBody(cacheKey, out byte[]? fromCache, out _)
             && fromCache is { Length: > 0 })
         {
             _context.Trace?.Invoke(
@@ -567,11 +567,11 @@ public sealed class Addic7edEngine : ISourceEngine
         public string MediaNumberField => string.Empty;
     }
 
-    private async Task<Addic7edAnswer> SeiteAsync(string pagePath, CancellationToken ct)
+    private async Task<Addic7edAnswer> PageBodyAsync(string pagePath, CancellationToken ct)
     {
         try
         {
-            return await _client.SeiteAsync(pagePath, ct).ConfigureAwait(false);
+            return await _client.PageBodyAsync(pagePath, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

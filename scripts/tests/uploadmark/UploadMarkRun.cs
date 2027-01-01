@@ -15,13 +15,13 @@ namespace UploadMarkRun;
 /// </summary>
 public static class Program
 {
-    private static int fehler;
+    private static int errorText;
 
     private static void Check(string was, bool ok, string detail = "")
     {
         if (!ok)
         {
-            fehler++;
+            errorText++;
             Console.WriteLine($"[FAIL] {was} — {detail}");
         }
         else
@@ -76,7 +76,7 @@ public static class Program
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        Console.WriteLine(fehler == 0 ? ">>> UPLOAD MARK OK" : $">>> UPLOAD MARK: {fehler} errors");
-        return fehler == 0 ? 0 : 1;
+        Console.WriteLine(errorText == 0 ? ">>> UPLOAD MARK OK" : $">>> UPLOAD MARK: {errorText} errors");
+        return errorText == 0 ? 0 : 1;
     }
 }

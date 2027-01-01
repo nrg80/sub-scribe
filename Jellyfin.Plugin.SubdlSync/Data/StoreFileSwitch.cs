@@ -102,15 +102,15 @@ public static class StoreFileSwitch
 
                 if (adoption is { Ran: true })
                 {
-                    foreach (var paar in adoption.Read)
+                    foreach (var pairItem in adoption.Read)
                     {
-                        adoption.Written.TryGetValue(paar.Key, out int writtenCounts);
+                        adoption.Written.TryGetValue(pairItem.Key, out int writtenCounts);
                         if (writtenCounts == 0)
                         {
                             logger?.LogWarning(
                                 "[Sub Scribe] format change aborted: source \"{Pair}\" had {Rows} old row(s) but no mark in the new table — the previous file stays the live store (SR-04).",
-                                paar.Key,
-                                paar.Value);
+                                pairItem.Key,
+                                pairItem.Value);
                             Abandon(tmp);
                             return (Outcome.KeptPrevious, previous);
                         }
@@ -154,9 +154,9 @@ public static class StoreFileSwitch
 
     private static IEnumerable<string> Belege(Dictionary<string, int> belege)
     {
-        foreach (var paar in belege)
+        foreach (var pairItem in belege)
         {
-            yield return paar.Key + "=" + paar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            yield return pairItem.Key + "=" + pairItem.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 

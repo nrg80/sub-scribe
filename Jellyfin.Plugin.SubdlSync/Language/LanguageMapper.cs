@@ -277,8 +277,8 @@ public static class LanguageMapper
             return row.TwoLetter.Length == 2 ? row.TwoLetter.ToUpperInvariant() : null;
         }
 
-        return ByTwoLetter.TryGetValue(key, out LanguageTable.Row zwei)
-            ? zwei.TwoLetter.ToUpperInvariant()
+        return ByTwoLetter.TryGetValue(key, out LanguageTable.Row twoCount)
+            ? twoCount.TwoLetter.ToUpperInvariant()
             : null;
     }
 
@@ -315,7 +315,7 @@ public static class LanguageMapper
     {
         if (code.Length == 2)
         {
-            return ByTwoLetter.TryGetValue(code, out LanguageTable.Row zwei) ? zwei : null;
+            return ByTwoLetter.TryGetValue(code, out LanguageTable.Row twoCount) ? twoCount : null;
         }
 
         if (code.Length == 3)

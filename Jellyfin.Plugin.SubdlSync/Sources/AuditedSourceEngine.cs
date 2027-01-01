@@ -79,7 +79,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
         long ms;
         using (SourceTraffic.EngineScope(key))
         {
-            var uhr = Stopwatch.StartNew();
+            var clockWatch = Stopwatch.StartNew();
             try
             {
                 response = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
@@ -90,7 +90,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                uhr.Stop();
+                clockWatch.Stop();
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} Search — the source did not answer: {Reason} (network)",
                     key, Short(ex.Message));
@@ -98,7 +98,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 throw;
             }
 
-            ms = uhr.ElapsedMilliseconds;
+            ms = clockWatch.ElapsedMilliseconds;
         }
 
         SourceTraffic.NoteAnswer(key, response.Fault);
@@ -126,7 +126,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
         long ms;
         using (SourceTraffic.EngineScope(key))
         {
-            var uhr = Stopwatch.StartNew();
+            var clockWatch = Stopwatch.StartNew();
             try
             {
                 response = await _inner.FetchAsync(request, ct).ConfigureAwait(false);
@@ -137,7 +137,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                uhr.Stop();
+                clockWatch.Stop();
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} Fetch — the source did not answer: {Reason} (network)",
                     key, Short(ex.Message));
@@ -145,7 +145,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 throw;
             }
 
-            ms = uhr.ElapsedMilliseconds;
+            ms = clockWatch.ElapsedMilliseconds;
         }
 
         SourceTraffic.NoteAnswer(key, response.Fault);
@@ -188,7 +188,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
         long ms;
         using (SourceTraffic.EngineScope(key))
         {
-            var uhr = Stopwatch.StartNew();
+            var clockWatch = Stopwatch.StartNew();
             try
             {
                 response = await _inner.SendAsync(request, ct).ConfigureAwait(false);
@@ -200,7 +200,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             catch (OperationCanceledException ex)
             {
 // ST-35
-                uhr.Stop();
+                clockWatch.Stop();
                 SourceTraffic.MarkOutForRun(key);
                 SourceTraffic.NoteAnswer(key, SourceFaultInfo.Transient(ex.Message));
                 _logger.LogWarning(
@@ -211,7 +211,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                uhr.Stop();
+                clockWatch.Stop();
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} Send — the source did not answer: {Reason} (network)",
                     key, Short(ex.Message));
@@ -219,7 +219,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 throw;
             }
 
-            ms = uhr.ElapsedMilliseconds;
+            ms = clockWatch.ElapsedMilliseconds;
         }
 
         SourceTraffic.NoteSendAnswer(key, response);
@@ -234,7 +234,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             string.IsNullOrWhiteSpace(request.Language) ? "-" : request.Language,
             request.HearingImpaired ? "yes" : "no",
             request.Bytes.Length,
-            Ziel(request.Target),
+            TargetOf(request.Target),
             Outcome(response.Outcome, response.RetryAfterSeconds),
             ms);
 
@@ -264,7 +264,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
         long ms;
         using (SourceTraffic.EngineScope(key))
         {
-            var uhr = Stopwatch.StartNew();
+            var clockWatch = Stopwatch.StartNew();
             try
             {
                 response = await _inner.ReportAsync(request, ct).ConfigureAwait(false);
@@ -275,7 +275,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                uhr.Stop();
+                clockWatch.Stop();
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} Report — the source did not answer: {Reason} (network)",
                     key, Short(ex.Message));
@@ -283,7 +283,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 throw;
             }
 
-            ms = uhr.ElapsedMilliseconds;
+            ms = clockWatch.ElapsedMilliseconds;
         }
 
         SourceTraffic.NoteReportAnswer(key, response);
@@ -448,7 +448,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     /// <summary>The target of a submission in one line.</summary>
     /// <param name="target">The target.</param>
     /// <returns>The text.</returns>
-    private static string Ziel(SourceSendTarget target)
+    private static string TargetOf(SourceSendTarget target)
     {
         string art = target.IsSeries
             ? "s" + (target.Season?.ToString(CultureInfo.InvariantCulture) ?? "?")

@@ -631,7 +631,7 @@ public static class FfmpegTools
             }
 
             // Collect (global index, tag, forced) triples, then renumber by order of the global index.
-            var raw = new List<(int ContainerIndex, string? Tag, bool Forced)>();
+            var raw = new List<(int ContainerIndex, string? TrackDay, bool Forced)>();
             int current = -1;
             string? currentDay = null;
             bool currentForced = false;
@@ -669,9 +669,9 @@ public static class FfmpegTools
             var forced = new HashSet<int>();
             for (int pos = 0; pos < raw.Count; pos++)
             {
-                if (!string.IsNullOrEmpty(raw[pos].Tag))
+                if (!string.IsNullOrEmpty(raw[pos].TrackDay))
                 {
-                    tags[pos] = raw[pos].Tag!;
+                    tags[pos] = raw[pos].TrackDay!;
                 }
 
                 if (raw[pos].Forced)

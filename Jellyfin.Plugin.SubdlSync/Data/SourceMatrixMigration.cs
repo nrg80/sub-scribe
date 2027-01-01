@@ -126,10 +126,10 @@ public static class SourceMatrixMigration
             var readCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             int oldRows = 0;
 
-            oldRows += LeseSpuren(conn, "embeds", false, rows, readCounts);
-            oldRows += LeseSpuren(conn, "sidecars", true, rows, readCounts);
+            oldRows += ReadTrackCount(conn, "embeds", false, rows, readCounts);
+            oldRows += ReadTrackCount(conn, "sidecars", true, rows, readCounts);
             oldRows += ReadLegacyRows(conn, rows, readCounts);
-            oldRows += LesePacks(conn, rows, readCounts);
+            oldRows += ReadPackCount(conn, rows, readCounts);
 
             // ST-19: the two remnants that do NOT come from the wide columns. Reading happens BEFORE the
             // transaction (like everything else), writing happens inside it — after the fill, so that a
@@ -189,7 +189,7 @@ public static class SourceMatrixMigration
             }
 
             int marks = rows.Count;
-            int writtenCounts = Schreibe(conn, tx, rows.Values);
+            int writtenCounts = WriteRows(conn, tx, rows.Values);
 
             // ST-19: the two remnants of the second legacy set move into the matrix FIRST — the id column
             // and the legacy table —, and only then do they fall. Order and transaction are the
@@ -312,7 +312,7 @@ public static class SourceMatrixMigration
     // ---------------------------------------------------------------------------------------------
 
     /// <summary>Reads a track table (<c>embeds</c> or <c>sidecars</c>) into mark rows.</summary>
-    private static int LeseSpuren(
+    private static int ReadTrackCount(
         SqliteConnection conn,
         string table,
         bool sidecar,
@@ -512,7 +512,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>Reads the pack rows as <c>pack</c> marks — proof, fingerprint and rejection.</summary>
-    private static int LesePacks(
+    private static int ReadPackCount(
         SqliteConnection conn, Dictionary<string, SourceMatrixEntity> rows, Dictionary<string, int> readCounts)
     {
         if (!TableExists(conn, "packs"))
@@ -1091,7 +1091,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>Writes the rows in one pass. <c>INSERT OR IGNORE</c> — an existing mark wins.</summary>
-    private static int Schreibe(SqliteConnection conn, SqliteTransaction tx, IEnumerable<SourceMatrixEntity> rows)
+    private static int WriteRows(SqliteConnection conn, SqliteTransaction tx, IEnumerable<SourceMatrixEntity> rows)
     {
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
@@ -1405,7 +1405,7 @@ public static class LegacyMatrixKeys
             return string.Empty;
         }
 
-        string kopf = string.Join(
+        string headerValue = string.Join(
             "|",
             anchor,
             source,
@@ -1414,8 +1414,8 @@ public static class LegacyMatrixKeys
             hearingImpaired ? "hi" : "plain");
 
         return subPos.HasValue
-            ? kopf + "|" + subPos.Value.ToString(CultureInfo.InvariantCulture)
-            : kopf;
+            ? headerValue + "|" + subPos.Value.ToString(CultureInfo.InvariantCulture)
+            : headerValue;
     }
 }
 

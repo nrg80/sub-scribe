@@ -78,7 +78,7 @@ internal static class Program
         {
             var user = new PluginConfiguration
             {
-                Username = "konto@example.invalid",
+                Username = "accountId@example.invalid",
                 PostprocessMaxPages = 20000,
             };
 

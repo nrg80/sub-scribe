@@ -425,15 +425,15 @@ internal static class Program
         {
             new(4242, "Weissensee", 2010, 2013),
         };
-        var passt = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(yearHit, "Weissensee", 2010);
+        var fitsCheck = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(yearHit, "Weissensee", 2010);
         Check("ResolveShowForYear matches when the entry starts in our year (SR-46)",
-            passt.Id == 4242 && passt.Reason is null,
-            "id=" + (passt.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+            fitsCheck.Id == 4242 && fitsCheck.Reason is null,
+            "id=" + (fitsCheck.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
 
-        var spanne = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(yearHit, "Weissensee", 2012);
+        var spanWidth = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(yearHit, "Weissensee", 2012);
         Check("ResolveShowForYear rejects a range hit that does not start in our year (SR-46)",
-            spanne.Id is null && spanne.Reason is null,
-            "id=" + (spanne.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
+            spanWidth.Id is null && spanWidth.Reason is null,
+            "id=" + (spanWidth.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"));
 
         // SR-46-Nachtrag 2: TvstShowLookup refuses creation when no first-air year is known.
         var yearHandler = new SimpleShowListHandler(Fixture("add-tvshow-select.html"));
@@ -539,7 +539,7 @@ internal static class Program
                     && reg.TvstShowIdAtPath(fm517Pfad) == "512"
                     && afterwards == beforeNow && beforeNow == 1,
                     "id=" + (db.Files.FindById(fm517Hash)?.TvstShowId ?? "<null>")
-                    + " zeilen=" + beforeNow + "->" + afterwards);
+                    + " lineItems=" + beforeNow + "->" + afterwards);
 
                 Check("the show number stored via the path is read next time by readCounts without asking the site (TM-16)",
                     reg.TvstShowIdAtPath(fm517Pfad) == "512" && listenPage.Requests == 0,
@@ -557,7 +557,7 @@ internal static class Program
                     withoutLineWrite == Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None
                     && dbEmpty.Files.Count() == 0
                     && MediaNumberNote.Of(Jellyfin.Plugin.SubScribe.Registry.MediaNumberWrite.None) == MediaNumberNote.NotStored,
-                    "zeilen=" + dbEmpty.Files.Count());
+                    "lineItems=" + dbEmpty.Files.Count());
             }
         }
         finally
@@ -706,15 +706,15 @@ internal static class Program
 
         // A real creation changes the list: the store drops, the next query goes out again.
         var newHandler = new CountingHandler { ReplyBody = listenHtml, ReplyStatus = HttpStatusCode.OK };
-        var neuClient = new TvSubtitlesClient(new HttpClient(newHandler));
-        await neuClient.ShowsAsync().ConfigureAwait(false);
+        var freshClient = new TvSubtitlesClient(new HttpClient(newHandler));
+        await freshClient.ShowsAsync().ConfigureAwait(false);
         var anlegen = new TvSubtitlesAddShow(new[]
         {
             new KeyValuePair<string, string>("tvshow", "The Sample"),
             new KeyValuePair<string, string>("submit", "Add"),
         });
-        await neuClient.AddShowAsync(anlegen, dryRun: false).ConfigureAwait(false);
-        await neuClient.ShowsAsync().ConfigureAwait(false);
+        await freshClient.AddShowAsync(anlegen, dryRun: false).ConfigureAwait(false);
+        await freshClient.ShowsAsync().ConfigureAwait(false);
         Check(
             "QA-12: adding a show drops the remembered list, so its new id is seen",
             newHandler.Requests == 3,
@@ -723,12 +723,12 @@ internal static class Program
         // ---- QA-12: the resolved show id reaches the caller ---------------------------
         // Previously the download resolved the number anew on every search and never wrote it; only
         // the upload path wrote it. That is why every run fetched the series list again (TM-15).
-        string staffelSeite = await File.ReadAllTextAsync(
+        string seasonPageHtml = await File.ReadAllTextAsync(
             Path.Combine(_fixtures, "season-sample-s01", "tvshow-512-1.html")).ConfigureAwait(false);
         var fm523Handler = new CountingHandler
         {
             BodyFor = url => url.Contains("/add.html", StringComparison.Ordinal) ? listenHtml
-                : url.Contains("/tvshow-", StringComparison.Ordinal) ? staffelSeite
+                : url.Contains("/tvshow-", StringComparison.Ordinal) ? seasonPageHtml
                 : url.Contains("/episode-", StringComparison.Ordinal)
                     ? File.ReadAllText(Path.Combine(
                         _fixtures,
@@ -752,15 +752,15 @@ internal static class Program
             fm523Client.LastResolvedShowId is null,
             fm523Client.LastResolvedShowId?.ToString(CultureInfo.InvariantCulture) ?? "null");
 
-        string dlQuelle = await File.ReadAllTextAsync(
+        string dlSourceFile = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).ConfigureAwait(false);
         Check(
             "QA-12: the download writes the number — same path as the film id, nothing on a dry run",
             // CF-23: the number and its field come from the source's self-report; the pipeline calls
             // the same write path as for the movie number.
-            dlQuelle.Contains("Registry.SetMediaNumber(mediaHash, mediaPath, numberInfo.MediaNumberField, number)", StringComparison.Ordinal)
-            && dlQuelle.Contains("Registry.MediaNumberAt(mediaHash, mediaPath, numberInfo.MediaNumberField)", StringComparison.Ordinal)
-            && dlQuelle.Contains("&& !_config.DryRun", StringComparison.Ordinal));
+            dlSourceFile.Contains("Registry.SetMediaNumber(mediaHash, mediaPath, numberInfo.MediaNumberField, number)", StringComparison.Ordinal)
+            && dlSourceFile.Contains("Registry.MediaNumberAt(mediaHash, mediaPath, numberInfo.MediaNumberField)", StringComparison.Ordinal)
+            && dlSourceFile.Contains("&& !_config.DryRun", StringComparison.Ordinal));
 
         // ---- QA-12: the episode page is searched once per run, not per request -----------------
         var searchHandler = new SeasonFixtureHandler();
@@ -883,9 +883,9 @@ internal static class Program
         var seasonClient = WithStore(seasonHandler, out string seasonStore);
         var seasonEndpoint = new TvSubtitlesDownloadEndpoint(seasonClient);
 
-        var ersteFolge = await seasonEndpoint
+        var firstEpisodeId = await seasonEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
-        int hitGesamt = ersteFolge.Count;
+        int hitGesamt = firstEpisodeId.Count;
         for (int episode = 2; episode <= 5; episode++)
         {
             hitGesamt += (await seasonEndpoint
@@ -905,14 +905,14 @@ internal static class Program
             + " ZIP=" + seasonHandler.DownloadPages + " episodeList=" + seasonHandler.EpisodeListPages
             + " episodePage=" + seasonHandler.EpisodePages + " total=" + seasonHandler.Requests);
         Check("SR-08: every episode in the ZIP yields regular and HI as two hits",
-            hitGesamt == 10 && ersteFolge.Count == 2,
-            "hits total=" + hitGesamt + " first episode=" + ersteFolge.Count);
+            hitGesamt == 10 && firstEpisodeId.Count == 2,
+            "hits total=" + hitGesamt + " first episode=" + firstEpisodeId.Count);
         Check("SR-08: the ZIP hit carries a handle the site itself does not know",
-            ersteFolge.All(h => h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
-            && ersteFolge.All(h => TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
+            firstEpisodeId.All(h => h.Id.StartsWith("seasonpack:", StringComparison.Ordinal))
+            && firstEpisodeId.All(h => TvSubtitlesDownloadEndpoint.TryParseSeasonPackId(
                 h.Id, out int sid, out int sst, out string slg, out int six)
                 && sid == 3234 && sst == 2 && slg == "en" && six >= 0),
-            string.Join(",", ersteFolge.Select(h => h.Id)));
+            string.Join(",", firstEpisodeId.Select(h => h.Id)));
 
 // ST-29
         var withoutZipHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 5), EpisodesOnPages = { 1, 5 } };
@@ -994,7 +994,7 @@ internal static class Program
             && brokenHandler.DownloadPages == 1
             && brokenHandler.Requests == brokenBefore
             && File.Exists(Path.Combine(brokenStore, "archive-cache", "tvst.3234.2.en.zip")),
-            "Staffelseiten=" + brokenHandler.SeasonPages + " ZIP-Abrufe=" + brokenHandler.DownloadPages
+            "Staffelseiten=" + brokenHandler.SeasonPages + " ZIP-DownloadCountRegex=" + brokenHandler.DownloadPages
             + " Anfragen vorher/nachher=" + brokenBefore + "/" + brokenHandler.Requests
             + " Treffer Folge 2=" + brokenSecondEpisode.Count);
 
@@ -1224,7 +1224,7 @@ internal static class Program
 
         // Seam in the source: the run gives the SAME cache to the client, and reading happens BEFORE the fetch.
         Check("SR-10: the run gives every client the same archive cache — one cache, no bucket per SourceInfo",
-            dlQuelle.Contains("ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout), _api.ArchiveDiskCache", StringComparison.Ordinal),
+            dlSourceFile.Contains("ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout), _api.ArchiveDiskCache", StringComparison.Ordinal),
             "DownloadPipeline builds the client with _api.ArchiveDiskCache");
         Check("SR-10: the disk is asked BEFORE the fetch, writtenCounts is only one hit",
             tvstClient.IndexOf("_archives.TryGet(key", StringComparison.Ordinal)
@@ -1296,13 +1296,13 @@ internal static class Program
             trackerSource.Contains("public static TimeSpan NextAskGap(TimeSpan gap) => gap;", StringComparison.Ordinal)
             // RS-17: since 12.4.2.69 tolerance stands behind the same expression — the one function
             // remains the one function.
-            && trackerSource.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
+            && trackerSource.Contains("TimeSpan deadlineValue = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
             && !trackerSource.Contains("EmptyGap(gap)", StringComparison.Ordinal),
             "NextAskGap in DownloadSearchTracker, IsDue darauf umgestellt");
         Check("RS-18: the memo deadline is cadence minus three hours and goes into every request of the run",
-            dlQuelle.Contains("DownloadSearchTracker.NextAskGap(refetchGap)", StringComparison.Ordinal)
-            && dlQuelle.Contains("SeasonMissLead = TimeSpan.FromHours(3)", StringComparison.Ordinal)
-            && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
+            dlSourceFile.Contains("DownloadSearchTracker.NextAskGap(refetchGap)", StringComparison.Ordinal)
+            && dlSourceFile.Contains("SeasonMissLead = TimeSpan.FromHours(3)", StringComparison.Ordinal)
+            && dlSourceFile.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
             "three handover points (main search, HI search, additional source)");
 
 // RS-17, RS-17_T
@@ -1413,7 +1413,7 @@ internal static class Program
             jahresMap.Values.All(j => j.First >= 1900 && j.First <= 2100),
             jahresMap.Values.Count(j => j.First < 1900 || j.First > 2100) + " without start year");
         Check("SR-37: a series with one year instead of a span",
-            jahresMap.TryGetValue(1769, out var einzeln) && einzeln.First == einzeln.Last,
+            jahresMap.TryGetValue(1769, out var singleItem) && singleItem.First == singleItem.Last,
             jahresMap.TryGetValue(1769, out var e2) ? e2.ToString() : "1769 fehlt");
 
         if (_failures > 0)
@@ -1436,12 +1436,12 @@ internal static class Program
     /// SR-05: a client WITH cache enabled — this is how prod runs. Without a marker the cache is the
     /// place that pays for a season across the episodes of a run.
     /// </summary>
-    private static TvSubtitlesClient WithStore(HttpMessageHandler handler, out string ordner, string? isPresent = null)
+    private static TvSubtitlesClient WithStore(HttpMessageHandler handler, out string folderPath, string? isPresent = null)
     {
-        ordner = isPresent ?? Path.Combine(Path.GetTempPath(), "tvst-ablage-" + Guid.NewGuid().ToString("N")[..8]);
-        var ablage = new ArchiveDiskCache();
-        ablage.Configure(ordner, 7, 256);
-        return new TvSubtitlesClient(new HttpClient(handler), ablage);
+        folderPath = isPresent ?? Path.Combine(Path.GetTempPath(), "tvst-ablage-" + Guid.NewGuid().ToString("N")[..8]);
+        var cacheStore = new ArchiveDiskCache();
+        cacheStore.Configure(folderPath, 7, 256);
+        return new TvSubtitlesClient(new HttpClient(handler), cacheStore);
     }
 
     private static byte[] BuildSeasonZipFor(int fromEpisode, int toEpisode, bool withHi = true)
@@ -1555,17 +1555,17 @@ internal static class Program
                 DownloadPages++;
                 if (BrokenZip)
                 {
-                    var kaputt = new byte[64];
-                    kaputt[0] = 0x50;
-                    kaputt[1] = 0x4B;
-                    kaputt[2] = 0x03;
-                    kaputt[3] = 0x04;
-                    for (int i = 4; i < kaputt.Length; i++)
+                    var brokenFlag = new byte[64];
+                    brokenFlag[0] = 0x50;
+                    brokenFlag[1] = 0x4B;
+                    brokenFlag[2] = 0x03;
+                    brokenFlag[3] = 0x04;
+                    for (int i = 4; i < brokenFlag.Length; i++)
                     {
-                        kaputt[i] = 0x41;
+                        brokenFlag[i] = 0x41;
                     }
 
-                    return Bytes(kaputt);
+                    return Bytes(brokenFlag);
                 }
 
                 return Bytes(Zip);
@@ -1587,11 +1587,11 @@ internal static class Program
                     .Select(n =>
                     {
                         string pid = (9000 + n).ToString(CultureInfo.InvariantCulture);
-                        string nummer = n.ToString("00", CultureInfo.InvariantCulture);
+                        string numberValue = n.ToString("00", CultureInfo.InvariantCulture);
                         string jeLanguage = string.Concat(SeasonOverviewLanguages.Select(
                             sp => "<a href=\"episode-" + pid + "-" + sp + ".html\"><img src=\"images/flags/"
                                 + sp + ".gif\" width=\"18\" height=\"12\"></a>&nbsp;"));
-                        return "<tr align=\"middle\" bgcolor=\"#ffffff\"><td>2x" + nummer + "</td>"
+                        return "<tr align=\"middle\" bgcolor=\"#ffffff\"><td>2x" + numberValue + "</td>"
                             + "<td align=left><a href=\"episode-" + pid + ".html\"><b>E"
                             + n.ToString(CultureInfo.InvariantCulture) + "</b></a></td>"
                             + "<td>" + jeLanguage.Length.ToString(CultureInfo.InvariantCulture) + "</td>"
@@ -1602,17 +1602,17 @@ internal static class Program
             if (name.StartsWith("episode-", StringComparison.Ordinal))
             {
                 EpisodePages++;
-                int folge = int.Parse(
+                int episodeNo = int.Parse(
                     name.Replace("episode-", string.Empty, StringComparison.Ordinal)
                         .Replace(".html", string.Empty, StringComparison.Ordinal),
                     CultureInfo.InvariantCulture) - 9000;
-                string nummer = folge.ToString("00", CultureInfo.InvariantCulture);
-                string body = "<html><body><h2>Sampleland 2x" + nummer + "</h2>"
-                    + "<a href=\"/subtitle-" + (500000 + folge).ToString(CultureInfo.InvariantCulture)
-                    + ".html\"><div class=\"subtitlen\"><h5><img src=\"images/flags/en.gif\">Sampleland 2x" + nummer
+                string numberValue = episodeNo.ToString("00", CultureInfo.InvariantCulture);
+                string body = "<html><body><h2>Sampleland 2x" + numberValue + "</h2>"
+                    + "<a href=\"/subtitle-" + (500000 + episodeNo).ToString(CultureInfo.InvariantCulture)
+                    + ".html\"><div class=\"subtitlen\"><h5><img src=\"images/flags/en.gif\">Sampleland 2x" + numberValue
                     + " (WEB.GRP)</h5></div></a>"
-                    + "<a href=\"/subtitle-" + (600000 + folge).ToString(CultureInfo.InvariantCulture)
-                    + ".html\"><div class=\"subtitlen\"><h5><img src=\"images/flags/en.gif\">Sampleland 2x" + nummer
+                    + "<a href=\"/subtitle-" + (600000 + episodeNo).ToString(CultureInfo.InvariantCulture)
+                    + ".html\"><div class=\"subtitlen\"><h5><img src=\"images/flags/en.gif\">Sampleland 2x" + numberValue
                     + " (WEB.GRP)</h5><p title=\"downloaded\"><img src=\"images/hi.png\" alt=\"hearing impaired\"></p></div></a>"
                     + "</body></html>";
                 return Html(body);
@@ -1680,9 +1680,9 @@ internal static class Program
         {
             foreach (var (name, text) in entries)
             {
-                using var eintrag = archiv.CreateEntry(name).Open();
+                using var entryRow = archiv.CreateEntry(name).Open();
                 var bytes = Encoding.UTF8.GetBytes(text);
-                eintrag.Write(bytes, 0, bytes.Length);
+                entryRow.Write(bytes, 0, bytes.Length);
             }
         }
 
@@ -1805,8 +1805,8 @@ internal static class Program
             else
             {
                 Episodes++;
-                var nummer = int.Parse(System.Text.RegularExpressions.Regex.Match(name, @"episode-(\d+)").Groups[1].Value, CultureInfo.InvariantCulture) - 9000;
-                body = "<html><body><h2>Testserie 9x" + nummer.ToString("00", CultureInfo.InvariantCulture) + "</h2></body></html>";
+                var numberValue = int.Parse(System.Text.RegularExpressions.Regex.Match(name, @"episode-(\d+)").Groups[1].Value, CultureInfo.InvariantCulture) - 9000;
+                body = "<html><body><h2>Testserie 9x" + numberValue.ToString("00", CultureInfo.InvariantCulture) + "</h2></body></html>";
             }
 
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)

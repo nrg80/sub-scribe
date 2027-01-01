@@ -229,17 +229,17 @@ public static class SourceSettingsView
 // SR-20
         var geloescht = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (KeyValuePair<string, string?> paar in updates ?? new Dictionary<string, string?>())
+        foreach (KeyValuePair<string, string?> pairItem in updates ?? new Dictionary<string, string?>())
         {
-            SourceField field = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
+            SourceField field = schema.First(f => string.Equals(f.Key, pairItem.Key, StringComparison.Ordinal));
 
 // CF-15, SR-20, ST-33
-            if (field.IsSecret && paar.Value is null)
+            if (field.IsSecret && pairItem.Value is null)
             {
                 continue;
             }
 
-            if (field.IsSecret && paar.Value!.Length == 0)
+            if (field.IsSecret && pairItem.Value!.Length == 0)
             {
                 merged.Remove(field.Key);
                 geloescht.Add(field.Key);
@@ -247,7 +247,7 @@ public static class SourceSettingsView
                 continue;
             }
 
-            if (field.Validate(paar.Value, out string clean) is { } error)
+            if (field.Validate(pairItem.Value, out string clean) is { } error)
             {
                 return Fail(error, key, logger);
             }

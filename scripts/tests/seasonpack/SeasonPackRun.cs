@@ -1118,7 +1118,7 @@ internal static class Program
 
         }
 
-        using (var doc = System.Text.Json.JsonDocument.Parse("{ \"unpack_files\": \"kaputt\" }"))
+        using (var doc = System.Text.Json.JsonDocument.Parse("{ \"unpack_files\": \"brokenFlag\" }"))
         {
             var findings = Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.Check(doc.RootElement);
             Check(findings.Count == 1 && findings[0].Path == "unpack_files",
@@ -1132,12 +1132,12 @@ internal static class Program
             probe, "3676577-8593549", "The.Odyssey.2026.720p.WEBRip", "en", "12.1.12.413");
         Check(text != null && text!.Category == Jellyfin.Plugin.SubScribe.Pipeline.BrokenSubtitleReports.CategoryMetadata,
             "QA-15: a format mismatch is filed as wrong release info");
-        var zeilen = (text?.Comment ?? string.Empty).Split('\n');
-        Check(zeilen.Length == 5 && zeilen[0] == "Metadata format mismatch.",
+        var lineItems = (text?.Comment ?? string.Empty).Split('\n');
+        Check(lineItems.Length == 5 && lineItems[0] == "Metadata format mismatch.",
             "QA-15: the report opens with the finding and carries nothing else");
-        Check(zeilen[1] == "Attribute: framerate (documented: a whole number, received: 23.98)",
+        Check(lineItems[1] == "Attribute: framerate (documented: a whole number, received: 23.98)",
             "QA-15: the attribute line names documented and received value");
-        Check(zeilen[2] == "Subtitle: 3676577-8593549 ('The.Odyssey.2026.720p.WEBRip', EN)",
+        Check(lineItems[2] == "Subtitle: 3676577-8593549 ('The.Odyssey.2026.720p.WEBRip', EN)",
             "QA-15: the subtitle line names the affected sub");
         Check((text?.Comment ?? string.Empty).Contains("Automated report by Sub Scribe", StringComparison.Ordinal)
               && !(text?.Comment ?? string.Empty).Contains("because", StringComparison.OrdinalIgnoreCase)
@@ -1221,16 +1221,16 @@ internal static class Program
                 ("tt1.S01E03.cccc3333.EN.SDH.srt", "1\r\n00:00:01,000 --> 00:00:02,000\r\nC\r\n"),
             };
             byte[] zip = (byte[])zipMacher!.Invoke(null, new object[] { members })!;
-            var folgen = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.EpisodesInZip(zip);
-            Check(zip.Length > 0 && folgen.SequenceEqual(new[] { 1, 2, 3 }),
+            var episodeNos = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.EpisodesInZip(zip);
+            Check(zip.Length > 0 && episodeNos.SequenceEqual(new[] { 1, 2, 3 }),
                 "SR-05: the entries are the episode file names, and the site's own reader finds every episode in them ("
-                + string.Join(",", folgen) + ")");
+                + string.Join(",", episodeNos) + ")");
 
-            using (var gelesen = new System.IO.Compression.ZipArchive(new System.IO.MemoryStream(zip)))
+            using (var readValue = new System.IO.Compression.ZipArchive(new System.IO.MemoryStream(zip)))
             {
-                Check(gelesen.Entries.Count == 3
-                      && gelesen.Entries.All(e => e.FullName.EndsWith(".srt", StringComparison.Ordinal))
-                      && gelesen.Entries.Select(e => e.FullName).SequenceEqual(members.Select(m => m.FileName)),
+                Check(readValue.Entries.Count == 3
+                      && readValue.Entries.All(e => e.FullName.EndsWith(".srt", StringComparison.Ordinal))
+                      && readValue.Entries.Select(e => e.FullName).SequenceEqual(members.Select(m => m.FileName)),
                     "SR-05: one entry per episode, named exactly like the single upload's file — nothing else rides along");
             }
 
@@ -1295,21 +1295,21 @@ internal static class Program
         // ── 10. SR-05/SR-06/SR-23: EIN Slot je Paar, beide Quellen ------------------------------
         Console.WriteLine("10. SR-05: one slot per pair, both sources");
         {
-            var quellen = new[] { "subdl", "tvsubtitles" };
+            var sourceList = new[] { "subdl", "tvsubtitles" };
 
             // The collector runs ONCE even if two sources are in the slot: eight episodes, not
             // sixteen — that is the difference to the two phases of 12.2.0.8.
             var einmalFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
             var einmalLog = new List<string>();
             var einmal = NewCoordinator(einmalLog, complete, packable, einmalFiller, dryConfig);
-            var plan = einmal.FillAsync("tt1", 1, "EN", false, quellen, CancellationToken.None).GetAwaiter().GetResult();
+            var plan = einmal.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
             Check(plan != null && einmalFiller.Calls.Count == 8,
                 "SR-05: the members are collected ONCE for both sources (8 episodes, not 16)");
             var zipNames = new List<string>();
             if (plan?.TvstZip != null)
             {
-                using var gelesen = new ZipArchive(new System.IO.MemoryStream(plan.TvstZip));
-                zipNames.AddRange(gelesen.Entries.Select(e => e.FullName));
+                using var readValue = new ZipArchive(new System.IO.MemoryStream(plan.TvstZip));
+                zipNames.AddRange(readValue.Entries.Select(e => e.FullName));
             }
 
             Check(plan != null && plan!.SubdlFiles.Count == 8 && plan.TvstFiles.Count == 8
@@ -1334,18 +1334,18 @@ internal static class Program
             };
             var gemischtLog = new List<string>();
             var gemischt = NewCoordinator(gemischtLog, complete, packable, gemischtFiller, dryConfig);
-            var gemischtPlan = gemischt.FillAsync("tt1", 1, "EN", false, quellen, CancellationToken.None).GetAwaiter().GetResult();
+            var gemischtPlan = gemischt.FillAsync("tt1", 1, "EN", false, sourceList, CancellationToken.None).GetAwaiter().GetResult();
             Check(gemischtPlan == null
                   && gemischtLog.Count(l => l.Contains("skipped before any extraction", StringComparison.Ordinal)) == 1,
                 "SR-06: a content verdict is made ONCE per pair for both sources — one line, not one per source");
 
             // SR-23: the hourly budget is no verdict.
             var koord = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
-            int kontingent = koord.IndexOf("if (result.Verdict == UploadVerdict.NoVerdict)", StringComparison.Ordinal);
+            int quotaState = koord.IndexOf("if (result.Verdict == UploadVerdict.NoVerdict)", StringComparison.Ordinal);
             int quotaEnd = koord.IndexOf("if (!result.Ok && result.SourceAccepted)", StringComparison.Ordinal);
-            string quotaBranch = kontingent >= 0 && quotaEnd > kontingent ? koord[kontingent..quotaEnd] : string.Empty;
+            string quotaBranch = quotaState >= 0 && quotaEnd > quotaState ? koord[quotaState..quotaEnd] : string.Empty;
             int dublettenBranch = koord.IndexOf("\"duplicate-content\", StringComparison.Ordinal)", StringComparison.Ordinal);
-            Check(quotaBranch.Length > 0 && dublettenBranch > kontingent
+            Check(quotaBranch.Length > 0 && dublettenBranch > quotaState
                   && quotaBranch.Contains("upload-hourly-cap", StringComparison.Ordinal)
                   && quotaBranch.Contains("hourly budget spent", StringComparison.Ordinal)
                   && quotaBranch.Contains("PackSendOutcome.LeftOpen", StringComparison.Ordinal)
@@ -1355,17 +1355,17 @@ internal static class Program
                 "SR-23: the hourly cap writes NO verdict and no refusal — the pair stays open and is not counted as failed");
 
             // The one row per pair: both reasons in ONE row, on the normal level.
-            var pipeQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-            int teileAt = pipeQuelle.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal);
+            var pipeSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+            int teileAt = pipeSourceFile.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal);
             Check(teileAt > 0
-                  && pipeQuelle.Contains("nothing to build — {Parts}", StringComparison.Ordinal)
-                  && pipeQuelle.Contains("no container, no verdict — {Parts}", StringComparison.Ordinal)
-                  && pipeQuelle.Contains("the next run takes it again (SR-23)", StringComparison.Ordinal),
+                  && pipeSourceFile.Contains("nothing to build — {Parts}", StringComparison.Ordinal)
+                  && pipeSourceFile.Contains("no container, no verdict — {Parts}", StringComparison.Ordinal)
+                  && pipeSourceFile.Contains("the next run takes it again (SR-23)", StringComparison.Ordinal),
                 "SR-06/SR-23: BOTH reasons of a pair share ONE Normal line — and the quota case says the pair stays open");
 
-            Check(pipeQuelle.Split("LogUtil.Normal(", StringSplitOptions.None).Length > 0
-                  && pipeQuelle.IndexOf("packErgebnisse.Any(e => e.Delivered)", StringComparison.Ordinal)
-                     < pipeQuelle.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal),
+            Check(pipeSourceFile.Split("LogUtil.Normal(", StringSplitOptions.None).Length > 0
+                  && pipeSourceFile.IndexOf("packErgebnisse.Any(e => e.Delivered)", StringComparison.Ordinal)
+                     < pipeSourceFile.IndexOf("string.Join(\"; \", parts)", StringComparison.Ordinal),
                 "SR-05: the slot answers from the OUTCOMES of both sends, not from a store row afterwards");
         }
 
@@ -1387,7 +1387,7 @@ internal static class Program
             // source name anymore. The switch question now sits in the registry, not in the slot.
             var slotRegistrySrc = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
             Check(uploadSrc.Contains("private List<string> PackSlotSources() => _sources.PackSlot().ToList();", StringComparison.Ordinal)
-                  && !uploadSrc.Contains("quellen.Add(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal)
+                  && !uploadSrc.Contains("sourceList.Add(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal)
                   && slotRegistrySrc.Contains("seasonPacks: config.IsUploadEnabled(SubtitleProvider.TvSubtitles)", StringComparison.Ordinal)
                   && slotRegistrySrc.Contains("e.Capabilities.CanSeasonPacks", StringComparison.Ordinal),
                 "ST-36/ST-26: the slot names its sources symmetrically — the switch decides, not the run's kind (TM-14)");
@@ -1399,8 +1399,8 @@ internal static class Program
 
             // SR-07: no default value for the source. A forgotten argument would otherwise
             // silently write "subdl" — exactly the suspicion that led to the check on 20.11.2026.
-            var storeQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
-            Check(!storeQuelle.Contains("string source = PackEntity.SubdlSource", StringComparison.Ordinal),
+            var storeSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+            Check(!storeSourceFile.Contains("string source = PackEntity.SubdlSource", StringComparison.Ordinal),
                 "SR-07: the source of a pack question never falls back to a default");
 
             var coordSrc = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
@@ -1436,10 +1436,10 @@ internal static class Program
                     reg.RecordPackRefusal(
                         "tt650", 2, "EN", false, Grund, "fingerprint-of-the-pack",
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, signature: "sig-A");
-                    var zeile = reg.GetPack("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource);
-                    Check(zeile?.RefusedSignature == "sig-A",
+                    var lineItem = reg.GetPack("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource);
+                    Check(lineItem?.RefusedSignature == "sig-A",
                         "SR-06: a refusal carries the season signature it is based on",
-                        zeile?.RefusedSignature ?? "(keine Zeile)");
+                        lineItem?.RefusedSignature ?? "(keine RowText)");
 
                     // The question itself: same signature = yes, different or unknown = no.
                     Check(reg.PackRefusalStands("tt650", 2, "EN", false, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, "sig-A")
@@ -1450,9 +1450,9 @@ internal static class Program
                     // (b) Same signature: NO collection call, exactly ONE line with both facts.
                     var questionFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
                     var questionLog = new List<string>();
-                    var frage = NewCoordinator(questionLog, f650Complete, f650Packable, questionFiller, dryConfig, reg);
-                    frage.SeasonSignature = (_, _) => "sig-A";
-                    var questionPlan = frage
+                    var question = NewCoordinator(questionLog, f650Complete, f650Packable, questionFiller, dryConfig, reg);
+                    question.SeasonSignature = (_, _) => "sig-A";
+                    var questionPlan = question
                         .FillAsync("tt650", 2, "EN", false, new[] { Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource }, CancellationToken.None)
                         .GetAwaiter().GetResult();
                     Check(questionPlan == null && questionFiller.Calls.Count == 0,
@@ -1469,7 +1469,7 @@ internal static class Program
                         "SR-06: ONE line names the pair and the source with its reason, date and the unchanged signature",
                         f650Lines.Count == 1 ? f650Lines[0] : f650Lines.Count + " lines");
                     Check(questionLog.Count(l => l.Contains("season pack", StringComparison.Ordinal)) == 1
-                          && string.IsNullOrEmpty(frage.LastSkipReason),
+                          && string.IsNullOrEmpty(question.LastSkipReason),
                         "SR-06: the pair reports itself ONCE — the line is already written, the pipeline adds none (SR-06)");
 
                     // (c) Different signature (new episode / new file): it is collected again.
@@ -1511,9 +1511,9 @@ internal static class Program
                         fingerprint: "fingerprint-of-the-pack");
                     var hasFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1);
                     var hasLog = new List<string>();
-                    var hat = NewCoordinator(hasLog, f650Complete, f650Packable, hasFiller, dryConfig, reg);
-                    hat.SeasonSignature = (_, _) => "sig-A";
-                    var hasPlan = hat
+                    var has = NewCoordinator(hasLog, f650Complete, f650Packable, hasFiller, dryConfig, reg);
+                    has.SeasonSignature = (_, _) => "sig-A";
+                    var hasPlan = has
                         .FillAsync("tt650", 2, "EN", false, new[] { Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource }, CancellationToken.None)
                         .GetAwaiter().GetResult();
                     Check(hasPlan == null
@@ -1550,20 +1550,20 @@ internal static class Program
         // ST-44 (finding 2026-11-23, 19:46): cleanup wanted to delete a row that was already gone,
         // and the run aborted with a DbUpdateConcurrencyException. "Already gone" is the goal.
         // -----------------------------------------------------------------------------------------
-        var dbQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
-        Check(dbQuelle.Contains("EntityState.Deleted", StringComparison.Ordinal)
-              && dbQuelle.Contains("ST-44", StringComparison.Ordinal),
+        var dbSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check(dbSourceFile.Contains("EntityState.Deleted", StringComparison.Ordinal)
+              && dbSourceFile.Contains("ST-44", StringComparison.Ordinal),
             "ST-44: an already deleted row is not registered for deletion a second time",
             "DeleteMany skips EntityState.Deleted");
-        Check(dbQuelle.Contains("catch (DbUpdateConcurrencyException ex)", StringComparison.Ordinal)
-              && dbQuelle.Contains("RetryAfterVanishedRows", StringComparison.Ordinal),
+        Check(dbSourceFile.Contains("catch (DbUpdateConcurrencyException ex)", StringComparison.Ordinal)
+              && dbSourceFile.Contains("RetryAfterVanishedRows", StringComparison.Ordinal),
             "ST-44: a row that vanished during writing is marked as done instead of aborting the run",
             "SaveChanges catches DbUpdateConcurrencyException");
 
         // ST-44 (measurement 2026-11-23, 20:11): the single retry hit the next
         // cascade row and tore the refresh again — therefore the retry runs in a loop.
-        Check(dbQuelle.Contains("for (int runde = 1; runde <= 200; runde++)", StringComparison.Ordinal)
-              && dbQuelle.Contains("dropped as done, retry {Round} (ST-44/ST-44)", StringComparison.Ordinal),
+        Check(dbSourceFile.Contains("for (int round = 1; round <= 200; round++)", StringComparison.Ordinal)
+              && dbSourceFile.Contains("dropped as done, retry {Round} (ST-44/ST-44)", StringComparison.Ordinal),
             "ST-44: the retry runs in a loop until no more „already gone“ rows are in the stack",
             "Loop over the reported entries");
 
@@ -1611,8 +1611,8 @@ internal static class Program
             "CF-17: a run that only brought packs is not empty — otherwise it would write no line",
             "IsEmpty=false");
 
-        var trocken = new RunSummary { IsDryRun = true, SeasonPacksUploaded = 2 };
-        var deltaDry = StatusCounterDelta.From(trocken, null);
+        var dryRunFlag = new RunSummary { IsDryRun = true, SeasonPacksUploaded = 2 };
+        var deltaDry = StatusCounterDelta.From(dryRunFlag, null);
         Check(deltaDry.SeasonPacksUploaded == 0 && deltaDry.IsEmpty,
             "CF-17: a dry run counts no season packs (LG-04 applies to them too)",
             $"packs={deltaDry.SeasonPacksUploaded}");
@@ -1665,12 +1665,12 @@ internal static class Program
         // a find counts — not IF it counts — and a container remains a container even if the
         // source names no member count. The subsource container reported `files: null`, the consequence
         // was saved, and the balance read "0 saved | 1 downloaded without significance".
-        var istPack = typeof(DownloadPipeline).GetMethod("IsSeasonPack",
+        var isPackFlag = typeof(DownloadPipeline).GetMethod("IsSeasonPack",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        Check(istPack != null, "SR-35: the question 'is this a container' stands as its own method");
+        Check(isPackFlag != null, "SR-35: the question 'is this a container' stands as its own method");
 
         bool PackQuestion(bool fullSeason, int members)
-            => (bool)istPack!.Invoke(null, new object?[]
+            => (bool)isPackFlag!.Invoke(null, new object?[]
             {
                 new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { FullSeason = fullSeason, ContainerFileCount = members },
             })!;

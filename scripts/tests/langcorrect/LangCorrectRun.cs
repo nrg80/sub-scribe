@@ -72,9 +72,9 @@ internal static class LangCorrectRun
         // ── 1. the verdict ──────────────────────────────────────────────────────
         Console.WriteLine("1. The verdict");
         Check(QaGates.CorrectedLanguage("DE", french) == "FRA",
-            "a German tag on French text corrects to FRA (house form, UP-10)");
+            "a German tagName on French text corrects to FRA (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("FR", german) == "DEU",
-            "a French tag on German text corrects to DEU (house form, UP-10)");
+            "a French tagName on German text corrects to DEU (house form, UP-10)");
         Check(QaGates.CorrectedLanguage("EN", english) == null,
             "a tag that holds corrects nothing");
         Check(QaGates.CorrectedLanguage("DE", german) == null,
@@ -103,7 +103,7 @@ internal static class LangCorrectRun
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")));
         Check(pipeline.Contains("if (_config.QaVerifyLanguage) { correctedLang = Qa.QaGates.CorrectedLanguage(lang, srtContent);"),
             "the correction only runs behind the QaVerifyLanguage checkbox");
-        Check(!pipeline.Contains("return $\"qa-lang-mismatch (tag {lang}, content {detected})\";"),
+        Check(!pipeline.Contains("return $\"qa-lang-mismatch (tagName {lang}, content {detected})\";"),
             "the language mismatch is no longer a reject");
         Check(pipeline.Contains("qa-lang-mismatch"),
             "rows from older runs stay readable (the reject code survives in the explainer)");

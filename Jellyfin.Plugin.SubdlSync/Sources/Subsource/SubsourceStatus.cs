@@ -68,7 +68,7 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceStatusAnswer> StatusAsync(CancellationToken ct)
     {
-        var uhr = Stopwatch.StartNew();
+        var clockWatch = Stopwatch.StartNew();
         SourceStatusLight licht;
 
         string key = _settings.Secret(SubsourceEngine.FieldApiKey);
@@ -109,11 +109,11 @@ public sealed class SubsourceStatus : ISourceStatus
                             : "HTTP " + status.ToString(CultureInfo.InvariantCulture));
         }
 
-        uhr.Stop();
+        clockWatch.Stop();
         return new SourceStatusAnswer(
             Key,
             new List<SourceStatusLight> { licht },
-            LatencyMs: uhr.ElapsedMilliseconds);
+            LatencyMs: clockWatch.ElapsedMilliseconds);
     }
 
     /// <inheritdoc />
@@ -130,8 +130,8 @@ public sealed class SubsourceStatus : ISourceStatus
             response.State,
             response.Remaining,
             response.Limit,
-            response.ResetAtUtc is { } frist
-                ? frist.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            response.ResetAtUtc is { } deadlineValue
+                ? deadlineValue.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 : "none",
             response.Reason ?? string.Empty);
 
@@ -149,17 +149,17 @@ public sealed class SubsourceStatus : ISourceStatus
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key stored");
         }
 
-        SubsourceClient.SubsourceQuota topf = await Client(key).CountersAsync(ct).ConfigureAwait(false);
+        SubsourceClient.SubsourceQuota pot = await Client(key).CountersAsync(ct).ConfigureAwait(false);
 
 // SR-23
-        if (topf.HourRemaining is null && topf.DayRemaining is null)
+        if (pot.HourRemaining is null && pot.DayRemaining is null)
         {
             // Without a readable number, no zero but a statement (SR-13) — and the row stays
             // there (KeepsQuota) instead of disappearing with the answer.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
                 Reason: "no hour or day counter in this answer (HTTP "
-                        + topf.Status.ToString(CultureInfo.InvariantCulture) + ")")
+                        + pot.Status.ToString(CultureInfo.InvariantCulture) + ")")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -167,19 +167,19 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        DateTimeOffset? deadlineOffset = topf.ResetUtc is { } deadlineUtc ? new DateTimeOffset(deadlineUtc, TimeSpan.Zero) : null;
+        DateTimeOffset? deadlineOffset = pot.ResetUtc is { } deadlineUtc ? new DateTimeOffset(deadlineUtc, TimeSpan.Zero) : null;
 
         // SR-40: the bar needs counter AND limit from the SAME pot. The source keeps three
         // (minute 60, hour 1800, day 7200, measured 30.11.2026). The page asks two
         // directions per source, so each gets its pot: the fetch the DAY pot, the search the HOUR pot.
         // Before, the answer carried the remainder of the one and the limit of the other pot — the bar
         // computed "used = limit - remainder" from that and showed -4,932 / 1,791 on prod.
-        int? rest = forDownload ? topf.DayRemaining : topf.HourRemaining;
-        int? grenze = forDownload ? topf.DayLimit : topf.HourLimit;
+        int? rest = forDownload ? pot.DayRemaining : pot.HourRemaining;
+        int? boundaryValue = forDownload ? pot.DayLimit : pot.HourLimit;
         int numberRest = rest ?? 0;
-        int numberLimit = grenze ?? 0;
+        int numberLimit = boundaryValue ?? 0;
 
-        if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
+        if (pot.HourRemaining is 0 && pot.DayRemaining is not 0)
         {
             // SR-24 applied until 04.12.2026: "Subsource hourly quota exceeded: does not participate in
             // run, no recovery fire." The PARTICIPATION ban remains (the source drops out of
@@ -193,13 +193,13 @@ public sealed class SubsourceStatus : ISourceStatus
             return new SourceQuotaAnswer(
 // SR-24
                 SourceQuotaState.Spent,
-                Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
-                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
+                Limit: (forDownload ? pot.DayLimit : pot.HourLimit) ?? 0,
+                Remaining: (forDownload ? pot.DayRemaining : pot.HourRemaining) ?? 0,
 // SR-24
                 ResetAtUtc: new DateTimeOffset(
                     Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor(_context.Clock),
                     TimeSpan.Zero),
-                Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                Reason: "hour budget spent (0 of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " left) — out for this run, one recovery fire after the full hour that follows")
             {
                 KeepsQuota = true,
@@ -212,11 +212,11 @@ public sealed class SubsourceStatus : ISourceStatus
                 BarRow = forDownload
                     ? new SourceQuotaAnswer(
                         SourceQuotaState.Available,
-                        Limit: topf.DayLimit ?? 0,
-                        Remaining: topf.DayRemaining ?? 0,
+                        Limit: pot.DayLimit ?? 0,
+                        Remaining: pot.DayRemaining ?? 0,
                         ResetAtUtc: null,
-                        Reason: "day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                                + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        Reason: "day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                                + " of " + (pot.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                                 + " left — the hour is empty, out for this run")
                     {
                         KeepsQuota = true,
@@ -227,7 +227,7 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        if (!forDownload && topf.HourRemaining is not 0)
+        if (!forDownload && pot.HourRemaining is not 0)
         {
             // SR-23: the HOUR row used to judge with the day. If only the day is empty, the
             // hour has done nothing wrong — it shows its own 1,800/1,800, its state is "Available"
@@ -236,11 +236,11 @@ public sealed class SubsourceStatus : ISourceStatus
             // fire at four o'clock, although the hour was full.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Available,
-                Limit: topf.HourLimit ?? 0,
-                Remaining: topf.HourRemaining ?? 0,
+                Limit: pot.HourLimit ?? 0,
+                Remaining: pot.HourRemaining ?? 0,
                 ResetAtUtc: null,
-                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+                Reason: "hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -248,22 +248,22 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        if (topf.HourRemaining is 0 || topf.DayRemaining is 0)
+        if (pot.HourRemaining is 0 || pot.DayRemaining is 0)
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
                 // SR-23: here too the number of the requested pot — if only the day is empty, the
                 // hour row shows its real remainder (SR-40: remainder and limit from the same pot).
-                Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
-                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
+                Limit: forDownload ? (pot.DayLimit ?? 0) : (pot.HourLimit ?? 0),
+                Remaining: (forDownload ? pot.DayRemaining : pot.HourRemaining) ?? 0,
 // SR-23, SR-24, SR-40, SR-42
-                ResetAtUtc: topf.ResetUtc is { } frist
-                    ? new DateTimeOffset(frist, TimeSpan.Zero)
+                ResetAtUtc: pot.ResetUtc is { } deadlineValue
+                    ? new DateTimeOffset(deadlineValue, TimeSpan.Zero)
                     : null,
-                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+                Reason: "hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + ", day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (pot.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -281,8 +281,8 @@ public sealed class SubsourceStatus : ISourceStatus
             Reason: (forDownload ? "day " : "hour ") + numberRest.ToString(CultureInfo.InvariantCulture)
                     + " of " + numberLimit.ToString(CultureInfo.InvariantCulture) + " left"
                     + (forDownload
-                        ? " · hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"
-                        : " · day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"))
+                        ? " · hour " + (pot.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"
+                        : " · day " + (pot.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"))
         {
             KeepsQuota = true,
             Plan = "Free",

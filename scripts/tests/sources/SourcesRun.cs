@@ -345,7 +345,7 @@ internal static class Program
         Check(pipelineSource.Contains("var excluded = _sources.PackSlotExcluded();", StringComparison.Ordinal)
               && !pipelineSource.Contains("slotSources.Contains(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal),
             "ST-26: the REASON (\"not in slot\") also comes from the registry — no source name in the log line");
-        Check(!pipelineSource.Contains("quellen.Add(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal)
+        Check(!pipelineSource.Contains("sourceList.Add(PackEntity.TvSubtitlesSource)", StringComparison.Ordinal)
               && !pipelineSource.Contains("new List<string> { PackEntity.SubdlSource }", StringComparison.Ordinal),
             "ST-26: the two hard-wired names have disappeared from the slot question");
 
@@ -512,7 +512,7 @@ internal static class Program
                 SourceSettingsFile.Save(subdlTestDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     [SubdlEngine.FieldApiKey] = CheckKey,
-                    [SubdlEngine.FieldAccount] = "konto@example.org",
+                    [SubdlEngine.FieldAccount] = "accountId@example.org",
                     [SubdlEngine.FieldPassword] = "geheim-123",
                     [SubdlEngine.FieldUploadEnabled] = "true",
                     [SubdlEngine.FieldDownloadEnabled] = "true",
@@ -736,25 +736,25 @@ internal static class Program
 
 // CF-10, ST-30
             var withText = registry.Engines
-                .SelectMany(e => e.Fields.Select(f => (Quelle: e.Capabilities.Key, Feld: f.Key, Text: f.Help)))
+                .SelectMany(e => e.Fields.Select(f => (SourceFile: e.Capabilities.Key, Feld: f.Key, Text: f.Help)))
                 .Where(t => !string.IsNullOrWhiteSpace(t.Text))
                 .ToList();
             var mehrzeilig = withText.Where(t => t.Text!.Contains('\n')).ToList();
             Check(mehrzeilig.Count == 0,
                 "CF-10: a hint is ONE line - no text with line break",
                 mehrzeilig.Count == 0 ? "0 mehrzeilige" : string.Join(" | ",
-                    mehrzeilig.Select(t => t.Quelle + "/" + t.Feld)));
+                    mehrzeilig.Select(t => t.SourceFile + "/" + t.Feld)));
             var zuLang = withText.Where(t => t.Text!.Length > 80).ToList();
             Check(zuLang.Count == 0,
                 "CF-10: no help text is longer than 80 characters",
                 zuLang.Count == 0
                     ? (withText.Count == 0 ? "0 hints" : withText.Count + " hints, longest "
                         + withText.Max(t => t.Text!.Length) + " characters")
-                    : string.Join(" | ", zuLang.Select(t => t.Quelle + "/" + t.Feld + " = " + t.Text!.Length + " Zeichen")));
+                    : string.Join(" | ", zuLang.Select(t => t.SourceFile + "/" + t.Feld + " = " + t.Text!.Length + " Zeichen")));
 
 // CF-10
             var withAddress = registry.Engines
-                .SelectMany(e => e.Fields.Select(f => (Quelle: e.Capabilities.Key, Feld: f.Key, f.Help, f.HelpUrl, f.HelpLink)))
+                .SelectMany(e => e.Fields.Select(f => (SourceFile: e.Capabilities.Key, Feld: f.Key, f.Help, f.HelpUrl, f.HelpLink)))
                 .Where(t => !string.IsNullOrWhiteSpace(t.HelpUrl) || !string.IsNullOrWhiteSpace(t.HelpLink))
                 .ToList();
             var halbe = withAddress
@@ -763,15 +763,15 @@ internal static class Program
             Check(halbe.Count == 0,
                 "CF-10: an address only comes as a pair - link word AND address, never singleResult",
                 halbe.Count == 0 ? withAddress.Count + " fields with address" : string.Join(" | ",
-                    halbe.Select(t => t.Quelle + "/" + t.Feld)));
+                    halbe.Select(t => t.SourceFile + "/" + t.Feld)));
             var broken = withAddress
                 .Where(t => !t.HelpUrl!.StartsWith("https://", StringComparison.Ordinal)
                             || !(t.Help ?? string.Empty).Contains(t.HelpLink!, StringComparison.Ordinal))
                 .ToList();
             Check(broken.Count == 0,
                 "CF-10: the address is https, and its link word appears verbatim in the help text",
-                broken.Count == 0 ? string.Join(", ", withAddress.Select(t => t.Quelle + "/" + t.Feld + " -> " + t.HelpLink))
-                    : string.Join(" | ", broken.Select(t => t.Quelle + "/" + t.Feld)));
+                broken.Count == 0 ? string.Join(", ", withAddress.Select(t => t.SourceFile + "/" + t.Feld + " -> " + t.HelpLink))
+                    : string.Join(" | ", broken.Select(t => t.SourceFile + "/" + t.Feld)));
 
             // ST-29: the kind of source is a variable in the capabilities — not as a name.
             var kinds = registry.Engines.ToDictionary(
@@ -998,7 +998,7 @@ internal static class Program
             {
                 SourceWrite(zugangDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new()
                 {
-                    [SubdlEngine.FieldAccount] = "konto@example.org",
+                    [SubdlEngine.FieldAccount] = "accountId@example.org",
                     [SubdlEngine.FieldPassword] = "geheim-123",
                 });
                 var zugangClient = new Jellyfin.Plugin.SubScribe.Api.ScribeApiClient(new HttpClient())
@@ -1009,7 +1009,7 @@ internal static class Program
                 _ = new SubdlEngine(
                     zugangClient, kontext, seasonPacks: true,
                     SourceSettingsFile.Load(zugangDir, SubdlEngine.SourceKey, SubdlEngine.Declared));
-                Check(zugangClient.Username == "konto@example.org" && zugangClient.Password == "geheim-123",
+                Check(zugangClient.Username == "accountId@example.org" && zugangClient.Password == "geheim-123",
                     "ST-28: email and password from the FileEntry are on the client that the run uses — the "
                     + "FileEntry beats the legacy value",
                     "User=" + zugangClient.Username + " Password set="
@@ -1228,7 +1228,7 @@ internal static class Program
                   && configLines.All(z => !z.Contains("chars", StringComparison.Ordinal)),
                 "CF-15/CF-15 (B): a written plugin setting names every changed property with old -> new — "
                 + "strings only as wasSet/empty, without value and without length",
-                configLines.Count + " Zeile(n): " + string.Join(" | ", configLines.Take(3)));
+                configLines.Count + " RowText(n): " + string.Join(" | ", configLines.Take(3)));
 
             var configZweit = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
@@ -1245,7 +1245,7 @@ internal static class Program
                   && austauschLines.All(z => !z.Contains("geheim-abc-456", StringComparison.Ordinal)),
                 "CF-15 (D): a replaced key reads as \"set -> set (new)\" — "
                 + "the new value is not in the line",
-                austauschLines.Count + " Zeile(n): " + string.Join(" | ", austauschLines));
+                austauschLines.Count + " RowText(n): " + string.Join(" | ", austauschLines));
 
             string pluginSource = File.ReadAllText(Path.Combine(plugin, "Plugin.cs"));
             Check(pluginSource.Contains("public override void UpdateConfiguration(BasePluginConfiguration configuration)", StringComparison.Ordinal)
@@ -1417,19 +1417,19 @@ internal static class Program
                 new SourceReportRequest(string.Empty, SourceReportKind.Missing, "Pruefung"),
                 CancellationToken.None).GetAwaiter().GetResult();
 
-            bool Zeile(string request) => ruf.Lines.Any(l => l.Text.Contains("[Sub Scribe-Q]", StringComparison.Ordinal)
+            bool RowText(string request) => ruf.Lines.Any(l => l.Text.Contains("[Sub Scribe-Q]", StringComparison.Ordinal)
                 && l.Text.Contains(" " + request + " —", StringComparison.Ordinal));
-            Check(Zeile("Search") && searchA.Fault?.Kind == SourceFault.NoSearchBase
+            Check(RowText("Search") && searchA.Fault?.Kind == SourceFault.NoSearchBase
                   && searchB.Fault?.Kind == SourceFault.NoSearchBase,
                 "ST-34 (b): the Search task writes one line with source, ids, languages, HI and result",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Search —", StringComparison.Ordinal)).Text);
-            Check(Zeile("Fetch") && hole.Fault?.Kind == SourceFault.NotFound,
+            Check(RowText("Fetch") && hole.Fault?.Kind == SourceFault.NotFound,
                 "ST-34 (b): the Fetch task writes one line with handle, episode, member, size and duration",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Fetch —", StringComparison.Ordinal)).Text);
-            Check(Zeile("Send") && send.Outcome == SourceOutcome.Rejected,
+            Check(RowText("Send") && send.Outcome == SourceOutcome.Rejected,
                 "ST-34 (b): the Send task writes one line with scope, language, HI, target and outcome",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Send —", StringComparison.Ordinal)).Text);
-            Check(Zeile("Report") && report.Outcome == SourceOutcome.Failed,
+            Check(RowText("Report") && report.Outcome == SourceOutcome.Failed,
                 "ST-34 (b): the Report task writes one line with entry, kind and outcome",
                 ruf.Lines.FirstOrDefault(l => l.Text.Contains(" Report —", StringComparison.Ordinal)).Text);
 
@@ -1555,18 +1555,18 @@ internal static class Program
 
         // The fixtures are the ANSWERS of the clients, not the network: every case below is an
         // answer as the source gives it today — 429, login, "already there", "thank", "not uploadable".
-        TimeProvider uhr = TimeProvider.System;
-        DateTime now = uhr.GetUtcNow().UtcDateTime;
+        TimeProvider clockWatch = TimeProvider.System;
+        DateTime now = clockWatch.GetUtcNow().UtcDateTime;
 
         // (c) A brake is "busy" — with wait time, and explicitly NOT "failed".
-        var bremse = SubdlEngine.Translate(
-            UploadResult.NoVerdict("rate-limited", busy: true), now.AddSeconds(90), uhr);
-        Check(bremse.Outcome == SourceOutcome.Busy && bremse.RetryAfterSeconds > 0,
+        var brakeReason = SubdlEngine.Translate(
+            UploadResult.NoVerdict("rate-limited", busy: true), now.AddSeconds(90), clockWatch);
+        Check(brakeReason.Outcome == SourceOutcome.Busy && brakeReason.RetryAfterSeconds > 0,
             "ST-35 (c): a 429 response yields Busy with RetryAfterSeconds > 0 — not Failed",
-            "Ausgang=" + bremse.Outcome + ", Wartezeit=" + (bremse.RetryAfterSeconds?.ToString() ?? "null"));
-        Check(bremse.Outcome != SourceOutcome.Failed,
+            "Ausgang=" + brakeReason.Outcome + ", Wartezeit=" + (brakeReason.RetryAfterSeconds?.ToString() ?? "null"));
+        Check(brakeReason.Outcome != SourceOutcome.Failed,
             "ST-35 (c): the same 429 is explicitly not booked as a failure",
-            bremse.Outcome.ToString());
+            brakeReason.Outcome.ToString());
 
         // The second source names no wait time on 429 — then none stands at the outcome.
         var brakeWithoutTime = TvstEngine.Translate(
@@ -1587,13 +1587,13 @@ internal static class Program
         // (e) A rejection carries the source text as reason — verbatim, not in our translation.
         var dublette = SubdlEngine.Translate(
             UploadResult.Skipped("duplicate-content", "Duplicate upload: identical file already published"),
-            now.AddSeconds(90), uhr);
+            now.AddSeconds(90), clockWatch);
         Check(dublette.Outcome == SourceOutcome.Rejected
               && string.Equals(dublette.Reason, "Duplicate upload: identical file already published", StringComparison.Ordinal),
             "ST-35 (e): „duplicate … already published“ yields Rejected with the source text as reason",
             dublette.Outcome + ": " + (dublette.Reason ?? "-"));
 
-        var alreadyPresent = SubdlEngine.Translate(UploadResult.Skipped("already-uploaded"), now.AddSeconds(90), uhr);
+        var alreadyPresent = SubdlEngine.Translate(UploadResult.Skipped("already-uploaded"), now.AddSeconds(90), clockWatch);
         Check(alreadyPresent.Outcome == SourceOutcome.Rejected
               && string.Equals(alreadyPresent.Reason, "already-uploaded", StringComparison.Ordinal),
             "ST-35 (e): „already-uploaded“ yields Rejected with the source text as reason",
@@ -1622,7 +1622,7 @@ internal static class Program
 
         // (f) An acceptance is "accepted" — the client response to "success/status: true", the page
         // with "thank", the movie page with "Thank you".
-        var angenommenSubdl = SubdlEngine.Translate(UploadResult.Success("4711"), now.AddSeconds(90), uhr);
+        var angenommenSubdl = SubdlEngine.Translate(UploadResult.Success("4711"), now.AddSeconds(90), clockWatch);
         var angenommenTvst = TvstEngine.Translate(
             new TvSubtitlesUploadResult(true, 200, "Thank you for your upload", 120, "pruefung"));
         var angenommenMsub = MsubEngine.Translate(
@@ -1903,7 +1903,7 @@ internal static class Program
         // LG-20: the flow starts one task per source; the combined answer collects them with
         // Task.WhenAll. Both paths ask in parallel — neither waits for the sources one after another.
         Check(statusSource.Contains("Task.WhenAll(abfragen)", StringComparison.Ordinal)
-              && statusSource.Contains("laeufe.Add(Task.Run(async () =>", StringComparison.Ordinal),
+              && statusSource.Contains("runningTasks.Add(Task.Run(async () =>", StringComparison.Ordinal),
             "SR-47: the sources are asked in parallel, not one after another");
         Check(statusSource.Contains("eigenes.CancelAfter(source.StatusTimeout)", StringComparison.Ordinal)
               && statusSource.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),
@@ -1961,7 +1961,7 @@ internal static class Program
         Check(fetch844.Contains("source not asked this run (SR-41)", StringComparison.Ordinal)
               && fetch844.Contains("MarkSourceDead(key);", StringComparison.Ordinal),
             "SR-41: an exhausted SourceInfo drops out of the chain with its own line");
-        Check(!fetch844.Contains("Subsource", StringComparison.Ordinal) || !fetch844.Contains("fetchQuota.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
+        Check(!fetch844.Contains("Subsource", StringComparison.Ordinal) || !fetch844.Contains("fetchQuota.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && sourceFile ==", StringComparison.Ordinal),
             "SR-41: no source-specific exception — the special loophole lies in the SourceInfo's report");
 
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
@@ -1976,21 +1976,21 @@ internal static class Program
 
 // SR-34
         string os980 = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
-        Check(os980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+        Check(os980.Contains("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
               && os980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal),
             "SR-34: opensubtitles reads the cache and stores every body");
-        Check(os980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+        Check(os980.IndexOf("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
               < os980.IndexOf("DownloadAsync(fileId", StringComparison.Ordinal),
             "SR-34: the question stands BEFORE the fetch — otherwise the hit would be a paid line");
         string msub980 = File.ReadAllText(Path.Combine(sourcesDir, "Msub", "MsubEngine.cs"));
-        Check(msub980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+        Check(msub980.Contains("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
               && msub980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal)
-              && msub980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
-                 < msub980.IndexOf("_weg.FetchAsync(", StringComparison.Ordinal),
+              && msub980.IndexOf("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
+                 < msub980.IndexOf("_target.FetchAsync(", StringComparison.Ordinal),
             "SR-34: moviesubtitles also asks the cache first and stores afterwards");
         string sf980 = File.ReadAllText(Path.Combine(sourcesDir, "Subf2m", "Subf2mEngine.cs"));
         Check(sf980.Contains("PutBody(cacheKey", StringComparison.Ordinal)
-              && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
+              && !sf980.Contains("inZipCount > 1 && _context.ArchiveCache", StringComparison.Ordinal),
             "SR-34: subf2m also stores the single fetch (the old only-more-than-one-FileEntry limit has fallen)");
 
         // SR-32: wyzie.io offers NO containers, but every hit IS a file — the cache
@@ -2040,9 +2040,9 @@ internal static class Program
             "SR-29: no upload, no report, no quota, no HI flag — four statements instead of four empty successes");
 
         string yts1120 = File.ReadAllText(Path.Combine(sourcesDir, "Yts", "YtsEngine.cs"));
-        Check(yts1120.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+        Check(yts1120.Contains("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
               && yts1120.Contains("speicher.PutBody(cacheKey", StringComparison.Ordinal)
-              && yts1120.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              && yts1120.IndexOf("cacheStore.TryGetBody(cacheKey", StringComparison.Ordinal)
                  < yts1120.IndexOf("_client.DownloadAsync(slug", StringComparison.Ordinal),
             "SR-29: yts-subs.com reads the shared cache BEFORE the fetch and stores the body afterwards (SR-34)");
 
@@ -2055,12 +2055,12 @@ internal static class Program
               && YtsLanguages.FromSite("none") is null,
             "SR-29: the language table reads both spellings of the page and deliberately leaves out multilingual "
             + "entries (UP-37: an intentional omission, not a mistake)");
-        Check(YtsClient.Sprachteil("the-matrix-1999-chinese-simplified-yify-119081") == "chinese-simplified"
-              && YtsClient.Sprachteil("the-matrix-1999-german-yify-119081") == "german",
+        Check(YtsClient.LanguagePart("the-matrix-1999-chinese-simplified-yify-119081") == "chinese-simplified"
+              && YtsClient.LanguagePart("the-matrix-1999-german-yify-119081") == "german",
             "SR-29: the longest known spelling wins — chinese-simplified is not reduced to chinese");
 
         string ytsPage = Path.Combine(root, "scripts/tests/sources/fixtures/yts_movie_tt0133093.html");
-        var ytsLines = YtsClient.ParseFilmSeite(File.ReadAllText(ytsPage));
+        var ytsLines = YtsClient.ParseFilmPage(File.ReadAllText(ytsPage));
         Check(ytsLines.Count > 100
               && ytsLines.Any(z => z.Language == "DEU")
               && ytsLines.Any(z => z.Language == "ARA")
@@ -2096,7 +2096,7 @@ internal static class Program
               && YtsEngine.ResolveTargetLanguages(new[] { "ger" }).Contains("DEU")
               && YtsEngine.ResolveTargetLanguages(new[] { "ENG" }).Contains("ENG"),
             "SR-29: the run's ResolveTargetLanguages are normalized to the house form (EN/eng/ENG → ENG)");
-        var ytsEnCandidates = YtsEngine.Candidates(YtsClient.ParseFilmSeite(File.ReadAllText(ytsPage)), new[] { "EN" });
+        var ytsEnCandidates = YtsEngine.Candidates(YtsClient.ParseFilmPage(File.ReadAllText(ytsPage)), new[] { "EN" });
         Check(ytsEnCandidates.Count > 50
               && ytsEnCandidates.All(k => k.Language == "ENG")
               && ytsEnCandidates.All(k => !k.HearingImpaired)
@@ -2118,7 +2118,7 @@ internal static class Program
 
         var a7edCap = SourceRegistry.Seat(Addic7edEngine.SourceKey)!;
         Check(a7edCap.ServesSeries && a7edCap.ServesMovies,
-            "SR-29: addic7ed.com traegt Serien UND Filme (gemessen: /show/1245, /serie/... und /movie/105322 antworten)");
+            "SR-29: addic7ed.com traegt Serien UND Filme (gemessen: /show/1245, /seriesValue/... und /movie/105322 antworten)");
         Check(a7edCap.SearchesByName && !a7edCap.SearchesByImdb && !a7edCap.SearchesByTmdb && !a7edCap.SearchesByHash,
             "SR-29: wasSearched is ONLY by name — tt0944947 and 0944947 answer '0 results found', "
             + "and the series page carries no external id");
@@ -2164,7 +2164,7 @@ internal static class Program
             "SR-29: the line is parsed in both spellings — name and number, with and without "
             + "accent; 'All' is no language");
 
-        var a7edLines = Addic7edClient.ParseStaffel(a7edSeason);
+        var a7edLines = Addic7edClient.ParseSeasonPage(a7edSeason);
         var a7edFirst = a7edLines.FirstOrDefault(z => z.Season == 1 && z.Episode == 1);
         Check(a7edLines.Count == 16
               && a7edLines.All(z => z.Printed == "German")
@@ -2191,7 +2191,7 @@ internal static class Program
             "SR-29: from the same season table the ORDERED episode is filtered — special episode 0 "
             + "and the neighbors stay outside");
 
-        var a7edBloecke = Addic7edClient.ParseSeite(a7edFilm);
+        var a7edBloecke = Addic7edClient.ParsePage(a7edFilm);
         var a7edEnglisch = Addic7edEngine.Candidates(a7edBloecke, "ENG", 0, 0, "/movie/105322");
         var a7edFilmFra = Addic7edEngine.Candidates(a7edBloecke, "FRA", 0, 0, "/movie/105322");
         Check(a7edBloecke.Count == 4
@@ -2314,9 +2314,9 @@ internal static class Program
             "SR-41: fifth SourceInfo and os call through the context's client — i.e. through the throttled chain");
 
         string fetch = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
-        string abgabe = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        string delivery = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(fetch.Contains("await _limiter.WaitForTransferSlotAsync(ct)", StringComparison.Ordinal)
-              && abgabe.Contains("await _limiter.WaitForTransferSlotAsync(runCt)", StringComparison.Ordinal),
+              && delivery.Contains("await _limiter.WaitForTransferSlotAsync(runCt)", StringComparison.Ordinal),
             "SR-41: the transfer cadence is applied in the shared download AND upload path");
 
         int slot = fetch.IndexOf("WaitForTransferSlotAsync(ct)", StringComparison.Ordinal);
@@ -2336,8 +2336,8 @@ internal static class Program
         Console.WriteLine("(t) Balken stimmen und bleiben stehen (SR-40)");
 
         var subsourceStatusText = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
-        Check(subsourceStatusText.Contains("forDownload ? topf.DayRemaining : topf.HourRemaining", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("forDownload ? topf.DayLimit : topf.HourLimit", StringComparison.Ordinal),
+        Check(subsourceStatusText.Contains("forDownload ? pot.DayRemaining : pot.HourRemaining", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("forDownload ? pot.DayLimit : pot.HourLimit", StringComparison.Ordinal),
             "SR-40: subsource bar remaining and limit come from the same pot (download = day, search = hour)");
 
         Check(subsourceStatusText.Contains("KeepsQuota = true", StringComparison.Ordinal),
@@ -2350,7 +2350,7 @@ internal static class Program
 
         string serviceText = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(serviceText.Contains("if (!response.KeepsQuota)", StringComparison.Ordinal)
-              && !serviceText.Contains("antwort.Limit <= 0 && antwort.Plan == null", StringComparison.Ordinal),
+              && !serviceText.Contains("answerPayload.Limit <= 0 && answerPayload.Plan == null", StringComparison.Ordinal),
             "SR-40: only a SourceInfo WITHOUT a quota loses its line — not one whose number is unreadable");
 
         string pageText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
@@ -2359,7 +2359,7 @@ internal static class Program
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: deadlineOffset"),
             "SR-40: the statement of the fifth SourceInfo claims no deadline for day or hour");
 // SR-24
-        int hoursReport = subsourceStatusText.IndexOf("topf.HourRemaining is 0 && topf.DayRemaining is not 0", StringComparison.Ordinal);
+        int hoursReport = subsourceStatusText.IndexOf("pot.HourRemaining is 0 && pot.DayRemaining is not 0", StringComparison.Ordinal);
         string hoursReportBlock = hoursReport >= 0 ? subsourceStatusText.Substring(hoursReport, 2800) : string.Empty;
         Check(hoursReportBlock.Length > 0
               && hoursReportBlock.Contains("SourceQuotaState.Spent", StringComparison.Ordinal)
@@ -2390,7 +2390,7 @@ internal static class Program
             "SR-22: the SourceInfo names its display name itself");
 
         string osStatus = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsStatus.cs"));
-        Check(osStatus.Contains("Plan: string.IsNullOrWhiteSpace(konto.Level)", StringComparison.Ordinal),
+        Check(osStatus.Contains("Plan: string.IsNullOrWhiteSpace(accountId.Level)", StringComparison.Ordinal),
             "SR-22: opensubtitles.com names its plan from its own account statement");
 
         string subdlStatus = File.ReadAllText(Path.Combine(sourcesDir, "Subdl", "SubdlStatus.cs"));
@@ -2522,10 +2522,10 @@ internal static class Program
 
         // The log line names the numbers of the asked source, not those of SubDL.
         Check(!runFile.Contains("_api.Quota?.DownloadsRemaining, _api.Quota?.DownloadsLimit", StringComparison.Ordinal)
-              && runFile.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
+              && runFile.Contains("quotaState.Remaining, quotaState.Limit", StringComparison.Ordinal),
             "SR-22: the log names the numbers of the asked SourceInfo");
         Check(!uploadFile.Contains("_api.Quota?.SearchRemaining, _api.Quota?.SearchLimit", StringComparison.Ordinal)
-              && uploadFile.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
+              && uploadFile.Contains("quotaState.Remaining, quotaState.Limit", StringComparison.Ordinal),
             "SR-22: the same for the delivery");
 
 // SR-22
@@ -2559,7 +2559,7 @@ internal static class Program
 
         // The promise of the line: cut first, then interpret.
         string siteTrace = File.ReadAllText(Path.Combine(plugin, "Api", "SiteTrace.cs"));
-        Check(siteTrace.Contains("int frage = url.IndexOf('?', StringComparison.Ordinal);", StringComparison.Ordinal)
+        Check(siteTrace.Contains("int question = url.IndexOf('?', StringComparison.Ordinal);", StringComparison.Ordinal)
               && siteTrace.Contains("|| uri.IsFile", StringComparison.Ordinal),
             "SR-22: the short form cuts the query BEFORE evaluation (otherwise /path?x becomes a FileEntry)");
         Check(siteTrace.Contains("public static string Response(string method, string url, int status, string? detail)", StringComparison.Ordinal),
@@ -2624,7 +2624,7 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("(y) Recovery fire from the reset of the SourceInfo (SR-24)");
 
-        Check(runFile.Contains("DateTime? sourceReset = sourceDeadline ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+        Check(runFile.Contains("DateTime? sourceReset = sourceDeadline ?? quotaState.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
             "SR-24: the reset comes first from the answerValue, then from the self-disclosure of the asked SourceInfo");
         Check(runFile.Contains("var reset = sourceReset ?? _api.RateLimitResetUtc;", StringComparison.Ordinal),
             "SR-24: first the SourceInfo, then the header of subdl.com");
@@ -2635,7 +2635,7 @@ internal static class Program
         // SR-24: since the source scope the fire additionally carries the requesting source.
         // SR-24: the addition now comes from the WINDOW of the answer, the call stands there multiline.
         Check(runFile.Contains("effectiveReset.ToUniversalTime(),", StringComparison.Ordinal)
-              && runFile.Contains("QuotaJitterMinutes(source, kontingent.Window)", StringComparison.Ordinal)
+              && runFile.Contains("QuotaJitterMinutes(source, quotaState.Window)", StringComparison.Ordinal)
               && runFile.Contains("additionWindow.Item2,", StringComparison.Ordinal),
             "SR-24: the fire is set with exactly this reset (addition by window, no second jitter)");
         Check(runFile.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
@@ -2647,7 +2647,7 @@ internal static class Program
             "SR-20: the sentence is exactly \"API key not allowed for upload\"");
         Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
             "SR-22: the traffic light does not repeat the numbers of the bar");
-        Check(osStatus2.Contains("lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + \" · \" + abgabe };", StringComparison.Ordinal),
+        Check(osStatus2.Contains("lichter[place] = lichter[place] with { Message = lichter[place].Message + \" · \" + delivery };", StringComparison.Ordinal),
             "SR-20: the API line of the traffic light carries the sentence about delivery (reachable · API key not allowed for upload)");
         Check(!osStatus2.Contains("Note:", StringComparison.Ordinal),
             "SR-20: the bar line stays with the numbers — no note in the quota contract");
@@ -2692,14 +2692,14 @@ internal static class Program
         Console.WriteLine("(aa) Geheimfelder deleteCommand (SR-20)");
 
         string speicher = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
-        Check(speicher.Contains("if (field.IsSecret && paar.Value is null)", StringComparison.Ordinal),
+        Check(speicher.Contains("if (field.IsSecret && pairItem.Value is null)", StringComparison.Ordinal),
             "SR-20: null means 'I say nothing about it' — the value stays");
-        Check(speicher.Contains("if (field.IsSecret && paar.Value!.Length == 0)", StringComparison.Ordinal)
+        Check(speicher.Contains("if (field.IsSecret && pairItem.Value!.Length == 0)", StringComparison.Ordinal)
               && speicher.Contains("merged.Remove(field.Key);", StringComparison.Ordinal),
             "SR-20: the explicitly empty text deletes the entry");
         Check(speicher.Contains("writtenCounts.Add(field.Key);\n                continue;", StringComparison.Ordinal),
             "SR-20: the deletion stands in the message (written) — no silent change");
-        Check(!speicher.Contains("if (field.IsSecret && string.IsNullOrWhiteSpace(paar.Value))", StringComparison.Ordinal),
+        Check(!speicher.Contains("if (field.IsSecret && string.IsNullOrWhiteSpace(pairItem.Value))", StringComparison.Ordinal),
             "SR-20: the old rule (empty = unchanged) is gone");
 
         // -----------------------------------------------------------------------------------------
@@ -2744,7 +2744,7 @@ internal static class Program
               && osClient3.Contains("renewed in (", StringComparison.Ordinal),
             "SR-22: the deadline is also in plain text for this SourceInfo — both forms are readCounts");
         Check(run3.Contains("private async Task<bool> WaitOutDailyLimitAsync(string? source, CancellationToken ct, DateTime? sourceDeadline = null)", StringComparison.Ordinal)
-              && run3.Contains("DateTime? sourceReset = sourceDeadline ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+              && run3.Contains("DateTime? sourceReset = sourceDeadline ?? quotaState.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
             "SR-22: the deadline of the answerValue beats everything else");
         Check(run3.Contains("DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)", StringComparison.Ordinal)
               && run3.Contains("DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)", StringComparison.Ordinal),
@@ -2844,16 +2844,16 @@ internal static class Program
 
         int branch = osSource.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
         int branchEnd = osSource.IndexOf("        }\n        else\n        {", branch, StringComparison.Ordinal);
-        string serie = branch >= 0 && branchEnd > branch
+        string seriesValue = branch >= 0 && branchEnd > branch
             ? osSource.Substring(branch, branchEnd - branch)
             : string.Empty;
-        Check(serie.Contains("if (hash is not null)", StringComparison.Ordinal)
-              && serie.Contains("new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages)", StringComparison.Ordinal),
+        Check(seriesValue.Contains("if (hash is not null)", StringComparison.Ordinal)
+              && seriesValue.Contains("new OsQuery(OsSearchBy.MovieHash, hash, Languages: languages)", StringComparison.Ordinal),
             "SR-21: the series path asks for the FileEntry hash");
-        int hashPlace = serie.IndexOf("OsSearchBy.MovieHash", StringComparison.Ordinal);
-        int imdbPlace = serie.IndexOf("OsSearchBy.Imdb", StringComparison.Ordinal);
-        int tmdbPlace = serie.IndexOf("OsSearchBy.Tmdb", StringComparison.Ordinal);
-        int namePlace = serie.IndexOf("OsSearchBy.Name", StringComparison.Ordinal);
+        int hashPlace = seriesValue.IndexOf("OsSearchBy.MovieHash", StringComparison.Ordinal);
+        int imdbPlace = seriesValue.IndexOf("OsSearchBy.Imdb", StringComparison.Ordinal);
+        int tmdbPlace = seriesValue.IndexOf("OsSearchBy.Tmdb", StringComparison.Ordinal);
+        int namePlace = seriesValue.IndexOf("OsSearchBy.Name", StringComparison.Ordinal);
         Check(hashPlace >= 0 && hashPlace < imdbPlace && imdbPlace < tmdbPlace && tmdbPlace < namePlace,
             "SR-21: the ladder in the series path is Hash, IMDb, TMDb, Name — in this order");
 
@@ -2908,7 +2908,7 @@ internal static class Program
         var b = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff);
         var offsetFor = b.GetMethod("OffsetFor", new[] { typeof(int), typeof(double) })!;
         var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
-        TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
+        TimeSpan Z(int windowList, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { windowList, w })!;
 
 // SR-24
         Check(Z(60, 0.0) == TimeSpan.FromSeconds(3) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4.9) && Z(60, 0.999999) <= TimeSpan.FromSeconds(5),
@@ -2957,7 +2957,7 @@ internal static class Program
             durchgereicht + " Stelle(n)");
 
         var wirdAusgesessen = b.GetMethod("IsWaitedOut", new[] { typeof(int) })!;
-        bool A(int fenster) => (bool)wirdAusgesessen.Invoke(null, new object[] { fenster })!;
+        bool A(int windowList) => (bool)wirdAusgesessen.Invoke(null, new object[] { windowList })!;
         Check(A(60) && !A(3600) && !A(86400),
             "SR-24: only the minute window is waited out — hour and day pause the SourceInfo");
 
@@ -2996,11 +2996,11 @@ internal static class Program
 
         var fireMethode = b.GetMethod("DayFireAt")!;
         var clockFester = TimeProvider.System;
-        var feuer = (DateTime)fireMethode.Invoke(null, new object[] { clockFester, 0.0 })!;
+        var fireUtc = (DateTime)fireMethode.Invoke(null, new object[] { clockFester, 0.0 })!;
         var midnight = clockFester.GetUtcNow().UtcDateTime.Date.AddDays(1);
-        Check(feuer.Date == midnight && feuer >= midnight.AddMinutes(15) && feuer <= midnight.AddMinutes(45),
+        Check(fireUtc.Date == midnight && fireUtc >= midnight.AddMinutes(15) && fireUtc <= midnight.AddMinutes(45),
             "SR-24: the day fire of the fifth SourceInfo is set at the next UTC midnight plus 15..45 min",
-            feuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
+            fireUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
 
         bool hasPot = clientTyp.GetNestedType("SubsourceQuota") is not null
                        && clientTyp.GetMethod("CountersAsync") is not null;
@@ -3055,10 +3055,10 @@ internal static class Program
 
 // SR-23
         string subsourceStatus = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceStatus.cs"));
-        Check(!subsourceStatus.Contains("if (topf.Status is < 200 or >= 300)", StringComparison.Ordinal),
+        Check(!subsourceStatus.Contains("if (pot.Status is < 200 or >= 300)", StringComparison.Ordinal),
             "SR-23: no status filter before reading the pots — a 429 names its numbers");
 
-        int zaehlerBranch = subsourceStatus.IndexOf("if (topf.HourRemaining is null && topf.DayRemaining is null)", StringComparison.Ordinal);
+        int zaehlerBranch = subsourceStatus.IndexOf("if (pot.HourRemaining is null && pot.DayRemaining is null)", StringComparison.Ordinal);
         string zaehlerBlock = zaehlerBranch >= 0 ? subsourceStatus.Substring(zaehlerBranch, 700) : string.Empty;
         Check(zaehlerBlock.Length > 0
               && zaehlerBlock.Contains("SourceQuotaState.Unreadable", StringComparison.Ordinal)
@@ -3067,10 +3067,10 @@ internal static class Program
             "SR-23: only an answerValue without a pot is unreadable — and it keeps its line");
 
         string subsourceClient = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceClient.cs"));
-        Check(subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-hour\"))", StringComparison.Ordinal)
-              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-day\"))", StringComparison.Ordinal)
-              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-hour\"))", StringComparison.Ordinal)
-              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-day\"))", StringComparison.Ordinal),
+        Check(subsourceClient.Contains("NumberOf(Header(response, \"x-ratelimit-remaining-hour\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("NumberOf(Header(response, \"x-ratelimit-remaining-day\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("NumberOf(Header(response, \"x-ratelimit-limit-hour\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("NumberOf(Header(response, \"x-ratelimit-limit-day\"))", StringComparison.Ordinal),
             "SR-23: remainder and limit of both big pots are readCounts independently of the status code");
 
         int paused = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
@@ -3079,11 +3079,11 @@ internal static class Program
               && pausedBlock.Contains("reports itself paused", StringComparison.Ordinal),
             "SR-23: a reported pause removes the SourceInfo from the run instead of collecting 429 after 429");
 
-        int pausedBranch = subsourceStatus.IndexOf("if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)", StringComparison.Ordinal);
+        int pausedBranch = subsourceStatus.IndexOf("if (pot.HourRemaining is 0 && pot.DayRemaining is not 0)", StringComparison.Ordinal);
         string pausedSource = pausedBranch >= 0 ? subsourceStatus.Substring(pausedBranch, 2800) : string.Empty;
-        Check(pausedSource.Contains("Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0", StringComparison.Ordinal)
-              && pausedSource.Contains("Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0", StringComparison.Ordinal)
-              && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
+        Check(pausedSource.Contains("Limit: (forDownload ? pot.DayLimit : pot.HourLimit) ?? 0", StringComparison.Ordinal)
+              && pausedSource.Contains("Remaining: (forDownload ? pot.DayRemaining : pot.HourRemaining) ?? 0", StringComparison.Ordinal)
+              && subsourceStatus.Contains("Limit: forDownload ? (pot.DayLimit ?? 0) : (pot.HourLimit ?? 0)", StringComparison.Ordinal),
             "SR-23: number and limit also come from the pot of the requested direction in the hour and spent branches");
 
 // SR-23
@@ -3249,12 +3249,12 @@ internal static class Program
 
 // RS-10, SR-24
         int dayWacheIndex = pipeline835.IndexOf("response = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal);
-        int erschoepftIndex = pipeline835.IndexOf("response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } frist", StringComparison.Ordinal);
+        int erschoepftIndex = pipeline835.IndexOf("response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } deadlineValue", StringComparison.Ordinal);
         Check(dayWacheIndex > 0 && erschoepftIndex > dayWacheIndex,
             "RS-10: if the requested direction is free, the search watcher reads the DAILY window of the same SourceInfo afterwards — before the exhaustion check");
         Check(pipeline835.Contains("if (response.State is not Sources.SourceQuotaState.Spent)\n        {\n            try\n            {\n                response = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal),
             "RS-10: the after-check depends on exactly the condition that caused the exit soFar");
-        Check(pipeline835.Contains("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(\n            upload: false,\n            frist.UtcDateTime,\n            response.Window,", StringComparison.Ordinal),
+        Check(pipeline835.Contains("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(\n            upload: false,\n            deadlineValue.UtcDateTime,\n            response.Window,", StringComparison.Ordinal),
             "RS-10: voting happens with the WINDOW of the response — the daily deadline thus lands in the daily pot");
         var ssTagesfrist = new DateTime(2026, 12, 7, 8, 9, 54, DateTimeKind.Utc);
         var osTagesfrist = new DateTime(2026, 12, 6, 23, 59, 59, DateTimeKind.Utc);
@@ -3277,7 +3277,7 @@ internal static class Program
         // Anchor on CODE: the guard that asks „confirmed spent?" and the `return false` behind it, both
         // INSIDE GuardSearchQuotaAsync and both BEFORE the recovery vote.
         int wache927 = pipeline835.IndexOf("private async Task<bool> GuardSearchQuotaAsync", StringComparison.Ordinal);
-        int bestaetigt927 = pipeline835.IndexOf("if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } frist)", StringComparison.Ordinal);
+        int bestaetigt927 = pipeline835.IndexOf("if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } deadlineValue)", StringComparison.Ordinal);
         int fire927 = pipeline835.IndexOf("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(", wache927, StringComparison.Ordinal);
         Check(wache927 > 0 && bestaetigt927 > wache927 && fire927 > bestaetigt927
               && pipeline835[bestaetigt927..fire927].Contains("return false;", StringComparison.Ordinal),
@@ -3291,7 +3291,7 @@ internal static class Program
             "SR-23: the addition of the daily fire is rolled ONCE per installation, not per response");
 
 // SR-24, SR-42
-        Check(subsourceStatus.Contains("ResetAtUtc: topf.ResetUtc is { } frist", StringComparison.Ordinal),
+        Check(subsourceStatus.Contains("ResetAtUtc: pot.ResetUtc is { } deadlineValue", StringComparison.Ordinal),
             "SR-42: the daily line carries the deadline of the SourceInfo literally — net, what it reports");
 
         Check(!subsourceStatus.Contains("DayRecoveryOffsetOnce()", StringComparison.Ordinal),
@@ -3321,7 +3321,7 @@ internal static class Program
         Check(!subsourceStatus.Contains("The SourceInfo names no daily deadline (SR-40)", StringComparison.Ordinal),
             "SR-23: the wrong assumption from SR-40 (no daily deadline) has disappeared from the code");
 
-        Check(subsourceStatus.Contains("if (!forDownload && topf.HourRemaining is not 0)", StringComparison.Ordinal),
+        Check(subsourceStatus.Contains("if (!forDownload && pot.HourRemaining is not 0)", StringComparison.Ordinal),
             "SR-23: if only the DAY is empty, the hour line remains available and carries no fire");
 
 // SR-24
@@ -3370,9 +3370,9 @@ internal static class Program
                 .GetProperty("Declared", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?
                 .GetValue(null);
             if (erklaert is null) { continue; }
-            var felder = erklaert.Cast<Jellyfin.Plugin.SubScribe.Sources.SourceField>().ToList();
-            var kinds = felder.ToDictionary(f => f.Key, f => f.Kind, StringComparer.Ordinal);
-            foreach (var feld in felder)
+            var fieldList = erklaert.Cast<Jellyfin.Plugin.SubScribe.Sources.SourceField>().ToList();
+            var kinds = fieldList.ToDictionary(f => f.Key, f => f.Kind, StringComparer.Ordinal);
+            foreach (var feld in fieldList)
             {
                 if (feld.VisibleWhen is not { } bedingung || !kinds.TryGetValue(bedingung.Field, out var art))
                 {
@@ -3612,8 +3612,8 @@ internal static class Program
         }
 
         Check(hoursBody.Length > 0
-              && hoursBody.Contains("_hourFireDownloadUtc = feuer;", StringComparison.Ordinal)
-              && hoursBody.Contains("_hourFireUploadUtc = feuer;", StringComparison.Ordinal)
+              && hoursBody.Contains("_hourFireDownloadUtc = fireUtc;", StringComparison.Ordinal)
+              && hoursBody.Contains("_hourFireUploadUtc = fireUtc;", StringComparison.Ordinal)
               && !hoursBody.Contains("_recoveryFireDownloadUtc", StringComparison.Ordinal)
               && !hoursBody.Contains("_recoveryFireUploadUtc", StringComparison.Ordinal)
               && coordinator.Contains("private bool TryFireDueDirection(bool upload, DateTime nowUtc)", StringComparison.Ordinal)
@@ -3658,7 +3658,7 @@ internal static class Program
 
         string pipeline881 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(pipeline881.Contains("QuotaJitterHighMinutes", StringComparison.Ordinal)
-              && pipeline881.Contains("QuotaJitterMinutes(source, kontingent.Window)", StringComparison.Ordinal),
+              && pipeline881.Contains("QuotaJitterMinutes(source, quotaState.Window)", StringComparison.Ordinal),
             "SR-24: both windows are wired into the fetch — the answer's window first, otherwise 30..300");
 
 // SR-27
@@ -4500,7 +4500,7 @@ internal static class Program
         /// <param name="request">The request.</param>
         /// <param name="rumpf">The read body.</param>
         /// <returns>The response.</returns>
-        protected abstract HttpResponseMessage answerValue(HttpRequestMessage request, string rumpf);
+        protected abstract HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue);
 
         /// <inheritdoc />
         protected override async Task<HttpResponseMessage> SendAsync(
@@ -4514,22 +4514,22 @@ internal static class Program
                 FremdeHosts++;
             }
 
-            string rumpf = request.Content is null
+            string bodyValue = request.Content is null
                 ? string.Empty
                 : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
             // The multipart boundary is random per call; it is in the Content-Type and is read there
             // so that everything remaining from the body is content.
-            string? grenze = request.Content?.Headers.ContentType?.Parameters
+            string? boundaryValue = request.Content?.Headers.ContentType?.Parameters
                 .FirstOrDefault(p => string.Equals(p.Name, "boundary", StringComparison.OrdinalIgnoreCase))?.Value?.Trim('"');
-            if (!string.IsNullOrEmpty(grenze))
+            if (!string.IsNullOrEmpty(boundaryValue))
             {
-                rumpf = rumpf.Replace(grenze!, "GRENZE", StringComparison.Ordinal);
+                bodyValue = bodyValue.Replace(boundaryValue!, "GRENZE", StringComparison.Ordinal);
             }
 
-            Calls.Add((request.Method.Method, uri.AbsolutePath, rumpf));
+            Calls.Add((request.Method.Method, uri.AbsolutePath, bodyValue));
 
-            HttpResponseMessage answer = answerValue(request, rumpf);
+            HttpResponseMessage answer = answerValue(request, bodyValue);
             if (answer.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 UnknownPfade++;
@@ -4565,7 +4565,7 @@ internal static class Program
     private sealed class SubdlUploadFixture : AufzeichnenderHandler
     {
         /// <inheritdoc />
-        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string rumpf)
+        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue)
         {
             string pfad = request.RequestUri!.AbsolutePath;
 
@@ -4617,7 +4617,7 @@ internal static class Program
     private sealed class TvstUploadFixture : AufzeichnenderHandler
     {
         /// <inheritdoc />
-        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string rumpf)
+        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue)
         {
             string pfad = request.RequestUri!.AbsolutePath;
 
@@ -4663,7 +4663,7 @@ internal static class Program
         public string? LastReportBody { get; private set; }
 
         /// <inheritdoc />
-        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string rumpf)
+        protected override HttpResponseMessage answerValue(HttpRequestMessage request, string bodyValue)
         {
             string pfad = request.RequestUri!.AbsolutePath;
 
@@ -4676,7 +4676,7 @@ internal static class Program
             if (pfad.EndsWith("/report_bad.php", StringComparison.Ordinal))
             {
                 ReportCalls++;
-                LastReportBody = rumpf;
+                LastReportBody = bodyValue;
                 return Fall switch
                 {
                     "accepted" => Html("<html><body>Thank you for your report.</body></html>"),
@@ -4804,7 +4804,7 @@ internal static class Program
             }
         }
 
-        return previous.Calls.Count + " Anfrage(n), Rumpf gleich";
+        return previous.Calls.Count + " Anfrage(n), Rumpf equal";
     }
 
     /// <summary>
@@ -4965,7 +4965,7 @@ internal static class Program
 
             if (url.EndsWith("movie-102.html", StringComparison.Ordinal))
             {
-                return Html(Seite);
+                return Html(PageRef);
             }
 
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
@@ -4977,7 +4977,7 @@ internal static class Program
                 Content = new StringContent(body, Encoding.UTF8, "text/html"),
             });
 
-        private static readonly string Seite =
+        private static readonly string PageRef =
             "<html><body><h2>Arena: Part One (2021)</h2>"
             + entry("5001", "en", "WEB-DL", "GROUPA")
             + entry("5002", "en", "BluRay", "GROUPB")
@@ -5142,7 +5142,7 @@ internal static class Program
             Check(File.Exists(Path.Combine(SourceSettingsFile.DirIn(nachtrag), SourceSettingsSeed.DirectionMarkerName)),
                 "ST-28 (4): the migration sets its own mark");
             Check(SourceSettingsSeed.EnsureDirectionSwitches(nachtrag, previous).Count == 0,
-                "ST-28 (4): ein zweiter Lauf tut nichts mehr");
+                "ST-28 (4): one secondItem Lauf tut nichts mehr");
         }
         finally
         {
@@ -5215,7 +5215,7 @@ internal static class Program
 
         // (4) The access comes from the source's file, not from the plugin configuration.
         const string checkApiKey = "pruef-key-729";
-        const string CheckAccount = "pflege-konto@example.invalid";
+        const string CheckAccount = "care-accountId@example.invalid";
         const string CheckPass = "pflege-passwort-729";
 
         string dataDir = Path.Combine(Path.GetTempPath(), "sources-pflege-" + Guid.NewGuid().ToString("N"));
@@ -5263,8 +5263,8 @@ internal static class Program
             // (6) The follow-up goes via the contract: the old direct calls are gone.
             string pipeline = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
             int start = pipeline.IndexOf("private static async Task RunUploadPostprocessingInternalAsync", StringComparison.Ordinal);
-            int ende = start < 0 ? -1 : pipeline.IndexOf("private static async Task", start + 10, StringComparison.Ordinal);
-            string runout = start >= 0 ? pipeline.Substring(start, (ende > start ? ende : pipeline.Length) - start) : string.Empty;
+            int endTicks = start < 0 ? -1 : pipeline.IndexOf("private static async Task", start + 10, StringComparison.Ordinal);
+            string runout = start >= 0 ? pipeline.Substring(start, (endTicks > start ? endTicks : pipeline.Length) - start) : string.Empty;
             Check(runout.Contains("SourceRegistry.BuildMaintenance(", StringComparison.Ordinal)
                   && !runout.Contains("ListMySubtitlesAsync(", StringComparison.Ordinal)
                   && !runout.Contains("ListMyPublishedSubtitlesAsync(", StringComparison.Ordinal)
@@ -5733,10 +5733,10 @@ internal static class Program
                 MediaHash = "8D2DD2BE936615F3", MediaBytes = 123456789,
             },
             "ger", "108399");
-        var ohne = OsEngine.BuildUpload(
+        var withoutFlag = OsEngine.BuildUpload(
             new SourceSendRequest { Bytes = bytes, FileName = "x.srt", Language = "DEU", Target = target },
             "ger", "108399");
-        var fremd = OsEngine.BuildUpload(
+        var foreignList = OsEngine.BuildUpload(
             new SourceSendRequest
             {
                 Bytes = bytes, FileName = "x.srt", Language = "DEU", Target = target,
@@ -5744,12 +5744,12 @@ internal static class Program
             },
             "ger", "108399");
         Check(withHash.MovieHash == "8d2dd2be936615f3" && withHash.MovieSize == 123456789
-              && ohne.MovieHash is null && ohne.MovieSize is null
-              && fremd.MovieHash is null && fremd.MovieSize == 5,
+              && withoutFlag.MovieHash is null && withoutFlag.MovieSize is null
+              && foreignList.MovieHash is null && foreignList.MovieSize == 5,
             "the fourth SourceInfo sends moviehash/moviebytesize when they are present — if something is missing, it stays empty instead of guessed",
             "with=" + (withHash.MovieHash ?? "<null>") + "/" + withHash.MovieSize
-            + " ohne=" + (ohne.MovieHash ?? "<null>") + "/" + (ohne.MovieSize?.ToString() ?? "<null>")
-            + " fremd=" + (fremd.MovieHash ?? "<null>") + "/" + fremd.MovieSize);
+            + " withoutFlag=" + (withoutFlag.MovieHash ?? "<null>") + "/" + (withoutFlag.MovieSize?.ToString() ?? "<null>")
+            + " foreignList=" + (foreignList.MovieHash ?? "<null>") + "/" + foreignList.MovieSize);
 
         // (3) The run sets both values in the request: the oshash from the store (the same hash that
         //     ContentHashRegistry/OshashCache keeps) and the file size from the file itself.
@@ -5819,8 +5819,8 @@ internal static class Program
               && seriesKurz.LastOrDefault() == SubtitleProvider.Wyzie
               && seriesFilm.Count == 8 && seriesSeries.Count == 7 && seriesKurz.Count == 8,
             "SR-29/SR-29: the fifth SourceInfo stands in the query order of every run at its seat — before moviesubtitles and opensubtitles; yts-subs.com carries no series and is missing there",
-            "film=" + string.Join(",", seriesFilm) + " serie=" + string.Join(",", seriesSeries)
-            + " liste=subdl → " + string.Join(",", seriesKurz));
+            "film=" + string.Join(",", seriesFilm) + " seriesValue=" + string.Join(",", seriesSeries)
+            + " listValue=subdl → " + string.Join(",", seriesKurz));
 
         // (7) The run takes up a source when its switch is on AND its endpoint is wired
         //     (DownloadQueryOrder). Both rebuilt with the REAL building blocks.
@@ -5998,7 +5998,7 @@ internal static class Program
             Check(
                 seasonCount == 10 && singleCount == 1 && pairCount == 2 && tvstCount == 8 && sourceCount == 10,
                 ": the counter reads container, member count, release — season=10, singleResult=1, HI-pair=2, tvst=8, SourceInfo=10",
-                "Staffel=" + seasonCount + " singleResult=" + singleCount + " Paar=" + pairCount + " tvst=" + tvstCount + " SourceInfo=" + sourceCount);
+                "SeasonNo=" + seasonCount + " singleResult=" + singleCount + " Paar=" + pairCount + " tvst=" + tvstCount + " SourceInfo=" + sourceCount);
 
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(dryFolder997, null, LogLevelMode.Debug);
             var aufzeichner997 = new AufzeichnerSource();
@@ -6054,7 +6054,7 @@ internal static class Program
             // (9) The quota is unique per source: the run's preset remains SubDL's answer,
             //     and when asked by key the fourth source answers itself (/infos/user).
             int beforeNow = catcher.Urls.Count;
-            var vorgabe = osRegistry.QuotaAsync(forDownload: true, CancellationToken.None).GetAwaiter().GetResult();
+            var preset = osRegistry.QuotaAsync(forDownload: true, CancellationToken.None).GetAwaiter().GetResult();
             bool defaultFragteOs = catcher.Urls.Skip(beforeNow).Any(u => u.Contains("/infos/user", StringComparison.Ordinal));
             var osQuota = osRegistry
                 .QuotaAsync(OsEngine.SourceKey, forDownload: true, CancellationToken.None)
@@ -6065,9 +6065,9 @@ internal static class Program
                   && osQuota.Remaining == 15
                   && catcher.Urls.Any(u => u.Contains("/infos/user", StringComparison.Ordinal)),
                 "the quota is queryable per SourceInfo: the run's preset remains SubDL's answerValue, 'os' answers itself",
-                "Vorgabe=" + vorgabe.State + " os=" + osQuota.State
+                "Vorgabe=" + preset.State + " os=" + osQuota.State
                 + "/" + osQuota.Remaining + " of " + osQuota.Limit
-                + " [kontingent-quelle=" + string.Join(" | ", catcher.Urls.Skip(beforeNow)) + "]");
+                + " [quotaState-sourceFile=" + string.Join(" | ", catcher.Urls.Skip(beforeNow)) + "]");
         }
         finally
         {
@@ -6107,7 +6107,7 @@ internal static class Program
                 });
             }
 
-            string rumpf = pfad.EndsWith("/infos/user", StringComparison.Ordinal)
+            string bodyValue = pfad.EndsWith("/infos/user", StringComparison.Ordinal)
                 ? "{\"data\":{\"allowed_downloads\":20,\"remaining_downloads\":15,"
                   + "\"reset_time_utc\":\"2026-11-30T00:00:00Z\",\"level\":\"Sub leecher\",\"vip\":false}}"
                 : "{\"total_count\":1,\"data\":[{\"id\":\"55\",\"attributes\":{"
@@ -6119,7 +6119,7 @@ internal static class Program
 
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
-                Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
+                Content = new StringContent(bodyValue, Encoding.UTF8, "application/json"),
             });
         }
     }
@@ -6156,15 +6156,15 @@ internal static class Program
             + " subdl=" + (subdl.Supported?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "offen"));
 
         // A language the site does not list is rejected; the open source never rejects.
-        Check(!SourceLanguages.NimmtSprache("tvsubtitles", "HIN")
-              && !SourceLanguages.NimmtSprache("moviesubtitles", "HIN")
-              && SourceLanguages.NimmtSprache("tvsubtitles", "DEU")
-              && SourceLanguages.NimmtSprache("subdl", "HIN")
-              && SourceLanguages.NimmtSprache("gibtesnicht", "HIN"),
+        Check(!SourceLanguages.TakesLanguage("tvsubtitles", "HIN")
+              && !SourceLanguages.TakesLanguage("moviesubtitles", "HIN")
+              && SourceLanguages.TakesLanguage("tvsubtitles", "DEU")
+              && SourceLanguages.TakesLanguage("subdl", "HIN")
+              && SourceLanguages.TakesLanguage("gibtesnicht", "HIN"),
             "SR-15: does this SourceInfo accept this language? The sites say no to unknown, the open SourceInfo and an unknown key never",
-            "tvst(HIN)=" + SourceLanguages.NimmtSprache("tvsubtitles", "HIN")
-            + " tvst(DEU)=" + SourceLanguages.NimmtSprache("tvsubtitles", "DEU")
-            + " subdl(HIN)=" + SourceLanguages.NimmtSprache("subdl", "HIN"));
+            "tvst(HIN)=" + SourceLanguages.TakesLanguage("tvsubtitles", "HIN")
+            + " tvst(DEU)=" + SourceLanguages.TakesLanguage("tvsubtitles", "DEU")
+            + " subdl(HIN)=" + SourceLanguages.TakesLanguage("subdl", "HIN"));
 
         // The reverse direction yields the spelling of the inventory (UP-36) — and does not guess.
         Check(tvst.FromSite("gr") == "GRE"
@@ -6225,9 +6225,9 @@ internal static class Program
                 "CF-15: an unknown field is rejected",
                 grund);
 
-            (string? offen, string? grundTwo) =
+            (string? pendingList, string? grundTwo) =
                 SourceSettingsView.RevealSecret(engine, folder, SubdlEngine.FieldUploadEnabled);
-            Check(offen is null && (grundTwo?.Contains("not a secret", StringComparison.Ordinal) ?? false),
+            Check(pendingList is null && (grundTwo?.Contains("not a secret", StringComparison.Ordinal) ?? false),
                 "CF-15: an ordinary field is rejected — the path is no general reading gate",
                 grundTwo);
 
@@ -6350,7 +6350,7 @@ internal static class Program
             SourceWrite(bereitDir, SubdlEngine.SourceKey, SubdlEngine.Declared, new()
             {
                 [SubdlEngine.FieldApiKey] = "api-key-from-map",
-                [SubdlEngine.FieldAccount] = "konto@example.org",
+                [SubdlEngine.FieldAccount] = "accountId@example.org",
                 [SubdlEngine.FieldPassword] = "geheim-123",
             });
             var emptyConfig = new PluginConfiguration { ApiKey = string.Empty, Username = string.Empty, Password = "***" };
@@ -6401,7 +6401,7 @@ internal static class Program
             "{\"data\":[{\"movieId\":94389,\"title\":\"The Rookie\",\"type\":\"tvseries\",\"releaseYear\":2018,\"season\":1,"
             + "\"subtitleCount\":2,\"imdbId\":\"tt7587890\"}],\"pagination\":{\"page\":1,\"pages\":1}}";
 
-        private const string Seite =
+        private const string PageRef =
             "{\"data\":["
             + "{\"subtitleId\":2600001,\"language\":\"german\","
             + "\"releaseInfo\":[\"The.Rookie.S01E02.1080p.WEB.h264-ZeroQw4\"],"
@@ -6421,24 +6421,24 @@ internal static class Program
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string url = request.RequestUri!.ToString();
-            string? rumpf = null;
+            string? bodyValue = null;
 
             if (url.Contains("/movies/search", StringComparison.Ordinal))
             {
                 Searches++;
-                rumpf = Titel;
+                bodyValue = Titel;
             }
             else if (url.Contains("/subtitles?", StringComparison.Ordinal))
             {
                 Pages++;
-                rumpf = Seite;
+                bodyValue = PageRef;
             }
 
-            return Task.FromResult(rumpf is null
+            return Task.FromResult(bodyValue is null
                 ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
                 : new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
-                    Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
+                    Content = new StringContent(bodyValue, Encoding.UTF8, "application/json"),
                 });
         }
     }
@@ -6458,7 +6458,7 @@ internal static class Program
             if (feld.Key == "preferSeasonZip") { allItems[feld.Key] = "true"; }
         }
 
-        foreach (var paar in values) { allItems[paar.Key] = paar.Value; }
+        foreach (var pairItem in values) { allItems[pairItem.Key] = pairItem.Value; }
         SourceSettingsFile.Save(dataDir, key, schema, allItems);
     }
 

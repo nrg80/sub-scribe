@@ -225,7 +225,7 @@ internal static class Program
         // DL-17 moved the fetch into GetArchiveBodyAsync, which every reader shares; the store
         // happens there, so both the entry download and the sibling retry fill the one cache.
         // SR-29: the cache comes from the caller (the engine), no longer from the client.
-        Check(api.Contains("StoreArchive(ablage, key, fetched.Content)", StringComparison.Ordinal),
+        Check(api.Contains("StoreArchive(cacheStore, key, fetched.Content)", StringComparison.Ordinal),
             "a fetch fills the cache (in the shared body reader)");
         Check(api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
             "the entry download and the member retry go through that one reader");
@@ -432,10 +432,10 @@ internal static class Program
 
         // CF-22: the logger attaches BEFORE the first access. Measured on jf-test (26.11.2026): if the
         // attach stood behind Configure/Trim, exactly the two lines that open the run were missing.
-        string pipelineQuelle = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
-        int iAttach = pipelineQuelle.IndexOf("ArchiveDiskCache.Attach", StringComparison.Ordinal);
-        int iConfigure = pipelineQuelle.IndexOf("ArchiveDiskCache.Configure", StringComparison.Ordinal);
-        int iTrim = pipelineQuelle.IndexOf("ArchiveDiskCache.Trim", StringComparison.Ordinal);
+        string pipelineSourceFile = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
+        int iAttach = pipelineSourceFile.IndexOf("ArchiveDiskCache.Attach", StringComparison.Ordinal);
+        int iConfigure = pipelineSourceFile.IndexOf("ArchiveDiskCache.Configure", StringComparison.Ordinal);
+        int iTrim = pipelineSourceFile.IndexOf("ArchiveDiskCache.Trim", StringComparison.Ordinal);
         Check(iAttach >= 0 && iConfigure > iAttach && iTrim > iAttach,
             "CF-22: the logger attaches before the first access (Attach " + iAttach + " before Configure " + iConfigure + " and Trim " + iTrim + ")");
 
@@ -459,34 +459,34 @@ internal static class Program
             "SR-34: even without cache a flat body counts as one subtitle");
 
         // A container with several SRTs: one FILE, several SUBS.
-        byte[] zwei = ZweierZip();
-        Check(ArchiveDiskCache.CountSubtitleEntries(zwei) == 2,
+        byte[] twoCount = ZweierZip();
+        Check(ArchiveDiskCache.CountSubtitleEntries(twoCount) == 2,
             "SR-34: a container with two SRTs counts as ONE file entry with TWO subtitles (files/subs diverge)");
-        Check(all.PutBody("msub-99", zwei, null), "SR-34: a container is stored unchanged");
-        Check(all.TryGetBody("msub-99", out byte[]? beide, out int subs2) && beide != null && beide.Length == zwei.Length,
+        Check(all.PutBody("msub-99", twoCount, null), "SR-34: a container is stored unchanged");
+        Check(all.TryGetBody("msub-99", out byte[]? beide, out int subs2) && beide != null && beide.Length == twoCount.Length,
             "SR-34: a multi-container comes back as container (not unpacked)");
         Check(subs2 == 2, "SR-34: and reports its two subtitles");
 
         // ── 8. SR-35: the file name is portable ──────────────────────
         Console.WriteLine("8. SR-35: portable file names");
-        var namen = new ArchiveDiskCache();
-        namen.Configure(dir + "-namen", 14, 512);
-        Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "SR-35: harmless key is written");
-        string namesFolder = namen.DirectoryPath ?? (dir + "-namen");
-        string[] dateien = System.IO.Directory.GetFiles(namesFolder);
-        Check(dateien.Length == 1 && dateien[0].EndsWith("os-1.zip", StringComparison.Ordinal),
+        var nameList = new ArchiveDiskCache();
+        nameList.Configure(dir + "-namen", 14, 512);
+        Check(nameList.PutBody("os-1", einzelneSrt, "x.srt"), "SR-35: harmless key is written");
+        string namesFolder = nameList.DirectoryPath ?? (dir + "-namen");
+        string[] filePaths = System.IO.Directory.GetFiles(namesFolder);
+        Check(filePaths.Length == 1 && filePaths[0].EndsWith("os-1.zip", StringComparison.Ordinal),
             "SR-35: a key of letters and digits keeps its name");
-        Check(namen.PutBody("os:f:4711", einzelneSrt, "x.srt"),
+        Check(nameList.PutBody("os:f:4711", einzelneSrt, "x.srt"),
             "SR-35: a key WITH colon is also stored");
-        dateien = System.IO.Directory.GetFiles(namesFolder);
-        string withDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
+        filePaths = System.IO.Directory.GetFiles(namesFolder);
+        string withDoppelpunkt = filePaths.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
         Check(withDoppelpunkt.Length > 0,
             "SR-35: the colon is replaced in the file name");
         Check(!withDoppelpunkt.Contains(':', StringComparison.Ordinal),
             "SR-35: no colon in the file name — Windows and some SMB shares reject it");
         Check(withDoppelpunkt.Contains('-', StringComparison.Ordinal) && withDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
             "SR-35: the sanitized name carries a short hash so two keys do not fall on one file entry");
-        Check(namen.TryGetBody("os:f:4711", out byte[]? overPunkt, out _) && overPunkt != null,
+        Check(nameList.TryGetBody("os:f:4711", out byte[]? overPunkt, out _) && overPunkt != null,
             "SR-35: the same key finds its entry again (read and write compute the same)");
 
         Console.WriteLine(Failures.Count == 0

@@ -174,7 +174,7 @@ Check("a fire that is being consumed reads its reason WITHOUT the elapsed-deadli
 // deadline is still not a pending fire (ST-01): the comparison is now "present AND not yet
 // expired", per pot.
 Check("the status accessor still refuses an elapsed deadline (ST-01 stays intact)",
-    src.Contains("if (tag.HasValue && DateTime.UtcNow < tag.Value)", StringComparison.Ordinal)
+    src.Contains("if (dayName.HasValue && DateTime.UtcNow < dayName.Value)", StringComparison.Ordinal)
     && src.Contains("if (fireHour.HasValue && DateTime.UtcNow < fireHour.Value)", StringComparison.Ordinal)
     && !src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 

@@ -525,7 +525,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return; // SR-24
         }
 
-        DateTime feuer;
+        DateTime fireUtc;
         System.Collections.Generic.HashSet<string> sources;
         string? requestingSource;
         DateTime basis;
@@ -533,7 +533,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             var previousBase = upload ? _hourBaseUploadUtc : _hourBaseDownloadUtc;
             basis = previousBase.HasValue && previousBase.Value > anchorUtc ? previousBase.Value : anchorUtc;
-            feuer = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
+            fireUtc = basis.AddMinutes(StableOffset(upload, "hour", basis, HourJitterLowMinutes, HourJitterHighMinutes));
 
             requestingSource = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
             sources = upload ? _hourFireUploadSources : _hourFireDownloadSources;
@@ -545,13 +545,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             if (upload)
             {
                 _hourBaseUploadUtc = basis;
-                _hourFireUploadUtc = feuer;
+                _hourFireUploadUtc = fireUtc;
                 _hourFireUploadWhy = "hourquota";
             }
             else
             {
                 _hourBaseDownloadUtc = basis;
-                _hourFireDownloadUtc = feuer;
+                _hourFireDownloadUtc = fireUtc;
                 _hourFireDownloadWhy = "hourquota";
             }
 
@@ -565,7 +565,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             TimeZoneInfo.ConvertTimeFromUtc(basis, TimeZoneInfo.Local),
             HourJitterLowMinutes,
             HourJitterHighMinutes,
-            TimeZoneInfo.ConvertTimeFromUtc(feuer, TimeZoneInfo.Local),
+            TimeZoneInfo.ConvertTimeFromUtc(fireUtc, TimeZoneInfo.Local),
             sources.Count > 0 ? string.Join(", ", sources) : "every source");
     }
 
@@ -876,8 +876,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // otherwise there would be a due time without a cause.
         lock (_fireLock)
         {
-            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-            if (tag.HasValue && DateTime.UtcNow < tag.Value)
+            var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            if (dayName.HasValue && DateTime.UtcNow < dayName.Value)
             {
                 return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
             }
@@ -913,8 +913,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
             else
             {
-                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-                if (tag.HasValue && DateTime.UtcNow < tag.Value)
+                var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                if (dayName.HasValue && DateTime.UtcNow < dayName.Value)
                 {
                     return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
                 }
@@ -1054,14 +1054,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 // SR-24
         lock (_fireLock)
         {
-            var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+            var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
             var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-            if (tag.HasValue && fireHour.HasValue)
+            if (dayName.HasValue && fireHour.HasValue)
             {
-                return tag.Value <= fireHour.Value ? tag : fireHour;
+                return dayName.Value <= fireHour.Value ? dayName : fireHour;
             }
 
-            return tag ?? fireHour;
+            return dayName ?? fireHour;
         }
     }
 
@@ -1412,10 +1412,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="tag">The day pool, if it lies in the future.</param>
     /// <param name="fireHour">The hour pool, if it lies in the future.</param>
     /// <returns>True when at least one of the two is pending.</returns>
-    public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime fireHour)
+    public bool TryDirectionFires(bool upload, out DateTime dayName, out DateTime fireHour)
     {
         var now = DateTime.UtcNow;
-        tag = default;
+        dayName = default;
         fireHour = default;
 
         lock (_fireLock)
@@ -1427,7 +1427,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             bool hasHour = rawHour.HasValue && now < rawHour.Value;
             if (hasDay)
             {
-                tag = dayRaw!.Value;
+                dayName = dayRaw!.Value;
             }
 
             if (hasHour)
@@ -2040,9 +2040,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             bool had;
             lock (_fireLock)
             {
-                var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+                var dayName = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
                 var fireHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
-                had = tag.HasValue || fireHour.HasValue;
+                had = dayName.HasValue || fireHour.HasValue;
                 if (had)
                 {
                     ClearDirectionFire(upload);

@@ -81,9 +81,9 @@ public static class SourceSettingsSeed
             }
 
             var values = SourceSettingsFile.Defaults(schema);
-            foreach (KeyValuePair<string, string> paar in legacy)
+            foreach (KeyValuePair<string, string> pairItem in legacy)
             {
-                values[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
             SourceSettingsFile.Save(dataDir, key, schema, values);
@@ -178,9 +178,9 @@ public static class SourceSettingsSeed
 
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             bool fehltEtwas = false;
-            foreach (KeyValuePair<string, string> paar in isPresent.Stored)
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                values[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
             if (!isPresent.Has(SourceSwitches.UploadField)
@@ -345,9 +345,9 @@ public static class SourceSettingsSeed
             }
 
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> paar in isPresent.Stored)
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                values[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
             values[SubdlEngine.FieldPassword] = previous;
@@ -409,9 +409,9 @@ public static class SourceSettingsSeed
             }
 
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> paar in isPresent.Stored)
+            foreach (KeyValuePair<string, string> pairItem in isPresent.Stored)
             {
-                values[paar.Key] = paar.Value;
+                values[pairItem.Key] = pairItem.Value;
             }
 
             bool fehltEtwas = false;

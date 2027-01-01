@@ -203,11 +203,11 @@ public static class SubsourceBackoff
         ArgumentNullException.ThrowIfNull(clock);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        DateTime frist = resetUtc is { } genannt && genannt > now
+        DateTime deadlineValue = resetUtc is { } genannt && genannt > now
             ? genannt.ToUniversalTime()
             : now.Date.AddDays(1); // Emergency anchor: the next UTC midnight
 
-        TimeSpan waitTime = frist - now + OffsetFor(windowSeconds, dice);
+        TimeSpan waitTime = deadlineValue - now + OffsetFor(windowSeconds, dice);
         return waitTime < TimeSpan.Zero ? TimeSpan.Zero : waitTime;
     }
 

@@ -303,11 +303,11 @@ public static class AudioFitCache
             int removed = 0;
             try
             {
-                long grenze = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)TimeSpan.FromDays(TtlDays).TotalSeconds;
+                long boundaryValue = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)TimeSpan.FromDays(TtlDays).TotalSeconds;
                 using (var previous = cn.CreateCommand())
                 {
-                    previous.CommandText = "delete from audio_fit where written_utc < $grenze";
-                    previous.Parameters.AddWithValue("$grenze", grenze);
+                    previous.CommandText = "delete from audio_fit where written_utc < $boundary";
+                    previous.Parameters.AddWithValue("$boundary", boundaryValue);
                     removed += previous.ExecuteNonQuery();
                 }
 

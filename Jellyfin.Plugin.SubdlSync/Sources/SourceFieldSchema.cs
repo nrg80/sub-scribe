@@ -213,8 +213,8 @@ public sealed record SourceField(
                     return null;
                 }
 
-                if (!Uri.TryCreate(clean, UriKind.Absolute, out Uri? adresse)
-                    || (adresse.Scheme != Uri.UriSchemeHttps && adresse.Scheme != Uri.UriSchemeHttp))
+                if (!Uri.TryCreate(clean, UriKind.Absolute, out Uri? requestUrl)
+                    || (requestUrl.Scheme != Uri.UriSchemeHttps && requestUrl.Scheme != Uri.UriSchemeHttp))
                 {
                     return "Field '" + Key + "' is not an http(s) address";
                 }

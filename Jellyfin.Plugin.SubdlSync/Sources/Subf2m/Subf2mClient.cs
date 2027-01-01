@@ -120,8 +120,8 @@ public sealed class Subf2mClient
         string[] blocks = Regex.Split(html, "<h2[^>]*>");
         foreach (string block in blocks.Skip(1))
         {
-            int ende = block.IndexOf("</h2>", StringComparison.Ordinal);
-            string art = ende > 0 ? WithoutMarkup(block[..ende]) : string.Empty;
+            int endTicks = block.IndexOf("</h2>", StringComparison.Ordinal);
+            string art = endTicks > 0 ? WithoutMarkup(block[..endTicks]) : string.Empty;
             foreach (Match m in HitLinkRegex.Matches(block))
             {
                 string slug = m.Groups[1].Value[(m.Groups[1].Value.LastIndexOf('/') + 1)..];
@@ -378,7 +378,7 @@ public sealed class Subf2mClient
         ArgumentNullException.ThrowIfNull(entry);
         string url = BaseUrl + "/subtitles/" + entry.Slug + "/" + entry.SiteCode + "/"
             + entry.Id + "/download";
-        using var response = await SendeAsync(url, ct).ConfigureAwait(false);
+        using var response = await SendRequestAsync(url, ct).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         if (!response.IsSuccessStatusCode)
         {
@@ -404,10 +404,10 @@ public sealed class Subf2mClient
             {
                 using var archiv = new ZipArchive(new MemoryStream(raw), ZipArchiveMode.Read);
                 var files = new List<Subf2mFile>();
-                int imZip = 0;
+                int inZipCount = 0;
                 foreach (ZipArchiveEntry entryInZip in archiv.Entries)
                 {
-                    imZip++;
+                    inZipCount++;
                     if (entryInZip.FullName.EndsWith('/'))
                     {
                         continue;
@@ -424,7 +424,7 @@ public sealed class Subf2mClient
                     files.Add(new Subf2mFile(entryInZip.Name, puffer.ToArray()));
                 }
 
-                return (files, imZip, LastStatus, imZip > 1 ? raw : null);
+                return (files, inZipCount, LastStatus, inZipCount > 1 ? raw : null);
             }
             catch (InvalidDataException)
             {
@@ -459,11 +459,11 @@ public sealed class Subf2mClient
         {
             if (m.Groups[1].Success)
             {
-                yield return "S" + Zahl(m.Groups[1].Value) + "E" + Zahl(m.Groups[2].Value);
+                yield return "S" + NumberOf(m.Groups[1].Value) + "E" + NumberOf(m.Groups[2].Value);
             }
             else
             {
-                yield return "S" + Zahl(m.Groups[3].Value) + "E" + Zahl(m.Groups[4].Value);
+                yield return "S" + NumberOf(m.Groups[3].Value) + "E" + NumberOf(m.Groups[4].Value);
             }
         }
     }
@@ -475,7 +475,7 @@ public sealed class Subf2mClient
     {
         try
         {
-            using var response = await SendeAsync(BaseUrl + "/", ct).ConfigureAwait(false);
+            using var response = await SendRequestAsync(BaseUrl + "/", ct).ConfigureAwait(false);
             LastStatus = (int)response.StatusCode;
             return LastStatus;
         }
@@ -486,7 +486,7 @@ public sealed class Subf2mClient
         }
     }
 
-    private static string Zahl(string text)
+    private static string NumberOf(string text)
         => int.Parse(text, CultureInfo.InvariantCulture).ToString("00", CultureInfo.InvariantCulture);
 
     private static string WithoutMarkup(string html)
@@ -516,7 +516,7 @@ public sealed class Subf2mClient
             url,
             async token =>
             {
-                using var response = await SendeAsync(url, token).ConfigureAwait(false);
+                using var response = await SendRequestAsync(url, token).ConfigureAwait(false);
                 int stand = (int)response.StatusCode;
                 if (!response.IsSuccessStatusCode)
                 {
@@ -532,7 +532,7 @@ public sealed class Subf2mClient
         return geholt.Body;
     }
 
-    private async Task<HttpResponseMessage> SendeAsync(string url, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendRequestAsync(string url, CancellationToken ct)
     {
         // QA-05 (CodeQL cs/local-not-disposed): the request was never released. After
         // SendAsync completes it holds only headers and address — exactly then it is

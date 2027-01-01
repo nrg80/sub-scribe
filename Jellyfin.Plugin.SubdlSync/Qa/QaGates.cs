@@ -418,10 +418,10 @@ public static class QaGates
     /// <param name="tag">The language tag the container gave the stream.</param>
     /// <param name="content">The subtitle text.</param>
     /// <returns>Replacement language, or null when the tag stands.</returns>
-    public static string? CorrectedLanguage(string tag, string content)
+    public static string? CorrectedLanguage(string dayName, string content)
     {
         string? detected = DetectLanguage(content);
-        if (detected == null || IsFamilyMatch(tag, detected))
+        if (detected == null || IsFamilyMatch(dayName, detected))
         {
             return null;
         }

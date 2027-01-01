@@ -181,7 +181,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // migration, then the sum — and if the journal knows nothing at all, the row remains the
         // answer, as before.
         Pipeline.StatisticsLedger.EnsureBaseline(db);
-        if (!Pipeline.StatisticsLedger.HatEreignisse(db))
+        if (!Pipeline.StatisticsLedger.HasEvents(db))
         {
             return row;
         }
@@ -270,7 +270,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // a second time (retry, restart in the middle of writing), the primary key
         // creates no second row — and the sum row is then not touched at all.
         string operation = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
-        var deltas = new (string column, long Wert)[]
+        var deltas = new (string column, long DeltaValue)[]
         {
             ("Uploaded", uploaded), ("Downloaded", downloaded),
             ("RejectedDownload", rejectedDownload), ("RejectedUpload", rejectedUpload),
@@ -335,9 +335,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 var previous = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(storedValue);
                 if (previous is not null)
                 {
-                    foreach (var paar in previous)
+                    foreach (var pairItem in previous)
                     {
-                        stand[paar.Key] = paar.Value;
+                        stand[pairItem.Key] = pairItem.Value;
                     }
                 }
             }
@@ -347,9 +347,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             }
         }
 
-        foreach (var paar in added)
+        foreach (var pairItem in added)
         {
-            stand[paar.Key] = (stand.TryGetValue(paar.Key, out int soFar) ? soFar : 0) + paar.Value;
+            stand[pairItem.Key] = (stand.TryGetValue(pairItem.Key, out int soFar) ? soFar : 0) + pairItem.Value;
         }
 
         return stand;

@@ -147,7 +147,7 @@ public sealed class SubsourceClient
 
             foreach (JsonElement entry in data.EnumerateArray())
             {
-                int movieId = Zahl(entry, "movieId");
+                int movieId = NumberOf(entry, "movieId");
                 if (movieId <= 0)
                 {
                     continue;
@@ -157,10 +157,10 @@ public sealed class SubsourceClient
                     movieId,
                     Text(entry, "title") ?? string.Empty,
                     Text(entry, "type") ?? string.Empty,
-                    Zahl(entry, "season"),
+                    NumberOf(entry, "season"),
                     Text(entry, "imdbId"),
-                    Zahl(entry, "releaseYear"),
-                    Zahl(entry, "subtitleCount")));
+                    NumberOf(entry, "releaseYear"),
+                    NumberOf(entry, "subtitleCount")));
             }
         }
         catch (JsonException ex)
@@ -212,7 +212,7 @@ public sealed class SubsourceClient
             if (root.TryGetProperty("pagination", out JsonElement pagination)
                 && pagination.ValueKind == JsonValueKind.Object)
             {
-                pages = Zahl(pagination, "pages");
+                pages = NumberOf(pagination, "pages");
             }
 
             if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
@@ -222,7 +222,7 @@ public sealed class SubsourceClient
 
             foreach (JsonElement entry in data.EnumerateArray())
             {
-                int subtitleId = Zahl(entry, "subtitleId");
+                int subtitleId = NumberOf(entry, "subtitleId");
                 if (subtitleId <= 0)
                 {
                     continue;
@@ -230,14 +230,14 @@ public sealed class SubsourceClient
 
                 eintraege.Add(new SubsourceEntry(
                     subtitleId,
-                    Zahl(entry, "movieId"),
+                    NumberOf(entry, "movieId"),
                     Text(entry, "language") ?? string.Empty,
-                    Lesen(entry, "releaseInfo"),
+                    ReadFrom(entry, "releaseInfo"),
                     entry.TryGetProperty("hearingImpaired", out JsonElement hi)
                         && hi.ValueKind == JsonValueKind.True,
-                    Zahl(entry, "files"),
+                    NumberOf(entry, "files"),
                     Rate(entry, "framerate"),
-                    Zahl(entry, "downloads")));
+                    NumberOf(entry, "downloads")));
             }
         }
         catch (JsonException ex)
@@ -351,18 +351,18 @@ public sealed class SubsourceClient
         request.Headers.TryAddWithoutValidation(ApiKeyHeader, ApiKey);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
 
-        string adresse = BaseUrl + path;
-        DebugTrace?.Invoke(SiteTrace.Call("GET", adresse));
+        string requestUrl = BaseUrl + path;
+        DebugTrace?.Invoke(SiteTrace.Call("GET", requestUrl));
 
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         byte[] body = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
 
-        int fenster = SubsourceBackoff.WindowOf(Header(response, "x-ratelimit-window"));
-        DateTime? frist = ResetOf(Header(response, "x-ratelimit-reset"));
+        int windowList = SubsourceBackoff.WindowOf(Header(response, "x-ratelimit-window"));
+        DateTime? deadlineValue = ResetOf(Header(response, "x-ratelimit-reset"));
 
         DebugTrace?.Invoke(SiteTrace.Response(
-            "GET", adresse, LastStatus,
+            "GET", requestUrl, LastStatus,
             LastStatus == 200
                 ? body.Length.ToString(CultureInfo.InvariantCulture) + " bytes"
                 : null));
@@ -372,16 +372,16 @@ public sealed class SubsourceClient
         return new Raw(
             LastStatus,
             body,
-            fenster,
-            frist,
+            windowList,
+            deadlineValue,
             ReasonOf(body),
             string.IsNullOrWhiteSpace(Header(response, "content-disposition"))
                 ? null
                 : FileNameOf(Header(response, "content-disposition")),
-            Zahl(Header(response, "x-ratelimit-remaining-hour")),
-            Zahl(Header(response, "x-ratelimit-remaining-day")),
-            Zahl(Header(response, "x-ratelimit-limit-hour")),
-            Zahl(Header(response, "x-ratelimit-limit-day")));
+            NumberOf(Header(response, "x-ratelimit-remaining-hour")),
+            NumberOf(Header(response, "x-ratelimit-remaining-day")),
+            NumberOf(Header(response, "x-ratelimit-limit-hour")),
+            NumberOf(Header(response, "x-ratelimit-limit-day")));
     }
 
     /// <summary>
@@ -480,7 +480,7 @@ public sealed class SubsourceClient
     /// </summary>
     /// <param name="value">The value of the header, or null.</param>
     /// <returns>The number, or null.</returns>
-    private static int? Zahl(string? value)
+    private static int? NumberOf(string? value)
         => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) ? number : null;
 
     private static DateTime? ResetOf(string? value)
@@ -488,8 +488,8 @@ public sealed class SubsourceClient
             value,
             CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
-            out DateTime frist)
-            ? frist
+            out DateTime deadlineValue)
+            ? deadlineValue
             : null;
 
     /// <summary>The file name from <c>content-disposition</c> —</summary>
@@ -503,15 +503,15 @@ public sealed class SubsourceClient
         }
 
         int start = value.IndexOf('"', StringComparison.Ordinal);
-        int ende = start < 0 ? -1 : value.IndexOf('"', start + 1);
-        return start >= 0 && ende > start ? value[(start + 1)..ende] : null;
+        int endTicks = start < 0 ? -1 : value.IndexOf('"', start + 1);
+        return start >= 0 && endTicks > start ? value[(start + 1)..endTicks] : null;
     }
 
     /// <summary>A number from a JSON object; 0 when it is missing or not a number.</summary>
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The number.</returns>
-    private static int Zahl(JsonElement objekt, string name)
+    private static int NumberOf(JsonElement objekt, string name)
         => objekt.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number
             && value.TryGetInt32(out int number)
             ? number
@@ -558,7 +558,7 @@ public sealed class SubsourceClient
     /// <param name="objekt">The object.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The strings in the source's order.</returns>
-    private static IReadOnlyList<string> Lesen(JsonElement objekt, string name)
+    private static IReadOnlyList<string> ReadFrom(JsonElement objekt, string name)
     {
         if (!objekt.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
         {

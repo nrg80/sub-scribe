@@ -299,12 +299,12 @@ public sealed class SourceRegistry
 
         // SR-12: the account upkeep stands next to the four jobs. Today only SubDL can do it —
         // tvsubtitles carries no submission list, moviesubtitles has no upload.
-        var pflege = new ISourceMaintenance[]
+        var care = new ISourceMaintenance[]
         {
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
-        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings), wyzie);
+        return new SourceRegistry(gehoert, care, StatusEngines(context, subdlSettings), wyzie);
     }
 
     /// <summary>
@@ -320,13 +320,13 @@ public sealed class SourceRegistry
         ArgumentNullException.ThrowIfNull(context);
 
         var subdlSettings = Settings(context, SubdlEngine.SourceKey, SubdlEngine.Declared);
-        var pflege = new ISourceMaintenance[]
+        var care = new ISourceMaintenance[]
         {
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
         _ = config;
-        return new SourceRegistry(Array.Empty<ISourceEngine>(), pflege, StatusEngines(context, subdlSettings));
+        return new SourceRegistry(Array.Empty<ISourceEngine>(), care, StatusEngines(context, subdlSettings));
     }
 
     /// <summary>

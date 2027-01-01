@@ -611,10 +611,10 @@ public sealed class ContentHashRegistry : IDisposable
             _db.Files.Upsert(previous);
             moved++;
 
-            foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
+            foreach (var trackRow in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
             {
-                spur.MediaHash = newHash;
-                _db.Tracks.Upsert(spur);
+                trackRow.MediaHash = newHash;
+                _db.Tracks.Upsert(trackRow);
         InvalidateCaches();
                 moved++;
             }
@@ -669,40 +669,40 @@ public sealed class ContentHashRegistry : IDisposable
         var targetTracks = _db.Tracks.FindWhere(t => t.MediaHash == newHash);
         var targetWagon = _db.Sidecars.FindWhere(s => s.MediaHash == newHash);
 
-        foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
+        foreach (var trackRow in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(previous.FileId)))
         {
-            _db.Tracks.Remove(spur);
+            _db.Tracks.Remove(trackRow);
             moved++;
 
             // The same container track is already described under the new hash: a rewrite adds
             // no tracks, the position is the identity of the track WITHIN the file. The
             // younger row applies, the old one drops — nothing is lost that does not already stand there.
-            if (targetTracks.Any(t => t.SubPos == spur.SubPos))
+            if (targetTracks.Any(t => t.SubPos == trackRow.SubPos))
             {
                 continue;
             }
 
             // ST-20/ST-19: the track id carries its file, and the container holds the membership —
             // neither travels with a copy, it is pulled along below.
-            string segment = ScribeIds.TrackPartOf(spur.TrackId);
+            string segment = ScribeIds.TrackPartOf(trackRow.TrackId);
             var kopie = new TrackEntity
             {
                 TrackId = ScribeIds.TrackIdOf(kollision.FileId, segment),
-                TrackNumber = spur.TrackNumber,
+                TrackNumber = trackRow.TrackNumber,
                 MediaHash = newHash,
-                SubPos = spur.SubPos,
-                Language = spur.Language,
-                HearingImpaired = spur.HearingImpaired,
-                Forced = spur.Forced,
-                ContentHash = spur.ContentHash,
-                Status = spur.Status,
-                Reason = spur.Reason,
-                StatusAt = spur.StatusAt,
-                Origin = spur.Origin,
-                DetectionAttemptedAt = spur.DetectionAttemptedAt,
-                DetectionOutcome = spur.DetectionOutcome,
-                Created = spur.Created,
-                LastSeen = spur.LastSeen,
+                SubPos = trackRow.SubPos,
+                Language = trackRow.Language,
+                HearingImpaired = trackRow.HearingImpaired,
+                Forced = trackRow.Forced,
+                ContentHash = trackRow.ContentHash,
+                Status = trackRow.Status,
+                Reason = trackRow.Reason,
+                StatusAt = trackRow.StatusAt,
+                Origin = trackRow.Origin,
+                DetectionAttemptedAt = trackRow.DetectionAttemptedAt,
+                DetectionOutcome = trackRow.DetectionOutcome,
+                Created = trackRow.Created,
+                LastSeen = trackRow.LastSeen,
             };
 
             // In the number range of the TARGET file the identifier is free only if it has not yet
@@ -1063,8 +1063,8 @@ public sealed class ContentHashRegistry : IDisposable
 
         // CF-20: via the index instead of per single access. The seeder asks for the same tracks
         // several times per episode; the single access searched the whole table every time.
-        return TracksByHash().TryGetValue(mediaHash!, out var spuren)
-            ? spuren.Find(x => x.SubPos == subPos)
+        return TracksByHash().TryGetValue(mediaHash!, out var trackList)
+            ? trackList.Find(x => x.SubPos == subPos)
             : null;
     }
 
@@ -1392,14 +1392,14 @@ public sealed class ContentHashRegistry : IDisposable
     /// <summary>CF-20: the question whether the positions are done.</summary>
     public bool ArePositionsTerminalFor(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
     {
-        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             return ArePositionsTerminalForGemessen(mediaHash, positions, provider);
         }
         finally
         {
-            _terminalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _terminalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickWatch;
             _terminalN++;
         }
     }
@@ -1737,7 +1737,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// </summary>
     /// <param name="provider">The source.</param>
     /// <returns>True when this source is the main search.</returns>
-    private static bool IstHauptsuche(SubtitleProvider provider)
+    private static bool IsPrimarySearch(SubtitleProvider provider)
         => Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.IsMainSearch ?? false;
 
     private static string SourceInfo(SubtitleProvider provider)
@@ -1874,14 +1874,14 @@ public sealed class ContentHashRegistry : IDisposable
     /// <summary>CF-20: the question how many pairs are known.</summary>
     public int CountKnownPairsFor(string? mediaHash, SubtitleProvider provider)
     {
-        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             return CountKnownPairsForGemessen(mediaHash, provider);
         }
         finally
         {
-            _pairsTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _pairsTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickWatch;
             _pairsN++;
         }
     }
@@ -2443,7 +2443,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         // TM-13: an `uploaded` row WITHOUT any source marker comes from the time before the
         // two-source chain and hence from SubDL — for tvst it does not count.
-        return IstHauptsuche(provider)
+        return IsPrimarySearch(provider)
                && row.Status == SubtitleStatus.Uploaded
                && !AnySourceClosed(row.MediaHash, row.Language, row.HearingImpaired ?? false);
     }
@@ -3261,7 +3261,7 @@ public sealed class ContentHashRegistry : IDisposable
         // the migration lifted into the matrix, where it already closes the marker above. What remains is the
         // TM-13 rule: an `uploaded` row without any source marker counts for SubDL (before the
         // two-source chain SubDL was the only target).
-        if (!IstHauptsuche(provider) || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))
+        if (!IsPrimarySearch(provider) || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))
         {
             return false;
         }
@@ -3603,14 +3603,14 @@ public sealed class ContentHashRegistry : IDisposable
 
     public bool IsCompleteFor(string? mediaHash, SubtitleProvider provider, string? signature)
     {
-        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        long tickWatch = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             return IsCompleteForGemessen(mediaHash, provider, signature);
         }
         finally
         {
-            _completeTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _completeTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickWatch;
             _completeN++;
         }
     }
@@ -3881,7 +3881,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>The positions for which this source has nothing final yet.</returns>
     public List<int> OpenPositionsFor(string? mediaHash, SubtitleProvider provider, IEnumerable<int> positions)
     {
-        var offen = new List<int>();
+        var pendingList = new List<int>();
         if (string.IsNullOrEmpty(mediaHash))
         {
             return positions.ToList();
@@ -3890,18 +3890,18 @@ public sealed class ContentHashRegistry : IDisposable
         // UP-36: a source without an upload path holds nothing open.
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
-            return offen;
+            return pendingList;
         }
 
         foreach (int pos in positions.Distinct())
         {
             if (!IsEmbedTerminalFor(mediaHash, pos, provider))
             {
-                offen.Add(pos);
+                pendingList.Add(pos);
             }
         }
 
-        return offen;
+        return pendingList;
     }
 
     /// <summary>
@@ -4440,10 +4440,10 @@ public sealed class ContentHashRegistry : IDisposable
                 // UP-43: TrackIds contain '#' as a segment separator; FindById evaluates it
                 // and does not find the row. The unique search via the business key
                 // is the correct way here.
-                var spur = _db.Tracks.FindOneWhere(x => x.TrackId == row.TrackId);
-                if (spur != null)
+                var trackRow = _db.Tracks.FindOneWhere(x => x.TrackId == row.TrackId);
+                if (trackRow != null)
                 {
-                    _db.Tracks.Remove(spur);
+                    _db.Tracks.Remove(trackRow);
                     removed++;
                 }
             }
@@ -4489,10 +4489,10 @@ public sealed class ContentHashRegistry : IDisposable
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string part in (roh ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
-                int gleich = part.IndexOf('=', StringComparison.Ordinal);
-                if (gleich > 0)
+                int equal = part.IndexOf('=', StringComparison.Ordinal);
+                if (equal > 0)
                 {
-                    map[part[..gleich]] = part[(gleich + 1)..];
+                    map[part[..equal]] = part[(equal + 1)..];
                 }
             }
 
@@ -4500,12 +4500,12 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var combined = Teile(left);
-        foreach (var paar in Teile(right))
+        foreach (var pairItem in Teile(right))
         {
-            if (!combined.TryGetValue(paar.Key, out string? isPresent)
-                || string.CompareOrdinal(paar.Value, isPresent) > 0)
+            if (!combined.TryGetValue(pairItem.Key, out string? isPresent)
+                || string.CompareOrdinal(pairItem.Value, isPresent) > 0)
             {
-                combined[paar.Key] = paar.Value;
+                combined[pairItem.Key] = pairItem.Value;
             }
         }
 

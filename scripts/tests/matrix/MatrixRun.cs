@@ -574,25 +574,25 @@ internal static class Program
                 // WritePackMark has no UploadedId parameter for the pack: the container id
                 // lands in the id column of the reference. tvst gives NO id back for the upload
                 // (TM-19), so the reference is absent there.
-                bool kennung = Is(source, SourceStore.Subdl)
+                bool idValue = Is(source, SourceStore.Subdl)
                     ? reference != null
                       && string.Equals(reference.DownloadSourceId, downloadId, StringComparison.Ordinal)
                       && IdFormOk(source, true, downloadId, siteLang)
                       && reference.UploadedId is null
                     : reference == null;
-                Check(kennung, cell + ": the container id sits on the reference"
+                Check(idValue, cell + ": the container id sits on the reference"
                                + (Is(source, SourceStore.Subdl) ? " (upload.UploadedId stays empty for packs)" : " (the source gives none back)"),
                     "reference=" + (reference?.DownloadSourceId ?? "none") + ", uploadedId=" + (reference?.UploadedId ?? "empty"));
             }
             else
             {
                 // SubDL names the upload id (n_id); tvst/msub give none back.
-                bool kennung = Is(source, SourceStore.Subdl)
+                bool idValue = Is(source, SourceStore.Subdl)
                     ? reference != null
                       && string.Equals(reference.UploadedId, ownUploadId, StringComparison.Ordinal)
                       && ownUploadId.Length == 10
                     : reference == null;
-                Check(kennung, cell + ": " + (Is(source, SourceStore.Subdl)
+                Check(idValue, cell + ": " + (Is(source, SourceStore.Subdl)
                         ? "reference.UploadedId carries the own upload id"
                         : "the source gives no upload id back — UploadedId stays empty"),
                     "uploadedId=" + (reference?.UploadedId ?? "empty"));

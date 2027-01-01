@@ -56,7 +56,7 @@ public class ScribeDiagnosticsController : ControllerBase
             // CF-23: this endpoint only READS. That is why it takes the rows without tracking — otherwise
             // it would hang around 13,000 rows permanently in the shared context (CF-23: 31,117 tracked
             // rows measured). The clock beside it is for the debug line at the end.
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            var clockWatch = System.Diagnostics.Stopwatch.StartNew();
             var readCounts = 0;
 
             var counters = db.Counters.ReadOnlySnapshot();
@@ -167,13 +167,13 @@ public class ScribeDiagnosticsController : ControllerBase
             // CF-23: one debug line per call — how many rows were read, how long it took and
             // how many rows the context tracks afterwards. Without it the log only says THAT someone reported,
             // not what the call cost.
-            uhr.Stop();
+            clockWatch.Stop();
             Pipeline.LogUtil.Detail(
                 plugin.Configuration.LogMode,
                 _logger,
                 "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (CF-23)",
                 readCounts,
-                uhr.ElapsedMilliseconds,
+                clockWatch.ElapsedMilliseconds,
                 TrackedRowCount(db.Context));
 
             return Ok(result);

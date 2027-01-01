@@ -90,9 +90,9 @@ internal static class LibraryWalk
             var ids = Identifiers(libraryManager, folder, scope, logger, blockSize);
             for (int start = 0; start < ids.Count; start += blockSize)
             {
-                int ende = Math.Min(ids.Count, start + blockSize);
-                var block = new List<BaseItem>(ende - start);
-                for (int k = start; k < ende; k++)
+                int endTicks = Math.Min(ids.Count, start + blockSize);
+                var block = new List<BaseItem>(endTicks - start);
+                for (int k = start; k < endTicks; k++)
                 {
                     var item = libraryManager.GetItemById(ids[k]);
                     if (item is null || string.IsNullOrWhiteSpace(item.Path) || !scope.Contains(item))

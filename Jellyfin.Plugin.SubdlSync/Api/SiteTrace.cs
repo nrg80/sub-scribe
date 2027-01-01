@@ -92,9 +92,9 @@ public static class SiteTrace
             return string.Empty;
         }
 
-        int frage = url.IndexOf('?', StringComparison.Ordinal);
+        int question = url.IndexOf('?', StringComparison.Ordinal);
         int raute = url.IndexOf('#', StringComparison.Ordinal);
-        int schnitt = frage < 0 ? raute : (raute < 0 ? frage : Math.Min(frage, raute));
+        int schnitt = question < 0 ? raute : (raute < 0 ? question : Math.Min(question, raute));
         if (schnitt >= 0)
         {
             url = url[..schnitt];

@@ -71,16 +71,16 @@ public static class SeasonPurge
             var fileIds = files.Select(f => f.FileId).ToList();
 
             // ---- tracks and accessories carry the file identifier in their own key ----------
-            var spuren = new List<TrackEntity>();
+            var trackList = new List<TrackEntity>();
             var attachments = new List<SidecarEntity>();
             foreach (string fileId in fileIds)
             {
                 string praefix = fileId;
-                spuren.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(praefix)).ToList());
+                trackList.AddRange(db.TrackRows.Where(t => t.TrackId.StartsWith(praefix)).ToList());
                 attachments.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(praefix)).ToList());
             }
 
-            var trackIds = spuren.Select(t => t.TrackId).ToList();
+            var trackIds = trackList.Select(t => t.TrackId).ToList();
 
             // ---- the marker matrix hangs on the file OR track key --------------------------
             var wasUploaded = db.UploadRows
@@ -116,7 +116,7 @@ public static class SeasonPurge
             // ---- refusals hang on the media hash, not on the season --------------------------
             var hashes = files.Where(f => !string.IsNullOrWhiteSpace(f.OsHash))
                 .Select(f => f.OsHash!.Trim().ToLowerInvariant())
-                .Concat(spuren.Where(t => !string.IsNullOrWhiteSpace(t.MediaHash))
+                .Concat(trackList.Where(t => !string.IsNullOrWhiteSpace(t.MediaHash))
                     .Select(t => t.MediaHash.Trim().ToLowerInvariant()))
                 .Where(h => h.Length > 0)
                 .Distinct(StringComparer.Ordinal)
@@ -135,7 +135,7 @@ public static class SeasonPurge
             var titleFailure = db.TitleFailureRows.Where(r => r.Id.EndsWith(titleEnd)).ToList();
 
             numbers["files"] = files.Count;
-            numbers["tracks"] = spuren.Count;
+            numbers["tracks"] = trackList.Count;
             numbers["sidecars"] = attachments.Count;
             numbers["uploads"] = wasUploaded.Count;
             numbers["references"] = verweise.Count;
@@ -157,7 +157,7 @@ public static class SeasonPurge
                 db.UploadRows.RemoveRange(wasUploaded);
                 db.ReferenceRows.RemoveRange(verweise);
                 db.SidecarRows.RemoveRange(attachments);
-                db.TrackRows.RemoveRange(spuren);
+                db.TrackRows.RemoveRange(trackList);
                 db.Set<PackTrackEntity>().RemoveRange(members);
                 db.PackRows.RemoveRange(packs);
                 db.PackSeasonRows.RemoveRange(urteile);
