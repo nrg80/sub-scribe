@@ -138,7 +138,7 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
         Check(pipe.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal)
               && pipe.Contains("MemberName: sibling.Name", StringComparison.Ordinal)
-            && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _ablage)", StringComparison.Ordinal),
+            && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _store)", StringComparison.Ordinal),
             "and takes them out of the archive it already holds");
         Check(pipe.Contains("next file of the same archive accepted", StringComparison.Ordinal),
             "an accepted sibling is named in the log, not swapped in silently");
@@ -326,7 +326,7 @@ internal static class Program
         Check(reg.Contains("public bool HasPack(", StringComparison.Ordinal)
               && reg.Contains("string source, string? signature = null)", StringComparison.Ordinal),
             "the pack door asks for the version of the season, not only whether a mark exists");
-        Check(reg.Contains("private bool FassungPasst(", StringComparison.Ordinal)
+        Check(reg.Contains("private bool FassungFits(", StringComparison.Ordinal)
               && reg.Contains("?.Signature;", StringComparison.Ordinal),
             "and it compares the stored member signature with the one of this run");
         Check(reg.Contains("public bool ResetPackMark(", StringComparison.Ordinal)
@@ -745,7 +745,7 @@ internal static class Program
         Check(reg.Contains("GetPack(imdbId, season, language, hearingImpaired, source) is { } row", StringComparison.Ordinal)
               && reg.Contains("&& string.IsNullOrWhiteSpace(row.RefusalReason)", StringComparison.Ordinal),
             "SR-06: a refused row is not a pack — \"is this season packed?\" says no");
-        Check(reg.Contains("&& FassungPasst(imdbId, season, language, hearingImpaired, source, signature);", StringComparison.Ordinal),
+        Check(reg.Contains("&& FassungFits(imdbId, season, language, hearingImpaired, source, signature);", StringComparison.Ordinal),
             "SR-28: and a note that belongs to another version of the season does not count either");
 
         // ST-19/ST-19: both pack cards read the source table (filtered per source) and leave out a

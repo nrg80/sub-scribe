@@ -790,7 +790,7 @@ public static class OffsetFit
         }
 
         int nFit = scoredStarts.Length;
-        var jeZeile = new double[nFit];
+        var jeLine = new double[nFit];
         var occupied = new bool[nFit];
         var segmente = new List<(int Lo, int Hi, int State)>();
         var fenster = new List<(double Ab, double Bis, double Versatz)>();
@@ -848,16 +848,16 @@ public static class OffsetFit
             double mean = m / n;
             double var = Math.Max((q - (n * mean * mean)) / (n - 1), 0.0);
             double se = Math.Sqrt(var / n);
-            double tFenster = se > 0 ? mean / se : 0.0;
+            double tWindow = se > 0 ? mean / se : 0.0;
 
-            if (tFenster < DeployZ)
+            if (tWindow < DeployZ)
             {
                 continue;
             }
 
             foreach (int c in idx)
             {
-                jeZeile[c] = States[best];
+                jeLine[c] = States[best];
                 occupied[c] = true;
             }
 
@@ -873,10 +873,10 @@ public static class OffsetFit
         var stabil = new List<(double Ab, double Bis, double Versatz)>();
         foreach ((double ab, double bis, double versatz) in fenster)
         {
-            foreach ((double ab2, double bis2, double versatz2) in fenster)
+            foreach ((double ab2, double bis2, double offset2) in fenster)
             {
                 bool overlapsWith = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
-                if (overlapsWith && Math.Abs(versatz - versatz2) <= LocalAgreeToleranceSec)
+                if (overlapsWith && Math.Abs(versatz - offset2) <= LocalAgreeToleranceSec)
                 {
                     stabil.Add((ab, bis, versatz));
                     break;
@@ -905,7 +905,7 @@ public static class OffsetFit
             foreach ((double ab, double bis, double versatz) in stabil)
             {
                 if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
-                    && Math.Abs(jeZeile[c] - versatz) <= LocalAgreeToleranceSec)
+                    && Math.Abs(jeLine[c] - versatz) <= LocalAgreeToleranceSec)
                 {
                     deckend.Add(versatz);
                 }
@@ -914,29 +914,29 @@ public static class OffsetFit
             if (deckend.Count == 0)
             {
                 occupied[c] = false;
-                jeZeile[c] = 0;
+                jeLine[c] = 0;
             }
             else
             {
-                jeZeile[c] = deckend.Count % 2 == 1
+                jeLine[c] = deckend.Count % 2 == 1
                     ? deckend[deckend.Count / 2]
                     : (deckend[(deckend.Count / 2) - 1] + deckend[deckend.Count / 2]) / 2.0;
-                jeZeile[c] = States[StateOf(jeZeile[c])];
+                jeLine[c] = States[StateOf(jeLine[c])];
             }
         }
 
         segmente.Clear();
         for (int c = 0; c < nFit; c++)
         {
-            if (occupied[c] && (c == 0 || !occupied[c - 1] || Math.Abs(jeZeile[c] - jeZeile[c - 1]) > 1e-9))
+            if (occupied[c] && (c == 0 || !occupied[c - 1] || Math.Abs(jeLine[c] - jeLine[c - 1]) > 1e-9))
             {
                 int bis = c;
-                while (bis + 1 < nFit && occupied[bis + 1] && Math.Abs(jeZeile[bis + 1] - jeZeile[c]) <= 1e-9)
+                while (bis + 1 < nFit && occupied[bis + 1] && Math.Abs(jeLine[bis + 1] - jeLine[c]) <= 1e-9)
                 {
                     bis++;
                 }
 
-                segmente.Add((c, bis + 1, StateOf(jeZeile[c])));
+                segmente.Add((c, bis + 1, StateOf(jeLine[c])));
             }
         }
 
@@ -956,7 +956,7 @@ public static class OffsetFit
                 last++;
             }
 
-            eff[c] = last >= 0 && occupied[last] ? jeZeile[last] : 0.0;
+            eff[c] = last >= 0 && occupied[last] ? jeLine[last] : 0.0;
         }
 
         int guardCount = GuardOrder(allStarts, allEnds, eff);

@@ -134,10 +134,10 @@ public static class SourceMatrixMigration
             // ST-19: the two remnants that do NOT come from the wide columns. Reading happens BEFORE the
             // transaction (like everything else), writing happens inside it — after the fill, so that a
             // target row already stands and only its cell is filled.
-            var idWerte = oldColumns.Any(a => a.Column == SubdlIdColumn)
-                ? LeseSubdlIds(conn)
+            var idValues = oldColumns.Any(a => a.Column == SubdlIdColumn)
+                ? ReadSubdlIds(conn)
                 : new List<LegacyIdValue>();
-            var legacyMarks = marksTable ? LeseSourceMarks(conn) : new List<LegacyMark>();
+            var legacyMarks = marksTable ? ReadSourceMarks(conn) : new List<LegacyMark>();
 
 // ST-13
             Checkpoint(conn);
@@ -194,9 +194,9 @@ public static class SourceMatrixMigration
             // ST-19: the two remnants of the second legacy set move into the matrix FIRST — the id column
             // and the legacy table —, and only then do they fall. Order and transaction are the
             // whole rule: what has not arrived is not deleted.
-            var (idsAdopted, idKonflikte) = AdoptSubdlIds(conn, tx, idWerte);
+            var (idsAdopted, idKonflikte) = AdoptSubdlIds(conn, tx, idValues);
             var (marksAdopted, marksNew) = AdoptSourceMarks(conn, tx, legacyMarks);
-            int unplatziert = idWerte.Count(w => w.Unplaced) + legacyMarks.Count(m => m.Unplaced);
+            int unplatziert = idValues.Count(w => w.Unplaced) + legacyMarks.Count(m => m.Unplaced);
 
             // ST-19: the legacy columns FALL — in the same transaction that wrote the marks.
             // After that every verdict exists exactly once: in `source_matrix`.
@@ -324,8 +324,8 @@ public static class SourceMatrixMigration
             return 0;
         }
 
-        bool hatMedia = TableExists(conn, "media");
-        string join = hatMedia ? " LEFT JOIN media m ON m.Id = e.MediaHash" : string.Empty;
+        bool hasMedia = TableExists(conn, "media");
+        string join = hasMedia ? " LEFT JOIN media m ON m.Id = e.MediaHash" : string.Empty;
 
         string Select(string column, string alias = "e") => ColumnExists(conn, table, column) ? alias + "." + column : "NULL";
 
@@ -338,10 +338,10 @@ public static class SourceMatrixMigration
             ("SubPos", sidecar ? "NULL" : Select("SubPos")),
             ("Language", Select("Language")),
             ("HearingImpaired", Select("HearingImpaired")),
-            ("ImdbId", sidecar ? Select("ImdbId") : (hatMedia ? "m.ImdbId" : "NULL")),
-            ("TmdbId", sidecar ? Select("TmdbId") : (hatMedia ? "m.TmdbId" : "NULL")),
-            ("Season", sidecar ? Select("Season") : (hatMedia ? "m.Season" : "NULL")),
-            ("Episode", sidecar ? Select("Episode") : (hatMedia ? "m.Episode" : "NULL")),
+            ("ImdbId", sidecar ? Select("ImdbId") : (hasMedia ? "m.ImdbId" : "NULL")),
+            ("TmdbId", sidecar ? Select("TmdbId") : (hasMedia ? "m.TmdbId" : "NULL")),
+            ("Season", sidecar ? Select("Season") : (hasMedia ? "m.Season" : "NULL")),
+            ("Episode", sidecar ? Select("Episode") : (hasMedia ? "m.Episode" : "NULL")),
         };
 
         foreach (string source in SourceStore.Sources)
@@ -390,13 +390,13 @@ public static class SourceMatrixMigration
                     }
 
                     var time = values[prefix + "UploadedAt"] as DateTime?;
-                    string? abrufId = values[prefix + "DownloadId"] as string;
+                    string? fetchId = values[prefix + "DownloadId"] as string;
                     string? einsendeId = values[prefix + "UploadId"] as string;
 
                     // ST-19: a row is a mark even when it only carries a submission id
                     // (schema 11 knew no upload time). Until now it counted via the column; now
                     // the id itself counts — what stands here would otherwise be lost with the column.
-                    if (time == null && string.IsNullOrEmpty(abrufId) && string.IsNullOrEmpty(einsendeId))
+                    if (time == null && string.IsNullOrEmpty(fetchId) && string.IsNullOrEmpty(einsendeId))
                     {
                         continue;
                     }
@@ -418,7 +418,7 @@ public static class SourceMatrixMigration
                         SubPos = subPos,
                         HearingImpaired = hi,
                         ClosedAt = time,
-                        SourceId = abrufId,
+                        SourceId = fetchId,
                         UploadId = einsendeId,
                     }, LegacyMatrixKeys.AnchorOf(mediaHash, null));
                 }
@@ -653,10 +653,10 @@ public static class SourceMatrixMigration
     /// position and status, because only the status says whether the id is a submission (<c>uploaded</c>) or
     /// a find.
     /// </summary>
-    private static List<LegacyIdValue> LeseSubdlIds(SqliteConnection conn)
+    private static List<LegacyIdValue> ReadSubdlIds(SqliteConnection conn)
     {
         var values = new List<LegacyIdValue>();
-        bool hatMedia = TableExists(conn, "media");
+        bool hasMedia = TableExists(conn, "media");
 
         foreach (var (table, sidecar) in new[] { ("embeds", false), ("sidecars", true) })
         {
@@ -666,14 +666,14 @@ public static class SourceMatrixMigration
             }
 
             string S(string column) => ColumnExists(conn, table, column) ? "e." + column : "NULL";
-            string join = hatMedia ? " LEFT JOIN media m ON m.Id = e.MediaHash" : string.Empty;
+            string join = hasMedia ? " LEFT JOIN media m ON m.Id = e.MediaHash" : string.Empty;
             string sql =
                 "SELECT e.MediaHash, " + (sidecar ? "-1" : S("SubPos")) + ", " + S("Language") + ", "
                 + S("HearingImpaired") + ", " + S("Status") + ", e." + SubdlIdColumn + ", "
-                + (sidecar ? S("ImdbId") : (hatMedia ? "m.ImdbId" : "NULL")) + ", "
-                + (sidecar ? S("TmdbId") : (hatMedia ? "m.TmdbId" : "NULL")) + ", "
-                + (sidecar ? S("Season") : (hatMedia ? "m.Season" : "NULL")) + ", "
-                + (sidecar ? S("Episode") : (hatMedia ? "m.Episode" : "NULL"))
+                + (sidecar ? S("ImdbId") : (hasMedia ? "m.ImdbId" : "NULL")) + ", "
+                + (sidecar ? S("TmdbId") : (hasMedia ? "m.TmdbId" : "NULL")) + ", "
+                + (sidecar ? S("Season") : (hasMedia ? "m.Season" : "NULL")) + ", "
+                + (sidecar ? S("Episode") : (hasMedia ? "m.Episode" : "NULL"))
                 + " FROM " + table + " e" + join
                 + " WHERE e." + SubdlIdColumn + " IS NOT NULL AND e." + SubdlIdColumn + " <> '';";
 
@@ -704,7 +704,7 @@ public static class SourceMatrixMigration
     /// row its <c>OwnerKey</c> points to. If the owner row is missing, the anchor stays empty and the
     /// row is counted as "not placeable" — it then lives only in the backup.
     /// </summary>
-    private static List<LegacyMark> LeseSourceMarks(SqliteConnection conn)
+    private static List<LegacyMark> ReadSourceMarks(SqliteConnection conn)
     {
         var marks = new List<LegacyMark>();
         if (!TableExists(conn, "source_marks"))
@@ -712,9 +712,9 @@ public static class SourceMatrixMigration
             return marks;
         }
 
-        bool hatEmbeds = TableExists(conn, "embeds");
-        bool hatSidecars = TableExists(conn, "sidecars");
-        bool hatMedia = TableExists(conn, "media");
+        bool hasEmbeds = TableExists(conn, "embeds");
+        bool hasSidecars = TableExists(conn, "sidecars");
+        bool hasMedia = TableExists(conn, "media");
 
         var columns = new List<(string Name, string Expr)>
         {
@@ -723,23 +723,23 @@ public static class SourceMatrixMigration
             ("UploadId", ColumnExists(conn, "source_marks", "UploadId") ? "s.UploadId" : "NULL"),
             ("UploadedAt", ColumnExists(conn, "source_marks", "UploadedAt") ? "s.UploadedAt" : "NULL"),
             ("CompletedAt", ColumnExists(conn, "source_marks", "CompletedAt") ? "s.CompletedAt" : "NULL"),
-            ("EmbedHash", hatEmbeds ? "e.MediaHash" : "NULL"),
-            ("EmbedPos", hatEmbeds ? "e.SubPos" : "NULL"),
-            ("EmbedLang", hatEmbeds ? "e.Language" : "NULL"),
-            ("EmbedHi", hatEmbeds ? "e.HearingImpaired" : "NULL"),
-            ("SideHash", hatSidecars ? "c.MediaHash" : "NULL"),
-            ("SideLang", hatSidecars ? "c.Language" : "NULL"),
-            ("SideHi", hatSidecars ? "c.HearingImpaired" : "NULL"),
-            ("ImdbId", hatMedia ? "m.ImdbId" : "NULL"),
-            ("TmdbId", hatMedia ? "m.TmdbId" : "NULL"),
-            ("Season", hatMedia ? "m.Season" : "NULL"),
-            ("Episode", hatMedia ? "m.Episode" : "NULL"),
+            ("EmbedHash", hasEmbeds ? "e.MediaHash" : "NULL"),
+            ("EmbedPos", hasEmbeds ? "e.SubPos" : "NULL"),
+            ("EmbedLang", hasEmbeds ? "e.Language" : "NULL"),
+            ("EmbedHi", hasEmbeds ? "e.HearingImpaired" : "NULL"),
+            ("SideHash", hasSidecars ? "c.MediaHash" : "NULL"),
+            ("SideLang", hasSidecars ? "c.Language" : "NULL"),
+            ("SideHi", hasSidecars ? "c.HearingImpaired" : "NULL"),
+            ("ImdbId", hasMedia ? "m.ImdbId" : "NULL"),
+            ("TmdbId", hasMedia ? "m.TmdbId" : "NULL"),
+            ("Season", hasMedia ? "m.Season" : "NULL"),
+            ("Episode", hasMedia ? "m.Episode" : "NULL"),
         };
 
         string sql = "SELECT " + string.Join(", ", columns.Select(s => s.Expr)) + " FROM source_marks s"
-                     + (hatEmbeds ? " LEFT JOIN embeds e ON e.Id = s.OwnerKey" : string.Empty)
-                     + (hatSidecars ? " LEFT JOIN sidecars c ON c.Id = s.OwnerKey" : string.Empty)
-                     + (hatMedia ? " LEFT JOIN media m ON m.Id = COALESCE(e.MediaHash, c.MediaHash)" : string.Empty)
+                     + (hasEmbeds ? " LEFT JOIN embeds e ON e.Id = s.OwnerKey" : string.Empty)
+                     + (hasSidecars ? " LEFT JOIN sidecars c ON c.Id = s.OwnerKey" : string.Empty)
+                     + (hasMedia ? " LEFT JOIN media m ON m.Id = COALESCE(e.MediaHash, c.MediaHash)" : string.Empty)
                      + ";";
 
         using var cmd = conn.CreateCommand();
@@ -809,13 +809,13 @@ public static class SourceMatrixMigration
             {
                 // No mark present: the id itself is the proof. The timestamp stays empty —
                 // nothing is invented; for `uploaded` the submission id closes the mark (Mark.IsClosed).
-                FuegeZeileEin(conn, tx, key, value, primaer);
+                FuegeLineOne(conn, tx, key, value, primaer);
                 genommen++;
                 continue;
             }
 
             string? occupied = primaer == "UploadId" ? uploadId : sourceId;
-            if (string.IsNullOrEmpty(occupied) || IstEigeneMarke(occupied))
+            if (string.IsNullOrEmpty(occupied) || IsEigeneMarker(occupied))
             {
                 // Empty or only a self-assigned mark (`own:…`): the real identifier wins — it
                 // is the only one with which the entry can be addressed at the source.
@@ -876,7 +876,7 @@ public static class SourceMatrixMigration
             // proof of the same source and only steps in when no submission time stands.
             DateTime? isClosed = mark.UploadedAt ?? mark.CompletedAt;
 
-            bool hatteZeile = LadeZellen(conn, tx, key).Existiert;
+            bool hatteLine = LadeZellen(conn, tx, key).Existiert;
 
             using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
@@ -906,7 +906,7 @@ public static class SourceMatrixMigration
             cmd.Parameters.AddWithValue("$Written", DateTime.UtcNow);
             cmd.ExecuteNonQuery();
             genommen++;
-            if (!hatteZeile)
+            if (!hatteLine)
             {
                 fresh++;
             }
@@ -946,7 +946,7 @@ public static class SourceMatrixMigration
         cmd.ExecuteNonQuery();
     }
 
-    private static void FuegeZeileEin(
+    private static void FuegeLineOne(
         SqliteConnection conn, SqliteTransaction tx, string id, LegacyIdValue value, string column)
     {
         bool hi = value.HearingImpaired == true;
@@ -975,7 +975,7 @@ public static class SourceMatrixMigration
     }
 
     /// <summary>A self-assigned mark (<c>own:…</c>) is a placeholder, not an identifier of the source.</summary>
-    private static bool IstEigeneMarke(string? id)
+    private static bool IsEigeneMarker(string? id)
         => id != null && id.StartsWith("own:", StringComparison.Ordinal);
 
     private static object EmptyOrValue(string? value)

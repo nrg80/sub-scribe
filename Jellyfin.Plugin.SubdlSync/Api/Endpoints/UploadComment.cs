@@ -86,7 +86,7 @@ public static class UploadComment
     public static string Movie(string? imdbId, string? tmdbId, string? movieTitle, int year, string? release = null)
         => Build(imdbId, tmdbId, movieTitle, year, release);
 
-    private static string Build(string? imdbId, string? tmdbId, string? zweiteZeile, int year, string? release = null)
+    private static string Build(string? imdbId, string? tmdbId, string? secondLine, int year, string? release = null)
     {
         var rows = new List<string>();
         var ids = new List<string>();
@@ -105,9 +105,9 @@ public static class UploadComment
             rows.Add(string.Join(" / ", ids));
         }
 
-        if (!string.IsNullOrWhiteSpace(zweiteZeile))
+        if (!string.IsNullOrWhiteSpace(secondLine))
         {
-            rows.Add(zweiteZeile.Trim());
+            rows.Add(secondLine.Trim());
         }
 
         if (year > 0)

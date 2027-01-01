@@ -1360,10 +1360,10 @@ public sealed class ScribeDbContext : IDisposable
                 bool changedHere = false;
                 if (row.LanguagesAvailable != null)
                 {
-                    string kanonListe = Language.LanguageMapper.CanonicalList(row.LanguagesAvailable);
-                    if (!string.Equals(kanonListe, row.LanguagesAvailable, StringComparison.Ordinal))
+                    string kanonList = Language.LanguageMapper.CanonicalList(row.LanguagesAvailable);
+                    if (!string.Equals(kanonList, row.LanguagesAvailable, StringComparison.Ordinal))
                     {
-                        row.LanguagesAvailable = kanonListe;
+                        row.LanguagesAvailable = kanonList;
                         changedHere = true;
                     }
                 }
@@ -3100,25 +3100,25 @@ public sealed class ScribeSet<TEntity>
     {
         private readonly ParameterExpression _a;
         private readonly ParameterExpression _b;
-        private readonly string _wertA;
-        private readonly string _wertB;
+        private readonly string _valueA;
+        private readonly string _valueB;
 
         public ZweiFeldBinder(ParameterExpression a, ParameterExpression b, string valueA, string valueB)
         {
             _a = a;
             _b = b;
-            _wertA = valueA;
-            _wertB = valueB;
+            _valueA = valueA;
+            _valueB = valueB;
         }
 
         protected override Expression VisitParameter(ParameterExpression node)
         {
             if (node == _a)
             {
-                return Expression.Constant(_wertA);
+                return Expression.Constant(_valueA);
             }
 
-            return node == _b ? Expression.Constant(_wertB) : base.VisitParameter(node);
+            return node == _b ? Expression.Constant(_valueB) : base.VisitParameter(node);
         }
     }
 

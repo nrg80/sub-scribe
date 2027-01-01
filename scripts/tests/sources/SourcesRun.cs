@@ -907,8 +907,8 @@ internal static class Program
             Check(f713Download.Contains("MarkSourceDead(MainSearchKey)", StringComparison.Ordinal),
                 "ST-35: a download 429 removes the main search from the run",
                 "MarkSourceDead(MainSearchKey) in the 429 branch");
-            Check(f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
-                  && f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
+            Check(f713Download.Contains("if (!mainSearchLief)", StringComparison.Ordinal)
+                  && f713Download.Contains("if (!mainSearchLief)", StringComparison.Ordinal)
                   && f713Download.Contains("ST-35: NOT the whole run ends here", StringComparison.Ordinal),
                 "ST-35: if the main search drops out, the process continues with the other sources",
                 "continue instead of return");
@@ -1913,7 +1913,7 @@ internal static class Program
         Console.WriteLine("(w2) a changed order appears with its value in the log (SR-44)");
         {
             string protocol = File.ReadAllText(Path.Combine(plugin, "Configuration", "SettingsChangeLog.cs"));
-            Check(protocol.Contains("WertSichtbar", StringComparison.Ordinal),
+            Check(protocol.Contains("ValueVisible", StringComparison.Ordinal),
                 "SR-44: the value-visible settings are in a list");
             Check(protocol.Contains("\"SourceOrderList\"", StringComparison.Ordinal)
                   && protocol.Contains("Anzeige(string name, object? value)", StringComparison.Ordinal),
@@ -1961,15 +1961,15 @@ internal static class Program
         Check(fetch844.Contains("source not asked this run (SR-41)", StringComparison.Ordinal)
               && fetch844.Contains("MarkSourceDead(key);", StringComparison.Ordinal),
             "SR-41: an exhausted SourceInfo drops out of the chain with its own line");
-        Check(!fetch844.Contains("Subsource", StringComparison.Ordinal) || !fetch844.Contains("abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
+        Check(!fetch844.Contains("Subsource", StringComparison.Ordinal) || !fetch844.Contains("fetchQuota.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
             "SR-41: no source-specific exception — the special loophole lies in the SourceInfo's report");
 
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
-              && ss845.Contains("_ablage.TryGetBody(ablageSchluessel", StringComparison.Ordinal)
-              && ss845.Contains("_ablage?.PutBody(ablageSchluessel", StringComparison.Ordinal),
+              && ss845.Contains("_store.TryGetBody(storeKey", StringComparison.Ordinal)
+              && ss845.Contains("_store?.PutBody(storeKey", StringComparison.Ordinal),
             "SR-34/SR-34: the fifth SourceInfo puts EVERYTHING into the shared cache (even a single SRT) and reads it first");
-        Check(!ss845.Contains("IstBehaelter(zip))\n                {", StringComparison.Ordinal),
+        Check(!ss845.Contains("IsContainer(zip))\n                {", StringComparison.Ordinal),
             "SR-34: the old limit (only one archive is stored) has fallen — the key names the entry, not the page");
         Check(contract844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
             "SR-34: the answerValue says whether the bytes came from the cache");
@@ -2356,7 +2356,7 @@ internal static class Program
         string pageText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
 // SR-40
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
-                @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
+                @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: deadlineOffset"),
             "SR-40: the statement of the fifth SourceInfo claims no deadline for day or hour");
 // SR-24
         int hoursReport = subsourceStatusText.IndexOf("topf.HourRemaining is 0 && topf.DayRemaining is not 0", StringComparison.Ordinal);
@@ -2365,12 +2365,12 @@ internal static class Program
               && hoursReportBlock.Contains("SourceQuotaState.Spent", StringComparison.Ordinal)
               && hoursReportBlock.Contains("ResetAtUtc: new DateTimeOffset(", StringComparison.Ordinal)
               && hoursReportBlock.Contains("SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal)
-              && !hoursReportBlock.Contains("fristOffset ??", StringComparison.Ordinal)
+              && !hoursReportBlock.Contains("deadlineOffset ??", StringComparison.Ordinal)
               && !hoursReportBlock.Contains("PauseFireAtUtc", StringComparison.Ordinal),
             "SR-24: the exhausted hour budget reports Spent like the daily limit and anchors flat on the NEXT-BUT-ONE full hour, without reading the reported time");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
-              && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
+              && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + window839", StringComparison.Ordinal),
             "SR-40: the lines of the fifth SourceInfo are named after the window (requests (day)/(hour)) — it knows no fetch quota");
 
         // SR-42: the bars of a source are now created in subdlQuotaBar and drawn from the
@@ -2614,9 +2614,9 @@ internal static class Program
             "SR-20: the probe asks the key, not the account — no login, no login limit");
 
         string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
-        Check(osStatus2.Contains("now - _erlaubnisZeit < 3600", StringComparison.Ordinal),
+        Check(osStatus2.Contains("now - _permissionTime < 3600", StringComparison.Ordinal),
             "SR-20: the answerValue becomes a one-hour rememberedValue (the traffic light is read often)");
-        Check(osStatus2.Contains("_erlaubnisSatz", StringComparison.Ordinal)
+        Check(osStatus2.Contains("_permissionSentence", StringComparison.Ordinal)
               && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
             "SR-20: the sentence stands at the traffic light, and the self-disclosure hangs on the same trace channel");
 
@@ -2664,7 +2664,7 @@ internal static class Program
         Check(osClient2.Contains("public async Task<int> ReachAsync(CancellationToken ct)", StringComparison.Ordinal)
               && osClient2.Contains("GetAsync(\"/infos/formats\"", StringComparison.Ordinal),
             "SR-20: reachability is asked with the small answer (/infos/formats), not at the account");
-        Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
+        Check(osStatus2.Contains("if (!HasAccount)", StringComparison.Ordinal),
             "SR-20: without an account the traffic light does NOT go to /infos/user (it answers 401 and turned red)");
 // SR-31
         Check(osStatus2.Contains("not configured — API key and login required", StringComparison.Ordinal),
@@ -2679,7 +2679,7 @@ internal static class Program
         Check(osEngine1159.Contains("if (!_client.HasCredentials)", StringComparison.Ordinal)
               && osEngine1159.Contains("needs an API key AND a login", StringComparison.Ordinal),
             "SR-31: the engine requires key AND account before a request goes out");
-        Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
+        Check(osStatus2.Contains("private bool HasAccount", StringComparison.Ordinal)
               && osStatus2.Contains("_settings.Secret(OsEngine.FieldPassword).Length > 0", StringComparison.Ordinal),
             "SR-20: account means user AND password wasSet — half a pair does not count");
 
@@ -2817,7 +2817,7 @@ internal static class Program
         //      as the IMDb path, all S01E01 (the source itself does not filter the episode).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("(ag) TMDb-Rueckfall im Serienweg (SR-21)");
+        Console.WriteLine("(ag) TMDb-Rueckfall inValue Serienweg (SR-21)");
 
         string osSource = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
         int seriesBranch = osSource.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
@@ -3019,7 +3019,7 @@ internal static class Program
 // SR-24
         Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("readCounts.Window,", StringComparison.Ordinal)
-              && pipeline835.Contains("abrufTopf.Window,", StringComparison.Ordinal),
+              && pipeline835.Contains("fetchPot.Window,", StringComparison.Ordinal),
             "SR-24/SR-24: the window of the answer decides the fire pot — hour into its own hour fire, day into the coordination");
 
 // SR-23
@@ -3029,7 +3029,7 @@ internal static class Program
 
         Check(pipeline835.Contains("reason.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal),
             "SR-23: silent (brake, rejected key) still throws the SourceInfo out of the run immediately");
-        int errorBranch = pipeline835.IndexOf("int striche = Strich(name);", StringComparison.Ordinal);
+        int errorBranch = pipeline835.IndexOf("int striche = Dash(name);", StringComparison.Ordinal);
         string errorBlock = errorBranch >= 0
             ? pipeline835.Substring(Math.Max(0, errorBranch - 400), Math.Min(1000, pipeline835.Length - Math.Max(0, errorBranch - 400)))
             : string.Empty;
@@ -3087,9 +3087,9 @@ internal static class Program
             "SR-23: number and limit also come from the pot of the requested direction in the hour and spent branches");
 
 // SR-23
-        Check(pipeline835.Contains("var frageListe = new List<(string langCode, bool Variante)>()", StringComparison.Ordinal)
-              && pipeline835.Contains("foreach (string l in missing) { frageListe.Add((l, false)); }", StringComparison.Ordinal)
-              && pipeline835.Contains("foreach (string l in variantMissing) { frageListe.Add((l, true)); }", StringComparison.Ordinal),
+        Check(pipeline835.Contains("var questionList = new List<(string langCode, bool Variante)>()", StringComparison.Ordinal)
+              && pipeline835.Contains("foreach (string l in missing) { questionList.Add((l, false)); }", StringComparison.Ordinal)
+              && pipeline835.Contains("foreach (string l in variantMissing) { questionList.Add((l, true)); }", StringComparison.Ordinal),
             "SR-23: the ladder asks per SourceInfo the missing LanguageList AND the missing variants");
 
         Check(pipeline835.Contains("if (_config.DownloadHearingImpaired)", StringComparison.Ordinal),
@@ -3098,7 +3098,7 @@ internal static class Program
         Check(pipeline835.Contains("hearingImpaired: variante ? true : null", StringComparison.Ordinal),
             "SR-23: in the variant pass the additional source asks its HI pool (hi=1)");
 
-        Check(pipeline835.Contains("hiZiel.AddRange(regulaer);", StringComparison.Ordinal)
+        Check(pipeline835.Contains("hiTarget.AddRange(regulaer);", StringComparison.Ordinal)
               && pipeline835.Contains("return new List<SubtitleCandidate>();", StringComparison.Ordinal),
             "SR-23: what the HI pool delivers lands in the variant basket of the SourceInfo, not in the regular list");
 
@@ -3275,8 +3275,8 @@ internal static class Program
         Check(pipeline835.Contains("sofort: reason.Kind is Sources.SourceFault.AuthFailed || quotaConfirmed", StringComparison.Ordinal),
             "RS-06: in search only a rejected key or a CONFIRMED exhausted quota removes the SourceInfo immediately");
         // Anchor on CODE: the guard that asks „confirmed spent?" and the `return false` behind it, both
-        // INSIDE BewacheSuchKontingentAsync and both BEFORE the recovery vote.
-        int wache927 = pipeline835.IndexOf("private async Task<bool> BewacheSuchKontingentAsync", StringComparison.Ordinal);
+        // INSIDE GuardSearchQuotaAsync and both BEFORE the recovery vote.
+        int wache927 = pipeline835.IndexOf("private async Task<bool> GuardSearchQuotaAsync", StringComparison.Ordinal);
         int bestaetigt927 = pipeline835.IndexOf("if (response.State is not Sources.SourceQuotaState.Spent || response.ResetAtUtc is not { } frist)", StringComparison.Ordinal);
         int fire927 = pipeline835.IndexOf("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(", wache927, StringComparison.Ordinal);
         Check(wache927 > 0 && bestaetigt927 > wache927 && fire927 > bestaetigt927
@@ -3330,7 +3330,7 @@ internal static class Program
         string backoff880 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceBackoff.cs"));
 
         Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
-              && pipeline835.Contains("abrufTopf.Window,", StringComparison.Ordinal),
+              && pipeline835.Contains("fetchPot.Window,", StringComparison.Ordinal),
             "SR-24/SR-24: an exhausted fetch quota sets its fire via the routed path — per SourceInfo and window within its own frame");
 
         Check(backoff880.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal)
@@ -3349,8 +3349,8 @@ internal static class Program
         string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
 // SR-24
         Check(pipeline835.Contains("if (reason.Kind is Sources.SourceFault.RateLimited && _searchQuotaRead.Add(bremsName))", StringComparison.Ordinal)
-              && pipeline835.Contains("private async Task<bool> BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
-              && pipeline835.Contains("quotaConfirmed = await BewacheSuchKontingentAsync(bremsName, ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("private async Task<bool> GuardSearchQuotaAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("quotaConfirmed = await GuardSearchQuotaAsync(bremsName, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("one recovery fire stands, {Fire} local (SR-24)", StringComparison.Ordinal),
@@ -4413,20 +4413,20 @@ internal static class Program
         // same effect: accepted, busy, failed.
         foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
-            var huelle = new MsubUploadFixture { Fall = fall };
-            var client = new MovieSubtitlesClient(new HttpClient(huelle));
+            var handlerStub = new MsubUploadFixture { Fall = fall };
+            var client = new MovieSubtitlesClient(new HttpClient(handlerStub));
             var engine = new MsubEngine(
                 client,
-                new SourceEngineContext(new HttpClient(huelle), NullLogger.Instance, TimeProvider.System, Msub: client));
+                new SourceEngineContext(new HttpClient(handlerStub), NullLogger.Instance, TimeProvider.System, Msub: client));
             SourceReportAnswer answer = await engine.ReportAsync(
                 new SourceReportRequest("102", SourceReportKind.Missing, "Package 7 ('X', EN) no usable cues."),
                 CancellationToken.None).ConfigureAwait(false);
 
-            Check(huelle.ReportCalls == 1 && huelle.LastReportBody?.Contains("name=sid", StringComparison.Ordinal) == true
-                  && huelle.LastReportBody!.Contains("name=go", StringComparison.Ordinal)
-                  && huelle.LastReportBody!.Contains("name=message", StringComparison.Ordinal),
+            Check(handlerStub.ReportCalls == 1 && handlerStub.LastReportBody?.Contains("name=sid", StringComparison.Ordinal) == true
+                  && handlerStub.LastReportBody!.Contains("name=go", StringComparison.Ordinal)
+                  && handlerStub.LastReportBody!.Contains("name=message", StringComparison.Ordinal),
                 "SR-32 moviesubtitles message " + fall + ": one request to report_bad.php with sid, go and message",
-                "Anfragen " + huelle.ReportCalls + ", Rumpf " + (huelle.LastReportBody ?? "-").Length + " B");
+                "Anfragen " + handlerStub.ReportCalls + ", Rumpf " + (handlerStub.LastReportBody ?? "-").Length + " B");
             SourceOutcome erwartet = fall == "accepted" ? SourceOutcome.Accepted
                 : fall == "busy" ? SourceOutcome.Busy : SourceOutcome.Failed;
             Check(answer.Outcome == erwartet,
@@ -4714,20 +4714,20 @@ internal static class Program
     /// <returns>The fixture and the client on top.</returns>
     private static async Task<(SubdlUploadFixture Envelope, ScribeApiClient Client)> NewSubdlAsync(string fall)
     {
-        var huelle = new SubdlUploadFixture { Fall = fall };
-        var client = new ScribeApiClient(new HttpClient(huelle));
+        var handlerStub = new SubdlUploadFixture { Fall = fall };
+        var client = new ScribeApiClient(new HttpClient(handlerStub));
         client.Username = "fixture@example.invalid";
         client.Password = "fixture";
         await client.LoginAsync(CancellationToken.None).ConfigureAwait(false);
-        return (huelle, client);
+        return (handlerStub, client);
     }
 
     /// <summary>ST-26: the context the SubDL engine receives — the same client, the same fixture.</summary>
-    /// <param name="huelle">The fixture.</param>
+    /// <param name="handlerStub">The fixture.</param>
     /// <param name="client">The client on top.</param>
     /// <returns>The context.</returns>
-    private static SourceEngineContext SubdlKontext(SubdlUploadFixture huelle, ScribeApiClient client)
-        => new(new HttpClient(huelle), NullLogger.Instance, TimeProvider.System, Subdl: client);
+    private static SourceEngineContext SubdlKontext(SubdlUploadFixture handlerStub, ScribeApiClient client)
+        => new(new HttpClient(handlerStub), NullLogger.Instance, TimeProvider.System, Subdl: client);
 
     /// <summary>
     /// ST-26: the verdict the chain made BEFORE this step from a page's answer — only the
@@ -4860,7 +4860,7 @@ internal static class Program
 
         private const string Json = """
         {"status": true, "totalPages": 1,
-         "results": [{"imdb_id": "tt1234567", "tmdb_id": 42}],
+         "results": [{"imdbid": "tt1234567", "tmdb_id": 42}],
          "subtitles": [
            {"url": "/subtitle/3676577-8593549.zip", "release_name": "Show.S01E02.1080p.WEB-DL",
             "language": "en", "season": 1, "episode": 2, "full_season": false, "hi": false,
@@ -5844,7 +5844,7 @@ internal static class Program
             "Reihe=" + string.Join(",", runSeries));
 
         // (8) And it really places the request: a counted fake answers the search, the
-        //     consumer key comes from THIS file, the query goes out as imdb_id, and
+        //     consumer key comes from THIS file, the query goes out as imdbid, and
         //     machine-translated subtitles are excluded (ai_translated=exclude).
         string dir = Path.Combine(Path.GetTempPath(), "sources-os-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -5893,7 +5893,7 @@ internal static class Program
                   && answer.Candidates[0].EntryId == "55"
                   && catcher.Urls.Count == 1
                   && catcher.Urls[0].StartsWith("https://api.opensubtitles.com/api/v1/subtitles?", StringComparison.Ordinal)
-                  && catcher.Urls[0].Contains("imdb_id=0108399", StringComparison.Ordinal)
+                  && catcher.Urls[0].Contains("imdbid=0108399", StringComparison.Ordinal)
                   && catcher.Urls[0].Contains("languages=" + osTargets, StringComparison.Ordinal)
                   && catcher.Urls[0].Contains("ai_translated=exclude", StringComparison.Ordinal)
                   && catcher.Key.All(k => k == CheckKey),
@@ -6115,7 +6115,7 @@ internal static class Program
                   + "\"fps\":23.976,\"download_count\":12,"
                   + "\"files\":[{\"file_id\":77,\"file_name\":\"test.srt\"}],"
                   + "\"feature_details\":{\"title\":\"Test\",\"year\":2001,"
-                  + "\"season_number\":0,\"episode_number\":0,\"parent_imdb_id\":0}}}]}";
+                  + "\"season_number\":0,\"episode_number\":0,\"parent_imdbid\":0}}}]}";
 
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {

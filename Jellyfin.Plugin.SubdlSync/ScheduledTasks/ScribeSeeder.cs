@@ -345,7 +345,7 @@ public sealed class ScribeSeeder
                         $"scanning {profile.Items} of {total}");
                 }
 
-                var itemTakt = System.Diagnostics.Stopwatch.StartNew();
+                var itemTick = System.Diagnostics.Stopwatch.StartNew();
 
                 // SR-27 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
                 // plugin went on for the rest of the library, and from that moment on every item
@@ -414,12 +414,12 @@ public sealed class ScribeSeeder
                 // itself until now) and the gate (which read a second one); the run then reads the
                 // rows from the store. Measured: four directory queries per item, three of them
                 // duplicated within seconds.
-                long beforeSidecar = itemTakt.ElapsedMilliseconds;
+                long beforeSidecar = itemTick.ElapsedMilliseconds;
                 // ST-08: the sidecars come from Jellyfin's tracks (external subtitles with a
                 // path), not from the directory. No file system access in the scan.
                 var sidecarListing = Registry.SidecarNaming.FromStreams(
                     _mediaSourceManager.GetMediaStreams(item.Id));
-                profile.SidecarMs += itemTakt.ElapsedMilliseconds - beforeSidecar;
+                profile.SidecarMs += itemTick.ElapsedMilliseconds - beforeSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // ST-08: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
@@ -427,11 +427,11 @@ public sealed class ScribeSeeder
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
                 // RT-08: the same for the loose .srt files beside the media.
-                long beforeObserve = itemTakt.ElapsedMilliseconds;
+                long beforeObserve = itemTick.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
 // CF-25
                 _ = ObserveSidecarFacts(mediaPath); // CF-21: nothing is renamed any more, so nothing to count
-                profile.ObserveMs += itemTakt.ElapsedMilliseconds - beforeObserve;
+                profile.ObserveMs += itemTick.ElapsedMilliseconds - beforeObserve;
 
                 // QA-02 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
@@ -444,9 +444,9 @@ public sealed class ScribeSeeder
                 // LG-05: the return value is the number of codes WRITTEN (0 in a dry run or with
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
-                long beforeAlloc = itemTakt.ElapsedMilliseconds;
+                long beforeAlloc = itemTick.ElapsedMilliseconds;
                 snapshot.LanguageCodesAllocated += AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
-                profile.AllocMs += itemTakt.ElapsedMilliseconds - beforeAlloc;
+                profile.AllocMs += itemTick.ElapsedMilliseconds - beforeAlloc;
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
                 // extended 12.09.2026: targeted growth — each changed library JOINS
@@ -464,11 +464,11 @@ public sealed class ScribeSeeder
 // DL-07, TM-14
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
-                long beforeDownTor = itemTakt.ElapsedMilliseconds;
+                long beforeDownTor = itemTick.ElapsedMilliseconds;
                 bool downloadTodo = dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
                     && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing);
-                profile.DownloadGateMs += itemTakt.ElapsedMilliseconds - beforeDownTor;
+                profile.DownloadGateMs += itemTick.ElapsedMilliseconds - beforeDownTor;
                 if (downloadTodo)
                 {
                     snapshot.Download.Add(Clone(qi));
@@ -484,7 +484,7 @@ public sealed class ScribeSeeder
                         + (downloadTodo ? " → queued" : " → NOT queued"));
                 }
 
-                long beforeUpTor = itemTakt.ElapsedMilliseconds;
+                long beforeUpTor = itemTick.ElapsedMilliseconds;
                 bool upGateRun = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled;
                 profile.UploadTorStart = upGateRun;
                 if (upGateRun)
@@ -495,15 +495,15 @@ public sealed class ScribeSeeder
                     // old names would be queried. Before, every source (up to three) and every
                     // branch in UploadTodoFor asked the same directories again — up to nine
                     // passes per item, measured 209.8 s against 75.1 s at 2,500 items.
-                    long beforeLoose = itemTakt.ElapsedMilliseconds;
+                    long beforeLoose = itemTick.ElapsedMilliseconds;
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
-                    profile.LooseMs += itemTakt.ElapsedMilliseconds - beforeLoose;
-                    long beforeSources = itemTakt.ElapsedMilliseconds;
+                    profile.LooseMs += itemTick.ElapsedMilliseconds - beforeLoose;
+                    long beforeSources = itemTick.ElapsedMilliseconds;
                     // QA-04: the queue is filled per source. An item that only tvst still needs
                     // then stands only in the tvst queue — SubDL and mst no longer hold it open.
                     // CF-20: ONE hash per episode, afterwards only passed through.
                     string? episodeHash = null;
-                    long beforeHash = itemTakt.ElapsedMilliseconds;
+                    long beforeHash = itemTick.ElapsedMilliseconds;
                     try
                     {
 // CF-20, RT-10
@@ -516,7 +516,7 @@ public sealed class ScribeSeeder
                             System.IO.Path.GetFileName(mediaPath), ex.Message);
                     }
 
-                    profile.HashMs += itemTakt.ElapsedMilliseconds - beforeHash;
+                    profile.HashMs += itemTick.ElapsedMilliseconds - beforeHash;
 
                     // ST-50: the marks of THIS item are loaded once, in one query per source table —
                     // the source check then answers every mark question from that load. Measured
@@ -532,7 +532,7 @@ public sealed class ScribeSeeder
                         Data.SourceStore.EndItemMarks();
                     }
 
-                    profile.SourcesMs += itemTakt.ElapsedMilliseconds - beforeSources;
+                    profile.SourcesMs += itemTick.ElapsedMilliseconds - beforeSources;
                     profile.GateItems++;
                     if (todoSources.Count > 0)
                     {
@@ -557,10 +557,10 @@ public sealed class ScribeSeeder
 
                 if (upGateRun)
                 {
-                    profile.UploadGateMs += itemTakt.ElapsedMilliseconds - beforeUpTor;
+                    profile.UploadGateMs += itemTick.ElapsedMilliseconds - beforeUpTor;
                 }
 
-                profile.LoopMs += itemTakt.ElapsedMilliseconds;
+                profile.LoopMs += itemTick.ElapsedMilliseconds;
             }
 
             Data.SourceStore.EndScanMarks(); // UP-49

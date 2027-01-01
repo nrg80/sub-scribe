@@ -34,7 +34,7 @@ internal static class PhaseProbe
 {
     private static long _heap;
     private static long _alloc;
-    private static long _takt;
+    private static long _tick;
 
     /// <summary>Starts the measurement of one item and names the state on entry.</summary>
     /// <param name="logger">The logger of the run.</param>
@@ -45,7 +45,7 @@ internal static class PhaseProbe
     {
         _heap = GC.GetTotalMemory(false);
         _alloc = GC.GetTotalAllocatedBytes(false);
-        _takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _tick = System.Diagnostics.Stopwatch.GetTimestamp();
         LogUtil.Detail(
             logger,
             "[Sub Scribe-Probe] item {Index}/{Count} {Name}: heap {Heap} MB, alloc {Alloc} MB total, tracked rows {Rows}",
@@ -68,7 +68,7 @@ internal static class PhaseProbe
         long heap = GC.GetTotalMemory(false);
         long alloc = GC.GetTotalAllocatedBytes(false);
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
-        long ms = (long)((now - _takt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        long ms = (long)((now - _tick) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         long deltaMb = Megabyte(heap - _heap);
         double allocMb = (alloc - _alloc) / 1048576.0;
         LogUtil.Detail(
@@ -82,7 +82,7 @@ internal static class PhaseProbe
             Rows());
         _heap = heap;
         _alloc = alloc;
-        _takt = now;
+        _tick = now;
     }
 
     private static long Megabyte(long bytes)

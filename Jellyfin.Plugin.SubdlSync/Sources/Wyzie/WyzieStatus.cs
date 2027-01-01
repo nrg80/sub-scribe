@@ -175,7 +175,7 @@ public sealed class WyzieStatus : ISourceStatus
                 });
             }
 
-            SourceQuotaState state = entscheid == WyzieQuotaState.Entscheid.Gesperrt
+            SourceQuotaState state = entscheid == WyzieQuotaState.Entscheid.Locked
                 ? SourceQuotaState.Spent
                 : SourceQuotaState.Available;
 

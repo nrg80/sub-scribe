@@ -78,9 +78,9 @@ public static class SiteTrace
     /// <returns>The short form; a bare path with its query already cut off.</returns>
     /// <remarks>
     /// SR-22: the query is stripped BEFORE parsing, not after. Measured on 29.11.2026 on the
-    /// fourth source: a relative path (<c>/subtitles?imdb_id=…</c>) was read by <see cref="Uri"/> as a
+    /// fourth source: a relative path (<c>/subtitles?imdbid=…</c>) was read by <see cref="Uri"/> as a
     /// FILE, and the short form then read
-    /// <c>file:///subtitles%3Fimdb_id=0101414&amp;type=movie&amp;languages=de</c> — the question mark was
+    /// <c>file:///subtitles%3Fimdbid=0101414&amp;type=movie&amp;languages=de</c> — the question mark was
     /// percent-encoding in the middle of the path, so the query was NOT stripped. For an address that carries its
     /// key in the query (SubDL does), that would have been the road into the log file
     /// which this place is meant to close. Strip first, then interpret: a relative path stays a path.

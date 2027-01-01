@@ -290,7 +290,7 @@ internal static class Program
             "every HI hit goes via its engine");
         Check("SR-08: the answerValue of a SourceInfo is split into two sides, the HI part goes into its basket",
             pipeline664.Contains("SplitByHearingImpaired(", StringComparison.Ordinal)
-            && pipeline664.Contains("hiZiel.AddRange(hi);", StringComparison.Ordinal));
+            && pipeline664.Contains("hiTarget.AddRange(hi);", StringComparison.Ordinal));
 
         // Pure function without a run: two engines, both with their own HI hits. What is tested is that
         // the output follows the query order, the language filters — and that NO basket wanders into the
@@ -454,7 +454,7 @@ internal static class Program
             && downloadSource.Contains(
                 "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, languages, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
                 StringComparison.Ordinal)
-            && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal)
+            && downloadSource.Contains("if (candidates.Count == 0 && !foreignProLanguage.Values.Any(", StringComparison.Ordinal)
             && downloadSource.IndexOf("ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
                < downloadSource.IndexOf("no candidates for [{Langs}]", StringComparison.Ordinal),
             "the sources are asked before the empty exit");
@@ -478,7 +478,7 @@ internal static class Program
         Check("the upload pipeline sends to the family address through the same gate, and its switch is asked (TM-11/TM-14/TM-14)",
             // CF-23: the family address is chosen by its SEAT and its capability; the
             // switch is asked via SourceAllowed (key).
-            uploadSource.Contains("bool familienAdresse = caps.Family.Length > 0;", StringComparison.Ordinal)
+            uploadSource.Contains("bool familienAddress = caps.Family.Length > 0;", StringComparison.Ordinal)
             && uploadSource.Contains("return SendToTvSubtitlesAsync(", StringComparison.Ordinal)
             && uploadSource.Contains("if (caps.NeedsFilmRecord)", StringComparison.Ordinal)
             && uploadSource.Contains("return SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
@@ -550,8 +550,8 @@ internal static class Program
             // chooses its own name and id, the flow compares no name.
             downloadSource.Contains("origin: herkunft.Origin", StringComparison.Ordinal)
             && downloadSource.Contains("originId: herkunft.OriginId", StringComparison.Ordinal)
-            && downloadSource.Contains("bool istSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl", StringComparison.Ordinal)
-            && downloadSource.Contains("string eigeneId = istSubdl ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
+            && downloadSource.Contains("bool isSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl", StringComparison.Ordinal)
+            && downloadSource.Contains("string eigeneId = isSubdl ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
         Check("the upload reads the origin from the store before it picks an endpoint",
             uploadSource.Contains("Registry.GetOrigin(contentHashEarly)", StringComparison.Ordinal)
             && uploadSource.Contains("UploadGate.Decide(", StringComparison.Ordinal)
@@ -610,11 +610,11 @@ internal static class Program
         Check("the upload writes SubDL's id into SubDL's field",
             // ST-19: the second write site (`subdlId: uploadId?.ToString(…)` into the column
             // `embeds.SubdlId`) is dropped — the upload id is exclusively on the mark.
-            uploadSource.Contains("subdlUploadId: subdlMarke.Id", StringComparison.Ordinal)
+            uploadSource.Contains("subdlUploadId: subdlMarker.Id", StringComparison.Ordinal)
             && !uploadSource.Contains("subdlId: uploadId?.ToString(System.Globalization.CultureInfo.InvariantCulture)", StringComparison.Ordinal));
         Check("each family address carries its upload id in its OWN field (TM-14)",
-            uploadSource.Contains("tvSubtitlesUploadId: tvstMarke.Id", StringComparison.Ordinal)
-            && uploadSource.Contains("moviesubtitlesUploadId: msubMarke.Id", StringComparison.Ordinal)
+            uploadSource.Contains("tvSubtitlesUploadId: tvstMarker.Id", StringComparison.Ordinal)
+            && uploadSource.Contains("moviesubtitlesUploadId: msubMarker.Id", StringComparison.Ordinal)
             // the mark comes from ONE place that takes the source's own id or assigns one
             && uploadSource.Contains("knownId ?? result.SourceId", StringComparison.Ordinal));
         var ownId = Provenance.OwnUploadId(SubtitleProvider.TvSubtitles, "abc123", "The.Sample.S02E24.720p", new DateTime(2026, 11, 15, 14, 30, 12, DateTimeKind.Utc));
@@ -626,9 +626,9 @@ internal static class Program
             ownId == Provenance.OwnUploadId(SubtitleProvider.TvSubtitles, "abc123", "The.Sample.S02E24.720p", new DateTime(2026, 11, 15, 14, 30, 12, DateTimeKind.Utc))
             && ownId != Provenance.OwnUploadId(SubtitleProvider.TvSubtitles, "def456", "The.Sample.S02E24.720p", new DateTime(2026, 11, 15, 14, 30, 12, DateTimeKind.Utc)));
         Check("only the source that took the upload gets its mark",
-            uploadSource.Contains("subdlUploadId: subdlMarke.Id", StringComparison.Ordinal)
-            && uploadSource.Contains("tvSubtitlesUploadId: tvstMarke.Id", StringComparison.Ordinal)
-            && uploadSource.Contains("moviesubtitlesUploadId: msubMarke.Id", StringComparison.Ordinal)
+            uploadSource.Contains("subdlUploadId: subdlMarker.Id", StringComparison.Ordinal)
+            && uploadSource.Contains("tvSubtitlesUploadId: tvstMarker.Id", StringComparison.Ordinal)
+            && uploadSource.Contains("moviesubtitlesUploadId: msubMarker.Id", StringComparison.Ordinal)
             // MarkOf returns (null, null) for a source that did not take it — no mark without upload.
             // TM-18: an ACCEPTED attempt without id is the exception (SKIP with evidence).
             && uploadSource.Contains("if (!results.TryGetValue(source, out var result) || (!result.Ok && !result.SourceAccepted))", StringComparison.Ordinal)
@@ -711,9 +711,9 @@ internal static class Program
             && dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && dbc.Contains("\"UploadedAt TEXT NULL, \"", StringComparison.Ordinal));
         Check("the timestamp is set for the source that took the upload, never for another",
-            uploadSource.Contains("subdlUploadedAt: subdlMarke.At", StringComparison.Ordinal)
-            && uploadSource.Contains("tvSubtitlesUploadedAt: tvstMarke.At", StringComparison.Ordinal)
-            && uploadSource.Contains("moviesubtitlesUploadedAt: msubMarke.At", StringComparison.Ordinal)
+            uploadSource.Contains("subdlUploadedAt: subdlMarker.At", StringComparison.Ordinal)
+            && uploadSource.Contains("tvSubtitlesUploadedAt: tvstMarker.At", StringComparison.Ordinal)
+            && uploadSource.Contains("moviesubtitlesUploadedAt: msubMarker.At", StringComparison.Ordinal)
             // ONE timestamp for id and stamp — otherwise the mark carries a different second than the upload
             && uploadSource.Contains("var now = DateTime.UtcNow;", StringComparison.Ordinal));
         Check("\"uploaded to this source\" is read from its own timestamp first",
@@ -1206,7 +1206,7 @@ internal static class Program
         Check("UP-36: the settlement maps the language code before it asks the store",
             uploadSource.Contains("LanguageMapper.Canonical(s.Language)", StringComparison.Ordinal)
             && seederSource.Contains("LanguageMapper.Canonical(s.Language)", StringComparison.Ordinal)
-            && uploadSource.Contains("Registry.OpenPositionsFor(earlyHash, source, kopfPosen.Select(p => p.Position))", StringComparison.Ordinal));
+            && uploadSource.Contains("Registry.OpenPositionsFor(earlyHash, source, headPosen.Select(p => p.Position))", StringComparison.Ordinal));
 
         // --- UP-36..UP-36: completion stamp per source, derived and not global ------------------
         var ticketSource = await File.ReadAllTextAsync(Path.Combine(
@@ -1232,12 +1232,12 @@ internal static class Program
         Check("UP-36: the settlement asks PER TRACK via IsEmbedTerminalFor, not per pair",
             reg557.Contains("public List<int> OpenPositionsFor(string? mediaHash, SubtitleProvider provider, IEnumerable<int> positions)", StringComparison.Ordinal)
             && reg557.Contains("if (!IsEmbedTerminalFor(mediaHash, pos, provider))", StringComparison.Ordinal)
-            && uploadSource.Contains("Registry.OpenPositionsFor(earlyHash, source, kopfPosen.Select(p => p.Position))", StringComparison.Ordinal)
+            && uploadSource.Contains("Registry.OpenPositionsFor(earlyHash, source, headPosen.Select(p => p.Position))", StringComparison.Ordinal)
             && !uploadSource.Contains("SettlementFor", StringComparison.Ordinal));
         Check("UP-36: the track signature carries position, language and HI per track",
             reg557.Contains("public static string PositionSignatureOf(", StringComparison.Ordinal)
             && seederSource.Contains("PositionSignatureOf(seedPosen)", StringComparison.Ordinal)
-            && uploadSource.Contains("PositionSignatureOf(kopfPosen)", StringComparison.Ordinal));
+            && uploadSource.Contains("PositionSignatureOf(headPosen)", StringComparison.Ordinal));
 
         Check("UP-36: the ownership stamp stands PER SOURCE on the media row (schema 16)",
             // ST-19: the stamp is a `file` row per (medium, source); the four media columns
@@ -1258,7 +1258,7 @@ internal static class Program
         Check("UP-36/UP-36: the settlement counts resolvedIds, not optimistically",
             reg557.Contains("public List<int> OpenPositionsFor(", StringComparison.Ordinal)
             && reg557.Contains("if (!IsEmbedTerminalFor(mediaHash, pos, provider))", StringComparison.Ordinal)
-            && uploadSource.Contains("var offen = Registry.OpenPositionsFor(earlyHash, source, kopfPosen.Select(p => p.Position))", StringComparison.Ordinal)
+            && uploadSource.Contains("var offen = Registry.OpenPositionsFor(earlyHash, source, headPosen.Select(p => p.Position))", StringComparison.Ordinal)
             && uploadSource.Contains("Registry.MarkCompleteFor(earlyHash, source, headerSignature)", StringComparison.Ordinal));
         Check("UP-36: head and seeder ask the same question",
             uploadSource.Contains("!Registry.IsCompleteFor(earlyHash, source, headerSignature)", StringComparison.Ordinal)
@@ -1468,7 +1468,7 @@ internal static class Program
             uploadSource.Contains("private List<MediaStream> ContainerSubtitleStreams(BaseItem item)", StringComparison.Ordinal)
             && uploadSource.Contains(".Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)", StringComparison.Ordinal)
             && uploadSource.Contains("allSubs = ContainerSubtitleStreams(item);", StringComparison.Ordinal)
-            && uploadSource.Contains("var spurenDesItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
+            && uploadSource.Contains("var tracksOfTheItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
         Check("SR-45: rule surcharges are ignored on both sides in the signature comparison, old rows remain",
             // SR-09/SR-45/SR-45: the surcharge constants |fill=N and |plan=N are gone again.
@@ -1762,8 +1762,8 @@ internal static class Program
         var seed1016 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("CF-20: the profile line separates folder view and source check",
             seed1016.Contains("folder {Loose} ms, sources {Sources} ms", StringComparison.Ordinal)
-            && seed1016.Contains("profile.LooseMs += itemTakt.ElapsedMilliseconds - beforeLoose;", StringComparison.Ordinal)
-            && seed1016.Contains("profile.SourcesMs += itemTakt.ElapsedMilliseconds - beforeSources;", StringComparison.Ordinal), "");
+            && seed1016.Contains("profile.LooseMs += itemTick.ElapsedMilliseconds - beforeLoose;", StringComparison.Ordinal)
+            && seed1016.Contains("profile.SourcesMs += itemTick.ElapsedMilliseconds - beforeSources;", StringComparison.Ordinal), "");
 
         var gate1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/LanguageTagGate.cs"));
         var seed1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
@@ -1872,10 +1872,10 @@ internal static class Program
 
 // LG-06
         int koerperFirst = f958Pipe.IndexOf("Api.ArchiveDiskCache.LooksLikeZip(bytes)", StringComparison.Ordinal);
-        int packBranch = f958Pipe.IndexOf("if (containerWithoutEpisode || IstSeasonPack(cand))", StringComparison.Ordinal);
+        int packBranch = f958Pipe.IndexOf("if (containerWithoutEpisode || IsSeasonPack(cand))", StringComparison.Ordinal);
         Check("LG-06: a delivered container is opened, a single body counts the source info",
             koerperFirst > 0 && packBranch > koerperFirst
-            && f958Pipe.Contains("imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes)", StringComparison.Ordinal)
+            && f958Pipe.Contains("inKoerper > 0 ? inKoerper : SubtitleCountOf(dl, cand, bytes)", StringComparison.Ordinal)
             && !f958Pipe.Contains("int subs = SubtitleCountOf(dl, cand, bytes);", StringComparison.Ordinal),
             "LooksLikeZip decides who supplies the number — before the pack question");
 
@@ -1913,7 +1913,7 @@ internal static class Program
         Check("LG-06: a fetched container counts even without a matching episode",
             f958Pipe.Contains("if (answer.ContainerOnly)", StringComparison.Ordinal)
             && f958Pipe.Contains("bool containerWithoutEpisode = dl.ContainerOnly && dl.ContainerSubtitles > 1;", StringComparison.Ordinal)
-            && f958Pipe.Contains("if (containerWithoutEpisode || IstSeasonPack(cand))", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (containerWithoutEpisode || IsSeasonPack(cand))", StringComparison.Ordinal)
             && outSrc.Contains("public bool ContainerOnly { get; init; }", StringComparison.Ordinal),
             "OutcomeOf carries the container, CountFetch books it, the run continues");
         Check("LG-06: the unpacking engine reports the entries of its container",
@@ -2036,7 +2036,7 @@ internal static class Program
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("RS-02: the transfer slot calculates with the configured rate without jitter",
             // Instruction 10.12.2026: the remainder up to 500/h is waited — not a scattered value.
-            f954Limiter.Contains("public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);", StringComparison.Ordinal)
+            f954Limiter.Contains("public int TransferIntervalMs() => Math.Max(3_600000 / Math.Max(TransfersPerHour, 1), 1000);", StringComparison.Ordinal)
             && f954Limiter.Contains("int interval = TransferIntervalMs();", StringComparison.Ordinal)
             && !f954Limiter.Contains("int interval = TransferPauseMs();", StringComparison.Ordinal));
         Check("RS-02: only the remainder since the end of the last transfer is waited, and it is reported",
@@ -2123,7 +2123,7 @@ internal static class Program
             dl1185.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
             && dl1185.Contains("languages: languages,", StringComparison.Ordinal)
             && dl1185.Contains("private static string LanguageFrom(string? source, IReadOnlyList<string> languages)", StringComparison.Ordinal)
-            && !dl1185.Contains("foreach ((string lang, bool variante) in frageListe)", StringComparison.Ordinal),
+            && !dl1185.Contains("foreach ((string lang, bool variante) in questionList)", StringComparison.Ordinal),
             "the pipeline still asks per language and source individually");
 
         // --- TM-19_T: without id wait 1 / 7 / 30 days, only then "never uploaded" ------------
@@ -2733,7 +2733,7 @@ internal static class Program
         Check("LG-07: planning ends with a sum line",
             uploadSource599.Contains("PACK — planning done: {Count} season(s), aired lookups {Calls} call(s) {Aired} ms ({FromStore} from the store), file language scans {Scans} {FileEntry} ms, total {SourceTotal} ms (UP-23)", StringComparison.Ordinal));
         Check("LG-07: the fill phase (network) is measured separately before planning",
-            uploadSource599.Contains("var fuellTakt = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
+            uploadSource599.Contains("var fuellTick = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
             && uploadSource599.Contains("PACK — fill phase: {N} attempt(s) in {Ms} ms (LG-07)", StringComparison.Ordinal));
         Check("LG-07: the pack lines are on Detail",
             uploadSource599.Contains("LogUtil.Detail(_logger, \"[Sub Scribe] PACK — library walk", StringComparison.Ordinal)
@@ -2748,9 +2748,9 @@ internal static class Program
             && uploadSource598.Contains("RUN upload — pack phase done after {Ms} ms (LG-07)", StringComparison.Ordinal)
             && uploadSource598.Contains("RUN upload — done: item loop {Loop} ms, run total {Total} ms, {Items} item(s) (LG-07)", StringComparison.Ordinal));
         Check("LG-07: the upload run also measures every item individually",
-            uploadSource598.Contains("var itemTakt = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
+            uploadSource598.Contains("var itemTick = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
             && uploadSource598.Contains("RUN upload — item {Index}/{Count}", StringComparison.Ordinal)
-            && uploadSource598.Contains("itemTakt.Restart();", StringComparison.Ordinal));
+            && uploadSource598.Contains("itemTick.Restart();", StringComparison.Ordinal));
         Check("LG-07: the download run has the same points",
             downloadSource598.Contains("var runClock = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
             && downloadSource598.Contains("RUN download — {Count} item(s) collected after {Ms} ms (LG-07)", StringComparison.Ordinal)
@@ -2774,7 +2774,7 @@ internal static class Program
             && uploadSource597.Contains("versandMs = takt.ElapsedMilliseconds; // LG-07", StringComparison.Ordinal));
         Check("LG-07: also the loop between two tracks is measured",
             uploadSource597.Contains("var abstand = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
-            && uploadSource597.Contains("long bisKette = abstand.ElapsedMilliseconds;", StringComparison.Ordinal)
+            && uploadSource597.Contains("long bisChain = abstand.ElapsedMilliseconds;", StringComparison.Ordinal)
             && uploadSource597.Contains("[Sub Scribe] TICK-TRACK {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms", StringComparison.Ordinal)
             && uploadSource597.Contains("abstand.Restart();", StringComparison.Ordinal));
         Check("LG-07: the line names all four phases and is on Detail",
@@ -2792,7 +2792,7 @@ internal static class Program
             && lookaheadSource596.Contains("public async Task<(Dictionary<int, string?> Texts, int ExitCode, bool FromLookahead)> TakeOrExtractAsync(", StringComparison.Ordinal)
             && lookaheadSource596.Contains("public void Dispose()", StringComparison.Ordinal));
         Check("UP-03: the lookahead reuses only for THE SAME file entry and ALL positions",
-            lookaheadSource596.Contains("_laeufe.TryGetValue(mediaPath, out var run)", StringComparison.Ordinal)
+            lookaheadSource596.Contains("_runs.TryGetValue(mediaPath, out var run)", StringComparison.Ordinal)
             && lookaheadSource596.Contains("positions.All(p => preparedPositions.Contains(p))", StringComparison.Ordinal));
         Check("UP-03: up to THREE file lists ahead, not only one",
             lookaheadSource596.Contains("private const int MaxCandidates = 3;", StringComparison.Ordinal)
@@ -2800,7 +2800,7 @@ internal static class Program
         Check("UP-03: the pump extracts SEQUENTIALLY — never two ffmpeg at the same time",
             lookaheadSource596.Contains("private async Task PumpeAsync(", StringComparison.Ordinal)
             && lookaheadSource596.Contains("await run.ConfigureAwait(false);", StringComparison.Ordinal)
-            && lookaheadSource596.Contains("_plan.FirstOrDefault(p => !_laeufe.ContainsKey(p))", StringComparison.Ordinal));
+            && lookaheadSource596.Contains("_plan.FirstOrDefault(p => !_runs.ContainsKey(p))", StringComparison.Ordinal));
         Check("UP-03: the run registers up to three candidates and takes the result at the extraction point",
             uploadSource596.Contains("using var leadTime = new ExtractionLookahead();", StringComparison.Ordinal)
             && uploadSource596.Contains("for (int itemIndex = 0; itemIndex < items.Count; itemIndex++)", StringComparison.Ordinal)
@@ -2929,7 +2929,7 @@ internal static class Program
         var uploadSource590 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("UP-39: a source mark is written immediately after its answer",
             uploadSource590.Contains("private void MarkSourceUploadNow(", StringComparison.Ordinal)
-            && uploadSource590.Contains("lock (_sofortMarkeLock)", StringComparison.Ordinal)
+            && uploadSource590.Contains("lock (_sofortMarkerLock)", StringComparison.Ordinal)
             && uploadSource590.Contains("MarkSourceUploadNow(source, versand.SourceId, mediaHash, subPos, lang,", StringComparison.Ordinal)
             && uploadSource590.Contains("the other source cannot take the record with it any more (UP-39)", StringComparison.Ordinal));
         Check("UP-39: a timeout without set ct is a failure of this source, not a run abort",
@@ -3046,7 +3046,7 @@ internal static class Program
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs")).Contains("StoreProbe.MarkRead(StoreProbe.Stop(uhr));", StringComparison.Ordinal));
         var seeder1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("LG-07: the scan line separates media hash from source check",
-            seeder1172.Contains("profile.HashMs += itemTakt.ElapsedMilliseconds - beforeHash;", StringComparison.Ordinal)
+            seeder1172.Contains("profile.HashMs += itemTick.ElapsedMilliseconds - beforeHash;", StringComparison.Ordinal)
             && seeder1172.Contains("media hash {Hash} ms, source check {Sources} ms", StringComparison.Ordinal)
             && seeder1172.Contains("Data.StoreProbe.Take()", StringComparison.Ordinal));
         Check("LG-07: the line goes beyond the [D] marker at Information",
@@ -3119,8 +3119,8 @@ internal static class Program
             && uploadSource587.Contains("Task.WhenAll(laeufe)", StringComparison.Ordinal)
             && !uploadSource587.Contains("ergebnisse[quelle] = await SendToSourceAsync(", StringComparison.Ordinal));
         Check("UP-39: the second source starts with 0-5% offset of the transfer tick, not a simultaneous start",
-            uploadSource587.Contains("int versatzMs = Math.Max(1, (int)(_limiter.TransferPauseMs() * 0.05));", StringComparison.Ordinal)
-            && uploadSource587.Contains("await Task.Delay(Random.Shared.Next(1, versatzMs + 1), ct)", StringComparison.Ordinal)
+            uploadSource587.Contains("int offsetMs = Math.Max(1, (int)(_limiter.TransferPauseMs() * 0.05));", StringComparison.Ordinal)
+            && uploadSource587.Contains("await Task.Delay(Random.Shared.Next(1, offsetMs + 1), ct)", StringComparison.Ordinal)
             && uploadSource587.Contains("if (index > 0)", StringComparison.Ordinal));
         Check("UP-39: mySubtitles is now read from page 1 only, and a source error is returned instead of thrown",
             // SR-12: reading happens via account maintenance; "page 1 only" now means MaxPages: 1 in the query.
@@ -3173,13 +3173,13 @@ internal static class Program
 
         // --- UP-40: a rejection applies per source -----------------------------------------------
         Check("UP-40: a self-echo blocks the track only as long as no source asks for the pair any more",
-            uploadSource584.Contains("private bool SpurIstGesperrt(", StringComparison.Ordinal)
+            uploadSource584.Contains("private bool TrackIsLocked(", StringComparison.Ordinal)
             && uploadSource584.Contains("bool fuerPack = false)", StringComparison.Ordinal)
             && uploadSource584.Contains("if (reason == RejectReason.SelfEcho", StringComparison.Ordinal)
             && uploadSource584.Contains("&& AnyUploadSourceStillWants(mediaHash, language, hearingImpaired, isSeries, position))", StringComparison.Ordinal)
             && uploadSource584.Contains("return true;", StringComparison.Ordinal));
         Check("UP-40: the pack filler asks per source, the head no longer carries a pair question",
-            uploadSource584.Contains(".Where(position => SpurIstGesperrt(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true))", StringComparison.Ordinal)
+            uploadSource584.Contains(".Where(position => TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true))", StringComparison.Ordinal)
             && !uploadSource584.Contains("bool nochEinPaarOffen", StringComparison.Ordinal)
             && !uploadSource584.Contains("RecordedPairsByHash(mediaHash)", StringComparison.Ordinal));
 
@@ -3649,7 +3649,7 @@ internal static class Program
         Check("QA-08: the head passes the real tracks of the FileEntry",
             uploadSource.Contains("var headAllSubs = _mediaSourceManager.GetMediaStreams(item.Id)?", StringComparison.Ordinal)
             && uploadSource.Contains(".Where(Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream)", StringComparison.Ordinal)
-            && uploadSource.Contains("var kopfPositionen = headAllSubs", StringComparison.Ordinal));
+            && uploadSource.Contains("var headPositionen = headAllSubs", StringComparison.Ordinal));
         Check("QA-08: a FileEntry is only done when EVERY existing track for this source is finished",
             registrySource.Contains("public bool IsSubtitlesUploadedFor(string? mediaHash, SubtitleProvider provider, IEnumerable<int> requiredPositions)", StringComparison.Ordinal)
             && registrySource.Contains("return need.All(p => IsEmbedTerminalFor(mediaHash, p, provider));", StringComparison.Ordinal)
@@ -3931,7 +3931,7 @@ internal static class Program
                 Check("a stored TvstShowId prevents search AND creation (TM-15)",
                     uploadSource.Contains("Registry.GetMedia(mediaHash!)?.TvstShowId", StringComparison.Ordinal)
                     && uploadSource.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
-                    && uploadSource.Contains("MediaId = bekannteSerienId,", StringComparison.Ordinal)
+                    && uploadSource.Contains("MediaId = knownSeriesId,", StringComparison.Ordinal)
                     && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"))
                         .Contains("SourceTitleState.Ready, showId.Value.ToString(CultureInfo.InvariantCulture)", StringComparison.Ordinal),
                     "pipeline or engine no longer knows the stored number");
@@ -4309,8 +4309,8 @@ internal static class Program
                     uploadSource.Contains("var series = await _tmdb.SeriesInfoAsync(tmdbId!, ct)", StringComparison.Ordinal)
                     // SR-14: the number comes from the inventory, creation is a field of the order.
                     && uploadSource.Contains("Registry.GetMedia(mediaHash!)?.TvstShowId", StringComparison.Ordinal)
-                    && uploadSource.Contains("MediaId = bekannteSerienId,", StringComparison.Ordinal)
-                    && uploadSource.Contains("Registry.SetTvstShowId(mediaHash, mediaPath, serienNummer)", StringComparison.Ordinal)
+                    && uploadSource.Contains("MediaId = knownSeriesId,", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.SetTvstShowId(mediaHash, mediaPath, seriesNumber)", StringComparison.Ordinal)
                     // SR-14: the container path also no longer asks the lookup path — the number
                     // is in the order, the title question runs in dispatch (SeasonPackCoordinator).
                     && !uploadSource.Contains("ResolveForMediaAsync(", StringComparison.Ordinal)
@@ -4481,7 +4481,7 @@ internal static class Program
         var mainSearchHead = downloadSource.IndexOf("async Task<bool> RunMainSearchAsync()", StringComparison.Ordinal);
         var lastSubdlSearch = downloadSource.LastIndexOf("await RunV2SearchAsync(", StringComparison.Ordinal);
         var schleife = downloadSource.IndexOf("foreach (var engine in sourceOrder)", StringComparison.Ordinal);
-        var hauptAufruf = downloadSource.IndexOf("hauptsucheLief = await RunMainSearchAsync().ConfigureAwait(false);", StringComparison.Ordinal);
+        var hauptAufruf = downloadSource.IndexOf("mainSearchLief = await RunMainSearchAsync().ConfigureAwait(false);", StringComparison.Ordinal);
         Check("the SubDL search runs where the order puts it — inside the ordered loop, not before it (TM-14)",
             mainSearchHead > 0 && lastSubdlSearch > mainSearchHead && lastSubdlSearch < schleife
             && mainSearchHead < schleife && hauptAufruf > schleife
@@ -4523,7 +4523,7 @@ internal static class Program
         var ausstieg = downloadSource.IndexOf("no candidates for [{Langs}]", StringComparison.Ordinal);
         Check("an empty first source no longer ends the item — the next sources are asked first (TM-14)",
             questionPlace > 0 && ausstieg > questionPlace && ausstieg > lastSubdlSearch
-            && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal),
+            && downloadSource.Contains("if (candidates.Count == 0 && !foreignProLanguage.Values.Any(", StringComparison.Ordinal),
             "asked @" + questionPlace + ", subdl search @" + lastSubdlSearch + ", exit @" + ausstieg);
 
         // (b) both empty: the previous result remains, and the line names the asked sources.
@@ -4540,7 +4540,7 @@ internal static class Program
             abrufe == 1
             && downloadSource.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
             && downloadSource.Contains("soFar.Add(cand);", StringComparison.Ordinal)
-            && downloadSource.Contains("if (fremdProSprache.TryGetValue(lang, out var fremd) && fremd.Count > 0)", StringComparison.Ordinal),
+            && downloadSource.Contains("if (foreignProLanguage.TryGetValue(lang, out var fremd) && fremd.Count > 0)", StringComparison.Ordinal),
             abrufe + " call site(s)");
 
         // And the fetch itself has lost the two-source assumption: the endpoint comes from the
@@ -4654,8 +4654,8 @@ internal static class Program
             && downloadSource.Contains("var movie = await _tmdb.MovieInfoAsync(tmdbId!, ct)", StringComparison.Ordinal)
             // ST-26: title, year and the number of the movie go out as fields of the search request —
             // the engine of this source does not need a store for that.
-            && downloadSource.Contains("filmNummer = film.MovieId!.Value.ToString(", StringComparison.Ordinal)
-            && downloadSource.Contains("mediaNumber: filmNummer,", StringComparison.Ordinal)
+            && downloadSource.Contains("filmNumber = film.MovieId!.Value.ToString(", StringComparison.Ordinal)
+            && downloadSource.Contains("mediaNumber: filmNumber,", StringComparison.Ordinal)
             && downloadSource.Contains("year: filmYear,", StringComparison.Ordinal)
             && downloadSource.Contains("MediaNumber = mediaNumber,", StringComparison.Ordinal)
             // SR-08: the mapping hit -> candidate now stands in SplitByHearingImpaired; the
@@ -4862,7 +4862,7 @@ internal static class Program
         Check("the film address stands with its own order, own pre-check and own mark in the chain (TM-14/ST-26)",
             // CF-23: the film address is chosen via its capability (NeedsFilmRecord).
             uploadSource.Contains("return SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
-            && uploadSource.Contains("MediaId = bekannteFilmId,", StringComparison.Ordinal)
+            && uploadSource.Contains("MediaId = knownFilmId,", StringComparison.Ordinal)
             && uploadSource.Contains("IsSeries: false,", StringComparison.Ordinal)
             && uploadSource.Contains("Year: movie.ReleaseYear ?? 0,", StringComparison.Ordinal)
             && uploadSource.Contains("if (isSeries)", StringComparison.Ordinal)
@@ -4872,7 +4872,7 @@ internal static class Program
             // SR-14: the number comes from the inventory, creation is a field of the order.
             uploadSource.Contains("Registry.GetMedia(mediaHash!)?.MsubMovieId", StringComparison.Ordinal)
             && uploadSource.Contains("EnsureTitle = true,", StringComparison.Ordinal)
-            && uploadSource.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNummer)", StringComparison.Ordinal)
+            && uploadSource.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNumber)", StringComparison.Ordinal)
             && !uploadSource.Contains(".ResolveOrCreateForMediaAsync(", StringComparison.Ordinal)
             && uploadSource.Contains("var movie = await _tmdb.MovieInfoAsync(tmdbId!, ct)", StringComparison.Ordinal)
             && uploadSource.Contains("no TMDb id, so there is no leading title (TM-14)", StringComparison.Ordinal)
@@ -4924,16 +4924,16 @@ internal static class Program
                     Jellyfin.Plugin.SubScribe.Data.RejectReason.DuplicateContent,
                     new[] { SubtitleProvider.MovieSubtitles });
                 var zeile = markReg.GetEmbed("eeee000033334444", 1);
-                var msubMarke = Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMark(
+                var msubMarker = Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMark(
                     markDb, "eeee000033334444", Jellyfin.Plugin.SubScribe.Data.SourceStore.MovieSubtitles, "DE", false);
                 Check("settle sets the timestamp of the film address, and only it (TM-14)",
-                    gesetzt && msubMarke.ClosedAt != null
+                    gesetzt && msubMarker.ClosedAt != null
                     && Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMark(
                         markDb, "eeee000033334444", Jellyfin.Plugin.SubScribe.Data.SourceStore.TvSubtitles, "DE", false).ClosedAt is null
                     && Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMark(
                         markDb, "eeee000033334444", Jellyfin.Plugin.SubScribe.Data.SourceStore.Subdl, "DE", false).ClosedAt is null
                     && zeile?.Status == Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
-                    "settled=" + gesetzt + " msub=" + (msubMarke.ClosedAt?.ToString() ?? "<null>"));
+                    "settled=" + gesetzt + " msub=" + (msubMarker.ClosedAt?.ToString() ?? "<null>"));
             }
         }
         finally
@@ -5474,8 +5474,8 @@ internal static class Program
             && registryDatei.Contains("|| BelongsToFile(w.Path))", StringComparison.Ordinal)
             && registryDatei.Contains("return (0, 0, 0, 0, 0, 0, false);", StringComparison.Ordinal)
             && registryDatei.Contains("return (tracksRemoved, sidecarsRemoved, stamps, marks, tracks.Count, sidecarRows.Count, true);", StringComparison.Ordinal)
-            && resetFile.Contains("foundTracks = spurGefunden,", StringComparison.Ordinal)
-            && resetFile.Contains("foundSidecars = wagenGefunden,", StringComparison.Ordinal)
+            && resetFile.Contains("foundTracks = trackFound,", StringComparison.Ordinal)
+            && resetFile.Contains("foundSidecars = wagenFound,", StringComparison.Ordinal)
             && resetFile.Contains("unknownFiles = filesUnknown,", StringComparison.Ordinal));
         Check(
             "ST-18: without confirm=true and a rooted path nothing is written",
@@ -6009,7 +6009,7 @@ internal static class Program
         Check(
             "ST-38: refusals are found via the media hash, verdicts via the season prefix",
             purgeSource.Contains("SourceRefusalRows.Where(r => r.Id.StartsWith(praefix))", StringComparison.Ordinal)
-            && purgeSource.Contains("PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz))", StringComparison.Ordinal),
+            && purgeSource.Contains("PackSeasonRows.Where(r => r.Id.StartsWith(verdictPraeferenz))", StringComparison.Ordinal),
             "hash and key instead of column guessing");
         Check(
             "ST-38: no query on the unmapped FileId — tracks and sidecars are found via their own id",
@@ -6276,14 +6276,14 @@ internal static class Program
         string dash966 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
         Check(
             "SR-24/: three strokes count only within 120 seconds together",
-            dash966.Contains("private const int StrichFensterSekunden = 120;", StringComparison.Ordinal)
-            && dash966.Contains("_strichFenster.TryGetValue(key", StringComparison.Ordinal)
-            && dash966.Contains("_strichFenster[key] = now;", StringComparison.Ordinal)
-            && dash966.Contains("private int Strich(string key)", StringComparison.Ordinal)
-            && dash966.Contains("int striche = Strich(name);", StringComparison.Ordinal)
-            && dash966.Contains("int striche = Strich(key);", StringComparison.Ordinal)
+            dash966.Contains("private const int DashWindowSekunden = 120;", StringComparison.Ordinal)
+            && dash966.Contains("_dashWindow.TryGetValue(key", StringComparison.Ordinal)
+            && dash966.Contains("_dashWindow[key] = now;", StringComparison.Ordinal)
+            && dash966.Contains("private int Dash(string key)", StringComparison.Ordinal)
+            && dash966.Contains("int striche = Dash(name);", StringComparison.Ordinal)
+            && dash966.Contains("int striche = Dash(key);", StringComparison.Ordinal)
             && !dash966.Contains("_fehlschlaege[name] = striche;", StringComparison.Ordinal),
-            "window 120 s, both places count via Strich()");
+            "window 120 s, both places count via Dash()");
 
         string beob965 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         Check(
@@ -6908,14 +6908,14 @@ internal static class Program
             // SR-05 is withdrawn: the pre-check was the second call site and is omitted.
             // The fill site remains, and it still asks for the PACK.
             "UP-40: the pack call site asks the lock with the pack in mind",
-            System.Text.RegularExpressions.Regex.Matches(uploadSource585, @"SpurIstGesperrt\([^)]*fuerPack: true\)").Count == 1
-            && System.Text.RegularExpressions.Regex.Matches(uploadSource585, @"SpurIstGesperrt\(fillMediaHash").Count == 1,
+            System.Text.RegularExpressions.Regex.Matches(uploadSource585, @"TrackIsLocked\([^)]*fuerPack: true\)").Count == 1
+            && System.Text.RegularExpressions.Regex.Matches(uploadSource585, @"TrackIsLocked\(fillMediaHash").Count == 1,
             "Hit: " + System.Text.RegularExpressions.Regex.Matches(uploadSource585, @"fuerPack: true").Count);
         Check(
             "UP-40: the pack exemption covers the two \"already there\" verdicts and nothing else",
             uploadSource585.Contains("if (fuerPack", StringComparison.Ordinal)
             && uploadSource585.Contains("reason == RejectReason.SelfEcho || reason == RejectReason.DuplicateContent", StringComparison.Ordinal)
-            && uploadSource585.Contains("private bool SpurIstGesperrt(", StringComparison.Ordinal),
+            && uploadSource585.Contains("private bool TrackIsLocked(", StringComparison.Ordinal),
             "Exemption found");
 
         // ---- 39. UP-20: the pack stands as one closed paper ------------------------------------
@@ -6973,7 +6973,7 @@ internal static class Program
 
             if (!readme801.Contains("docs/" + name + ".md", StringComparison.Ordinal))
             {
-                fehlend801.Add(name + " (nicht im README)");
+                fehlend801.Add(name + " (nicht inValue README)");
             }
         }
 
@@ -7723,7 +7723,7 @@ internal static class Program
         Check(
             "SR-40: the window follows the direction, it does not replace it",
             build1045.Contains("+ (response.Period is { Length: > 0 } periode1045 ? \" (\" + periode1045 + \")\" : string.Empty)", StringComparison.Ordinal)
-            && build1045.Contains("\"requests (\" + fenster839 + \")\"", StringComparison.Ordinal),
+            && build1045.Contains("\"requests (\" + window839 + \")\"", StringComparison.Ordinal),
             "line building does not attach the window to the direction");
 
 // ST-47
@@ -8216,9 +8216,9 @@ internal static class Program
             vorSuche > 0 && suche > vorSuche
             && msub1150.Contains("private async Task<int?> TryFindInLetterListAsync(", StringComparison.Ordinal)
             // the article stands behind the comma: "The Matrix" is under M, not under T
-            && msub1150.Contains("var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel", StringComparison.Ordinal)
+            && msub1150.Contains("var withoutArticle = LeadingArticle.Match(name) is { Success: true } artikel", StringComparison.Ordinal)
             && msub1150.Contains(": name;", StringComparison.Ordinal)
-            && msub1150.Contains("? ohneArtikel[0]", StringComparison.Ordinal),
+            && msub1150.Contains("? withoutArticle[0]", StringComparison.Ordinal),
             "the search runs although the list already has the answerValue");
         // A miss must NEVER mean "does not exist": the list is a browse index.
         Check("SR-37: a miss in the list proves nothing",
@@ -8846,7 +8846,7 @@ internal static class Program
         Check("UP-47: the index is released at run end", dl1087.Contains("Api.TvSubtitlesClient.ResetPackIndex();", StringComparison.Ordinal), "the release is missing");
         // UP-45: download names search and fetch costs.
         Check("UP-45: the search records the start value",
-            dl1087.Contains("long suchStart = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            dl1087.Contains("long searchStart = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
             "the mark before the search is missing");
         Check("UP-45: the search line names SourceInfo, duration and MB",
             dl1087.Contains("[Sub Scribe-Probe] search {Source}", StringComparison.Ordinal)
@@ -8933,7 +8933,7 @@ internal static class Program
         // UP-45: assignment between two tracks.
         Check(
             "UP-45: the gap measures the assignment",
-            up1074.Contains("long allocBisKette = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            up1074.Contains("long allocBisChain = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
             && up1074.Contains("long allocLastTrack = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
             "one measurement point of the gap is missing");
         Check(
@@ -9264,7 +9264,7 @@ internal static class Program
         // UP-42_T7 / UP-42: receipt creation is provable for all four upload sources.
         Check(
             "UP-42: SubDL liest subtitle_id/sd_id aus der answerValue und traegt eine echte Kennung",
-            deliverySource1007.Contains("subdlMarke = MarkOf(results, Configuration.SubtitleProvider.Subdl,", StringComparison.Ordinal)
+            deliverySource1007.Contains("subdlMarker = MarkOf(results, Configuration.SubtitleProvider.Subdl,", StringComparison.Ordinal)
             && deliverySource1007.Contains("uploadId?.ToString(System.Globalization.CultureInfo.InvariantCulture)", StringComparison.Ordinal)
             && deliverySource1007.Contains("subEl.TryGetProperty(\"subtitle_id\", out var sidEl)", StringComparison.Ordinal)
             && subdlEngineSrc.Contains("SourceSendAnswer.Accepted(result.SourceId, result.Reason)", StringComparison.Ordinal),
@@ -9273,15 +9273,15 @@ internal static class Program
         Check(
             "UP-42: tvsubtitles.net liefert keine Upload-Kennung und bekommt own: + Zeitstempel",
             tvstEngineSrc.Contains("return SourceSendAnswer.Accepted();", StringComparison.Ordinal)
-            && deliverySource1007.Contains("tvstMarke = MarkOf(results, Configuration.SubtitleProvider.TvSubtitles,", StringComparison.Ordinal)
+            && deliverySource1007.Contains("tvstMarker = MarkOf(results, Configuration.SubtitleProvider.TvSubtitles,", StringComparison.Ordinal)
             && deliverySource1007.Contains("null, contentHashEarly, releaseName, now);", StringComparison.Ordinal),
             "");
 
         Check(
             "UP-42: moviesubtitles.org liefert keine Upload-Kennung und bekommt own: + Zeitstempel",
             msubEngineSrc.Contains("return SourceSendAnswer.Accepted();", StringComparison.Ordinal)
-            && deliverySource1007.Contains("msubMarke = MarkOf(results, Configuration.SubtitleProvider.MovieSubtitles,", StringComparison.Ordinal)
-            && deliverySource1007.Contains("moviesubtitlesUploadId: msubMarke.Id,", StringComparison.Ordinal),
+            && deliverySource1007.Contains("msubMarker = MarkOf(results, Configuration.SubtitleProvider.MovieSubtitles,", StringComparison.Ordinal)
+            && deliverySource1007.Contains("moviesubtitlesUploadId: msubMarker.Id,", StringComparison.Ordinal),
             "");
 
         Check(
@@ -9414,7 +9414,7 @@ internal static class Program
             "UP-42: after the successful upload the receipt is flushed immediately",
             okBlock1223.Contains("Registry.Flush();", StringComparison.Ordinal)
             && okBlock1223.Contains("UP-42", StringComparison.Ordinal),
-            "der Flush steht nicht im Erfolgszweig");
+            "der Flush steht nicht inValue Erfolgszweig");
 
         // --- UP-41_T3: run-memory per item — same text within an item is uploaded only once
         var uploadSource1224 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -10068,7 +10068,7 @@ internal static class Program
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("{\"id\":1567606,\"imdb_id\":\"tt00000002\"}", Encoding.UTF8, "application/json"),
+                    Content = new StringContent("{\"id\":1567606,\"imdbid\":\"tt00000002\"}", Encoding.UTF8, "application/json"),
                 });
             }
 
@@ -10119,7 +10119,7 @@ internal static class Program
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"runtime\":{runtime}}}",
+                    $"{{\"id\":0,\"imdbid\":\"{imdb}\",\"runtime\":{runtime}}}",
                     Encoding.UTF8,
                     "application/json"),
             });
@@ -10128,7 +10128,7 @@ internal static class Program
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    $"{{\"id\":0,\"imdb_id\":\"{imdb}\",\"episode_run_time\":[{episodeRuntime}]}}",
+                    $"{{\"id\":0,\"imdbid\":\"{imdb}\",\"episoderuntime\":[{episodeRuntime}]}}",
                     Encoding.UTF8,
                     "application/json"),
             });
@@ -10145,7 +10145,7 @@ internal static class Program
 
     /// <summary>
     /// TM-07 (31.12.2026): TMDb fixture for fetching back the IMDb id. The detail endpoint
-    /// returns no imdb_id for the series, /external_ids does — exactly the case that
+    /// returns no imdbid for the series, /external_ids does — exactly the case that
     /// caused the 431 deleted episode IMDb ids.
     /// </summary>
     private sealed class RecoverImdbTmdbHandler : HttpMessageHandler
@@ -10159,7 +10159,7 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"imdb_id\":\"tt36885662\"}",
+                        "{\"imdbid\":\"tt36885662\"}",
                         Encoding.UTF8,
                         "application/json"),
                 });
@@ -10170,7 +10170,7 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"id\":291084,\"imdb_id\":null}",
+                        "{\"id\":291084,\"imdbid\":null}",
                         Encoding.UTF8,
                         "application/json"),
                 });
@@ -10182,7 +10182,7 @@ internal static class Program
 
     /// <summary>
     /// TM-07 (31.12.2026): TMDb fixture for cache behavior. The first pass returns
-    /// no imdb_id for both endpoints; because empty answers are not cached, the
+    /// no imdbid for both endpoints; because empty answers are not cached, the
     /// second pass fetches fresh and gets the IMDb id.
     /// </summary>
     private sealed class EmptyCacheTmdbHandler : HttpMessageHandler
@@ -10198,7 +10198,7 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"imdb_id\":null}",
+                        "{\"imdbid\":null}",
                         Encoding.UTF8,
                         "application/json"),
                 });
@@ -10211,7 +10211,7 @@ internal static class Program
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        $"{{\"id\":291085,\"imdb_id\":{imdb}}}",
+                        $"{{\"id\":291085,\"imdbid\":{imdb}}}",
                         Encoding.UTF8,
                         "application/json"),
                 });

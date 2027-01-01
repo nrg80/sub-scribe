@@ -128,7 +128,7 @@ public class ScribeReset : ControllerBase
                 ApiSearchCache.Clear();
 
 // LG-03
-                bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
+                bool audioFitPath = Qa.AudioFitCache.Clear(dataDir);
 
                 // LG-03: the list of entries that disappeared from the library (purged-items.json)
                 // was likewise on no route — neither reset nor refresh. After "forget everything" it must
@@ -149,7 +149,7 @@ public class ScribeReset : ControllerBase
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared, audio fit store {Audio}, {Purged} forgotten purged item(s) (LG-03).",
-                    purgedArchives, gemeldet, audioFitWeg ? "deleted" : "absent", vergessen);
+                    purgedArchives, gemeldet, audioFitPath ? "deleted" : "absent", vergessen);
             }
             else if (scope.Equals("upload", StringComparison.OrdinalIgnoreCase))
             {
@@ -518,24 +518,24 @@ public class ScribeReset : ControllerBase
             int marksTotal = 0;
             // ST-43: the FIND numbers. "0 deleted" alone did not say whether there was nothing to delete or
             // whether the key did not match — the open S01 question hung exactly on that.
-            int spurGefunden = 0;
-            int wagenGefunden = 0;
+            int trackFound = 0;
+            int wagenFound = 0;
             int filesUnknown = 0;
             foreach (string hash in hashes)
             {
                 if (all)
                 {
-                    var (spurenWeg, wagenWeg, stempelWeg, marksWay, foundTracks, foundWagon, bekannt) =
+                    var (tracksPath, wagenPath, stempelPath, marksWay, foundTracks, foundWagon, bekannt) =
                         registry.ForgetMedia(hash);
-                    trackRowList += spurenWeg;
-                    forgottenSidecarCount += wagenWeg;
-                    spurGefunden += foundTracks;
-                    wagenGefunden += foundWagon;
+                    trackRowList += tracksPath;
+                    forgottenSidecarCount += wagenPath;
+                    trackFound += foundTracks;
+                    wagenFound += foundWagon;
                     if (!bekannt)
                     {
                         filesUnknown++;
                     }
-                    stampTotal += stempelWeg;
+                    stampTotal += stempelPath;
                     marksTotal += marksWay;
                     packAbsagen += registry.ReopenPackRefusals(hash);
                     seasonVerdicts += registry.ReopenSeasonVerdicts(hash);
@@ -603,8 +603,8 @@ public class ScribeReset : ControllerBase
                 forgottenTracks = trackRowList,
                 forgottenSidecars = forgottenSidecarCount,
                 forgottenMarks = marksTotal,
-                foundTracks = spurGefunden,
-                foundSidecars = wagenGefunden,
+                foundTracks = trackFound,
+                foundSidecars = wagenFound,
                 unknownFiles = filesUnknown,
             });
         }

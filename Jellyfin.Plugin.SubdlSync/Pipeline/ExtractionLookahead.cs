@@ -41,7 +41,7 @@ public sealed class ExtractionLookahead : IDisposable
     private readonly object _lock = new();
 
     /// <summary>Finished or running extractions, per file.</summary>
-    private readonly Dictionary<string, Task<(Dictionary<int, string?> Texts, int ExitCode)>> _laeufe =
+    private readonly Dictionary<string, Task<(Dictionary<int, string?> Texts, int ExitCode)>> _runs =
         new(StringComparer.Ordinal);
 
     /// <summary>The registered candidates in order.</summary>
@@ -85,16 +85,16 @@ public sealed class ExtractionLookahead : IDisposable
 
             // Anything no longer in the plan dropped out on the way (skipped): discard a finished
             // result so that neither memory nor a dead run is left behind.
-            foreach (string previous in _laeufe.Keys.Where(p => !_plan.Contains(p)).ToList())
+            foreach (string previous in _runs.Keys.Where(p => !_plan.Contains(p)).ToList())
             {
-                if (_laeufe[previous].IsCompleted)
+                if (_runs[previous].IsCompleted)
                 {
-                    _laeufe.Remove(previous);
+                    _runs.Remove(previous);
                     _positionen.Remove(previous);
                 }
             }
 
-            foreach (string previous in _positionen.Keys.Where(p => !_plan.Contains(p) && !_laeufe.ContainsKey(p)).ToList())
+            foreach (string previous in _positionen.Keys.Where(p => !_plan.Contains(p) && !_runs.ContainsKey(p)).ToList())
             {
                 _positionen.Remove(previous);
             }
@@ -131,12 +131,12 @@ public sealed class ExtractionLookahead : IDisposable
 
         lock (_lock)
         {
-            if (_laeufe.TryGetValue(mediaPath, out var run)
+            if (_runs.TryGetValue(mediaPath, out var run)
                 && _positionen.TryGetValue(mediaPath, out var preparedPositions)
                 && positions.All(p => preparedPositions.Contains(p)))
             {
                 prepared = run;
-                _laeufe.Remove(mediaPath);
+                _runs.Remove(mediaPath);
                 _plan.Remove(mediaPath);
                 _positionen.Remove(mediaPath);
             }
@@ -216,7 +216,7 @@ public sealed class ExtractionLookahead : IDisposable
         lock (_lock)
         {
             pumpe = _pumpe;
-            offen = _laeufe.Values.ToArray();
+            offen = _runs.Values.ToArray();
             try
             {
                 _cts?.Cancel();
@@ -230,7 +230,7 @@ public sealed class ExtractionLookahead : IDisposable
             _cts = null;
             _pumpe = null;
             _plan.Clear();
-            _laeufe.Clear();
+            _runs.Clear();
             _positionen.Clear();
         }
 
@@ -278,7 +278,7 @@ public sealed class ExtractionLookahead : IDisposable
 
             lock (_lock)
             {
-                nextItem = _plan.FirstOrDefault(p => !_laeufe.ContainsKey(p));
+                nextItem = _plan.FirstOrDefault(p => !_runs.ContainsKey(p));
                 if (nextItem == null)
                 {
                     _pumpe = null;
@@ -304,7 +304,7 @@ public sealed class ExtractionLookahead : IDisposable
 
             lock (_lock)
             {
-                _laeufe[nextItem] = run;
+                _runs[nextItem] = run;
             }
 
             try
@@ -321,7 +321,7 @@ public sealed class ExtractionLookahead : IDisposable
                 // Dropped out while extracting: do not keep the result.
                 if (!_plan.Contains(nextItem))
                 {
-                    _laeufe.Remove(nextItem);
+                    _runs.Remove(nextItem);
                     _positionen.Remove(nextItem);
                 }
             }

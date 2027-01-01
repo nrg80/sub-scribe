@@ -1041,7 +1041,7 @@ public sealed class ScribeApiClient
         };
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
-            meta["imdb_id"] = imdbId;
+            meta["imdbid"] = imdbId;
         }
         if (!string.IsNullOrWhiteSpace(tmdbId))
         {
@@ -1260,7 +1260,7 @@ public sealed class ScribeApiClient
         };
         if (!string.IsNullOrWhiteSpace(imdbId))
         {
-            meta["imdb_id"] = imdbId;
+            meta["imdbid"] = imdbId;
         }
 
         if (!string.IsNullOrWhiteSpace(tmdbId))
@@ -1433,7 +1433,7 @@ public sealed class ScribeApiClient
 
     /// <summary>
     /// Searches SubDL for subtitle candidates (DL-29/DL-02, TM-08).
-    /// GET /api/v1/subtitles with api_key + imdb_id/tmdb_id
+    /// GET /api/v1/subtitles with api_key + imdbid/tmdb_id
     /// AND the verified server-side filters season_number, episode_number, languages.
     /// All filters are STRICT (user decision 08.09.2026 — no fallbacks): what the API
     /// returns is authoritative. Search errors still fail-open (TM-08).
@@ -1464,7 +1464,7 @@ public sealed class ScribeApiClient
             string url = $"{ApiBase}/api/v1/subtitles?api_key={Uri.EscapeDataString(apiKey)}";
             if (!string.IsNullOrWhiteSpace(imdbId))
             {
-                url += $"&imdb_id={Uri.EscapeDataString(imdbId)}";
+                url += $"&imdbid={Uri.EscapeDataString(imdbId)}";
             }
             else if (!string.IsNullOrWhiteSpace(tmdbId))
             {
@@ -2959,9 +2959,9 @@ public sealed class SubtitleCandidate
             {
                 return;
             }
-            if (film.TryGetProperty("imdb_id", out var imEl) && imEl.ValueKind == JsonValueKind.String)
+            if (film.TryGetProperty("imdbid", out var inEl) && inEl.ValueKind == JsonValueKind.String)
             {
-                imdb = imEl.GetString();
+                imdb = inEl.GetString();
             }
 
             if (film.TryGetProperty("tmdb_id", out var tmEl) && tmEl.ValueKind == JsonValueKind.Number)
@@ -3274,9 +3274,9 @@ public sealed class OwnSubtitleEntry
             e.NId = nIdEl.GetString() ?? string.Empty;
         }
 
-        if (sub.TryGetProperty("imdb_id", out var imEl) && imEl.ValueKind == JsonValueKind.String)
+        if (sub.TryGetProperty("imdbid", out var inEl) && inEl.ValueKind == JsonValueKind.String)
         {
-            e.ImdbId = imEl.GetString();
+            e.ImdbId = inEl.GetString();
         }
 
         if (sub.TryGetProperty("tmdb_id", out var tmEl))

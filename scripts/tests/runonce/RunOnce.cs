@@ -99,7 +99,7 @@ internal static class RunOnce
         bool ok = r1.Written > 0 && r2.Written == 0 && fileUntouched;
 
         Console.WriteLine();
-        Console.WriteLine("Schreib-Zeilen im 2. Lauf: " + writesInPass2 + " (expectedCount 0)");
+        Console.WriteLine("Schreib-Zeilen inValue 2. Lauf: " + writesInPass2 + " (expectedCount 0)");
         Console.WriteLine(ok
             ? ">>> T82 OK: file was written exactly ONCE; the second seed did nothing more"
             : ">>> T82 ERROR: expected 1 write, seen " + (r1.Written > 0 ? "2" : r1.Written));

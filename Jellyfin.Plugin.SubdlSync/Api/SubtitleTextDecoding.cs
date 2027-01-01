@@ -169,7 +169,7 @@ public static class SubtitleTextDecoding
     private static string BestGuess(byte[] bytes)
     {
         string bestes = Encoding.UTF8.GetString(bytes);
-        int besterWert = -1;
+        int besterValue = -1;
         foreach (int codepage in new[] { 1251, 1250, 1252 })
         {
             string text;
@@ -195,9 +195,9 @@ public static class SubtitleTextDecoding
                 }
             }
 
-            if (value > besterWert)
+            if (value > besterValue)
             {
-                besterWert = value;
+                besterValue = value;
                 bestes = text;
             }
         }

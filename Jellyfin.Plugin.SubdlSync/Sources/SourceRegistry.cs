@@ -593,7 +593,7 @@ public sealed class SourceRegistry
             // Without this step Engine<T>() would no longer find the concrete source (measured
             // 26.12.2026: NullReferenceException in the sources run, 33 instead of 616 checks).
             .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
-            .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
+            .Select(e => e is AuditedSourceEngine handlerStub ? handlerStub.Inner : e)
             .OfType<T>()
             .FirstOrDefault();
 

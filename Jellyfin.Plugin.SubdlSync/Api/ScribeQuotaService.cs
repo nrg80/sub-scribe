@@ -340,15 +340,15 @@ public class ScribeQuota : ControllerBase
         }
 
         if (!upload.HasValue
-            || !coord.TryDirectionFires(upload.Value, out DateTime topfTag, out DateTime topfStunde)
-            || topfTag == default
-            || topfStunde == default)
+            || !coord.TryDirectionFires(upload.Value, out DateTime potDay, out DateTime potStunde)
+            || potDay == default
+            || potStunde == default)
         {
             return (string.Empty, string.Empty);
         }
 
-        bool dayIsLater = topfTag > topfStunde;
-        DateTime spaeter = dayIsLater ? topfTag : topfStunde;
+        bool dayIsLater = potDay > potStunde;
+        DateTime spaeter = dayIsLater ? potDay : potStunde;
         return (spaeter.ToString("O", System.Globalization.CultureInfo.InvariantCulture), dayIsLater ? "daily" : "hourly");
     }
 
@@ -601,8 +601,8 @@ public class ScribeQuota : ControllerBase
                         // SR-40: a real quota keeps its direction and gets the window
                         // behind it ("downloads (day)") — the earlier form put the window IN PLACE OF
                         // the direction, which at subdl.com would have turned "downloads" into "requests".
-                        direction = response.Window is { Length: > 0 } fenster839
-                            ? "requests (" + fenster839 + ")"
+                        direction = response.Window is { Length: > 0 } window839
+                            ? "requests (" + window839 + ")"
                             : (moveDirection ? "downloads" : "requests")
                                 + (response.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
                         plan = response.Plan,

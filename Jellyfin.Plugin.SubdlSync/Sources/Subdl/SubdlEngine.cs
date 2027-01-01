@@ -181,7 +181,7 @@ public sealed class SubdlEngine : ISourceEngine
     /// their context. SubDL stopped being the exception: it hands the store to its own fetch
     /// instead of letting the client keep one of its own.
     /// </summary>
-    private readonly Api.ArchiveDiskCache? _ablage;
+    private readonly Api.ArchiveDiskCache? _store;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SubdlEngine"/> class.
@@ -198,7 +198,7 @@ public sealed class SubdlEngine : ISourceEngine
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _context = context ?? throw new ArgumentNullException(nameof(context));
-        _ablage = context.ArchiveCache;
+        _store = context.ArchiveCache;
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
         // ST-27: the file is the source of truth as soon as it carries a key. The
@@ -487,7 +487,7 @@ public sealed class SubdlEngine : ISourceEngine
             try
             {
                 byte[]? member = await _client
-                    .ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _ablage).ConfigureAwait(false);
+                    .ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _store).ConfigureAwait(false);
                 return member is { Length: > 0 } memberContent
                     ? new SourceFetchAnswer(
                         memberContent,
@@ -519,7 +519,7 @@ public sealed class SubdlEngine : ISourceEngine
         try
         {
             outcome = await _client.DownloadV2FileAsync(
-                nId, ct, request.Season, request.Episode ?? 0, request.MemberName, _ablage)
+                nId, ct, request.Season, request.Episode ?? 0, request.MemberName, _store)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)

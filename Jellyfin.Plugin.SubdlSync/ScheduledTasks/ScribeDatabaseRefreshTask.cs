@@ -159,15 +159,15 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             try
             {
                 var cfg = plugin.Configuration;
-                int audioWeg = Qa.AudioFitCache.PruneFile(dataDir);
+                int audioPath = Qa.AudioFitCache.PruneFile(dataDir);
 
                 var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
                 archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
-                int archivWeg = archiv.Trim();
+                int archivPath = archiv.Trim();
 
                 // UP-48: there is no second bookkeeping any more. The trim above already walks
                 // the directory and reports what it found (CF-22) — that IS the inventory.
-                int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
+                int tmdbPath = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
                 // TM-20: the old TMDb store is removed seven days after the move. It is the
                 // fallback level; as long as it lies there it only costs space, and its age tells when the
@@ -190,9 +190,9 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 _logger.LogInformation(
                     "[Sub Scribe-Refresh] stores cleaned up: Audio {Audio} removed, Archive {Archiv}, Answers {Answers} (DL-19).",
-                    audioWeg,
-                    archivWeg,
-                    tmdbWeg);
+                    audioPath,
+                    archivPath,
+                    tmdbPath);
             }
             catch (Exception ex)
             {

@@ -322,17 +322,17 @@ internal static class MediaNameParser
         var kept = new List<string>();
         foreach (var word in words)
         {
-            bool isTag = false;
+            bool isDay = false;
             foreach (var tag in TitleEndTokens)
             {
                 if (word.Equals(tag, StringComparison.OrdinalIgnoreCase))
                 {
-                    isTag = true;
+                    isDay = true;
                     break;
                 }
             }
 
-            if (isTag)
+            if (isDay)
             {
                 break;
             }

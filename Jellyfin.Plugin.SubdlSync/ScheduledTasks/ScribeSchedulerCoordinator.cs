@@ -1110,16 +1110,16 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             // SR-24: per direction the EARLIER of the two pools counts — the line promises the next
             // run, not the largest due time.
-            var downTag = _recoveryFireDownloadUtc;
-            var upTag = _recoveryFireUploadUtc;
+            var downDay = _recoveryFireDownloadUtc;
+            var upDay = _recoveryFireUploadUtc;
             var downHour = _hourFireDownloadUtc;
             var upHour = _hourFireUploadUtc;
-            var down = downTag.HasValue && downHour.HasValue
-                ? (downTag.Value <= downHour.Value ? downTag : downHour)
-                : (downTag ?? downHour);
-            var up = upTag.HasValue && upHour.HasValue
-                ? (upTag.Value <= upHour.Value ? upTag : upHour)
-                : (upTag ?? upHour);
+            var down = downDay.HasValue && downHour.HasValue
+                ? (downDay.Value <= downHour.Value ? downDay : downHour)
+                : (downDay ?? downHour);
+            var up = upDay.HasValue && upHour.HasValue
+                ? (upDay.Value <= upHour.Value ? upDay : upHour)
+                : (upDay ?? upHour);
 
             // ST-01: a deadline that has already passed is NOT a pending fire.
             if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
@@ -1423,9 +1423,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             var dayRaw = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
             var rawHour = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
 
-            bool hatTag = dayRaw.HasValue && now < dayRaw.Value;
+            bool hasDay = dayRaw.HasValue && now < dayRaw.Value;
             bool hasHour = rawHour.HasValue && now < rawHour.Value;
-            if (hatTag)
+            if (hasDay)
             {
                 tag = dayRaw!.Value;
             }
@@ -1435,7 +1435,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 fireHour = rawHour!.Value;
             }
 
-            return hatTag || hasHour;
+            return hasDay || hasHour;
         }
     }
 
@@ -2634,7 +2634,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             if (upload)
             {
-                if (_recoveryFireUploadUtc is { } tagUp && now >= tagUp)
+                if (_recoveryFireUploadUtc is { } dayUp && now >= dayUp)
                 {
                     _recoveryFireUploadUtc = spaced;
                     _recoveryFireUploadWhy = "respaced";
@@ -2648,7 +2648,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
             else
             {
-                if (_recoveryFireDownloadUtc is { } tagDown && now >= tagDown)
+                if (_recoveryFireDownloadUtc is { } dayDown && now >= dayDown)
                 {
                     _recoveryFireDownloadUtc = spaced;
                     _recoveryFireDownloadWhy = "respaced";
@@ -3090,13 +3090,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 // like a missed fire: 16:29 in the log was 17:29 local on 29.12.2026.
                 LogUtil.Normal(_logger,
                     "[Sub Scribe] Recovery fires restored from disk: download {D} local, upload {U} local, download hour {Dh} local, upload hour {Uh} local (RS-13, SR-24).",
-                    RestoreZeit(_recoveryFireDownloadUtc),
-                    RestoreZeit(_recoveryFireUploadUtc),
-                    RestoreZeit(_hourFireDownloadUtc),
-                    RestoreZeit(_hourFireUploadUtc));
+                    RestoreTime(_recoveryFireDownloadUtc),
+                    RestoreTime(_recoveryFireUploadUtc),
+                    RestoreTime(_hourFireDownloadUtc),
+                    RestoreTime(_hourFireUploadUtc));
             }
 
-            static string RestoreZeit(DateTime? utc)
+            static string RestoreTime(DateTime? utc)
             {
                 if (!utc.HasValue)
                 {

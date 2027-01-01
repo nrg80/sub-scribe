@@ -421,9 +421,9 @@ public static class SourceSettingsSeed
             {
                 // Before ST-29 SubDL always sat in the pack slot, tvsubtitles only on its upload switch
                 // (SR-05/TM-14) — exactly that state is imported.
-                bool imSlot = provider == SubtitleProvider.Subdl
+                bool inSlot = provider == SubtitleProvider.Subdl
                     || config.IsUploadEnabled(SubtitleProvider.TvSubtitles);
-                values[SourceSwitches.PacksField] = imSlot ? "true" : "false";
+                values[SourceSwitches.PacksField] = inSlot ? "true" : "false";
                 fehltEtwas = true;
             }
 

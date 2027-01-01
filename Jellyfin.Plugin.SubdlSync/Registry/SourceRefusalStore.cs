@@ -124,7 +124,7 @@ public static class SourceRefusalStore
     /// Only the disturbances remain excluded, and they are now recognisable from the verdict
     /// (<see cref="UploadVerdict.NoVerdict"/>), not from the wording.
     /// </summary>
-    private static readonly string[] Unused_prefixes_removed_F_M609 =
+    private static readonly string[] UnusedprefixesremovedFM609 =
     {
         "film-source-",
         "second-source-show-",

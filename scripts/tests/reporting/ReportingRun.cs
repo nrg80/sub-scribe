@@ -363,7 +363,7 @@ internal static class ReportingRun
         Check(pipeline.Contains("_emptyRetried.Add(\"hi|\"", StringComparison.Ordinal),
             "DL-16/DL-16: the SDH fetch also asks once more after ten seconds before anything is said");
         Check(pipeline.Contains("QueueReport(row);", StringComparison.Ordinal)
-              && pipeline.Contains("string.Equals(row.SourceId, hiKennung, StringComparison.Ordinal)", StringComparison.Ordinal),
+              && pipeline.Contains("string.Equals(row.SourceId, hiId, StringComparison.Ordinal)", StringComparison.Ordinal),
             "DL-16: the SDH finding is queued right there, not at a run end that only runs when nothing was saved");
 
 // DL-15
@@ -601,7 +601,7 @@ internal static class ReportingRun
         // job is swallowed as a duplicate. Measured on job 104 (10.12.2026): name in text,
         // column and log empty.
         Check(pipelineQuelle.Contains("new ReportFacts(identifier, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
-              && pipelineQuelle.Contains("new ReportFacts(hiKennung, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
+              && pipelineQuelle.Contains("new ReportFacts(hiId, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
             "ST-23: both gate branches carry the member name as their own field");
         string qaTracker = Read(plugin, "Registry/QaFailTracker.cs");
         Check(qaTracker.Contains("member = detail.Member ?? string.Empty;", StringComparison.Ordinal)

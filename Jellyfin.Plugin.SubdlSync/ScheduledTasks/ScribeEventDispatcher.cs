@@ -235,7 +235,7 @@ public sealed class ScribeEventDispatcher : IDisposable
     private DateTime _lastScanStampDownUtc = DateTime.MinValue;
     private const string SeedStampFileName = "seed-scan-stamp.txt";
 
-    private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions sjsonOptions = new() { WriteIndented = true };
 
     private string QueuePath => Path.Combine(Plugin.Instance!.DataFolderPath, QueueFileName);
     private string PurgedPath => Path.Combine(Plugin.Instance!.DataFolderPath, "purged-items.json");
@@ -2777,7 +2777,7 @@ public sealed class ScribeEventDispatcher : IDisposable
             // permanently failed items after a restart).
             if (File.Exists(PurgedPath))
             {
-                var purged = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(PurgedPath), s_jsonOptions);
+                var purged = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(PurgedPath), sjsonOptions);
                 if (purged != null)
                 {
                     _purgedIds = new HashSet<string>(purged, System.StringComparer.OrdinalIgnoreCase);
@@ -2832,14 +2832,14 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             var file = new QueueFile { Upload = _uploadQueue, Download = _downloadQueue };
             var tmp = QueuePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(file, s_jsonOptions));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(file, sjsonOptions));
             File.Move(tmp, QueuePath, true);
 
             // Fix 13.09.2026: persist the purged tombstones alongside the queues.
             if (_purgedDirty)
             {
                 var purgedTmp = PurgedPath + ".tmp";
-                File.WriteAllText(purgedTmp, JsonSerializer.Serialize(_purgedIds, s_jsonOptions));
+                File.WriteAllText(purgedTmp, JsonSerializer.Serialize(_purgedIds, sjsonOptions));
                 File.Move(purgedTmp, PurgedPath, true);
                 _purgedDirty = false;
             }

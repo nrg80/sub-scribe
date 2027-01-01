@@ -33,13 +33,13 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 public sealed class OsStatus : ISourceStatus
 {
     /// <summary>SR-20: the last queried upload permission and when it was queried (seconds).</summary>
-    private static OsUploadPermission _erlaubnisWert = OsUploadPermission.Unknown;
+    private static OsUploadPermission _permissionValue = OsUploadPermission.Unknown;
 
     /// <summary>SR-20: moment of the last probe, in seconds since the epoch.</summary>
-    private static long _erlaubnisZeit;
+    private static long _permissionTime;
 
     /// <summary>SR-20: the sentence that stands in the lamp when the permission is missing.</summary>
-    private const string _erlaubnisSatz = "API key not allowed for upload";
+    private const string _permissionSentence = "API key not allowed for upload";
 
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
@@ -108,7 +108,7 @@ public sealed class OsStatus : ISourceStatus
         DateTimeOffset? reset = null;
 
 // SR-31
-        if (!HatKonto)
+        if (!HasAccount)
         {
             lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
                 Configured: false, Message: "not configured — API key and login required"));
@@ -190,7 +190,7 @@ public sealed class OsStatus : ISourceStatus
         // SR-20: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
         // there is thus nothing to count — and no row: "no number" is a statement, not a zero
         // (SR-13). SR-31: and no fetch either — the source is not used without an account.
-        if (!HatKonto)
+        if (!HasAccount)
         {
             await Task.CompletedTask.ConfigureAwait(false);
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "not configured: API key and login required");
@@ -253,21 +253,21 @@ public sealed class OsStatus : ISourceStatus
         }
 
         long now = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
-        if (_erlaubnisWert == OsUploadPermission.NotEnabled && now - _erlaubnisZeit < 3600)
+        if (_permissionValue == OsUploadPermission.NotEnabled && now - _permissionTime < 3600)
         {
-            return _erlaubnisSatz;
+            return _permissionSentence;
         }
 
-        if (_erlaubnisWert == OsUploadPermission.Granted && now - _erlaubnisZeit < 3600)
+        if (_permissionValue == OsUploadPermission.Granted && now - _permissionTime < 3600)
         {
             return null;
         }
 
         OsUploadPermission erlaubnis = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
-        _erlaubnisWert = erlaubnis;
-        _erlaubnisZeit = now;
+        _permissionValue = erlaubnis;
+        _permissionTime = now;
 
-        return erlaubnis == OsUploadPermission.NotEnabled ? _erlaubnisSatz : null;
+        return erlaubnis == OsUploadPermission.NotEnabled ? _permissionSentence : null;
     }
 
     /// <summary>
@@ -285,7 +285,7 @@ public sealed class OsStatus : ISourceStatus
     private const string LoginLightKey = "osLogin";
     private const string LoginLightLabel = "OpenSubtitles.com Login";
 
-    private bool HatKonto
+    private bool HasAccount
         => _settings.Text(OsEngine.FieldAccount).Length > 0 && _settings.Secret(OsEngine.FieldPassword).Length > 0;
 
     private OpenSubtitlesClient Client()

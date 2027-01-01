@@ -118,7 +118,7 @@ public static class PackSeasonStore
     /// <returns>The key, e.g. <c>tt1234567|3|de</c>.</returns>
     public static string KeyOf(string imdbId, int season, string langTag)
         => imdbId.Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture)
-           + "|" + KanonischerTag(langTag);
+           + "|" + KanonischerDay(langTag);
 
     /// <summary>
     /// ST-51: the language part of a key is canonical and upper case.
@@ -130,7 +130,7 @@ public static class PackSeasonStore
     /// </summary>
     /// <param name="langTag">The tag, e.g. "GER non-HI" or "de".</param>
     /// <returns>The tag with a canonical language code in upper case.</returns>
-    private static string KanonischerTag(string? langTag)
+    private static string KanonischerDay(string? langTag)
     {
         string tag = (langTag ?? string.Empty).Trim();
         if (tag.Length == 0)

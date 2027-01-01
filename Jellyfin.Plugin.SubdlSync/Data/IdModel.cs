@@ -504,8 +504,8 @@ public static class IdModel
                 ? ReadRejectedCandidates(conn, tx, readCounts)
                 : new List<CandidateRow>();
 
-            int ohneSubjekt = unplaced;
-            badApples.AddRange(ResolveBadApples(conn, tx, fromCandidates, readCounts, ref ohneSubjekt));
+            int withoutSubjekt = unplaced;
+            badApples.AddRange(ResolveBadApples(conn, tx, fromCandidates, readCounts, ref withoutSubjekt));
 
             // The fields that no longer exist: `file.PackId`, `track.PackId`, `track.FileId` and
             // `sidecar.FileId` (the file stands in the id). Indexes step aside beforehand, otherwise
@@ -595,11 +595,11 @@ public static class IdModel
                     + (sicherung != null ? ", safety copy {Backup}." : "."),
                     fileRows.Count, trackRows.Count, sidecarRows.Count, packRows.Count,
                     numbers, packsOnTracks, orphans, uploadRows.Count, referenceRows.Count, badApples.Count,
-                    ohneSubjekt, sicherung ?? "-");
+                    withoutSubjekt, sicherung ?? "-");
             }
 
             return new Outcome(true, sicherung, readCounts, writtenCounts, numbers, packsOnTracks, orphans,
-                referenceRows.Count, badApples.Count, ohneSubjekt);
+                referenceRows.Count, badApples.Count, withoutSubjekt);
         }
         catch (Exception ex)
         {
@@ -1416,7 +1416,7 @@ public static class IdModel
             }
         }
 
-        int ohneSubjekt = 0;
+        int withoutSubjekt = 0;
         int verschmolzen = 0;
 
         foreach (var row in previous)
@@ -1439,7 +1439,7 @@ public static class IdModel
             {
                 if (!files.TryGetValue(row.MediaHash, out var file))
                 {
-                    ohneSubjekt++;
+                    withoutSubjekt++;
                     continue;
                 }
 
@@ -1487,17 +1487,17 @@ public static class IdModel
 
             if (subjekte.Count == 0)
             {
-                ohneSubjekt++;
+                withoutSubjekt++;
                 continue;
             }
 
-            bool hatUrteil = row.ClosedAt != null || row.RefusedAt != null || row.RefusalReason != null
+            bool hasVerdict = row.ClosedAt != null || row.RefusedAt != null || row.RefusalReason != null
                              || row.RefusalSignature != null || row.Fingerprint != null || row.MtimeUnix != null;
-            bool hatKennung = !string.IsNullOrEmpty(row.SourceId) || !string.IsNullOrEmpty(row.UploadId);
+            bool hasId = !string.IsNullOrEmpty(row.SourceId) || !string.IsNullOrEmpty(row.UploadId);
 
             foreach (string subject in subjekte.Distinct(StringComparer.Ordinal))
             {
-                if (hatUrteil)
+                if (hasVerdict)
                 {
                     string key = subject + "|" + row.Source;
                     if (!uploads.TryGetValue(key, out var upload))
@@ -1516,7 +1516,7 @@ public static class IdModel
                     upload.MtimeUnix ??= row.MtimeUnix;
                 }
 
-                if (hatKennung)
+                if (hasId)
                 {
                     string key = subject + "|" + row.Source;
                     if (!referenzen.TryGetValue(key, out var reference))
@@ -1568,9 +1568,9 @@ public static class IdModel
             }
         }
 
-        readCounts["source_matrix without subject"] = ohneSubjekt;
+        readCounts["source_matrix without subject"] = withoutSubjekt;
         readCounts["source_matrix merged"] = verschmolzen;
-        return (uploads.Values.ToList(), referenzen.Values.ToList(), ohneSubjekt);
+        return (uploads.Values.ToList(), referenzen.Values.ToList(), withoutSubjekt);
     }
 
     /// <summary>
@@ -1583,7 +1583,7 @@ public static class IdModel
         SqliteTransaction tx,
         List<CandidateRow> previous,
         Dictionary<string, int> readCounts,
-        ref int ohneSubjekt)
+        ref int withoutSubjekt)
     {
         var list = new Dictionary<string, BadAppleRow>(StringComparer.Ordinal);
         if (previous.Count == 0)
@@ -1612,7 +1612,7 @@ public static class IdModel
         {
             if (string.IsNullOrWhiteSpace(row.ItemId) || string.IsNullOrWhiteSpace(row.SubdlId))
             {
-                ohneSubjekt++;
+                withoutSubjekt++;
                 continue;
             }
 

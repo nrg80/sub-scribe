@@ -159,9 +159,9 @@ public static partial class SeasonPack
     {
         string lang = CanonicalLanguage(language);
         string marker = HiMarker(hi);
-        string seasonTag = "S" + season.ToString("00", CultureInfo.InvariantCulture);
+        string seasonDay = "S" + season.ToString("00", CultureInfo.InvariantCulture);
 
-        return $"{imdbId}.{seasonTag}.{lang}{marker}";
+        return $"{imdbId}.{seasonDay}.{lang}{marker}";
     }
 
     /// <summary>
@@ -256,10 +256,10 @@ public static partial class SeasonPack
     {
         string lang = CanonicalLanguage(language);
         string marker = HiMarker(hi);
-        string episodeTag = "S" + season.ToString("00", CultureInfo.InvariantCulture)
+        string episodeDay = "S" + season.ToString("00", CultureInfo.InvariantCulture)
             + "E" + episode.ToString("00", CultureInfo.InvariantCulture);
 
-        string? releaseBase = SeriesReleaseBase(seriesTitle, episodeTag, releaseName);
+        string? releaseBase = SeriesReleaseBase(seriesTitle, episodeDay, releaseName);
         if (releaseBase != null)
         {
             string full = $"{releaseBase}.{imdbId}.{lang}{marker}.srt";
@@ -283,7 +283,7 @@ public static partial class SeasonPack
         }
 
         // UP-17: no usable release base, or still too long — the neutral fallback.
-        string fallback = $"{imdbId}.{episodeTag}.{contentHash}.{lang}{marker}.srt";
+        string fallback = $"{imdbId}.{episodeDay}.{contentHash}.{lang}{marker}.srt";
         if (fallback.Length <= 150)
         {
             return fallback;
@@ -291,7 +291,7 @@ public static partial class SeasonPack
 
         // UP-17 / ST-23: last resort — the SxxExx token is always present.
         string title = SanitizeEpisodeTitle(episodeTitle);
-        string stem = title.Length == 0 ? episodeTag : episodeTag + " - " + title;
+        string stem = title.Length == 0 ? episodeDay : episodeDay + " - " + title;
         return stem + "." + lang + marker + ".srt";
     }
 
@@ -304,7 +304,7 @@ public static partial class SeasonPack
     /// <param name="episodeTag">Either an episode tag (<c>S01E05</c>) or a season tag (<c>S01</c>).</param>
     /// <param name="releaseName">Release name to read marks and group from.</param>
     /// <returns>The base, or null when no usable title or release facts exist.</returns>
-    private static string? SeriesReleaseBase(string? seriesTitle, string episodeTag, string? releaseName)
+    private static string? SeriesReleaseBase(string? seriesTitle, string episodeDay, string? releaseName)
     {
         string title = Sources.SourceNeutral.ReleaseBase(seriesTitle);
         if (string.IsNullOrWhiteSpace(title))
@@ -313,7 +313,7 @@ public static partial class SeasonPack
         }
 
         IReadOnlyList<string> marks = Sources.SourceNeutral.QualityMarks(releaseName);
-        string baseName = title + "." + episodeTag;
+        string baseName = title + "." + episodeDay;
         if (marks.Count == 0)
         {
             // UP-17: a missing mark drops out; the title and the episode token stay.
@@ -808,7 +808,7 @@ public static partial class SeasonPack
     /// <returns>Season form, or null.</returns>
     private static string? SeasonReleaseFromNames(IEnumerable<string> episodeReleaseNames, int season)
     {
-        string seasonTag = "S" + season.ToString("00", CultureInfo.InvariantCulture);
+        string seasonDay = "S" + season.ToString("00", CultureInfo.InvariantCulture);
         string? common = null;
         foreach (string name in episodeReleaseNames)
         {
@@ -817,7 +817,7 @@ public static partial class SeasonPack
                 return null;
             }
 
-            string reduced = ReduceToSeason(name.Trim(), seasonTag);
+            string reduced = ReduceToSeason(name.Trim(), seasonDay);
             if (reduced.Length == 0)
             {
                 return null;
@@ -842,9 +842,9 @@ public static partial class SeasonPack
     /// <param name="releaseName">Release name.</param>
     /// <param name="seasonTag">Season tag such as <c>S01</c>.</param>
     /// <returns>Season form, or an empty string when the name carries no episode marker.</returns>
-    private static string ReduceToSeason(string releaseName, string seasonTag)
+    private static string ReduceToSeason(string releaseName, string seasonDay)
     {
-        string reduced = EpisodeMarker().Replace(releaseName, seasonTag);
+        string reduced = EpisodeMarker().Replace(releaseName, seasonDay);
         if (string.Equals(reduced, releaseName, StringComparison.Ordinal))
         {
             return string.Empty;

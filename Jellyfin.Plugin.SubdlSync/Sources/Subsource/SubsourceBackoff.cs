@@ -84,7 +84,7 @@ public static class SubsourceBackoff
     /// <returns>The extra; for an unknown window that of the day (the longest case).</returns>
     public static TimeSpan OffsetFor(int windowSeconds, double dice)
     {
-        double anteil = Math.Clamp(dice, 0d, 0.999_999_9d);
+        double anteil = Math.Clamp(dice, 0d, 0.999_9999d);
 
         // A window that the source does not name is the longest case — not the shortest. Whoever guesses
         // here comes back twenty seconds later and gets the same 429.
@@ -108,7 +108,7 @@ public static class SubsourceBackoff
     /// <param name="dice">A random number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
     public static TimeSpan HourRecoveryOffset(double dice)
-        => Addition(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+        => Addition(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_9999d));
 
     /// <summary>
     /// SR-24: the anchor of the hour fire — the hour after next in UTC. Operator instruction
@@ -162,7 +162,7 @@ public static class SubsourceBackoff
     /// <param name="dice">A random number from <c>[0,1)</c>.</param>
     /// <returns>The extra.</returns>
     public static TimeSpan DayRecoveryOffset(double dice)
-        => Addition(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+        => Addition(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_9999d));
 
     /// <summary>
     /// SR-24: the appointment of the fire after an exhausted DAY budget. The source names no
@@ -235,7 +235,7 @@ public static class SubsourceBackoff
         Span<byte> puffer = stackalloc byte[4];
         RandomNumberGenerator.Fill(puffer);
         uint value = BitConverter.ToUInt32(puffer);
-        return value / 4_294_967_296d;
+        return value / 4_294967296d;
     }
 
     /// <summary>

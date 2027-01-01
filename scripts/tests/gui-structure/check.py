@@ -1564,14 +1564,14 @@ def main():
         _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
         check("DL-22: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
               "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
-              and "autoSyncZeile?.Start(" in _sync_body,
+              and "autoSyncLine?.Start(" in _sync_body,
               "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
         check("DL-22: die Oeffnung steht VOR dem Aufruf der Messung",
-              _sync_body.find("autoSyncZeile?.Start(") >= 0
-              and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
+              _sync_body.find("autoSyncLine?.Start(") >= 0
+              and _sync_body.find("autoSyncLine?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
               "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
         check("DL-22: die Zeile geht nach der Messung wieder zurueck",
-              _sync_body.count("autoSyncZeile?.Finish(") >= 2
+              _sync_body.count("autoSyncLine?.Finish(") >= 2
               and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
               "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
         check("DL-22: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",

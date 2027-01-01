@@ -81,7 +81,7 @@ public static class SubtitleFormats
     private static readonly Regex VttShort = new(@"^(\d{2}):(\d{2})[,.](\d{3})$", RegexOptions.Compiled);
     private static readonly Regex SrtStamp = new(@"\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->", RegexOptions.Compiled);
     private static readonly Regex Override = new(@"\{[^}]*\}", RegexOptions.Compiled);
-    private static readonly Regex HtmlTag = new(@"</?[a-zA-Z][^>]*>", RegexOptions.Compiled);
+    private static readonly Regex HtmlDay = new(@"</?[a-zA-Z][^>]*>", RegexOptions.Compiled);
     private static readonly Regex FpsInName = new(@"(\d{2}[.,]\d{3}|\d{2})\s*fps", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>Which container the text is in.</summary>
@@ -357,7 +357,7 @@ public static class SubtitleFormats
             while (i + 1 < rows.Length && rows[i + 1].Trim().Length > 0)
             {
                 i++;
-                string t = HtmlTag.Replace(rows[i].Trim(), string.Empty);
+                string t = HtmlDay.Replace(rows[i].Trim(), string.Empty);
                 if (t.Length > 0)
                 {
                     textRows.Add(t);
@@ -462,8 +462,8 @@ public static class SubtitleFormats
 
     private static string Stamp(long ms)
     {
-        long h = ms / 3_600_000;
-        long rest = ms % 3_600_000;
+        long h = ms / 3_600000;
+        long rest = ms % 3_600000;
         long mi = rest / 60_000;
         rest %= 60_000;
         long s = rest / 1000;

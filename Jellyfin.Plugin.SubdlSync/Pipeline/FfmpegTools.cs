@@ -633,7 +633,7 @@ public static class FfmpegTools
             // Collect (global index, tag, forced) triples, then renumber by order of the global index.
             var raw = new List<(int ContainerIndex, string? Tag, bool Forced)>();
             int current = -1;
-            string? currentTag = null;
+            string? currentDay = null;
             bool currentForced = false;
             foreach (var lineRaw in stdout.Split('\n'))
             {
@@ -642,16 +642,16 @@ public static class FfmpegTools
                 {
                     if (current >= 0)
                     {
-                        raw.Add((current, currentTag, currentForced));
+                        raw.Add((current, currentDay, currentForced));
                     }
 
                     current = int.TryParse(line[6..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : -1;
-                    currentTag = null;
+                    currentDay = null;
                     currentForced = false;
                 }
                 else if (line.StartsWith("TAG:language=", StringComparison.Ordinal) && current >= 0)
                 {
-                    currentTag = line[13..].Trim();
+                    currentDay = line[13..].Trim();
                 }
                 else if (line.Equals("DISPOSITION:forced=1", StringComparison.OrdinalIgnoreCase))
                 {
@@ -661,7 +661,7 @@ public static class FfmpegTools
 
             if (current >= 0)
             {
-                raw.Add((current, currentTag, currentForced));
+                raw.Add((current, currentDay, currentForced));
             }
 
             raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));

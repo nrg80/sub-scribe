@@ -132,7 +132,7 @@ public static class QaGates
     /// <summary>SR-25: the default as expressions.</summary>
     public static IReadOnlyList<Regex> DefaultBannerPatterns => DefaultBannerRegex;
 
-    private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
+    private static readonly Regex DayRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
 
     private static readonly Regex CueRegex = new(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", RegexOptions.Compiled);
 
@@ -197,7 +197,7 @@ public static class QaGates
         // entirely in markup (`<font …>[ wWw.F2M.Top ]</font>`); the cleanup takes the `[…]`
         // away with it, after which only whitespace is left — a pattern on the host would NEVER have matched
         // there and would be a dead entry in the list. Measured 08.12.2026 on the real line.
-        string klar = TagRegex.Replace(text, " ");
+        string klar = DayRegex.Replace(text, " ");
         foreach (Regex printout in patterns)
         {
             if (printout.IsMatch(klar) || printout.IsMatch(text))

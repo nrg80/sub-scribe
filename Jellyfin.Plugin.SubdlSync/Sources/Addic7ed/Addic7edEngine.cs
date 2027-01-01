@@ -171,10 +171,10 @@ public sealed class Addic7edEngine : ISourceEngine
     /// same title was asked again for every single episode. The memory lives exactly as long as the
     /// engine, and the engine lives exactly one run.
     /// </summary>
-    private readonly ConcurrentDictionary<string, int> _ohneFund = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _withoutFind = new(StringComparer.Ordinal);
 
     /// <summary>The number of empty answers after which a title is left alone for this run.</summary>
-    private const int OhneFundGrenze = 2;
+    private const int WithoutFindLimit = 2;
 
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
@@ -233,7 +233,7 @@ public sealed class Addic7edEngine : ISourceEngine
         string merkKey = SiteNumberCache.Fold(request.Name) + "|" + (request.IsSeries
             ? "S" + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture)
             : "film");
-        if (_ohneFund.TryGetValue(merkKey, out int empty) && empty >= OhneFundGrenze)
+        if (_withoutFind.TryGetValue(merkKey, out int empty) && empty >= WithoutFindLimit)
         {
             _context.Trace?.Invoke(
                 $"addic7ed \"{request.Name}\" — twice empty, no longer asked for this run (SR-38)");
@@ -244,11 +244,11 @@ public sealed class Addic7edEngine : ISourceEngine
         {
             if (hit > 0)
             {
-                _ohneFund.TryRemove(merkKey, out _);
+                _withoutFind.TryRemove(merkKey, out _);
                 return;
             }
 
-            _ohneFund.AddOrUpdate(merkKey, 1, (_, previous) => previous + 1);
+            _withoutFind.AddOrUpdate(merkKey, 1, (_, previous) => previous + 1);
         }
 
         Addic7edResolve target;

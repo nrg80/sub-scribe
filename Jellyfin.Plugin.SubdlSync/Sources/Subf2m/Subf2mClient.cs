@@ -121,7 +121,7 @@ public sealed class Subf2mClient
         foreach (string block in blocks.Skip(1))
         {
             int ende = block.IndexOf("</h2>", StringComparison.Ordinal);
-            string art = ende > 0 ? OhneMarkup(block[..ende]) : string.Empty;
+            string art = ende > 0 ? WithoutMarkup(block[..ende]) : string.Empty;
             foreach (Match m in HitLinkRegex.Matches(block))
             {
                 string slug = m.Groups[1].Value[(m.Groups[1].Value.LastIndexOf('/') + 1)..];
@@ -130,7 +130,7 @@ public sealed class Subf2mClient
                     continue;
                 }
 
-                string name = OhneMarkup(m.Groups[2].Value);
+                string name = WithoutMarkup(m.Groups[2].Value);
                 hit.Add(new Subf2mHit(slug, name.Length > 0 ? name : slug, art));
             }
         }
@@ -489,7 +489,7 @@ public sealed class Subf2mClient
     private static string Zahl(string text)
         => int.Parse(text, CultureInfo.InvariantCulture).ToString("00", CultureInfo.InvariantCulture);
 
-    private static string OhneMarkup(string html)
+    private static string WithoutMarkup(string html)
         => Regex.Replace(Regex.Replace(html ?? string.Empty, "<[^>]+>", " "), "\\s+", " ").Trim();
 
     private static bool Aehnlich(string slug, string name)

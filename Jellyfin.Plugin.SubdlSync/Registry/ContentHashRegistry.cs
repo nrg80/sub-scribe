@@ -2884,9 +2884,9 @@ public sealed class ContentHashRegistry : IDisposable
         // members. Both are merged here into ONE answer; if there is neither a row nor a marker,
         // the container is unknown.
         var mark = SourceStore.PackMark(_db, imdbId, season, language, hearingImpaired, source);
-        bool hatMarke = mark.Exists;
+        bool hasMarker = mark.Exists;
 
-        if (members == null && !hatMarke)
+        if (members == null && !hasMarker)
         {
             return null;
         }
@@ -2908,7 +2908,7 @@ public sealed class ContentHashRegistry : IDisposable
             RefusedAt = mark.RefusedAt,
             RefusedSignature = mark.RefusalSignature,
             UploadedAt = mark.ClosedAt,
-            HasVerdict = hatMarke,
+            HasVerdict = hasMarker,
         };
     }
 
@@ -2933,7 +2933,7 @@ public sealed class ContentHashRegistry : IDisposable
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
            && Belegbar(source, row)
-           && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
+           && FassungFits(imdbId, season, language, hearingImpaired, source, signature);
 
     /// <summary>
     /// UP-44 (operator correction 11.12.2026: "Counts as uploaded when the field was
@@ -2957,7 +2957,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <summary>
     /// SR-28: does the members row carry the same version of the season as this run?
     /// </summary>
-    private bool FassungPasst(
+    private bool FassungFits(
         string? imdbId, int season, string? language, bool hearingImpaired, string source, string? signature)
     {
         if (string.IsNullOrWhiteSpace(signature))
@@ -3840,8 +3840,8 @@ public sealed class ContentHashRegistry : IDisposable
 
         var row = _db.Tracks.FindById(ScribeDbContext.EmbedKey(mediaHash, subPos));
         return row is { Reason: RejectReason.ExtractionFailed }
-            && row.StatusAt is { } urteilAm
-            && DateTime.UtcNow - urteilAm >= ttl;
+            && row.StatusAt is { } verdictAm
+            && DateTime.UtcNow - verdictAm >= ttl;
     }
 
     /// <summary>UP-36: sets the closure stamp of this source together with the signature it belongs to.</summary>
@@ -4404,7 +4404,7 @@ public sealed class ContentHashRegistry : IDisposable
     {
         // ST-02/ST-19: a verdict only has standing if some source has closed the pair
         // (marker with timestamp or submission id in the matrix) or if the origin is known.
-        bool OhneBeleg(string? mediaHash, string language, bool? hearingImpaired, string status, string? reason,
+        bool WithoutBeleg(string? mediaHash, string language, bool? hearingImpaired, string status, string? reason,
             (string? Origin, string? OriginId) herkunft)
         {
             if (!string.Equals(status, SubtitleStatus.Rejected, StringComparison.Ordinal))
@@ -4434,7 +4434,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         foreach (var row in trackInfo)
         {
-            if (OhneBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
+            if (WithoutBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
                     GetOrigin(row.ContentHash)))
             {
                 // UP-43: TrackIds contain '#' as a segment separator; FindById evaluates it
@@ -4456,7 +4456,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         foreach (var row in wagonInfo)
         {
-            if (OhneBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
+            if (WithoutBeleg(row.MediaHash, row.Language, row.HearingImpaired, row.Status, row.Reason,
                     (row.Origin, SourceStore.OriginIdOf(_db, row.TrackId, row.Origin))))
             {
                 var wagen = _db.Sidecars.FindOneWhere(x => x.TrackId == row.TrackId && x.Origin == row.Origin);

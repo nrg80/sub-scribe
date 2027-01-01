@@ -453,13 +453,13 @@ public sealed class SeasonPackCoordinator
     // state store is built. Measured 13.12.2026: around 1,300 decisions per run, each about
     // 0.8 s — without measurement every rebuild would be a guess. The counters only measure.
     private static long _hasPackTicks, _hasPackN, _sprachTorTicks, _sprachTorN,
-        _fullTicks, _fullN, _gleichTicks, _gleichN, _fuellTicks, _fuellN;
+        _fullTicks, _fullN, _equalTicks, _equalN, _fuellTicks, _fuellN;
 
     /// <summary>CF-20: resets the measurement (start of a run).</summary>
     public static void ResetPhaseStats()
     {
         _hasPackTicks = _hasPackN = _sprachTorTicks = _sprachTorN = 0;
-        _fullTicks = _fullN = _gleichTicks = _gleichN = _fuellTicks = _fuellN = 0;
+        _fullTicks = _fullN = _equalTicks = _equalN = _fuellTicks = _fuellN = 0;
     }
 
     /// <summary>CF-20: one whole decision, as the run sees it.</summary>
@@ -475,13 +475,13 @@ public sealed class SeasonPackCoordinator
     public static string? PhaseStats()
     {
         static long Ms(long ticks) => (long)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-        if (_hasPackN + _fullN + _gleichN + _fuellN == 0)
+        if (_hasPackN + _fullN + _equalN + _fuellN == 0)
         {
             return null;
         }
 
         return $"has-pack {_hasPackN}x {Ms(_hasPackTicks)} ms, language gate {_sprachTorN}x {Ms(_sprachTorTicks)} ms, "
-            + $"completeness {_fullN}x {Ms(_fullTicks)} ms, uniformity {_gleichN}x {Ms(_gleichTicks)} ms, "
+            + $"completeness {_fullN}x {Ms(_fullTicks)} ms, uniformity {_equalN}x {Ms(_equalTicks)} ms, "
             + $"fill {_fuellN}x {Ms(_fuellTicks)} ms";
     }
 
@@ -505,11 +505,11 @@ public sealed class SeasonPackCoordinator
         //
 // SR-28
         string? currentEdition = SeasonSignature?.Invoke(imdbId, season);
-        long taktHasPack = System.Diagnostics.Stopwatch.GetTimestamp();
+        long tickHasPack = System.Diagnostics.Stopwatch.GetTimestamp();
         var withoutPack = _registry != null
             ? effectiveSources.Where(s => !_registry.HasPack(imdbId, season, lang, hi, s, currentEdition)).ToList()
             : effectiveSources.ToList();
-        _hasPackTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktHasPack;
+        _hasPackTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickHasPack;
         _hasPackN++;
 
         if (_registry != null)
@@ -713,7 +713,7 @@ public sealed class SeasonPackCoordinator
         }
 
 // UP-21
-        long taktGleich = System.Diagnostics.Stopwatch.GetTimestamp();
+        long tickEqual = System.Diagnostics.Stopwatch.GetTimestamp();
         var spread = new List<(int Episode, string? Quality, string? Framerate, string? Group)>(aired.Count);
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
@@ -727,8 +727,8 @@ public sealed class SeasonPackCoordinator
             spread.Add((episode, quality, framerate, gruppe));
         }
 
-        _gleichTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktGleich;
-        _gleichN++;
+        _equalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tickEqual;
+        _equalN++;
 
         if (spread.Count == aired.Count)
         {
@@ -1168,21 +1168,21 @@ public sealed class SeasonPackCoordinator
             if (response.Title.State == Sources.SourceTitleState.Created
                 && response.Title.TitleId is { Length: > 0 } newIdentifier
                 && int.TryParse(newIdentifier, System.Globalization.NumberStyles.Integer,
-                    System.Globalization.CultureInfo.InvariantCulture, out int serienNummer)
-                && serienNummer > 0)
+                    System.Globalization.CultureInfo.InvariantCulture, out int seriesNumber)
+                && seriesNumber > 0)
             {
                 // The title was new: the number belongs in the inventory, so that the next run has it.
                 _registry.MarkAndFlush(() =>
                 {
                     foreach (Candidate m in ordered)
                     {
-                        _registry.SetTvstShowId(m.MediaHash, m.Item?.Path, serienNummer);
+                        _registry.SetTvstShowId(m.MediaHash, m.Item?.Path, seriesNumber);
                     }
                 });
                 LogUtil.Normal(
                     _logger,
                     "[Sub Scribe] season pack {Imdb} S{Season} [{Lang}]: show {Id} written to the store for {Count} member(s) (TM-15/SR-14)",
-                    key.ImdbId, key.Season, SeasonPack.LangTag(key.langCode, key.Hi), serienNummer, ordered.Count);
+                    key.ImdbId, key.Season, SeasonPack.LangTag(key.langCode, key.Hi), seriesNumber, ordered.Count);
             }
         }
         else
@@ -1632,7 +1632,7 @@ public sealed class SeasonPackCoordinator
         var byRelease = entries?.FirstOrDefault(e => releases.Any(r => MatchesRelease(e.Name, r)));
         byRelease ??= entries?
             .Where(e => string.Equals(e.ImdbId, key.ImdbId, StringComparison.OrdinalIgnoreCase)
-                        && e.Season == key.Season && GleicheSprache(e.Language, key.langCode))
+                        && e.Season == key.Season && GleicheLanguage(e.Language, key.langCode))
             .OrderByDescending(e => e.CreatedAtUtc)
             .FirstOrDefault();
 
@@ -1693,7 +1693,7 @@ public sealed class SeasonPackCoordinator
     /// <param name="sourceLanguage">The language of the row.</param>
     /// <param name="unserCode">The code from the key.</param>
     /// <returns>True when both mean the same.</returns>
-    private static bool GleicheSprache(string? sourceLanguage, string? unserCode)
+    private static bool GleicheLanguage(string? sourceLanguage, string? unserCode)
     {
         if (string.IsNullOrWhiteSpace(sourceLanguage) || string.IsNullOrWhiteSpace(unserCode))
         {
@@ -1840,11 +1840,11 @@ public sealed class SeasonPackCoordinator
             // LG-06: the body that goes out is the source of the number — not the assumption "one
             // subtitle per episode". An SRT is one; if a container with two versions came, it counts
             // two. The same count as with the container and with the download.
-            byte[] einzelKoerper = System.Text.Encoding.UTF8.GetBytes(c.Srt);
+            byte[] singleKoerper = System.Text.Encoding.UTF8.GetBytes(c.Srt);
             Sources.SourceSendAnswer response = await engine.SendAsync(
                 new Sources.SourceSendRequest
                 {
-                    Bytes = einzelKoerper,
+                    Bytes = singleKoerper,
                     FileName = neutral,
                     Language = c.langCode,
                     HearingImpaired = c.HearingImpaired,
@@ -1870,7 +1870,7 @@ public sealed class SeasonPackCoordinator
                     candidate.MediaHash, candidate.SubPos, candidate.langCode, candidate.HearingImpaired,
                     SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(candidate.Srt),
                     forced: candidate.Forced));
-                _countUploaded($"{c.ImdbId} S{c.Season} [{c.langCode}]", UploadCount.SubtitlesIn(einzelKoerper));
+                _countUploaded($"{c.ImdbId} S{c.Season} [{c.langCode}]", UploadCount.SubtitlesIn(singleKoerper));
                 _reportDone(c.ItemId);
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] UPLOADED {File} [{Lang}]", neutral, c.langCode);
                 continue;

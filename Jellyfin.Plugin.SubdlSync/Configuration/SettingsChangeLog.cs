@@ -175,7 +175,7 @@ public static class SettingsChangeLog
     /// tokens) stays at "set".
     /// </para>
     /// </summary>
-    private static readonly HashSet<string> WertSichtbar = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> ValueVisible = new(StringComparer.Ordinal)
     {
         "SourceOrderList", "DownloadOrder", "DownloadLanguages", "RandomDailyTime", "RandomWeeklyTime",
         "RandomMonthlyTime", "RandomMonthlyDay", "RandomPruneTime", "RandomOshashTime"
@@ -183,7 +183,7 @@ public static class SettingsChangeLog
 
     private static string Anzeige(string name, object? value)
     {
-        if (value is string text && WertSichtbar.Contains(name))
+        if (value is string text && ValueVisible.Contains(name))
         {
             return text.Length == 0 ? "leer" : "\"" + text + "\"";
         }

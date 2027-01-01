@@ -327,9 +327,9 @@ public sealed class OpenSubtitlesClient
     /// which an engine tries several keys is decided by the engine — here there is only the one
     /// fetch and its evaluation.
     /// <para>
-    /// Measured forms: <c>imdb_id=101414&amp;languages=de&amp;type=movie</c> (7 hits),
+    /// Measured forms: <c>imdbid=101414&amp;languages=de&amp;type=movie</c> (7 hits),
     /// <c>tmdb_id=862&amp;languages=de&amp;type=movie</c> (4), <c>query=Hook&amp;year=1991&amp;type=movie</c>
-    /// <c>parent_imdb_id=13875494&amp;season_number=1&amp;episode_number=1&amp;languages=de</c> (1) and
+    /// <c>parent_imdbid=13875494&amp;season_number=1&amp;episode_number=1&amp;languages=de</c> (1) and
     /// <c>moviehash=&lt;16 hex&gt;</c> (1 hit for a real file). A series IMDb alone yields 0.
     /// </para>
     /// </summary>
@@ -348,10 +348,10 @@ public sealed class OpenSubtitlesClient
         switch (query.By)
         {
             case OsSearchBy.Imdb:
-                fields.Add("imdb_id=" + Digits(query.Value));
+                fields.Add("imdbid=" + Digits(query.Value));
                 break;
             case OsSearchBy.ParentImdb:
-                fields.Add("parent_imdb_id=" + Digits(query.Value));
+                fields.Add("parent_imdbid=" + Digits(query.Value));
                 break;
             case OsSearchBy.Tmdb:
                 fields.Add("tmdb_id=" + Digits(query.Value));
@@ -548,7 +548,7 @@ public sealed class OpenSubtitlesClient
 
         if (!string.IsNullOrWhiteSpace(abgabe.ImdbId))
         {
-            fields["imdb_id"] = Digits(abgabe.ImdbId);
+            fields["imdbid"] = Digits(abgabe.ImdbId);
         }
 
         if (abgabe.HearingImpaired)
@@ -767,7 +767,7 @@ public sealed class OpenSubtitlesClient
                     FeatureTitle: details.ValueKind == JsonValueKind.Object ? Text(details, "title") : null,
                     FeatureYear: details.ValueKind == JsonValueKind.Object ? (int)Number(details, "year") : 0,
                     ParentImdbId: details.ValueKind == JsonValueKind.Object
-                        ? Digits(Number(details, "parent_imdb_id").ToString(CultureInfo.InvariantCulture))
+                        ? Digits(Number(details, "parent_imdbid").ToString(CultureInfo.InvariantCulture))
                         : string.Empty));
             }
         }
@@ -1088,7 +1088,7 @@ public enum OsSearchBy
     /// <summary>The IMDb id of the title (without <c>tt</c>); for a series the one of the EPISODE.</summary>
     Imdb,
 
-    /// <summary>The IMDb id of the SERIES (<c>parent_imdb_id</c>) — only meaningful with season and episode.</summary>
+    /// <summary>The IMDb id of the SERIES (<c>parent_imdbid</c>) — only meaningful with season and episode.</summary>
     ParentImdb,
 
     /// <summary>The TMDb number (measured: works).</summary>
@@ -1147,8 +1147,8 @@ public sealed record OsQuery(
 /// <param name="FeatureTitle">The title the source lists for the entry.</param>
 /// <param name="FeatureYear">The year the source lists for the entry.</param>
 /// <param name="ParentImdbId">
-/// The IMDb id of the SERIES (<c>feature_details.parent_imdb_id</c>) when the entry is an episode —
-/// without it the series route (<c>parent_imdb_id</c> + season + episode) cannot be built.
+/// The IMDb id of the SERIES (<c>feature_details.parent_imdbid</c>) when the entry is an episode —
+/// without it the series route (<c>parent_imdbid</c> + season + episode) cannot be built.
 /// </param>
 public sealed record OsHit(
     string SrtId,

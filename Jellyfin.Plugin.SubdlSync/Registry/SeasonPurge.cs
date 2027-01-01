@@ -80,14 +80,14 @@ public static class SeasonPurge
                 attachments.AddRange(db.SidecarRows.Where(s => s.TrackId.StartsWith(praefix)).ToList());
             }
 
-            var spurIds = spuren.Select(t => t.TrackId).ToList();
+            var trackIds = spuren.Select(t => t.TrackId).ToList();
 
             // ---- the marker matrix hangs on the file OR track key --------------------------
             var wasUploaded = db.UploadRows
-                .Where(u => fileIds.Contains(u.SubjectId) || spurIds.Contains(u.SubjectId))
+                .Where(u => fileIds.Contains(u.SubjectId) || trackIds.Contains(u.SubjectId))
                 .ToList();
             var verweise = db.ReferenceRows
-                .Where(r => fileIds.Contains(r.SubjectId) || spurIds.Contains(r.SubjectId))
+                .Where(r => fileIds.Contains(r.SubjectId) || trackIds.Contains(r.SubjectId))
                 .ToList();
 
             // ---- season level: containers, membership, verdict ----------------------------
@@ -99,8 +99,8 @@ public static class SeasonPurge
             {
                 members = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
             }
-            string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
-            var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
+            string verdictPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+            var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(verdictPraeferenz)).ToList();
 
             // UP-49: the season census of the files goes with the season — it speaks about the
             // files of exactly this season and nothing else.

@@ -42,7 +42,7 @@ public static class WyzieQuotaState
         Frei,
 
         /// <summary>No room, or the probe of this window is already spent; do not ask.</summary>
-        Gesperrt,
+        Locked,
 
         /// <summary>The reset is past and no probe of this window was made yet — one request may go.</summary>
         Probe,
@@ -95,7 +95,7 @@ public static class WyzieQuotaState
     {
         if (held)
         {
-            return Entscheid.Gesperrt;
+            return Entscheid.Locked;
         }
 
         if (balance > 0)
@@ -107,7 +107,7 @@ public static class WyzieQuotaState
         DateOnly heute = DateOnly.FromDateTime(now.UtcDateTime);
         if (lastDay is { } tag && tag >= heute)
         {
-            return Entscheid.Gesperrt;
+            return Entscheid.Locked;
         }
 
         // The counter stands on an older day: the rollover never happened because only /usage was read.
@@ -116,7 +116,7 @@ public static class WyzieQuotaState
         // row (admin page, status call) must not burn the day without a request ever leaving.
         if (probeFenster == Fenster(now) && !probePending)
         {
-            return Entscheid.Gesperrt;
+            return Entscheid.Locked;
         }
 
         return Entscheid.Probe;

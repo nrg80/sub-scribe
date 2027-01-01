@@ -145,9 +145,9 @@ public sealed class SubdlStatus : ISourceStatus
                     : "reachable"));
         }
 
-        bool hatKonto = _settings.Text(SubdlEngine.FieldAccount) is { Length: > 0 }
+        bool hasAccount = _settings.Text(SubdlEngine.FieldAccount) is { Length: > 0 }
                         && _settings.Secret(SubdlEngine.FieldPassword) is { Length: > 0 };
-        if (!hatKonto)
+        if (!hasAccount)
         {
             lichter.Add(new SourceStatusLight(
                 LoginLightKey,

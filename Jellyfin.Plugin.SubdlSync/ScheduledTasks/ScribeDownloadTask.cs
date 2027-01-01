@@ -228,11 +228,11 @@ public class ScribeDownloadTask : IScheduledTask
                     && row.Started.Value >= startUtc;
                 if (stillOpen)
                 {
-                    var (finalOutcome, endeDetail) = dispatcher.GetDirectionOutcome(upload: false);
+                    var (finalOutcome, endDetail) = dispatcher.GetDirectionOutcome(upload: false);
                     RecordWorker(
                         plugin,
                         finalOutcome ?? Registry.WorkerRunRegistry.Outcome.Ok,
-                        endeDetail ?? "run ended without an end of its own ()");
+                        endDetail ?? "run ended without an end of its own ()");
                     LogUtil.Detail(
                         _logger,
                         "[Sub Scribe-D] the download row was still open when this task ended — closed with the run's own result ().");

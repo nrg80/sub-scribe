@@ -82,10 +82,10 @@ public sealed class TvstShowLookup
             // period of the site search says whether the namesake is our series. If it does not start in our
             // year, it is a different series and a new creation is tried (the site may attach it to a namesake,
             // which is caught after creation). If the search is silent, nothing is claimed here.
-            if (firstAirYear is int namensvetterJahr)
+            if (firstAirYear is int namensvetterYear)
             {
                 var withYear = await _client.SearchShowsWithYearsAsync(name, cancellationToken: ct).ConfigureAwait(false);
-                var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, namensvetterJahr);
+                var (number, _) = TvSubtitlesClient.ResolveShowForYear(withYear, name, namensvetterYear);
                 if (number is int id)
                 {
                     return new SourceTitleAnswer(SourceTitleState.Ready, Id(id));
@@ -157,18 +157,18 @@ public sealed class TvstShowLookup
             // SR-27/SR-46: what the site has created is LOOKED UP instead of believed — its form
             // also attaches a title to an existing object with a similar name. If the
             // object does not start in our year, it is a foreign series: no submission.
-            if (firstAirYear is int angelegtJahr)
+            if (firstAirYear is int angelegtYear)
             {
                 var withYear = await _client.SearchShowsWithYearsAsync(name, fresh: true, ct).ConfigureAwait(false);
                 var entry = withYear.FirstOrDefault(e => e.Id == found.Value);
-                if (entry.Id > 0 && entry.FromYear is int startingAt && angelegtJahr != startingAt)
+                if (entry.Id > 0 && entry.FromYear is int startingAt && angelegtYear != startingAt)
                 {
                     _logger?.LogWarning(
                         "tvst: \"{Name}\" landed on id {Id}, which starts in {From}, not {Year} (SR-27, SR-46)",
-                        name, entry.Id, startingAt, angelegtJahr);
+                        name, entry.Id, startingAt, angelegtYear);
                     return new SourceTitleAnswer(
                         SourceTitleState.NotAskable,
-                        Reason: $"the page put \"{name}\" on id {entry.Id}, which starts in {startingAt}, not {angelegtJahr}");
+                        Reason: $"the page put \"{name}\" on id {entry.Id}, which starts in {startingAt}, not {angelegtYear}");
                 }
             }
 

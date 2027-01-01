@@ -149,7 +149,7 @@ public sealed class SubsourceEngine : ISourceEngine
 
     private readonly SourceEngineContext _context;
 
-    private readonly Api.ArchiveDiskCache? _ablage;
+    private readonly Api.ArchiveDiskCache? _store;
     private readonly SubsourceClient _client;
 
 
@@ -166,7 +166,7 @@ public sealed class SubsourceEngine : ISourceEngine
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
 // SR-34
-        _ablage = context.ArchiveCache;
+        _store = context.ArchiveCache;
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
 
@@ -434,12 +434,12 @@ public sealed class SubsourceEngine : ISourceEngine
         var list = passend.ToList();
         if (!string.IsNullOrWhiteSpace(request.ImdbId))
         {
-            var mitKennung = list
+            var withId = list
                 .Where(t => string.Equals(t.ImdbId, request.ImdbId.Trim(), StringComparison.OrdinalIgnoreCase))
                 .ToList();
-            if (mitKennung.Count > 0)
+            if (withId.Count > 0)
             {
-                list = mitKennung;
+                list = withId;
             }
         }
 
@@ -468,7 +468,7 @@ public sealed class SubsourceEngine : ISourceEngine
     private async Task<Sammlung> SammleAsync(
         int movieId, string? language, SourceSearchRequest request, CancellationToken ct)
     {
-        Sammlung erste = await SeitenAsync(movieId, language, request.EarlyStop, ct).ConfigureAwait(false);
+        Sammlung erste = await PagesAsync(movieId, language, request.EarlyStop, ct).ConfigureAwait(false);
         if (erste.Fault is not null || language is null || erste.Entries.Count > 0)
         {
             return erste;
@@ -480,7 +480,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 "subsource.net: language '" + language + "' returned nothing — retrying without the filter");
         }
 
-        return await SeitenAsync(movieId, null, request.EarlyStop, ct).ConfigureAwait(false);
+        return await PagesAsync(movieId, null, request.EarlyStop, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -491,7 +491,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <param name="earlyStop">The search width (0 = all pages up to the limit).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The entries and, if it went wrong, the reason.</returns>
-    private async Task<Sammlung> SeitenAsync(
+    private async Task<Sammlung> PagesAsync(
         int movieId, string? language, int earlyStop, CancellationToken ct)
     {
         var eintraege = new List<SubsourceEntry>();
@@ -588,11 +588,11 @@ public sealed class SubsourceEngine : ISourceEngine
             }
         }
 
-        int griffFolge = request.Episode ?? episode;
+        int griffEpisode = request.Episode ?? episode;
         string griff = (behaelter ? PackPrefix : SinglePrefix)
             + entry.SubtitleId.ToString(CultureInfo.InvariantCulture)
             + ":"
-            + griffFolge.ToString(CultureInfo.InvariantCulture);
+            + griffEpisode.ToString(CultureInfo.InvariantCulture);
 
         // The container names ITS season; it does not name the episode (it covers many).
         return new SourceCandidate(griff, iso, entry.HearingImpaired, release, behaelter)
@@ -648,11 +648,11 @@ public sealed class SubsourceEngine : ISourceEngine
                 && int.TryParse(hit.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
                 && e > 0)
             {
-                return (StaffelIn(releaseInfo), e, false);
+                return (SeasonIn(releaseInfo), e, false);
             }
         }
 
-        season = StaffelIn(releaseInfo);
+        season = SeasonIn(releaseInfo);
 
         // A season without an episode is a container over the whole season.
         return (season, 0, season > 0);
@@ -661,7 +661,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <summary>The season from the release names, or 0.</summary>
     /// <param name="releaseInfo">The release names.</param>
     /// <returns>The season.</returns>
-    private static int StaffelIn(IReadOnlyList<string> releaseInfo)
+    private static int SeasonIn(IReadOnlyList<string> releaseInfo)
     {
         foreach (string name in releaseInfo)
         {
@@ -701,13 +701,13 @@ public sealed class SubsourceEngine : ISourceEngine
         }
 
         // SR-34: the key names the SOURCE and the entry — the handle alone is not unique.
-        string ablageSchluessel = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
-        bool ausDerAblage = false;
+        string storeKey = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
+        bool ausDerStore = false;
         byte[]? zip = null;
-        if (_ablage is { Enabled: true } && _ablage.TryGetBody(ablageSchluessel, out byte[]? abgelegt, out _) && abgelegt is { Length: > 0 })
+        if (_store is { Enabled: true } && _store.TryGetBody(storeKey, out byte[]? abgelegt, out _) && abgelegt is { Length: > 0 })
         {
             zip = abgelegt;
-            ausDerAblage = true;
+            ausDerStore = true;
         }
 
         try
@@ -723,11 +723,11 @@ public sealed class SubsourceEngine : ISourceEngine
                 zip = file.Bytes;
 
 // SR-34
-                _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
+                _store?.PutBody(storeKey, zip, request.MemberName, request.Language);
             }
 
             SourceFetchAnswer response = Unpack(zip, id, requested, behaelter, request.MemberName);
-            return ausDerAblage ? response with { ServedFromCache = true } : response;
+            return ausDerStore ? response with { ServedFromCache = true } : response;
         }
         catch (OperationCanceledException)
         {
@@ -745,7 +745,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// </summary>
     /// <param name="bytes">The fetched bytes.</param>
     /// <returns>True when it is a ZIP.</returns>
-    private static bool IstBehaelter(byte[] bytes)
+    private static bool IsContainer(byte[] bytes)
         => bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
 
     /// <summary>
@@ -784,7 +784,7 @@ public sealed class SubsourceEngine : ISourceEngine
                     || string.Equals(e.Name, member, StringComparison.OrdinalIgnoreCase));
             }
 
-            wasChosen ??= episode > 0 ? NachFolge(files, episode) : null;
+            wasChosen ??= episode > 0 ? AfterEpisode(files, episode) : null;
 
             if (wasChosen is null && files.Count == 1)
             {
@@ -819,17 +819,17 @@ public sealed class SubsourceEngine : ISourceEngine
             // A 1 is no statement: if the fetch delivers the unpacked single file (the normal case with
             // subsource), the body counts exactly one entry although the search knows ten members.
             // Only from two entries on is the body really a container ().
-            int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
-            if (imBehaelter <= 1)
+            int inContainer = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+            if (inContainer <= 1)
             {
-                imBehaelter = 0;
+                inContainer = 0;
             }
 
             return new SourceFetchAnswer(
                 content, wasChosen.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(content))
             {
                 Status = 200,
-                ContainerSubtitles = imBehaelter,
+                ContainerSubtitles = inContainer,
             };
         }
         catch (InvalidDataException ex)
@@ -847,7 +847,7 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <param name="files">The files of the archive.</param>
     /// <param name="episode">The wanted episode.</param>
     /// <returns>The file, or null.</returns>
-    private static ZipArchiveEntry? NachFolge(IReadOnlyList<ZipArchiveEntry> files, int episode)
+    private static ZipArchiveEntry? AfterEpisode(IReadOnlyList<ZipArchiveEntry> files, int episode)
     {
         var subtitleText = files
             .Where(e => SubtitleExtensions.Contains(Path.GetExtension(e.Name), StringComparer.OrdinalIgnoreCase))
@@ -887,11 +887,11 @@ public sealed class SubsourceEngine : ISourceEngine
         // holds 20 file(s) and none matches the requested episode" — measured in the run at 16:11.
         foreach (ZipArchiveEntry file in candidates)
         {
-            string ohneEndung = Path.GetFileNameWithoutExtension(file.Name).Trim();
-            if (ohneEndung.Length > 0
-                && ohneEndung.All(char.IsDigit)
-                && int.TryParse(ohneEndung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nurFolge)
-                && nurFolge == episode)
+            string withoutEndung = Path.GetFileNameWithoutExtension(file.Name).Trim();
+            if (withoutEndung.Length > 0
+                && withoutEndung.All(char.IsDigit)
+                && int.TryParse(withoutEndung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nurEpisode)
+                && nurEpisode == episode)
             {
                 return file;
             }

@@ -600,12 +600,12 @@ public sealed class TvstEngine : ISourceEngine
         var exact = TvSubtitlesClient.ResolveShow(list, name);
 
 // SR-27, SR-37, SR-46
-        if (year is int unserJahr && exact is int fromList)
+        if (year is int unserYear && exact is int fromList)
         {
             try
             {
                 var years = await _client.ShowYearsAsync(ct).ConfigureAwait(false);
-                if (years.TryGetValue(fromList, out ShowYears? entry) && entry.First == unserJahr)
+                if (years.TryGetValue(fromList, out ShowYears? entry) && entry.First == unserYear)
                 {
                     return fromList;
                 }

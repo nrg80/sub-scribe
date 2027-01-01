@@ -72,7 +72,7 @@ public sealed class GlobalRateLimiter
         // (user decision 10.09.2026 "rate limit enforcement we leave to SubDL...
         // meanwhile we continue at the steered rate"): the base interval IS the steered
         // rate (3600s / rate). Floor 1 s (API friendliness), no upper clamp.
-        return Math.Max(3_600_000 / TransfersPerHour, 1000);
+        return Math.Max(3_600000 / TransfersPerHour, 1000);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed class GlobalRateLimiter
     /// small offsets, not on the promise the operator sets.
     /// </summary>
     /// <returns>The spacing in milliseconds, never below one second.</returns>
-    public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
+    public int TransferIntervalMs() => Math.Max(3_600000 / Math.Max(TransfersPerHour, 1), 1000);
 
     /// <summary>
     /// RS-03: pause between two REAL transfers (upload→upload, download→download): the
@@ -94,7 +94,7 @@ public sealed class GlobalRateLimiter
     /// <returns>Delay in milliseconds.</returns>
     public int TransferPauseMs()
     {
-        int baseMs = Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
+        int baseMs = Math.Max(3_600000 / Math.Max(TransfersPerHour, 1), 1000);
 
         // ±30 % around the base pause (RS-03 band). Random.Shared is thread-safe, so the
         // rhythm needs no lock of its own.

@@ -168,7 +168,7 @@ public static class ScribeFieldSchema
     /// <summary>Fields of the film block (<c>results[0]</c>).</summary>
     private static readonly (string Name, Shape Shape)[] FilmFields =
     {
-        ("imdb_id", Shape.Text),
+        ("imdbid", Shape.Text),
         ("tmdb_id", Shape.NumberOrText)
     };
 
@@ -191,7 +191,7 @@ public static class ScribeFieldSchema
         ("name", Shape.Text),
         ("language", Shape.Text),
         ("lang", Shape.Text),
-        ("imdb_id", Shape.Text)
+        ("imdbid", Shape.Text)
     };
 
     /// <summary>Fields of the upload answer (<c>subtitle</c> block).</summary>

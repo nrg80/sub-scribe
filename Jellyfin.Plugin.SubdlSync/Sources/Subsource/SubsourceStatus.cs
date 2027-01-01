@@ -167,7 +167,7 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
-        DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
+        DateTimeOffset? deadlineOffset = topf.ResetUtc is { } deadlineUtc ? new DateTimeOffset(deadlineUtc, TimeSpan.Zero) : null;
 
         // SR-40: the bar needs counter AND limit from the SAME pot. The source keeps three
         // (minute 60, hour 1800, day 7200, measured 30.11.2026). The page asks two

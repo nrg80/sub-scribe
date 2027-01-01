@@ -250,7 +250,7 @@ public sealed class MovieSubtitlesClient
     private static readonly Regex FileNameSplit = new(
         "<n>|<br\\s*/?>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static readonly Regex TagStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
+    private static readonly Regex DayStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
 
     private static readonly Regex TrailingYear = new(
         "\\((\\d{4})\\)\\s*$", RegexOptions.CultureInvariant);
@@ -542,11 +542,11 @@ public sealed class MovieSubtitlesClient
 
         // The site files a title under its own first letter, and an article is written behind the
         // comma: "The Matrix" stands as "Matrix, The" under M — not under T.
-        var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel
+        var withoutArticle = LeadingArticle.Match(name) is { Success: true } artikel
             ? name[artikel.Length..].Trim().TrimStart(',')
             : name;
-        var letter = ohneArtikel.Length > 0 && char.IsAsciiLetter(ohneArtikel[0])
-            ? ohneArtikel[0]
+        var letter = withoutArticle.Length > 0 && char.IsAsciiLetter(withoutArticle[0])
+            ? withoutArticle[0]
             : '#';
 
         try
@@ -1490,7 +1490,7 @@ public sealed class MovieSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", BaseUrl + "/add.php", LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
         return new MovieSubtitlesUploadResult(
             true, LastStatus, plain.Trim(), body.Length, boundary);
     }
@@ -1754,7 +1754,7 @@ public sealed class MovieSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", BaseUrl + "/add-movie.php", LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ")
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ")
             .Trim();
 
         if (!response.IsSuccessStatusCode)
@@ -2003,7 +2003,7 @@ public sealed class MovieSubtitlesClient
 
     private static string Clean(string html)
     {
-        var text = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(html, string.Empty));
+        var text = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(html, string.Empty));
         return Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant).Trim();
     }
 

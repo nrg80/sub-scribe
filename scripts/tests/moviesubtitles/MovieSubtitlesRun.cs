@@ -1044,7 +1044,7 @@ internal static class Program
             // "created, number not readable" is its own state and not an invented number
             && anlageLookup.Contains("SourceTitleState.CreatedWithoutId", StringComparison.Ordinal)
             // the RUN writes the new number into the same column as the resolution
-            && anlageUploadSource.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNummer)", StringComparison.Ordinal)
+            && anlageUploadSource.Contains("Registry.SetMsubMovieId(mediaHash, mediaPath, filmNumber)", StringComparison.Ordinal)
             // TM-16: the column is written in the store (hash OR path), not in the site
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"))
                 .Contains("media.MsubMovieId = movieId.ToString(", StringComparison.Ordinal));
@@ -1575,7 +1575,7 @@ internal static class Program
             }
             else
             {
-                body = "{\"id\":872585,\"imdb_id\":\"tt15398776\",\"title\":\"Samplemovie\",\"release_date\":\"2023-07-19\"}";
+                body = "{\"id\":872585,\"imdbid\":\"tt15398776\",\"title\":\"Samplemovie\",\"release_date\":\"2023-07-19\"}";
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

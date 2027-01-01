@@ -866,7 +866,7 @@ internal static class Program
             "UP-21: quality, frame rate and release group are readable without extracting anything");
         // UP-40: the filler asks the same block, but for the PACK — an already uploaded
         // single no longer blocks the track there.
-        Check(uploadSrc.Contains("SpurIstGesperrt(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true)"),
+        Check(uploadSrc.Contains("TrackIsLocked(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true)"),
             "UP-12/UP-40: the fill asks the reject store before it extracts — and only for the source that owns the verdict");
         Check(uploadSrc.Contains("every track of this language is already refused in the store, nothing is extracted"),
             "UP-12: a language whose tracks are all refused costs no extraction at all");
@@ -1146,11 +1146,11 @@ internal static class Program
 
         // ---- QA-15: the other SubDL responses are checked too ---------------------------
         using (var doc = System.Text.Json.JsonDocument.Parse(
-            "{ \"imdb_id\": 123, \"tmdb_id\": 1368337 }"))
+            "{ \"imdbid\": 123, \"tmdb_id\": 1368337 }"))
         {
             var f = Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.CheckFilm(doc.RootElement);
-            Check(f.Count == 1 && f[0].Path == "imdb_id",
-                "QA-15: the film block is checked (a numeric imdb_id is a finding)");
+            Check(f.Count == 1 && f[0].Path == "imdbid",
+                "QA-15: the film block is checked (a numeric imdbid is a finding)");
         }
 
         using (var doc = System.Text.Json.JsonDocument.Parse(
@@ -1181,11 +1181,11 @@ internal static class Program
 
         var collected = new List<string>();
         Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.OnMismatch = (f, ctx) => collected.Add(ctx + ":" + f.Path);
-        using (var doc = System.Text.Json.JsonDocument.Parse("{ \"imdb_id\": 7 }"))
+        using (var doc = System.Text.Json.JsonDocument.Parse("{ \"imdbid\": 7 }"))
         {
             bool reported = Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.Emit(
                 Jellyfin.Plugin.SubScribe.Api.ScribeFieldSchema.CheckFilm(doc.RootElement), "search answer, film block");
-            Check(reported && collected.Count == 1 && collected[0] == "search answer, film block:imdb_id",
+            Check(reported && collected.Count == 1 && collected[0] == "search answer, film block:imdbid",
                 "QA-15: a finding from another answer reaches the same reporter");
         }
 
@@ -1249,7 +1249,7 @@ internal static class Program
             string sender = packVersand < 0 || packEnd < 0 ? string.Empty : tvstPipe[packVersand..packEnd];
             Check(sender.Contains("AsPack = true", StringComparison.Ordinal)
                   // SR-14: the number comes from the store; if missing, the engine creates it on request.
-                  && sender.Contains("MediaId = bekannteSerienId", StringComparison.Ordinal)
+                  && sender.Contains("MediaId = knownSeriesId", StringComparison.Ordinal)
                   && sender.Contains("EnsureTitle = true", StringComparison.Ordinal)
                   && sender.Contains("Bytes = plan.TvstZip ?? Array.Empty<byte>()", StringComparison.Ordinal)
                   && sender.Contains("Quality = Api.TvSubtitlesClient.RipFromQuality(plan.Ordered[0].Quality)", StringComparison.Ordinal),
@@ -1277,10 +1277,10 @@ internal static class Program
                   && tvstPipe.IndexOf("PlanPacksFromStore(completeSeasons, sources: slotSources)", tvstSlot, StringComparison.Ordinal) > tvstSlot,
                 "SR-05: ONE loop over the pairs, ONE collection per pair, and the plan asks every source of the slot");
 
-            int whenAll = sammler < 0 ? -1 : tvstPipe.IndexOf("await Task.WhenAll(packLaeufe).ConfigureAwait(false);", sammler, StringComparison.Ordinal);
+            int whenAll = sammler < 0 ? -1 : tvstPipe.IndexOf("await Task.WhenAll(packRuns).ConfigureAwait(false);", sammler, StringComparison.Ordinal);
             Check(whenAll > sammler
                   && tvstPipe.IndexOf("return await packCoordinator.SendAsync(plan, source, runCt).ConfigureAwait(false);", sammler, StringComparison.Ordinal) > sammler
-                  && tvstPipe.IndexOf("Random.Shared.Next(1, packVersatzMs + 1)", sammler, StringComparison.Ordinal) > sammler,
+                  && tvstPipe.IndexOf("Random.Shared.Next(1, packOffsetMs + 1)", sammler, StringComparison.Ordinal) > sammler,
                 "SR-05: both containers leave in the SAME slot, simultaneously (Task.WhenAll) and with the 0-5 % offset of UP-39");
 
             Check(!tvstPipe.Contains("FillOnlyAsync", StringComparison.Ordinal)
@@ -1288,7 +1288,7 @@ internal static class Program
                 "SR-05: the second pack phase is gone — no second plan, no second collector loop, no two sources in sequence");
 
             Check(tvstPipe.Contains("packCoordinator.PackRequest = PackRequestForAsync;", StringComparison.Ordinal)
-                  && tvstPipe.Contains("geplantProStaffel[(packImdb, packSeason)]", StringComparison.Ordinal),
+                  && tvstPipe.Contains("geplantProSeason[(packImdb, packSeason)]", StringComparison.Ordinal),
                 "ST-26: the run wires the request builder, and a tvst pair counts as the season's one line (LG-10)");
         }
 
@@ -1628,7 +1628,7 @@ internal static class Program
         // LG-06: the singly uploaded episode counts its own body, not the acceptance "1".
         Check(coordinatorSrc.Contains("_countPackUploaded(", StringComparison.Ordinal)
               && coordinatorSrc.Split("_countPackUploaded(").Length == 3
-              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(einzelKoerper)", StringComparison.Ordinal),
+              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(singleKoerper)", StringComparison.Ordinal),
             "CF-17/LG-06: the container counts as a pack (two dispatch points), the singleResult uploaded episode by its body",
             "two separate count paths in the coordinator");
         // LG-05: the lambda now also carries the number of subtitles in the container (files/subs) —
@@ -1665,7 +1665,7 @@ internal static class Program
         // a find counts — not IF it counts — and a container remains a container even if the
         // source names no member count. The subsource container reported `files: null`, the consequence
         // was saved, and the balance read "0 saved | 1 downloaded without significance".
-        var istPack = typeof(DownloadPipeline).GetMethod("IstSeasonPack",
+        var istPack = typeof(DownloadPipeline).GetMethod("IsSeasonPack",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Check(istPack != null, "SR-35: the question 'is this a container' stands as its own method");
 

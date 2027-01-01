@@ -269,7 +269,7 @@ public class ScribeStatusController : ControllerBase
 
         var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
 
-        async Task ZeileAsync(object content)
+        async Task LineAsync(object content)
         {
             var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(content, optionen) + "\n");
             await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
@@ -277,7 +277,7 @@ public class ScribeStatusController : ControllerBase
         }
 
         // The directories hang on no source — they go out immediately.
-        await ZeileAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
+        await LineAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
 
         using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
         {
@@ -348,12 +348,12 @@ public class ScribeStatusController : ControllerBase
                 var (_, lichter) = await fertig.ConfigureAwait(false);
                 foreach (var kv in lichter)
                 {
-                    await ZeileAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
+                    await LineAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
                 }
             }
         }
 
-        await ZeileAsync(new { done = true }).ConfigureAwait(false);
+        await LineAsync(new { done = true }).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -717,14 +717,14 @@ public class ScribeStatusController : ControllerBase
         //
 // ST-01
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
-        if (TryReadFire("download", out DateTime feuerDownload, out _))
+        if (TryReadFire("download", out DateTime fireDownload, out _))
         {
-            pendingFires[Registry.WorkerRunRegistry.DownloadWorkerKey] = feuerDownload;
+            pendingFires[Registry.WorkerRunRegistry.DownloadWorkerKey] = fireDownload;
         }
 
-        if (TryReadFire("upload", out DateTime feuerUpload, out _))
+        if (TryReadFire("upload", out DateTime fireUpload, out _))
         {
-            pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = feuerUpload;
+            pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = fireUpload;
         }
 
 // LG-17, LG-18, UP-27

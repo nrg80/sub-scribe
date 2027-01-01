@@ -253,8 +253,8 @@ public static class DriftGate
             // with <font> attributes and Latin translator names: raw 27 percent of the lines
             // had lower case, 0 percent after subtracting the markup. Without that subtraction the
             // profile flipped to "mixed case" and the rule discarded every Arabic dialogue line.
-            string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
-            if (ohneTags.Any(char.IsLower))
+            string withoutTags = Regex.Replace(text, "<[^>]*>", " ");
+            if (withoutTags.Any(char.IsLower))
             {
                 withLower++;
             }

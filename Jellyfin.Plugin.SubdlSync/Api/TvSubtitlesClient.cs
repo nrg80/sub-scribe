@@ -271,7 +271,7 @@ public sealed class TvSubtitlesClient
     private static readonly Regex JsNameFragment = new(
         "var s\\d+= *'([^']*)';", RegexOptions.CultureInvariant);
 
-    private static readonly Regex TagStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
+    private static readonly Regex DayStripper = new("<[^>]+>", RegexOptions.CultureInvariant);
 
     // TM-15: the two adjustments of the name search — "and" as its own word, and every run of
     // whitespace as one space.
@@ -522,7 +522,7 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var name = TagStripper.Replace(m.Groups[2].Value, string.Empty).Trim();
+            var name = DayStripper.Replace(m.Groups[2].Value, string.Empty).Trim();
             result[id] = System.Net.WebUtility.HtmlDecode(name);
         }
 
@@ -596,7 +596,7 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var raw = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
+            var raw = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
             int? fromYear = null;
             int? toYear = null;
             var years = YearRangeInName.Match(raw);
@@ -699,7 +699,7 @@ public sealed class TvSubtitlesClient
                 continue;
             }
 
-            var name = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
+            var name = System.Net.WebUtility.HtmlDecode(DayStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
             name = YearRangeSuffix.Replace(name, string.Empty).Trim();
             if (name.Length > 0)
             {
@@ -1940,7 +1940,7 @@ public sealed class TvSubtitlesClient
     /// told whether a season was asked again or only the episode list was read.
     /// </summary>
     /// <param name="target">The full address.</param>
-    private void LogSeite(string target)
+    private void LogPage(string target)
     {
         if (Logger is null)
         {
@@ -2640,7 +2640,7 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", target, LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ").Trim();
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ").Trim();
         var status = (int)response.StatusCode;
         var location = response.Headers.Location?.ToString();
         var finalUrl = response.RequestMessage?.RequestUri?.ToString();
@@ -2736,7 +2736,7 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("POST", target, LastStatus));
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var plain = TagStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
+        var plain = DayStripper.Replace(Regex.Replace(text, "\\s+", " ", RegexOptions.CultureInvariant), " ");
         return new TvSubtitlesUploadResult(
             true, (int)response.StatusCode, plain.Trim(), body.Length, boundary);
     }
@@ -2813,7 +2813,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", target));
-        LogSeite(target);
+        LogPage(target);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", target, LastStatus));
@@ -2849,7 +2849,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", target));
-        LogSeite(target);
+        LogPage(target);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", target, LastStatus));

@@ -128,7 +128,7 @@ public sealed class Addic7edClient
     public static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(60);
 
     /// <summary>One row of the season table.</summary>
-    private static readonly Regex TabellenZeile = new(
+    private static readonly Regex TabellenLine = new(
         "<tr class=\"(?:epodd|epeven)[^\"]*\">(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     /// <summary>One cell of a row.</summary>
@@ -447,7 +447,7 @@ public sealed class Addic7edClient
             return rows;
         }
 
-        foreach (Match hit in TabellenZeile.Matches(html))
+        foreach (Match hit in TabellenLine.Matches(html))
         {
             var zellen = Zelle.Matches(hit.Groups[1].Value)
                 .Select(m => m.Groups[1].Value)
@@ -528,7 +528,7 @@ public sealed class Addic7edClient
                 block.Contains("<b>Completed", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Corrected\"", StringComparison.OrdinalIgnoreCase),
                 block.Contains("title=\"Hearing Impaired\"", StringComparison.OrdinalIgnoreCase),
-                abrufe.Success ? Zahl64(abrufe.Groups[1].Value) : 0,
+                abrufe.Success ? Count64(abrufe.Groups[1].Value) : 0,
                 hochlader.Success ? WebUtility.HtmlDecode(hochlader.Groups[1].Value.Trim()) : string.Empty));
         }
 
@@ -610,7 +610,7 @@ public sealed class Addic7edClient
     /// <summary>Reads a fetch counter out of a block (<c>46723 Downloads</c>).</summary>
     /// <param name="text">The number as printed.</param>
     /// <returns>The number, 0 when there is none.</returns>
-    private static long Zahl64(string? text)
+    private static long Count64(string? text)
         => long.TryParse(
             new string((text ?? string.Empty).Where(char.IsDigit).ToArray()),
             NumberStyles.Integer,

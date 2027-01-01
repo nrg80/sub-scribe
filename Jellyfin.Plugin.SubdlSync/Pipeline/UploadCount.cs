@@ -68,10 +68,10 @@ public static class UploadCount
     /// <returns>Files (always 1) and subtitles.</returns>
     public static (int Files, int Subs) ForDeliveredContainer(byte[]? container, int membersWithContent)
     {
-        int imKoerper = ArchiveDiskCache.CountSubtitleEntries(container);
-        if (imKoerper > 0)
+        int inKoerper = ArchiveDiskCache.CountSubtitleEntries(container);
+        if (inKoerper > 0)
         {
-            return (1, imKoerper);
+            return (1, inKoerper);
         }
 
         return (1, Math.Max(1, membersWithContent));

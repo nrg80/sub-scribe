@@ -318,8 +318,8 @@ public static class AudioFitCache
                     runningSum = Convert.ToInt64(total.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
                 }
 
-                long grenzeBytes = MaxBytes;
-                while (runningSum > grenzeBytes)
+                long limitBytes = MaxBytes;
+                while (runningSum > limitBytes)
                 {
                     long way;
                     string key;

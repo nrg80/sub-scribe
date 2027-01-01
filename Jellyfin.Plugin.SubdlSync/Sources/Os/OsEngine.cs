@@ -25,7 +25,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// boundary, no HttpClient of its own (it comes from the <see cref="SourceEngineContext"/>).
 /// <para>
 /// WHAT THIS SOURCE DOES DIFFERENTLY FROM THE THREE OTHERS. It is found via IDENTIFIERS and not via
-/// a name: <c>imdb_id</c> (without <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdb_id</c> for series and
+/// a name: <c>imdbid</c> (without <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdbid</c> for series and
 /// <c>moviehash</c> for a concrete video file — all four measured on 29.11.2026. The name search
 /// (<c>query</c> + <c>year</c>) works as well, but is the last way because it guesses. It carries films AND
 /// series, it carries no season pack (the interface knows none), it has no report path (the
@@ -225,8 +225,8 @@ public sealed class OsEngine : ISourceEngine
         // line where this difference stands (and not a name comparison in the flow).
         UsesEngineEndpoint = true,
 
-        // Measured on 29.11.2026: imdb_id 7 hits (Hook DE), tmdb_id 4, query+year 9,
-        // moviehash 1 (real file), parent_imdb_id+season+episode 1.
+        // Measured on 29.11.2026: imdbid 7 hits (Hook DE), tmdb_id 4, query+year 9,
+        // moviehash 1 (real file), parent_imdbid+season+episode 1.
         SearchesByImdb = true,
         SearchesByTmdb = true,
         SearchesByName = true,
@@ -367,11 +367,11 @@ public sealed class OsEngine : ISourceEngine
 
         // THE SERIES PATH IN TWO STAGES, because the request carries only ONE IMDb identifier and nobody says whether it is
         // the one of the episode or the one of the series:
-        //   1. the episode identifier delivers entries, and their feature_details name parent_imdb_id — the
+        //   1. the episode identifier delivers entries, and their feature_details name parent_imdbid — the
         //      identifier of the series. That is how the second way can be set up (measured: 6 instead of 5 hits, because
-        //      parent_imdb_id + season + episode finds more entries than the episode identifier alone).
+        //      parent_imdbid + season + episode finds more entries than the episode identifier alone).
         //   2. If the episode identifier delivers NOTHING, the incoming identifier can be the one of the series — then
-        //      it is tried directly as parent_imdb_id.
+        //      it is tried directly as parent_imdbid.
         if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)
         {
             string? eltern = hit
@@ -544,11 +544,11 @@ public sealed class OsEngine : ISourceEngine
 // SR-34
         string cacheKey = "os-" + fileId;
         if (_context.ArchiveCache is { } ablage
-            && ablage.TryGetBody(cacheKey, out byte[]? fromStorage, out int subsInAblage)
+            && ablage.TryGetBody(cacheKey, out byte[]? fromStorage, out int subsInStore)
             && fromStorage is { Length: > 0 })
         {
             _context.Trace?.Invoke(
-                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromStorage.Length} B, {subsInAblage} subtitle(s), no request spent (SR-34)");
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {fromStorage.Length} B, {subsInStore} subtitle(s), no request spent (SR-34)");
             return new SourceFetchAnswer(
                 fromStorage,
                 "os-" + fileId + ".srt",

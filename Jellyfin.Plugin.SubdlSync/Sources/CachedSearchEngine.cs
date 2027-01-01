@@ -275,9 +275,9 @@ public sealed class CachedSearchEngine : ISourceEngine
         }
 
         // : if the source serves both HI sides in one response, only this step narrows them out.
-        if (_sweepsHi && request.HearingImpaired is { } hiSeite)
+        if (_sweepsHi && request.HearingImpaired is { } hiPage)
         {
-            candidates = candidates.Where(k => k.HearingImpaired == hiSeite).ToList();
+            candidates = candidates.Where(k => k.HearingImpaired == hiPage).ToList();
         }
 
         var requested = (request.Languages ?? Array.Empty<string>())

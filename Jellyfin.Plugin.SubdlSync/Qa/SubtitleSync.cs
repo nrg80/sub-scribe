@@ -327,8 +327,8 @@ public static class SubtitleSync
 
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0)
                     {
-                        double[] jeZeile = AnchorFit.ShiftsPerCue(fst.Length, refFit);
-                        var (ok, postponed, warumNicht) = ShiftByStaircasePerCue(srtText, jeZeile);
+                        double[] jeLine = AnchorFit.ShiftsPerCue(fst.Length, refFit);
+                        var (ok, postponed, warumNicht) = ShiftByStaircasePerCue(srtText, jeLine);
                         if (!ok)
                         {
                             return new Result(false, 0, srtText, null, "not applied: " + warumNicht);

@@ -195,11 +195,11 @@ public class ScribeUploadTask : IScheduledTask
                     && row.Started.HasValue
                     && row.Started.Value >= startUtc)
                 {
-                    var (finalOutcome, endeDetail) = dispatcher.GetDirectionOutcome(upload: true);
+                    var (finalOutcome, endDetail) = dispatcher.GetDirectionOutcome(upload: true);
                     RecordWorker(
                         plugin,
                         finalOutcome ?? Registry.WorkerRunRegistry.Outcome.Ok,
-                        endeDetail ?? "run ended without an end of its own (CF-18)");
+                        endDetail ?? "run ended without an end of its own (CF-18)");
                     LogUtil.Detail(
                         _logger,
                         "[Sub Scribe] the upload row was still open when this task ended — closed with the run's own result (CF-18).");

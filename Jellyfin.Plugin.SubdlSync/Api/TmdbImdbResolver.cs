@@ -513,7 +513,7 @@ public sealed class TmdbImdbResolver
     /// <summary>
     /// TM-05 (31.12.2026): the runtime of a TMDb entity in seconds. Films use <c>runtime</c>
     /// (minutes); series use the runtime of the concrete episode when season and episode are known,
-    /// otherwise the first value of <c>episode_run_time</c> (minutes) as the episode length.
+    /// otherwise the first value of <c>episoderuntime</c> (minutes) as the episode length.
     /// Null when TMDb has no runtime or the request fails.
     /// </summary>
     private async Task<long?> GetRuntimeSecondsAsync(string tmdbId, bool isSeries, int? season, int? episode, CancellationToken ct)
@@ -585,7 +585,7 @@ public sealed class TmdbImdbResolver
                 using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
                 if (isSeries)
                 {
-                    if (doc.RootElement.TryGetProperty("episode_run_time", out var ert) && ert.ValueKind == JsonValueKind.Array)
+                    if (doc.RootElement.TryGetProperty("episoderuntime", out var ert) && ert.ValueKind == JsonValueKind.Array)
                     {
                         var values = new System.Collections.Generic.List<int>();
                         foreach (var el in ert.EnumerateArray())
@@ -787,7 +787,7 @@ public sealed class TmdbImdbResolver
             else if (resp.IsSuccessStatusCode)
             {
                 using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-                if (doc.RootElement.TryGetProperty("imdb_id", out var el) && el.ValueKind == JsonValueKind.String)
+                if (doc.RootElement.TryGetProperty("imdbid", out var el) && el.ValueKind == JsonValueKind.String)
                 {
                     string? v = el.GetString();
                     if (!string.IsNullOrWhiteSpace(v))
@@ -797,7 +797,7 @@ public sealed class TmdbImdbResolver
                 }
             }
 
-            // TM-05 (24.09.2026): the DETAIL endpoint reports imdb_id as null
+            // TM-05 (24.09.2026): the DETAIL endpoint reports imdbid as null
             // for series (verified: tv/291084 and tv/95480 both null) while
             // /external_ids returns the real tt… for the same id — so a series
             // never got an IMDb id and every upload was skipped as "no-imdb".
@@ -816,7 +816,7 @@ public sealed class TmdbImdbResolver
                 else if (extResp.IsSuccessStatusCode)
                 {
                     using var extDoc = await JsonDocument.ParseAsync(await extResp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-                    if (extDoc.RootElement.TryGetProperty("imdb_id", out var extEl) && extEl.ValueKind == JsonValueKind.String)
+                    if (extDoc.RootElement.TryGetProperty("imdbid", out var extEl) && extEl.ValueKind == JsonValueKind.String)
                     {
                         string? v = extEl.GetString();
                         if (!string.IsNullOrWhiteSpace(v))
@@ -854,7 +854,7 @@ public sealed class TmdbImdbResolver
     /// <param name="ct">Cancellation token.</param>
     /// <returns>IMDb ID (tt…) or null.</returns>
     /// <summary>(user decision 12.09.2026): IMDb→TMDB backfill. An item with
-    /// an IMDb id but no TMDB id gets its TMDB id via /find/{imdb}?external_source=imdb_id
+    /// an IMDb id but no TMDB id gets its TMDB id via /find/{imdb}?external_source=imdbid
     /// so uploads carry the tmdb_id metadata on SubDL. Cached like the forward lookup;
     /// null on miss/failure (uploads proceed with imdb alone — never blocking).</summary>
     public async Task<string?> ResolveTmdbByImdbAsync(string imdbId, CancellationToken ct)
@@ -876,7 +876,7 @@ public sealed class TmdbImdbResolver
         string? tmdb = null;
         try
         {
-            string url = TmdbUrl($"find/{Uri.EscapeDataString(imdbId)}") + "&external_source=imdb_id";
+            string url = TmdbUrl($"find/{Uri.EscapeDataString(imdbId)}") + "&external_source=imdbid";
             using var req = BuildTmdbRequest(url);
             using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
             TraceCall("GET", url, (int)resp.StatusCode);
@@ -1159,7 +1159,7 @@ public sealed class TmdbImdbResolver
         bool isEpisode = false;
         try
         {
-            string url = TmdbUrl($"find/{Uri.EscapeDataString(imdbId)}") + "&external_source=imdb_id";
+            string url = TmdbUrl($"find/{Uri.EscapeDataString(imdbId)}") + "&external_source=imdbid";
             using var req = BuildTmdbRequest(url);
             using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
             TraceCall("GET", url, (int)resp.StatusCode);

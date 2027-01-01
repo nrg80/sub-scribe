@@ -195,7 +195,7 @@ public sealed class WyzieClient
 
             if (!response.IsSuccessStatusCode)
             {
-                return new WyzieAnswer(Array.Empty<WyzieHit>(), LastStatus, LiesFehler(rumpf));
+                return new WyzieAnswer(Array.Empty<WyzieHit>(), LastStatus, LiesError(rumpf));
             }
 
             return new WyzieAnswer(ParseHits(rumpf), LastStatus, null);
@@ -399,7 +399,7 @@ public sealed class WyzieClient
 
             if (!response.IsSuccessStatusCode)
             {
-                return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), LastStatus, LiesFehler(rumpf));
+                return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), LastStatus, LiesError(rumpf));
             }
 
             (IReadOnlyList<WyzieSeasonRow> rows, IReadOnlyList<int> offen) = ParseSeason(rumpf);
@@ -636,8 +636,8 @@ public sealed class WyzieClient
 
     private void LiesKopfzeilen(HttpResponseMessage response)
     {
-        LastCost = ZahlKopf(response, "X-Wyzie-Cost");
-        int balance = ZahlKopf(response, "X-Wyzie-Balance");
+        LastCost = CountHead(response, "X-Wyzie-Cost");
+        int balance = CountHead(response, "X-Wyzie-Balance");
         LastBalance = balance >= 0 ? balance : null;
 
         if ((int)response.StatusCode == 429 && response.Headers.RetryAfter?.Delta is { } waitTime)
@@ -646,7 +646,7 @@ public sealed class WyzieClient
         }
     }
 
-    private static int ZahlKopf(HttpResponseMessage response, string name)
+    private static int CountHead(HttpResponseMessage response, string name)
     {
         if (response.Headers.TryGetValues(name, out IEnumerable<string>? values))
         {
@@ -662,7 +662,7 @@ public sealed class WyzieClient
         return -1;
     }
 
-    private static string LiesFehler(string? rumpf)
+    private static string LiesError(string? rumpf)
     {
         if (string.IsNullOrWhiteSpace(rumpf))
         {

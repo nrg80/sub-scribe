@@ -154,7 +154,7 @@ public static class AnchorFit
         }
 
         (double Gewinn, int Index) bestes = BestPiece(passung, 0, rows.Length);
-        double gewinnEin = bestes.Gewinn - ohne;
+        double gewinnOne = bestes.Gewinn - ohne;
 
         // Significance over the lines that move: gain per line, mean ÷ standard error.
         var gewinne = new List<double>();
@@ -220,7 +220,7 @@ public static class AnchorFit
             return new FitResult(true, offsets, starts, 0, 0, ohne, ohne, "nothing moved");
         }
 
-        _ = gewinnEin;
+        _ = gewinnOne;
         return new FitResult(true, offsets, starts, gewinne.Count, t, ohne, withValue, null);
     }
 
