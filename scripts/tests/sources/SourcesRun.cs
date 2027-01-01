@@ -1334,7 +1334,7 @@ internal static class Program
         }
 
         // -----------------------------------------------------------------------------------------
-        // (g) ST-34: Diagnose — ehrlicher Pegel, Bündelung, vier beredte Aufträge, Zähler je Quelle.
+        // (g) ST-34: diagnostics — truthful level, bundling, four speaking rows, count per source.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine("(g) ST-34: level, bundling, four operations, counter per source info");
 
@@ -3627,7 +3627,7 @@ internal static class Program
               && coordinator.Contains("uploadHourSources", StringComparison.Ordinal)
               && coordinator.Contains("var key = kv[0].Trim().Trim('\"');", StringComparison.Ordinal)
               && coordinator.Contains("bool fireHour = key.Contains(\"Hour\", StringComparison.OrdinalIgnoreCase);", StringComparison.Ordinal),
-            "SR-24 (5): both Töpfe ueberleben einen Neustart split — Moment, Reason, Umfang und Abstimmungsgrundlage");
+            "SR-24 (5): both pots survive a restart split — moment, reason, extent and vote basis");
 
         // (6) "Yes logging": every reading of the five pots is in the log, with window, verdict, numbers and appointment.
         string status902 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
@@ -4135,7 +4135,7 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // (g) ST-26: SENDEN und MELDEN — alter Weg (Client direkt) gegen neuen Weg (Auftrag).
         //
-        // The question is not „läuft es?", but whether the SAME body goes out, and whether the SAME
+        // The question is not 'does it run?', but whether the SAME body goes out, and whether the SAME
         // answer is interpreted the same?". Therefore each case is sent twice: once via the client, as
         // the chain did before, once as an order to the engine. Compared are
         //   (1) the requests themselves — method, path and body, field by field (the random
@@ -4226,7 +4226,7 @@ internal static class Program
                 CancellationToken.None).ConfigureAwait(false);
 
             Check(oldEnvelope.BodyEqual(newEnvelope),
-                "ST-26 (g2) SubDL-Behälter " + fall + ": derselbe body — Mitgliedsdateien, Release-Liste, Bereich und is_full_season",
+                "ST-26 (g2) SubDL container " + fall + ": the same body — member files, release list, area and is_full_season",
                 BodyReport(oldEnvelope, newEnvelope));
 
             UploadResult fresh = UploadResult.FromAnswer(newExit);
@@ -5085,7 +5085,7 @@ internal static class Program
                 + "SubdlUploadEnabled=false ergibt AN",
                 "FileEntry true, Alt-Wert false");
             Check(!config.IsDownloadEnabled(SubtitleProvider.Subdl),
-                "ST-28 (3): dieselbe Regel andersherum — downloadEnabled=false schlägt SubdlDownloadEnabled=true",
+                "ST-28 (3): the same rule the other way round — downloadEnabled=false beats SubdlDownloadEnabled=true",
                 "FileEntry false, Alt-Wert true");
             Check(config.IsDownloadEnabled(SubtitleProvider.TvSubtitles)
                   && !config.IsUploadEnabled(SubtitleProvider.TvSubtitles),
@@ -5230,9 +5230,9 @@ internal static class Program
                 [SubdlEngine.FieldPassword] = CheckPass,
             });
 
-            var fänger = new LoginCatcher();
+            var catcher = new LoginCatcher();
             var careContext = new SourceEngineContext(
-                new HttpClient(fänger),
+                new HttpClient(catcher),
                 NullLogger.Instance,
                 TimeProvider.System,
                 DataFolder: dataDir);
@@ -5244,7 +5244,7 @@ internal static class Program
             _ = careEngine?.ListAsync(new SourceSubmissionQuery(MaxPages: 1), CancellationToken.None)
                 .GetAwaiter().GetResult();
 
-            string login = fänger.LoginBody;
+            string login = catcher.LoginBody;
             Check(login.Contains("email=" + Uri.EscapeDataString(CheckAccount), StringComparison.Ordinal)
                   && login.Contains("password=" + Uri.EscapeDataString(CheckPass), StringComparison.Ordinal),
                 "SR-12 (4): the login carries account and password from sources/subdl.json",
@@ -5326,8 +5326,8 @@ internal static class Program
             provider.Length == 0 ? "none" : string.Join(", ", provider));
 
         // (3) A source without account answers with a green light — really measured, with its own handler.
-        var fänger = new StatusCatcher();
-        var statusContext = new SourceEngineContext(new HttpClient(fänger), NullLogger.Instance, TimeProvider.System);
+        var catcher = new StatusCatcher();
+        var statusContext = new SourceEngineContext(new HttpClient(catcher), NullLogger.Instance, TimeProvider.System);
         var tvst = SourceRegistry.BuildStatus(statusContext, new PluginConfiguration())
             .Status.FirstOrDefault(s => s.Key == TvstEngine.SourceKey);
         var tvstAnswer = tvst?.StatusAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -5354,16 +5354,16 @@ internal static class Program
                 [SubdlEngine.FieldApiKey] = checkApiKey,
             });
 
-            var accountFänger = new StatusCatcher();
+            var accountCatcher = new StatusCatcher();
             var accountContext = new SourceEngineContext(
-                new HttpClient(accountFänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
+                new HttpClient(accountCatcher), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var subdl = SourceRegistry.BuildStatus(accountContext, new PluginConfiguration())
                 .Status.FirstOrDefault(s => s.Key == SubdlEngine.SourceKey);
             _ = subdl?.StatusAsync(CancellationToken.None).GetAwaiter().GetResult();
 
-            Check(accountFänger.Urls.Any(u => u.Contains("api_key=" + checkApiKey, StringComparison.Ordinal)),
+            Check(accountCatcher.Urls.Any(u => u.Contains("api_key=" + checkApiKey, StringComparison.Ordinal)),
                 "SR-13 (4): the self-disclosure asks with the key from sources/subdl.json",
-                accountFänger.Urls.Count == 0 ? "no request seen" : "from the file");
+                accountCatcher.Urls.Count == 0 ? "no request seen" : "from the file");
 
             // (5) The answer carries only neutral data — no access, no URL.
             var answer = subdl?.StatusAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -5484,19 +5484,19 @@ internal static class Program
                 [SubdlEngine.FieldApiKey] = checkApiKey,
             });
 
-            var fänger = new StatusCatcher();
+            var catcher = new StatusCatcher();
             var quotaContext = new SourceEngineContext(
-                new HttpClient(fänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
+                new HttpClient(catcher), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var quotaRegistry = SourceRegistry.Build(quotaContext, new PluginConfiguration());
             // SR-24: since the fifth source also carries a readable quota, „the first with
             // CanQuota" is no longer unambiguous — SubDL is explicitly asked here (its /me).
             var answer = quotaRegistry.QuotaAsync(SubdlEngine.SourceKey, forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
             Check(answer.State == SourceQuotaState.Unreadable
-                  && fänger.Urls.Count > 0
-                  && fänger.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
-                  && fänger.Urls.All(u => u.Contains("api_key=" + checkApiKey, StringComparison.Ordinal)),
+                  && catcher.Urls.Count > 0
+                  && catcher.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
+                  && catcher.Urls.All(u => u.Contains("api_key=" + checkApiKey, StringComparison.Ordinal)),
                 "SR-13 (5)/SR-24: the SourceInfo that carries the quota (SubDL's /me) is asked, with the key from the source file",
-                answer.State + ", " + fänger.Urls.Count + " request(s)");
+                answer.State + ", " + catcher.Urls.Count + " request(s)");
 
             // (6) A source without an account carries no quota — it says so instead of answering.
             var tvstQuota = SourceRegistry.BuildStatus(quotaContext, new PluginConfiguration())
