@@ -12,8 +12,8 @@
         "version": "12.4.4.45",
         "changelog": "v12.4.4.45: forced subtitle releases are discarded before download, the status line names \"auto-sync off\" and \"language code allocation off\", and code and docs speak English throughout",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.45-dev/Jellyfin.Plugin.SubdlSync_12.4.4.45.zip",
-        "checksum": "59e60eb65471606793f5d7f34fe9d8b2",
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.45/Jellyfin.Plugin.SubdlSync_12.4.4.45.zip",
+        "checksum": "10f738bbd97b66b889295bebbeba8895",
         "timestamp": "2027-01-01T13:25:41Z"
       }
     ]
