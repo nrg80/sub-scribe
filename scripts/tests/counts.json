@@ -403,10 +403,10 @@
    "checks": 2,
    "requirement": "DL-21"
   },
-  "DL-21_T3": {
+  "DL-31_T": {
    "suite": "sources",
    "checks": 7,
-   "requirement": "DL-21",
+   "requirement": "DL-31",
    "title": "A release name component .forced rejects the candidate; Unforced, bare forced and normal names pass"
   },
   "SR-24_T15": {

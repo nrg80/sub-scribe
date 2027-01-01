@@ -3059,7 +3059,7 @@ public sealed class DownloadPipeline : IDisposable
             // DL-19: a version whose name marks it as an audio description ("Sound Description",
             // "Audio Description", "audio-described version", "AD") describes noises over an
             // embedded hearing version — it is no dialogue and is neither fetched nor synchronised.
-            // DL-21: a release name component ".forced" marks a forced subtitle; it is discarded
+            // DL-31: a release name component ".forced" marks a forced subtitle; it is discarded
             // without save, counter or upload.
             var langCands = candidates
                 .Where(c => c.Language == lang)

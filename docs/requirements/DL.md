@@ -349,3 +349,13 @@ One shared reader resolves loose subtitle file names to a language and a hearing
 **Why** — A single name parser prevents duplicated rules and inconsistent interpretation.
 
 **Ohne Test** — The shared loose-subtitle name reader is exercised by `endpoints` and `dupskip`, which parse and build the `<base>.<lang>[.sdh].srt` shapes the seeder and uploader share.
+
+## DL-31 — Forced-release candidates are rejected
+
+A candidate whose release name carries `.forced` as a component (for example `Movie.2020.forced.srt`,
+case-insensitive) is discarded before any save, counter or upload. `Unforced`, a bare `forced` without a
+separator, and `forced` embedded in a larger word do not match. Sidecars already on disk stay untouched —
+only the candidate selection changes (operator decision 01.01.2027).
+
+**Why** — A forced subtitle carries only the foreign-language parts over dialogue and is no dialogue
+subtitle of its own; keeping it would fill a language slot with a fragment.

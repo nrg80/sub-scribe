@@ -239,7 +239,7 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// DL-21 (operator decision 01.01.2027): a candidate whose release name carries the component
+    /// DL-31 (operator decision 01.01.2027): a candidate whose release name carries the component
     /// <c>.forced</c> (case-insensitive, as a separate part) is not a dialogue subtitle — it is
     /// discarded before save, counter or upload.
     /// </summary>
