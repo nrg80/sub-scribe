@@ -92,9 +92,28 @@ public static class Program
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
                 "sum " + StatisticsLedger.Sum(db, "Uploaded") + " after the repetition");
 
+            // TM-27 (operator order 01.01.2027): the new IdsCorrected counter behaves like the others:
+            // it books once per operation, ignores repetition, and clears with the journal.
+            StatisticsLedger.Record(db, "op3", "IdsCorrected", 5);
+            Check("TM-27: IdsCorrected books into the journal",
+                StatisticsLedger.Sum(db, "IdsCorrected") == 5,
+                "IdsCorrected stands at " + StatisticsLedger.Sum(db, "IdsCorrected"));
+
+            StatisticsLedger.Record(db, "op3", "IdsCorrected", 5);
+            Check("TM-27: repeated IdsCorrected booking does not count double",
+                StatisticsLedger.Sum(db, "IdsCorrected") == 5,
+                "IdsCorrected stands at " + StatisticsLedger.Sum(db, "IdsCorrected") + " after repetition");
+
+            StatisticsLedger.Record(db, "op4", "IdsCorrected", 3);
+            Check("TM-27: a new IdsCorrected operation adds to the sum",
+                StatisticsLedger.Sum(db, "IdsCorrected") == 8,
+                "IdsCorrected stands at " + StatisticsLedger.Sum(db, "IdsCorrected"));
+
             StatisticsLedger.Clear(db);
-            Check("CF-16: a reset empties the journal",
-                StatisticsLedger.Sum(db, "Uploaded") == 0 && StatisticsLedger.Sum(db, "UploadedSubs") == 0,
+            Check("CF-16/TM-27: a reset empties the journal including IdsCorrected",
+                StatisticsLedger.Sum(db, "Uploaded") == 0
+                && StatisticsLedger.Sum(db, "UploadedSubs") == 0
+                && StatisticsLedger.Sum(db, "IdsCorrected") == 0,
                 "after the reset Uploaded stands at " + StatisticsLedger.Sum(db, "Uploaded"));
         }
         finally

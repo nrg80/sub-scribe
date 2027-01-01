@@ -628,13 +628,14 @@ def main():
           "downloads at %s, uploads at %s" % (dl, up))
     # DL-16/DL-25 (operator order 10.11.2026): the reported-to-SubDL row joined the table right
     # under the Auto-Sync row, and its first label pushed the figure out of the column — labels stay
-    # within the width of the longest row that already fits. Eight rows now, each exactly once.
+    # within the width of the longest row that already fits. Nine rows now, each exactly once.
     # UP-51: elf Zeilen — der Auto-Sync hat seit DL-19 zwei Messarten und steht deshalb zweimal
     # in der Tabelle (Text und Ton).
     # LG-06: zwei Volumen-Zeilen statt vier. die Zeile der losen Umbenennungen entfaellt
-    # mit der Umbenennung selbst (CF-21) — acht Zeilen.
+    # mit der Umbenennung selbst (CF-21) — neun Zeilen.
+    # TM-27 (operator order 01.01.2027): "Jellyfin ids corrected" joins as its own statistics counter.
     check("every quality row is present exactly once",
-          len(order) == 8 and len(set(order)) == 8,
+          len(order) == 9 and len(set(order)) == 9,
           "%d row(s): %s" % (len(order), order))
     check("the reported-to-SubDL row sits directly under Auto-Sync (DL-16)",
           order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync (audio)") + 1,
@@ -703,6 +704,21 @@ def main():
         check("the withdrawn %s counter is gone from every carrier" % label,
               not rows_left and not live,
               "row(s) %s / still wired in %s" % (rows_left, live))
+    # TM-27 (operator order 01.01.2027): a new active counter must reach every carrier —
+    # page label, entity field, writer parameter, delta property, and API projection. Half-wiring it
+    # would make the counter count but stay invisible, exactly the trap the withdrawn checks above
+    # are meant to catch from the other side.
+    ids_corrected_live = {
+        "page": "Jellyfin ids corrected" in html,
+        "entity": "public long IdsCorrected { get; set; }" in carriers.get("entity", ""),
+        "writer": "idsCorrected" in carriers.get("writer", ""),
+        "api": "IdsCorrected = row.IdsCorrected" in carriers.get("api", ""),
+        "delta": "IdsCorrected" in carriers.get("delta", ""),
+    }
+    check("IdsCorrected is wired in every carrier (TM-27)",
+          all(ids_corrected_live.values()),
+          "missing carriers: %s" % [name for name, present in ids_corrected_live.items() if not present])
+
     # LG-05: the language-code row is the only one that is NOT a direction — it counts FILES the
     # seeder edited on disk, and the seeder serves both directions. A direction prefix would claim a
     # scope the count does not have. Asserted because it sits among prefixed rows and "Downloads:" is

@@ -200,6 +200,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.FittedToSubtitle = Pipeline.StatisticsLedger.Sum(db, "FittedToSubtitle");
         row.LanguageCodesAllocated = Pipeline.StatisticsLedger.Sum(db, "LanguageCodesAllocated");
         row.BrokenReported = Pipeline.StatisticsLedger.Sum(db, "BrokenReported");
+        row.IdsCorrected = Pipeline.StatisticsLedger.Sum(db, "IdsCorrected");
 
         return row;
     }
@@ -231,11 +232,12 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         IReadOnlyDictionary<string, int>? rejectedReasons = null,
         long seasonPackSubsUploaded = 0,
         long uploadedSubs = 0,
+        long idsCorrected = 0,
         string? operationId = null)
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
-            && languageCodesAllocated == 0 && brokenReported == 0
+            && languageCodesAllocated == 0 && brokenReported == 0 && idsCorrected == 0
             && seasonPacksUploaded == 0 && seasonPacksDownloaded == 0 && fittedToSubtitle == 0
             && downloadedSubs == 0 && seasonPackSubs == 0 && seasonPackSubsUploaded == 0
             && uploadedSubs == 0)
@@ -279,7 +281,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("BrokenReported", brokenReported), ("SeasonPacksUploaded", seasonPacksUploaded),
             ("SeasonPacksDownloaded", seasonPacksDownloaded), ("DownloadedSubs", downloadedSubs),
             ("SeasonPackSubs", seasonPackSubs), ("SeasonPackSubsUploaded", seasonPackSubsUploaded),
-            ("UploadedSubs", uploadedSubs)
+            ("UploadedSubs", uploadedSubs), ("IdsCorrected", idsCorrected)
         };
 
         // CF-16 (simple version): there is no sum row left that would have to be written
@@ -375,6 +377,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.FittedToSubtitle = 0; // UP-51
         row.LanguageCodesAllocated = 0; // LG-05
         row.BrokenReported = 0; // DL-16
+        row.IdsCorrected = 0; // TM-27
         row.SeasonPacksUploaded = 0; // CF-17
         row.SeasonPacksDownloaded = 0; // CF-17
         row.DownloadedSubs = 0; // SR-34

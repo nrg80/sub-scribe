@@ -506,6 +506,7 @@ public class ScribeStatusController : ControllerBase
             SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (runningSubmission * runSubmission.SeasonPackSubsUploaded), // LG-05
             UploadedSubs = row.UploadedSubs + (runningSubmission * runSubmission.UploadedSubs), //
             LanguageCodesAllocated = row.LanguageCodesAllocated,
+            IdsCorrected = row.IdsCorrected + (runningFetch * runFetch.IdsCorrected) + (runningSubmission * runSubmission.IdsCorrected), // TM-27
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
@@ -1113,6 +1114,7 @@ public class ScribeStatusController : ControllerBase
             FittedToSubtitle = row.FittedToSubtitle, // UP-51
             BrokenReported = row.BrokenReported, // DL-16
             LanguageCodesAllocated = row.LanguageCodesAllocated,
+            IdsCorrected = row.IdsCorrected, // TM-27
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });

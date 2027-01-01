@@ -3393,6 +3393,29 @@ internal static class Program
                 .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
+
+        // TM-27 (operator order 01.01.2027): "Jellyfin ids corrected" as a new statistics counter.
+        Check("TM-27: the new counter has its own column, entity field, ledger column, and additive migration",
+            ent928.Contains("public long IdsCorrected { get; set; }", StringComparison.Ordinal)
+            && ent928.Contains("// TM-27", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatisticsLedger.cs"))
+                .Contains("\"IdsCorrected\"", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("ALTER TABLE status_stats ADD COLUMN IdsCorrected", StringComparison.Ordinal));
+        Check("TM-27: the counter runs through the one writer (Delta, Plugin, Seeder snapshot, Live state)",
+            delta928.Contains("public long IdsCorrected { get; }", StringComparison.Ordinal)
+            && delta928.Contains("long idsCorrected = 0", StringComparison.Ordinal)
+            && plugin928.Contains("(\"IdsCorrected\", idsCorrected)", StringComparison.Ordinal)
+            && plugin928.Contains("row.IdsCorrected = 0;", StringComparison.Ordinal)
+            && live928.Contains("slot.IdsCorrected = Math.Max(0, idsCorrected);", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"))
+                .Contains("public int IdsCorrected { get; set; }", StringComparison.Ordinal));
+        Check("TM-27: both Stats endpoints project the new counter and the page shows the label",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("IdsCorrected = row.IdsCorrected", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Jellyfin ids corrected", StringComparison.Ordinal));
+
         var pipe939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var ent939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
         var db939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));

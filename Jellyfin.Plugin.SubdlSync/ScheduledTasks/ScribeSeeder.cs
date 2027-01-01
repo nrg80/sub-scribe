@@ -63,6 +63,13 @@ public sealed class SeedSnapshot
     public int LanguageCodesAllocated { get; set; }
 
     /// <summary>
+    /// TM-27: Jellyfin library items whose IMDb/TMDb ids the library id worker CORRECTED during this
+    /// seeder cycle. Like LanguageCodesAllocated, the count is produced by a seeder companion and
+    /// consumed by the dispatcher's statistics writer.
+    /// </summary>
+    public int IdsCorrected { get; set; }
+
+    /// <summary>
     /// TM-27: candidates for the library id correction worker. Collected during the same library walk
     /// so the worker does not need a second enumeration.
     /// </summary>

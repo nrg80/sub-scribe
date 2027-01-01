@@ -3641,6 +3641,18 @@
    "checks": 3,
    "requirement": "TM-27",
    "title": "Library ID correction checkbox in Expert/General, loaded and saved, default off in description"
+  },
+  "TM-27_T8": {
+   "suite": "gui-structure",
+   "checks": 1,
+   "requirement": "TM-27",
+   "title": "Jellyfin ids corrected counter row and carrier wiring"
+  },
+  "TM-27_T9": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "TM-27",
+   "title": "Jellyfin ids corrected counter reaches entity, ledger, migration, writer, API, and page"
   }
-  }
+ }
   }

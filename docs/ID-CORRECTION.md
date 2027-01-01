@@ -85,6 +85,13 @@ Per-item errors are logged at detail level, counted as skipped, and the worker m
 switch to run only some cycles: when the feature is enabled, the seeder triggers it after every scan
 it performs.
 
+The number of real corrections is also counted as its own statistics row, `Jellyfin ids corrected`.
+It is the `IdsCorrected` counter on the status page. It is cumulative, reset together with the other
+statistics, and counts only the items that were actually written back to Jellyfin. The number of
+tested items is shown in the worker line, not in the counter. The dispatcher books the count through
+the same journal the other counters use, so a repeated report of the same cycle does not double it
+(CF-16, TM-27).
+
 ## Where the rule lives
 
 The requirement is TM-27. The worker itself is
