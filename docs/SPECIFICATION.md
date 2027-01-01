@@ -29,13 +29,6 @@ Tests are not numbered separately. A test is named after the rule it proves: `<R
 | RT | `requirements/RT.md` | 11 | Run time: queue, run kinds, dry run |
 | QA | `requirements/QA.md` | 18 | Subtitle quality assurance |
 
-## History
-
-The consolidated rules replace the `F-M` numbering. `docs/archive/F-M-mapping.md` maps every old number to
-its rule (or names the rule that carries the matter today). The old chapters stay readable in
-`docs/archive/specification/`, the old test catalogue in `docs/archive/tests/` and `docs/archive/TESTS.md`;
-both describe what the project looked like before the consolidation and are not the current state.
-
 ## Checks
 
 - `python3 scripts/tests/spec-doc/check.py` — numbers gapless per area, no duplicates, every rule with text
