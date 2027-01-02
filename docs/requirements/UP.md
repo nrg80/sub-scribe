@@ -265,9 +265,9 @@ A media file is rewritten at most once, a track that already carries a tag in th
 
 ## UP-19 — Pack material is own uploads only
 
-A pack is filled only from subtitle text this account uploaded. A subtitle fetched from a source, or any corrected copy formed from it, is never given back to a source.
+A pack is filled only from subtitle text this account uploaded. A subtitle fetched from a source, or any corrected copy formed from it, is never given back to a source as part of a season pack.
 
-**Why** — Because republishing downloaded or corrected text would pass foreign or already-published material off as a new upload.
+**Why** — Because republishing downloaded or corrected text in a pack would pass foreign or already-published material off as a new upload.
 
 **Details** —
 - Pack membership requires a stored `uploaded` row for exactly this track; content checks alone are not enough.
@@ -275,6 +275,7 @@ A pack is filled only from subtitle text this account uploaded. A subtitle fetch
 - Single uploads absorbed into a pack are deleted beforehand so the pack becomes the only carrier.
 - The corrected copy (slot 01) formed from a kept original inherits the original's downloaded provenance mark.
 - The reserved sidecar block (slots 51–99) exists only for fetched files and is never an upload candidate.
+- Single sidecar uploads follow TM-12: with relaxed reup protection on they may reach other sources, with the switch off a known origin blocks every source. The pack rule stays strict regardless of the relaxed switch.
 
 ## UP-20 — Single and pack switches
 

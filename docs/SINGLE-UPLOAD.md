@@ -42,14 +42,23 @@ What is stored is the track, its language, the site and the id.
 ## What a single upload never does
 
 It deletes nothing, it never passes a minted marker off as an id of the site, and it never sends a forced
-track. A subtitle that was downloaded from any site never goes up at all: not back to where it came from, and
-not to any other site either. The store answers that once per file, before any site is looked at. What
-a site already holds of our own texts is a second and separate question, read from that site's own submission
-id rather than from a shared flag, and it holds for an embedded track and for a loose sidecar alike.
+track. With `Relaxed reup protection` off, a subtitle that was downloaded from any site never goes up at all:
+not back to where it came from, and not to any other site either. With the switch on, a fitted subtitle
+(slot 01–49 or an embedded/already-good track) from a known origin may be uploaded to other sources, while
+the same source and untouched originals (slots 51–99) stay blocked. The pack path keeps the strict rule
+regardless of the switch: a downloaded subtitle never joins a season pack (UP-19). What a site already holds
+of our own texts is a second and separate question, read from that site's own submission id rather than
+from a shared flag, and it holds for an embedded track and for a loose sidecar alike.
 
-A loose subtitle beside the media file is treated like an embedded track for the provenance question: with `Relaxed reup protection` off, a known find (fetched or refused while fetching) blocks every source. With the switch on, a fitted sidecar from a known origin may still be uploaded to other sources; the same source and untouched originals (slots 51–99) stay blocked. A receipt at one site closes that site only, and the other sites stay open, because that text is our own and may travel further. A bare sighting with no origin is no verdict, and a file without a single row stays allowed — that file is the hand copy (SR-45, TM-12).
+A loose subtitle beside the media file follows the same provenance rule as an embedded track. With `Relaxed
+reup protection` off, a known find (fetched or refused while fetching) blocks every source. With the switch
+on, a fitted sidecar from a known origin may still be uploaded to other sources; the same source and
+untouched originals (slots 51–99) stay blocked. A receipt at one site closes that site only, and the other
+sites stay open, because that text is our own and may travel further. A bare sighting with no origin is no
+verdict, and a file without a single row stays allowed — that file is the hand copy (SR-45, TM-12). If no
+queued source still wants a downloaded sidecar under this rule, the run skips it early with a single line.
 
-A corrected copy inherits that lock from the original it was formed from (UP-19). The copy beside
+A corrected copy inherits that lock from the original it was formed from (UP-19/TM-12). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
 it; the reserved block proves the file was fetched. The origin is carried over to the copy's own
 hash — once written, every later run asks the content and nothing else.
@@ -109,7 +118,8 @@ Five rules govern how the receipt is written and read today (UP-42–UP-41):
 
 `SKIP {File} — item settled before extraction`, `SKIP {File} — every open text stream is parked after an
 extraction failure`, `LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOADED {File} [{Lang}] → {Source}`,
-`origin:subdl — downloaded there, never uploaded`.
+`origin:subdl — downloaded there, never uploaded`,
+`no source still wants this downloaded sidecar (TM-12)`.
 
 ## Where the rules live
 

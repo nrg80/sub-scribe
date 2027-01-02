@@ -116,9 +116,9 @@ One download endpoint and one upload endpoint exist per source. A catalog delive
 
 ## TM-12 — Origin and reup protection prevent cross-source contamination
 
-A downloaded subtitle carries its origin and the source's own identifier in the plugin database alongside four own identifiers, one per source and direction, that every files area writes at all four write points. By default, reup protection is **relaxed**: a fitted subtitle (slot 01–49 or an embedded/already-good track) from a known origin may be uploaded to any **other** source, while the same source and untouched originals (slots 51–99) stay blocked. The same rule applies to loose sidecars via `SidecarsNeedWorkFor`: a sidecar is open for a target source when its provenance is unknown, or when relaxed mode is on and the sidecar comes from a different source. Turning the `Relaxed reup protection` switch off restores the old strict rule: a known origin blocks **every** target. Unknown provenance and a find trace without origin are allowed everywhere.
+A downloaded subtitle carries its origin and the source's own identifier in the plugin database alongside four own identifiers, one per source and direction, that every files area writes at all four write points. By default, reup protection is **relaxed**: a fitted subtitle (slot 01–49 or an embedded/already-good track) from a known origin may be uploaded to any **other** source, while the same source and untouched originals (slots 51–99) stay blocked. The same rule applies to loose sidecars via `SidecarsNeedWorkFor`: a sidecar is open for a target source when its provenance is unknown, or when relaxed mode is on and the sidecar comes from a different source. Turning the `Relaxed reup protection` switch off restores the old strict rule: a known origin blocks **every** target. Unknown provenance and a find trace without origin are allowed everywhere. Season packs keep the strict rule regardless of the switch: a downloaded subtitle never joins a pack (UP-19).
 
-**Why** — because tracking origin per subtitle prevents uploading a tvsubtitles find back to tvsubtitles, while still allowing a corrected subtitle to cross to another source when the operator accepts it.
+**Why** — because tracking origin per subtitle prevents uploading a tvsubtitles find back to tvsubtitles, while still allowing a corrected subtitle to cross to another source when the operator accepts it, and keeping packs limited to the account's own uploads.
 
 **Details**
 - Origin values: `subdl`, `tvsubtitles`, `moviesubtitles`, `opensubtitles`, `os` or any source key registered by an engine.
@@ -127,6 +127,7 @@ A downloaded subtitle carries its origin and the source's own identifier in the 
 - Relaxed mode allows a fitted candidate to reach other sources; same-source reup is still forbidden.
 - Untouched originals (sidecar slots 51–99) are never cross-published, even in relaxed mode.
 - The decision is made per target by `UploadGate.Decide` so a fourth or fifth engine needs no special-casing.
+- For loose sidecars the pipeline also asks `SidecarsNeedWorkFor`; if no queued source still wants the sidecar under the relaxed/strict rule, it is skipped early with a TM-12 line.
 
 ## TM-13 — Upload state is tracked per source
 

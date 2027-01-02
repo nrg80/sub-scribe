@@ -7198,43 +7198,62 @@ internal static class Program
             sources805.Values.All(q => !q.Contains("LocalAccessOrRequiresElevation", StringComparison.Ordinal)),
             "IP-dependent policy nowhere usedHandles");
 
-// UP-19
+// UP-19 / TM-12
         string upload805 = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"));
         string uploadFlach806 = upload805.Replace("\r\n", "\n", StringComparison.Ordinal);
-        int placeQuestion = uploadFlach806.IndexOf("IsDownloadedFromAnySource(looseHashProbe)", StringComparison.Ordinal);
         int placeInheritance = uploadFlach806.IndexOf("TryInheritKeptOriginalProvenance(mediaPath", StringComparison.Ordinal);
+        int placeStrict = uploadFlach806.IndexOf("!_config.RelaxedReupProtection", StringComparison.Ordinal);
+        int placeRelaxed = uploadFlach806.IndexOf("AnySourceStillWantsSidecar(", StringComparison.Ordinal);
         Check(
-            "UP-19: the inheritance is asked in the loose-sidecar path and defined once",
+            "UP-19/TM-12: the inheritance is asked in the loose-sidecar path and defined once",
             placeInheritance > 0
             && uploadFlach806.Contains("private bool TryInheritKeptOriginalProvenance(", StringComparison.Ordinal),
             placeInheritance > 0 ? "call and definition present" : "call missing");
         Check(
-            "UP-19: it is asked AFTER the content question of UP-19, never instead of it",
-            placeQuestion > 0 && placeInheritance > placeQuestion,
-            $"UP-19 an {placeQuestion}, UP-19 an {placeInheritance}");
+            "UP-19/TM-12: inheritance is asked before the strict-origin skip, never instead of the per-source gate",
+            placeInheritance > 0 && placeStrict > placeInheritance,
+            $"inheritance at {placeInheritance}, strict check at {placeStrict}");
         Check(
-            "UP-19: the anchor is the reserved block, matched in language and variant",
+            "UP-19/TM-12: the per-source gate is asked after inheritance and before the chain runs",
+            placeRelaxed > placeInheritance && placeRelaxed > placeStrict,
+            $"per-source check at {placeRelaxed}");
+        Check(
+            "UP-19/TM-12: the blanket content lock is gone from the single-sidecar path; the pack still uses it",
+            !uploadFlach806.Contains("IsDownloadedFromAnySource(looseHashProbe)", StringComparison.Ordinal),
+            "single-sidecar hard lock removed");
+        Check(
+            "UP-19/TM-12: the anchor is the reserved block, matched in language and variant",
             uploadFlach806.Contains("IsOriginalSidecar(keptPath, mediaPath)", StringComparison.Ordinal)
             && uploadFlach806.Contains("string.Equals(keptLang, looseLang, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
             && uploadFlach806.Contains("keptHi != looseHi", StringComparison.Ordinal),
             "anchor checked");
         Check(
-            "UP-19: the mark is written for the copy's OWN hash, not the original's",
+            "UP-19/TM-12: the mark is written for the copy's OWN hash, not the original's",
             uploadFlach806.Contains("MarkDownloaded(\n                looseHash,", StringComparison.Ordinal)
             && uploadFlach806.Contains("path: loosePath", StringComparison.Ordinal),
             "hash of the copy checked");
         Check(
-            "UP-19: the provenance itself is taken from the kept original",
+            "UP-19/TM-12: the provenance itself is taken from the kept original",
             uploadFlach806.Contains("Registry.GetOrigin(keptHash)", StringComparison.Ordinal)
             && uploadFlach806.Contains("origin: origin.Origin", StringComparison.Ordinal)
             && uploadFlach806.Contains("originId: origin.OriginId", StringComparison.Ordinal),
             "origin checked");
         Check(
-            "UP-19: an inherited file is skipped and named in the log",
+            "UP-19/TM-12: an inherited file is marked, not skipped, and named in the log",
             uploadFlach806.Contains("provenance inherited from the kept original", StringComparison.Ordinal)
-            && uploadFlach806.Contains("summary.SkippedStreams++", StringComparison.Ordinal),
-            "skip and log line checked");
+            && uploadFlach806.Contains("MARK {File} [{Lang}]", StringComparison.Ordinal)
+            && !uploadFlach806.Contains("provenance inherited from the kept original {Original}: downloaded by the plugin, locked against re-upload to every source (UP-19)", StringComparison.Ordinal),
+            "mark and log line checked");
+        Check(
+            "UP-19/TM-12: strict mode keeps the old blanket skip for a known origin",
+            uploadFlach806.Contains("locked against re-upload to every source (UP-19)", StringComparison.Ordinal),
+            "strict UP-19 skip present");
+        Check(
+            "UP-19/TM-12: relaxed/unknown mode skips only when no queued source still wants the sidecar",
+            uploadFlach806.Contains("no source still wants this downloaded sidecar (TM-12)", StringComparison.Ordinal)
+            && uploadFlach806.Contains("private bool AnySourceStillWantsSidecar(", StringComparison.Ordinal),
+            "TM-12 early skip present");
 
 // SR-30
         static string[] WithBar(IReadOnlyList<string> rowList) =>

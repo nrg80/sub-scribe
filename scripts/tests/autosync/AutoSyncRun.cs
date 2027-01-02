@@ -82,6 +82,7 @@ public static class AutoSyncRun
         failures += StreamingDecoder();
         failures += FitTimeCredit();
         failures += CancelledExtractionStopsFfmpeg();
+        failures += SidecarProvenanceFollowsTm12();
 
         Console.WriteLine();
         Console.WriteLine(failures == 0
@@ -1698,6 +1699,47 @@ public static class AutoSyncRun
                 $"EncodeCanonical {canonical}/2");
             f += canonical == 2 ? 0 : 1;
         }
+
+        Console.WriteLine();
+        return f;
+    }
+
+    /// <summary>
+    /// Case 13 — TM-12 / UP-19: the upload sidecar path no longer hard-locks every downloaded
+    /// sidecar. Strict mode keeps the old blanket skip, relaxed mode lets the per-source gate
+    /// decide, and an inherited provenance is only marked, not skipped.
+    /// </summary>
+    private static int SidecarProvenanceFollowsTm12()
+    {
+        int f = 0;
+        Console.WriteLine("[13] sidecar provenance follows TM-12, not a blanket UP-19 lock");
+
+        string upload = System.IO.File.ReadAllText(
+            System.IO.Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        string flat = upload.Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Check("no IsDownloadedFromAnySource(looseHashProbe) blanket check in the sidecar loop",
+            !flat.Contains("IsDownloadedFromAnySource(looseHashProbe)", StringComparison.Ordinal),
+            "blanket hard lock removed");
+        f += flat.Contains("IsDownloadedFromAnySource(looseHashProbe)", StringComparison.Ordinal) ? 1 : 0;
+        Check("the per-source sidecar gate helper exists",
+            flat.Contains("private bool AnySourceStillWantsSidecar(", StringComparison.Ordinal),
+            "helper present");
+        f += flat.Contains("private bool AnySourceStillWantsSidecar(", StringComparison.Ordinal) ? 0 : 1;
+        Check("relaxed/unknown mode skips only when no queued source still wants the sidecar",
+            flat.Contains("no source still wants this downloaded sidecar (TM-12)", StringComparison.Ordinal),
+            "TM-12 early skip present");
+        f += flat.Contains("no source still wants this downloaded sidecar (TM-12)", StringComparison.Ordinal) ? 0 : 1;
+        Check("strict mode still blanket-skips a known origin (UP-19)",
+            flat.Contains("locked against re-upload to every source (UP-19)", StringComparison.Ordinal),
+            "strict UP-19 skip present");
+        f += flat.Contains("locked against re-upload to every source (UP-19)", StringComparison.Ordinal) ? 0 : 1;
+        bool inheritedMarked = flat.Contains("MARK {File} [{Lang}] — provenance inherited from the kept original {Original} (TM-12)", StringComparison.Ordinal)
+            && !flat.Contains("provenance inherited from the kept original {Original}: downloaded by the plugin, locked against re-upload to every source (UP-19)", StringComparison.Ordinal);
+        Check("inherited provenance is marked, not skipped",
+            inheritedMarked,
+            "mark-only inheritance");
+        f += inheritedMarked ? 0 : 1;
 
         Console.WriteLine();
         return f;

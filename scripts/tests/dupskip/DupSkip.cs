@@ -275,8 +275,8 @@ internal static class DupSkip
         Case(newTextClosedByFileRefusal, "UP-40: a remembered refusal also closes a new text on another track");
         Case(looseClosedForMst, "ST-40_T: sidecar (position -1) closes for mst");
         Case(looseOpenForSubdl, "ST-40_T: sidecar stays open for SubDL");
-        Case(dlLockedAnySource, "UP-19: a find is locked to every source (content, not source)");
-        Case(correctedLockedToo, "UP-19: the corrected 0x from the 5x is locked too");
+        Case(dlLockedAnySource, "UP-19: a find is locked to every source for packs and strict-mode singles");
+        Case(correctedLockedToo, "UP-19: the corrected 0x from the 5x is locked for packs and strict-mode singles too");
         Case(uploadedNotLocked, "UP-19: control — self-uploaded remains free");
         Case(reservedByName, "UP-19: the 5x are excluded by name (51-99, not 1)");
         Case(fittedRelaxedOpenForTvst, "SR-45/TM-12: relaxed mode opens a fitted sidecar from subdl for tvst");
@@ -297,8 +297,8 @@ internal static class DupSkip
         bool all = caseA && caseB && checks == 19;
         Console.WriteLine(all
             ? ">>> OK: a duplicate-content skip does not delete any uploaded mark, but also does not invent one;"
-              + " the no of a source closes the track of this source; no find goes back (ST-11, ST-40, UP-19)"
-            : ">>> ERROR: ST-11/ST-40/UP-19 not fulfilled");
+              + " the no of a source closes the track of this source; no find goes back to a pack or to a strict-mode single (ST-11, ST-40, UP-19, TM-12)"
+            : ">>> ERROR: ST-11/ST-40/UP-19/TM-12 not fulfilled");
         Console.WriteLine("dupskip: " + (checks + 2) + " checks");
         return all ? 0 : 1;
     }

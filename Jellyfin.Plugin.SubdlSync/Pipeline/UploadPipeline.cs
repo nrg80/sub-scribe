@@ -2283,14 +2283,28 @@ public sealed class UploadPipeline : IPackFiller
 
                 string? looseReject = Registry.SidecarRejectedReason(looseHashProbe);
 
-                // UP-19: a sidecar whose
-                // CONTENT this plugin fetched goes back to no source — not to the one it
-                // came from, and not to another one. The retained original (slot 51–99) already falls out at the
-                // enqueueing by its name (DL-20/DL-20); its corrected twin in the
-                // 01 range carries a DIFFERENT content sum and therefore needs this question. It is
-                // asked on the content and names no source (IsDownloadedFromAnySource) — that is
-                // the lock for all three sources in one line.
-                if (Registry.IsDownloadedFromAnySource(looseHashProbe))
+                // TM-12 / UP-19: a downloaded sidecar is no longer a blanket skip. The strict
+                // rule (relaxed reup protection OFF + known origin) keeps the old UP-19 lock
+                // for every source; otherwise the per-source gate below decides. A kept original
+                // (slot 51–99) still drops out by name during enqueueing, and its corrected twin
+                // (slot 01–49) inherits the provenance here so the same rule applies to its hash.
+                string? looseOrigin = Registry.GetOrigin(looseHashProbe).Origin;
+
+                // If the content has no own origin yet, inherit it from a kept original of the same
+                // language and variant. The mark is written for the copy's own hash; the skip decision
+                // is made here, not in the helper.
+                if (looseOrigin is null
+                    && TryInheritKeptOriginalProvenance(mediaPath, loosePath, looseLang, looseHi, looseHashProbe, mediaHash, out string? legacyFrom))
+                {
+                    looseOrigin = Registry.GetOrigin(looseHashProbe).Origin;
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe] MARK {File} [{Lang}] — provenance inherited from the kept original {Original} (TM-12)",
+                        Path.GetFileName(loosePath), looseLang, legacyFrom);
+                }
+
+                // UP-19: strict re-upload protection. A known origin with relaxed mode OFF still
+                // locks every source; this is the original UP-19 behaviour for single sidecars.
+                if (!string.IsNullOrEmpty(looseOrigin) && !_config.RelaxedReupProtection)
                 {
                     summary.SkippedStreams++;
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -2300,19 +2314,16 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
-                // UP-19: a corrected
-                // copy carries different bytes than the retained original and therefore a DIFFERENT
-                // content sum — the question about the content (UP-19) can therefore not catch it.
-                // The range 51–99 arises exclusively for a fetched original (DL-20: the
-                // lock is a property of the number), so a copy lying next to such an original
-                // inherits its provenance. The mark is written for ITS hash,
-                // legacy stock, for which no mark exists, is thus settled in the first run.
-                if (TryInheritKeptOriginalProvenance(mediaPath, loosePath, looseLang, looseHi, looseHashProbe, mediaHash, out string? legacyFrom))
+                // TM-12: relaxed mode or unknown provenance — ask the same per-source rule the
+                // seeder uses. If no queued source still wants this sidecar, skip now instead of
+                // running the rest of the chain. Duplicate-content replay has its own path below.
+                if (looseReject is null
+                    && !AnySourceStillWantsSidecar(mediaHash, loosePath, looseLang, looseHi, looseForced, isSeries))
                 {
                     summary.SkippedStreams++;
                     LogUtil.PerItem(_config.LogMode, _logger,
-                        "[Sub Scribe] SKIP {File} [{Lang}] — provenance inherited from the kept original {Original}: downloaded by the plugin, locked against re-upload to every source (UP-19)",
-                        Path.GetFileName(loosePath), looseLang, legacyFrom);
+                        "[Sub Scribe] SKIP {File} [{Lang}] — no source still wants this downloaded sidecar (TM-12)",
+                        Path.GetFileName(loosePath), looseLang);
 
                     continue;
                 }
@@ -3494,14 +3505,14 @@ public sealed class UploadPipeline : IPackFiller
             .ToList();
 
     /// <summary>
-    /// UP-19: a corrected copy
-    /// carries different bytes than the retained original and therefore a different content sum; the
-    /// question about the content alone (UP-19) cannot catch it. The range 51–99 arises
-    /// exclusively for a FETCHED original (DL-20: the lock is a property of the
-    /// number), so a copy lying next to such an original of the same language and
-    /// variant inherits its provenance. The mark is written for ITS hash — so the
-    /// lock applies across the content from the next run on, and the legacy stock for which no
-    /// mark exists is settled with it in the first run.
+    /// TM-12: a corrected copy next to a kept original (slot 51–99) inherits the original's
+    /// provenance. The kept original itself is excluded by name from enqueueing; the copy carries
+    /// a different content sum and therefore has no mark of its own until it is written here.
+    /// <para>
+    /// The mark is written for the copy's OWN hash, with the provenance taken from the kept
+    /// original. The caller decides whether the file is skipped — in relaxed mode the per-source
+    /// gate decides, in strict mode the caller skips every known origin.
+    /// </para>
     /// </summary>
     /// <param name="mediaPath">Media file the sidecar belongs to.</param>
     /// <param name="loosePath">The sidecar under consideration for upload.</param>
@@ -3510,7 +3521,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="looseHash">Content hash of the sidecar as it lies on disk.</param>
     /// <param name="mediaHash">Media hash, when known.</param>
     /// <param name="inheritedFrom">File name of the kept original the provenance was inherited from.</param>
-    /// <returns>True when provenance was inherited — the caller must skip the file.</returns>
+    /// <returns>True when provenance was inherited and the mark was written.</returns>
     private bool TryInheritKeptOriginalProvenance(
         string mediaPath,
         string loosePath,
@@ -8724,6 +8735,43 @@ public sealed class UploadPipeline : IPackFiller
             _config.RelaxedReupProtection,
             isFitted: true)
         .SkipReason is null;
+    }
+
+    /// <summary>
+    /// TM-12: does any queued upload source still want this loose sidecar? The question is the
+    /// same rule the seeder uses (<see cref="SidecarsNeedWorkFor">) and therefore honours the
+    /// relaxed reup-protection switch per target: a known origin is blocked for its own source
+    /// in relaxed mode and for every source in strict mode, unknown provenance stays open.
+    /// </summary>
+    /// <param name="mediaHash">Media hash of the file the sidecar belongs to.</param>
+    /// <param name="loosePath">Full path of the sidecar file.</param>
+    /// <param name="looseLang">Canonical language code of the sidecar.</param>
+    /// <param name="looseHi">Hearing-impaired flag.</param>
+    /// <param name="looseForced">Forced flag (always false for upload candidates here).</param>
+    /// <param name="isSeries">Whether the media is a series.</param>
+    /// <returns>True when at least one queued source may still take the sidecar.</returns>
+    private bool AnySourceStillWantsSidecar(
+        string? mediaHash, string loosePath, string looseLang, bool looseHi, bool looseForced, bool? isSeries)
+    {
+        var loose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
+        {
+            (loosePath, looseLang, looseHi, looseForced),
+        };
+
+        foreach (var source in UploadSources(isSeries))
+        {
+            if (!TakesLanguage(source, looseLang, isSeries))
+            {
+                continue;
+            }
+
+            if (SidecarsNeedWorkFor(loose, mediaHash, source, Registry, _config.RelaxedReupProtection))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
