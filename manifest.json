@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.5.4",
-        "changelog": "v12.4.5.4: the seeder now hands the corrected language codes to the same scan, so the download gate and the fit measure the new tag instead of the old one",
+        "version": "12.4.5.5",
+        "changelog": "v12.4.5.5: fitted sidecars from another source are uploaded too (sidecar rule aligned with relaxed reup protection), the download log says \"settled\" instead of \"QA budget\", and the README states the default",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.4-dev/Jellyfin.Plugin.SubdlSync_12.4.5.4.zip",
-        "checksum": "9af2cd4eb3cccd91bd117a311029c9c9",
-        "timestamp": "2027-01-02T08:49:32Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.5-dev/Jellyfin.Plugin.SubdlSync_12.4.5.5.zip",
+        "checksum": "8f9b6f1ecf48b73751db25f833adc909",
+        "timestamp": "2027-01-02T09:34:43Z"
       }
     ]
   }
