@@ -81,9 +81,9 @@ It builds the form and sends multipart. Dry run is the default and is set from o
 
 Both fields have been carried since schema 10, in `sidecars` and in `embeds`. A tvst find is unambiguously identifiable: the id names the entry on the site and the content hash names the text, so both together are unambiguous and stored in the plugin database, not only in the log. `null` means "this row says nothing" — old row, hand copy, embedded track — and is never guessed, because a writer without knowledge does not delete an existing statement.
 
-## A find is never uploaded (TM-12)
+## Origin and re-up (TM-12)
 
-`Provenance.MayUploadTo` holds the cross rule in one place. A known origin allows only the own source, so a tvst find never goes to SubDL and a SubDL find never to tvst. An unknown origin allows every endpoint, otherwise the operator could no longer upload their own files. The rejection lands in the log as `cross-source: subtitle came from tvsubtitles, not uploading it to subdl`. The upload reads the origin before choosing the endpoint, via the content hash in `Registry.GetOrigin`, and the download writes it when saving with `Provenance.Name(cand.Provider)` plus the source's id.
+Every subtitle carries its origin in the plugin database (`Origin`, `OriginId`, schema 10). `UploadGate.Decide` applies the rule per target source. With `Relaxed reup protection` on — the default — a fitted subtitle (sidecar slot 01–49, or an embedded/already-good track) from a known origin may be uploaded to any other source; same-source reup and untouched originals (slot 51–99) stay blocked. With the switch off, a known origin blocks every target. Unknown provenance allows every target, so the operator's own files are not rejected. The reasons are `origin:<source> — downloaded there, never uploaded` in strict mode, `same-source:<target> (came from <origin>)` for same-source reup in relaxed mode, `not-fitted` for an original sidecar in relaxed mode, and `already-uploaded:<source>` when the target already has the mark. Downloads write `Origin` with `Provenance.Name(cand.Provider)` plus the source's id.
 
 ## Four marks, one per source and direction (TM-12)
 
@@ -113,13 +113,11 @@ matrix by the migration.
 
 ## No re-up, per source
 
-"Already uploaded" is read from the source's own mark row, never from a shared `Status`. No re-up from SubDL to
-SubDL and none from tvst to tvst, while neither source blocks the other; `UploadGate.Decide` names the reason as
-`already-uploaded:<source>` or `cross-source`.
+"Already uploaded" is read from the target source's own mark, never from a shared `Status`. A single closed mark for `(mediaHash, position, language, HI)` of that source blocks the upload; who created the mark and which content hash it rests on do not matter. The origin check is separate (TM-12). `UploadGate.Decide` names the reason as `already-uploaded:<source>` or one of the TM-12 reasons.
 
 ## Upload: both endpoints in a chain
 
-The upload no longer chooses its target at the start but walks a chain: source A is tried, then source B, in the configured download order, and a separate upload order does not exist. Before every endpoint its toggle is checked; off means skip this source and name it in the log, not end the chain. Two gates decide per source: "this source already has it" via its own id and timestamp fields, and the origin via `Provenance.MayUploadTo`, where known means the own source only and unknown means anywhere, so a forbidden target is skipped as `cross-source` or `already-uploaded:<source>`. An error at A does not prevent B, because priority always wins. Afterwards both fields carry their mark, as far as the respective source took the upload; before, exactly one did.
+The upload walks the sources in the configured download order; a separate upload order does not exist. Before each source its switch is checked; off means skip this source and name it in the log, not end the chain. For each source `UploadGate.Decide` asks two questions: does the source already have its own closed mark, and does the provenance allow this target. With `Relaxed reup protection` on, a fitted subtitle from another source is allowed; same-source reup and originals stay blocked. With the switch off, a known origin blocks every target. Unknown provenance is allowed everywhere. A forbidden target is skipped with the matching reason. An error at A does not prevent B, because priority always wins. Afterwards every source that took the upload carries its own mark; before, none did.
 
 ## What is not wired yet
 
@@ -127,7 +125,7 @@ The upload no longer chooses its target at the start but walks a chain: source A
 
 ## Checks
 
-Suite `scripts/tests/endpoints`, 714 checks, no network:
+Suite `scripts/tests/endpoints`, 1284 checks, no network:
 
 ```bash
 DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 <dotnet>/dotnet run \

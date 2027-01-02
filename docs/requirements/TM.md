@@ -130,13 +130,13 @@ A downloaded subtitle carries its origin and the source's own identifier in the 
 
 ## TM-13 — Upload state is tracked per source
 
-Upload state is tracked per source. `Uploaded` is its own timestamp field per source. A re-upload is avoided per source through that source's own identifier, the already-uploaded verdict is asked per source, and remote duplicate detection compares the registry hash with SubDL's stored raw-file MD5 only when the canonical payload and the hash function describe the same bytes.
+Upload state is tracked per source in the mark matrix. A single closed mark of the target source for the same `(mediaHash, position, language, HI)` is enough to block a re-upload. It does not matter who created that mark or which content hash it rests on; origin is checked separately by TM-12. Remote duplicate detection compares the registry hash with SubDL's stored raw-file MD5 only when the canonical payload and the hash function describe the same bytes.
 
 **Why** — because a global status would make an upload at one source settle the other, and hash comparison must be byte-for-byte valid.
 
 **Details**
-- Timestamp fields: `ScribeUploadedAt` and `TvSubtitlesUploadedAt`, in `sidecars` and `embeds`.
-- Re-upload checks use `ScribeUploadId` for SubDL and `TvSubtitlesUploadId` for tvsubtitles.
+- A closed mark is any receipt row for the target source in `source_matrix`: a timestamp, a source id or an upload id.
+- The already-uploaded question is scoped to `(mediaHash, position, language, HI variant)`.
 
 ## TM-14 — Sources are asked in configurable order
 
