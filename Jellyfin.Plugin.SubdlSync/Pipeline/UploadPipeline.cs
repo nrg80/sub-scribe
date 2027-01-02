@@ -1479,7 +1479,8 @@ public sealed class UploadPipeline : IPackFiller
             foreach (var source in sources)
             {
                 var pendingList = Registry.OpenPositionsFor(earlyHash, source, headPoses.Select(p => p.Position));
-                if (headPoses.Count > 0 && pendingList.Count == 0)
+                if (headPoses.Count > 0 && pendingList.Count == 0
+                    && !HasOpenSidecarForSource(earlyHash, source, mediaPath))
                 {
                     Registry.MarkCompleteFor(earlyHash, source, headerSignature);
                     LogUtil.PerItem(
@@ -1867,7 +1868,8 @@ public sealed class UploadPipeline : IPackFiller
 // QA-01, SR-27, UP-40
             bool settledPositions = textPositions.Count > 0
                 && (sources.Count == 0
-                    || sources.All(source => Registry.OpenPositionsFor(mediaHash, source, textPositions).Count == 0));
+                    || sources.All(source => Registry.OpenPositionsFor(mediaHash, source, textPositions).Count == 0
+                        && !HasOpenSidecarForSource(mediaHash, source, mediaPath)));
             if (settledPositions)
             {
 // UP-03
@@ -1877,6 +1879,22 @@ public sealed class UploadPipeline : IPackFiller
                     "[Sub Scribe] SKIP {File} — item settled before extraction (every text stream has its end state for every switched-on source, QA-01/SR-27)",
                     Path.GetFileName(mediaPath));
                 continue;
+            }
+
+            // QA-01/QA-08: the embedded tracks are settled, but a loose sidecar still needs work.
+            // Drop the embedded streams from this item so no ffmpeg pass is spent on them;
+            // the sidecar loop below still runs and sends the sidecar.
+            bool embeddedSettledButSidecarOpen = textPositions.Count > 0
+                && sources.Count > 0
+                && sources.All(source => Registry.OpenPositionsFor(mediaHash, source, textPositions).Count == 0)
+                && sources.Any(source => HasOpenSidecarForSource(mediaHash, source, mediaPath));
+            if (embeddedSettledButSidecarOpen)
+            {
+                LogUtil.PerItem(_config.LogMode, _logger,
+                    "[Sub Scribe] {File} — embedded tracks settled, only loose sidecar work remains (no ffmpeg pass, QA-01/QA-08)",
+                    Path.GetFileName(mediaPath));
+                textPositions = new List<int>();
+                textStreams = new List<MediaStream>();
             }
 
             if (textPositions.Count == 0 && lockedPositions.Count > 0)
@@ -1896,9 +1914,24 @@ public sealed class UploadPipeline : IPackFiller
             // UP-03: either the brought-forward result of this file or a fresh extraction.
             // QA-01/UP-02: the shared engine extracts every non-external text track of the file
             // in one sweep and caches it; the upload path takes the dialogue positions it needs.
-            var (extracted, batchExit, fromRunup) = await leadTime
-                .TakeOrExtractAsync(mediaPath, item.Id.ToString("N"), _api.ArchiveDiskCache, _ffmpegPath, _logger, _config, runCt)
-                .ConfigureAwait(false);
+            Dictionary<int, string?> extracted;
+            int batchExit;
+            bool fromRunup;
+            if (textPositions.Count > 0)
+            {
+                var (ext, exit, runup) = await leadTime
+                    .TakeOrExtractAsync(mediaPath, item.Id.ToString("N"), _api.ArchiveDiskCache, _ffmpegPath, _logger, _config, runCt)
+                    .ConfigureAwait(false);
+                extracted = ext;
+                batchExit = exit;
+                fromRunup = runup;
+            }
+            else
+            {
+                extracted = new Dictionary<int, string?>();
+                batchExit = 0;
+                fromRunup = false;
+            }
             PhaseProbe.Mark(_logger, "extraction");
 
             // SR-09 now lives inside the engine: if the one-pass call exits non-zero, empty
@@ -3431,6 +3464,22 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// UP-36/QA-08: the single question whether a queued source still has open loose sidecar work.
+    /// Used by the early stamp branch, the settled-before-extraction branch and the QA-08 sidecar
+    /// gate so all three decide from the same predicate.
+    /// </summary>
+    private bool HasOpenSidecarForSource(
+        string? mediaHash,
+        Configuration.SubtitleProvider source,
+        string mediaPath)
+    {
+        var loose = FindLooseSrts(mediaPath);
+        return loose.Count > 0
+            && QueuedForSource(source)
+            && SidecarsNeedWorkFor(loose, mediaHash, source, Registry, _config.RelaxedReupProtection);
     }
 
     public static List<(string Path, string langCode, bool HearingImpaired, bool Forced)> FindLooseSrts(

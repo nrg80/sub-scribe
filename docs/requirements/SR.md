@@ -326,7 +326,7 @@ Foreign subtitle containers are converted to SRT before any QA gate sees them. s
 
 ## SR-27 — Namesakes, Bad Candidates and Scan Stop
 
-A namesake series whose start year differs from the requested year is not reused. A burned (skipped) candidate records the source it came from, and a report order is queued only for a source that has a report channel. The done-exit before extraction asks the track alone, not the pair. A scan that survives a plugin restart stops after the currently running item.
+A namesake series whose start year differs from the requested year is not reused. A burned (skipped) candidate records the source it came from, and a report order is queued only for a source that has a report channel. The done-exit before extraction asks the track and the loose sidecars, not the pair alone. A scan that survives a plugin restart stops after the currently running item.
 
 **Why** — because wrong-year matches, misattributed reports and early exits block real work, and a restarted host must not throw away half the library.
 

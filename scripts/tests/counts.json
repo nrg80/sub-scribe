@@ -766,6 +766,12 @@
    "checks": 1,
    "requirement": "UP-36"
   },
+  "UP-36_T5": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "UP-36",
+   "title": "Stempel und settled-exit fragen dieselbe Sidecar-Offen-Frage; reine Sidecar-Items laufen ohne ffmpeg"
+  },
   "UP-40_T5": {
    "suite": "endpoints",
    "checks": 2,

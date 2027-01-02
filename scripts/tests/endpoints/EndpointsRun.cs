@@ -1342,6 +1342,21 @@ internal static class Program
                 < uploadSource.IndexOf("_mediaSourceManager.GetMediaStreams(item.Id)", StringComparison.Ordinal)
             && reg557.Contains("public DateTime? NewestCompletionStamp(string? mediaHash)", StringComparison.Ordinal));
 
+        // --- UP-36/QA-08: a settled embedded track must not hide an open loose sidecar (prod 12.4.5.5)
+        Check("UP-36/QA-08: completion stamp and settled-before-extraction both ask the same sidecar question",
+            uploadSource.Contains("private bool HasOpenSidecarForSource(", StringComparison.Ordinal)
+            && uploadSource.Contains("&& SidecarsNeedWorkFor(loose, mediaHash, source, Registry, _config.RelaxedReupProtection)", StringComparison.Ordinal)
+            && uploadSource.Contains("Registry.MarkCompleteFor(earlyHash, source, headerSignature)", StringComparison.Ordinal)
+            && uploadSource.Contains("!HasOpenSidecarForSource(earlyHash, source, mediaPath)", StringComparison.Ordinal)
+            && uploadSource.Contains("!HasOpenSidecarForSource(mediaHash, source, mediaPath)", StringComparison.Ordinal));
+        Check("QA-01/QA-08: when embedded tracks are settled but a loose sidecar is open, no ffmpeg pass runs and the sidecar loop still runs",
+            uploadSource.Contains("embedded tracks settled, only loose sidecar work remains (no ffmpeg pass, QA-01/QA-08)", StringComparison.Ordinal)
+            && uploadSource.Contains("textPositions = new List<int>();", StringComparison.Ordinal)
+            && uploadSource.Contains("textStreams = new List<MediaStream>();", StringComparison.Ordinal)
+            && uploadSource.Contains("if (textPositions.Count > 0)", StringComparison.Ordinal)
+            && uploadSource.IndexOf("embedded tracks settled, only loose sidecar work remains", StringComparison.Ordinal)
+                < uploadSource.IndexOf("TakeOrExtractAsync", StringComparison.Ordinal));
+
         // --- UP-40: extraction lock per track (1d/7d/30d/never) ----------------------------------
         Check("UP-40: a failed track is parked as a refusal and drops out of the extraction list",
             uploadSource.Contains("Registry.EmbedRejectedReason(mediaHash, position) == RejectReason.ExtractionFailed", StringComparison.Ordinal)

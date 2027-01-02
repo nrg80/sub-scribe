@@ -514,6 +514,7 @@ Closedness is one stamp per source on the file with per-track accounting and the
 - `IsCompleteFor(file, source)` is the only authority; both the queuer and the run head call it.
 - The head and the per-stream loop use the same stream snapshot; the seeder asks the same live source.
 - The done entry checks the media row once, before any stream fetch, accounting or directory listing.
+- A per-source completion stamp is only written when the embedded tracks are settled AND no loose sidecar still needs that source; the same sidecar question guards the settled-before-extraction exit.
 
 ## UP-37 — Unsupported language
 

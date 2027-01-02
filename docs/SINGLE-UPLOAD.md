@@ -56,9 +56,7 @@ hash — once written, every later run asks the content and nothing else.
 
 ## When an item counts as done
 
-A file is finished only when every text track has its verdict for every switched-on site. The gate stands
-before the extraction and asks the tracks, once per site (SR-27). It does not ask in languages: a language
-that is settled says nothing about a second track of the same language.
+A file is finished only when every text track and every eligible loose sidecar has its verdict for every switched-on site. The gate stands before the extraction and asks the tracks and the sidecars, once per site (SR-27, QA-08). It does not ask in languages: a language that is settled says nothing about a second track of the same language.
 
 The question is the one the send path asks — uploaded, rejected, origin known, or refused by that site. An
 item that answers yes for all of them is skipped and costs no ffmpeg pass. Anything else is read and worked
