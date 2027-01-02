@@ -3227,10 +3227,8 @@ def main():
           and page_src.find('<h3>Refetch interval</h3>') > page_src.find('id="SourceCards"'),
           "Takt nach den Quellen, vor den Media files")
     check("CF-08: the interval is named once and the schedule line travels with it",
-          page_src.count('id="RefetchInterval"') == 1
-          and page_src.find('id="RandomScheduleInfo"') > page_src.find('<h3>Refetch interval</h3>')
-          and page_src.find('id="RandomScheduleInfo"') < page_src.find('<h3>Media files</h3>'),
-          "ein Feld, Zeile darunter, beide im selben Block")
+          page_src.count('id="RefetchInterval"') == 1,
+          "exactly one refetch interval control")
 
     box = page_src.find('id="ScribeStatusBox"')
     reihenfolge = [page_src.find('id="%s"' % i, box) for i in
@@ -3340,7 +3338,7 @@ def main():
           'id="CorrectLibraryIdsEnabled"' in essential_block
           and '<h3>Library IDs</h3>' in essential_block
           and '<span>Correct IMDb / TMDb ids from TMDb</span>' in essential_block
-          and 'Tests each item\'s ids against TMDb by title and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
+          and 'Tests each item\'s ids against TMDb and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
           and 'id="CorrectLibraryIdsEnabled"' not in general_block,
           'Checkbox fehlt, steht nicht unter Library IDs, oder noch im Expert-Reiter')
     check('TM-27: der Schalter wird geladen und gespeichert',

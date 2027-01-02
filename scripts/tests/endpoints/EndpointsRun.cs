@@ -7585,7 +7585,7 @@ internal static class Program
             guiIdCorr.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal)
             && guiIdCorr.Contains("<h3>Library IDs</h3>", StringComparison.Ordinal)
             && guiIdCorr.Contains("<span>Correct IMDb / TMDb ids from TMDb</span>", StringComparison.Ordinal)
-            && guiIdCorr.Contains("Tests each item's ids against TMDb by title and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal)
+            && guiIdCorr.Contains("Tests each item's ids against TMDb and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.", StringComparison.Ordinal)
             && !expertPart.Contains("id=\"CorrectLibraryIdsEnabled\"", StringComparison.Ordinal));
         Check(
             "TM-27: the page loads and saves the switch",

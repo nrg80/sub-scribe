@@ -83,7 +83,6 @@ The General tab orders its blocks from the run outward: the Connections block st
 
 **Details**
 - The deferral line keeps its place directly under the Workers list.
-- The schedule line that names the next run travels with the refetch interval.
 - The refresh control follows the library directory rows in the Status block, and the statistics with their reset button sit under it.
 
 ## CF-09 — Required fields and links use the accent colour

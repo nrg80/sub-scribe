@@ -134,8 +134,6 @@
                             </select>
                             <div class="fieldDescription">Refetch interval for download and upload.</div>
                         </div>
-                        <div id="RandomScheduleInfo" style="margin-top:-0.4em; font-size:0.85em; opacity:0.8;"></div>
-
                         <h3>Media files</h3>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
@@ -151,7 +149,7 @@
                                 <input id="CorrectLibraryIdsEnabled" name="CorrectLibraryIdsEnabled" type="checkbox" is="emby-checkbox" />
                                 <span>Correct IMDb / TMDb ids from TMDb</span>
                             </label>
-                            <div class="fieldDescription">Tests each item's ids against TMDb by title and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.</div>
+                            <div class="fieldDescription">Tests each item's ids against TMDb and writes the ids back to the Jellyfin library when TMDb's exact match differs. Default: off.</div>
                         </div>
 
                     </div>
@@ -1114,6 +1112,9 @@
         .subdl-source-result.fail { color: #a4262c; }
         /* CF-09: links use the page accent, not the browser default. */
         #SubdlSyncConfigPage a { color: #00a4dc; }
+        /* Library opt-in list: responsive grid of checkboxes. */
+        #LibraryList { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; }
+        #LibraryList .checkboxContainer { margin:0; padding-left:0; }
     `;
                 var el = document.createElement('style');
                 el.textContent = css;
@@ -1503,25 +1504,6 @@
                         document.querySelector('#ArrivalDebounceMinutes').value = (function () { var v = parseInt(config.ArrivalDebounceMinutes); return isNaN(v) ? 3 : v; })();                                                document.querySelector('#RefetchInterval').value = config.RefetchInterval;
                         document.querySelector('#JobSpacingMinutes').value = (function () { var v = parseInt(config.JobSpacingMinutes); return isNaN(v) ? 15 : v; })();
 
-                        var rsi = document.querySelector('#RandomScheduleInfo');
-                        if (rsi) {
-                            var wd = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-                            var parts = (config.RandomWeeklyTime || '').split(' ');
-                            function ord(n) { var s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-                            function toAmPm(t) {
-                                if (!t) { return '—'; }
-                                var p = t.split(':');
-                                var h = parseInt(p[0], 10);
-                                var m = p[1] || '00';
-                                var suffix = h >= 12 ? 'PM' : 'AM';
-                                var hh = h % 12 || 12;
-                                return hh + ':' + m + ' ' + suffix;
-                            }
-                            var txt = 'Current windows: Daily ' + toAmPm(config.RandomDailyTime) +
-                                ', Weekly ' + (parts.length === 2 ? wd[parseInt(parts[0]) - 1] + ' ' + toAmPm(parts[1]) : '—') +
-                                ', Monthly ' + (config.RandomMonthlyDay ? ord(config.RandomMonthlyDay) : '—') + '. ' + toAmPm(config.RandomMonthlyTime);
-                            rsi.textContent = txt;
-                        }
                         document.querySelector('#UploadOnArrival').checked = config.UploadOnArrival;
                         // ST-29: der quellenblinde Pack-Schalter der Upload-Seite ist entfallen — der
                         // Schalter "Packs" der Quellenkarte entscheidet jetzt both Directions je Quelle.
