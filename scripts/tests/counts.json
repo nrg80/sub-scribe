@@ -171,6 +171,18 @@
    "checks": 12,
    "requirement": "DL-21"
   },
+  "DL-33_T": {
+   "suite": "coverage",
+   "checks": 8,
+   "requirement": "DL-33",
+   "title": "A fitted sidecar in 01-49 closes the pair regardless of status and in onlyOwnDownloads mode; originals 51-99 do not"
+  },
+  "DL-33_T2": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "DL-33",
+   "title": "The download pipeline refuses a second fitted sidecar with its own log line and in the right order"
+  },
   "DL-26_T": {
    "suite": "endpoints",
    "checks": 5,

@@ -4406,6 +4406,21 @@ public sealed class DownloadPipeline : IDisposable
                     continue;
                 }
 
+                // One-copy-per-pair rule: a fitted sidecar in slot 01–49 already closes this
+                // (language, hearing-impaired) pair. The seeder normally prevents reaching this point,
+                // but a second candidate can still arrive from the HI fallback, pack followers or a
+                // changed listing — in every case the answer is the same: no second slot, no write.
+                if (await ExistingFittedSidecarAsync(mediaPath, lang, effectiveHi, ct)
+                        .ConfigureAwait(false) is { } existingFitted)
+                {
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe-D] NOT WRITTEN {File} [{Lang}] — this pair already has a fitted sidecar as {Existing} (one copy per pair)",
+                        Path.GetFileName(mediaPath), lang, Path.GetFileName(existingFitted));
+                    RememberSavedLibrary(item, existingFitted);
+                    ReportOutcome(item, ItemOutcome.Done);
+                    continue;
+                }
+
                 // 13.09.2026 (user decision): ST-10 re-download skip REMOVED — the
                 // seeder owns all pre-queue checks. The download action itself
                 // still records the content hash below so the seeder's checks
@@ -7056,6 +7071,52 @@ public sealed class DownloadPipeline : IDisposable
             // No listing = no proof. The fetch is written as before rather than lost.
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// One-copy-per-pair rule: checks whether a fitted sidecar in slot 01–49 already exists for the
+    /// given (language, hearing-impaired) pair. A rejected, uploaded or downloaded file in the fitted
+    /// range all count — the slot itself is the evidence that this pair is settled.
+    /// </summary>
+    /// <param name="mediaPath">Path to the media file.</param>
+    /// <param name="lang">Language code.</param>
+    /// <param name="hi">True for the hearing-impaired variant.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The path of the fitted sidecar, or null when there is none.</returns>
+    private static async Task<string?> ExistingFittedSidecarAsync(
+        string mediaPath, string lang, bool hi, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var entry in SidecarNaming.List(mediaPath))
+            {
+                if (entry.langCode is null
+                    || !string.Equals(entry.langCode, lang, StringComparison.OrdinalIgnoreCase)
+                    || entry.HearingImpaired != hi
+                    || entry.Forced
+                    || SidecarNaming.IsOriginalSidecar(entry.Path, mediaPath))
+                {
+                    continue;
+                }
+
+                int slot = SidecarNaming.SlotOf(
+                    Path.GetFileNameWithoutExtension(entry.Path),
+                    Path.GetFileNameWithoutExtension(mediaPath));
+                if (slot >= 1 && slot <= SidecarNaming.CorrectedSlotMax)
+                {
+                    // The file is listed by the directory scan, so it exists. The caller uses the path
+                    // for logging and library refresh only; it is never written to.
+                    return entry.Path;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // No listing = no proof. The write proceeds as before rather than lost.
+        }
+
+        await Task.CompletedTask.ConfigureAwait(false);
         return null;
     }
 

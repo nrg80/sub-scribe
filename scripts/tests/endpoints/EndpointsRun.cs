@@ -8324,6 +8324,22 @@ internal static class Program
         Check("SR-36: the reserved originals (51+) do not count as a copy",
             pipe1152.Contains("SidecarNaming.IsOriginalSidecar(entry.Path, mediaPath)", StringComparison.Ordinal));
 
+// SR-36 / one-copy-per-pair rule
+        var pipe1151 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int identical1151 = pipe1151.IndexOf("IdenticalCorrectedSidecarAsync(contentHash, mediaPath, lang, effectiveHi, ct)", StringComparison.Ordinal);
+        int fitted1151 = pipe1151.IndexOf("ExistingFittedSidecarAsync(mediaPath, lang, effectiveHi, ct)", StringComparison.Ordinal);
+        int write1151 = pipe1151.IndexOf("await AtomicWriteAsync(targetPath, writeBytes, ct)", StringComparison.Ordinal);
+        Check("one-copy-per-pair: the fitted-sidecar guard stands AFTER the identical-content guard and BEFORE writing",
+            identical1151 > 0 && fitted1151 > identical1151 && write1151 > fitted1151,
+            "the guard is missing or in the wrong order");
+        Check("one-copy-per-pair: the guard inspects the corrected slot range 01–49",
+            pipe1151.Contains("slot >= 1 && slot <= SidecarNaming.CorrectedSlotMax", StringComparison.Ordinal)
+            || pipe1151.Contains("slot >= 1 && slot <= SidecarNaming.CorrectedSlotMax", StringComparison.Ordinal),
+            "the guard does not name the fitted range");
+        Check("one-copy-per-pair: the guard refuses the write with its own log line",
+            pipe1151.Contains("this pair already has a fitted sidecar as {Existing} (one copy per pair)", StringComparison.Ordinal),
+            "the refusal log line is missing");
+
 // SR-37
         var msub1150 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
         int preSearch = msub1150.IndexOf("TryFindInLetterListAsync(title, year, cancellationToken)", StringComparison.Ordinal);

@@ -63,15 +63,16 @@ The OSHash refresh is a dedicated scheduler task that runs weekly on its own dic
 
 ## ST-06 — HI and forced are separate subtitle data
 
-A hearing-impaired or forced subtitle is its own datum with its own row, identity, content hash and flag. Every subtitle datum states `hi` and `forced` explicitly as `true` or `false`; `null` means unstated. There is no download completion mark; completeness is derived from the stored rows.
+A hearing-impaired or forced subtitle is its own datum with its own row, identity, content hash and flag. Every subtitle datum states `hi` and `forced` explicitly as `true` or `false`; `null` means unstated. There is no download completion mark; completeness is derived from the stored rows. A fitted sidecar in the corrected range `01–49` closes its `(language, hearing-impaired)` pair regardless of its stored status (DL-33).
 
-**Why** — because a variant or a forced track is not a property of the media file and must not be merged with its plain counterpart.
+**Why** — because a variant or a forced track is not a property of the media file and must not be merged with its plain counterpart, and a fitted file is enough evidence by itself.
 
 **Ohne Test** — No dedicated test — T79/T91/T93/T94 exercise the HI/forced datum model; the explicit true/false storage shape is only checked at the database level.
 
 **Details**
 - Grain for the hearing-impaired variant is `(language, hearing-impaired)`.
 - Grain with forced is `(language, hearing-impaired, forced)`.
+- A fitted sidecar in slots `01–49` closes its pair even when the stored row says `rejected`; the row proves a file exists, not that the file is absent.
 
 ## ST-07 — Language presence and HI need come from stored rows
 
@@ -87,13 +88,15 @@ Only a hearing-impaired track makes its language present; a forced track does no
 
 ## ST-08 — Hash, name list and download rows come from the store
 
-A registry lookup takes the media path and resolves the content hash itself. Any reader of the streams writes the embedded area. The scan builds each item's subtitle name list once from Jellyfin's own streams without filesystem access. The download run reuses the seeder's rows rather than re-reading the directory.
+A registry lookup takes the media path and resolves the content hash itself. Any reader of the streams writes the embedded area. The scan builds each item's subtitle name list once from Jellyfin's own streams without filesystem access. The download run reuses the seeder's rows rather than re-reading the directory. When the stream list is unavailable, coverage falls back to the stored sidecar rows; a fitted sidecar in slots `01–49` closes its pair regardless of status, while a rejected row for an original in slots `51–99` does not (DL-33, DL-20).
 
-**Why** — because repeated directory access per item multiplies work, and Jellyfin already knows the external subtitle streams.
+**Why** — because repeated directory access per item multiplies work, and Jellyfin already knows the external subtitle streams; the fallback rows must apply the same one-copy-per-pair rule.
 
 **Details**
 - A stream without path or with language `und` becomes `null`, not guessed.
 - If no prepared list exists, coverage falls back to reading itself.
+- A stored fitted sidecar (slot `01–49`) closes its pair even when the row status is `rejected`; the slot is the evidence.
+- A stored original (slot `51–99`) does not close the pair unless `countOriginals` is on.
 
 ## ST-09 — One canonical SRT form and SubDL's MD5
 

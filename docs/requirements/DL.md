@@ -372,6 +372,19 @@ Completeness for an item and a source derives from the result rows through one s
 - A source that is switched off, unconfigured or does not carry the media kind is not active and holds nothing open.
 - The status line lists open languages per source, not as a sum over sources.
 
+## DL-33 — One fitted sidecar per (language, hearing-impaired) pair
+
+A single sidecar in the corrected range `01–49` closes its pair `(language, hearing-impaired)`. The pair is closed regardless of the stored status of that sidecar — `rejected`, `downloaded`, `uploaded` and `observed` all name a file that exists — and regardless of the `Only missing languages` switch. A forced sidecar is a different datum (ST-07) and does not count. The download pipeline refuses a second write for the same pair with its own log line, even if the arriving candidate differs in content.
+
+**Why** — One proven or fitted file per pair is enough; searching for or writing a second subtitle of the same language and variant only burns quota and slots. The slot number itself is the evidence.
+
+**Details** —
+- A sidecar whose name places it in slots `01–49` closes `(language, hi)` for both the regular and the variant search.
+- Originals in slots `51–99` still do not close the pair (DL-20, DL-21).
+- The rule applies in `onlyOwnDownloads` mode as well; the fitted slot overrides the switch.
+- The download pipeline checks the rule after the byte-identical guard (SR-36) and before choosing the next free slot.
+- A rejected fitted sidecar is still evidence; it only means this plugin already judged the file, not that the file is absent.
+
 ## DL-31 — Forced-release candidates are rejected
 
 A candidate whose release name carries `.forced` as a component (for example `Movie.2020.forced.srt`,
@@ -381,3 +394,4 @@ only the candidate selection changes (operator decision 01.01.2027).
 
 **Why** — A forced subtitle carries only the foreign-language parts over dialogue and is no dialogue
 subtitle of its own; keeping it would fill a language slot with a fragment.
+

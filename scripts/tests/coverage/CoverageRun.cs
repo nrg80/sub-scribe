@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Registry;
 
 namespace CoverageRun;
@@ -125,6 +126,73 @@ internal static class Program
             Check(SidecarNaming.IsOriginalSlot(51) && SidecarNaming.IsOriginalSlot(99)
                   && !SidecarNaming.IsOriginalSlot(50) && !SidecarNaming.IsOriginalSlot(1),
                 "the reserved block is 51–99, exactly as documented");
+
+            // 8. One-copy-per-pair: a REJECTED sidecar in slot 01 still closes the pair, because the
+            //    fitted slot itself is the evidence. This uses the registry-only path (no directory read).
+            string regDir = Path.Combine(dir, "registry");
+            Directory.CreateDirectory(regDir);
+            string regMedia = Path.Combine(regDir, "RegistryTest.mkv");
+            File.WriteAllBytes(regMedia, new byte[] { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 });
+            using (var db = new ScribeDbContext(Path.Combine(regDir, "db"), null))
+            {
+                var reg = new ContentHashRegistry(db, null, null);
+                string? mediaHash = reg.GetMediaHash(regMedia);
+                if (string.IsNullOrEmpty(mediaHash))
+                {
+                    _failed++;
+                    Console.WriteLine("  [FAIL] could not compute media hash for registry test");
+                }
+                else
+                {
+                    reg.EnsureFile(mediaHash, "tt1234567", regMedia);
+                    string fittedPath = SidecarNaming.Build(regMedia, "EN", false, 1);
+                    reg.MarkSidecar("content-en-01", mediaHash, "EN", false, false, SubtitleStatus.Rejected,
+                        fileName: Path.GetFileName(fittedPath), path: fittedPath);
+
+                    var openRejectedFitted = SubtitleCoverage
+                        .Read(reg, regMedia, onlyOwnDownloads: false, listDirectory: false)
+                        .Open(new[] { en });
+                    Check(openRejectedFitted.Count == 0,
+                        "a rejected .en.01 sidecar closes the pair — the fitted slot is evidence regardless of status");
+
+                    // 10. The one-copy-per-pair rule applies even in onlyOwnDownloads mode.
+                    var openOwnDownloads = SubtitleCoverage
+                        .Read(reg, regMedia, onlyOwnDownloads: true, listDirectory: false)
+                        .Open(new[] { en });
+                    Check(openOwnDownloads.Count == 0,
+                        "a fitted .en.01 sidecar closes the pair even in onlyOwnDownloads mode");
+                }
+            }
+
+            // 11. A rejected sidecar in the reserved block still does NOT close the pair.
+            //    This needs a fresh registry because the test above already has an .en.01 on the same file.
+            string regDirOriginal = Path.Combine(dir, "registry-original");
+            Directory.CreateDirectory(regDirOriginal);
+            string regMediaOriginal = Path.Combine(regDirOriginal, "RegistryTestOriginal.mkv");
+            File.WriteAllBytes(regMediaOriginal, new byte[] { 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17 });
+            using (var db = new ScribeDbContext(Path.Combine(regDirOriginal, "db"), null))
+            {
+                var reg = new ContentHashRegistry(db, null, null);
+                string? mediaHashOriginal = reg.GetMediaHash(regMediaOriginal);
+                if (string.IsNullOrEmpty(mediaHashOriginal))
+                {
+                    _failed++;
+                    Console.WriteLine("  [FAIL] could not compute media hash for original-block test");
+                }
+                else
+                {
+                    reg.EnsureFile(mediaHashOriginal, "tt1234567", regMediaOriginal);
+                    string originalPath = SidecarNaming.Build(regMediaOriginal, "EN", false, 51);
+                    reg.MarkSidecar("content-en-51", mediaHashOriginal, "EN", false, false, SubtitleStatus.Rejected,
+                        fileName: Path.GetFileName(originalPath), path: originalPath);
+
+                    var openRejectedOriginal = SubtitleCoverage
+                        .Read(reg, regMediaOriginal, onlyOwnDownloads: false, listDirectory: false)
+                        .Open(new[] { en });
+                    Check(openRejectedOriginal.Count == 1,
+                        "a rejected .en.51 sidecar does NOT close the pair — originals still do not count");
+                }
+            }
 
             Console.WriteLine($"coverage: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;

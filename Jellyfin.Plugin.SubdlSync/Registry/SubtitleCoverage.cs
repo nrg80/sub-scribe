@@ -100,15 +100,19 @@ public sealed class SubtitleCoverage
     {
         var covered = new HashSet<SubtitleRef>();
 
-        // 0. The switch-off mode, and it RETURN here on purpose: every source below counts evidence
-        //    the file happens to have, and with the switch off that evidence is exactly what must not
-        //    close a pair. "Once per language" is measured against OUR OWN record, so the rule has to
-        //    read that record and nothing else. A `downloaded` row is the record of a fetch this
-        //    plugin performed; the refresh forgets it when the file it names is gone (ST-02), which
-        //    is what keeps a deleted subtitle coming back on the next run instead of staying closed
-        //    forever.
+        // 0. ONE fitted sidecar (slot 01–49) per (language, hearing-impaired) closes the pair —
+        //    always, regardless of the "only own downloads" switch and regardless of the stored status
+        //    (even a rejected row names a file that exists on disk and therefore satisfies the rule).
+        //    This is the one-copy-per-pair rule: if a fitted sidecar is already present, the pair is
+        //    done and no second slot is ever opened for it. Forced files are a different datum (ST-07)
+        //    and do not count here.
+        CollectFittedSidecarCoverage(registry, mediaPath, listing, listDirectory, covered);
+
         if (onlyOwnDownloads)
         {
+            // In "only own downloads" mode the ONLY additional evidence that closes a pair is our
+            // own recorded download. The fitted-sidecar rule above already ran, so a 01–49 sidecar
+            // closes its pair even in this mode.
             string? ownHash = registry?.GetMediaHash(mediaPath);
             if (registry != null && !string.IsNullOrEmpty(ownHash))
             {
@@ -138,6 +142,10 @@ public sealed class SubtitleCoverage
         // evidence. `rejected` does not count (a verdict against the file), everything else — `downloaded`,
         // `uploaded`, `observed` — names a file that exists. The original block (51–99) stays
         // out of it as long as auto-sync does not allow it (DL-21).
+        //
+        // The 01–49 fitted sidecars are already handled by CollectFittedSidecarCoverage above, so
+        // this loop keeps proving coverage for unnumbered names and, when countOriginals is on,
+        // for the reserved block.
         else if (!string.IsNullOrEmpty(mediaPath) && listing == null && !listDirectory && registry != null)
         {
             string? storedHash = registry.GetMediaHash(mediaPath);
@@ -208,6 +216,70 @@ public sealed class SubtitleCoverage
         }
 
         return new SubtitleCoverage(covered);
+    }
+
+    private static void CollectFittedSidecarCoverage(
+        ContentHashRegistry? registry,
+        string? mediaPath,
+        IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing,
+        bool listDirectory,
+        HashSet<SubtitleRef> covered)
+    {
+        if (string.IsNullOrEmpty(mediaPath))
+        {
+            return;
+        }
+
+        string baseName = System.IO.Path.GetFileNameWithoutExtension(mediaPath);
+        IEnumerable<(string Path, string? langCode, bool HearingImpaired, bool Forced)> entries;
+
+        if (listing != null)
+        {
+            entries = listing;
+        }
+        else if (listDirectory)
+        {
+            entries = SidecarNaming.List(mediaPath);
+        }
+        else if (registry != null)
+        {
+            string? hash = registry.GetMediaHash(mediaPath);
+            if (string.IsNullOrEmpty(hash))
+            {
+                return;
+            }
+
+            entries = registry.GetSidecars(hash)
+                .Where(row => !string.IsNullOrEmpty(row.Path))
+                .Select(row =>
+                {
+                    string fileName = System.IO.Path.GetFileNameWithoutExtension(row.Path!);
+                    var parsed = SidecarNaming.Parse(fileName, baseName);
+                    return parsed != null
+                        ? (row.Path!, parsed.Value.langCode, parsed.Value.HearingImpaired, parsed.Value.Forced)
+                        : (row.Path!, (string?)null, false, false);
+                });
+        }
+        else
+        {
+            return;
+        }
+
+        foreach (var (path, langCode, hearingImpaired, forced) in entries)
+        {
+            if (string.IsNullOrWhiteSpace(langCode) || forced)
+            {
+                continue;
+            }
+
+            int slot = SidecarNaming.SlotOf(System.IO.Path.GetFileNameWithoutExtension(path), baseName);
+            if (slot < 1 || slot > SidecarNaming.CorrectedSlotMax)
+            {
+                continue;
+            }
+
+            Add(covered, langCode, hearingImpaired, false);
+        }
     }
 
     /// <summary>

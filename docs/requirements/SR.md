@@ -441,15 +441,16 @@ A shelf entry is stored under a platform-independent file name and holds the par
 
 ## SR-36 — Coalesced Keys and Duplicate Prevention
 
-A search key is asked only once per run: concurrent workers with the same key wait for the first answer instead of duplicating the request. A find whose text matches an existing corrected or reserved file by checksum is not written again, and every hit list carries a durable source slug so the source can be recognised later.
+A search key is asked only once per run: concurrent workers with the same key wait for the first answer instead of duplicating the request. A find whose text matches an existing corrected or reserved file by checksum is not written again, and every hit list carries a durable source slug so the source can be recognised later. In addition, a second candidate for a pair that already holds a fitted sidecar in slots `01–49` is refused before it can claim the next free slot, because the fitted slot itself is evidence that the pair is settled (DL-33).
 
-**Why** — because duplicate requests burn quota, duplicate files waste slots, and a numeric identifier without a source can block the wrong candidate.
+**Why** — because duplicate requests burn quota, duplicate files waste slots, a numeric identifier without a source can block the wrong candidate, and a different checksum must not bypass the rule that one fitted file per pair is enough.
 
 |**Details** —
 - One in-flight request per key; late callers share the result.
 - Content checksum is compared against existing corrected and reserved files.
 - A reserved original is kept only if its content differs from the corrected file.
 - The hit list carries the source slug, not only a numeric id.
+- A fitted sidecar in slots `01–49` closes the pair even when a later candidate carries different bytes; the refusal is logged as "one copy per pair".
 
 ## SR-37 — Per-Series Caching
 
