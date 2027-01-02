@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.5.1"
+version: "12.4.5.2"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.5.2: the download QA-fail statistics row now reads "Downloads: QA fails not saved", matching the upload row
   v12.4.5.1: the first statistics row now reads "Subtitles fetched (files/subs)", the schedule windows line gave way to Next activities, and the libraries lay out in a grid
   v12.4.5.0: the TMDb IMDb lookup reads the real imdb_id field, so a series recovers its IMDb id and stops being skipped as "no-imdb"; the statistics page gains the "Jellyfin ids corrected" counter
   v12.4.4.45: forced subtitle releases are discarded before download, the status line names "auto-sync off" and "language code allocation off", and code and docs speak English throughout
