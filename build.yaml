@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.5.3"
+version: "12.4.5.4"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.5.4: the seeder now hands the corrected language codes to the same scan, so the download gate and the fit measure the new tag instead of the old one
   v12.4.5.3: embedded text tracks now pass the download gates (a failing track leaves the language open, the fit uses only a healthy first text track and never a forced one), fitted subtitles (slots 01-49) may upload to other sources than the one they came from (switch "Relaxed reup protection", default on), one ffmpeg sweep per file feeds seeder, fit and upload from a shared track cache, tvsubtitles single downloads are cached, and each source card links its domain
   v12.4.5.2: the download QA-fail statistics row now reads "Downloads: QA fails not saved", matching the upload row
   v12.4.5.1: the first statistics row now reads "Subtitles fetched (files/subs)", the schedule windows line gave way to Next activities, and the libraries lay out in a grid
