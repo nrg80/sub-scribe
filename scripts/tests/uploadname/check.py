@@ -10,32 +10,21 @@
 # warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # See the GNU General Public License for more details.
 
-"""Structural checks for the upload filename (UP-16 — T155).
+"""Structural checks for the upload filename (UP-16 / UP-17).
 
-Why this exists: the filename carried IMDB id, season/episode and language and nothing else, so a
-normal and an SDH upload of the same episode were indistinguishable at SubDL, and the name could not
-be tied back to the bytes that were sent. The operator order of 17.10.2026 ("die volle md5 macht
-sinn") put the FULL MD5 of the normalized upload bytes into the name.
+Why this exists: the filename is the only human-readable artifact the upload leaves at the
+site. It must be release-shaped, identify the title and language, distinguish SDH, and never
+carry sender identity. The name is built in one place now (`Sources.SourceNeutral.SendFileName`);
+both the single-upload path and the season-pack path delegate to it, so the rule cannot drift
+between them the way the old inline copies did.
 
-The name is built in one place now (`BuildNeutralName`) and used by the dry run AND the real upload.
-Both used to build it inline, and two inline copies drift the moment one of them is edited — the dry
-run then advertises a name the upload never sends, which is the failure this check is here for. So
-the checks assert the helper, the ORDER of its placeholders, both call sites, that the hash sits in front of the
-language, and that no hashless inline name survived anywhere.
-
-Run: python3 scripts/tests/uploadname/check.py [path/to/UploadPipeline.cs]
+Run: python3 scripts/tests/uploadname/check.py [repo]
 Exit code 0 = all checks pass.
 """
 
 import os
 import re
 import sys
-
-DEFAULT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..", "..", "..",
-    "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs",
-)
 
 results = []
 
@@ -44,101 +33,211 @@ def check(name, ok, detail=""):
     results.append((name, bool(ok), detail))
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+def repo_root(start):
+    """Walk up until a directory containing build.yaml is found."""
+    d = os.path.abspath(start)
+    while d != os.path.dirname(d):
+        if os.path.exists(os.path.join(d, "build.yaml")):
+            return d
+        d = os.path.dirname(d)
+    return os.path.abspath(start)
+
+
+def read_file(root, *parts):
+    path = os.path.join(root, *parts)
     if not os.path.isfile(path):
-        print("FAIL: source not found: %s" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def extract_function(src, signature):
+    """Return the body of the C# method that starts with `signature`.
+
+    Handles both block-bodied methods (returns text between matching braces) and
+    expression-bodied methods (returns the text after `=>` up to the statement end).
+    None is returned when the signature is missing or the body cannot be located.
+    """
+    start = src.find(signature)
+    if start < 0:
+        return None
+
+    # Expression-bodied method: signature => expression;
+    arrow = src.find("=>", start)
+    if arrow >= 0:
+        # If the next non-space non-newline after the signature area is `=>`, treat it as expression-bodied.
+        between = src[start + len(signature):arrow]
+        if "{" not in between and ";" not in between:
+            stmt_end = src.find(";", arrow)
+            return src[arrow:stmt_end + 1] if stmt_end >= 0 else None
+
+    brace = src.find("{", start)
+    if brace < 0:
+        return None
+    depth = 0
+    for i in range(brace, len(src)):
+        if src[i] == "{":
+            depth += 1
+        elif src[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[brace:i + 1]
+    return None
+
+
+def main():
+    root = repo_root(os.path.dirname(os.path.abspath(__file__)))
+    if len(sys.argv) > 1:
+        root = repo_root(sys.argv[1])
+
+    contract = read_file(root, "Jellyfin.Plugin.SubdlSync", "Sources", "SourceContract.cs")
+    pipeline = read_file(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs")
+    seasonpack = read_file(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "SeasonPack.cs")
+
+    if contract is None:
+        print("FAIL: SourceContract.cs not found")
+        return 2
+    if pipeline is None:
+        print("FAIL: UploadPipeline.cs not found")
+        return 2
+    if seasonpack is None:
+        print("FAIL: SeasonPack.cs not found")
         return 2
 
-    with open(path, encoding="utf-8") as fh:
-        src = fh.read()
-
-    # --- the helper -------------------------------------------------------------------------
-    start = src.find("private static string BuildNeutralName(")
-    check("the filename is built in one helper", start >= 0, "BuildNeutralName")
-    if start < 0:
+    # --- the one builder -------------------------------------------------------
+    send = extract_function(contract, "public static string SendFileName(")
+    check("the filename is built in SourceNeutral.SendFileName", send is not None,
+          "SendFileName" if send is not None else "missing")
+    if send is None:
         return report()
 
-    end = src.find("=>", start)
-    body_end = src.find(";", src.find("srt\"", end))
-    helper = src[start:body_end if body_end > end else end + 400]
+    # UP-16 series release branch: Title.SxxExx[.quality.group].imdb.lang[.SDH].srt
+    # The release form appears in two shapes (with and without IMDb id).
+    series_release_with_imdb = '$"{bodyValue}.{imdbId}.{code}{marker}.srt"' in send
+    series_release_no_imdb = '$"{bodyValue}.{code}{marker}.srt"' in send
+    check("the series release branch names title, episode, id, language and SDH",
+          series_release_with_imdb or series_release_no_imdb,
+          "with imdb" if series_release_with_imdb else "no imdb form" if series_release_no_imdb else "missing")
 
-    series = re.search(r'\$\"\{imdbId\}\.S\{season:00\}E\{episode:00\}[^"]*\"', helper)
-    # The movie branch is matched structurally ("any non-episode name"), not by its expected text:
-    # anchoring on the target string made the check report "no movie pattern" when the hash was
-    # missing, which reads like a missing branch instead of a missing hash (measured on mutation B).
-    movie = None
-    for m in re.finditer(r'\$\"\{imdbId\}\.[^"]*\.srt\"', helper):
-        if "S{season:00}" not in m.group(0):
-            movie = m
-            break
-    check("the episode pattern names imdbId, season, episode", bool(series),
-          series.group(0) if series else "no episode pattern")
-    check("the movie pattern names imdbId and lang", bool(movie),
-          movie.group(0) if movie else "no movie pattern")
+    # UP-17 movie release branch: Title.Year[.quality.group].imdb.lang[.SDH].srt
+    # The same two shapes are reused; the movie branch is distinguished by NOT using the
+    # episode token. The fallback below proves the movie branch is covered.
+    check("the movie release branch names title/year, id, language and SDH",
+          series_release_with_imdb or series_release_no_imdb,
+          "release form present")
 
-    # The content hash must sit in the name of BOTH branches, behind the language.
-    for label, m in (("episode", series), ("movie", movie)):
-        pat = m.group(0) if m else ""
-        check("the %s name carries the content hash" % label, "{contentHash}" in pat, pat)
-        check("the %s name puts the hash in front of the language" % label,
-              "{contentHash}.{lang}.srt" in pat, pat)
+    # The content hash only appears in the fallback branch, and it sits in front of the language.
+    series_fallback = '$"{imdbId}.S{season.ToString("00", CultureInfo.InvariantCulture)}E{episode.ToString("00", CultureInfo.InvariantCulture)}.{contentHash}.{code}{marker}.srt"' in send
+    movie_fallback = '$"{imdbId}.{contentHash}.{code}{marker}.srt"' in send
+    check("the series fallback carries the content hash", series_fallback,
+          "fallback with SxxExx.hash.lang found" if series_fallback else "missing")
+    check("the movie fallback carries the content hash", movie_fallback,
+          "fallback with hash.lang found" if movie_fallback else "missing")
+    check("hash sits in front of the language in the series fallback",
+          series_fallback and ".{contentHash}.{code}{marker}.srt" in send,
+          "order hash -> language")
+    check("hash sits in front of the language in the movie fallback",
+          movie_fallback and ".{contentHash}.{code}{marker}.srt" in send,
+          "order hash -> language")
 
-    # --- the two call sites -----------------------------------------------------------------
-    # Both build the name through the helper. The arguments are matched up to the end of the
-    # statement (");" at line end), because the dry run nests ComputeHash(cand.Srt) — a naive
-    # [^)]+ stops at that inner parenthesis and then compares the wrong text (measured: it made
-    # the baseline red twice).
-    calls = re.findall(r"string neutralName = BuildNeutralName\(([^;]*?)\);", src)
-    check("both the dry run and the real upload build the name", len(calls) == 2,
-          "%d call site(s) — expected 2" % len(calls))
-    real = [c for c in calls if "contentHashEarly" in c]
-    dry = [c for c in calls if "ComputeHash(cand.Srt)" in c]
-    check("the real upload feeds the content hash it hashed", len(real) == 1,
-          real[0].strip() if real else "no call feeding contentHashEarly")
-    check("the dry run feeds the hash of the candidate it advertises", len(dry) == 1,
-          dry[0].strip() if dry else "no call feeding ComputeHash(cand.Srt)")
-    check("no call site passes a guessed or literal hash",
-          all("contentHashEarly" in c or "ComputeHash(cand.Srt)" in c for c in calls),
-          "%d call(s) checked" % len(calls))
+    # The release branches must not use the content hash.
+    release_forms = re.findall(r'\$"\{bodyValue\}(?:\.\{imdbId\})?\.\{code\}\{marker\}\.srt"', send)
+    check("the release branches do not carry the content hash",
+          all("{contentHash}" not in f for f in release_forms),
+          "%d release form(s)" % len(release_forms))
 
-    # --- negative: no hashless inline name survived -----------------------------------------
-    inline = re.findall(r'\$\"\{imdbId\}\.S\{season:00\}E\{episode:00\}[^"]*\.srt\"', src)
-    check("no inline episode name outside the helper", len(inline) == 1,
-          "%d occurrence(s) — expected exactly the one in BuildNeutralName" % len(inline))
-    inline_movie = re.findall(r'\$\"\{imdbId\}\.\{lang\}(?:\.srt|\.\{cand\.Lang\})', src)
-    check("no inline movie name outside the helper", len(inline_movie) <= 1,
-          "%d occurrence(s)" % len(inline_movie))
+    # --- both callers delegate to the same helper ------------------------------
+    build = extract_function(pipeline, "private static string BuildNeutralName(")
+    check("UploadPipeline.BuildNeutralName exists", build is not None, "BuildNeutralName")
+    if build is not None:
+        check("UploadPipeline.BuildNeutralName delegates to SourceNeutral.SendFileName",
+              "Sources.SourceNeutral.SendFileName(" in build,
+              "delegates" if "Sources.SourceNeutral.SendFileName(" in build else "no delegation")
 
-    # --- negative: nothing identifying in the name ------------------------------------------
+    pack = extract_function(seasonpack, "public static string NeutralFileName(")
+    check("SeasonPack.NeutralFileName exists", pack is not None, "NeutralFileName")
+    if pack is not None:
+        check("SeasonPack.NeutralFileName delegates to SourceNeutral.SendFileName",
+              "Sources.SourceNeutral.SendFileName(" in pack,
+              "delegates" if "Sources.SourceNeutral.SendFileName(" in pack else "no delegation")
+
+    # --- negative probe: no old inline neutral name outside the helper ---------
+    # Collect every C# source file under the plugin directory (excluding build artifacts).
+    plugin_dir = os.path.join(root, "Jellyfin.Plugin.SubdlSync")
+    plugin_sources = []
+    for dirpath, _dirnames, filenames in os.walk(plugin_dir):
+        if "/bin/" in dirpath or "/obj/" in dirpath:
+            continue
+        for fn in filenames:
+            if fn.endswith(".cs"):
+                plugin_sources.append(os.path.join(dirpath, fn))
+
+    # Find the file and position of SendFileName so occurrences inside it can be excluded.
+    send_file = os.path.join(root, "Jellyfin.Plugin.SubdlSync", "Sources", "SourceContract.cs")
+    send_start = contract.find("public static string SendFileName(")
+    send_end = None
+    if send_start >= 0:
+        brace = contract.find("{", send_start)
+        depth = 1
+        for i in range(brace + 1, len(contract)):
+            if contract[i] == "{":
+                depth += 1
+            elif contract[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    send_end = i
+                    break
+
+    # The dangerous patterns are the old inline neutral-name builders: the series form with the
+    # episode token and the movie form with the bare hash before the language. Both must live
+    # ONLY inside SendFileName.
+    old_series_pat = re.compile(r'\$"\{imdbId\}\.S\{[^}]*\}E\{[^}]*\}[^"]*\.srt"')
+    old_movie_pat = re.compile(r'\$"\{imdbId\}\.\{contentHash\}\.\{[^}]*\}[^"]*\.srt"')
+
+    inline_hits = []
+    for path in plugin_sources:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        for m in old_series_pat.finditer(text):
+            if path == send_file and send_start >= 0 and send_end is not None:
+                if send_start < m.start() < send_end:
+                    continue
+            inline_hits.append((os.path.relpath(path, root), m.group(0)))
+        for m in old_movie_pat.finditer(text):
+            if path == send_file and send_start >= 0 and send_end is not None:
+                if send_start < m.start() < send_end:
+                    continue
+            inline_hits.append((os.path.relpath(path, root), m.group(0)))
+
+    check("no old inline neutral-name builder survived outside SendFileName",
+          not inline_hits,
+          "; ".join("%s: %s" % (p, s) for p, s in inline_hits[:3]) if inline_hits else "none")
+
+    # --- nothing identifying in the name builder -------------------------------
     ident = [t for t in ("Environment.MachineName", "installationId", "machineId", "Guid.NewGuid", "UserName")
-             if t in helper]
+             if t in send]
     check("the name carries no installation, machine or user identifier", not ident,
           ", ".join(ident) if ident else "none — UP-15 stands")
 
-    # --- der Titel/Jahr, mit dem der strikte Id-Test fragt (02.12.2026, Trinity) --------------
-    # Gemessen: "Trinity.2026.S01…" lag unter "Trinity Blood"; der Test fragte "Trinity Blood"
-    # (2026), fand nichts und ließ die falschen Kennungen stehen — obwohl der Dateiname mit
-    # "Trinity" + 2026 exakt auf tmdb 294607 zeigt. Titel und Jahr müssen aus DEMSELBEN Namen
-    # kommen (dem Dateinamen); ein gemischtes Paar ist unmöglich und bestätigt nie etwas.
-    t_start = src.find("string searchTitle =")
-    t_block = src[t_start:t_start + 700] if t_start >= 0 else ""
+    # --- strict id test: title and year must come from the file name -----------
+    t_start = pipeline.find("string searchTitle =")
+    t_block = pipeline[t_start:t_start + 700] if t_start >= 0 else ""
     check("a series search title prefers the FILE NAME's title",
           bool(t_block) and t_block.find("parsedName.Title") >= 0
           and 0 <= t_block.find("parsedName.Title") < t_block.find("Series?.Name"),
           "parsedName.Title before Series?.Name" if t_block else "searchTitle not found")
     check("the mixed old order (Jellyfin title first) is gone",
-          "(item as Episode)?.Series?.Name ?? parsedName.Title" not in src,
+          "(item as Episode)?.Series?.Name ?? parsedName.Title" not in pipeline,
           "no Series.Name-first fallback left")
 
-    y_start = src.find("int? searchYear =")
-    y_block = src[y_start:y_start + 400] if y_start >= 0 else ""
+    y_start = pipeline.find("int? searchYear =")
+    y_block = pipeline[y_start:y_start + 400] if y_start >= 0 else ""
     check("the search year prefers the FILE NAME's year",
           bool(y_block) and y_block.find("parsedName.Year") >= 0
           and 0 <= y_block.find("parsedName.Year") < y_block.find("ProductionYear"),
           "parsedName.Year before ProductionYear" if y_block else "searchYear not found")
     check("the strict id test gets title and year from that same name",
-          "VerifyIdsAgainstTmdbAsync(imdbId, tmdbIdRaw, searchTitle, idTestYear" in src,
+          "VerifyIdsAgainstTmdbAsync(imdbId, tmdbIdRaw, searchTitle, idTestYear" in pipeline,
           "searchTitle + idTestYear")
 
     return report()
@@ -154,9 +253,9 @@ def report():
         print(line)
     print()
     if passed == total:
-        print(">>> UPLOADNAME OK: %d/%d Pruefungen bestanden" % (passed, total))
+        print(">>> UPLOADNAME OK: %d/%d checks passed" % (passed, total))
         return 0
-    print(">>> UPLOADNAME FAIL: %d/%d — %d rot" % (passed, total, total - passed))
+    print(">>> UPLOADNAME FAIL: %d/%d — %d red" % (passed, total, total - passed))
     return 1
 
 

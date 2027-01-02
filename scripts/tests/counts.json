@@ -130,6 +130,9 @@
     "<root>"
    ]
   },
+  "uploadname": {
+   "python": "scripts/tests/uploadname/check.py"
+  },
   "retired": {
    "args": [],
    "invariant": true,
@@ -3513,6 +3516,12 @@
    "checks": 1,
    "requirement": "UP-16",
    "title": "Release-Gruppe schliesst den Seriennamen ab"
+  },
+  "UP-16_T4": {
+   "suite": "uploadname",
+   "checks": 18,
+   "requirement": "UP-16",
+   "title": "Strukturelle Namensregel in SourceNeutral.SendFileName und Delegation der Aufrufer"
   },
   "UP-17_T": {
    "suite": "endpoints",
