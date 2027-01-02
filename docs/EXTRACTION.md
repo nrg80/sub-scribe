@@ -1,8 +1,8 @@
 # Extracting the text out of a media file
 
 The plugin keeps no subtitle text: what it sends is read out of the media container first. The store of
-extracted tracks stands in [CACHING.md](CACHING.md). The download side reads the same way — not to send a
-subtitle, but to have a reference to align against.
+extracted tracks stands in [CACHING.md](CACHING.md) and is shared between upload and download. All paths —
+upload, embedded-gate QA and subtitle-fit reference — call the same helper, `FfmpegTools.ExtractFileTextsAsync`.
 
 ## One pass, every text stream
 
@@ -19,8 +19,9 @@ three streams, `-map 0:s:9?` wrote the first subtitle stream into position 9, ex
 ## What comes back
 
 Each output file is read back as text, and whitespace alone counts as no text for that stream. A read that a
-cancellation interrupts is rethrown, not booked as an error per stream (ST-42). The folder holding the
-outputs is deleted on every exit, after a success, a failure and an abort (UP-02).
+cancellation interrupts is rethrown, not booked as an error per stream (ST-42). The temporary folder holding
+the outputs is deleted on every exit, after a success, a failure and an abort (UP-02); the persistent extracted-
+track cache in `ExtractedTrackStore` survives the run and is described in [CACHING.md](CACHING.md).
 
 ## The form, and why it is the identity
 
@@ -52,8 +53,9 @@ read-back that throws. An empty output under a clean exit is none of these: the 
 ## A failed pass is not a refusal
 
 The exit code decides what a null means. After exit 0 an empty stream is a verdict about content and costs no
-second read; after any other exit it is a suspicion, asked again alone, and only what stays empty counts
-(SR-09). Then it is parked as `extraction-failed`, retried after seven days if the file exists (UP-40).
+second read; after any other exit it is a suspicion, retried once per empty stream by the engine itself and
+cached if text is found (SR-09). Only what stays empty after the internal fallback counts, and it is then
+parked as `extraction-failed`, retried after seven days if the file exists (UP-40).
 
 ## What the two flags do to the selection
 
@@ -64,10 +66,11 @@ flag decides before the title (ST-07).
 
 ## What it costs
 
-One read of the media container per file, whatever it carries: three languages cost one process, and the pack
-filler keeps the texts for the rest of the run (UP-05, UP-02). In the measured run 449, 139 passes read 94
-GB for 155 uploads, about 0.7 GB a pass, and not a byte of it crosses the network. The look-ahead runs the
-next file's pass while the current one sends, never two ffmpeg at once (UP-03, UP-03).
+One read of the media container per file identity, whatever it carries: three languages cost one process, and
+the persistent cache means a later run may cost zero. The pack filler uses the same engine and the same cache,
+so a track extracted for one language or one upload path is available to all others. In the measured run 449,
+139 passes read 94 GB for 155 uploads, about 0.7 GB a pass, and not a byte of it crosses the network. The
+look-ahead runs the next file's pass while the current one sends, never two ffmpeg at once (UP-03, UP-03).
 
 ## The requirements it needs
 

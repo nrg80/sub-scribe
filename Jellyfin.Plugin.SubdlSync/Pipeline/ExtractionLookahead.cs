@@ -26,6 +26,12 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// three files (a few MB per file).
 /// </para>
 /// <para>
+/// The pump calls the shared extraction engine (<see cref="FfmpegTools.ExtractFileTextsAsync"/>), which
+/// reads the store first and, on a miss, extracts EVERY text track of the file in one ffmpeg pass.
+/// Positions are no longer passed in: the engine already returns every text position, so the
+/// lookahead only needs the next file path and its item id.
+/// </para>
+/// <para>
 /// What does NOT happen because of this: no second connection, no second source, no premature verdict,
 /// no premature row in the store, no change of order. Extraction reads a file
 /// and writes text files into a temporary directory; everything that counts or writes stays
@@ -47,40 +53,42 @@ public sealed class ExtractionLookahead : IDisposable
     /// <summary>The registered candidates in order.</summary>
     private readonly List<string> _plan = new();
 
-    /// <summary>The positions prepared for a file.</summary>
-    private readonly Dictionary<string, List<int>> _positionen = new(StringComparer.Ordinal);
+    /// <summary>The item id for each prepared file, for the shared store key.</summary>
+    private readonly Dictionary<string, string> _itemIds = new(StringComparer.Ordinal);
 
     private Task? _pumpe;
     private CancellationTokenSource? _cts;
 
     /// <summary>
-    /// Registers the upcoming candidates (at most <see cref="MaxKandidaten"/>, in order) and
+    /// Registers the upcoming candidates (at most <see cref="MaxCandidates"/>, in order) and
     /// starts the pump if it is not already running. The call returns immediately.
     /// </summary>
-    /// <param name="candidates">File and positions, next one first.</param>
+    /// <param name="candidates">File path and item id, next one first.</param>
+    /// <param name="trackCache">Shared extraction store.</param>
     /// <param name="ffmpegPath">The ffmpeg binary.</param>
     /// <param name="logger">Log.</param>
     /// <param name="config">Configuration (read only).</param>
     /// <param name="ct">Cancellation of the run.</param>
     public void Plan(
-        IEnumerable<(string Path, List<int> Positions)> candidates,
+        IEnumerable<(string Path, string ItemId)> candidates,
+        Api.ArchiveDiskCache? trackCache,
         string ffmpegPath,
         ILogger logger,
         PluginConfiguration config,
         CancellationToken ct)
     {
         var fresh = candidates
-            .Where(k => !string.IsNullOrWhiteSpace(k.Path) && k.Positions.Count > 0)
+            .Where(k => !string.IsNullOrWhiteSpace(k.Path) && !string.IsNullOrWhiteSpace(k.ItemId))
             .Take(MaxCandidates)
             .ToList();
 
         lock (_lock)
         {
             _plan.Clear();
-            foreach (var (path, positions) in fresh)
+            foreach (var (path, itemId) in fresh)
             {
                 _plan.Add(path);
-                _positionen[path] = positions;
+                _itemIds[path] = itemId;
             }
 
             // Anything no longer in the plan dropped out on the way (skipped): discard a finished
@@ -90,30 +98,30 @@ public sealed class ExtractionLookahead : IDisposable
                 if (_runs[previous].IsCompleted)
                 {
                     _runs.Remove(previous);
-                    _positionen.Remove(previous);
+                    _itemIds.Remove(previous);
                 }
             }
 
-            foreach (string previous in _positionen.Keys.Where(p => !_plan.Contains(p) && !_runs.ContainsKey(p)).ToList())
+            foreach (string previous in _itemIds.Keys.Where(p => !_plan.Contains(p) && !_runs.ContainsKey(p)).ToList())
             {
-                _positionen.Remove(previous);
+                _itemIds.Remove(previous);
             }
 
             if (_pumpe == null && _plan.Count > 0 && !ct.IsCancellationRequested)
             {
                 _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                _pumpe = Task.Run(() => PumpAsync(ffmpegPath, logger, config, _cts.Token), CancellationToken.None);
+                _pumpe = Task.Run(() => PumpAsync(trackCache, ffmpegPath, logger, config, _cts.Token), CancellationToken.None);
             }
         }
     }
 
     /// <summary>
-    /// Takes the pre-computed result when this file was prepared and ALL requested
-    /// positions are covered — otherwise extraction happens normally. Half an answer would be worse than
-    /// a fresh question.
+    /// Takes the pre-computed result when this file was prepared — otherwise extraction happens
+    /// normally through the shared engine.
     /// </summary>
     /// <param name="mediaPath">The file that is up now.</param>
-    /// <param name="positions">The positions needed now.</param>
+    /// <param name="itemId">The media item id for the store key.</param>
+    /// <param name="trackCache">Shared extraction store.</param>
     /// <param name="ffmpegPath">The ffmpeg binary.</param>
     /// <param name="logger">Log.</param>
     /// <param name="config">Configuration (read only).</param>
@@ -121,7 +129,8 @@ public sealed class ExtractionLookahead : IDisposable
     /// <returns>Texts, exit code and whether the result came from the lookahead.</returns>
     public async Task<(Dictionary<int, string?> Texts, int ExitCode, bool FromLookahead)> TakeOrExtractAsync(
         string mediaPath,
-        IReadOnlyList<int> positions,
+        string itemId,
+        Api.ArchiveDiskCache? trackCache,
         string ffmpegPath,
         ILogger logger,
         PluginConfiguration config,
@@ -131,14 +140,12 @@ public sealed class ExtractionLookahead : IDisposable
 
         lock (_lock)
         {
-            if (_runs.TryGetValue(mediaPath, out var run)
-                && _positionen.TryGetValue(mediaPath, out var preparedPositions)
-                && positions.All(p => preparedPositions.Contains(p)))
+            if (_runs.TryGetValue(mediaPath, out var run))
             {
                 prepared = run;
                 _runs.Remove(mediaPath);
                 _plan.Remove(mediaPath);
-                _positionen.Remove(mediaPath);
+                _itemIds.Remove(mediaPath);
             }
         }
 
@@ -162,7 +169,8 @@ public sealed class ExtractionLookahead : IDisposable
 
         // UP-03: release the pump first, then extract ourselves — never two ffmpeg at once.
         Release();
-        var frisch = await FfmpegTools.ExtractAllAsync(ffmpegPath, mediaPath, positions, logger, config, ct)
+        var frisch = await FfmpegTools.ExtractFileTextsAsync(
+                mediaPath, itemId, trackCache, config, logger, ct)
             .ConfigureAwait(false);
         return (frisch.Texts, frisch.ExitCode, false);
     }
@@ -231,7 +239,7 @@ public sealed class ExtractionLookahead : IDisposable
             _pumpe = null;
             _plan.Clear();
             _runs.Clear();
-            _positionen.Clear();
+            _itemIds.Clear();
         }
 
         if (pump != null)
@@ -264,17 +272,18 @@ public sealed class ExtractionLookahead : IDisposable
     /// UP-03: the pump — works through the plan in order, always one file at a time, and
     /// stops as soon as nothing is left open. It runs only while candidates are registered.
     /// </summary>
+    /// <param name="trackCache">Shared extraction store.</param>
     /// <param name="ffmpegPath">The ffmpeg binary.</param>
     /// <param name="logger">Log.</param>
     /// <param name="config">Configuration (read only).</param>
     /// <param name="ct">Cancellation of the run.</param>
     /// <returns>A task that ends when the plan has been worked through.</returns>
-    private async Task PumpAsync(string ffmpegPath, ILogger logger, PluginConfiguration config, CancellationToken ct)
+    private async Task PumpAsync(Api.ArchiveDiskCache? trackCache, string ffmpegPath, ILogger logger, PluginConfiguration config, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             string? nextItem;
-            List<int>? positions;
+            string? itemId;
 
             lock (_lock)
             {
@@ -285,22 +294,22 @@ public sealed class ExtractionLookahead : IDisposable
                     return;
                 }
 
-                positions = _positionen.TryGetValue(nextItem, out var isPresent)
-                    ? isPresent
-                    : new List<int>();
+                itemId = _itemIds.TryGetValue(nextItem, out string? id) ? id : null;
             }
 
-            if (positions.Count == 0)
+            if (string.IsNullOrWhiteSpace(itemId))
             {
                 lock (_lock)
                 {
                     _plan.Remove(nextItem);
+                    _itemIds.Remove(nextItem);
                 }
 
                 continue;
             }
 
-            var run = FfmpegTools.ExtractAllAsync(ffmpegPath, nextItem, positions, logger, config, ct);
+            var run = FfmpegTools.ExtractFileTextsAsync(
+                nextItem, itemId, trackCache, config, logger, ct);
 
             lock (_lock)
             {
@@ -322,8 +331,9 @@ public sealed class ExtractionLookahead : IDisposable
                 if (!_plan.Contains(nextItem))
                 {
                     _runs.Remove(nextItem);
-                    _positionen.Remove(nextItem);
                 }
+
+                _itemIds.Remove(nextItem);
             }
         }
 

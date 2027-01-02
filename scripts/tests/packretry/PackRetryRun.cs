@@ -371,10 +371,12 @@ internal static class Program
 
         // ── 15. UP-05: one extraction per file, not per language ───────────────
         Console.WriteLine("15. The filler extracts a file once per run");
-        Check(upload.Contains("ExtractedTrackStore.TryGet(") && upload.Contains("ExtractedTrackStore.Put("),
-            "the filler keeps the extraction store — one track on disk, shared with the download cache (CF-22)");
-        Check(upload.Contains("FfmpegTools") && upload.Contains(".ExtractAllAsync("),
-            "and it uses the one-pass call the single path uses");
+        Check(upload.Contains("FfmpegTools.ExtractFileTextsAsync(")
+                && upload.Contains("tracksOfTheItems.Count > 0 ? tracksOfTheItems : null"),
+            "the filler calls the shared extraction engine with the container stream list (UP-02/QA-01)");
+        Check(!upload.Split("public async Task<SeasonPackCoordinator.Candidate?> FillAsync")[1]
+                  .Split("private ")[0].Contains("ExtractAllAsync("),
+            "the filler no longer calls the low-level one-pass extractor directly");
         Check(!upload.Split("public async Task<SeasonPackCoordinator.Candidate?> FillAsync")[1]
                   .Split("private ")[0].Contains("ExtractSingleStreamAsync"),
             "the per-stream call is gone from the filler");

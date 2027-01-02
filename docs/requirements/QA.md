@@ -6,7 +6,7 @@ This area governs how subtitle streams are extracted, decoded, queued, validated
 
 The ffmpeg pass runs once per file identity for every non-external text subtitle stream of that file. A central helper, `FfmpegTools.ExtractFileTextsAsync`, collects all text positions — including forced tracks — and extracts them in a single invocation with repeated `-map 0:s:N -c:s srt -f srt` output pairs. The extracted texts are shared through `ExtractedTrackStore` and keyed by item identifier, media path and stream position. If every text position is already cached with real content, no ffmpeg process starts; if any position is missing, ONE sweep over all text positions of the file is run and every extracted text is written to the store.
 
-Bitmap streams (PGS, VobSub, DVB bitmap and similar) stay outside the sweep. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index. Exit 0 with an empty result means the stream carries no text and is a final verdict. A non-zero exit means the whole pass failed and each empty stream is retried once with a per-stream call. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason. The helper is called by the language-tag gate (`LanguageTagGate`), the embedded download gate (`EmbeddedGate`) and the subtitle-fit reference (`EmbeddedSubtitleReference`); none of them extracts on its own.
+Bitmap streams (PGS, VobSub, DVB bitmap and similar) stay outside the sweep. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index. Exit 0 with an empty result means the stream carries no text and is a final verdict. A non-zero exit means the whole pass failed; the helper retries each still-empty position once with a per-stream call and caches any text it manages to retrieve, so callers never run a second extraction themselves. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason. The helper is called by the language-tag gate (`LanguageTagGate`), the embedded download gate (`EmbeddedGate`), the subtitle-fit reference (`EmbeddedSubtitleReference`), the normal upload path and the season-pack filler; none of them extracts on its own.
 
 **Why** — Because one file should not be decoded three times in the same scan, and a shared store makes the first caller pay the extraction cost while every later caller reads from cache.
 
@@ -16,7 +16,7 @@ Bitmap streams (PGS, VobSub, DVB bitmap and similar) stay outside the sweep. Str
 - The single invocation uses one input and repeated output pairs.
 - A full cache hit costs zero ffmpeg calls; a partial miss still sweeps every text position once.
 - Forced tracks are extracted with the sweep but are not measured by the dialogue gates (ST-07).
-- A failed whole pass causes the caller to retry empty streams one at a time.
+- The engine applies the SR-09 per-stream fallback internally; callers treat an empty result as a verdict.
 - A settled item logs "item settled before extraction".
 
 ## QA-02 — Language resolution and encoding by file language

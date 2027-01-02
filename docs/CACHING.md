@@ -40,14 +40,15 @@ One lifetime per kind instead of one per source: search 60 minutes, page or deta
 30 minutes, stated identifier 30 days, guessed identifier 7 days. Quota and rate limits are never stored — they
 change with every request (see `caching/01-the-answer-shelf.md`).
 
-## 2027-01-02 — one file extraction, shared by seeder, gate and fit
+## 2027-01-02 — one file extraction, shared by every path
 
 The same archive store that already held extracted upload tracks now feeds every caller that needs a
-file's text subtitles: the language-tag gate, the embedded download gate and the subtitle-fit reference.
-`FfmpegTools.ExtractFileTextsAsync` collects all non-external text positions of a file, extracts them
-in one ffmpeg pass with repeated `-map 0:s:N -c:s srt -f srt` pairs, and writes each result into
-`ExtractedTrackStore` under the key `itemId + mediaPath + streamPosition`. A signature from codec, title,
-forced flag and default flag is also stored so a changed track is detected as a miss.
+file's text subtitles: the normal upload loop, the season-pack filler, the language-tag gate, the embedded
+download gate and the subtitle-fit reference. `FfmpegTools.ExtractFileTextsAsync` collects all non-external
+text positions of a file, extracts them in one ffmpeg pass with repeated `-map 0:s:N -c:s srt -f srt` pairs,
+and writes each result into `ExtractedTrackStore` under the key `itemId + mediaPath + streamPosition`. A
+signature from codec, title, forced flag and default flag is also stored so a changed track is detected as
+a miss; callers may pass a pre-computed signature per position instead.
 
 A caller that finds real text for every position it needs costs zero ffmpeg calls. A caller that is
 missing even one position still triggers exactly one sweep over **all** text positions of that file;
@@ -55,6 +56,10 @@ the sweep fills the store for the missing positions and refreshes the already-ca
 tracks stay outside the sweep, and forced text tracks are extracted with the sweep but are not measured
 by the dialogue gates (ST-07). The `GateVerdict` cache remains separate and is still keyed by file hash,
 position and language.
+
+If the one-pass call exits non-zero, every still-empty position is retried individually by the engine
+and any retrieved text is cached (SR-09). The upload loop and the pack filler no longer run their own
+per-stream fallbacks; they receive the final texts from the engine and treat an empty string as a verdict.
 
 ## 2026-12-12 — one rule for HTML and JSON (SR-35)
 

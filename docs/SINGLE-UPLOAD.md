@@ -27,6 +27,11 @@ Its last cue must not end more than 5 minutes after the runtime. The duplicate q
 earlier, because it hangs on the content hash of the extracted text. A tag that lies is corrected here, and
 the text goes up under the language that was detected.
 
+The extraction itself is delegated to `FfmpegTools.ExtractFileTextsAsync`: it reads the persistent track cache
+first and, on a miss, runs exactly one ffmpeg sweep over every non-external text stream of the file. The
+upload loop takes only the dialogue positions it needs from the engine result; the per-stream fallback for a
+failed sweep lives inside the engine (SR-09).
+
 ## What is sent, and what comes back
 
 The file name is built per site, because each site reads its own language code in the name. The request

@@ -37,6 +37,11 @@ it. The text also has to speak the language, and in a pack a correction is a ref
 a whole: all members share one quality and one frame rate, and not one member comes from a download of
 any source. Forced tracks and loose subtitle files never become a candidate.
 
+The pack filler does not extract on its own. It calls the same `FfmpegTools.ExtractFileTextsAsync` engine as
+the single upload path, passing the episode's container stream list and the pre-computed content signatures.
+The engine reads the persistent track cache first and, on a miss, sweeps every non-external text stream of
+the episode once. The filler then takes the tracks of the wanted language from the engine result.
+
 ## Where the receipt of an episode is read
 
 A season is packable in a language when every aired episode carries a receipt for it, and the receipt is

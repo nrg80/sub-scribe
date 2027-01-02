@@ -1487,7 +1487,7 @@ internal static class Program
         Check("UP-03: two ffmpeg never run — before a fresh extraction the pump is released",
             la613.Contains("public void Release()", StringComparison.Ordinal)
             && la613.Contains("UP-03: release the pump first, then extract ourselves", StringComparison.Ordinal)
-            && la613.IndexOf("Release();", la613.IndexOf("var frisch = await FfmpegTools.ExtractAllAsync", StringComparison.Ordinal) - 200, StringComparison.Ordinal) > 0);
+            && la613.IndexOf("Release();", la613.IndexOf("var frisch = await FfmpegTools.ExtractFileTextsAsync", StringComparison.Ordinal) - 200, StringComparison.Ordinal) > 0);
 
         // --- TM-19: the tvst id is no longer read back -----------------------------------------
         var tvstEp612 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/TvSubtitlesEndpoints.cs"));
@@ -1515,7 +1515,7 @@ internal static class Program
             uploadSource.Contains("private List<MediaStream> ContainerSubtitleStreams(BaseItem item)", StringComparison.Ordinal)
             && uploadSource.Contains(".Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)", StringComparison.Ordinal)
             && uploadSource.Contains("allSubs = ContainerSubtitleStreams(item);", StringComparison.Ordinal)
-            && uploadSource.Contains("var tracksOfTheItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
+            && uploadSource.Contains("tracksOfTheItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
         Check("SR-45: rule surcharges are ignored on both sides in the signature comparison, old rows remain",
             // SR-09/SR-45/SR-45: the surcharge constants |fill=N and |plan=N are gone again.
@@ -1529,10 +1529,11 @@ internal static class Program
 
         // --- SR-09: a failed ffmpeg pass is not a verdict --------------------------------------
         var iface659 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
-        Check("SR-09: the collector evaluates the exit code of the pass and groups singleResult afterwards",
-            uploadSource.Contains("var (extracted, exit) = await FfmpegTools", StringComparison.Ordinal)
-            && uploadSource.Contains("if (exit != 0)", StringComparison.Ordinal)
-            && uploadSource.Contains("retried one by one", StringComparison.Ordinal));
+        Check("SR-09: the shared engine evaluates the exit code of the pass and retries empty positions afterwards",
+            uploadSource.Contains("var (fileTexts, exit) = await FfmpegTools.ExtractFileTextsAsync", StringComparison.Ordinal)
+            && uploadSource.Contains("if (exit != 0 && fileTexts.Count > 0 && fileTexts.Values.All(string.IsNullOrWhiteSpace))", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/FfmpegTools.cs"))
+                .Contains("retrying {Count} empty stream(s) individually (SR-09)", StringComparison.Ordinal));
 
         Check("SR-09: a failed pass is NOT written as a storage marker",
             iface659.Contains("bool LastFillInconclusive { get; }", StringComparison.Ordinal)
@@ -2838,9 +2839,8 @@ internal static class Program
             && lookaheadSource596.Contains("public void Plan(", StringComparison.Ordinal)
             && lookaheadSource596.Contains("public async Task<(Dictionary<int, string?> Texts, int ExitCode, bool FromLookahead)> TakeOrExtractAsync(", StringComparison.Ordinal)
             && lookaheadSource596.Contains("public void Dispose()", StringComparison.Ordinal));
-        Check("UP-03: the lookahead reuses only for THE SAME file entry and ALL positions",
-            lookaheadSource596.Contains("_runs.TryGetValue(mediaPath, out var run)", StringComparison.Ordinal)
-            && lookaheadSource596.Contains("positions.All(p => preparedPositions.Contains(p))", StringComparison.Ordinal));
+        Check("UP-03: the lookahead reuses only for THE SAME file entry",
+            lookaheadSource596.Contains("_runs.TryGetValue(mediaPath, out var run)", StringComparison.Ordinal));
         Check("UP-03: up to THREE file lists ahead, not only one",
             lookaheadSource596.Contains("private const int MaxCandidates = 3;", StringComparison.Ordinal)
             && lookaheadSource596.Contains(".Take(MaxCandidates)", StringComparison.Ordinal));
@@ -2852,7 +2852,7 @@ internal static class Program
             uploadSource596.Contains("using var leadTime = new ExtractionLookahead();", StringComparison.Ordinal)
             && uploadSource596.Contains("for (int itemIndex = 0; itemIndex < items.Count; itemIndex++)", StringComparison.Ordinal)
             && uploadSource596.Contains("await leadTime", StringComparison.Ordinal)
-            && uploadSource596.Contains("leadTime.Plan(candidates, _ffmpegPath, _logger, _config, runCt);", StringComparison.Ordinal)
+            && uploadSource596.Contains("leadTime.Plan(candidates, _api.ArchiveDiskCache, _ffmpegPath, _logger, _config, runCt);", StringComparison.Ordinal)
             && uploadSource596.Contains("candidates.Count < 3", StringComparison.Ordinal)
             && uploadSource596.Contains("QueueFilter != null && !QueueFilter.Contains(nextItem.Id.ToString())", StringComparison.Ordinal));
         Check("UP-03: an abort really terminates ffmpeg, not only the waiting",
@@ -6606,10 +6606,9 @@ internal static class Program
             $"{before784} entry/entries beforeNow, the broken one is not counted as a hit");
         string uploadSourceFile = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"));
         Check(
-            "CF-22: the run cache is gone — no RunWorkFiles left, and the upload configures the shared store",
+            "CF-22: the run cache is gone — no RunWorkFiles left, and the upload routes through the shared engine",
             !uploadSourceFile.Contains("RunWorkFiles", StringComparison.Ordinal)
-            && uploadSourceFile.Contains("Api.ExtractedTrackStore.TryGet(", StringComparison.Ordinal)
-            && uploadSourceFile.Contains("Api.ExtractedTrackStore.Put(", StringComparison.Ordinal)
+            && uploadSourceFile.Contains("FfmpegTools.ExtractFileTextsAsync(", StringComparison.Ordinal)
             && uploadSourceFile.Contains("_api.ArchiveDiskCache.Configure(", StringComparison.Ordinal)
             && !File.Exists(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "RunWorkFiles.cs")),
             "no run cache anymore, store set up");
@@ -9012,7 +9011,7 @@ internal static class Program
             "one of the marks in the member path is missing");
         Check(
             "UP-45: both lines name their numbers",
-            up1074.Contains("streams+disk {Mb:0.0} MB, {Hit} from disk, {Miss} missing", StringComparison.Ordinal)
+            up1074.Contains("streams+disk {Mb:0.0} MB, {Hit} from disk/engine, {Miss} missing", StringComparison.Ordinal)
             && up1074.Contains("check {Mb:0.0} MB, track {Nth}/{Count}", StringComparison.Ordinal),
             "one of the lines does not name the numbers");
         // UP-45: assignment between two tracks.

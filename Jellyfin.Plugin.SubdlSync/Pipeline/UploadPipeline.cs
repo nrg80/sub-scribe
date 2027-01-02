@@ -208,7 +208,7 @@ public sealed class UploadPipeline : IPackFiller
         int itemIndex,
         CancellationToken runCt)
     {
-        var candidates = new List<(string Path, List<int> Positions)>();
+        var candidates = new List<(string Path, string ItemId)>();
         for (int i = itemIndex + 1; i < items.Count && candidates.Count < 3; i++)
         {
             // QA-06: the slot carries path and identifier — the lookahead needs no object.
@@ -223,19 +223,36 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            var positions = TextSubtitlePositions(nextItem.Id);
-            if (positions.Count == 0)
+            if (!HasAnyTextSubtitleStream(nextItem.Id))
             {
                 continue;
             }
 
-            candidates.Add((nextItem.Path!, positions));
+            candidates.Add((nextItem.Path!, nextItem.Id.ToString("N")));
         }
 
         if (candidates.Count > 0)
         {
-            leadTime.Plan(candidates, _ffmpegPath, _logger, _config, runCt);
+            leadTime.Plan(candidates, _api.ArchiveDiskCache, _ffmpegPath, _logger, _config, runCt);
         }
+    }
+
+    /// <summary>
+    /// UP-03: quick existence check for the lookahead. The engine extracts every text track of the
+    /// file in one pass, so the lookahead only needs to know whether the file has at least one
+    /// non-external text subtitle stream.
+    /// </summary>
+    /// <param name="itemId">Candidate file.</param>
+    /// <returns>True when an internal text subtitle stream exists.</returns>
+    private bool HasAnyTextSubtitleStream(Guid itemId)
+    {
+        var streams = _mediaSourceManager.GetMediaStreams(itemId);
+        if (streams == null)
+        {
+            return false;
+        }
+
+        return streams.Any(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal && s.IsTextSubtitleStream);
     }
         /// <summary>
         /// Current postprocessing state for monitoring /Plugins/SubdlSync/PostprocessStatus.
@@ -1877,42 +1894,35 @@ public sealed class UploadPipeline : IPackFiller
             PhaseProbe.Mark(_logger, "head");
 
             // UP-03: either the brought-forward result of this file or a fresh extraction.
+            // QA-01/UP-02: the shared engine extracts every non-external text track of the file
+            // in one sweep and caches it; the upload path takes the dialogue positions it needs.
             var (extracted, batchExit, fromRunup) = await leadTime
-                .TakeOrExtractAsync(mediaPath, textPositions, _ffmpegPath, _logger, _config, runCt)
+                .TakeOrExtractAsync(mediaPath, item.Id.ToString("N"), _api.ArchiveDiskCache, _ffmpegPath, _logger, _config, runCt)
                 .ConfigureAwait(false);
             PhaseProbe.Mark(_logger, "extraction");
 
-            // When the one-pass call failed as a whole (non-zero exit, spawn error or
-            // exception), a null per stream is a SUSPICION, not a verdict — ffmpeg never
-            // got to write those files. Then every stream that came back empty is retried
-            // individually, because a partial loss would otherwise be recorded as a real
-            // extraction failure and the stream would be reported as failed forever.
-            // Exit 0 means ffmpeg read every requested stream and some simply carried no
-            // text: those nulls are verdicts and must NOT be retried.
-            bool retryPerStream = batchExit != 0;
+            // SR-09 now lives inside the engine: if the one-pass call exits non-zero, empty
+            // positions are retried individually and cached. A clean exit with empty positions is
+            // a real verdict (the track carries no text) and must not be retried.
             if (textPositions.Count > 0)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe] extraction: {Count} text stream(s) in ONE ffmpeg pass for {File} (exit {Exit}){Note}",
-                    textPositions.Count, Path.GetFileName(mediaPath), batchExit,
-                    retryPerStream ? " — per-stream retry for empty streams"
-                    : fromRunup ? " — from the look-ahead (UP-03)" : string.Empty);
+                    "[Sub Scribe] extraction: every text stream of {File} in ONE ffmpeg pass (exit {Exit}){Note}",
+                    Path.GetFileName(mediaPath), batchExit,
+                    fromRunup ? " — from the look-ahead (UP-03)" : string.Empty);
             }
 
             // UP-03: now bring the next steps forward. The extraction reads only one file and
             // writes text files into a temporary directory — everything that counts, sends or
             // writes to the store stays here in its place.
             //
-            // ADDENDUM 18.11.2026 („Definitely", after the measurement 2 of 26 hits): no longer only the
+            // ADDENDUM 18.11.2026 ("Definitely", after the measurement 2 of 26 hits): no longer only the
             // next file registered, but up to three. The head exit regularly skips
             // files whose tracks are settled in the store; a lookahead for exactly such a file was
             // wasted, and the next one that really ran started cold at ~8 s. The pump works
             // off the registrations one after another (never two ffmpeg at once) and throws away what
             // meanwhile falls out of the plan.
-            if (!retryPerStream)
-            {
-                ReportLeadTime(leadTime, items, itemIndex, runCt);
-            }
+            ReportLeadTime(leadTime, items, itemIndex, runCt);
 
             // Phase 1 candidates: (kind, stream/loose-data, lang, srtContent)
             // UP-16: HearingImpaired rides langs — SDH streams upload with hi=true.
@@ -1960,8 +1970,8 @@ public sealed class UploadPipeline : IPackFiller
                     }
 
                     // Detection needs the extracted text — defer resolution to phase 1;
-                    // mark via the placeholder and resolve after extraction below.
-                    lang = "UN"; // sentinel — resolved after ExtractSingleStreamAsync
+                    // mark via the placeholder and resolve after extraction via the shared engine below.
+                    lang = "UN"; // sentinel — resolved after ExtractFileTextsAsync
                 }
                 else
                 {
@@ -2074,18 +2084,10 @@ public sealed class UploadPipeline : IPackFiller
                     }
                 }
 
-                // QA-01: take the text from the one-pass extraction. Hit ffmpeg again only
-                // when that pass failed as a whole and this stream came back empty — the
-                // exit code decides, because an empty stream under a clean pass is a real
-                // verdict (the stream carries no text) and must not cost another read.
+                // QA-01: take the text from the shared one-pass extraction engine. The engine has
+                // already applied SR-09 fallbacks for empty positions when the sweep failed as a
+                // whole; here an empty string simply means the track carries no text.
                 string? srt = extracted.TryGetValue(subPos, out var fromPass) ? fromPass : null;
-                if (srt == null && retryPerStream)
-                {
-                    LogUtil.PerItem(_config.LogMode, _logger,
-                        "[Sub Scribe] per-stream retry after the failed one-pass call: {File} stream {Pos}",
-                        Path.GetFileName(mediaPath), subPos);
-                    srt = await ExtractSingleStreamAsync(mediaPath, subPos, runCt).ConfigureAwait(false);
-                }
 
                 if (string.IsNullOrEmpty(srt))
                 {
@@ -3207,27 +3209,6 @@ public sealed class UploadPipeline : IPackFiller
     /// the size floor and the content-hash dedup. Returns the reject reason
     /// (or null when the content passes) plus the computed content hash.
     /// </summary>
-
-    /// <summary>
-    /// UP-03: the subtitle positions of a file for the lookahead — the same selection as in the run
-    /// (<see cref="SidecarNaming.IsDialogueStream"/> against the unfiltered subtitle list, because
-    /// ffmpeg counts ALL subtitle tracks with <c>0:s:N</c>). Read-only, no store question: the
-    /// lookahead should extract exactly what the run needs next, but judge nothing.
-    /// </summary>
-    /// <param name="itemId">The file that would be next.</param>
-    /// <returns>The positions, ascending.</returns>
-    private List<int> TextSubtitlePositions(Guid itemId)
-    {
-        var allItems = _mediaSourceManager.GetMediaStreams(itemId)?
-            .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
-            .ToList() ?? new List<MediaStream>();
-
-        return allItems
-            .Select((stream, position) => (stream, position))
-            .Where(x => Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream(x.stream))
-            .Select(x => x.position)
-            .ToList();
-    }
 
     private string? ScreenContentQa(string srtContent, string lang, long runtimeMs, out string contentHash, out string? correctedLang, out bool qaFail)
     {
@@ -4691,69 +4672,6 @@ public sealed class UploadPipeline : IPackFiller
         return null;
     }
 
-        // SR-09: removed. This method took the external sidecar files into the track list and
-        // filtered only by text — exactly the counting that SR-09 fixed. Without a caller it was
-        // only a trap for the next change.
-
-    private async Task<string?> ExtractSingleStreamAsync(string mediaPath, int subIndex, CancellationToken ct)
-    {
-        string tempDir = Path.Combine(Path.GetTempPath(), "subdl-scribe", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        string tempSrt = Path.Combine(tempDir, $"stream{subIndex}.srt");
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                // ffmpeg 7.x: subtitle extraction needs an explicit codec (-c:s srt);
-                // -map 0:s:{subIndex} selects the Nth SUBTITLE stream (JF's per-type
-                // subtitle index matches ffmpeg's s:N numbering), NOT the container
-                // index — mixing them maps onto video/audio (exit 8 / no-stream errors).
-                FileName = _ffmpegPath,
-                Arguments = $"-y -loglevel error -i \"{mediaPath}\" -map 0:s:{subIndex} -c:s srt \"{tempSrt}\"",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false
-            };
-            using var proc = Process.Start(psi);
-            if (proc == null)
-            {
-                _logger.LogError("[Sub Scribe] ffmpeg failed to start for {File}", Path.GetFileName(mediaPath));
-                return null;
-            }
-
-            string stderr = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-            if (proc.ExitCode != 0 || !File.Exists(tempSrt))
-            {
-                _logger.LogError("[Sub Scribe] ffmpeg extraction failed for {File} stream {Idx}: exit={Exit}, stderr: {Err}",
-                    Path.GetFileName(mediaPath), subIndex, proc.ExitCode, stderr.Length <= 300 ? stderr : stderr[..300]);
-                return null;
-            }
-
-            return await File.ReadAllTextAsync(tempSrt, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("[Sub Scribe] ffmpeg extraction error for {File}: {Msg}", Path.GetFileName(mediaPath), ex.Message);
-            return null;
-        }
-        finally
-        {
-            // UP-02: always clean temp files (success AND failure)
-            try
-            {
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, recursive: true);
-                }
-            }
-            catch (Exception)
-            {
-                // cleanup best effort
-            }
-        }
-    }
-
     // SR-09: here stood a dead method that took the track list WITH the external
     // sidecar files and filtered only by text. Without a caller it was a trap for the next change.
 
@@ -5997,7 +5915,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
 // UP-02
-        var allTracks = new List<int>();
+        var tracksOfTheItems = new List<MediaStream>();
 
         // CF-20 (concept paper "pack building without file access", stage 1): per position the
         // content signature of the track. That way the text is found again even after a write into the
@@ -6007,138 +5925,74 @@ public sealed class UploadPipeline : IPackFiller
         {
             // SR-09: the same list as in the single path — without the sidecar files, otherwise
             // every position shifts by the number of .srt files next to the film.
-            var tracksOfTheItems = ContainerSubtitleStreams(item);
+            tracksOfTheItems = ContainerSubtitleStreams(item);
             for (int i = 0; i < tracksOfTheItems.Count; i++)
             {
                 signaturePerPosition[i] = Api.ExtractedTrackStore.SignatureOf(
                     tracksOfTheItems[i].Codec, tracksOfTheItems[i].Title, tracksOfTheItems[i].IsForced, tracksOfTheItems[i].IsDefault);
-                if (!tracksOfTheItems[i].IsExternal
-                    && Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream(tracksOfTheItems[i]))
-                {
-                    allTracks.Add(i);
-                }
             }
         }
         catch (Exception ex)
         {
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe] season pack filler: {File} — stream list for the one-pass extraction unavailable ({Msg}); this language is extracted on its own.",
+                "[Sub Scribe] season pack filler: {File} — stream list unavailable ({Msg}); the shared engine will probe the container.",
                 Path.GetFileName(mediaPath), ex.Message);
         }
 
-        if (allTracks.Count == 0)
-        {
-            allTracks = fillPositions.ToList();
-        }
+        // CF-22/QA-01/UP-02: the shared extraction engine reads the persistent store first.
+        // On a miss it extracts every non-external text track of the file in one ffmpeg pass and
+        // caches the result. SR-09 fallbacks for empty positions live inside the engine.
+        var (fileTexts, exit) = await FfmpegTools.ExtractFileTextsAsync(
+                mediaPath,
+                item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                _api.ArchiveDiskCache,
+                _config,
+                _logger,
+                ct,
+                tracksOfTheItems.Count > 0 ? tracksOfTheItems : null,
+                signaturePerPosition)
+            .ConfigureAwait(false);
 
         var cachedTexts = new Dictionary<int, string?>();
-        var missing = new List<int>();
         // UP-45: what the member path requests per episode — track list, disk, check.
         long allocMember = GC.GetTotalAllocatedBytes(false);
 
-        //  (28.11.2026): only the tracks of THIS language are looked up. Before, the
-        // loop ran over all dialogue tracks of the file, i.e. over 36 to 39 positions, of which exactly
-        // one was needed — and that again per language, because every call starts anew here.
-        // Measured in the run 05:43 to 06:32: 27,274 read accesses to 2,730 different texts.
-        // The bulk pass below still fetches all dialogue tracks at once (UP-02) and stores
-        // them, but only when one of the needed ones is missing.
+        int hits = 0;
+        int misses = 0;
         foreach (int position in fillPositions)
         {
-            // CF-22: instead of the run cache (UP-02) now the persistent store — the same track is not
-            // fetched through ffmpeg again on the next run. The key carries size, last
-            // write time and creation of the container, so a replaced file is a miss.
-            if (Api.ExtractedTrackStore.TryGet(
-                    _api.ArchiveDiskCache,
-                    item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
-                    mediaPath,
-                    position,
-                    signaturePerPosition.TryGetValue(position, out string? trackSignature) ? trackSignature : null,
-                    out string? onDisk)
-                && !string.IsNullOrWhiteSpace(onDisk))
+            if (fileTexts.TryGetValue(position, out string? text) && !string.IsNullOrWhiteSpace(text))
             {
-                cachedTexts[position] = onDisk;
+                cachedTexts[position] = text;
+                hits++;
             }
             else
             {
-                missing.Add(position);
+                cachedTexts[position] = null;
+                misses++;
             }
         }
 
         LogUtil.Detail(
             _logger,
-            "[Sub Scribe-Probe] member {Imdb} S{Season}E{Episode} [{Lang}] — streams+disk {Mb:0.0} MB, {Hit} from disk, {Miss} missing (UP-45)",
+            "[Sub Scribe-Probe] member {Imdb} S{Season}E{Episode} [{Lang}] — streams+disk {Mb:0.0} MB, {Hit} from disk/engine, {Miss} missing (UP-45)",
             imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
             (GC.GetTotalAllocatedBytes(false) - allocMember) / 1048576.0,
-            cachedTexts.Count, missing.Count);
+            hits, misses);
 
-        if (missing.Count > 0)
+        if (exit != 0 && fileTexts.Count > 0 && fileTexts.Values.All(string.IsNullOrWhiteSpace))
         {
-            var (extracted, exit) = await FfmpegTools
-                .ExtractAllAsync(_ffmpegPath, mediaPath, allTracks, _logger, _config, ct)
-                .ConfigureAwait(false);
-
-// SR-09
-            if (exit != 0)
-            {
-                var empty = extracted.Where(x => string.IsNullOrWhiteSpace(x.Value)).Select(x => x.Key).ToList();
-                int followedUp = 0;
-                foreach (int position in empty)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var (singleResult, exitSingle) = await FfmpegTools
-                        .ExtractAllAsync(_ffmpegPath, mediaPath, new[] { position }, _logger, _config, ct)
-                        .ConfigureAwait(false);
-                    followedUp++;
-                    if (exitSingle == 0)
-                    {
-                        extracted[position] = singleResult.TryGetValue(position, out string? text) ? text : null;
-                    }
-                }
-
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} — the one-pass extraction exited {Exit}; {Count} empty position(s) retried one by one, {Still} still empty. What stays empty here is no verdict about the content (SR-09).",
-                    imdbId, season, episode, exit, followedUp,
-                    extracted.Count(x => string.IsNullOrWhiteSpace(x.Value)));
-            }
-
-            foreach (var pair in extracted)
-            {
-                cachedTexts[pair.Key] = pair.Value;
-                if (!string.IsNullOrWhiteSpace(pair.Value))
-                {
-                    Api.ExtractedTrackStore.Put(
-                        _api.ArchiveDiskCache,
-                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
-                        mediaPath,
-                        pair.Key,
-                        signaturePerPosition.TryGetValue(pair.Key, out string? signatureOnStore) ? signatureOnStore : null,
-                        pair.Value);
-                }
-            }
-
-            if (exit != 0 && extracted.Count > 0 && extracted.Values.All(string.IsNullOrWhiteSpace))
-            {
-                // The whole pass failed and the individual query saved nothing: that is
-                // a circumstance of the run, not a finding about the file. The coordinator may derive no
-                // store marker from it (UP-23/SR-09).
-                LastFillInconclusive = true;
-            }
-
-            LogUtil.Normal(
-                _logger,
-                "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} — one pass over the file: {Count} text track(s) extracted, kept for every language of this run (UP-02).",
-                imdbId, season, episode, extracted.Count(k => !string.IsNullOrWhiteSpace(k.Value)));
+            // The whole pass failed and the individual fallback saved nothing: that is
+            // a circumstance of the run, not a finding about the file. The coordinator may derive no
+            // store marker from it (UP-23/SR-09).
+            LastFillInconclusive = true;
         }
 
-        foreach (int position in fillPositions)
-        {
-            if (!cachedTexts.ContainsKey(position))
-            {
-                cachedTexts[position] = null;
-            }
-        }
+        LogUtil.Normal(
+            _logger,
+            "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} — shared engine over the file: {Count} text track(s) available, kept for every language of this run (UP-02).",
+            imdbId, season, episode, fileTexts.Count(k => !string.IsNullOrWhiteSpace(k.Value)));
 
         long allocatedBeforeCheck = GC.GetTotalAllocatedBytes(false);
         for (int attempt = 0; attempt < fillPositions.Count; attempt++)

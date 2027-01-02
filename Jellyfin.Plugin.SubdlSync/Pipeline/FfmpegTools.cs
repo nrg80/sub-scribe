@@ -398,6 +398,10 @@ public static class FfmpegTools
     /// <param name="ct">Cancellation token.</param>
     /// <param name="knownStreams">Optional already-known subtitle streams. When provided, no extra
     /// ffprobe call is used to discover positions; otherwise the container is probed once.</param>
+    /// <param name="signatures">Optional pre-computed content signatures per position. When a
+    /// position is present here, the value is used instead of recomputing it from the stream
+    /// metadata. This lets callers (e.g. the pack filler) preserve the signature they already
+    /// built for cache lookup without a second pass.</param>
     /// <returns>Extracted texts per subtitle-relative position plus the ffmpeg exit code.</returns>
     public static async Task<(Dictionary<int, string?> Texts, int ExitCode)> ExtractFileTextsAsync(
         string mediaPath,
@@ -406,7 +410,8 @@ public static class FfmpegTools
         PluginConfiguration config,
         ILogger logger,
         CancellationToken ct,
-        IReadOnlyList<MediaStream>? knownStreams = null)
+        IReadOnlyList<MediaStream>? knownStreams = null,
+        IReadOnlyDictionary<int, string?>? signatures = null)
     {
         var texts = new Dictionary<int, string?>();
         int exitCode = 0;
@@ -425,7 +430,8 @@ public static class FfmpegTools
                     continue;
                 }
 
-                string? sig = Api.ExtractedTrackStore.SignatureOf(
+                string? sig = signatures != null && signatures.TryGetValue(pos, out string? provided) ? provided : null;
+                sig ??= Api.ExtractedTrackStore.SignatureOf(
                     s.Codec, s.Title, Registry.SidecarNaming.IsForcedStream(s), s.IsDefault);
                 positions.Add((pos, sig));
             }
@@ -445,7 +451,8 @@ public static class FfmpegTools
                     continue;
                 }
 
-                string? sig = Api.ExtractedTrackStore.SignatureOf(track.Codec, track.Title, track.Forced, false);
+                string? sig = signatures != null && signatures.TryGetValue(track.Position, out string? provided) ? provided : null;
+                sig ??= Api.ExtractedTrackStore.SignatureOf(track.Codec, track.Title, track.Forced, false);
                 positions.Add((track.Position, sig));
             }
         }
@@ -502,7 +509,79 @@ public static class FfmpegTools
             }
         }
 
+        // SR-09: if the one-pass call failed as a whole, every still-empty position is retried
+        // individually. A position already filled from the cache or the sweep is not touched,
+        // so cached positions never trigger a second extraction.
+        if (exitCode != 0)
+        {
+            texts = await RetryEmptyPositionsAsync(
+                    ffmpegPath, mediaPath, itemId, trackCache, positions, texts, exitCode, logger, config, ct)
+                .ConfigureAwait(false);
+        }
+
         return (texts, exitCode);
+    }
+
+    /// <summary>
+    /// SR-09: the shared extraction engine's fallback. When the one-pass ffmpeg call exits
+    /// non-zero, empty positions are suspicious rather than verdicts — ffmpeg may never have
+    /// reached them. This method retries each empty position alone and caches any text it
+    /// manages to retrieve.
+    /// </summary>
+    /// <param name="ffmpegPath">Resolved ffmpeg binary.</param>
+    /// <param name="mediaPath">Container file.</param>
+    /// <param name="itemId">Optional media item id.</param>
+    /// <param name="trackCache">Shared persistent store.</param>
+    /// <param name="positions">Positions and signatures the engine is working on.</param>
+    /// <param name="texts">Current texts after the sweep.</param>
+    /// <param name="sweepExitCode">Exit code of the failed one-pass call.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="config">Configuration.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Updated texts dictionary.</returns>
+    private static async Task<Dictionary<int, string?>> RetryEmptyPositionsAsync(
+        string ffmpegPath,
+        string mediaPath,
+        string? itemId,
+        Api.ArchiveDiskCache? trackCache,
+        List<(int Position, string? Signature)> positions,
+        Dictionary<int, string?> texts,
+        int sweepExitCode,
+        ILogger logger,
+        PluginConfiguration config,
+        CancellationToken ct)
+    {
+        var empty = positions
+            .Where(p => string.IsNullOrWhiteSpace(texts.TryGetValue(p.Position, out string? t) ? t : null))
+            .ToList();
+
+        if (empty.Count == 0)
+        {
+            return texts;
+        }
+
+        LogUtil.PerItem(
+            config.LogMode,
+            logger,
+            "[Sub Scribe] extraction: one-pass exit {Exit}; retrying {Count} empty stream(s) individually (SR-09)",
+            sweepExitCode,
+            empty.Count);
+
+        foreach (var (pos, sig) in empty)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (singleResult, singleExit) = await ExtractAllAsync(
+                    ffmpegPath, mediaPath, new[] { pos }, logger, config, ct)
+                .ConfigureAwait(false);
+
+            if (singleExit == 0 && singleResult.TryGetValue(pos, out string? text) && !string.IsNullOrWhiteSpace(text))
+            {
+                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, pos, sig, text);
+                texts[pos] = text;
+            }
+        }
+
+        return texts;
     }
 
     /// <summary>

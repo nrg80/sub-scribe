@@ -17,30 +17,31 @@ A media file is upload material when it holds at least one text subtitle stream 
 - `hi` is the ISO 639-1 code for Hindi, not a marker — a `.hi.srt` file is a Hindi subtitle.
 - The hearing-impaired flag is part of the identity in both upload and download areas.
 
-## UP-02 — Extraction working directory
+## UP-02 — One extraction and cache per file
 
-Extraction runs in a per-run working directory outside the media library. The directory and its files are removed on every exit — after success, after failure and after cancellation — and a leftover file never fails a subsequent run. A requested track index that does not exist does not abort extraction; it yields no track, and an empty track is booked as a real failure.
+Every upload path — the single-file loop and the season-pack filler — extracts a file through the shared engine `FfmpegTools.ExtractFileTextsAsync`. The engine reads the persistent track cache first; on a miss it runs exactly one ffmpeg sweep over every non-external text subtitle stream of the file and writes every extracted text back to the cache. No caller builds its own cache, runs its own sweep, or probes tracks individually in the happy path.
 
-**Why** — Because a transient working area must leave the library untouched and recover cleanly from missing or empty tracks.
+**Why** — Because two upload paths extracting the same file independently wastes ffmpeg passes and disk bandwidth, and a single persistent cache lets later runs skip extraction entirely.
 
-**Ohne Test** — No dedicated test — the temporary working directory is cleaned inside every real run; its exact lifecycle is only observable in operation.
+**Ohne Test** — No dedicated test — the exact cache-hit ratio is only observable in a real run; the structural tests verify that all callers route through the engine.
 
 **Details** —
-- Working folder: `<Temp>/subdl-scribe/run-<timestamp>-<id>`.
-- One file per episode/language/variant/track, for example `tt1234567_s01e02_de_hi_p2.srt`.
-- The folder is deleted at the end of the run; leftovers older than two days are cleared by the next run start.
-- There is no persistent text store, no cap and no cleanup task.
+- Working folder: `<Temp>/subdl-scribe/run-<timestamp>-<id>` still exists as a transient extraction area.
+- The persistent store is `ExtractedTrackStore` under the download cache's retention and ceiling (CF-22).
+- A replaced or remuxed container is a cache miss because its size/timestamps change.
+- The engine accepts an optional pre-computed signature per position so callers (e.g. the pack filler) do not rebuild the key.
+- SR-09 per-stream fallbacks live inside the engine, not in the upload loop or filler.
 
 ## UP-03 — Extraction pacing
 
-Extraction stays one file ahead of the sender, with at most one ffmpeg process running at any time. The pack loop reports progress continuously so the run monitor does not treat it as stalled.
+Extraction stays one file ahead of the sender, with at most one ffmpeg process running at any time. The pack loop reports progress continuously so the run monitor does not treat it as stalled. The lookahead registers the next up to three files that need work and calls the shared engine for each; the engine extracts every text position, so the lookahead does not select positions itself.
 
 **Why** — Because preparing the next file while the current one sends keeps the rate bounded by transmission rather than by preparation time, and a silent loop would be aborted as dead.
 
 **Details** —
-- One lookahead file, memory cost equals the text of one file.
-- `MeldeVorlauf` registers the next up to three files that really need work.
-- Before a fresh extraction, `ExtractionLookahead.Freigeben()` releases the pump; afterwards the plan registers anew — never two ffmpeg at once.
+- Up to three lookahead files; memory cost equals the text of at most three files.
+- `ReportLeadTime` registers the next up to three files that really need work.
+- Before a fresh extraction, `ExtractionLookahead.Release()` releases the pump; afterwards the plan registers anew — never two ffmpeg at once.
 - The run monitor aborts after six minutes without a sign of life; the pack loop reports every episode it reads.
 
 ## UP-04 — Queue scope and search economy
@@ -639,6 +640,7 @@ Each upload object logs heap size and held row counts at section boundaries. The
 - The gap between two tracks logs allocated MB in the gap and in the chain itself.
 - A pack member logs allocated bytes during stream list/disk read and during the chosen-track check.
 - The member check logs normalise/quality gate and hash/proof separately.
+- The pack member accounting line reports how many tracks came from cache/engine and how many were missing, because the shared engine now serves both the single path and the pack filler.
 - Every download search and fetch logs source, target, duration, allocated MB and, for fetches, delivered bytes.
 
 ## UP-46 — Expensive helper lifetime

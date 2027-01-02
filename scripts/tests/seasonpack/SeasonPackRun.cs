@@ -875,15 +875,21 @@ internal static class Program
         Check(coordinatorSrc.Contains("go up as singles after this pass"),
             "UP-21: the skip messages carry the real state of the season, not a guess");
 
-        // ── UP-02: the fill works via files in the run folder, not via the store ────────
-        // CF-20: the call now carries the track signature and spans multiple lines — the anchor checks
-        // therefore the call itself and the signature, not the old single-line form.
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(")
-                && uploadSrc.Contains("signaturePerPosition.TryGetValue(position"),
-            "CF-22: the fill reads a track out of the shared store instead of extracting it again");
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.Put(")
-                && uploadSrc.Contains("signaturePerPosition.TryGetValue(pair.Key"),
-            "CF-22: an extracted track is written to the shared store and survives the run");
+        // ── UP-02/QA-01/CF-22: the fill uses the shared extraction engine ──────────────
+        // The engine reads the persistent store first, sweeps every text track on a miss,
+        // and writes results back. The filler therefore no longer calls TryGet/Put directly.
+        Check(uploadSrc.Contains("FfmpegTools.ExtractFileTextsAsync(")
+                && uploadSrc.Contains("tracksOfTheItems.Count > 0 ? tracksOfTheItems : null"),
+            "UP-02/QA-01: the fill calls the shared extraction engine with the container stream list");
+        Check(uploadSrc.Contains("signaturePerPosition)")
+                && uploadSrc.Contains("var (fileTexts, exit) = await FfmpegTools.ExtractFileTextsAsync("),
+            "CF-20: the fill passes its pre-computed content signatures into the engine");
+        Check(!uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(")
+              || !uploadSrc.Contains("signaturePerPosition.TryGetValue(position"),
+            "CF-22: the filler no longer reads the store directly per position");
+        Check(!uploadSrc.Contains("Api.ExtractedTrackStore.Put(")
+              || !uploadSrc.Contains("signaturePerPosition.TryGetValue(pair.Key"),
+            "CF-22: the filler no longer writes the store directly per position");
         Check(!uploadSrc.Contains("_fillTextCache") && !uploadSrc.Contains("_ownTexts"),
             "UP-02: no in-memory text cache and no persistent store");
         Check(!uploadSrc.Contains("Enumerable.Range(0, subtitleStreams.Count)"),

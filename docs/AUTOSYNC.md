@@ -97,8 +97,8 @@ fail-open — any read or write error is a miss — and it never touches the sta
 ## 4. Where the reference track comes from
 
 Both references come out of the house caches, so a candidate does not pay for them twice (DL-19).
-The subtitle track is read through `ExtractedTrackStore`; on a miss, **all** subtitle tracks are
-read in one ffmpeg pass and every one is stored. A single extraction used to cost 14.9 to 30.2 s. In
+The subtitle track is read through `ExtractedTrackStore`; on a miss, **all non-external text subtitle tracks**
+are read in one ffmpeg pass and every one is stored. A single extraction used to cost 14.9 to 30.2 s. In
 a measured run of eleven titles the fit fell from 268.9 s to 120.5 s, and the whole run from 424.9 s
 to 286.4 s.
 

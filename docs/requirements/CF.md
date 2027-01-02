@@ -251,15 +251,16 @@ A detected language is stored in the store. With the language-code switch on, th
 
 ## CF-22 — Extracted-track cache
 
-An extracted track outlives the run in the shared cache folder under the download cache's retention and ceiling. Each entry is named from the item, track position, container size and timestamps without a content hash, holds one subtitle under a fixed member name and stamp, and is stored only after the pair verdict lets it through. Every cache operation logs a debug line.
+An extracted track outlives the run in the shared cache folder under the download cache's retention and ceiling. Each entry is named from the item, track position, container size and timestamps without a content hash, holds one subtitle under a fixed member name and stamp, and is stored only after the pair verdict lets it through. Every cache operation logs a debug line. The cache is read by the shared extraction engine before any ffmpeg pass and is written by the engine after a sweep. Both upload and download use the same store, so a track extracted during an upload is available to later download gates without a second pass.
 
-**Why** — because a track cache avoids repeated ffmpeg passes on a host where disk stalls dominate, while a content hash would cost as much as a miss.
+**Why** — because a track cache avoids repeated ffmpeg passes on a host where disk stalls dominate, while a content hash would cost as much as a miss. Sharing the same cache across upload and download removes the last duplicate extractions.
 
 **Details**
 - The entry namespace is separate from stored archives.
 - A replaced or remuxed container is a miss because its size changes.
 - The ZIP is unpacked in memory on access and keeps nothing on disk; an entry that will not unpack is removed, not repaired.
 - The archive is not remembered in memory; each call reads from the disk cache or fetches once.
+- Callers may pass a pre-computed content signature per position; when present it is part of the key, otherwise the engine builds the signature from stream metadata.
 - Cache debug lines cover: on (folder, retention, size), hit (key, bytes, age, state), miss, refused store with reason, trim and purge.
 
 ## CF-23 — Diagnostics memory and read-only reader
