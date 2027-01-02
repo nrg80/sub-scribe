@@ -3152,6 +3152,18 @@ def main():
           and ".subdl-source-serves" in page_src,
           "Kennzeichen aus den Faehigkeiten, nicht aus dem Namen")
 
+    # SR-44 / SR-43 (Konzept bestaetigt 02.01.2027): volle Domain als externer Link neben dem Tag,
+    # aus displayName abgeleitet, keine hartkodierte Domain-Liste, kein neuer Text im Reiterstreifen.
+    check("SR-44/SR-43: the card head links the full domain next to the tag",
+          "function subdlSourceDomain(entry)" in quellen
+          and "domain = name.trim().toLowerCase()" in quellen
+          and "a.href = 'https://' + domain;" in quellen
+          and "a.target = '_blank';" in quellen
+          and "a.rel = 'noopener noreferrer';" in quellen
+          and "head.appendChild(domainLink);" in quellen
+          and "#SubdlSyncConfigPage .subdl-source-domain" in page_src,
+          "Domain-Link aus displayName, extern geoeffnet, neben dem Tag")
+
     # ST-34 (Ansage 23.11.2026): "Und die ampeln bitte tmdb an oberste Stelle" — die Status-Ampeln
     # stehen in der Reihenfolge, in der ein Nutzer sie braucht: erst der Schlüssel, ohne den nichts
     # laeuft (TMDb), dann die Konten, dann die Erreichbarkeit der beiden Webseiten. Die Reihenfolge

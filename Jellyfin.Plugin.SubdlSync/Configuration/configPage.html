@@ -1121,6 +1121,8 @@
         .subdl-source-serves { margin-left: 0.5em; padding: 0.05em 0.5em; border-radius: 0.7em;
             border: 1px solid rgba(255,255,255,0.25); font-size: 0.78em; opacity: 0.8;
             white-space: nowrap; }
+        #SubdlSyncConfigPage .subdl-source-domain { font-size: 0.78em; opacity: 0.75;
+            white-space: nowrap; color: #9aa0a6; }
         .subdl-order-row { display: flex; align-items: center; gap: 0.5em; padding: 0.2em 0; }
         /* ST-32: die Pfeile stehen rechts — der freie Raum liegt VOR dem ersten Pfeil. */
         .subdl-order-row .subdl-order-move:first-of-type { margin-left: auto; }
@@ -3273,6 +3275,24 @@ workers.forEach(function (w) {
                 return tag;
             }
 
+            // Domain-Link aus dem Anzeigenamen, falls dieser wie eine Domain aussieht.
+            // Keine hartkodierte Liste — jede Quelle bringt ihren displayName selbst mit.
+            function subdlSourceDomain(entry) {
+                var name = entry.displayName;
+                if (!name || typeof name !== 'string') { return null; }
+                var domain = name.trim().toLowerCase();
+                if (!domain || domain.indexOf(' ') >= 0) { return null; }
+                if (!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(domain)) { return null; }
+                var a = document.createElement('a');
+                a.className = 'subdl-source-domain';
+                a.href = 'https://' + domain;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.textContent = name;
+                a.title = 'Open ' + domain + ' in a new tab';
+                return a;
+            }
+
             function subdlSourceRenderCard(entry) {
                 var card = document.createElement('div');
                 card.className = 'subdl-source-card';
@@ -3292,6 +3312,11 @@ workers.forEach(function (w) {
                 // nicht aus ihrem Namen — deshalb steht sie auch als Variable im Endpunkt.
                 var art = subdlSourceServes(entry);
                 if (art) { head.appendChild(art); }
+
+                // SR-44 / SR-43: volle Domain als externer Link neben dem Tag, aus displayName abgeleitet,
+                // keine hartkodierte Liste, kein neuer Text im Reiterstreifen.
+                var domainLink = subdlSourceDomain(entry);
+                if (domainLink) { head.appendChild(domainLink); }
 
                 // Betreiberbefund 25.11.2026 ("3x on/off ist ein bisschen viel auf einer seite.
                 // Vorschlag: als Ampel aus der tabauswahl raus"): der Zustand steht NICHT mehr im

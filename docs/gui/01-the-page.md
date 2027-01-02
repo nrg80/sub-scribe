@@ -83,13 +83,15 @@ Under **Upload → General**, `Relaxed reup protection` is on by default. When i
 
 The cards stand behind one tab per source, not stacked one below the other (CF-14). Each tab
 carries the source's short name as its label; the full name lives in the tooltip and the card head
-while its card, light and status row say `subsource.net` (SR-29). Exactly one card is visible, the
-first tab open when the page is drawn, and the strip carries the source name and a dot once the
-source is configured, so one glance says which sources run. Switching hides the other cards but
-keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their
-result line. The values live in one file per source beside the plugin data, not in the page and not
-in the plugin database, and the addresses come from the clients' constants, never from a second
-hand-typed copy (§22).
+while its card, light and status row say `subsource.net` (SR-29). The card head links the full
+domain next to the Movies/TV shows tag, opening it externally with `target="_blank"` and
+`rel="noopener noreferrer"`; the link text and target are taken from the source's own `displayName`,
+with no hard-coded domain list. Exactly one card is visible, the first tab open when the page is
+drawn, and the strip carries the source name and a dot once the source is configured, so one glance
+says which sources run. Switching hides the other cards but keeps them in the document, with their
+values, their `VisibleWhen`, their own `Save` and their result line. The values live in one file per
+source beside the plugin data, not in the page and not in the plugin database, and the addresses come
+from the clients' constants, never from a second hand-typed copy (§22).
 
 The endpoint order stands under the strip, below the cards (SR-43). What a source is and can comes first, the order in
 which the sources are asked second. `Endpoint order` is no sort of the hits. It is the order in which the sources are asked, and
