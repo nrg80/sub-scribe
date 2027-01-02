@@ -129,9 +129,10 @@ subf2m.co, addic7ed.com, yts-subs.com and wyzie.io, which have no upload route.
 Every source whose upload switch is on is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
 consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
 default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
-switched off, not configured, already holding that subtitle, or not allowed to take it. A subtitle that
-came out of a download never travels to another source. The quality gates and the duplicate protection
-work here exactly as they do on the download side.
+switched off, not configured, already holding that subtitle, or not allowed to take it. A downloaded
+and auto-synced subtitle may, by default, also be uploaded to other sources — just never back to the
+source it came from. The quality gates and the duplicate protection work here exactly as they do on
+the download side.
 
 ## Build
 

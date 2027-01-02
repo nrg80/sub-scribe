@@ -4838,22 +4838,21 @@ public sealed class DownloadPipeline : IDisposable
         // whose candidates were all rejected and whose QA budget is spent is closed for this cycle,
         // which is informative, not a give-up (DL-27: no expiry, no retry budget as a brake).
         //
-        // TM-16 (finding 15.11.2026, first movie run on jf-test — NOT changed, decision open):
-        // the line says "closed by the QA budget", but `closedLangs` has exactly TWO sources — the
+        // TM-16 (finding 15.11.2026, first movie run on jf-test — wording changed 02.01.2027):
+        // the line used to say "closed by the QA budget", but `closedLangs` has exactly TWO sources — the
         // exit "not available" above and the branch `if (savedAny)` below. In a dry run the
         // dry-run branch sets `savedAny = true` (UP-25, "would have saved") and thus runs into the same
         // branch: the language counts as closed although NOTHING was loaded and no QA gate was asked.
         // Measured in the run 22:12: store without a single `rejected_candidates` line for the movie,
         // run balance "1 would have saved … 0 lang not available" — and still this line with "1".
-        // Whoever reads "QA budget" here looks for a QA error counter that does not exist. What the line
-        // means is "this language is done for this run" (would-save, saved or not
-        // available); the reason stands in the line one level up.
+        // Whoever reads "settled" here asks what closed the language; the reason (saved,
+        // would-save or not available) stands in the line one level up.
         if (!_stopRunNoSources && missing.Count > 0 && missing.All(l => closedLangs.Contains(l)))
         {
             LogUtil.PerItem(
                 _config.LogMode,
                 _logger,
-                "[Sub Scribe-D] {File} — {Count} language(s) closed by the QA budget this run; nothing left to search",
+                "[Sub Scribe-D] {File} — {Count} language(s) settled this run; nothing left to search",
                 Path.GetFileName(mediaPath),
                 missing.Count);
         }
