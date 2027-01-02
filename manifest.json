@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.5.2",
-        "changelog": "v12.4.5.2: the download QA-fail statistics row now reads \"Downloads: QA fails not saved\", matching the upload row",
+        "version": "12.4.5.3",
+        "changelog": "v12.4.5.3: embedded text tracks now pass the download gates (a failing track leaves the language open, the fit uses only a healthy first text track and never a forced one), fitted subtitles (slots 01-49) may upload to other sources than the one they came from (switch \"Relaxed reup protection\", default on), one ffmpeg sweep per file feeds seeder, fit and upload from a shared track cache, tvsubtitles single downloads are cached, and each source card links its domain",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.2-dev/Jellyfin.Plugin.SubdlSync_12.4.5.2.zip",
-        "checksum": "7712a0ffa5bdc2b3eb2abb15b752a1d0",
-        "timestamp": "2027-01-02T02:29:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.3-dev/Jellyfin.Plugin.SubdlSync_12.4.5.3.zip",
+        "checksum": "c2b73838e247385f891d9e513991b6a0",
+        "timestamp": "2027-01-02T08:15:46Z"
       }
     ]
   }
