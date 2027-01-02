@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.5.7",
-        "changelog": "v12.4.5.7: a downloaded and auto-synced sidecar may go to other sources (sidecar path follows relaxed reup protection per source instead of the blanket UP-19 lock; strict mode and packs unchanged)",
+        "version": "12.4.5.8",
+        "changelog": "v12.4.5.8: one fitted sidecar in slots 01-49 closes its (language, hearing-impaired) pair — the pair is no longer searched and no second slot is written for it (DL-33)",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.7-dev/Jellyfin.Plugin.SubdlSync_12.4.5.7.zip",
-        "checksum": "162da9678fc320e158a305e26a54774e",
-        "timestamp": "2027-01-02T10:40:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.8-dev/Jellyfin.Plugin.SubdlSync_12.4.5.8.zip",
+        "checksum": "61665bc35dc47059b1f8b80396309a59",
+        "timestamp": "2027-01-02T11:50:21Z"
       }
     ]
   }
