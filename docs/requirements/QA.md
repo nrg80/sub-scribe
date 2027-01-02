@@ -4,14 +4,18 @@ This area governs how subtitle streams are extracted, decoded, queued, validated
 
 ## QA-01 — Single ffmpeg pass per file
 
-The ffmpeg pass runs once per file for all of its text subtitle streams, extracting all streams in a single invocation into a temp folder using repeated `-map 0:s:N -c:s srt -f srt` output pairs. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index. Exit 0 with an empty result means the stream carries no text and is a final verdict. A non-zero exit means the whole pass failed and each empty stream is retried once with a per-stream call. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason.
+The ffmpeg pass runs once per file identity for every non-external text subtitle stream of that file. A central helper, `FfmpegTools.ExtractFileTextsAsync`, collects all text positions — including forced tracks — and extracts them in a single invocation with repeated `-map 0:s:N -c:s srt -f srt` output pairs. The extracted texts are shared through `ExtractedTrackStore` and keyed by item identifier, media path and stream position. If every text position is already cached with real content, no ffmpeg process starts; if any position is missing, ONE sweep over all text positions of the file is run and every extracted text is written to the store.
 
-**Why** — Because a settled or fully discarded entry has no extractable work left, and correct subtitle-relative indexing prevents extraction of the wrong stream type.
+Bitmap streams (PGS, VobSub, DVB bitmap and similar) stay outside the sweep. Stream positions are subtitle-relative (`0:s:N`), and no trailing `?` is used on the index. Exit 0 with an empty result means the stream carries no text and is a final verdict. A non-zero exit means the whole pass failed and each empty stream is retried once with a per-stream call. A settled entry ends before the ffmpeg pass, and an entry ends before extraction when every text position carries a discard reason. The helper is called by the language-tag gate (`LanguageTagGate`), the embedded download gate (`EmbeddedGate`) and the subtitle-fit reference (`EmbeddedSubtitleReference`); none of them extracts on its own.
+
+**Why** — Because one file should not be decoded three times in the same scan, and a shared store makes the first caller pay the extraction cost while every later caller reads from cache.
 
 **Ohne Test** — The single ffmpeg pass is an extraction optimisation; it is exercised indirectly by extraction tests, but the exact invocation count is not asserted.
 
 **Details** —
 - The single invocation uses one input and repeated output pairs.
+- A full cache hit costs zero ffmpeg calls; a partial miss still sweeps every text position once.
+- Forced tracks are extracted with the sweep but are not measured by the dialogue gates (ST-07).
 - A failed whole pass causes the caller to retry empty streams one at a time.
 - A settled item logs "item settled before extraction".
 

@@ -12,9 +12,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
@@ -369,6 +371,160 @@ public static class FfmpegTools
         {
             DeleteDirectoryBestEffort(tempDir);
         }
+    }
+
+    /// <summary>
+    /// DL-26/QA-01/CACHING: extracts every non-external text subtitle track of one file in a
+    /// single ffmpeg pass and shares the result through <see cref="ExtractedTrackStore"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Why one helper: the language-tag gate, the embedded download gate and the fit reference
+    /// all used to extract the same file on their own. A cache hit on every position means no
+    /// ffmpeg call at all; a single missing position triggers ONE sweep over all text positions,
+    /// and every extracted text is written to the store for the next caller.
+    /// </para>
+    /// <para>
+    /// Positions are subtitle-relative (the same numbering ffmpeg uses with <c>0:s:N</c>) and
+    /// cover every non-external text track, including forced tracks. Bitmap tracks stay outside,
+    /// and forced tracks are left to the caller to ignore (ST-07).
+    /// </para>
+    /// </remarks>
+    /// <param name="mediaPath">Container to read.</param>
+    /// <param name="itemId">Item identifier for the cache key; null disables caching.</param>
+    /// <param name="trackCache">Shared extraction cache; null disables caching.</param>
+    /// <param name="config">Plugin configuration; also resolves the ffmpeg path.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="knownStreams">Optional already-known subtitle streams. When provided, no extra
+    /// ffprobe call is used to discover positions; otherwise the container is probed once.</param>
+    /// <returns>Extracted texts per subtitle-relative position plus the ffmpeg exit code.</returns>
+    public static async Task<(Dictionary<int, string?> Texts, int ExitCode)> ExtractFileTextsAsync(
+        string mediaPath,
+        string? itemId,
+        Api.ArchiveDiskCache? trackCache,
+        PluginConfiguration config,
+        ILogger logger,
+        CancellationToken ct,
+        IReadOnlyList<MediaStream>? knownStreams = null)
+    {
+        var texts = new Dictionary<int, string?>();
+        int exitCode = 0;
+
+        string ffmpegPath = ResolvePath(config, logger);
+
+        // Determine the non-external text positions of this file.
+        var positions = new List<(int Position, string? Signature)>();
+        if (knownStreams != null)
+        {
+            for (int pos = 0; pos < knownStreams.Count; pos++)
+            {
+                MediaStream s = knownStreams[pos];
+                if (s.Type != MediaStreamType.Subtitle || s.IsExternal || !s.IsTextSubtitleStream)
+                {
+                    continue;
+                }
+
+                string? sig = Api.ExtractedTrackStore.SignatureOf(
+                    s.Codec, s.Title, Registry.SidecarNaming.IsForcedStream(s), s.IsDefault);
+                positions.Add((pos, sig));
+            }
+        }
+        else
+        {
+            var inventory = await ReadSubtitleInventoryAsync(ffmpegPath, mediaPath, logger, ct).ConfigureAwait(false);
+            if (inventory == null)
+            {
+                return (texts, -1);
+            }
+
+            foreach (var track in inventory)
+            {
+                if (!IsTextSubtitleCodec(track.Codec))
+                {
+                    continue;
+                }
+
+                string? sig = Api.ExtractedTrackStore.SignatureOf(track.Codec, track.Title, track.Forced, false);
+                positions.Add((track.Position, sig));
+            }
+        }
+
+        if (positions.Count == 0)
+        {
+            return (texts, 0);
+        }
+
+        // If every position is already in the store with real text, return without ffmpeg.
+        bool allCached = true;
+        foreach (var (pos, sig) in positions)
+        {
+            if (!Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, pos, sig, out string? cached)
+                || string.IsNullOrWhiteSpace(cached))
+            {
+                allCached = false;
+                break;
+            }
+        }
+
+        if (allCached)
+        {
+            foreach (var (pos, sig) in positions)
+            {
+                if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, pos, sig, out string? cached)
+                    && !string.IsNullOrWhiteSpace(cached))
+                {
+                    texts[pos] = cached;
+                }
+            }
+
+            return (texts, 0);
+        }
+
+        // One ffmpeg pass over all text positions of the file.
+        var subIndices = positions.Select(p => p.Position).ToList();
+        (Dictionary<int, string?> extracted, int exit) = await ExtractAllAsync(
+                ffmpegPath, mediaPath, subIndices, logger, config, ct)
+            .ConfigureAwait(false);
+        exitCode = exit;
+
+        foreach (var (pos, sig) in positions)
+        {
+            extracted.TryGetValue(pos, out string? text);
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, pos, sig, text);
+                texts[pos] = text;
+            }
+            else
+            {
+                texts[pos] = null;
+            }
+        }
+
+        return (texts, exitCode);
+    }
+
+    /// <summary>
+    /// True when a subtitle codec carries text rather than bitmap pixels.
+    /// </summary>
+    /// <param name="codec">ffmpeg codec_name of the stream.</param>
+    /// <returns>True for text codecs; false for PGS, VobSub, DVB bitmap and similar.</returns>
+    private static bool IsTextSubtitleCodec(string? codec)
+    {
+        if (string.IsNullOrWhiteSpace(codec))
+        {
+            return true; // unknown is treated as text; the ffmpeg call will show if it is not
+        }
+
+        string c = codec.Trim();
+        return !c.Contains("pgs", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("dvd", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("dvb", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("xsub", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("vobsub", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("bmp", StringComparison.OrdinalIgnoreCase)
+            && !c.Contains("png", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

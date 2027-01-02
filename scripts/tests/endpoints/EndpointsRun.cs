@@ -832,7 +832,8 @@ internal static class Program
         Check("DL-26: the shared gate chain is callable and reused for embedded tracks",
             qaGatesSource.Contains("public static string? DownloadGateFailure(", StringComparison.Ordinal)
             && embeddedGateSource.Contains("public static async Task<GateVerdict> GetVerdictAsync(", StringComparison.Ordinal)
-            && embeddedGateSource.Contains("QaGates.DownloadGateFailure(", StringComparison.Ordinal));
+            && embeddedGateSource.Contains("QaGates.DownloadGateFailure(", StringComparison.Ordinal)
+            && embeddedGateSource.Contains("ExtractFileTextsAsync", StringComparison.Ordinal));
         var configPageSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
         Check("DL-26: the config page exposes the embedded-gate switch with its label",
             configPageSource.Contains("id=\"QaEmbeddedGates\"", StringComparison.Ordinal)
@@ -3386,10 +3387,12 @@ internal static class Program
         // --- DL-19: first the embedded subtitle as reference, then the audio ----------------
         var ref913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/EmbeddedSubtitleReference.cs"));
         var sync913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/SubtitleSync.cs"));
+        var ftools913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/FfmpegTools.cs"));
         Check("DL-19: the first embedded subtitle track is read as reference",
             ref913.Contains("public static async Task<string?> ReadFirstSubtitleAsync(", StringComparison.Ordinal)
             && ref913.Contains("return allItems.Length > 0 ? allItems[0] : null;", StringComparison.Ordinal)
-            && ref913.Contains("\"0:s:\" + i.ToString(", StringComparison.Ordinal));
+            && ref913.Contains("ExtractFileTextsAsync", StringComparison.Ordinal)
+            && ftools913.Contains("0:s:{idx}", StringComparison.Ordinal));
         Check("DL-19: noise lines do not count as speech time",
             ref913.Contains("if (weights[i] <= 0.0)", StringComparison.Ordinal)
             && ref913.Contains("non-speech cue(s) ignored", StringComparison.Ordinal));
@@ -3535,11 +3538,12 @@ internal static class Program
             && audio915.Contains("using var cn = Open(db);", StringComparison.Ordinal));
         Check("DL-19: the reference track comes from the house extraction cache",
             ref913.Contains("Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0", StringComparison.Ordinal)
-            && ref913.Contains("Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, content)", StringComparison.Ordinal)
+            && ftools913.Contains("Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, pos, sig, text)", StringComparison.Ordinal)
             && sync913.Contains("trackCache", StringComparison.Ordinal));
         Check("DL-19: all tracks are fetched and cached in ONE ffmpeg call",
             ref913.Contains("public static async Task<string?[]> ReadAllSubtitlesAsync(", StringComparison.Ordinal)
             && ref913.Contains("CountSubtitleStreamsAsync", StringComparison.Ordinal)
+            && ref913.Contains("ExtractFileTextsAsync", StringComparison.Ordinal)
             && ref913.Contains("subtitle track(s) read and cached in one pass", StringComparison.Ordinal));
         Check("DL-19: the download run passes article, cache, runtime, episode flag and first-track info through to the fit",
             pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)

@@ -18,6 +18,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Api;
+using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -28,7 +29,6 @@ using Microsoft.Extensions.Logging;
 
 using Jellyfin.Plugin.SubScribe.Language;
 using Jellyfin.Plugin.SubScribe.Data;
-using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Qa;
 
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
@@ -1575,9 +1575,22 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-// CF-21, QA-02
+// CF-21, QA-02, DL-26/QA-01/CACHING: the seeder fills the same extracted-track store the
+            // embedded gate and the fit reference read from, so the file is extracted once per identity.
+            var trackCache = new ArchiveDiskCache();
+            trackCache.Attach(_logger, config.LogMode);
+            trackCache.Configure(
+                Plugin.Instance?.DataFolderPath,
+                ArchiveCacheBounds.Days(config.DownloadArchiveCacheDays),
+                ArchiveCacheBounds.Megabytes(config.DownloadArchiveCacheMaxMb));
+
             var resolved = gate.RunAsync(
-                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
+                    mediaPath,
+                    streams,
+                    Pipeline.FfmpegTools.ResolvePath(config, _logger),
+                    System.Threading.CancellationToken.None,
+                    itemId: item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                    trackCache: trackCache)
                 .GetAwaiter().GetResult();
 
             if (resolved.Tracks.Count == 0)

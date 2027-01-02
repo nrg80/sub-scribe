@@ -307,6 +307,9 @@ Embedded text tracks are judged by the same download-gate chain as fetched candi
 - The verdict is cached per file hash, stream position and language in the `track` row (`GateVerdict`, `GateMeasuredAt`, `CueCount`, `CharCount`).
 - The cache is invalidated when the media file changes (hash change), not by configuration changes.
 - The fit path passes the track's mapped language, the item runtime and whether the item is an episode, matching the values the seeder path uses.
+- A single helper, `FfmpegTools.ExtractFileTextsAsync`, extracts every non-external text position of the file in one ffmpeg pass and stores the results in `ExtractedTrackStore`. It is shared by the seeder, the embedded gate and the fit reference so the same file is never extracted twice in one scan.
+- A full cache hit on every text position skips ffmpeg entirely; a partial miss still sweeps all text positions once and fills the store for the missing and the already-cached positions alike.
+- Bitmap tracks (PGS, VobSub) are not part of the sweep and remain `untestable`. Forced text tracks are extracted with the sweep but are not measured by the dialogue gate (ST-07).
 
 ## DL-27 — Languages and hearing-impaired handling
 

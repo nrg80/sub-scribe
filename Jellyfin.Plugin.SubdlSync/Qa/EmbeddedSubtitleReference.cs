@@ -104,85 +104,35 @@ public static class EmbeddedSubtitleReference
             return [];
         }
 
-        var targets = new string[trackList];
-        for (int i = 0; i < trackList; i++)
+        // DL-26/QA-01/CACHING: one shared sweep over all text tracks; the helper stores every
+        // extracted text and returns the mapping position → text.
+        var config = new Configuration.PluginConfiguration { FfmpegPath = ffmpegPath };
+        var (texts, _) = await Pipeline.FfmpegTools.ExtractFileTextsAsync(
+                mediaPath,
+                itemId,
+                trackCache,
+                config,
+                logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                ct)
+            .ConfigureAwait(false);
+
+        var result = new string?[trackList];
+        foreach (var pair in texts)
         {
-            targets[i] = Path.Combine(Path.GetTempPath(), "sub-scribe-ref-" + Guid.NewGuid().ToString("N") + ".srt");
+            if (pair.Key >= 0 && pair.Key < trackList)
+            {
+                result[pair.Key] = pair.Value;
+            }
         }
 
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = ffmpegPath,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true,
-                UseShellExecute = false
-            };
+        Pipeline.LogUtil.Detail(
+            Configuration.LogLevelMode.Debug,
+            logger,
+            "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (DL-19)",
+            trackList,
+            Path.GetFileName(mediaPath));
 
-            psi.ArgumentList.Add("-v");
-            psi.ArgumentList.Add("error");
-            psi.ArgumentList.Add("-y");
-            psi.ArgumentList.Add("-i");
-            psi.ArgumentList.Add(mediaPath);
-            for (int i = 0; i < trackList; i++)
-            {
-                // One output per track — ffmpeg still decodes the file only once.
-                psi.ArgumentList.Add("-map");
-                psi.ArgumentList.Add("0:s:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                psi.ArgumentList.Add("-f");
-                psi.ArgumentList.Add("srt");
-                psi.ArgumentList.Add(targets[i]);
-            }
-
-            using Process? proc = Process.Start(psi);
-            if (proc is not null)
-            {
-                await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-                await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-            }
-
-            var texts = new string?[trackList];
-            for (int i = 0; i < trackList; i++)
-            {
-                if (!File.Exists(targets[i]))
-                {
-                    continue;
-                }
-
-                string content = await File.ReadAllTextAsync(targets[i], ct).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(content))
-                {
-                    continue;
-                }
-
-                texts[i] = content;
-                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, content);
-            }
-
-            Pipeline.LogUtil.Detail(
-                Configuration.LogLevelMode.Debug,
-                logger,
-                "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (DL-19)",
-                trackList,
-                Path.GetFileName(mediaPath));
-
-            return texts;
-        }
-        finally
-        {
-            foreach (string target in targets)
-            {
-                try
-                {
-                    File.Delete(target);
-                }
-                catch (Exception)
-                {
-                    // A leftover remnant is no reason to let the fit fail.
-                }
-            }
-        }
+        return result;
     }
 
     /// <summary>

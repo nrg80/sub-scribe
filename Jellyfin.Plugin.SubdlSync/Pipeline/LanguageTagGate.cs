@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Language;
 using Jellyfin.Plugin.SubScribe.Registry;
@@ -160,7 +161,9 @@ public sealed class LanguageTagGate
         IEnumerable<MediaStream>? streams,
         string ffmpegPath,
         CancellationToken ct,
-        bool writeToContainer = true)
+        bool writeToContainer = true,
+        string? itemId = null,
+        Api.ArchiveDiskCache? trackCache = null)
     {
         var tracks = new List<(int SubPos, string langCode, bool HearingImpaired)>();
         var wanted = new Dictionary<int, string>();
@@ -334,15 +337,12 @@ public sealed class LanguageTagGate
         {
             return new LanguageResolution(tracks, wanted, untagged, written);
         }
-        // One ffmpeg pass for every unresolved stream of this file (QA-01): ffmpeg re-reads the
-        // whole container per call, and this file has 44 of them.
-        var positions = new List<int>();
-        foreach (var (pos, _) in pending)
-        {
-            positions.Add(pos);
-        }
 
-        var (texts, exit) = await FfmpegTools.ExtractAllAsync(ffmpegPath, mediaPath, positions, _logger, _config, ct)
+        // DL-26/QA-01/CACHING: one shared sweep over every text track of the file. The helper
+        // returns all non-external text positions; this gate still only resolves the non-forced
+        // dialogue positions it marked as pending (ST-07).
+        var (texts, exit) = await FfmpegTools.ExtractFileTextsAsync(
+                mediaPath, itemId, trackCache, _config, _logger, ct, all)
             .ConfigureAwait(false);
 
         // A non-zero exit means the pass went wrong as a whole. Individual texts may still be

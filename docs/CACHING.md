@@ -40,10 +40,27 @@ One lifetime per kind instead of one per source: search 60 minutes, page or deta
 30 minutes, stated identifier 30 days, guessed identifier 7 days. Quota and rate limits are never stored — they
 change with every request (see `caching/01-the-answer-shelf.md`).
 
+## 2027-01-02 — one file extraction, shared by seeder, gate and fit
+
+The same archive store that already held extracted upload tracks now feeds every caller that needs a
+file's text subtitles: the language-tag gate, the embedded download gate and the subtitle-fit reference.
+`FfmpegTools.ExtractFileTextsAsync` collects all non-external text positions of a file, extracts them
+in one ffmpeg pass with repeated `-map 0:s:N -c:s srt -f srt` pairs, and writes each result into
+`ExtractedTrackStore` under the key `itemId + mediaPath + streamPosition`. A signature from codec, title,
+forced flag and default flag is also stored so a changed track is detected as a miss.
+
+A caller that finds real text for every position it needs costs zero ffmpeg calls. A caller that is
+missing even one position still triggers exactly one sweep over **all** text positions of that file;
+the sweep fills the store for the missing positions and refreshes the already-cached ones. Bitmap
+tracks stay outside the sweep, and forced text tracks are extracted with the sweep but are not measured
+by the dialogue gates (ST-07). The `GateVerdict` cache remains separate and is still keyed by file hash,
+position and language.
+
 ## 2026-12-12 — one rule for HTML and JSON (SR-35)
 
 The shelf kept raw responses for SubDL, OpenSubtitles and subsource.net beside the parsed answers, which was the
 same fact twice: two lifetimes, two keys, two ages that could disagree. Since 12.12.2026 the raw body of a subtitle
 interface is no longer stored — the parsed answer is the entry, for HTML and JSON alike. Only TMDb's identifier
 answers stay raw, because they are read as a fact rather than as a list of offers.
+
 

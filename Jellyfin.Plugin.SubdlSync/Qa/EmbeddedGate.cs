@@ -98,16 +98,16 @@ public static class EmbeddedGate
             return cached;
         }
 
-        // Cache miss: extract the single track and measure it.
-        string? srtText = await ExtractSingleAsync(
+        // Cache miss: extract the file's text tracks once and take the one we need.
+        var (allTexts, _) = await FfmpegTools.ExtractFileTextsAsync(
                 mediaPath,
-                subPos,
-                config.FfmpegPath,
-                logger,
-                ct,
                 itemId,
-                trackCache)
+                trackCache,
+                config,
+                logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                ct)
             .ConfigureAwait(false);
+        string? srtText = allTexts.TryGetValue(subPos, out string? value) ? value : null;
 
         return await ApplyGateAndStoreAsync(
                 tracks,
@@ -196,13 +196,12 @@ public static class EmbeddedGate
             Path.GetFileName(mediaPath),
             toMeasure.Count);
 
-        var positions = toMeasure.Select(t => t.SubPos).ToList();
-        (Dictionary<int, string?> texts, int exitCode) = await FfmpegTools.ExtractAllAsync(
-                config.FfmpegPath ?? FfmpegTools.ResolvePath(config, logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance),
+        var (texts, _) = await FfmpegTools.ExtractFileTextsAsync(
                 mediaPath,
-                positions,
-                logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                itemId,
+                trackCache,
                 config,
+                logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                 ct)
             .ConfigureAwait(false);
 
@@ -210,11 +209,6 @@ public static class EmbeddedGate
         foreach ((int subPos, string lang) in toMeasure)
         {
             string? srtText = texts.TryGetValue(subPos, out string? value) ? value : null;
-            if (!string.IsNullOrWhiteSpace(srtText))
-            {
-                ExtractedTrackStore.Put(trackCache, itemId, mediaPath, subPos, srtText);
-            }
-
             TrackEntity? row = dbTracks.FindById(BusinessKey(mediaHash, subPos));
             GateVerdict verdict = await ApplyGateAndStoreAsync(
                     dbTracks,
@@ -355,37 +349,5 @@ public static class EmbeddedGate
 
         return string.Equals(stored, expected, StringComparison.OrdinalIgnoreCase)
             || QaGates.IsFamilyMatch(stored, expected);
-    }
-
-    private static async Task<string?> ExtractSingleAsync(
-        string mediaPath,
-        int subPos,
-        string? ffmpegPath,
-        ILogger? logger,
-        CancellationToken ct,
-        string? itemId,
-        ArchiveDiskCache? trackCache)
-    {
-        if (ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, subPos, out string? cached)
-            && !string.IsNullOrWhiteSpace(cached))
-        {
-            return cached;
-        }
-
-        string?[] all = await EmbeddedSubtitleReference.ReadAllSubtitlesAsync(
-                ffmpegPath,
-                mediaPath,
-                logger,
-                ct,
-                itemId,
-                trackCache)
-            .ConfigureAwait(false);
-
-        if (subPos >= 0 && subPos < all.Length)
-        {
-            return all[subPos];
-        }
-
-        return null;
     }
 }
