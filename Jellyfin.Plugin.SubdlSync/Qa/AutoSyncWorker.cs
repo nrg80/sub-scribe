@@ -35,6 +35,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
+using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Registry;
+
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
@@ -129,7 +132,9 @@ public static class AutoSyncWorker
         ILogger logger,
         CancellationToken ct,
         string? itemId = null,
-        Api.ArchiveDiskCache? trackCache = null)
+        Api.ArchiveDiskCache? trackCache = null,
+        ContentHashRegistry? registry = null,
+        PluginConfiguration? config = null)
     {
         if (!switchedOn)
         {
@@ -143,7 +148,7 @@ public static class AutoSyncWorker
         try
         {
             result = await SubtitleSync.SyncAsync(
-                    mediaPath, srtText, audioMap, ffmpegPath, logger, ct, itemId, trackCache)
+                    mediaPath, srtText, audioMap, ffmpegPath, logger, ct, itemId, trackCache, registry, config)
                 .ConfigureAwait(false);
         }
         finally

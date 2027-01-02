@@ -29,6 +29,7 @@ using Microsoft.Extensions.Logging;
 using Jellyfin.Plugin.SubScribe.Language;
 using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Qa;
 
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
@@ -1386,17 +1387,89 @@ public sealed class ScribeSeeder
         StreamProbe? probe = null,
         IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
-        // ST-07: one rule with the pipeline — a forced track does not make its language present.
-        // The language-level stream evidence only counts when the configuration says embedded
-        // tracks are coverage (DownloadOnlyMissing); the embedded ROWS the registry holds are
-        // always consulted by the reader itself, because a stored row is a fact.
-        // DL-27: with "Only missing languages" OFF, embedded/foreign evidence must not close a pair
-        // and Jellyfin's stream list must not be fed in at all — the reader's own mode handles this,
-        // so the list is left null rather than being collected and then discarded.
-        IEnumerable<string>? streamLangs = onlyMissing
-            ? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming
-                .EmbeddedPresentLanguages(probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))
-            : null;
+        var config = Plugin.Instance?.Configuration;
+        bool gateEmbedded = onlyMissing && (config?.QaEmbeddedGates ?? true);
+        IEnumerable<string>? streamLangs = null;
+        Predicate<TrackEntity>? embedFilter = null;
+
+        if (gateEmbedded)
+        {
+            // DL-26: embedded languages only count as present when their text track passes the
+            // download-gate chain. Measure each non-forced text track once per file hash in a single
+            // ffmpeg pass and keep only the languages whose track is healthy. Forced tracks stay
+            // unmeasured (ST-07).
+            var streams = probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id);
+            var tracks = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.EmbeddedTracks(streams);
+            var db = Plugin.Instance?.SharedDbContext;
+            var registry = _scanRegistry ?? (db != null ? new Registry.ContentHashRegistry(db) : throw new InvalidOperationException("registry unavailable"));
+            var passingLangs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string itemId = item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture);
+
+            // One ffmpeg pass for all missing text-track verdicts of this file.
+            EmbeddedGate.MeasureFileAsync(
+                mediaPath,
+                tracks,
+                item.RunTimeTicks,
+                item is Episode,
+                config,
+                registry,
+                _logger,
+                System.Threading.CancellationToken.None,
+                itemId,
+                trackCache: null).GetAwaiter().GetResult();
+
+            foreach (var (subPos, langCode, _, forced) in tracks)
+            {
+                if (forced)
+                {
+                    continue;
+                }
+
+                var row = registry.Db.Tracks.FindById(EmbeddedGate.BusinessKey(registry.GetMediaHash(mediaPath) ?? string.Empty, subPos));
+                bool passes = row is { GateVerdict: not null }
+                    && string.Equals(row.GateVerdict, EmbeddedGate.OkVerdict, StringComparison.Ordinal);
+                if (passes)
+                {
+                    passingLangs.Add(langCode);
+                    continue;
+                }
+
+                bool untestable = row is { GateVerdict: not null }
+                    && string.Equals(row.GateVerdict, EmbeddedGate.UntestableVerdict, StringComparison.Ordinal);
+                if (untestable)
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-Seed] {File} [{Lang}] embedded track {Pos} is untestable, leaving pair open (DL-26)",
+                        Path.GetFileName(mediaPath),
+                        langCode,
+                        subPos);
+                }
+                else
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-Seed] {File} [{Lang}] embedded track {Pos} failed gate: {Reason}, leaving pair open (DL-26)",
+                        Path.GetFileName(mediaPath),
+                        langCode,
+                        subPos,
+                        row?.GateVerdict);
+                }
+            }
+
+            streamLangs = passingLangs;
+            embedFilter = t => t.GateVerdict == EmbeddedGate.OkVerdict;
+        }
+        else if (onlyMissing)
+        {
+            // ST-07: one rule with the pipeline — a forced track does not make its language present.
+            // The language-level stream evidence only counts when the configuration says embedded
+            // tracks are coverage (DownloadOnlyMissing); the embedded ROWS the registry holds are
+            // always consulted by the reader itself, because a stored row is a fact.
+            streamLangs = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming
+                .EmbeddedPresentLanguages(probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id));
+        }
+
         var streamList = streamLangs?.ToList();
 
         var required = Jellyfin.Plugin.SubScribe.Registry.SubtitleRef.Required(
@@ -1407,12 +1480,14 @@ public sealed class ScribeSeeder
             .OpenPairs(mediaPath, required, streamList, onlyOwnDownloads: !onlyMissing,
                 countOriginals: Plugin.Instance?.Configuration.QaDownloadAutoSync != true,
                 listing: sidecarListing,
-                listDirectory: sidecarListing is null);
+                listDirectory: sidecarListing is null,
+                embedFilter: embedFilter);
 
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-Seed] pairs \"" + Path.GetFileName(mediaPath) + "\" — reader="
             + (onlyMissing ? "embedded+sidecars count (DownloadOnlyMissing=true)" : "own downloads only (DownloadOnlyMissing=false)")
+            + (gateEmbedded ? " + embedded gates" : string.Empty)
             + ", listing=" + (sidecarListing is null ? "directory read" : "caller snapshot (" + sidecarListing.Count + " entries)")
             + ", embedded=[" + (streamList == null ? "-" : string.Join(",", streamList)) + "]"
             + ", required [" + string.Join(", ", required.ConvertAll(r => r.ToString())) + "]"

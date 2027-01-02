@@ -228,11 +228,13 @@ internal static class ReportingRun
         // migration instruction for them.
         // ST-36: 24 — `badapple` carries the member in the key.
         // LG-05: 25 — the statistics row carries the subtitle count beside the file count.
-        Check(db.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
+        // DL-26: 26 — the track row caches the embedded download-gate verdict.
+        Check(db.Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal)
               && db.Contains("CREATE TABLE IF NOT EXISTS file (", StringComparison.Ordinal)
               && db.Contains("+ \"FileId TEXT NOT NULL PRIMARY KEY, \"", StringComparison.Ordinal)
+              && db.Contains("GateVerdict TEXT NULL", StringComparison.Ordinal)
               && !db.Contains("ALTER TABLE sidecars ADD COLUMN TvSubtitlesUploadId", StringComparison.Ordinal),
-            "the schema version is bumped with the tables (25 adds the subtitle counters beside the file counters)");
+            "the schema version is bumped with the tables (26 adds the embedded gate verdict beside the subtitle counters)");
 
         string api = Read(plugin, "Api/ScribeApiClient.cs");
         Check(api.Contains("\"subtitlePage\"", StringComparison.Ordinal) && api.Contains("c.NId = page[(slash + 1)..]", StringComparison.Ordinal),
@@ -437,12 +439,12 @@ internal static class ReportingRun
         Check(Jellyfin.Plugin.SubScribe.Qa.RuntimeWindow.ToleranceSeconds(420, 5414, 0) == 420
               && Jellyfin.Plugin.SubScribe.Qa.RuntimeWindow.ToleranceSeconds(420, 5414, 20) == 1083,
             "DL-03: the share is the knob — 0 leaves the floor alone, 20 % widens the window to a fifth of the runtime");
-        Check(Read(plugin, "Pipeline/DownloadPipeline.cs")
-                  .Contains("Qa.RuntimeWindow.FloorFor(episode)", StringComparison.Ordinal)
-              && Read(plugin, "Pipeline/DownloadPipeline.cs")
-                  .Contains("Qa.RuntimeWindow.ToleranceSeconds(floorSec, runtimeSec, sharePercent)", StringComparison.Ordinal)
-              && Read(plugin, "Pipeline/DownloadPipeline.cs")
-                  .Contains("(tolerance ±{toleranceSec}s)", StringComparison.Ordinal),
+        Check((Read(plugin, "Pipeline/DownloadPipeline.cs").Contains("Qa.RuntimeWindow.FloorFor(episode)", StringComparison.Ordinal)
+               || Read(plugin, "Qa/QaGates.cs").Contains("RuntimeWindow.FloorFor(isEpisode)", StringComparison.Ordinal))
+              && (Read(plugin, "Pipeline/DownloadPipeline.cs").Contains("Qa.RuntimeWindow.ToleranceSeconds(floorSec, runtimeSec, sharePercent)", StringComparison.Ordinal)
+                  || Read(plugin, "Qa/QaGates.cs").Contains("RuntimeWindow.ToleranceSeconds(floorSec, runtimeSec, sharePercent)", StringComparison.Ordinal))
+              && (Read(plugin, "Pipeline/DownloadPipeline.cs").Contains("(tolerance ±{toleranceSec}s)", StringComparison.Ordinal)
+                  || Read(plugin, "Qa/QaGates.cs").Contains("(tolerance ±{tol}s)", StringComparison.Ordinal)),
             "DL-03: the gate takes the fixed floor by item kind, asks the window, and the verdict names the window applied");
         Check(Read(plugin, "Configuration/configPage.html").Contains("id=\"DownloadRuntimeToleranceSharePercent\"", StringComparison.Ordinal)
               && !Read(plugin, "Configuration/configPage.html").Contains("DownloadRuntimeToleranceSec", StringComparison.Ordinal)

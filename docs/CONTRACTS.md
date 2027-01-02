@@ -117,4 +117,4 @@ A run packs first and sends singles afterwards. The pack phase takes complete se
 
 ## 19. Where the rules live
 
-The rules live in [SPECIFICATION.md](SPECIFICATION.md), §22 with §§3, 4 and 10. The numbers are RS-04, UP-20, UP-20, UP-14, CF-13, TM-10, TM-12, TM-12, TM-13, TM-14, UP-25, TM-14, TM-14, UP-36, DL-26, UP-38, UP-38, UP-40, UP-40, UP-39, UP-39, UP-39, TM-18, TM-19, SR-05, SR-05, SR-06, SR-23, SR-06, SR-06, SR-05, ST-26, ST-35, SR-12, SR-13, SR-01, SR-13, SR-14, SR-15. ST-46 closes the list. Guarded by the checks above and by `endpoints`, `seasonpack` and `packretry`.
+The rules live in [SPECIFICATION.md](SPECIFICATION.md), §22 with §§3, 4 and 10. The numbers are RS-04, UP-20, UP-20, UP-14, CF-13, TM-10, TM-12, TM-12, TM-13, TM-14, UP-25, TM-14, TM-14, UP-36, DL-32, UP-38, UP-38, UP-40, UP-40, UP-39, UP-39, UP-39, TM-18, TM-19, SR-05, SR-05, SR-06, SR-23, SR-06, SR-06, SR-05, ST-26, ST-35, SR-12, SR-13, SR-01, SR-13, SR-14, SR-15. ST-46 closes the list. Guarded by the checks above and by `endpoints`, `seasonpack` and `packretry`.

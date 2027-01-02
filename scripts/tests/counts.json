@@ -162,6 +162,24 @@
    "checks": 12,
    "requirement": "DL-21"
   },
+  "DL-26_T": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "DL-26",
+   "title": "Embedded-gate switch, cached verdict columns and shared gate chain are wired in code and config"
+  },
+  "DL-26_T2": {
+   "suite": "gui-structure",
+   "checks": 5,
+   "requirement": "DL-26",
+   "title": "Embedded-gate switch is visible on the download tab with the right label and description"
+  },
+  "DL-26_T3": {
+   "suite": "fit",
+   "checks": 11,
+   "requirement": "DL-26",
+   "title": "Embedded text tracks pass, fail and cache the shared download-gate chain"
+  },
   "T178": {
    "suite": "retired",
    "checks": 3,

@@ -574,8 +574,9 @@ internal static class Program
             // ST-19: 21 — the old table `source_marks` and the id column `SubdlId` are dropped.
             // ST-21: 22 — the own ids of the four levels.
             // ST-21: 22 — the own identifiers of the four levels.
+            // DL-26: 26 — cached download-gate verdicts for embedded text tracks.
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
-                .Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal));
+                .Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal));
 
         // ---- 10. own identifiers per source and direction (TM-12) ---------------------------
         var entities = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
@@ -591,7 +592,8 @@ internal static class Program
             // ST-19: Instead of nine columns per table, the grid film carries the source in the VALUE — Schema 19
             // adds the two fields to the grid film and drops the old columns.
             // ST-21: the marker is at 22.
-            dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
+            // DL-26: 26 — cached download-gate verdicts for embedded text tracks.
+            dbc.Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal)
             && dbc.Contains("+ \"UploadedId TEXT NULL, \"", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void EnsureBadAppleColumns(", StringComparison.Ordinal)
@@ -708,7 +710,7 @@ internal static class Program
             // row per source, instead of one column per source on every subtitle row.
             entities.Contains("public DateTime? UploadedAt { get; set; }", StringComparison.Ordinal)
             && !entities.Contains("public DateTime? SubdlUploadedAt { get; set; }", StringComparison.Ordinal)
-            && dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
+            && dbc.Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal)
             && dbc.Contains("\"UploadedAt TEXT NULL, \"", StringComparison.Ordinal));
         Check("the timestamp is set for the source that took the upload, never for another",
             uploadSource.Contains("subdlUploadedAt: subdlMarker.At", StringComparison.Ordinal)
@@ -789,8 +791,34 @@ internal static class Program
             && downloadSource.Contains("kind: \"original\"", StringComparison.Ordinal)
             && CountOccurrences(downloadSource, "kind: \"original\"") == 2);
 
-        // ---- 14. source-dependent pre-checks and origin at every storage (TM-14/TM-12) -------
         var cfgSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+
+        // DL-26 (operator order 02.01.2027): embedded text tracks use the same download-gate chain as fetched candidates.
+        Check("DL-26: PluginConfiguration exposes the embedded-gate switch and defaults it on",
+            cfgSource.Contains("public bool QaEmbeddedGates { get; set; } = true", StringComparison.Ordinal)
+            && cfgSource.Contains("an embedded language only counts as present when its text track passes the download gates", StringComparison.Ordinal));
+        var entitiesSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        Check("DL-26: TrackEntity carries the cached gate verdict columns",
+            entitiesSource.Contains("public string? GateVerdict { get; set; }", StringComparison.Ordinal)
+            && entitiesSource.Contains("public DateTime? GateMeasuredAt { get; set; }", StringComparison.Ordinal)
+            && entitiesSource.Contains("public int? CueCount { get; set; }", StringComparison.Ordinal)
+            && entitiesSource.Contains("public int? CharCount { get; set; }", StringComparison.Ordinal));
+        var dbContextSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("DL-26: the track table DDL or migration adds the gate columns",
+            dbContextSource.Contains("GateVerdict TEXT NULL", StringComparison.Ordinal)
+            && dbContextSource.Contains("EnsureTrackGateColumns", StringComparison.Ordinal)
+            && dbContextSource.Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal));
+        var embeddedGateSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/EmbeddedGate.cs"));
+        var qaGatesSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        Check("DL-26: the shared gate chain is callable and reused for embedded tracks",
+            qaGatesSource.Contains("public static string? DownloadGateFailure(", StringComparison.Ordinal)
+            && embeddedGateSource.Contains("public static async Task<GateVerdict> GetVerdictAsync(", StringComparison.Ordinal)
+            && embeddedGateSource.Contains("QaGates.DownloadGateFailure(", StringComparison.Ordinal));
+        var configPageSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("DL-26: the config page exposes the embedded-gate switch with its label",
+            configPageSource.Contains("id=\"QaEmbeddedGates\"", StringComparison.Ordinal)
+            && configPageSource.Contains("Replace embedded subtitles that fail the download gates", StringComparison.Ordinal)
+            && configPageSource.Contains("An embedded language only counts as present when its text track passes the download gates", StringComparison.Ordinal));
         var dispatcherSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
         Check("the only demanded credential is the TMDb key — SubDL's pair is a source question (TM-14/TM-01)",
             cfgSource.Contains("if (string.IsNullOrWhiteSpace(TmdbApiKey))", StringComparison.Ordinal)
@@ -1242,7 +1270,7 @@ internal static class Program
         Check("UP-36: the ownership stamp stands PER SOURCE on the media row (schema 16)",
             // ST-19: the stamp is a `file` row per (medium, source); the four media columns
             // no longer exist, and the signature stands next to it as `Fingerprint`.
-            db557.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
+            db557.Contains("CurrentSchemaVersion = 26", StringComparison.Ordinal)
             && !db557.Contains("ADD COLUMN CompleteSubdl TEXT NULL", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void WriteFileMark(", StringComparison.Ordinal)
@@ -4398,7 +4426,7 @@ internal static class Program
                     && afterwards?.TvstShowId == "512"
                     // TM-14: the marker is now 14 — the file is brought up to the state of THIS build,
                     // and the inventory must withstand that.
-                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 25,
+                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 26,
                     "bestand=" + (bestand?.ImdbId ?? "-") + "/" + (bestand?.TmdbId ?? "-")
                     + "/tvst=" + (beforeTvst ?? "<null>")
                     + " afterwards=" + (afterwards?.TvstShowId ?? "-")
@@ -4760,7 +4788,7 @@ internal static class Program
                     && filmAuf.Status == MsubMovieStatus.Found
                     && savedFlag == "102"
                     && secondRound.Status == MsubMovieStatus.Stored
-                    && msubStore.Meta.FindById("db")?.SchemaVersion == 25,
+                    && msubStore.Meta.FindById("db")?.SchemaVersion == 26,
                     "id=" + (savedFlag ?? "<null>") + " status=" + filmAuf.Status + "/" + secondRound.Status
                     + " marker=" + msubStore.Meta.FindById("db")?.SchemaVersion);
             }
@@ -4845,7 +4873,7 @@ internal static class Program
                 && oldTables == 0
                 // ST-19: the marker is at 21 (old table and id column are omitted).
                 // ST-21: 22 — the own ids.
-                && marker == 25
+                && marker == 26
                 && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                     .Contains("\"RefusalSignature TEXT NULL, \"", StringComparison.Ordinal),
                 "file=" + string.Join(",", mediaColumns.Where(x => x.StartsWith("Msub", StringComparison.Ordinal)))
@@ -4866,7 +4894,7 @@ internal static class Program
                 // follow-up lists; SourceMatrix carries the source as a value, and the source name is the same
                 // as in the API (one spelling, two layers).
                 // ST-21: the marker is at 22; the number on the medium stands in the DDL of the file.
-                dbSource.Contains("public const int CurrentSchemaVersion = 25;", StringComparison.Ordinal)
+                dbSource.Contains("public const int CurrentSchemaVersion = 26;", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE sidecars ADD COLUMN MoviesubtitlesDownloadId", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE embeds ADD COLUMN MoviesubtitlesUploadedAt", StringComparison.Ordinal)
                 && dbSource.Contains("+ \"MsubMovieId TEXT NULL, \"", StringComparison.Ordinal)
@@ -7295,9 +7323,10 @@ internal static class Program
             "Coverage still reads the directory unconditionally");
         Check(
             "ST-08: OpenPairs passes list and switch through",
-            reg971.Contains("listing, listDirectory)", StringComparison.Ordinal)
-            && reg971.Contains("IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing", StringComparison.Ordinal),
-            "OpenPairs does not know the list");
+            reg971.Contains("IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing", StringComparison.Ordinal)
+            && reg971.Contains("Predicate<Data.TrackEntity>? embedFilter = null", StringComparison.Ordinal)
+            && reg971.Contains(".Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals, listing, listDirectory, embedFilter)", StringComparison.Ordinal),
+            "OpenPairs does not know the list or the embedded filter");
         Check(
             "ST-08: the seeder reads exactly once per item",
             seed971.Contains("var sidecarListing = Registry.SidecarNaming.FromStreams(", StringComparison.Ordinal)
@@ -8895,8 +8924,10 @@ internal static class Program
         Check("UP-46: the season index builds no client per question",
             !sei1087.Contains("using var http = new HttpClient", StringComparison.Ordinal),
             "there is still one client per call");
+        var qa1087 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
         Check("UP-46: the time pattern of the download stands once",
-            dl1087.Contains("private static readonly Regex CueTimeRegex", StringComparison.Ordinal)
+            qa1087.Contains("private static readonly Regex CueRegex", StringComparison.Ordinal)
+            && !qa1087.Contains("var timeRegex = new Regex(", StringComparison.Ordinal)
             && !dl1087.Contains("var timeRegex = new Regex(", StringComparison.Ordinal),
             "the pattern is still created per check");
         Check("UP-46: the three subf2m patterns stand once",

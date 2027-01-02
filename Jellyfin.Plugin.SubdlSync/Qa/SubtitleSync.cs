@@ -69,6 +69,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
+using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Registry;
+
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
@@ -266,7 +269,9 @@ public static class SubtitleSync
         ILogger logger,
         CancellationToken ct,
         string? itemId = null,
-        Api.ArchiveDiskCache? trackCache = null)
+        Api.ArchiveDiskCache? trackCache = null,
+        ContentHashRegistry? registry = null,
+        PluginConfiguration? config = null)
     {
         if (string.IsNullOrWhiteSpace(ffmpegPath) || !System.IO.File.Exists(ffmpegPath))
         {
@@ -289,6 +294,36 @@ public static class SubtitleSync
         string? reference = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
+
+        // DL-26: the first embedded text track is only a valid reference when it passes the same
+        // download-gate chain the candidate path uses. A failing or untestable track falls back to
+        // the audio reference immediately, and NO second text track is tried.
+        if (reference is not null && registry != null && config != null)
+        {
+            var gateVerdict = await EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                subPos: 0,
+                expectedLanguage: null,
+                runtimeTicks: null,
+                isEpisode: false,
+                config,
+                registry,
+                logger,
+                ct,
+                itemId,
+                trackCache).ConfigureAwait(false);
+            if (!gateVerdict.Passes)
+            {
+                Pipeline.LogUtil.Detail(
+                    Configuration.LogLevelMode.Debug,
+                    logger,
+                    "[Sub Scribe-D] {File} — first embedded text track fails the download gate ({Reason}); using audio reference (DL-19/DL-26)",
+                    fileName,
+                    gateVerdict.Reason);
+                reference = null;
+            }
+        }
+
         if (reference is not null)
         {
             // DL-19: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the

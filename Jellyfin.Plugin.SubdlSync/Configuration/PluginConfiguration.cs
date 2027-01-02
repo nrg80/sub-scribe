@@ -654,6 +654,15 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QaDownloadVerifyLanguage { get; set; } = true;
 
     /// <summary>
+    /// DL-26 (operator order 02.01.2027): embedded subtitles are treated like download candidates:
+    /// an embedded language only counts as present when its text track passes the download gates
+    /// (structure, min-cues ≥30, CLD2 language check, cue-span/runtime). A track that fails or is
+    /// not measurable (PGS/VobSub) leaves the pair open, so the normal search/fetch runs.
+    /// Forced tracks still do not count (ST-07). Default: true.
+    /// </summary>
+    public bool QaEmbeddedGates { get; set; } = true;
+
+    /// <summary>
     /// DL-18 (development): download auto-sync — shift a fetched subtitle by the
     /// single constant offset measured against the audio, before it is saved.
     /// <para>

@@ -1343,15 +1343,14 @@ public static class AutoSyncRun
         // whose CONTENT fails a gate never reaches the fit, so a download spent on one would be spent
         // on a file the plugin is going to throw away. This asserts the ORDER, not the gates
         // themselves (each has its own case) — and it asserts it in the MAIN path only, so the HI
-        // branch's own fit cannot satisfy it by accident.
+        // branch's own fit cannot satisfy it by accident. DL-26 folded language/structure/min-cues/runtime
+        // into the shared QaGates.DownloadGateFailure helper; the helper is still called before the fit.
         string[] gates =
         {
             "DL-03 step 1 — FPS pre-check",
             "if (bytes == null || bytes.Length < 100)",
-            "Gate 2: language verification",
-            "DL-03 step 2 (structure, fixed part)",
-            "Gate 1: minimum cue count",
-            "DL-03 step 2 (runtime)",
+            "Qa.QaGates.DownloadGateFailure(",
+            "language (UP-11), structure, min-cues and runtime",
             "Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(",
         };
 

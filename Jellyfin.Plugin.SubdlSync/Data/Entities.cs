@@ -492,6 +492,23 @@ public class TrackEntity : SubtitleState
     /// <summary>How the last detection attempt ended — one of <see cref="DetectionOutcome"/>, else null.</summary>
     public string? DetectionOutcome { get; set; }
 
+    /// <summary>
+    /// DL-26 (operator order 02.01.2027): cached result of the download-gate chain for this text track.
+    /// The value is null until the gate runs, then either "ok" or the short failure reason produced
+    /// by <see cref="Qa.QaGates.DownloadGateFailure"/>. Cached per file hash + stream position + language
+    /// so the expensive extraction/classification only happens once per media file version.
+    /// </summary>
+    public string? GateVerdict { get; set; }
+
+    /// <summary>DL-26: when the cached gate verdict was measured. Null while the track is untested.</summary>
+    public DateTime? GateMeasuredAt { get; set; }
+
+    /// <summary>DL-26: number of cues seen when the gate ran. Diagnostic only.</summary>
+    public int? CueCount { get; set; }
+
+    /// <summary>DL-26: number of characters in the extracted text when the gate ran. Diagnostic only.</summary>
+    public int? CharCount { get; set; }
+
 }
 
 /// <summary>

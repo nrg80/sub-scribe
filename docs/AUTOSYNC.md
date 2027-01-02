@@ -1,26 +1,35 @@
 # Auto-Sync — the file's own subtitle first, the audio only when there is none
 
 A downloaded subtitle is aligned to the file it belongs to (DL-18). The first reference is the
-file's **own embedded subtitle** (DL-19); the audio is read only when the file carries no usable
-text track (DL-19). Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
+file's **own first embedded text track** (DL-19), but only when that track passes the same
+download-gate chain as a fetched candidate (DL-26). If the first text track fails the gates or is
+untestable (PGS/VobSub), the audio is used directly and **no second text track is tried** (DL-19/DL-26).
+Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
 picks the way, both return the same shift per section, and the same code writes the cues. The words
 are those of `TERMS.md`, and §4.3 of `SPECIFICATION.md` states the rules normatively.
 
 ## 1. The reference order
 
-The reference is the first embedded subtitle track (`0:s:0`), read as text. Its music and sound
-lines carry weight 0 and do not vote on where an offset goes. Which line counts as a sound line
-depends on the file's writing system (DL-27): `♪`/`♫` and pure bracket groups always do, while
-"only capitals is a sound word" applies only in files that use lowercase at all. A candidate is
-measured against that text, line start against line start.
+The reference is the first embedded subtitle text track (`0:s:0`), read as text, **provided it passes
+the download-gate chain** (DL-26): language check (when enabled), structure, minimum cue count and
+runtime span. A track that fails any of these gates, or is not measurable (PGS, VobSub, missing), is
+treated as if no text track existed and the audio reference is used immediately. **No second text
+track is tried.**
 
-When the file has no usable text track, the envelope of the first **spoken** audio track is
-measured instead. A track named as an audio description, a hearing-film version, a commentary or a
-sound-only track is never used: it speaks over the picture and yields a different speech curve than
-the dialogue.
+Its music and sound lines carry weight 0 and do not vote on where an offset goes. Which line counts
+as a sound line depends on the file's writing system (DL-27): `♪`/`♫` and pure bracket groups always
+do, while "only capitals is a sound word" applies only in files that use lowercase at all. A
+candidate is measured against that text, line start against line start.
+
+When the file has no usable text track — including a failing or untestable first text track — the
+envelope of the first **spoken** audio track is measured instead. A track named as an audio
+description, a hearing-film version, a commentary or a sound-only track is never used: it speaks
+over the picture and yields a different speech curve than the dialogue.
 
 A text reference that proves nothing is a refusal, not a reason to fall back to the audio. The
-message says so in one sentence: `no audio fit while a text reference exists`.
+message says so in one sentence: `no audio fit while a text reference exists`. DL-26 changed the
+condition for "a text reference exists": the first text track must pass the download gates; until
+that verdict is known, the audio path is not attempted.
 
 ## 2. The text fit
 

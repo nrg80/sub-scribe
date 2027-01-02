@@ -497,4 +497,84 @@ public static class QaGates
     /// <summary>Splits a release name into comparison tokens (DL-03 logic).</summary>
     public static HashSet<string> Tokenize(string s) =>
         new(s.Split(new[] { '.', '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// DL-26 (operator order 02.01.2027): shared download-gate chain for both fetched candidates
+    /// and embedded text tracks. Reuses the same thresholds and switches (QaDownloadMinCues,
+    /// QaDownloadVerifyLanguage, DownloadRuntimeToleranceSharePercent) in both directions.
+    /// Returns null when the subtitle passes; a short reason string when it fails.
+    /// </summary>
+    /// <param name="srtText">Decoded SRT text.</param>
+    /// <param name="language">Expected language (ISO 639-2/T or 639-1), or null to skip language check.</param>
+    /// <param name="runtimeTicks">Optional media runtime; when null or zero, the runtime check is skipped.</param>
+    /// <param name="isEpisode">True for episodes, false for films; drives the runtime floor.</param>
+    /// <param name="config">Configuration that carries the gate switches and tolerance.</param>
+    /// <param name="stats">Cue statistics computed from the text.</param>
+    /// <returns>Null on pass, otherwise a short reason token for logging.</returns>
+    public static string? DownloadGateFailure(
+        string srtText,
+        string? language,
+        long? runtimeTicks,
+        bool isEpisode,
+        Configuration.PluginConfiguration config,
+        out SrtStats? stats)
+    {
+        stats = ParseSrt(srtText);
+
+        if (config.QaDownloadVerifyLanguage
+            && !string.IsNullOrWhiteSpace(language))
+        {
+            string? detected = DetectLanguage(srtText);
+            if (detected != null
+                && !IsFamilyMatch(language, detected))
+            {
+                return "language (" + detected + ")";
+            }
+        }
+
+        bool structureOk = stats != null
+            && stats.Monotonic
+            && stats.MinCueMs > 100
+            && stats.MaxCueMs < 600_000;
+        if (!structureOk)
+        {
+            return "structure (no valid cues / non-monotonic / implausible duration)";
+        }
+
+        if (config.QaDownloadMinCues && (stats == null || stats.CueCount < 30))
+        {
+            return "min-cues (" + (stats?.CueCount ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+        }
+
+        if (runtimeTicks is { } ticks && ticks > 0)
+        {
+            string? runtimeReason = RuntimeFailure(srtText, ticks, isEpisode, config.DownloadRuntimeToleranceSharePercent);
+            if (runtimeReason != null)
+            {
+                return "runtime (" + runtimeReason + ")";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? RuntimeFailure(string srtText, long runtimeTicks, bool isEpisode, int sharePercent)
+    {
+        var stats = ParseSrt(srtText);
+        if (stats == null || stats.FirstStartMs < 0 || stats.LastEndMs <= stats.FirstStartMs)
+        {
+            return null;
+        }
+
+        long spanSec = (stats.LastEndMs - stats.FirstStartMs) / 1000;
+        long runtimeSec = runtimeTicks / TimeSpan.TicksPerSecond;
+        int floorSec = RuntimeWindow.FloorFor(isEpisode);
+        if (!RuntimeWindow.Covers(spanSec, runtimeSec, floorSec, sharePercent))
+        {
+            long tol = RuntimeWindow.ToleranceSeconds(floorSec, runtimeSec, sharePercent);
+            return $"span {spanSec}s vs runtime {runtimeSec}s (tolerance ±{tol}s)";
+        }
+
+        return null;
+    }
 }

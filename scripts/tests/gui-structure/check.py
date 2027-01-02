@@ -916,6 +916,21 @@ def main():
           "Correct subtitle timing" not in html,
           "old wording left behind")
 
+    # DL-26 (operator order 02.01.2027): the embedded-gate switch sits in the download quality-gates section,
+    # is on by default, names PGS/VobSub as untestable, and is independent of "Only missing languages".
+    check("DL-26: the embedded-gate switch exists on the download tab",
+          'id="QaEmbeddedGates"' in html)
+    check("DL-26: the embedded-gate label reads 'Replace embedded subtitles that fail the download gates'",
+          "Replace embedded subtitles that fail the download gates" in html)
+    check("DL-26: the embedded-gate description names the gate conditions and PGS/VobSub",
+          "An embedded language only counts as present when its text track passes the download gates" in html
+          and "PGS/VobSub" in html)
+    check("DL-26: the embedded-gate switch defaults to on",
+          "Default: on" in html[html.find('id="QaEmbeddedGates"'):html.find('id="QaEmbeddedGates"') + 600])
+    check("DL-26: the embedded-gate switch sits inside the download quality-gates section",
+          html.find("Quality gates (before download save)") < html.find('id="QaEmbeddedGates"')
+          and html.find('id="QaEmbeddedGates"') < html.find('id="DownloadRuntimeToleranceSharePercent"'))
+
     # DL-25 (operator correction 08.10.2026): the worker row and the statistics row spell the same
     # thing the same way — "Auto-Sync". Asserted POSITIVELY and as a negative pair, because the two
     # spellings drifted apart once already ("Autosync" here, "Auto-Synch" there) and neither breaks

@@ -392,11 +392,6 @@ internal readonly record struct QueueSlot(
 public sealed class DownloadPipeline : IDisposable
 {
     private static readonly Regex FpsRegex = new(@"(\d{1,3}(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
-    /// <summary>UP-46: the time pattern of the SRT check — built once.</summary>
-    private static readonly Regex CueTimeRegex = new(
-        @"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
 
     private readonly ILogger<DownloadPipeline> _logger;
     private readonly ILibraryManager _libraryManager;
@@ -969,7 +964,7 @@ public sealed class DownloadPipeline : IDisposable
         {
             outcome = await Qa.AutoSyncWorker.RunAsync(
                 mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct,
-                itemId, _api.ArchiveDiskCache).ConfigureAwait(false);
+                itemId, _api.ArchiveDiskCache, Registry, _config).ConfigureAwait(false);
         }
         catch
         {
@@ -3399,19 +3394,22 @@ public sealed class DownloadPipeline : IDisposable
                             // discards it right away, and never when the archive cache answered.
                             CountFetch(hiDl, hi, hiBytes, summary);
 
-                            var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
-                            bool hiStructureOk = hiStats != null
-                                && hiStats.Monotonic
-                                && hiStats.MinCueMs > 100
-                                && hiStats.MaxCueMs < 600_000;
                             bool hiBytesUsable = hiBytes != null && hiBytes.Length >= 100;
-                            string? hiRuntimeReason = null;
-                            bool hiRuntimeOk = false;
+                            string? hiGateFail = null;
                             if (hiBytesUsable)
                             {
-                                hiRuntimeOk = RuntimeMatches(item, hiBytes!, lang, out hiRuntimeReason);
+                                // DL-26: HI candidates use the same download-gate chain as the main
+                                // candidate path and the embedded-track check.
+                                hiGateFail = Qa.QaGates.DownloadGateFailure(
+                                    DecodeSrt(hiBytes, lang),
+                                    lang,
+                                    item.RunTimeTicks,
+                                    item is Episode,
+                                    _config,
+                                    out _);
                             }
-                            if (hiBytesUsable && hiStructureOk && hiRuntimeOk)
+
+                            if (hiBytesUsable && hiGateFail == null)
                             {
                                 // DL-18: the HI variant goes through the SAME auto-sync as the
                                 // regular one. Leaving it out would have produced the absurd case
@@ -3692,11 +3690,7 @@ public sealed class DownloadPipeline : IDisposable
                                     ? (hiBytes == null
                                         ? "no bytes (" + hiDl.Label + ")"
                                         : "only " + hiBytes.Length + " bytes (" + hiDl.Label + ")")
-                                    : !hiStructureOk
-                                        ? (hiStats == null
-                                            ? "structure: no parsable cues"
-                                            : $"structure: monotonic={hiStats.Monotonic} min={hiStats.MinCueMs}ms max={hiStats.MaxCueMs}ms")
-                                        : "runtime: " + (hiRuntimeReason ?? "no match");
+                                    : (hiGateFail ?? "unknown gate failure");
                                 LogUtil.PerItem(_config.LogMode, _logger,
                                     "[Sub Scribe-D] HI reject {File} [{Lang}]: {Reason} ({Release})",
                                     Path.GetFileName(mediaPath), lang, hiRejectReason, hi.ReleaseName);
@@ -4092,47 +4086,17 @@ public sealed class DownloadPipeline : IDisposable
                     candidateBytes = PrepareFetchedBytes(candidateBytes, lang, Path.GetFileName(mediaPath))
                         ?? candidateBytes;
 
-                    // Gate 2: language verification (UP-11) — detected content
-                    // language vs requested tag; fail-open when CLD2 has no verdict.
-                    if (_config.QaDownloadVerifyLanguage)
-                    {
-                        string? detected = Qa.QaGates.DetectLanguage(DecodeSrt(candidateBytes, lang));
-                        if (detected != null
-                            && !string.Equals(detected, lang, StringComparison.OrdinalIgnoreCase)
-                            && !Qa.QaGates.IsFamilyMatch(lang, detected))
-                        {
-                            return "language " + detected;
-                        }
-                    }
-
-                    // DL-03 step 2 (structure, fixed part): corruption check on the
-                    // already-downloaded bytes — free (no extra quota), rejects broken
-                    // SRTs (no timings, non-monotonic timestamps, implausible cue
-                    // durations) BEFORE they are saved next to the media file.
-                    var srtStats = Qa.QaGates.ParseSrt(DecodeSrt(candidateBytes, lang));
-                    bool structureOk = srtStats != null
-                        && srtStats.Monotonic
-                        && srtStats.MinCueMs > 100
-                        && srtStats.MaxCueMs < 600_000;
-                    if (!structureOk)
-                    {
-                        return "structure (no valid cues / non-monotonic / implausible duration)";
-                    }
-
-                    // Gate 1: minimum cue count (≥30, UP-12 threshold) — catches
-                    // valid-but-stub SRTs the structure gate lets through.
-                    if (_config.QaDownloadMinCues && (srtStats == null || srtStats.CueCount < 30))
-                    {
-                        return "min-cues (" + (srtStats?.CueCount ?? 0) + ")";
-                    }
-
-                    // DL-03 step 2 (runtime): cue span vs item runtime
-                    if (!RuntimeMatches(item, candidateBytes, lang, out string? runtimeReason) && runtimeReason != null)
-                    {
-                        return "runtime (" + runtimeReason + ")";
-                    }
-
-                    return null;
+                    // DL-26: the same download-gate chain is used for fetched candidates and embedded
+                    // text tracks. The helper applies language (UP-11), structure, min-cues and runtime
+                    // in exactly the same order and with the same switches.
+                    string srtText = DecodeSrt(candidateBytes, lang);
+                    return Qa.QaGates.DownloadGateFailure(
+                        srtText,
+                        lang,
+                        item.RunTimeTicks,
+                        item is Episode,
+                        _config,
+                        out _);
                 }
 
                 string? gateFail = QaGateFailure(ref bytes);
@@ -6883,62 +6847,6 @@ public sealed class DownloadPipeline : IDisposable
         // the lossy UTF-8 decoding turned every umlaut into a replacement character (measured:
         // 195 umlauts in a 43,312-byte file, all to U+FFFD, not a single one preserved).
         return Api.SubtitleTextDecoding.Decode(bytes, language);
-    }
-
-    /// <summary>DL-03 step 2: SRT cue span vs item runtime, tolerance from config. Returns (ok, reason).</summary>
-    private bool RuntimeMatches(BaseItem item, byte[] srtBytes, string? language, out string? reason)
-    {
-        reason = null;
-        bool episode = item is Episode;
-        int floorSec = Qa.RuntimeWindow.FloorFor(episode);
-        if ((item.RunTimeTicks ?? 0) <= 0)
-        {
-            return true; // no runtime metadata
-        }
-
-        string content = DecodeSrt(srtBytes, language);
-        long firstStart = -1, lastEnd = -1;
-        var timeRegex = CueTimeRegex; // UP-46: built once, not per check
-        foreach (Match m in timeRegex.Matches(content))
-        {
-            long start = ToMs(m, 1);
-            long end = ToMs(m, 5);
-            if (firstStart < 0)
-            {
-                firstStart = start;
-            }
-
-            lastEnd = Math.Max(lastEnd, end);
-        }
-
-        if (firstStart < 0 || lastEnd <= firstStart)
-        {
-            return true; // unparseable SRT → skip check (fail-open)
-        }
-
-        long spanSec = (lastEnd - firstStart) / 1000;
-        long runtimeSec = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerSecond;
-
-        // DL-03: the window is a floor plus a share of the runtime, never the floor alone — a long
-        // film carries long credits, and a subtitle that stops with the dialogue is complete.
-        int sharePercent = _config.DownloadRuntimeToleranceSharePercent;
-        long toleranceSec = Qa.RuntimeWindow.ToleranceSeconds(floorSec, runtimeSec, sharePercent);
-        if (!Qa.RuntimeWindow.Covers(spanSec, runtimeSec, floorSec, sharePercent))
-        {
-            reason = $"span {spanSec}s vs runtime {runtimeSec}s (tolerance ±{toleranceSec}s)";
-            return false;
-        }
-
-        return true;
-    }
-
-    private static long ToMs(Match m, int groupStart)
-    {
-        int h = int.Parse(m.Groups[groupStart].Value, System.Globalization.CultureInfo.InvariantCulture);
-        int min = int.Parse(m.Groups[groupStart + 1].Value, System.Globalization.CultureInfo.InvariantCulture);
-        int s = int.Parse(m.Groups[groupStart + 2].Value, System.Globalization.CultureInfo.InvariantCulture);
-        int ms = int.Parse(m.Groups[groupStart + 3].Value, System.Globalization.CultureInfo.InvariantCulture);
-        return ((h * 60L + min) * 60L + s) * 1000L + ms;
     }
 
     /// <summary>

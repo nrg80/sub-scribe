@@ -4,7 +4,7 @@
 |---|---|
 | Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (SR-44), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval, `Media files` and `Library IDs`; the tab carries a red background so the first page is unmistakable (SR-43, SR-43, SR-43) |
 | Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics`, `Reset statistics`, the page-wide `Refresh status` button and, under it, the refresh stamp (SR-43, SR-43, CF-07, SR-44) |
-| Upload, Download | the run's own controls for that direction: arrival and follow-up rounds, the quality gates and, on the download side, the runtime tolerance; no provider tab of its own (CF-13) |
+| Upload, Download | the run's own controls for that direction: arrival and follow-up rounds, the quality gates, the embedded-text-track gate switch and, on the download side, the runtime tolerance; no provider tab of its own (CF-13) |
 | Expert | the run's knobs: log verbosity, debounce, job spacing, rate limit, retries; the maintenance intervals with their manual buttons; the archive cache, banner patterns, score weights, dry runs and the `Database console`; the hand-edited skip directories and file-name patterns, one entry per line, defaults pre-filled (CF-02); the plugin database actions |
 
 The three run buttons and the `Stop all` button are no tab's property: they stand as a header directly below the tab
@@ -77,9 +77,10 @@ Under **Expert → General**, `Database console` is off by default. When it is o
 `/Plugins/SubdlSync/Database` answers HTTP 404. When it is on, the same path offers a read/write SQLite
 console for the plugin's own databases. The switch is documented as LG-23.
 
-The cards stand behind one tab per source, not stacked one below the other (CF-14), each tab
-carrying the source's short name as its label with the full name in its tooltip and the card head
-(CF-14). subsource.net's tab is written out as `opensubtitles` and the first keeps `subsource`
+Under **Download → Quality gates**, `Replace embedded subtitles that fail the download gates` is on by default. It makes the plugin treat an embedded text track as absent when the same language, structure, minimum-cue and runtime checks that reject a fetched candidate also reject the embedded track (DL-26). PGS and VobSub tracks are not measurable text and are treated as open. The switch is independent of `Only missing languages`; even with `Only missing languages` off, the auto-sync still checks the embedded track before using it as a reference.
+
+The cards stand behind one tab per source, not stacked one below the other (CF-14). Each tab
+carries the source's short name as its label; the full name lives in the tooltip and the card head
 while its card, light and status row say `subsource.net` (SR-29). Exactly one card is visible, the
 first tab open when the page is drawn, and the strip carries the source name and a dot once the
 source is configured, so one glance says which sources run. Switching hides the other cards but
@@ -103,7 +104,7 @@ worker that never ran reads `never` with an empty start (LG-16, LG-16).
 | --- | --- | --- |
 | `Seeder` | the scan of the selected libraries and the queue it fills | the event dispatcher, before each direction runs |
 | `Download` | the download run's own work | the download run, from the moment its queue is prepared |
-| `Auto-Sync` | the alignment of the fetched files onto their own embedded subtitle, and onto the audio only when there is no text track | the download run that feeds it |
+| `Auto-Sync` | the alignment of the fetched files onto the file's own first embedded subtitle text track, but only when that track passes the download gates; the audio track is used only when the text track fails or is absent | the download run that feeds it |
 | `Upload` | the upload run's own work | the upload run, from the moment its queue is prepared |
 | `Postproc` | moving stored upload ids to the published entry ids | the postprocessing task |
 | `Database` | checking the stored state against the filesystem | the database refresh task |

@@ -145,7 +145,7 @@ public sealed class ScribeDbContext : IDisposable
     /// Both halves run in the same run (`IdModel`), but hang on the CONTENT, not on the marker — an
     /// intermediate state in a file is caught up on the next start.
     /// </summary>
-    public const int CurrentSchemaVersion = 25;
+    public const int CurrentSchemaVersion = 26;
 
     /// <summary>
     /// ST-21/ST-19: the DDL of the four entity tables. It stands here, where the other tables
@@ -209,6 +209,10 @@ public sealed class ScribeDbContext : IDisposable
         + "Origin TEXT NULL, "
         + "DetectionAttemptedAt TEXT NULL, "
         + "DetectionOutcome TEXT NULL, "
+        + "GateVerdict TEXT NULL, "
+        + "GateMeasuredAt TEXT NULL, "
+        + "CueCount INTEGER NULL, "
+        + "CharCount INTEGER NULL, "
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
@@ -526,6 +530,7 @@ public sealed class ScribeDbContext : IDisposable
         EnsureReportColumns();
 
         EnsureStatusColumns();
+        EnsureTrackGateColumns();
         EnsureFileSearchSourceColumn();
         NormaliseLanguages();
         _db.ConfigurePragmas();
@@ -1776,6 +1781,67 @@ public sealed class ScribeDbContext : IDisposable
         catch (Exception ex)
         {
             _logger?.LogWarning("[Sub Scribe] could not add the status column (continuing): {Msg}", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// DL-26: the cached download-gate verdict for embedded text tracks reaches an existing data file
+    /// additively — one PRAGMA per start, no schema bump. A fresh file gets the columns from the model.
+    /// Without this, SELECTs through the model on schema 25 files would fail as soon as the first
+    /// embedded gate verdict is written.
+    /// </summary>
+    private void EnsureTrackGateColumns()
+    {
+        try
+        {
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = _db.Database.GetDbConnection().CreateCommand())
+            {
+                if (cmd.Connection!.State != System.Data.ConnectionState.Open)
+                {
+                    cmd.Connection.Open();
+                }
+
+                cmd.CommandText = "PRAGMA table_info(track);";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    existing.Add(reader.GetString(1));
+                }
+            }
+
+            if (existing.Count == 0)
+            {
+                return; // table not created yet
+            }
+
+            if (!existing.Contains("GateVerdict"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE track ADD COLUMN GateVerdict TEXT NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column GateVerdict added to track.");
+            }
+
+            if (!existing.Contains("GateMeasuredAt"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE track ADD COLUMN GateMeasuredAt TEXT NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column GateMeasuredAt added to track.");
+            }
+
+            if (!existing.Contains("CueCount"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE track ADD COLUMN CueCount INTEGER NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column CueCount added to track.");
+            }
+
+            if (!existing.Contains("CharCount"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE track ADD COLUMN CharCount INTEGER NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column CharCount added to track.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning("[Sub Scribe] could not add the track gate columns (continuing): {Msg}", ex.Message);
         }
     }
 

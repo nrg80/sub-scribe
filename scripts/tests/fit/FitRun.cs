@@ -13,7 +13,11 @@ using System.Text;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Qa;
+using Jellyfin.Plugin.SubScribe.Registry;
+using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class FitRun
 {
@@ -52,6 +56,10 @@ internal static class FitRun
         Console.WriteLine("=== DL-27_T: the uppercase rule only applies when the file knows lowercase (DL-27) ===");
         CasingRuleChecks();
 
+        Console.WriteLine();
+        Console.WriteLine("=== DL-26_T: embedded text tracks pass the shared download-gate chain (DL-26) ===");
+        EmbeddedGateChecks();
+
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
         // The library copies were removed in the 19.10. subtitle cleanup; the untouched
         // original lives in drift-lab and is the better fixture anyway.
@@ -77,7 +85,8 @@ internal static class FitRun
             null,
             new[] { 1.75, -1.00, -4.25, -6.75, -9.50 });
 
-        return 0;
+        Console.WriteLine($"fit: {_fitPassed} checks");
+        return _fitPassed == _fitChecks ? 0 : 1;
     }
 
 
@@ -790,6 +799,217 @@ internal static class FitRun
             "threshold 25 percent separates 20 from 30 percent");
     }
 
+    /// <summary>
+    /// DL-26_T: real behaviour of the embedded download-gate chain. These checks exercise the gate
+    /// directly because the test harness cannot mock ffmpeg extraction; the caching path is tested
+    /// against an in-memory database.
+    /// </summary>
+    private static void EmbeddedGateChecks()
+    {
+        var config = new PluginConfiguration();
+        long runtimeTicks = TimeSpan.FromMinutes(90).Ticks;
+
+        string fail = string.Empty;
+
+        // 1. A healthy embedded text track passes.
+        string healthy = BuildEmbeddedSrt(40, "DEU");
+        fail = (QaGates.DownloadGateFailure(healthy, "DEU", runtimeTicks, false, config, out _) ?? string.Empty);
+        Check(string.IsNullOrEmpty(fail), "DL-26_T1: healthy German track passes the download gate");
+
+        // 2. Too few cues fail.
+        string few = BuildEmbeddedSrt(5, "DEU");
+        fail = (QaGates.DownloadGateFailure(few, "DEU", null, false, config, out _) ?? string.Empty);
+        Check(fail.Contains("min-cues", StringComparison.OrdinalIgnoreCase),
+            "DL-26_T2: track with only 5 cues is rejected by min-cues");
+
+        // 3. Wrong language fails.
+        string english = BuildEmbeddedSrt(40, "ENG");
+        fail = (QaGates.DownloadGateFailure(english, "DEU", runtimeTicks, false, config, out _) ?? string.Empty);
+        Check(fail.Contains("language", StringComparison.OrdinalIgnoreCase),
+            "DL-26_T3: English text checked as German fails the language gate");
+
+        // 4. Implausible structure fails (disable min-cues so the structure reason is exposed).
+        string badStructure = "1\n00:00:00,000 --> 00:00:00,001\nshort\n\n2\n00:00:00,000 --> 00:00:00,001\nalso short and non-monotonic\n";
+        var structureConfig = new PluginConfiguration { QaDownloadMinCues = false, QaDownloadVerifyLanguage = false };
+        fail = (QaGates.DownloadGateFailure(badStructure, "DEU", runtimeTicks, false, structureConfig, out _) ?? string.Empty);
+        Check(fail.Contains("structure", StringComparison.OrdinalIgnoreCase),
+            "DL-26_T4: non-monotonic / implausible cues fail the structure gate");
+
+        // 5. Empty text is reported as untestable via the cached verdict path.
+        fail = (QaGates.DownloadGateFailure(string.Empty, "DEU", runtimeTicks, false, config, out _) ?? string.Empty);
+        Check(fail.Contains("structure", StringComparison.OrdinalIgnoreCase),
+            "DL-26_T5: empty text is not a passing subtitle");
+
+        // 6. The QA embedded-gates switch is on by default.
+        Check(new PluginConfiguration().QaEmbeddedGates,
+            "DL-26_T6: QaEmbeddedGates defaults to true");
+
+        // 7-10: caching and identity behaviour need a real file hash and a database.
+        string dbDir = Path.Combine(Path.GetTempPath(), "scribe-fit-dl26-" + Environment.ProcessId + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dbDir);
+        string mediaPath = Path.Combine(dbDir, "dl26.mkv");
+        try
+        {
+            // The media hash covers size + first/last 64 KB, so write a non-trivial file.
+            var rng = new Random(12345);
+            byte[] payload = new byte[128 * 1024];
+            rng.NextBytes(payload);
+            File.WriteAllBytes(mediaPath, payload);
+
+            using var db = new ScribeDbContext(dbDir, null);
+            using var registry = new ContentHashRegistry(db, null, null);
+            var mediaHash = registry.GetMediaHash(mediaPath);
+            Check(!string.IsNullOrEmpty(mediaHash), "DL-26_T7: media hash computed for test file");
+            if (string.IsNullOrEmpty(mediaHash))
+            {
+                return;
+            }
+
+            db.Files.Upsert(new FileEntity { OsHash = mediaHash, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+            db.SaveNow();
+
+            // 8. Cache hit: a stored "ok" verdict is returned without touching ffmpeg.
+            var okRow = new TrackEntity
+            {
+                MediaHash = mediaHash,
+                SubPos = 2,
+                Language = "DEU",
+                GateVerdict = EmbeddedGate.OkVerdict,
+                GateMeasuredAt = DateTime.UtcNow,
+                CueCount = 42,
+                CharCount = 1200,
+                Status = SubtitleStatus.Observed,
+                Created = DateTime.UtcNow,
+                LastSeen = DateTime.UtcNow,
+            };
+            db.Tracks.Upsert(okRow);
+            db.SaveNow();
+
+            GateVerdict cached = EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                2,
+                "DEU",
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(cached.Passes && cached.CueCount == 42 && cached.CharCount == 1200,
+                "DL-26_T8: cached 'ok' verdict returns passes=true with stored stats, no ffmpeg");
+
+            // 9. A different hash is a different identity: the cached verdict under the old hash
+            // does not apply to a new hash.
+            string keyA = EmbeddedGate.BusinessKey(mediaHash, 2);
+            string keyB = EmbeddedGate.BusinessKey(mediaHash + "x", 2);
+            Check(!string.Equals(keyA, keyB, StringComparison.Ordinal),
+                "DL-26_T9: hash change produces a different business key, so tracks are re-measured");
+
+            // 10. Forced tracks are ignored by MeasureFileAsync: only a forced track means no work.
+            var forcedOnly = new List<(int SubPos, string Language, bool HearingImpaired, bool Forced)>
+            {
+                (4, "DEU", false, true)
+            };
+            int measured = EmbeddedGate.MeasureFileAsync(
+                mediaPath,
+                forcedOnly,
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(measured == 0, "DL-26_T10: a forced-only track list costs no ffmpeg pass");
+
+            // 11. Untestable verdict is cached and read back.
+            var untestableRow = new TrackEntity
+            {
+                MediaHash = mediaHash,
+                SubPos = 6,
+                Language = "DEU",
+                GateVerdict = EmbeddedGate.UntestableVerdict,
+                GateMeasuredAt = DateTime.UtcNow,
+                Status = SubtitleStatus.Observed,
+                Created = DateTime.UtcNow,
+                LastSeen = DateTime.UtcNow,
+            };
+            db.Tracks.Upsert(untestableRow);
+            db.SaveNow();
+
+            GateVerdict untestable = EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                6,
+                "DEU",
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(untestable.Untestable && !untestable.Passes,
+                "DL-26_T11: cached 'untestable' verdict is read back without ffmpeg");
+        }
+        finally
+        {
+            try { Directory.Delete(dbDir, true); } catch { }
+        }
+    }
+
+    private static string BuildEmbeddedSrt(int cueCount, string languageHint)
+    {
+        // DL-26: use real sentences per language so CLD2 recognises the language family reliably.
+        string[] sentences = languageHint.StartsWith("DE", StringComparison.OrdinalIgnoreCase)
+            ? new[]
+            {
+                "Guten Tag, wie geht es Ihnen heute?",
+                "Ich hoffe, Sie hatten einen angenehmen Tag.",
+                "Das Wetter ist heute wirklich sch\u00f6n.",
+                "K\u00f6nnen Sie mir bitte helfen?",
+                "Ich verstehe das nicht ganz.",
+                "Das ist eine sehr gute Idee.",
+                "Wann treffen wir uns morgen?",
+                "Ich habe den Film gestern Abend gesehen.",
+                "Die Stra\u00dfenbahn kommt in f\u00fcnf Minuten.",
+                "Vielen Dank f\u00fcr Ihre Unterst\u00fctzung.",
+                "Das Essen im Restaurant war ausgezeichnet.",
+                "Ich m\u00f6chte gerne einen Kaffee bestellen.",
+                "Hast du die Nachrichten gesehen?",
+                "Wir sollten fr\u00fcher losfahren.",
+                "Der Zug ist leider versp\u00e4tet.",
+            }
+            : new[]
+            {
+                "Good morning, how are you doing today?",
+                "I hope you had a pleasant day so far.",
+                "The weather is really nice today.",
+                "Can you please help me with this?",
+                "I do not quite understand that.",
+                "That is a very good idea indeed.",
+                "When are we meeting tomorrow?",
+                "I watched the movie last night.",
+                "The bus will arrive in five minutes.",
+                "Thank you very much for your support.",
+                "The food at the restaurant was excellent.",
+                "I would like to order a coffee please.",
+                "Did you see the news this morning?",
+                "We should leave a bit earlier.",
+                "The train is unfortunately delayed.",
+            };
+
+        var sb = new StringBuilder();
+        double spacing = 130.0; // enough so 40 cues span the 90-minute runtime window
+        for (int i = 0; i < cueCount; i++)
+        {
+            double start = 5.0 + i * spacing;
+            double end = start + 2.5;
+            sb.Append(i + 1).Append('\n')
+              .Append(Fmt(start)).Append(" --> ").Append(Fmt(end)).Append('\n')
+              .Append(sentences[i % sentences.Length]).Append("\n\n");
+        }
+
+        return sb.ToString();
+    }
+
     private static string BuildSrt(IReadOnlyList<string> texts)
     {
         var sb = new StringBuilder();
@@ -804,7 +1024,18 @@ internal static class FitRun
     }
 
     private static void Check(bool ok, string text)
-        => Console.WriteLine($"   [{(ok ? "PASS" : "FAIL")}] {text}");
+    {
+        _fitChecks++;
+        if (ok)
+        {
+            _fitPassed++;
+        }
+
+        Console.WriteLine($"   [{(ok ? "PASS" : "FAIL")}] {text}");
+    }
+
+    private static int _fitChecks;
+    private static int _fitPassed;
 
     private static string Fmt(double t)
     {

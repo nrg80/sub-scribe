@@ -68,6 +68,9 @@ public sealed class ContentHashRegistry : IDisposable
         _logger = logger;
     }
 
+    /// <summary>DL-26: direct access to the embedded track rows for gate caching and diagnostics.</summary>
+    public ScribeDbContext Db => _db;
+
     // ---------------------------------------------------------------- hashing
 
     /// <summary>
@@ -4013,9 +4016,10 @@ public sealed class ContentHashRegistry : IDisposable
         bool onlyOwnDownloads = false,
         bool countOriginals = false,
         IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing = null,
-        bool listDirectory = true)
+        bool listDirectory = true,
+        Predicate<Data.TrackEntity>? embedFilter = null)
         => SubtitleCoverage
-            .Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals, listing, listDirectory)
+            .Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals, listing, listDirectory, embedFilter)
             .Open(required);
 
     /// <summary>

@@ -95,7 +95,8 @@ public sealed class SubtitleCoverage
         bool onlyOwnDownloads = false,
         bool countOriginals = false,
         IReadOnlyList<(string Path, string? langCode, bool HearingImpaired, bool Forced)>? listing = null,
-        bool listDirectory = true)
+        bool listDirectory = true,
+        Predicate<Data.TrackEntity>? embedFilter = null)
     {
         var covered = new HashSet<SubtitleRef>();
 
@@ -188,6 +189,13 @@ public sealed class SubtitleCoverage
         {
             foreach (var row in registry.GetEmbeds(mediaHash))
             {
+                // DL-26: a stored embedded track only counts as evidence when it passed the same
+                // download-gate chain the candidate path uses.
+                if (embedFilter != null && !embedFilter(row))
+                {
+                    continue;
+                }
+
                 Add(covered, row.Language, row.HearingImpaired, row.Forced);
             }
         }

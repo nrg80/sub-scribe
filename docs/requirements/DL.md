@@ -196,14 +196,15 @@ The offset is a piecewise-constant function of time fitted by exact dynamic prog
 
 ## DL-19 — Fit reference and audio fallback
 
-The fit first uses the first embedded subtitle track by its line starts, and only when no text track exists falls back to the first spoken audio track whose envelope is cached in a packed store. Music and noise lines do not count as speech time, the original audio track is preserved, and a shift above one second must prove itself by the same gain threshold on both reference paths.
+The fit first reads the first embedded subtitle text track. That track only counts as a valid reference when it passes the same download-gate chain as a fetched candidate: language check (when enabled), structure, minimum cue count and runtime span. A track that fails any gate or is not measurable (PGS, VobSub, missing) is treated as absent and the audio reference is used directly. No second text track is tried. Music and noise lines do not count as speech time, the original audio track is preserved, and a shift above one second must prove itself by the same gain threshold on both reference paths.
 
-**Why** — A text reference is independent of every subtitle being tested, and the audio envelope provides an equally objective fallback that no candidate can influence.
+**Why** — A text reference is independent of every subtitle being tested, but only when it is healthy enough to be a reliable anchor; an unhealthy text track must not be used while a usable audio fallback exists.
 
 **Details** —
-- First subtitle track `0:s:0` is read as text; music and noise lines with weight 0 are ignored.
+- First subtitle track `0:s:0` is read as text and checked against the download-gate chain.
+- A failing or untestable text track falls back to audio immediately; no further text tracks are considered.
 - The fit compares line starts against line starts, splitting recursively with a minimum gain of `0.03`, at most eight segments, and at least twenty lines per segment.
-- The text reference is rejected when its significance is below `2.00` or it offers too few lines; the audio path is used only if no text track is present.
+- The text reference is rejected when its significance is below `2.00` or it offers too few lines; the audio path is used only if no usable text track is present.
 - The audio fallback reads the first spoken track in container order, excluding audio description, commentary and sound-description tracks; a language-matched track remains available as a non-default path.
 - Candidates whose release name marks them as audio description (`Audio Description`, `Hörfilmfassung` or `AD` as a word) are neither fetched nor synchronised.
 - The audio envelope is one value per 20 ms window in the 16 kHz speech band, stored compressed in `<data-folder>/audio-fit.sqlite`, valid for three days, capped at 128 MB compressed; cleanup runs on write and during Database Refresh.
@@ -289,20 +290,19 @@ The run reports its abort against queued items and its progress over every selec
 - No statistics row name is longer than `Downloads: Broken subtitles reported`.
 - Values are right-aligned at the table's right edge; narrow devices scroll horizontally instead of squeezing the number.
 
-## DL-26 — Completeness inquiry
+## DL-26 — Embedded download gates
 
-Completeness for an item and a source derives from the result rows through one shared inquiry, with a total verdict space of delivered, already present and missing, no verdict without a decision, a pack closing its episodes, and the inquiry order leaving the verdict unchanged.
+Embedded text tracks are judged by the same download-gate chain as fetched candidates: language check (when enabled), structure, minimum cue count and runtime span. A track only counts as present for "only missing" downloads, and as a valid auto-sync reference, when it passes. A track that cannot be measured as text (PGS, VobSub) or that fails a gate is treated as absent. The gate has its own switch that is on by default and is independent of `DownloadOnlyMissing`.
 
-**Why** — Completeness must be evidence-based and stable, regardless of which source was asked first or whether the result came from a single file or a pack.
-
-**Ohne Test** — The shared completeness inquiry is only observable in the run log and the resulting open/closed language verdicts in a live or replayed run.
+**Why** — Reusing the candidate gates on embedded tracks prevents a broken, foreign-language or stub embedded track from making the plugin believe the language is already covered, and prevents a bad embedded track from steering the auto-sync.
 
 **Details** —
-- Verdicts per target language and source are delivered, deliberately rejected, and neutrally already present.
-- Quota exhaustion, network or write errors, failed fit, aborted cycle and deferred are not verdicts; the language stays open and is asked again in the next cycle.
-- Once one active source delivers, other active sources see the already-present verdict for that language.
-- A source that is switched off, unconfigured or does not carry the media kind is not active and holds nothing open.
-- The status line lists open languages per source, not as a sum over sources.
+- The switch `QaEmbeddedGates` defaults to `true`.
+- The switch is independent of `DownloadOnlyMissing`: when `DownloadOnlyMissing` is off, the gates are not consulted for coverage, but the auto-sync still uses them for reference selection.
+- PGS and VobSub tracks are not text; they are reported as `untestable` and treated as absent.
+- Forced tracks are not measured; they do not count as dialogue subtitles (ST-07).
+- The verdict is cached per file hash, stream position and language in the `track` row (`GateVerdict`, `GateMeasuredAt`, `CueCount`, `CharCount`).
+- The cache is invalidated when the media file changes (hash change), not by configuration changes.
 
 ## DL-27 — Languages and hearing-impaired handling
 
@@ -349,6 +349,21 @@ One shared reader resolves loose subtitle file names to a language and a hearing
 **Why** — A single name parser prevents duplicated rules and inconsistent interpretation.
 
 **Ohne Test** — The shared loose-subtitle name reader is exercised by `endpoints` and `dupskip`, which parse and build the `<base>.<lang>[.sdh].srt` shapes the seeder and uploader share.
+
+## DL-32 — Completeness inquiry
+
+Completeness for an item and a source derives from the result rows through one shared inquiry, with a total verdict space of delivered, already present and missing, no verdict without a decision, a pack closing its episodes, and the inquiry order leaving the verdict unchanged.
+
+**Why** — Completeness must be evidence-based and stable, regardless of which source was asked first or whether the result came from a single file or a pack.
+
+**Ohne Test** — The shared completeness inquiry is only observable in the run log and the resulting open/closed language verdicts in a live or replayed run.
+
+**Details** —
+- Verdicts per target language and source are delivered, deliberately rejected, and neutrally already present.
+- Quota exhaustion, network or write errors, failed fit, aborted cycle and deferred are not verdicts; the language stays open and is asked again in the next cycle.
+- Once one active source delivers, other active sources see the already-present verdict for that language.
+- A source that is switched off, unconfigured or does not carry the media kind is not active and holds nothing open.
+- The status line lists open languages per source, not as a sum over sources.
 
 ## DL-31 — Forced-release candidates are rejected
 

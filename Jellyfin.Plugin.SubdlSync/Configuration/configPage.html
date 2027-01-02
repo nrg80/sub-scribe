@@ -699,7 +699,7 @@
                                 <input id="QaDownloadAutoSync" name="QaDownloadAutoSync" type="checkbox" is="emby-checkbox" />
                                 <span>Automatically synchronize subtitle</span>
                             </label>
-                            <div class="fieldDescription">Aligns a fetched subtitle line-start against line-start with the file's own first embedded subtitle. The audio track is read only when the file carries no usable subtitle of its own. 01 upwards: synchronized and found ok. 51 upwards: original or not found ok. Default: on.</div>
+                            <div class="fieldDescription">Aligns a fetched subtitle line-start against line-start with the file's own first embedded subtitle text track, provided that track passes the download gates (language, structure, minimum cues, runtime). The audio track is read only when the first text track is absent, untestable (PGS/VobSub) or fails the gates. 01 upwards: synchronized and found ok. 51 upwards: original or not found ok. Default: on.</div>
                         </div>
 
                         
@@ -738,6 +738,17 @@
                                 <span>Minimum cue count (≥30)</span>
                             </label>
                             <div class="fieldDescription">Rejects files with too few cues. Default: on.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="QaEmbeddedGates" name="QaEmbeddedGates" type="checkbox" is="emby-checkbox" />
+                                <span>Replace embedded subtitles that fail the download gates</span>
+                            </label>
+                            <!-- DL-26 (operator order 02.01.2027): an embedded language only counts as present
+                                 when its text track passes the download gates; PGS/VobSub are untestable and
+                                 therefore treated as open. Default: on. -->
+                            <div class="fieldDescription">An embedded language only counts as present when its text track passes the download gates; PGS/VobSub are untestable and treated as open. Default: on.</div>
                         </div>
 
                         
@@ -1565,6 +1576,7 @@
                         document.querySelector('#DownloadRuntimeToleranceSharePercent').value = config.DownloadRuntimeToleranceSharePercent;
                         document.querySelector('#AllocateMissingLanguageCodes').checked = config.AllocateMissingLanguageCodes;
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
+                        document.querySelector('#QaEmbeddedGates').checked = config.QaEmbeddedGates;
                         document.querySelector('#QaDownloadVerifyLanguage').checked = config.QaDownloadVerifyLanguage;
                         document.querySelector('#QaDownloadAutoSync').checked = config.QaDownloadAutoSync !== false;
                         document.querySelector('#DownloadScoreWeightGroup').value = config.DownloadScoreWeightGroup;
@@ -2499,6 +2511,7 @@ workers.forEach(function (w) {
                         config.DownloadRuntimeToleranceSharePercent = (function () { var v = parseInt(document.querySelector('#DownloadRuntimeToleranceSharePercent').value, 10); return isNaN(v) ? 12 : v; })();
                         config.AllocateMissingLanguageCodes = document.querySelector('#AllocateMissingLanguageCodes').checked;
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;
+                        config.QaEmbeddedGates = document.querySelector('#QaEmbeddedGates').checked;
                         config.QaDownloadVerifyLanguage = document.querySelector('#QaDownloadVerifyLanguage').checked;
                         config.QaDownloadAutoSync = document.querySelector('#QaDownloadAutoSync').checked;
                         config.DownloadScoreWeightGroup = parseInt(document.querySelector('#DownloadScoreWeightGroup').value) || 1000;
