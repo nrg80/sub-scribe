@@ -217,7 +217,7 @@ internal static class Program
             string page982 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
             // LG-06: the four volume rows have become ONE per direction — the pack counters
             // go into the same row instead of filling a second row of the same size.
-            Check(page982.Contains("'Subtitles downloaded (files/subs)'", StringComparison.Ordinal)
+            Check(page982.Contains("'Subtitles fetched (files/subs)'", StringComparison.Ordinal)
                   && page982.Contains("(s.Downloaded||0)+(s.SeasonPacksDownloaded||0)", StringComparison.Ordinal)
                   && page982.Contains("(s.DownloadedSubs||0)+(s.SeasonPackSubs||0)", StringComparison.Ordinal)
                   && !page982.Contains("'Season packs downloaded (files/subs)'", StringComparison.Ordinal),

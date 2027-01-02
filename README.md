@@ -159,7 +159,6 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - How the documentation is written: [docs/STYLE.md](docs/STYLE.md)
 - Specification and acceptance criteria: [docs/SPECIFICATION.md](docs/SPECIFICATION.md)
 - The rules, one file per area: [docs/requirements/](docs/requirements/README.md) — the index is [docs/SPECIFICATION.md](docs/SPECIFICATION.md)
-- The old chapters and the old test catalogue, kept as history: [docs/archive/](docs/archive/)
 - What is kept between runs, and what is never kept: [docs/CACHING.md](docs/CACHING.md)
 - The tables, their keys and the file itself: [docs/DATABASE.md](docs/DATABASE.md)
 - The gates a subtitle has to pass, in order: [docs/GATES.md](docs/GATES.md)

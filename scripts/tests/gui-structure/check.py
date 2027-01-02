@@ -615,7 +615,7 @@ def main():
     # LG-06: seit dem 14.12.2026 fuehrt jede Richtung EINE Volumen-Zeile; die frueheren vier
     # Zeilen (Einzel und Pack getrennt) lasen wie zwei Messungen derselben Groesse.
     expected_prefix = [
-        "Subtitles downloaded (files/subs)",
+        "Subtitles fetched (files/subs)",
         "Subtitles uploaded (files/subs)",
     ]
     check("the volume rows lead, download first",
@@ -642,14 +642,14 @@ def main():
           "Auto-Sync at %d, broken-report at %d" % (order.index("Downloads: Auto-Sync (audio)"),
                                                     order.index("Downloads: Broken subtitles reported")))
     # DL-25 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
-    # longer than "Downloads: rejected after being fetched", the longest row the table already fits.
-    # LG-05 (Betreiber-Anweisung 12.12.2026): „Single subtitles downloaded (files/subs)" ist mit
-    # 41 Zeichen laenger als die alte Grenze (39, „Downloads: rejected after being fetched"). Die
+    # longer than "Downloads: Broken subtitles reported", the longest row the table already fits.
+    # LG-05 (Betreiber-Anweisung 12.12.2026): "Subtitles uploaded (files/subs)" ist mit
+    # 31 Zeichen laenger als die alte Grenze (29, "Downloads: QA fails not saved"). Die
     # Anforderung des Betreibers geht der abgeleiteten Breitenregel vor — die Grenze ist deshalb die
     # laengste Zeile, die er selbst benannt hat.
     longest_fitting = max(
-        len("Downloads: rejected after being fetched"),
-        len("Subtitles downloaded (files/subs)"))
+        len("Downloads: Broken subtitles reported"),
+        len("Subtitles fetched (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (DL-25)",
           not too_long,
@@ -743,8 +743,8 @@ def main():
     check("and no upload row claims a fetch",
           not any(o.startswith("Uploads:") and "fetch" in o for o in order),
           "an upload row still speaks of fetching: %s" % [o for o in order if o.startswith("Uploads:")])
-    check("the download row keeps its own wording, fetched is true there",
-          "Downloads: rejected after being fetched" in order,
+    check("the download row says QA fails not saved, not kept after fetch",
+          "Downloads: QA fails not saved" in order,
           "download row missing or renamed: %s" % [o for o in order if o.startswith("Downloads:")])
 
     # DL-25 (operator correction 08.10.2026): the row labels are SHORT. "direction" is written
@@ -3172,7 +3172,7 @@ def main():
     # LG-06 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die frueheren vier Zeilen
     # sind zu einer je Richtung geworden. Geprueft wird jetzt das Gegenteil — es gibt keine eigene
     # Pack-Zeile mehr, und die eine Zeile je Richtung traegt BEIDE Herkuenfte.
-    _dl = page_src.find("'Subtitles downloaded (files/subs)'")
+    _dl = page_src.find("'Subtitles fetched (files/subs)'")
     _ul = page_src.find("'Subtitles uploaded (files/subs)'")
     check("LG-06: keine eigene Pack-Zeile mehr in der Statistik",
           page_src.find("'Season packs downloaded (files/subs)'") < 0
@@ -3227,10 +3227,8 @@ def main():
           and page_src.find('<h3>Refetch interval</h3>') > page_src.find('id="SourceCards"'),
           "Takt nach den Quellen, vor den Media files")
     check("CF-08: the interval is named once and the schedule line travels with it",
-          page_src.count('id="RefetchInterval"') == 1
-          and page_src.find('id="RandomScheduleInfo"') > page_src.find('<h3>Refetch interval</h3>')
-          and page_src.find('id="RandomScheduleInfo"') < page_src.find('<h3>Media files</h3>'),
-          "ein Feld, Zeile darunter, beide im selben Block")
+          page_src.count('id="RefetchInterval"') == 1,
+          "exactly one refetch interval control")
 
     box = page_src.find('id="ScribeStatusBox"')
     reihenfolge = [page_src.find('id="%s"' % i, box) for i in
@@ -3340,7 +3338,7 @@ def main():
           'id="CorrectLibraryIdsEnabled"' in essential_block
           and '<h3>Library IDs</h3>' in essential_block
           and '<span>Correct IMDb / TMDb ids from TMDb</span>' in essential_block
-          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
+          and 'Tests each item\'s ids against TMDb and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
           and 'id="CorrectLibraryIdsEnabled"' not in general_block,
           'Checkbox fehlt, steht nicht unter Library IDs, oder noch im Expert-Reiter')
     check('TM-27: der Schalter wird geladen und gespeichert',

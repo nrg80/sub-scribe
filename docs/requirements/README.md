@@ -15,5 +15,4 @@ The rules of Sub Scribe: 306 rules in ten files, the current state, kept level w
 
 A rule is `## XX-NN — Title`, its text, a `**Why**` paragraph, where useful `**Details**`, and
 `**Ohne Test** — <reason>` when no test binds to it. A test is named `<RULE>_T` (`_T2`, `_T3` … for further
-tests of the same rule) and bound in `scripts/tests/counts.json`. The index is [../SPECIFICATION.md](../SPECIFICATION.md);
-the old `F-M` numbering maps through [../archive/F-M-mapping.md](../archive/F-M-mapping.md).
+tests of the same rule) and bound in `scripts/tests/counts.json`. The index is [../SPECIFICATION.md](../SPECIFICATION.md).

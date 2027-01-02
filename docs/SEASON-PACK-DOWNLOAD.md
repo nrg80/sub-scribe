@@ -39,7 +39,7 @@ member count — subsource.net names `files: null` on a season archive that hold
 
 One archive counts once, in the pack bucket; the further episodes that come out of it count nothing.
 Since LG-05 the panel carries one row per direction, so that bucket reaches the operator inside
-*Subtitles downloaded (files/subs)* instead of a row of its own. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
+*Subtitles fetched (files/subs)* instead of a row of its own. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
 describes.
 
 The closing line names both pots as `N saved (M as season pack)`. A run that wrote only episodes out of

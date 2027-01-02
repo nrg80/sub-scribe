@@ -159,7 +159,7 @@ public readonly struct StatusCounterDelta
             uploaded: uploadDry ? 0 : upload?.Uploaded ?? 0,
 // LG-06
             downloaded: downloadDry ? 0 : download?.StatisticDownloaded ?? 0,
-            // LG-06: the line is called "rejected after being fetched" — so only what actually arrived.
+            // LG-06: the line is called "QA fails not saved" — so only what actually arrived.
             rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0,
             // LG-04: the statistics count only the QA verdicts, not every rejected track.
             rejectedUpload: uploadDry ? 0 : upload?.RejectedQaFail ?? 0,
