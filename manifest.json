@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.5.5",
-        "changelog": "v12.4.5.5: fitted sidecars from another source are uploaded too (sidecar rule aligned with relaxed reup protection), the download log says \"settled\" instead of \"QA budget\", and the README states the default",
+        "version": "12.4.5.6",
+        "changelog": "v12.4.5.6: the upload head no longer stamps a file complete or skips it as settled while a fitted sidecar from another source still needs a source, so those sidecars are uploaded now",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.5-dev/Jellyfin.Plugin.SubdlSync_12.4.5.5.zip",
-        "checksum": "8f9b6f1ecf48b73751db25f833adc909",
-        "timestamp": "2027-01-02T09:34:43Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.6-dev/Jellyfin.Plugin.SubdlSync_12.4.5.6.zip",
+        "checksum": "20d0eb408782ca17910c7859a507621a",
+        "timestamp": "2027-01-02T10:18:15Z"
       }
     ]
   }
