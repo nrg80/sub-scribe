@@ -2041,7 +2041,8 @@ public sealed class UploadPipeline : IPackFiller
                     // asks per source (its provenance gate stays untouched in front of it, TM-12).
                     string? rejectedContentHash = Registry.GetEmbed(mediaHash, subPos)?.ContentHash;
                     var (settleVerdict, settleOpen) = SettleDuplicateContent(
-                        mediaHash, false, subPos, lang, streamHi, false, rejectedContentHash, rejectReason);
+                        mediaHash, false, subPos, lang, streamHi, false, rejectedContentHash, rejectReason,
+                        mediaPath: mediaPath);
 
                     if (settleVerdict == ContentSettle.Settled)
                     {
@@ -2292,7 +2293,8 @@ public sealed class UploadPipeline : IPackFiller
                     // decides per source (provenance gate unchanged, TM-12).
                     var (looseSettle, looseOpen) = SettleDuplicateContent(
                         mediaHash, true, -1, looseLang, looseHi, looseForced, looseHashProbe, looseReject,
-                        fileName: Path.GetFileName(loosePath), path: loosePath);
+                        fileName: Path.GetFileName(loosePath), path: loosePath,
+                        mediaPath: mediaPath);
 
                     if (looseSettle == ContentSettle.Settled)
                     {
@@ -2455,7 +2457,8 @@ public sealed class UploadPipeline : IPackFiller
                         mediaHash, cand.IsLoose, cand.SubPos, cand.langCode, cand.HearingImpaired, cand.Forced,
                         contentHash, qaReject,
                         fileName: cand.IsLoose ? Path.GetFileName(cand.LoosePath) : null,
-                        path: cand.IsLoose ? cand.LoosePath : null);
+                        path: cand.IsLoose ? cand.LoosePath : null,
+                        mediaPath: mediaPath);
 
                     if (qaSettle == ContentSettle.Settled)
                     {
@@ -2595,6 +2598,7 @@ public sealed class UploadPipeline : IPackFiller
 // TM-14, UP-25
                 string dryHash = ContentHashRegistry.ComputeHash(cand.Srt);
                 var dryOrigin = Registry.GetOrigin(dryHash).Origin;
+                bool dryIsFitted = IsFittedCandidate(cand.IsLoose, cand.LoosePath, mediaPath);
                 // ST-45: the targets come from the registry, not from an enumeration in the caller —
                 // a further source runs langs without a line being added here.
                 var dryGate = Api.Endpoints.UploadGate.Decide(
@@ -2606,7 +2610,9 @@ public sealed class UploadPipeline : IPackFiller
                         // ST-19: the gate asks the mark of THIS position, not that of any track
                         // of the same language — otherwise the second track would count as settled.
                         alreadyThere: key => AlreadyAt(
-                            key, mediaHash!, SourceStore.PositionOf(cand.IsLoose, cand.SubPos), cand.langCode, cand.HearingImpaired)));
+                            key, mediaHash!, SourceStore.PositionOf(cand.IsLoose, cand.SubPos), cand.langCode, cand.HearingImpaired)),
+                    _config.RelaxedReupProtection,
+                    dryIsFitted);
                 foreach (var source in UploadSourceOrder(isSeries))
                 {
                     // UP-25: the toggle PER SOURCE, before its line — the same question the chain
@@ -2627,10 +2633,7 @@ public sealed class UploadPipeline : IPackFiller
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe] {Name} [{Lang}] — source {Source} skipped: {Reason}",
                             neutralName, cand.langCode, Api.Endpoints.Provenance.Name(source),
-                            Api.Endpoints.Provenance.MayUpload(dryOrigin)
-                                ? "already-uploaded:" + Api.Endpoints.Provenance.Name(source)
-                                : Api.Endpoints.Provenance.OriginBlockedReason(dryOrigin)
-                                    ?? "no-upload-source");
+                            dryGate.ReasonFor(Api.Endpoints.Provenance.Name(source)));
                         continue;
                     }
 
@@ -2723,6 +2726,7 @@ public sealed class UploadPipeline : IPackFiller
                 // should be absent just like a source change.
                 // ST-45: the film source is no longer attached by hand (SR-07) — which sources
                 // carry this media kind is said by each engine itself (ServesSeries/ServesMovies, ST-29).
+                bool gateEarlyIsFitted = IsFittedCandidate(cand.IsLoose, cand.LoosePath, mediaPath);
                 var gateEarly = Api.Endpoints.UploadGate.Decide(
                     Registry.GetOrigin(contentHash).Origin,
                     Api.Endpoints.UploadGate.TargetsFrom(
@@ -2731,7 +2735,9 @@ public sealed class UploadPipeline : IPackFiller
                         switchedOn: SourceAllowed,
                         // ST-19: per POSITION — two tracks of the same language are two marks.
                         alreadyThere: key => AlreadyAt(
-                            key, mediaHash, SourceStore.PositionOf(cand.IsLoose, cand.SubPos), cand.langCode, cand.HearingImpaired)));
+                            key, mediaHash, SourceStore.PositionOf(cand.IsLoose, cand.SubPos), cand.langCode, cand.HearingImpaired)),
+                    _config.RelaxedReupProtection,
+                    gateEarlyIsFitted);
                 if (gateEarly.SkipReason is not null)
                 {
                     // UP-40: the gate can stay silent for three reasons — switch off, provenance known,
@@ -2919,6 +2925,7 @@ public sealed class UploadPipeline : IPackFiller
                             skippedContentHash, skipReason,
                             fileName: cand.IsLoose ? Path.GetFileName(cand.LoosePath) : null,
                             path: cand.IsLoose ? cand.LoosePath : null,
+                            mediaPath: mediaPath,
                             settleOnAnySkipReason: true);
 
                         if (skipSettle == ContentSettle.Settled)
@@ -3951,6 +3958,7 @@ public sealed class UploadPipeline : IPackFiller
 
 // TM-11, TM-12, UP-16, UP-40
         var origin = Registry.GetOrigin(contentHashEarly).Origin;
+        bool isFitted = IsFittedCandidate(loosePath != null, loosePath, mediaPath);
         // TM-13: the decision for BOTH sources in one place — switch, provenance (TM-12) and
         // "this source already has it" (TM-12). A re-up to the same source is just as unwanted
         // as a cross-contamination, and SubDL's old status must not block tvsubtitles.
@@ -3965,19 +3973,14 @@ public sealed class UploadPipeline : IPackFiller
                 // ST-19: the mark of this track position — a sidecar asks under its fixed
                 // position, an embedded track under its stream position.
                 alreadyThere: key => AlreadyAt(
-                    key, mediaHash, SourceStore.PositionOf(loosePath != null, subPos), lang, hearingImpaired)));
+                    key, mediaHash, SourceStore.PositionOf(loosePath != null, subPos), lang, hearingImpaired)),
+            _config.RelaxedReupProtection,
+            isFitted);
         if (gate.SkipReason is not null)
         {
             LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] {Name} [{Lang}] — skipped: {Reason}",
                 neutralName, lang, gate.SkipReason);
             return UploadResult.Skipped(gate.SkipReason);
-        }
-
-// TM-13
-        if (Api.Endpoints.Provenance.OriginBlockedReason(origin) is { } originLocked)
-        {
-            LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe] {Name} [{Lang}] — {Reason}", neutralName, lang, originLocked);
         }
 
 // TM-14
@@ -4029,18 +4032,14 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // TM-13/TM-14: the two gates apply PER SOURCE — „this source already has it" (TM-12)
-            // and the provenance (TM-12, tightened 15.11.2026: known = NOWHERE, unknown =
-            // everywhere). A forbidden target is skipped and named in the log; the chain continues,
+            // and the provenance (TM-12). A forbidden target is skipped and named in the log; the chain continues,
             // so the gate is not abolished but asked per source.
             if (!Api.Endpoints.UploadGate.May(gate, source))
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} skipped: {Reason}",
                     sourceNameOf, lang, Api.Endpoints.Provenance.Name(source),
-                    Api.Endpoints.Provenance.MayUpload(origin)
-                        ? "already-uploaded:" + Api.Endpoints.Provenance.Name(source)
-                        : Api.Endpoints.Provenance.OriginBlockedReason(origin)
-                            ?? "no-upload-source");
+                    gate.ReasonFor(Api.Endpoints.Provenance.Name(source)));
                 continue;
             }
 
@@ -8801,8 +8800,30 @@ public sealed class UploadPipeline : IPackFiller
                 // ST-19: with a position it asks THIS track; without one (sidecar, pair head) it stays the
                 // pair question.
                 alreadyThere: key => Api.Endpoints.Provenance.Provider(key) is { } source
-                    && MarkerFor(source, mediaHash, language, hearingImpaired, subPos)))
+                    && MarkerFor(source, mediaHash, language, hearingImpaired, subPos)),
+            _config.RelaxedReupProtection,
+            isFitted: true)
         .SkipReason is null;
+    }
+
+    /// <summary>
+    /// TM-12 (operator decision 02.01.2027): is this candidate a FITTED subtitle?
+    /// Embedded tracks and corrected sidecars (slots 01-49) count as fitted; untouched
+    /// originals (slots 51-99) do not. When the path is unknown the candidate counts as
+    /// fitted, so the gate keeps its old behaviour there.
+    /// </summary>
+    /// <param name="isLoose">True for a loose sidecar, false for an embedded track.</param>
+    /// <param name="loosePath">Full path of the sidecar (null for an embedded track).</param>
+    /// <param name="mediaPath">Full path of the media file.</param>
+    /// <returns>True when the candidate is fitted, false for an untouched original.</returns>
+    private static bool IsFittedCandidate(bool isLoose, string? loosePath, string? mediaPath)
+    {
+        if (!isLoose || string.IsNullOrEmpty(loosePath) || string.IsNullOrEmpty(mediaPath))
+        {
+            return true;
+        }
+
+        return !Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSidecar(loosePath, mediaPath);
     }
 
     /// <summary>
@@ -9069,10 +9090,9 @@ public sealed class UploadPipeline : IPackFiller
     /// </para>
     /// <para>
     /// "Open" means: switched on and configured (<see cref="UploadSources"/>, UP-25/TM-01),
-    /// without the content, AND the provenance allows this source (<see cref="Api.Endpoints.Provenance.MayUpload"/>,
-    /// TM-12). The provenance gate is only READ here, not rebuilt: a subtitle downloaded from SubDL
-    /// stays <c>cross-source</c> at tvsubtitles and gets no attempt — not on
-    /// this path either.
+    /// without the content, AND the gate allows this source. The provenance gate is only READ here,
+    /// not rebuilt: a subtitle downloaded from SubDL stays blocked at tvsubtitles and gets no attempt —
+    /// not on this path either, unless relaxed reup protection is on and the candidate is fitted.
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Parent media hash.</param>
@@ -9086,6 +9106,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="fileName">Sidecar file name.</param>
     /// <param name="path">Sidecar full path.</param>
     /// <returns>The verdict and — for <see cref="ContentSettle.DueForAnotherSource"/> — the open sources.</returns>
+    /// <param name="mediaPath">Path to the media file; used to decide whether a loose sidecar is an untouched original.</param>
     /// <param name="settleOnAnySkipReason">
     /// True at the place where the chain drops the candidate: there the reason is a SKIP reason
     /// (<c>already-uploaded:…</c>, <c>cross-source</c>, <c>not-configured</c>) and no verdict on the
@@ -9095,6 +9116,7 @@ public sealed class UploadPipeline : IPackFiller
     private (ContentSettle Verdict, string Open) SettleDuplicateContent(
         string? mediaHash, bool isLoose, int subPos, string lang, bool hearingImpaired, bool forced,
         string? contentHash, string? reason, string? fileName = null, string? path = null,
+        string? mediaPath = null,
         bool settleOnAnySkipReason = false)
     {
         void WriteReject() => Registry.MarkAndFlush(() => Registry.RecordSkippedContent(
@@ -9137,14 +9159,24 @@ public sealed class UploadPipeline : IPackFiller
         {
 // TM-12, UP-40
             string? originWithoutProof = Registry.GetOrigin(contentHash).Origin;
-            // ST-45: the provenance question applies equally to all sources — it is asked ONCE,
-            // not per source (MayUpload no longer has a target parameter).
-            var stillAllowed = Api.Endpoints.Provenance.MayUpload(originWithoutProof)
-                ? sources.ToList()
-                : new List<Configuration.SubtitleProvider>();
-            if (stillAllowed.Count > 0)
+            // TM-12 (operator decision 02.01.2027): the decision is per target and respects the
+            // relaxed reup-protection switch. Fitted subtitles from a known origin may go to other sources.
+            var settleTargets = sources
+                .Select(source => new Api.Endpoints.UploadTarget(
+                    Api.Endpoints.Provenance.Name(source),
+                    true,
+                    proof.Contains(source)))
+                .ToList();
+            bool settleIsFitted = IsFittedCandidate(isLoose, path, mediaPath);
+            var settleGate = Api.Endpoints.UploadGate.Decide(
+                originWithoutProof,
+                settleTargets,
+                _config.RelaxedReupProtection,
+                settleIsFitted);
+            var stillAllowedKeys = settleGate.Allowed;
+            if (stillAllowedKeys.Count > 0)
             {
-                return (ContentSettle.DueForAnotherSource, string.Join(", ", stillAllowed.Select(Api.Endpoints.Provenance.Name)));
+                return (ContentSettle.DueForAnotherSource, string.Join(", ", stillAllowedKeys));
             }
 
             // UP-37: if only the language remains as the reason, the verdict is called that way.
@@ -9158,9 +9190,24 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         string? origin = Registry.GetOrigin(contentHash).Origin;
-        var pendingList = Api.Endpoints.Provenance.MayUpload(origin)
-            ? sources.Where(source => !proof.Contains(source)).ToList()
-            : new List<Configuration.SubtitleProvider>();
+        // TM-12 (operator decision 02.01.2027): the same per-target rule applies here too —
+        // strict blocks every target, relaxed allows other sources for fitted subtitles only.
+        var remainingTargets = sources
+            .Select(source => new Api.Endpoints.UploadTarget(
+                Api.Endpoints.Provenance.Name(source),
+                true,
+                proof.Contains(source)))
+            .ToList();
+        bool remainingIsFitted = IsFittedCandidate(isLoose, path, mediaPath);
+        var remainingGate = Api.Endpoints.UploadGate.Decide(
+            origin,
+            remainingTargets,
+            _config.RelaxedReupProtection,
+            remainingIsFitted);
+        var pendingList = sources
+            .Where(source => !proof.Contains(source)
+                && remainingGate.Allowed.Contains(Api.Endpoints.Provenance.Name(source), StringComparer.Ordinal))
+            .ToList();
 
         var occupiedEntries = proof.ToList();
         // UP-37: if the last open source drops out only because of its language list, the verdict carries

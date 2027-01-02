@@ -947,17 +947,18 @@ internal static class Program
             // no longer counts sources — it runs through a list, and the one rule applies to every
             // target. The targets are built by the registry from its engines.
             string tor = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/UploadGate.cs"));
-            int regelStart = tor.IndexOf("public static UploadGateResult Decide(string? origin", StringComparison.Ordinal);
+            int regelStart = tor.IndexOf("public static UploadGateResult Decide(", StringComparison.Ordinal);
             int regelEnd = tor.IndexOf("public static IReadOnlyList<UploadTarget> TargetsFrom", StringComparison.Ordinal);
-            string regelBody = regelStart > 0 && regelEnd > regelStart ? tor[regelStart..regelEnd] : string.Empty;
+            string regelBody = regelStart >= 0 && regelEnd > regelStart ? tor[regelStart..regelEnd] : string.Empty;
             // ST-45: the origin is asked ONCE (it does not depend on the target), the loop asks
             // per target only switch and mark. No source name, no pseudo target.
             Check(regelBody.Length > 0
                   && regelBody.Contains("foreach (var target in targets)", StringComparison.Ordinal)
-                  && regelBody.Contains("var originAllowed = Provenance.MayUpload(origin);", StringComparison.Ordinal)
-                  && regelBody.Split("Provenance.MayUpload(origin)").Length - 1 == 1
+                  && regelBody.Contains("MayUploadToTarget(", StringComparison.Ordinal)
+                  && regelBody.Contains("Provenance.OriginBlockedReason(origin)", StringComparison.Ordinal)
+                  && regelBody.Contains("relaxedReupProtection", StringComparison.Ordinal)
                   && !regelBody.Contains("SubtitleProvider.", StringComparison.Ordinal),
-                "ST-45/ST-45: one rule, asked once, n targets in the loop — without pseudo target",
+                "ST-45/TM-12: one rule per target in the loop, asked through UploadGate — without pseudo target",
                 "body without source name");
 
             Check(tor.Contains("foreach (var engine in sources.Engines)", StringComparison.Ordinal)
@@ -989,6 +990,37 @@ internal static class Program
                   && torWithMarker.SkipReason == "already-uploaded:vierte-quelle",
                 "ST-45: four and five sources run without change — known origin blocks all, mark blocks one",
                 "known=" + torKnown.AllowedCount + " unknown=" + torUnknown.AllowedCount);
+
+            // TM-12 (operator decision 02.01.2027): strict vs relaxed reup protection.
+            var strictKnown = UploadGate.Decide("subdl", targets, relaxedReupProtection: false, isFitted: true);
+            var relaxedKnownFitted = UploadGate.Decide("subdl", targets, relaxedReupProtection: true, isFitted: true);
+            var relaxedKnownOriginal = UploadGate.Decide("subdl", targets, relaxedReupProtection: true, isFitted: false);
+            var relaxedUnknown = UploadGate.Decide(null, targets, relaxedReupProtection: true, isFitted: false);
+            var relaxedMarkedSame = UploadGate.Decide("subdl", new List<UploadTarget>
+            {
+                new("subdl", true, true),
+                new("tvsubtitles", true, false),
+            }, relaxedReupProtection: true, isFitted: true);
+            Check(strictKnown.AllowedCount == 0 && strictKnown.SkipReason == "origin:subdl — downloaded there, never uploaded",
+                "TM-12: strict mode keeps the old rule — a known origin blocks every target");
+            Check(relaxedKnownFitted.AllowedCount == 3
+                && relaxedKnownFitted.Allowed.Contains("tvsubtitles", StringComparer.Ordinal)
+                && relaxedKnownFitted.Allowed.Contains("moviesubtitles", StringComparer.Ordinal)
+                && relaxedKnownFitted.Allowed.Contains("vierte-quelle", StringComparer.Ordinal)
+                && !relaxedKnownFitted.Allowed.Contains("subdl", StringComparer.Ordinal)
+                && relaxedKnownFitted.SkipReason is null,
+                "TM-12: relaxed mode allows a FITTED subtitle from a known origin to reach other sources");
+            Check(!UploadGate.May(relaxedKnownFitted, SubtitleProvider.Subdl),
+                "TM-12: relaxed mode still forbids same-source reup");
+            Check(relaxedKnownOriginal.AllowedCount == 0
+                && relaxedKnownOriginal.SkipReason == Provenance.NotFittedReason(),
+                "TM-12: relaxed mode blocks an untouched original (slot 51-99) even from other sources");
+            Check(relaxedUnknown.AllowedCount == 4 && relaxedUnknown.SkipReason is null,
+                "TM-12: unknown provenance stays allowed everywhere, even with originals treated as not fitted");
+            Check(relaxedMarkedSame.AllowedCount == 1
+                && relaxedMarkedSame.Allowed.Contains("tvsubtitles", StringComparer.Ordinal)
+                && relaxedMarkedSame.SkipReason is null,
+                "TM-12: relaxed mode still respects an existing mark at the other source");
 
             string accessDir = Path.Combine(Path.GetTempPath(), "sub-scribe-zugang-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(accessDir, "sources"));

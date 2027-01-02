@@ -17,13 +17,19 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// TM-12/TM-12 (operator order 15.11.2026: "please prevent cross-contamination — a download from
+/// TM-12 (operator order 15.11.2026: "please prevent cross-contamination — a download from
 /// tvst should not be uploaded to subdl and vice versa"): the provenance of a subtitle — which
-/// source it came from — and the one rule that keeps the two sources apart.
+/// source it came from — and the rule that keeps sources apart.
 /// <para>
 /// The store carries the provenance per subtitle (<c>Origin</c>, <c>OriginId</c>, schema 10). It is the
 /// only place the fact survives: the file on disk says nothing about where it came from, and a content
 /// hash names the TEXT, not its origin.
+/// </para>
+/// <para>
+/// TM-12 (operator decision 02.01.2027): the operator can relax reup protection. With the relaxed switch
+/// on, a fitted subtitle (slot 01-49) from a known origin may be uploaded to other sources; the same
+/// source and untouched originals stay blocked. With the switch off, the old strict rule applies: a known
+/// origin blocks every target.
 /// </para>
 /// </summary>
 public static class Provenance
@@ -149,15 +155,8 @@ public static class Provenance
     public static SubtitleProvider? Provider(string? key) => Parse(key);
 
     /// <summary>
-    /// ST-45: the one question — and it has NO target parameter, because the answer does not
-    /// depend on the target. Operator criticism 23.11.2026: "Exactly that sounds wrong" — a function that
-    /// takes a source key and throws it away with <c>_ = target;</c> claims a
-    /// target dependence that does not exist. Whoever reads it looks for a source that does not exist.
-    /// <para>
-    /// The answer hangs on the provenance alone: known (the text was downloaded at some source)
-    /// means NO for every source — no reup, no cross-contamination. Unknown
-    /// means YES; then only switches and mark decide per target.
-    /// </para>
+    /// TM-12: the strict rule — a known provenance blocks ALL targets. This is the behaviour when
+    /// relaxed reup protection is OFF. Unknown provenance is allowed everywhere.
     /// </summary>
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
     /// <returns>True when a subtitle of unknown provenance may be uploaded at all.</returns>
@@ -173,6 +172,24 @@ public static class Provenance
         => Parse(origin) is { } known
             ? "origin:" + Name(known) + " — downloaded there, never uploaded"
             : null;
+
+    /// <summary>
+    /// TM-13 (operator decision 02.01.2027): the reason a target equal to the origin is skipped
+    /// when relaxed reup protection is on — same-source reup stays forbidden.
+    /// </summary>
+    /// <param name="origin">The provenance source.</param>
+    /// <param name="targetKey">The target source key.</param>
+    /// <returns>The reason line.</returns>
+    public static string SameSourceReason(string origin, string targetKey)
+        => "same-source:" + targetKey + " (came from " + origin + ")";
+
+    /// <summary>
+    /// TM-13 (operator decision 02.01.2027): the reason an original (slot 51-99, not fitted) is
+    /// skipped for cross-source upload when relaxed reup protection is on.
+    /// </summary>
+    /// <returns>The reason line.</returns>
+    public static string NotFittedReason()
+        => "not-fitted";
 
     /// <summary>
     /// TM-12 (operator decision 15.11.2026: "but then we assign an upload id"): an upload always

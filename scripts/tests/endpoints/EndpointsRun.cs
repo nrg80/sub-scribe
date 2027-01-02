@@ -648,7 +648,7 @@ internal static class Program
         Check("SR-07: every source of the gate is required, the film source has no default",
             !gateSrc.Contains("bool movieSubtitlesSwitch = false", StringComparison.Ordinal)
             && !gateSrc.Contains("bool movieSubtitlesAlready = false", StringComparison.Ordinal)
-            && gateSrc.Contains("bool movieSubtitlesSwitch, bool movieSubtitlesAlready)", StringComparison.Ordinal));
+            && gateSrc.Contains("bool movieSubtitlesSwitch, bool movieSubtitlesAlready", StringComparison.Ordinal));
 
         Check("SR-07: the early gate asks the film source too — it used to answer 'nothing to do' for a film",
             uploadSource.Contains("var gateEarly = Api.Endpoints.UploadGate.Decide(", StringComparison.Ordinal)
@@ -695,6 +695,25 @@ internal static class Program
             && UploadGate.Decide(true, true, null, false, false, movieSubtitlesSwitch: true, movieSubtitlesAlready: false).AllowedCount == 3
             && !UploadGate.Decide(true, true, "moviesubtitles", false, false, movieSubtitlesSwitch: true, movieSubtitlesAlready: false).MovieSubtitles,
             "TM-14: own field, own question");
+
+        // TM-12 (operator decision 02.01.2027): the relaxed reup-protection switch changes the provenance rule.
+        Check("TM-12: strict mode keeps the old rule — a known origin blocks every target",
+            UploadGate.Decide(true, true, "tvsubtitles", false, false, false, false,
+                relaxedReupProtection: false, isFitted: true).SkipReason == "origin:tvsubtitles — downloaded there, never uploaded");
+        Check("TM-12: relaxed mode allows a fitted subtitle from a known origin to reach the OTHER source",
+            UploadGate.Decide(true, true, "subdl", false, false, false, false,
+                relaxedReupProtection: true, isFitted: true) is { Subdl: false, TvSubtitles: true, SkipReason: null });
+        Check("TM-12: relaxed mode still blocks same-source reup",
+            UploadGate.Decide(true, true, "subdl", false, false, false, false,
+                relaxedReupProtection: true, isFitted: true) is { Subdl: false, TvSubtitles: true, SkipReason: null }
+            && UploadGate.Decide(true, false, "subdl", false, false, false, false,
+                relaxedReupProtection: true, isFitted: true).SkipReason == Provenance.SameSourceReason("subdl", "subdl"));
+        Check("TM-12: relaxed mode blocks an untouched original (slot 51-99) from cross-source upload",
+            UploadGate.Decide(true, true, "subdl", false, false, false, false,
+                relaxedReupProtection: true, isFitted: false).SkipReason == Provenance.NotFittedReason());
+        Check("TM-12: unknown provenance stays allowed everywhere regardless of the relaxed switch",
+            UploadGate.Decide(true, true, origin: null, false, false, false, false,
+                relaxedReupProtection: true, isFitted: false) is { Subdl: true, TvSubtitles: true, SkipReason: null });
         Check("the pipeline asks per source, through the one gate — twice, never inline",
             uploadSource.Contains("UploadGate.Decide(", StringComparison.Ordinal)
             && uploadSource.Split("UploadGate.Decide(").Length - 1 >= 2
@@ -1087,10 +1106,9 @@ internal static class Program
             && uploadSource.Contains("source {Source} skipped: that source is switched off, nothing sent", StringComparison.Ordinal)
             && !uploadSource.Contains("_config.IsUploadEnabled(Configuration.SubtitleProvider.Subdl)", StringComparison.Ordinal)
             && !uploadSource.Contains("_config.IsUploadEnabled(Configuration.SubtitleProvider.TvSubtitles)", StringComparison.Ordinal));
-        Check("the provenance gate still decides PER SOURCE — a refused source is skipped, the chain runs on (TM-14/TM-14)",
+        Check("the provenance gate still decides PER SOURCE — a refused source is skipped with the gate's reason, the chain runs on (TM-12/TM-14)",
             uploadSource.Contains("if (!Api.Endpoints.UploadGate.May(gate, source))", StringComparison.Ordinal)
-            && uploadSource.Contains("Api.Endpoints.Provenance.OriginBlockedReason(origin)", StringComparison.Ordinal)
-            && uploadSource.Contains("Api.Endpoints.Provenance.MayUpload(origin)", StringComparison.Ordinal)
+            && uploadSource.Contains("gate.ReasonFor(Api.Endpoints.Provenance.Name(source))", StringComparison.Ordinal)
             && uploadSource.Contains("Api.Endpoints.UploadGate.Decide(", StringComparison.Ordinal));
 
         // ---- 16. dry run: one line per source, no credentials (UP-25) -----------------
@@ -3235,8 +3253,8 @@ internal static class Program
         // --- UP-40: "duplicate" applies per source -----------------------------------------------
         Check("UP-40: without source evidence the candidate does not drop — the chain gets it",
             uploadSource.Contains("// UP-40 (operator order 17.11.2026", StringComparison.Ordinal)
-            && uploadSource.Contains("if (stillAllowed.Count > 0)", StringComparison.Ordinal)
-            && uploadSource.Contains("return (ContentSettle.DueForAnotherSource, string.Join(\", \", stillAllowed.Select(Api.Endpoints.Provenance.Name)));", StringComparison.Ordinal)
+            && uploadSource.Contains("if (stillAllowedKeys.Count > 0)", StringComparison.Ordinal)
+            && uploadSource.Contains("return (ContentSettle.DueForAnotherSource, string.Join(\", \", stillAllowedKeys));", StringComparison.Ordinal)
             && uploadSource.Contains("Registry.GetOrigin(contentHash).Origin;", StringComparison.Ordinal));
         Check("UP-40: a content verdict only closes the pair when the text may no longer be uploaded anywhere",
             registrySource580.Contains("bool MayNowhereHoch(string? contentHash) =>", StringComparison.Ordinal)
@@ -3855,7 +3873,8 @@ internal static class Program
                     && !Jellyfin.Plugin.SubScribe.Api.Endpoints.Provenance.MayUpload(origin)
                     && !settleReg.IsContentUploadedFor(hashHer, SubtitleProvider.TvSubtitles)
                     // the Settle path asks exactly this gate before letting a candidate continue
-                    && uploadSource.Contains("Api.Endpoints.Provenance.MayUpload(origin)", StringComparison.Ordinal)
+                    && uploadSource.Contains("var settleGate = Api.Endpoints.UploadGate.Decide(", StringComparison.Ordinal)
+                    && uploadSource.Contains("IsFittedCandidate(isLoose, path, mediaPath)", StringComparison.Ordinal)
                     && uploadSource.Contains("string? origin = Registry.GetOrigin(contentHash).Origin;", StringComparison.Ordinal),
                     "origin=" + (origin ?? "-") + " subdl=" + torSubdl.Subdl + " tvst=" + torSubdl.TvSubtitles);
 

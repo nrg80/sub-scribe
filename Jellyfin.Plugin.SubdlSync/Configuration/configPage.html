@@ -522,6 +522,15 @@
                             <div class="fieldDescription">Dry run: no real uploads.</div>
                         </div>
 
+                        <!-- TM-12 (operator decision 02.01.2027): relaxed reup protection -->
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="RelaxedReupProtection" name="RelaxedReupProtection" type="checkbox" is="emby-checkbox" />
+                                <span>Relaxed reup protection</span>
+                            </label>
+                            <div class="fieldDescription">Fitted subtitles (slots 01–49) from a known source may be uploaded to other sources. Same-source reup and untouched originals stay blocked. Default: on.</div>
+                        </div>
+
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="UploadPostprocessDelayMinutes">Upload postprocessing delay (minutes)</label>
                             <input is="emby-input" type="number" id="UploadPostprocessDelayMinutes" name="UploadPostprocessDelayMinutes" min="0" max="1440" step="1" />
@@ -1522,6 +1531,8 @@
                         // führt ihren eigenen (Karte unter „Endpoints"). Hier stays der gespeicherte Wert
                         // unangetastet, damit ein Speichern dieser Seite ihn nicht zurücksetzt.
                         document.querySelector('#DryRun').checked = config.DryRun;
+                        // TM-12 (operator decision 02.01.2027): default ON — the property may be missing on old configs.
+                        document.querySelector('#RelaxedReupProtection').checked = config.RelaxedReupProtection !== false;
                         document.querySelector('#LogMode').value = config.LogMode;
                         // LG-22: null-sicher — eine fehlende Kennung may die Ladereihe nicht abreissen.
                         var memorySwitch = document.querySelector('#MemoryReportEnabled');
@@ -2467,6 +2478,7 @@ workers.forEach(function (w) {
                         config.FollowUpRoundsUpload = document.querySelector('#FollowUpRoundsUpload').checked;
                         config.UploadOnArrival = document.querySelector('#UploadOnArrival').checked;
                         config.DryRun = document.querySelector('#DryRun').checked;
+                        config.RelaxedReupProtection = document.querySelector('#RelaxedReupProtection').checked;
                         config.LogMode = document.querySelector('#LogMode').value;
                         config.OshashRefresh = document.querySelector('#OshashRefresh').value;
         config.PruneMode = document.querySelector('#PruneMode').value;

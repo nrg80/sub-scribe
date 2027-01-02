@@ -414,6 +414,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether uploads are suppressed (UP-25).</summary>
     public bool DryRun { get; set; }
 
+    /// <summary>
+    /// TM-12 (operator decision 02.01.2027): when true, a fitted subtitle (slot 01-49) from a known
+    /// origin may be uploaded to other sources. Same-source reup and untouched originals stay blocked.
+    /// Default: on.
+    /// </summary>
+    public bool RelaxedReupProtection { get; set; } = true;
+
     /// <summary>Gets or sets the log verbosity (LG-01).</summary>
     public LogLevelMode LogMode { get; set; }
 

@@ -361,6 +361,16 @@
    "checks": 4,
    "requirement": "TM-12"
   },
+  "TM-12_T3": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "TM-12"
+  },
+  "TM-12_T4": {
+   "suite": "sources",
+   "checks": 6,
+   "requirement": "TM-12"
+  },
   "TM-14_T2": {
    "suite": "endpoints",
    "checks": 6,

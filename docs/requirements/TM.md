@@ -114,16 +114,19 @@ One download endpoint and one upload endpoint exist per source. A catalog delive
 - Common interfaces: `IDownloadEndpoint`, `IUploadEndpoint`.
 - Neutral models: `SubtitleQuery`, `SubtitleHit`, `SubtitlePayload`, `UploadTicket`, `EndpointAnswer`.
 
-## TM-12 — Origin and own identifiers prevent cross-source contamination
+## TM-12 — Origin and reup protection prevent cross-source contamination
 
-A downloaded subtitle carries its origin and the source's own identifier in the plugin database alongside four own identifiers, one per source and direction, that every files area writes at all four write points. A find returns only to its own source: an upload reads the origin via the content hash, and cross-source contamination is rejected.
+A downloaded subtitle carries its origin and the source's own identifier in the plugin database alongside four own identifiers, one per source and direction, that every files area writes at all four write points. By default, reup protection is **relaxed**: a fitted subtitle (slot 01–49 or an embedded/already-good track) from a known origin may be uploaded to any **other** source, while the same source and untouched originals (slots 51–99) stay blocked. Turning the `Relaxed reup protection` switch off restores the old strict rule: a known origin blocks **every** target. Unknown provenance is allowed everywhere.
 
-**Why** — because tracking origin per subtitle prevents uploading a tvsubtitles find to SubDL and vice versa.
+**Why** — because tracking origin per subtitle prevents uploading a tvsubtitles find back to tvsubtitles, while still allowing a corrected subtitle to cross to another source when the operator accepts it.
 
 **Details**
-- Origin values: `subdl` or `tvsubtitles`.
+- Origin values: `subdl`, `tvsubtitles`, `moviesubtitles`, `opensubtitles`, `os` or any source key registered by an engine.
 - `OriginId` holds the source's own id, for example a tvsubtitles subtitle id or a SubDL entry id.
 - Four identifiers: `ScribeDownloadId`, `ScribeUploadId`, `TvSubtitlesDownloadId`, `TvSubtitlesUploadId`, in `sidecars` and `embeds`.
+- Relaxed mode allows a fitted candidate to reach other sources; same-source reup is still forbidden.
+- Untouched originals (sidecar slots 51–99) are never cross-published, even in relaxed mode.
+- The decision is made per target by `UploadGate.Decide` so a fourth or fifth engine needs no special-casing.
 
 ## TM-13 — Upload state is tracked per source
 

@@ -17,42 +17,53 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// purely reup from tvst to tvst. No reup from subdl to subdl"): which sources may still take THIS
-/// subtitle, decided in ONE place.
+/// TM-12/TM-13: which sources may still take THIS subtitle, decided in ONE place.
 /// <para>
 /// Two independent reasons can block a source, and both are answered PER SOURCE:
 /// </para>
 /// <list type="bullet">
-/// <item><description>its switch is off, or the provenance is KNOWN (TM-12 tightened: a
-/// download goes up nowhere — neither back to its own source nor to the other);</description></item>
+/// <item><description>the provenance (TM-12). With the relaxed reup-protection switch off, a KNOWN
+/// origin blocks every target. With the switch on, a fitted subtitle (slot 01-49) from a known
+/// origin may be uploaded to any OTHER source; the same source and untouched originals stay
+/// blocked. Unknown provenance is allowed everywhere.</description></item>
 /// <item><description>this source ALREADY has the subtitle — its own mark sits in the inventory
-/// (TM-12). A reup to the same source is as unwanted as cross-contamination.</description></item>
+/// (TM-13). A reup to the same source is as unwanted as cross-contamination.</description></item>
 /// </list>
 /// <para>
 /// ST-45 (statement 23.11.2026: "One rule instead of 3 is better. It is more about formulating the code
-/// enumerates sources. It gets a list of <see cref="UploadTarget"/> and walks it; the one rule stands
-/// in <see cref="Provenance.MayUpload"/> and applies to every target alike. Whoever builds the list
-/// asks the registry (<see cref="TargetsFrom"/>) — a fourth engine hanging there is thereby
-/// in without a change to this gate.
+/// clearer than about new behaviour"): the gate no longer enumerates sources. It gets a list of
+/// <see cref="UploadTarget"/> and walks it; the one rule stands in <see cref="UploadGate.Decide"/>.
+/// Whoever builds the list asks the registry (<see cref="TargetsFrom"/>) — a fourth engine hanging
+/// there is thereby included without a change to this gate.
 /// </para>
 /// </summary>
 public static class UploadGate
 {
     /// <summary>
-    /// ST-45: the decision over an arbitrarily long source list. Per target the same two questions
-    /// (switch on? mark already there?) and the same one provenance rule.
+    /// ST-45: the decision over an arbitrarily long source list. Per target the same questions
+    /// (switch on? mark already there?) and the same provenance rule.
     /// </summary>
     /// <param name="origin">The provenance as it stands in the inventory (null/empty = unknown).</param>
     /// <param name="targets">The sources of this run, in question order.</param>
+    /// <param name="relaxedReupProtection">
+    /// TM-12 (operator decision 02.01.2027): when true, fitted subtitles from a known origin may be
+    /// uploaded to other sources; same-source reup and originals stay blocked.
+    /// </param>
+    /// <param name="isFitted">
+    /// True when the candidate is a fitted subtitle (slot 01-49 or an embedded/already-good track).
+    /// Original sidecars (slot 51-99) are not fitted and stay blocked even when relaxed is on.
+    /// </param>
     /// <returns>Which sources may, and why none may.</returns>
-    public static UploadGateResult Decide(string? origin, IReadOnlyList<UploadTarget> targets)
+    public static UploadGateResult Decide(
+        string? origin,
+        IReadOnlyList<UploadTarget> targets,
+        bool relaxedReupProtection = false,
+        bool isFitted = true)
     {
-        // ST-45: the provenance is asked ONCE, not per target — it does not depend on the target.
-        // After that only its switch and its mark decide per source.
-        var originAllowed = Provenance.MayUpload(origin);
-
         var pendingList = new List<UploadTarget>();
         var may = new List<string>();
+        var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var target in targets)
         {
             if (!target.SwitchedOn)
@@ -61,34 +72,103 @@ public static class UploadGate
             }
 
             pendingList.Add(target);
-            if (originAllowed && !target.AlreadyThere)
+
+            if (target.AlreadyThere)
             {
-                may.Add(target.Key);
+                reasons[target.Key] = "already-uploaded:" + target.Key;
+                continue;
             }
+
+            var allowed = MayUploadToTarget(origin, target.Key, relaxedReupProtection, isFitted);
+            if (!allowed.Ok)
+            {
+                reasons[target.Key] = allowed.Reason;
+                continue;
+            }
+
+            may.Add(target.Key);
         }
 
         if (may.Count > 0)
         {
-            return new UploadGateResult(may, null);
+            return new UploadGateResult(may, null, reasons);
         }
 
-        // No source may: the provenance names the reason when it knows it (TM-13 — a known
-        // provenance blocks ALL sources, not only the foreign one).
-        if (!originAllowed)
+        // No source may: build a single skip reason from the pending targets.
+        return new UploadGateResult(
+            Array.Empty<string>(),
+            BuildSkipReason(origin, pendingList, relaxedReupProtection, isFitted),
+            reasons);
+    }
+
+    private static (bool Ok, string Reason) MayUploadToTarget(
+        string? origin, string targetKey, bool relaxedReupProtection, bool isFitted)
+    {
+        // Unknown provenance: allowed — a hand copy, embedded track or old row says nothing.
+        if (string.IsNullOrEmpty(origin))
         {
-            return new UploadGateResult(
-                Array.Empty<string>(), Provenance.OriginBlockedReason(origin) ?? "no-upload-source");
+            return (true, string.Empty);
         }
 
+        // Strict mode: known origin blocks every target.
+        if (!relaxedReupProtection)
+        {
+            return (false, Provenance.OriginBlockedReason(origin) ?? "origin-blocked");
+        }
+
+        // Relaxed mode: originals (slot 51-99) are never cross-published.
+        if (!isFitted)
+        {
+            return (false, Provenance.NotFittedReason());
+        }
+
+        // Relaxed mode + fitted: same source stays forbidden, other sources are allowed.
+        if (IsSameSource(origin, targetKey))
+        {
+            return (false, Provenance.SameSourceReason(origin, targetKey));
+        }
+
+        return (true, string.Empty);
+    }
+
+    private static bool IsSameSource(string origin, string targetKey)
+        => string.Equals(origin, targetKey, StringComparison.OrdinalIgnoreCase);
+
+    private static string BuildSkipReason(
+        string? origin,
+        List<UploadTarget> pendingList,
+        bool relaxedReupProtection,
+        bool isFitted)
+    {
         if (pendingList.Count == 0)
         {
-            return new UploadGateResult(Array.Empty<string>(), "no-upload-source");
+            return "no-upload-source";
         }
 
-        // Otherwise the open sources already have the text — only they are named, because a
-        // switched-off source is not "already uploaded" but off.
-        return new UploadGateResult(
-            Array.Empty<string>(), "already-uploaded:" + string.Join("+", pendingList.Select(target => target.Key)));
+        if (string.IsNullOrEmpty(origin))
+        {
+            // Unknown provenance: the only thing that can block is an existing mark.
+            return "already-uploaded:" + string.Join("+", pendingList.Select(t => t.Key));
+        }
+
+        if (!relaxedReupProtection)
+        {
+            return Provenance.OriginBlockedReason(origin) ?? "origin-blocked";
+        }
+
+        if (!isFitted)
+        {
+            return Provenance.NotFittedReason();
+        }
+
+        var sameSource = pendingList.FirstOrDefault(t => IsSameSource(origin, t.Key));
+        if (sameSource.Key is not null)
+        {
+            return Provenance.SameSourceReason(origin, sameSource.Key);
+        }
+
+        // No same-source target in the pending list: everything else is already there.
+        return "already-uploaded:" + string.Join("+", pendingList.Select(t => t.Key));
     }
 
     /// <summary>
@@ -146,10 +226,14 @@ public static class UploadGate
     /// <param name="tvSubtitlesAlready">Does tvsubtitles.net already have it?</param>
     /// <param name="movieSubtitlesSwitch">Is the one of moviesubtitles.org open?</param>
     /// <param name="movieSubtitlesAlready">Does moviesubtitles.org already have it?</param>
-    /// <returns>The same verdict as <see cref="Decide(string?, IReadOnlyList{UploadTarget})"/>.</returns>
+    /// <param name="relaxedReupProtection">TM-12: relaxed reup-protection switch.</param>
+    /// <param name="isFitted">True when the candidate is a fitted subtitle (not an original sidecar).</param>
+    /// <returns>The same verdict as <see cref="Decide(string?, IReadOnlyList{UploadTarget}, bool, bool)"/>.</returns>
     public static UploadGateResult Decide(
         bool subdlSwitch, bool tvSubtitlesSwitch, string? origin, bool subdlAlready, bool tvSubtitlesAlready,
-        bool movieSubtitlesSwitch, bool movieSubtitlesAlready)
+        bool movieSubtitlesSwitch, bool movieSubtitlesAlready,
+        bool relaxedReupProtection = false,
+        bool isFitted = true)
         => Decide(
             origin,
             new[]
@@ -157,13 +241,15 @@ public static class UploadGate
                 new UploadTarget(Provenance.Name(SubtitleProvider.Subdl), subdlSwitch, subdlAlready),
                 new UploadTarget(Provenance.Name(SubtitleProvider.TvSubtitles), tvSubtitlesSwitch, tvSubtitlesAlready),
                 new UploadTarget(Provenance.Name(SubtitleProvider.MovieSubtitles), movieSubtitlesSwitch, movieSubtitlesAlready),
-            });
+            },
+            relaxedReupProtection,
+            isFitted);
 
     /// <summary>
     /// TM-14: may THIS source take part in this run? The chain reads its answer here instead of asking
     /// three fields — a fourth provider thereby needs no line in the chain.
     /// </summary>
-    /// <param name="result">The verdict of <see cref="Decide(string?, IReadOnlyList{UploadTarget})"/>.</param>
+    /// <param name="result">The verdict of <see cref="Decide(string?, IReadOnlyList{UploadTarget}, bool, bool)"/>.</param>
     /// <param name="provider">The source that is asked.</param>
     /// <returns>True when this source may take the subtitle.</returns>
     public static bool May(this UploadGateResult result, SubtitleProvider provider)
@@ -182,7 +268,7 @@ public static class UploadGate
 
 /// <summary>
 /// ST-45: a source as the gate asks it — key, switch, mark. The gate knows no more,
-/// and it needs no more so that another source runs langs without a change.
+/// and it needs no more so that another source runs without a change.
 /// </summary>
 /// <param name="Key">The source key (for instance <c>subdl</c>).</param>
 /// <param name="SwitchedOn">Is the upload of this source open?</param>
@@ -190,11 +276,15 @@ public static class UploadGate
 public readonly record struct UploadTarget(string Key, bool SwitchedOn, bool AlreadyThere);
 
 /// <summary>
-/// TM-13/ST-45: the result of <see cref="UploadGate.Decide(string?, IReadOnlyList{UploadTarget})"/>.
+/// TM-13/ST-45: the result of <see cref="UploadGate.Decide(string?, IReadOnlyList{UploadTarget}, bool, bool)"/>.
 /// </summary>
 /// <param name="Allowed">The sources that may take the text — empty means: none.</param>
 /// <param name="SkipReason">Why no source may, or null when at least one may.</param>
-public readonly record struct UploadGateResult(IReadOnlyList<string> Allowed, string? SkipReason)
+/// <param name="Reasons">Per target reason when the target is blocked; null when every target may.</param>
+public readonly record struct UploadGateResult(
+    IReadOnlyList<string> Allowed,
+    string? SkipReason,
+    IReadOnlyDictionary<string, string>? Reasons = null)
 {
     /// <summary>Gets TM-14: how many sources may take it — 0 means "nothing runs".</summary>
     public int AllowedCount => Allowed.Count;
@@ -207,4 +297,20 @@ public readonly record struct UploadGateResult(IReadOnlyList<string> Allowed, st
 
     /// <summary>Gets TM-14: may it go to moviesubtitles.org?</summary>
     public bool MovieSubtitles => Allowed.Contains("moviesubtitles", StringComparer.Ordinal);
+
+    /// <summary>
+    /// TM-13 (operator decision 02.01.2027): the reason this specific target was skipped.
+    /// Falls back to the aggregate skip reason when no per-target reason was recorded.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>The reason line.</returns>
+    public string ReasonFor(string key)
+    {
+        if (Reasons is not null && Reasons.TryGetValue(key, out var reason))
+        {
+            return reason;
+        }
+
+        return SkipReason ?? "no-upload-source";
+    }
 }

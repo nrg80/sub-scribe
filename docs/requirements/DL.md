@@ -223,6 +223,7 @@ Aligned files are written from slot 01 upward and untouched originals from slot 
 - Kept untouched originals use slots `51–99`.
 - The slot is always written as two digits and reflects track order.
 - Kept originals are selectable in the player but locked against upload.
+- In relaxed reup-protection mode, corrected files in slots `01–49` may be cross-published to other sources; originals in slots `51–99` are never cross-published.
 
 ## DL-21 — Correction retry and language closure
 
