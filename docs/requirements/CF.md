@@ -193,7 +193,7 @@ The statistics read `files/subs` per direction, with separate rows for season pa
 **Why** — because the container's own listing is the only neutral source count, a snapshot that omits in-flight numbers lies while the run is running, and a metadata correction is neither a download nor an upload but still needs its own visible counter.
 
 **Details**
-- Download rows: `Subtitles downloaded` and `Season packs downloaded`; upload rows: `Subtitles uploaded` and `Season packs uploaded`.
+- Download rows: `Subtitles fetched` and `Season packs downloaded`; upload rows: `Subtitles uploaded` and `Season packs uploaded`.
 - A season pack counts when its archive carried at least two episodes; one accepted container is one uploaded pack, regardless of episode count; further episodes served from the same archive count neither as a pack nor as a subtitle.
 - A body read from the cache on disk is not a fetch; the log notes `written <age> ago` and the counters stay unchanged.
 - `LiveRunProgress.Get` builds the snapshot from every field of the live slot.

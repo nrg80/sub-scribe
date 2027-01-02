@@ -144,7 +144,7 @@ uploaded container says `container counted "<Imdb> S<Season> [<Lang>]" — N sub
 body B)`. `body` is what the body itself yielded; `source`/`members` is what the source claimed. Where the two
 disagree, the body won.
 
-Since 14.12.2026 the statistics panel carries ONE row per direction (LG-05): `Subtitles downloaded
+Since 14.12.2026 the statistics panel carries ONE row per direction (LG-05): `Subtitles fetched
 (files/subs)` and `Subtitles uploaded (files/subs)`, each summing singles and containers. The four former rows
 (single and pack per direction) are gone; the pack counters behind them still exist in the data file.
 

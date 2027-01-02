@@ -615,7 +615,7 @@ def main():
     # LG-06: seit dem 14.12.2026 fuehrt jede Richtung EINE Volumen-Zeile; die frueheren vier
     # Zeilen (Einzel und Pack getrennt) lasen wie zwei Messungen derselben Groesse.
     expected_prefix = [
-        "Subtitles downloaded (files/subs)",
+        "Subtitles fetched (files/subs)",
         "Subtitles uploaded (files/subs)",
     ]
     check("the volume rows lead, download first",
@@ -649,7 +649,7 @@ def main():
     # laengste Zeile, die er selbst benannt hat.
     longest_fitting = max(
         len("Downloads: rejected after being fetched"),
-        len("Subtitles downloaded (files/subs)"))
+        len("Subtitles fetched (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (DL-25)",
           not too_long,
@@ -3172,7 +3172,7 @@ def main():
     # LG-06 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die frueheren vier Zeilen
     # sind zu einer je Richtung geworden. Geprueft wird jetzt das Gegenteil — es gibt keine eigene
     # Pack-Zeile mehr, und die eine Zeile je Richtung traegt BEIDE Herkuenfte.
-    _dl = page_src.find("'Subtitles downloaded (files/subs)'")
+    _dl = page_src.find("'Subtitles fetched (files/subs)'")
     _ul = page_src.find("'Subtitles uploaded (files/subs)'")
     check("LG-06: keine eigene Pack-Zeile mehr in der Statistik",
           page_src.find("'Season packs downloaded (files/subs)'") < 0

@@ -57,7 +57,7 @@ Statistics print one combined volume line per direction, reporting files and the
 **Why** — because pack and single subtitles are two sources of the same total and because the upload endpoint is not paginated.
 
 **Details**
-- Download line: "Subtitles downloaded (files/subs)" = `Downloaded + SeasonPacksDownloaded` files / `DownloadedSubs + SeasonPackSubs` subtitles.
+- Download line: "Subtitles fetched (files/subs)" = `Downloaded + SeasonPacksDownloaded` files / `DownloadedSubs + SeasonPackSubs` subtitles.
 - Upload line: "Subtitles uploaded (files/subs)" = singles plus season packs, with pack subtitles counted when the container is finalised.
 - Closing wording distinguishes "saved single file(s)" from "season pack file(s)".
 - The seeder's language-code row counts media files and carries no direction.
