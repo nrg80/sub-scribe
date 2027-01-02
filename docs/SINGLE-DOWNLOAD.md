@@ -42,13 +42,20 @@ The subtitle is written next to the video as `<name>.<language>.<slot>.srt`, wit
 lower-case letters. Slots 01 to 49 are free places, and 51 to 99 keep an original that a correction is
 working from. Such an original is locked against upload twice over: it is booked like any other
 download, so its origin bars it from every site, and its content hash makes the uploader refuse it as a
-duplicate. The
-database then carries one row per site with the language, the slot and the origin.
+duplicate. The database then carries one row per site with the language, the slot and the origin.
+
+A fitted sidecar in slots `01–49` closes its `(language, hearing-impaired)` pair: the pair is not searched
+any more and no second slot is opened for it. This applies regardless of the sidecar's stored status
+(even `rejected` names a file that exists) and regardless of the `Only missing languages` switch; a
+forced sidecar is a different datum (ST-07) and does not count. Originals in slots `51–99` do not close
+the pair. If a second candidate for the same pair still reaches the writer, it is refused with the log
+line `NOT WRITTEN ... this pair already has a fitted sidecar ... (DL-33, SR-36)`.
 
 ## What a single download never does
 
-It overwrites nothing, it writes no language it did not verify while `Reject wrong language` stands on, it
-never saves a duplicate, and it never uploads what it downloaded.
+It overwrites nothing. It writes no language it did not verify while `Reject wrong language` stands on.
+It never saves a duplicate. It never uploads what it downloaded. And it never writes or searches a
+second sidecar for a pair that already holds one in slots `01–49` (DL-33).
 
 ## What the log says
 
@@ -64,5 +71,5 @@ and its archive count, and that count still earns the library refresh (SR-23).
 
 ## Where the rules live
 
-[SPECIFICATION.md](SPECIFICATION.md), mainly UP-11, UP-12, DL-03, DL-03, ST-06, DL-20, UP-11,
-UP-41, TM-14, UP-08, SR-18 and SR-19. Guarded by `endpoints`, `sources` and `statefile`.
+[SPECIFICATION.md](SPECIFICATION.md), mainly UP-11, UP-12, DL-03, DL-03, ST-06, DL-20, DL-33,
+UP-11, UP-41, TM-14, UP-08, SR-18 and SR-19. Guarded by `endpoints`, `sources` and `statefile`.

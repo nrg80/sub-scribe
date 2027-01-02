@@ -61,9 +61,7 @@ queued source still wants a downloaded sidecar under this rule, the run skips it
 A corrected copy inherits that lock from the original it was formed from (UP-19/TM-12). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
 it; the reserved block proves the file was fetched. The origin is carried over to the copy's own
-hash — once written, every later run asks the content and nothing else. A fitted sidecar in slots
-`01–49` is enough evidence that its `(language, hearing-impaired)` pair is settled; no second copy is
-written or searched for (DL-33).
+hash — once written, every later run asks the content and nothing else.
 
 ## When an item counts as done
 
