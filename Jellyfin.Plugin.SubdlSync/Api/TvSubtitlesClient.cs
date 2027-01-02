@@ -1432,6 +1432,18 @@ public sealed class TvSubtitlesClient
             throw new ArgumentException("subtitle id missing", nameof(subtitleId));
         }
 
+        string cacheKey = string.Format(
+            CultureInfo.InvariantCulture, "tvst-{0}.zip", subtitleId);
+
+        // SR-34: single subtitle downloads are cached like every other body. A hit costs no GET.
+        if (_archives is not null
+            && _archives.TryGetBody(cacheKey, out byte[]? cached, out string? cachedName, out _)
+            && cached is { Length: > 0 })
+        {
+            string name = !string.IsNullOrWhiteSpace(cachedName) ? cachedName : "subtitle.srt";
+            return (name, cached);
+        }
+
         var subtitlePage = string.Format(
             CultureInfo.InvariantCulture, "{0}/subtitle-{1}.html", BaseUrl, subtitleId);
         var downloadPage = string.Format(
@@ -1468,7 +1480,11 @@ public sealed class TvSubtitlesClient
         using var entryStream = await member.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var buffer = new MemoryStream();
         await entryStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        return (member.Name, buffer.ToArray());
+
+        byte[] data = buffer.ToArray();
+        _archives?.PutBody(cacheKey, data, member.Name);
+
+        return (member.Name, data);
     }
 
     /// <summary>

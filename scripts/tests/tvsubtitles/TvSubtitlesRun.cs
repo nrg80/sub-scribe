@@ -1232,6 +1232,40 @@ internal static class Program
             && tvstClient.Contains("_archives?.Put(key, zip)", StringComparison.Ordinal),
             "TryGet stands before DownloadSeasonArchiveAsync, Put behind the fetch");
 
+        // SR-34: the single-entry download path is also cached, using PutBody/TryGetBody.
+        string fmSingleBasis = Path.Combine(Path.GetTempPath(), "tvst-single-" + Guid.NewGuid().ToString("N")[..8]);
+        var fmSingleCache = new ArchiveDiskCache();
+        fmSingleCache.Configure(fmSingleBasis, 7, 256);
+        var fmSingleHandler = new SingleDownloadHandler
+        {
+            SubtitleId = "777777",
+            EntryName = "Sampleland - 1x01 - Pilot.WEB.GRP.en.srt",
+            Content = "1\n00:00:01,000 --> 00:00:02,000\nSingle cached subtitle\n",
+        };
+        var fmSingleClient = new TvSubtitlesClient(new HttpClient(fmSingleHandler), fmSingleCache);
+        var (fmSingleName, fmSingleBytes) = await fmSingleClient.DownloadAsync("777777").ConfigureAwait(false);
+        string fmSingleFile = Path.Combine(InArchiveCache(fmSingleBasis), "tvst-777777.zip.zip");
+        Check("SR-34: a single-entry miss fetches the subtitle page and the download page, then stores the file",
+            fmSingleHandler.Requests == 2
+            && fmSingleBytes.Length > 0
+            && fmSingleName == "Sampleland - 1x01 - Pilot.WEB.GRP.en.srt"
+            && File.Exists(fmSingleFile),
+            "requests " + fmSingleHandler.Requests + ", name " + fmSingleName);
+
+        var fmSingleHitHandler = new SingleDownloadHandler
+        {
+            SubtitleId = "777777",
+            EntryName = "different-name.srt",
+            Content = "different text",
+        };
+        var fmSingleHitClient = new TvSubtitlesClient(new HttpClient(fmSingleHitHandler), fmSingleCache);
+        var (fmSingleHitName, fmSingleHitBytes) = await fmSingleHitClient.DownloadAsync("777777").ConfigureAwait(false);
+        Check("SR-34: a single-entry hit costs zero GETs and returns the same name and bytes",
+            fmSingleHitHandler.Requests == 0
+            && fmSingleHitName == fmSingleName
+            && fmSingleHitBytes.SequenceEqual(fmSingleBytes),
+            "hit requests " + fmSingleHitHandler.Requests + ", name " + fmSingleHitName);
+
 // RS-18, RS-18_T
         string fm942Basis = Path.Combine(Path.GetTempPath(), "tvst-942-" + Guid.NewGuid().ToString("N")[..8]);
         var fm942Cache = new ArchiveDiskCache();
@@ -1955,6 +1989,57 @@ internal static class Program
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(_html, Encoding.UTF8, "text/html"),
+            });
+        }
+    }
+
+    /// <summary>SR-34: a handler that serves one subtitle page, one download page with a ZIP, and counts requests.</summary>
+    private sealed class SingleDownloadHandler : HttpMessageHandler
+    {
+        public string SubtitleId { get; set; } = "12345";
+
+        public string EntryName { get; set; } = "subtitle.srt";
+
+        public string Content { get; set; } = string.Empty;
+
+        public int Requests { get; private set; }
+
+        public List<string> Order { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            var name = Path.GetFileName(request.RequestUri!.AbsolutePath);
+            Order.Add(name);
+            var subPage = "subtitle-" + SubtitleId + ".html";
+            var dlPage = "download-" + SubtitleId + ".html";
+            if (name == subPage)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "<html><body><a href=\"" + dlPage + "\">download</a></body></html>",
+                        Encoding.UTF8,
+                        "text/html"),
+                });
+            }
+
+            if (name == dlPage)
+            {
+                byte[] zip = ZipOf((EntryName, Content));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(zip)
+                    {
+                        Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip") },
+                    },
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<html></html>", Encoding.UTF8, "text/html"),
             });
         }
     }

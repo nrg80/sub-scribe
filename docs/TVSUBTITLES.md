@@ -273,7 +273,8 @@ coming from tvsubtitles.net to us, counted as the container and the subtitles in
   kept — it is 150–300 KB of menus, graphics, scripts and a session marker, while the answer is a few kilobytes.
 - **The file** — the bytes tvsubtitles.net delivers, kept in the archive store under the key that names the file
   (`/search2.php?qs=…` is a question and never a key). A subtitle that is not a ZIP is wrapped into a one-entry container
-  first. This is what makes a second episode of the same pack cost no request.
+  first. A single subtitle entry is stored under `tvst-<subtitleId>.zip`; the season pack stays under `tvst.<showId>.<season>.<language>`.
+  This is what makes a second episode of the same pack cost no request.
 - **Never kept** — the quota, the rate limit and anything else that changes with every request. Those are read
   live, every time; a stored state is a number from yesterday, and a run would decide on it.
 

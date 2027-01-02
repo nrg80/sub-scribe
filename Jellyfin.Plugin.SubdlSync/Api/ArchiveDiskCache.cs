@@ -413,6 +413,36 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
+    /// SR-34: reads a body written by <see cref="PutBody"/> and also returns the stored entry name.
+    /// A container that holds exactly ONE subtitle is unwrapped again and its entry name is handed back;
+    /// otherwise the name is <c>null</c> and the body is returned as stored.
+    /// </summary>
+    /// <param name="key">Key that names the file.</param>
+    /// <param name="bytes">The body (unwrapped when the store held a single file).</param>
+    /// <param name="entryName">The entry name when the store held exactly one subtitle file; otherwise <c>null</c>.</param>
+    /// <param name="subtitleCount">How many subtitles the stored body carries (1 for a plain file).</param>
+    /// <returns>Whether a live entry was found.</returns>
+    public bool TryGetBody(string? key, out byte[]? bytes, out string? entryName, out int subtitleCount)
+    {
+        bytes = null;
+        entryName = null;
+        subtitleCount = 0;
+        if (!TryGet(key, out byte[]? stored) || stored is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        subtitleCount = CountSubtitleEntries(stored);
+        (bytes, entryName) = UnwrapSingleWithName(stored);
+        if (bytes == null)
+        {
+            bytes = stored;
+        }
+
+        return bytes.Length > 0;
+    }
+
+    /// <summary>
     /// SR-34: how many subtitles a downloaded body carries. A plain file carries exactly one; a ZIP
     /// carries one per subtitle entry. Used for the statistics, which show FILES/SUBS — a single
     /// download can be one file with three subtitles in it, so the two numbers may differ.
@@ -482,14 +512,14 @@ public sealed class ArchiveDiskCache
         return ms.ToArray();
     }
 
-    /// <summary>SR-34: returns the only subtitle entry of a container, or null when it holds none or several.</summary>
+    /// <summary>SR-34: returns the only subtitle entry of a container and its name.</summary>
     /// <param name="body">A body that may be a ZIP.</param>
-    /// <returns>The single entry's bytes, or null.</returns>
-    private static byte[]? UnwrapSingle(byte[] body)
+    /// <returns>The single entry's bytes and name, or <c>(null, null)</c> when it holds none or several.</returns>
+    private static (byte[]? Bytes, string? Name) UnwrapSingleWithName(byte[] body)
     {
         if (!LooksLikeZip(body))
         {
-            return null;
+            return (null, null);
         }
 
         try
@@ -506,7 +536,7 @@ public sealed class ArchiveDiskCache
 
                 if (only != null)
                 {
-                    return null; // several subtitles — the caller wants the container
+                    return (null, null); // several subtitles — the caller wants the container
                 }
 
                 only = e;
@@ -514,19 +544,24 @@ public sealed class ArchiveDiskCache
 
             if (only == null)
             {
-                return null;
+                return (null, null);
             }
 
             using var es = only.Open();
             using var ms = new MemoryStream();
             es.CopyTo(ms);
-            return ms.ToArray();
+            return (ms.ToArray(), only.Name);
         }
         catch (Exception)
         {
-            return null;
+            return (null, null);
         }
     }
+
+    /// <summary>SR-34: returns the only subtitle entry of a container, or null when it holds none or several.</summary>
+    /// <param name="body">A body that may be a ZIP.</param>
+    /// <returns>The single entry's bytes, or null.</returns>
+    private static byte[]? UnwrapSingle(byte[] body) => UnwrapSingleWithName(body).Bytes;
 
     /// <summary>SR-34: subtitle file extensions the counter recognises.</summary>
     /// <param name="name">Entry name.</param>
