@@ -286,7 +286,7 @@ The run reports its abort against queued items and its progress over every selec
 - The abort denominator counts queued items; the progress counter covers every selected item.
 - The end-of-run aggregate line distinguishes saved, no candidates, language not available, skipped with reasons, failed, and processed/queued.
 - Auto-sync has its own status row; statistics count only real alignments.
-- No statistics row name is longer than `Downloads: rejected after being fetched`.
+- No statistics row name is longer than `Downloads: Broken subtitles reported`.
 - Values are right-aligned at the table's right edge; narrow devices scroll horizontally instead of squeezing the number.
 
 ## DL-26 — Completeness inquiry

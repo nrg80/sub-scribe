@@ -642,13 +642,13 @@ def main():
           "Auto-Sync at %d, broken-report at %d" % (order.index("Downloads: Auto-Sync (audio)"),
                                                     order.index("Downloads: Broken subtitles reported")))
     # DL-25 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
-    # longer than "Downloads: rejected after being fetched", the longest row the table already fits.
-    # LG-05 (Betreiber-Anweisung 12.12.2026): „Single subtitles downloaded (files/subs)" ist mit
-    # 41 Zeichen laenger als die alte Grenze (39, „Downloads: rejected after being fetched"). Die
+    # longer than "Downloads: Broken subtitles reported", the longest row the table already fits.
+    # LG-05 (Betreiber-Anweisung 12.12.2026): "Subtitles uploaded (files/subs)" ist mit
+    # 31 Zeichen laenger als die alte Grenze (29, "Downloads: QA fails not saved"). Die
     # Anforderung des Betreibers geht der abgeleiteten Breitenregel vor — die Grenze ist deshalb die
     # laengste Zeile, die er selbst benannt hat.
     longest_fitting = max(
-        len("Downloads: rejected after being fetched"),
+        len("Downloads: Broken subtitles reported"),
         len("Subtitles fetched (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (DL-25)",
@@ -743,8 +743,8 @@ def main():
     check("and no upload row claims a fetch",
           not any(o.startswith("Uploads:") and "fetch" in o for o in order),
           "an upload row still speaks of fetching: %s" % [o for o in order if o.startswith("Uploads:")])
-    check("the download row keeps its own wording, fetched is true there",
-          "Downloads: rejected after being fetched" in order,
+    check("the download row says QA fails not saved, not kept after fetch",
+          "Downloads: QA fails not saved" in order,
           "download row missing or renamed: %s" % [o for o in order if o.startswith("Downloads:")])
 
     # DL-25 (operator correction 08.10.2026): the row labels are SHORT. "direction" is written
