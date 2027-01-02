@@ -12,9 +12,9 @@
         "version": "12.4.5.2",
         "changelog": "v12.4.5.2: the download QA-fail statistics row now reads \"Downloads: QA fails not saved\", matching the upload row",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.2-dev/Jellyfin.Plugin.SubdlSync_12.4.5.2.zip",
-        "checksum": "7712a0ffa5bdc2b3eb2abb15b752a1d0",
-        "timestamp": "2027-01-02T02:29:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.5.2/Jellyfin.Plugin.SubdlSync_12.4.5.2.zip",
+        "checksum": "81dc762179dbb0bcd1ea4e204d7dd723",
+        "timestamp": "2027-01-02T02:54:43Z"
       }
     ]
   }
