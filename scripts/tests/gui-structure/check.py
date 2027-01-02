@@ -3340,7 +3340,7 @@ def main():
           'id="CorrectLibraryIdsEnabled"' in essential_block
           and '<h3>Library IDs</h3>' in essential_block
           and '<span>Correct IMDb / TMDb ids from TMDb</span>' in essential_block
-          and 'Tests each item\'s ids against TMDb by title and year and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
+          and 'Tests each item\'s ids against TMDb by title and writes the ids back to the Jellyfin library when TMDb\'s exact match differs. Default: off.' in essential_block
           and 'id="CorrectLibraryIdsEnabled"' not in general_block,
           'Checkbox fehlt, steht nicht unter Library IDs, oder noch im Expert-Reiter')
     check('TM-27: der Schalter wird geladen und gespeichert',
