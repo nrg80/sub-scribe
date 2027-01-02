@@ -48,6 +48,16 @@ public sealed record LanguageResolution(
 
     /// <summary>Hash the file has AFTER the tag write, null when nothing was written.</summary>
     public string? NewHash { get; init; }
+
+    /// <summary>
+    /// ST-02/QA-02: positions whose language tags were actually written into the container in this
+    /// pass, together with the new language and HI flag. Empty when nothing was written. The seeder
+    /// feeds this list back into the cached stream list so the queue decision, download gate and fit
+    /// see the corrected language in the same scan — Jellyfin's own stream cache would otherwise keep
+    /// returning the old tag until the next scan.
+    /// </summary>
+    public IReadOnlyList<(int SubPos, string LangCode, bool HearingImpaired)> WrittenTracks { get; init; }
+        = Array.Empty<(int, string, bool)>();
 }
 
 /// <summary>
@@ -438,6 +448,15 @@ public sealed class LanguageTagGate
             oldHash = null;
         }
 
+        // ST-02/QA-02: collect the positions the container now carries, so the seeder can patch
+        // the cached stream list before the queue decision runs in the same scan.
+        IReadOnlyList<(int SubPos, string LangCode, bool HearingImpaired)> writtenTracks = written > 0
+            ? tracks
+                .Where(t => wanted.ContainsKey(t.SubPos))
+                .Select(t => (t.SubPos, LanguageMapper.ToIso6392(t.langCode) ?? t.langCode, t.HearingImpaired))
+                .ToList()
+            : Array.Empty<(int, string, bool)>();
+
         // LG-10: one line per FILE at Normal, not only at Verbose. This pass edits the user's media
         // files, and until now a successful write left NO trace at Normal — every line of this gate
         // is a PerItem line, and the write itself logged nothing on success, so the only way to learn
@@ -468,7 +487,8 @@ public sealed class LanguageTagGate
         return new LanguageResolution(tracks, wanted, untagged, written)
         {
             OldHash = newHash == null ? null : oldHash,
-            NewHash = newHash
+            NewHash = newHash,
+            WrittenTracks = writtenTracks
         };
     }
 }

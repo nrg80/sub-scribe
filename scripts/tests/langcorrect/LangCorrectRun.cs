@@ -19,8 +19,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.SubScribe.Qa;
+using Jellyfin.Plugin.SubScribe.ScheduledTasks;
+using MediaBrowser.Model.Entities;
 
 namespace LangCorrectRun;
 
@@ -162,11 +165,62 @@ internal static class LangCorrectRun
                 "Temos de fazer o salto, ou morremos todos aqui esta noite, disse ela.")) == null,
             "a correct Portuguese track keeps its POR");
 
+        // ── 8. ST-02/QA-02: cached stream list sees the corrected language in the same scan ──
+        Console.WriteLine();
+        Console.WriteLine("8. ST-02/QA-02: the cached stream list sees the corrected language in the same scan");
+        var updated = StreamProbeWith(new List<MediaStream>
+        {
+            Stream(0, "und"),
+            Stream(1, "spa"),
+            Stream(2, "und"),
+        });
+        updated.ApplyLanguages(new List<(int, string, bool)>
+        {
+            (0, "eng", false),
+            (2, "fre", false),
+        });
+        var after = updated.Get()!;
+        Check(after.Count == 3, "StreamProbe keeps all subtitle streams");
+        Check(after[0].Language == "eng", "position 0 now reads the written language 'eng'");
+        Check(after[1].Language == "spa", "position 1 (already tagged) stays 'spa'");
+        Check(after[2].Language == "fre", "position 2 now reads the written language 'fre'");
+
+        var untouched = StreamProbeWith(new List<MediaStream>
+        {
+            Stream(0, "und"),
+            Stream(1, "spa"),
+        });
+        untouched.ApplyLanguages(new List<(int, string, bool)>());
+        var unchanged = untouched.Get()!;
+        Check(unchanged[0].Language == "und" && unchanged[1].Language == "spa",
+            "Written=0 (empty list) leaves every stream language untouched");
+
         Console.WriteLine();
         Console.WriteLine(Failures.Count == 0
             ? $"langcorrect: {_checks} checks, all green."
             : $"langcorrect: {_checks} checks, {Failures.Count} FAILED.");
         return Failures.Count == 0 ? 0 : 1;
+    }
+
+    private static MediaStream Stream(int index, string language)
+    {
+        var s = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            IsExternal = false,
+            Language = language,
+            Index = index,
+        };
+        return s;
+    }
+
+    private static ScribeSeeder.StreamProbe StreamProbeWith(List<MediaStream> streams)
+    {
+        var probe = new ScribeSeeder.StreamProbe(null!, Guid.Empty);
+        var type = typeof(ScribeSeeder.StreamProbe);
+        type.GetField("_streams", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(probe, streams);
+        type.GetField("_done", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(probe, true);
+        return probe;
     }
 
     private static string Cues(params string[] lines)

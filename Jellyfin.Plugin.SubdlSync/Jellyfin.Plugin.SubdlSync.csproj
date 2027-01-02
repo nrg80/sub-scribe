@@ -30,6 +30,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- ST-02/QA-02: the langcorrect suite exercises StreamProbe.ApplyLanguages directly. -->
+    <InternalsVisibleTo Include="langcorrectrun" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Jellyfin.Controller" Version="12.1.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>

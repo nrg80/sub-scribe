@@ -155,6 +155,12 @@
    "checks": 19,
    "requirement": "UP-10"
   },
+  "QA-02_T": {
+   "suite": "langcorrect",
+   "checks": 6,
+   "requirement": "QA-02",
+   "title": "ST-02/QA-02: after language correction the cached stream list sees the new language in the same scan"
+  },
   "DL-16_T": {
    "suite": "reporting",
    "checks": 4,

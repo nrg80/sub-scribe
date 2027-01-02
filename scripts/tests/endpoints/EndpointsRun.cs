@@ -1819,7 +1819,7 @@ internal static class Program
             !seed1015.Contains("writeToContainer: false", StringComparison.Ordinal)
             && seed1015.Contains("var resolved = gate.RunAsync(", StringComparison.Ordinal), "");
         Check("CF-21: the statistic counts only really written file lists",
-            seed1015.Contains("return resolved.Written > 0 ? 1 : 0;", StringComparison.Ordinal), "");
+            seed1015.Contains("snapshot.LanguageCodesAllocated += writtenTracks.Count > 0 ? 1 : 0;", StringComparison.Ordinal), "");
         Check("CF-21: the write routine stands behind the exit point",
             gate1015.IndexOf("!writeToContainer", StringComparison.Ordinal)
             < gate1015.IndexOf("FfmpegTools.WriteLanguageTagsAsync", StringComparison.Ordinal), "");

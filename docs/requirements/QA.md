@@ -31,6 +31,7 @@ An untagged or `und` subtitle track is resolved through the file's language, and
 - Codepage mapping: `ar` → 1256, `gr`/`el` → 1253, `bg`/`ru`/`ua` → 1251, `cz`/`pl`/`hu`/`ro`/`sl` → 1250, `tr` → 1254, `he` → 1255, `jp` → 932, `cn` → 936, `ko` → 949, `th` → 874, `vi` → 1258.
 - Region and three-letter forms are included in the mapping.
 - Without a language, the track is not decoded through the codepage branch.
+- ST-02/QA-02: after the seeder writes a missing language code into the container, the cached stream list is patched in the same scan. Without the patch, Jellyfin would keep returning the old tag until the next scan, so the queue decision, download gate and fit would see the corrected language only on a later run.
 
 ## QA-03 — Retry policy for id resolution and file errors
 

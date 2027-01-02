@@ -450,7 +450,13 @@ public sealed class ScribeSeeder
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
                 long beforeAlloc = itemTick.ElapsedMilliseconds;
-                snapshot.LanguageCodesAllocated += AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
+                var writtenTracks = AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
+                // ST-02/QA-02: the gate just rewrote the container, but Jellyfin's stream cache still
+                // reports the old tags for the rest of this scan. Patch the cached list BEFORE the
+                // queue decision, so IsDownloadTodo, the download gate and the fit see the new
+                // language in the same scan.
+                itemStreams.ApplyLanguages(writtenTracks);
+                snapshot.LanguageCodesAllocated += writtenTracks.Count > 0 ? 1 : 0;
                 profile.AllocMs += itemTick.ElapsedMilliseconds - beforeAlloc;
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
@@ -1534,15 +1540,17 @@ public sealed class ScribeSeeder
     /// <param name="item">Jellyfin item the file belongs to.</param>
     /// <summary>
     /// QA-02 with LG-05: resolves untagged tracks and writes the found languages back, returning
-    /// how many codes were actually WRITTEN (0 when the switch is off, when the detector could not
-    /// decide, or in a dry run — the write half stands down there). The return value is what the
-    /// statistics row counts; the method's own reporting stays as it was.
+    /// the positions that were actually WRITTEN (empty when the switch is off, when the detector
+    /// could not decide, or in a dry run — the write half stands down there). The caller counts one
+    /// per file with any written position; the method's own reporting stays as it was.
+    /// ST-02/QA-02: the returned positions are also fed back into the cached stream list so the
+    /// queue decision, download gate and fit see the corrected language in the same scan.
     /// </summary>
     /// <param name="mediaPath">Media file to inspect.</param>
     /// <param name="item">The Jellyfin item owning it.</param>
-    /// <returns>1 when this file was written, 0 when nothing was written. One per FILE, not per
-    /// code: the statistics line answers "how many media files did the run edit".</returns>
-    private int AllocateMissingLanguageCodes(
+    /// <returns>The positions and languages written into the container. Empty when nothing was written.
+    /// The caller collapses this to one statistics count per file.</returns>
+    private IReadOnlyList<(int SubPos, string LangCode, bool HearingImpaired)> AllocateMissingLanguageCodes(
         string mediaPath, BaseItem item, StreamProbe? probe = null)
     {
         try
@@ -1550,13 +1558,13 @@ public sealed class ScribeSeeder
             var config = Plugin.Instance?.Configuration;
             if (config?.AllocateMissingLanguageCodes != true)
             {
-                return 0;
+                return Array.Empty<(int, string, bool)>();
             }
 
             var db = Plugin.Instance?.SharedDbContext;
             if (db == null)
             {
-                return 0;
+                return Array.Empty<(int, string, bool)>();
             }
 
             var registry = new Registry.ContentHashRegistry(db);
@@ -1572,7 +1580,7 @@ public sealed class ScribeSeeder
 
             if (!anyUntagged)
             {
-                return 0;
+                return Array.Empty<(int, string, bool)>();
             }
 
 // CF-21, QA-02, DL-26/QA-01/CACHING: the seeder fills the same extracted-track store the
@@ -1595,7 +1603,7 @@ public sealed class ScribeSeeder
 
             if (resolved.Tracks.Count == 0)
             {
-                return 0;
+                return Array.Empty<(int, string, bool)>();
             }
 
             // The file was rewritten: it has a new identity. Move everything it owned across, or it
@@ -1613,11 +1621,10 @@ public sealed class ScribeSeeder
             }
 
             // Record the tracks under the CURRENT hash — the queue gate below reads them from here.
-            // NOT through ObserveEmbeddedFacts: that one reads Jellyfin's stream list, and Jellyfin
-            // CACHES it, so the very tags this gate just wrote are still reported as "none" for the
-            // rest of this scan. Writing the gate's own verdict is the only way the queue decision
-            // below sees the corrected language (the same reason DownloadPipeline keeps
-            // _resolvedByPosition alongside its own observation pass).
+            // ObserveEmbeddedFacts still reads Jellyfin's stream list, and Jellyfin CACHES it, so the
+            // very tags this gate just wrote are still reported as "none" for the rest of this scan.
+            // The registry write is still needed because the next scan starts from the registry; the
+            // in-memory cache patch is handled by the caller via StreamProbe.ApplyLanguages.
             // CF-21: first the normal observation, THEN the result of the detection. Before, it stood
             // the other way round, and because Jellyfin caches its stream list within a scan,
             // the second pass could overwrite the language just noted back to "unknown".
@@ -1641,7 +1648,7 @@ public sealed class ScribeSeeder
             // languages); only what reaches the statistics row is collapsed to one per file.
             // CF-21: "edit" now means the write really happened — a refused or impossible write
             // (ffmpeg missing, read-only file) leaves the file untouched and must not be counted.
-            return resolved.Written > 0 ? 1 : 0;
+            return resolved.WrittenTracks;
         }
         catch (Exception ex)
         {
@@ -1655,7 +1662,7 @@ public sealed class ScribeSeeder
                 ScribeScanStop.Signal();
             }
 
-            return 0;
+            return Array.Empty<(int, string, bool)>();
         }
     }
 
@@ -1682,7 +1689,7 @@ public sealed class ScribeSeeder
     /// <summary>CF-20: the one registry access of a scan (see UploadTodoFor).</summary>
     private Registry.ContentHashRegistry? _scanRegistry;
 
-    private sealed class StreamProbe
+    internal sealed class StreamProbe
     {
         private readonly IMediaSourceManager _manager;
         private readonly Guid _itemId;
@@ -1719,6 +1726,46 @@ public sealed class ScribeSeeder
             }
 
             return _streams;
+        }
+
+        /// <summary>
+        /// ST-02/QA-02: after the container has been rewritten, Jellyfin's cached stream list still
+        /// carries the old language tags for the rest of this scan. This method patches the cached
+        /// list so the queue decision, download gate and fit see the new language in the same scan.
+        /// Positions follow the unfiltered subtitle list (0:s:N), exactly like
+        /// <see cref="Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.EmbeddedTracks"/>.
+        /// </summary>
+        /// <param name="writtenTracks">Positions, languages and HI flags the container now carries.</param>
+        public void ApplyLanguages(IReadOnlyList<(int SubPos, string LangCode, bool HearingImpaired)> writtenTracks)
+        {
+            if (writtenTracks.Count == 0)
+            {
+                return;
+            }
+
+            var streams = Get();
+            if (streams == null)
+            {
+                return;
+            }
+
+            var all = streams
+                .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
+                .ToList();
+
+            foreach (var (subPos, langCode, _) in writtenTracks)
+            {
+                if (subPos < 0 || subPos >= all.Count)
+                {
+                    continue;
+                }
+
+                var stream = all[subPos];
+                if (!string.IsNullOrEmpty(langCode))
+                {
+                    stream.Language = langCode;
+                }
+            }
         }
     }
 

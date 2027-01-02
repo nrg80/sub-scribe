@@ -102,6 +102,10 @@ are read in one ffmpeg pass and every one is stored. A single extraction used to
 a measured run of eleven titles the fit fell from 268.9 s to 120.5 s, and the whole run from 424.9 s
 to 286.4 s.
 
+ST-02/QA-02: when the seeder writes a missing language code into the container, the cached stream list
+is patched in the same scan. Jellyfin would otherwise keep reporting the old tag until the next scan,
+so the fit and the download gate would make their decision from stale language evidence.
+
 ## 5. Gap, order and slots
 
 The correction may not push cues through each other and may not close a gap a player would render as
