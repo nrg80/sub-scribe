@@ -23,8 +23,10 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// DL-19: the first reference for the fit is the FIRST EMBEDDED SUBTITLE of the file — the audio is
-/// only asked when that reference carries nothing.
+/// DL-19: the first reference for the fit is the FIRST EMBEDDED SUBTITLE of the file — but only when
+/// that first track is not forced. A forced first track is skipped immediately and the audio is used
+/// directly; no second text track is tried. Only when the first track is non-forced but carries
+/// nothing does the audio become the reference.
 /// </summary>
 /// <remarks>
 /// Operator instruction 05.12.2026, verbatim: "I thought we first do the first subtitle external
@@ -38,9 +40,10 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// candidate; this comparison reads two text files.
 /// </para>
 /// <para>
-/// THE REFERENCE IS THE FIRST EMBEDDED SUBTITLE TRACK (<c>0:s:0</c>), not a chosen one: it is
-/// the subtitle that was shipped with the file. Lines that only describe sounds
-/// (musical notes, <c>[door slams]</c>, <c>GUNSHOT</c>) do NOT count as spoken time here — they
+/// THE REFERENCE IS THE FIRST NON-FORCED EMBEDDED SUBTITLE TRACK (<c>0:s:0</c> when that track is not
+/// forced). A forced first track carries only foreign-language scenes (ST-07) and is not a dialogue
+/// reference; it is skipped immediately and the audio reference is used. Lines that only describe
+/// sounds (musical notes, <c>[door slams]</c>, <c>GUNSHOT</c>) do NOT count as spoken time here — they
 /// describe the audio, not the dialogue, and must not shift the mapping. The same
 /// weighting is already used by the segment fit (<c>DriftGate.ParseCuesWeighted</c>).
 /// </para>

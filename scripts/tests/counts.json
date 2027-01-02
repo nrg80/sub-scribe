@@ -2258,6 +2258,12 @@
    "title": "Die Gewinn-Huerde gilt auch auf dem Tonweg; beide Wege sagen ihre Ablehnung gleich.",
    "note": "Huerde hinter der Grenzpruefung des Tonwegs, gemessen als ScoreAfter-ScoreBefore; derselbe Satz auf beiden Wegen."
   },
+  "DL-19_T5": {
+   "suite": "fit",
+   "checks": 12,
+   "requirement": "DL-19",
+   "title": "First embedded subtitle track is the fit reference; forced tracks and wrong tags fall back to audio; undefined tag keeps documented behaviour."
+  },
   "UP-32_T": {
    "suite": "endpoints",
    "checks": 2,

@@ -17,6 +17,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Qa;
 using Jellyfin.Plugin.SubScribe.Registry;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 
 internal static class FitRun
@@ -57,8 +58,12 @@ internal static class FitRun
         CasingRuleChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== DL-26_T: embedded text tracks pass the shared download-gate chain (DL-26) ===");
+        Console.WriteLine("=== DL-26_T3: embedded text tracks pass, fail and cache the shared download-gate chain (DL-26) ===");
         EmbeddedGateChecks();
+
+        Console.WriteLine();
+        Console.WriteLine("=== DL-19_T5: first embedded subtitle track is the fit reference, forced tracks fall back to audio ===");
+        EmbeddedReferenceChecks();
 
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
         // The library copies were removed in the 19.10. subtitle cleanup; the untouched
@@ -948,6 +953,189 @@ internal static class FitRun
                 CancellationToken.None).GetAwaiter().GetResult();
             Check(untestable.Untestable && !untestable.Passes,
                 "DL-26_T11: cached 'untestable' verdict is read back without ffmpeg");
+        }
+        finally
+        {
+            try { Directory.Delete(dbDir, true); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// DL-19_T5: the first embedded track is the fit reference, but forced tracks and wrong tags
+    /// make the fit fall back to the audio reference. The language, runtime and media type passed
+    /// to the gate must match the seeder path so the stored verdict is identical regardless of
+    /// which path measures first.
+    /// </summary>
+    private static void EmbeddedReferenceChecks()
+    {
+        // 1. First track facts: forced flag.
+        var forcedFlagStream = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            Codec = "subrip",
+            Language = "ger",
+            IsForced = true,
+        };
+        var firstForced = SidecarNaming.FirstEmbeddedTrackInfo(new[] { forcedFlagStream });
+        Check(firstForced.Exists && firstForced.IsForced && firstForced.LangCode == "DE",
+            "DL-19_T5/1: forced first track (flag) is detected and its language is mapped");
+
+        // 2. First track facts: forced title when the flag is unset.
+        var forcedTitleStream = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            Codec = "subrip",
+            Language = "eng",
+            Title = "Forced",
+            IsForced = false,
+        };
+        var firstTitleForced = SidecarNaming.FirstEmbeddedTrackInfo(new[] { forcedTitleStream });
+        Check(firstTitleForced.Exists && firstTitleForced.IsForced && firstTitleForced.LangCode == "EN",
+            "DL-19_T5/2: forced first track (title) is detected and its language is mapped");
+
+        // 3. Normal first track.
+        var normalStream = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            Codec = "subrip",
+            Language = "deu",
+        };
+        var firstNormal = SidecarNaming.FirstEmbeddedTrackInfo(new[] { normalStream });
+        Check(firstNormal.Exists && !firstNormal.IsForced && firstNormal.LangCode == "DE",
+            "DL-19_T5/3: non-forced first track maps to SubDL language DE");
+
+        // 4. Undefined language stays null.
+        var undefinedStream = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            Codec = "subrip",
+            Language = "und",
+        };
+        var firstUndefined = SidecarNaming.FirstEmbeddedTrackInfo(new[] { undefinedStream });
+        Check(firstUndefined.Exists && !firstUndefined.IsForced && firstUndefined.LangCode == null,
+            "DL-19_T5/4: undefined first-track language stays null");
+
+        // 5. Bitmap first track has no language to pass.
+        var bitmapStream = new MediaStream
+        {
+            Type = MediaStreamType.Subtitle,
+            Codec = "pgssub",
+            Language = "eng",
+        };
+        var firstBitmap = SidecarNaming.FirstEmbeddedTrackInfo(new[] { bitmapStream });
+        Check(firstBitmap.Exists && !firstBitmap.IsForced && firstBitmap.LangCode == null,
+            "DL-19_T5/5: bitmap first track reports no usable language");
+
+        // 6. Wrong tag: the fit path language makes the gate verdict fail, so it falls back to audio.
+        //    Build a German-text SRT but tell the gate the track is English.
+        var config = new PluginConfiguration();
+        long runtimeTicks = TimeSpan.FromMinutes(90).Ticks;
+        string germanText = BuildEmbeddedSrt(40, "DEU");
+        string failReason = QaGates.DownloadGateFailure(germanText, "ENG", runtimeTicks, false, config, out _)
+            ?? string.Empty;
+        Check(failReason.Contains("language", StringComparison.OrdinalIgnoreCase),
+            "DL-19_T5/6: German text checked as English fails the language gate");
+
+        // 7. The fit path and the seeder path must share the same gate inputs, so the cached
+        //    verdict is identical regardless of which path measures first. The language is the
+        //    decisive cache field: a fit path that stores null poisons the cache for a seeder that
+        //    expects the real tag, and a fit path that stores the real tag lets the seeder hit it.
+        string dbDir = Path.Combine(Path.GetTempPath(), "scribe-fit-dl19-" + Environment.ProcessId + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dbDir);
+        string mediaPath = Path.Combine(dbDir, "dl19.mkv");
+        try
+        {
+            // The file content only needs to be stable for the hash; ffmpeg extraction will fail,
+            // which lets us test the cache row language without needing a real subtitle track.
+            var rng = new Random(12345);
+            byte[] payload = new byte[128 * 1024];
+            rng.NextBytes(payload);
+            File.WriteAllBytes(mediaPath, payload);
+
+            using var db = new ScribeDbContext(dbDir, null);
+            using var registry = new ContentHashRegistry(db, null, null);
+            var mediaHash = registry.GetMediaHash(mediaPath);
+            Check(!string.IsNullOrEmpty(mediaHash), "DL-19_T5/7: media hash computed for test file");
+            if (string.IsNullOrEmpty(mediaHash))
+            {
+                return;
+            }
+
+            db.Files.Upsert(new FileEntity { OsHash = mediaHash, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+            db.SaveNow();
+
+            // Fit path: expectedLanguage = track language (DE), runtime and isEpisode known.
+            // The file is not a real subtitle container, so the verdict is untestable, but the row
+            // stores the passed language.
+            GateVerdict fitVerdict = EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                0,
+                "DE",
+                runtimeTicks,
+                true,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(fitVerdict.Untestable,
+                "DL-19_T5/7: fit-path gate verdict reports untestable for non-subtitle file");
+
+            var row = registry.Db.Tracks.FindById(EmbeddedGate.BusinessKey(mediaHash, 0));
+            Check(row is { Language: "DE" },
+                "DL-19_T5/7: fit-path stores the track language in the cache row");
+
+            // Simulate a healthy track by overwriting the verdict. A later seeder-style call with the
+            // same language must hit the same row.
+            if (row != null)
+            {
+                row.GateVerdict = EmbeddedGate.OkVerdict;
+                row.GateMeasuredAt = DateTime.UtcNow;
+                db.Tracks.Upsert(row);
+                db.SaveNow();
+            }
+
+            GateVerdict seedVerdict = EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                0,
+                "DE",
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(seedVerdict.Passes,
+                "DL-19_T5/7: seeder path hits the same cached verdict as the fit path");
+
+            // A different expected language is a cache miss: the row language no longer matches.
+            GateVerdict otherLangVerdict = EmbeddedGate.GetVerdictAsync(
+                mediaPath,
+                0,
+                "EN",
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(!otherLangVerdict.Passes,
+                "DL-19_T5/7: different expected language misses the cached row and re-measures");
+
+            // 8. A forced first track must not be measured at all by the seeder path.
+            var forcedOnly = new List<(int SubPos, string Language, bool HearingImpaired, bool Forced)>
+            {
+                (0, "DE", false, true)
+            };
+            int measured = EmbeddedGate.MeasureFileAsync(
+                mediaPath,
+                forcedOnly,
+                runtimeTicks,
+                false,
+                config,
+                registry,
+                null,
+                CancellationToken.None).GetAwaiter().GetResult();
+            Check(measured == 0, "DL-19_T5/8: a forced-only track list costs no ffmpeg pass");
         }
         finally
         {

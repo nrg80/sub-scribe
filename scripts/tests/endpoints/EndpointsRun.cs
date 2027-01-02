@@ -3541,9 +3541,11 @@ internal static class Program
             ref913.Contains("public static async Task<string?[]> ReadAllSubtitlesAsync(", StringComparison.Ordinal)
             && ref913.Contains("CountSubtitleStreamsAsync", StringComparison.Ordinal)
             && ref913.Contains("subtitle track(s) read and cached in one pass", StringComparison.Ordinal));
-        Check("DL-19: the download run passes article and cache through to the fit",
+        Check("DL-19: the download run passes article, cache, runtime, episode flag and first-track info through to the fit",
             pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)
-            && pipe909.Contains("item.Id.ToString(\"N\", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);", StringComparison.Ordinal));
+            && pipe909.Contains("item.RunTimeTicks", StringComparison.Ordinal)
+            && pipe909.Contains("item is Episode", StringComparison.Ordinal)
+            && pipe909.Contains("firstEmbeddedTrackInfo", StringComparison.Ordinal));
         Check("UP-51: a large shift needs at least 0.15 fit gain",
             anchor913.Contains("public const double MinGainForLongShift = 0.15;", StringComparison.Ordinal)
             && anchor913.Contains("public const double GainGateFromSec = 1.0;", StringComparison.Ordinal)

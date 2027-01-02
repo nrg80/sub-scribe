@@ -134,7 +134,10 @@ public static class AutoSyncWorker
         string? itemId = null,
         Api.ArchiveDiskCache? trackCache = null,
         ContentHashRegistry? registry = null,
-        PluginConfiguration? config = null)
+        PluginConfiguration? config = null,
+        long? runtimeTicks = null,
+        bool isEpisode = false,
+        (bool Exists, bool IsForced, string? LangCode)? firstEmbeddedTrackInfo = null)
     {
         if (!switchedOn)
         {
@@ -148,7 +151,8 @@ public static class AutoSyncWorker
         try
         {
             result = await SubtitleSync.SyncAsync(
-                    mediaPath, srtText, audioMap, ffmpegPath, logger, ct, itemId, trackCache, registry, config)
+                    mediaPath, srtText, audioMap, ffmpegPath, logger, ct, itemId, trackCache, registry, config,
+                    runtimeTicks, isEpisode, firstEmbeddedTrackInfo)
                 .ConfigureAwait(false);
         }
         finally

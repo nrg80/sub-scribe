@@ -271,7 +271,10 @@ public static class SubtitleSync
         string? itemId = null,
         Api.ArchiveDiskCache? trackCache = null,
         ContentHashRegistry? registry = null,
-        PluginConfiguration? config = null)
+        PluginConfiguration? config = null,
+        long? runtimeTicks = null,
+        bool isEpisode = false,
+        (bool Exists, bool IsForced, string? LangCode)? firstEmbeddedTrackInfo = null)
     {
         if (string.IsNullOrWhiteSpace(ffmpegPath) || !System.IO.File.Exists(ffmpegPath))
         {
@@ -291,21 +294,38 @@ public static class SubtitleSync
 
 // DL-19
         string fileName = System.IO.Path.GetFileName(mediaPath);
-        string? reference = await EmbeddedSubtitleReference
-            .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
-            .ConfigureAwait(false);
+        string? reference = null;
+        if (firstEmbeddedTrackInfo is { IsForced: true })
+        {
+            // DL-19/DL-26: a forced first track is never a dialogue reference. We go straight to
+            // the audio reference and do NOT try any text track, even if a non-forced track exists
+            // later in the file.
+            Pipeline.LogUtil.Detail(
+                Configuration.LogLevelMode.Debug,
+                logger,
+                "[Sub Scribe-D] {File} — first embedded subtitle track is forced; using audio reference (DL-19/DL-26)",
+                fileName);
+        }
+        else
+        {
+            reference = await EmbeddedSubtitleReference
+                .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
+                .ConfigureAwait(false);
+        }
 
         // DL-26: the first embedded text track is only a valid reference when it passes the same
         // download-gate chain the candidate path uses. A failing or untestable track falls back to
-        // the audio reference immediately, and NO second text track is tried.
+        // the audio reference immediately, and NO second text track is tried. The language, runtime
+        // and media type passed here must match what the seeder path uses, so the stored verdict
+        // is identical regardless of which path measures first.
         if (reference is not null && registry != null && config != null)
         {
             var gateVerdict = await EmbeddedGate.GetVerdictAsync(
                 mediaPath,
                 subPos: 0,
-                expectedLanguage: null,
-                runtimeTicks: null,
-                isEpisode: false,
+                expectedLanguage: firstEmbeddedTrackInfo?.LangCode,
+                runtimeTicks,
+                isEpisode,
                 config,
                 registry,
                 logger,

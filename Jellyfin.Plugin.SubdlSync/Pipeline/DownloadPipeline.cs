@@ -953,7 +953,9 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>The worker's outcome: a status and its output.</returns>
     private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(
         string mediaPath, string content, string audioMap, string? ffmpegForDrift,
-        DownloadRunSummary summary, CancellationToken ct, string? itemId = null)
+        DownloadRunSummary summary, CancellationToken ct, string? itemId = null,
+        long? runtimeTicks = null, bool isEpisode = false,
+        (bool Exists, bool IsForced, string? LangCode)? firstEmbeddedTrackInfo = null)
     {
         var autoSyncLine = Plugin.Instance?.WorkerRuns;
         autoSyncLine?.Start(
@@ -964,7 +966,8 @@ public sealed class DownloadPipeline : IDisposable
         {
             outcome = await Qa.AutoSyncWorker.RunAsync(
                 mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct,
-                itemId, _api.ArchiveDiskCache, Registry, _config).ConfigureAwait(false);
+                itemId, _api.ArchiveDiskCache, Registry, _config,
+                runtimeTicks, isEpisode, firstEmbeddedTrackInfo).ConfigureAwait(false);
         }
         catch
         {
@@ -3283,9 +3286,11 @@ public sealed class DownloadPipeline : IDisposable
                 // language of the subtitle. An audio description speaks over the plot and delivers
                 // a different speech curve; it is skipped.
                 string hiAudioMap = "0:a:0";
+                var hiItemStreams = _mediaSourceManager.GetMediaStreams(item.Id);
+                var hiFirstEmbeddedTrackInfo = SidecarNaming.FirstEmbeddedTrackInfo(hiItemStreams);
                 var hiAudioChoice = _config.QaDownloadFitFirstTrack
-                    ? Qa.AudioTrackChoice.ChooseSpoken(_mediaSourceManager.GetMediaStreams(item.Id))
-                    : Qa.AudioTrackChoice.Choose(_mediaSourceManager.GetMediaStreams(item.Id), lang);
+                    ? Qa.AudioTrackChoice.ChooseSpoken(hiItemStreams)
+                    : Qa.AudioTrackChoice.Choose(hiItemStreams, lang);
                 if ((_config.QaDownloadFitFirstTrack || _config.QaDownloadAudioTrackByLanguage) && hiAudioChoice.TrackCount > 0)
                 {
                     hiAudioMap = "0:a:" + hiAudioChoice.Position.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -3431,7 +3436,10 @@ public sealed class DownloadPipeline : IDisposable
                                     // and the fit's own deploy rule decides per file.
                                     Qa.AutoSyncWorker.Outcome hiSync = await SyncMeasuredAsync(
                                         mediaPath, hiContent, hiAudioMap, hiFfmpeg, summary, ct,
-                                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                                        item.RunTimeTicks,
+                                        item is Episode,
+                                        hiFirstEmbeddedTrackInfo).ConfigureAwait(false);
                                     if (hiSync.Applied)
                                     {
                                         hiUnsync = hiContent;
@@ -4255,9 +4263,11 @@ public sealed class DownloadPipeline : IDisposable
                 // language of the subtitle. An English subtitle on a German audio track is
                 // the normal case, and the fit used to run against the English track (if present).
                 string audioMap = "0:a:0";
+                var itemStreams = _mediaSourceManager.GetMediaStreams(item.Id);
+                var firstEmbeddedTrackInfo = SidecarNaming.FirstEmbeddedTrackInfo(itemStreams);
                 var audioChoice = _config.QaDownloadFitFirstTrack
-                    ? Qa.AudioTrackChoice.ChooseSpoken(_mediaSourceManager.GetMediaStreams(item.Id))
-                    : Qa.AudioTrackChoice.Choose(_mediaSourceManager.GetMediaStreams(item.Id), lang);
+                    ? Qa.AudioTrackChoice.ChooseSpoken(itemStreams)
+                    : Qa.AudioTrackChoice.Choose(itemStreams, lang);
                 if ((_config.QaDownloadFitFirstTrack || _config.QaDownloadAudioTrackByLanguage) && audioChoice.TrackCount > 0)
                 {
                     audioMap = "0:a:" + audioChoice.Position.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -4305,7 +4315,10 @@ public sealed class DownloadPipeline : IDisposable
 // DL-22
                     Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(
                         mediaPath, content, audioMap, ffmpegForDrift, summary, ct,
-                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                        item.RunTimeTicks,
+                        item is Episode,
+                        firstEmbeddedTrackInfo).ConfigureAwait(false);
 
                     if (syncResult.Applied)
                     {

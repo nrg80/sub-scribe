@@ -912,6 +912,41 @@ public static class SidecarNaming
     }
 
     /// <summary>
+    /// DL-19/DL-26: the FIRST non-external subtitle stream, the one ffmpeg addresses as <c>0:s:0</c>,
+    /// together with the facts the fit path needs.
+    /// <para>
+    /// A forced first track is never a valid text reference: it carries only foreign-language
+    /// scenes (ST-07), not the film's dialogue. The fit therefore skips the text reference and goes
+    /// straight to the audio, without trying any later track. The language is resolved with the same
+    /// mapper <see cref="EmbeddedTracks"/> uses, so the gate verdict the fit path stores is identical
+    /// to the one the seeder path stores.
+    /// </para>
+    /// </summary>
+    /// <param name="streams">The item's stream list.</param>
+    /// <returns>
+    /// <c>Exists</c>: there is a first embedded subtitle stream;
+    /// <c>IsForced</c>: that stream is forced (flag or title);
+    /// <c>LangCode</c>: the SubDL language code of the stream, or <c>null</c> when the tag is
+    /// undefined or the stream is not a text subtitle.
+    /// </returns>
+    public static (bool Exists, bool IsForced, string? LangCode) FirstEmbeddedTrackInfo(IEnumerable<MediaStream>? streams)
+    {
+        var all = streams?
+            .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
+            .ToList();
+        if (all == null || all.Count == 0)
+        {
+            return (false, false, null);
+        }
+
+        var first = all[0];
+        string? lang = first.IsTextSubtitleStream
+            ? LanguageMapper.MapToSubdl(first.Language)
+            : null;
+        return (true, IsForcedStream(first), lang);
+    }
+
+    /// <summary>
     /// ST-02: the stream positions the item HAS, whether or not their language is readable.
     /// <para>
     /// <see cref="EmbeddedTracks"/> reports only tracks whose language resolves, so a track whose

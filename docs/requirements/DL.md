@@ -196,19 +196,21 @@ The offset is a piecewise-constant function of time fitted by exact dynamic prog
 
 ## DL-19 — Fit reference and audio fallback
 
-The fit first reads the first embedded subtitle text track. That track only counts as a valid reference when it passes the same download-gate chain as a fetched candidate: language check (when enabled), structure, minimum cue count and runtime span. A track that fails any gate or is not measurable (PGS, VobSub, missing) is treated as absent and the audio reference is used directly. No second text track is tried. Music and noise lines do not count as speech time, the original audio track is preserved, and a shift above one second must prove itself by the same gain threshold on both reference paths.
+The fit first reads the first embedded subtitle text track, but only when that first track is not forced. A forced first track carries only foreign-language scenes (ST-07) and is never a valid dialogue reference; it is skipped immediately and the audio reference is used directly, and no second text track is tried. When the first track is non-forced, it only counts as a valid reference when it passes the same download-gate chain as a fetched candidate: language check (when enabled), structure, minimum cue count and runtime span. A track that fails any gate or is not measurable (PGS, VobSub, missing) is treated as absent and the audio reference is used directly. No second text track is tried. Music and noise lines do not count as speech time, the original audio track is preserved, and a shift above one second must prove itself by the same gain threshold on both reference paths.
 
-**Why** — A text reference is independent of every subtitle being tested, but only when it is healthy enough to be a reliable anchor; an unhealthy text track must not be used while a usable audio fallback exists.
+**Why** — A text reference is independent of every subtitle being tested, but only when it is healthy enough to be a reliable anchor; an unhealthy text track or a forced fragment must not be used while a usable audio fallback exists.
 
 **Details** —
-- First subtitle track `0:s:0` is read as text and checked against the download-gate chain.
-- A failing or untestable text track falls back to audio immediately; no further text tracks are considered.
+- First subtitle track `0:s:0` is read as text and checked against the download-gate chain when it is not forced.
+- A forced first track falls back to audio immediately and no further text track is tried.
+- A failing or untestable non-forced text track falls back to audio immediately; no further text tracks are considered.
 - The fit compares line starts against line starts, splitting recursively with a minimum gain of `0.03`, at most eight segments, and at least twenty lines per segment.
 - The text reference is rejected when its significance is below `2.00` or it offers too few lines; the audio path is used only if no usable text track is present.
 - The audio fallback reads the first spoken track in container order, excluding audio description, commentary and sound-description tracks; a language-matched track remains available as a non-default path.
 - Candidates whose release name marks them as audio description (`Audio Description`, `Hörfilmfassung` or `AD` as a word) are neither fetched nor synchronised.
 - The audio envelope is one value per 20 ms window in the 16 kHz speech band, stored compressed in `<data-folder>/audio-fit.sqlite`, valid for three days, capped at 128 MB compressed; cleanup runs on write and during Database Refresh.
 - A shift above one second needs at least `0.15` gain on both the text and the audio path; the same code writes the corrected lines for either measurement.
+- The language, runtime and media type passed to the embedded gate from the fit path are the same ones the seeder path uses, so the stored verdict is identical regardless of which path measures first.
 
 ## DL-20 — Sidecar slot assignment
 
@@ -293,17 +295,18 @@ The run reports its abort against queued items and its progress over every selec
 
 ## DL-26 — Embedded download gates
 
-Embedded text tracks are judged by the same download-gate chain as fetched candidates: language check (when enabled), structure, minimum cue count and runtime span. A track only counts as present for "only missing" downloads, and as a valid auto-sync reference, when it passes. A track that cannot be measured as text (PGS, VobSub) or that fails a gate is treated as absent. The gate has its own switch that is on by default and is independent of `DownloadOnlyMissing`.
+Embedded text tracks are judged by the same download-gate chain as fetched candidates: language check (when enabled), structure, minimum cue count and runtime span. The language, runtime and media type passed to the gate must be the ones the seeder path and the fit path share, so the cached verdict is identical regardless of which caller measures first. A track only counts as present for "only missing" downloads, and as a valid auto-sync reference, when it passes. A track that cannot be measured as text (PGS, VobSub) or that fails a gate is treated as absent. Forced tracks are not measured and never serve as a fit reference; they do not count as dialogue subtitles (ST-07). The gate has its own switch that is on by default and is independent of `DownloadOnlyMissing`.
 
-**Why** — Reusing the candidate gates on embedded tracks prevents a broken, foreign-language or stub embedded track from making the plugin believe the language is already covered, and prevents a bad embedded track from steering the auto-sync.
+**Why** — Reusing the candidate gates on embedded tracks prevents a broken, foreign-language or stub embedded track from making the plugin believe the language is already covered, and prevents a bad embedded track from steering the auto-sync. Identical inputs from both callers keep the cache consistent.
 
 **Details** —
 - The switch `QaEmbeddedGates` defaults to `true`.
 - The switch is independent of `DownloadOnlyMissing`: when `DownloadOnlyMissing` is off, the gates are not consulted for coverage, but the auto-sync still uses them for reference selection.
 - PGS and VobSub tracks are not text; they are reported as `untestable` and treated as absent.
-- Forced tracks are not measured; they do not count as dialogue subtitles (ST-07).
+- Forced tracks are not measured and are never a fit reference; they do not count as dialogue subtitles (ST-07).
 - The verdict is cached per file hash, stream position and language in the `track` row (`GateVerdict`, `GateMeasuredAt`, `CueCount`, `CharCount`).
 - The cache is invalidated when the media file changes (hash change), not by configuration changes.
+- The fit path passes the track's mapped language, the item runtime and whether the item is an episode, matching the values the seeder path uses.
 
 ## DL-27 — Languages and hearing-impaired handling
 

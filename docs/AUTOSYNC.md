@@ -1,20 +1,24 @@
 # Auto-Sync — the file's own subtitle first, the audio only when there is none
 
 A downloaded subtitle is aligned to the file it belongs to (DL-18). The first reference is the
-file's **own first embedded text track** (DL-19), but only when that track passes the same
-download-gate chain as a fetched candidate (DL-26). If the first text track fails the gates or is
-untestable (PGS/VobSub), the audio is used directly and **no second text track is tried** (DL-19/DL-26).
-Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
+file's **own first non-forced embedded text track** (DL-19), but only when that track passes the same
+download-gate chain as a fetched candidate (DL-26). A forced first track is never a valid dialogue
+reference; it is skipped immediately and the audio is used directly. If the first non-forced text track
+fails the gates or is untestable (PGS/VobSub), the audio is used directly and **no second text track is
+tried** (DL-19/DL-26). Both ways are **one routine with two kinds of measurement**: `SubtitleSync`
 picks the way, both return the same shift per section, and the same code writes the cues. The words
 are those of `TERMS.md`, and §4.3 of `SPECIFICATION.md` states the rules normatively.
 
 ## 1. The reference order
 
-The reference is the first embedded subtitle text track (`0:s:0`), read as text, **provided it passes
-the download-gate chain** (DL-26): language check (when enabled), structure, minimum cue count and
-runtime span. A track that fails any of these gates, or is not measurable (PGS, VobSub, missing), is
-treated as if no text track existed and the audio reference is used immediately. **No second text
-track is tried.**
+The reference is the first non-forced embedded subtitle text track (`0:s:0` when that track is not
+forced), read as text, **provided it passes the download-gate chain** (DL-26): language check (when
+enabled), structure, minimum cue count and runtime span. A forced first track is skipped immediately
+and the audio reference is used. A non-forced track that fails any of these gates, or is not
+measurable (PGS, VobSub, missing), is treated as if no text track existed and the audio reference is
+used immediately. **No second text track is tried.** The language, runtime and media type the fit
+path passes to the gate are the same ones the seeder path uses, so the stored verdict is identical
+regardless of which path measures first.
 
 Its music and sound lines carry weight 0 and do not vote on where an offset goes. Which line counts
 as a sound line depends on the file's writing system (DL-27): `♪`/`♫` and pure bracket groups always
