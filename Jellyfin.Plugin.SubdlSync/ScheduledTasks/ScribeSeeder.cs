@@ -1218,7 +1218,7 @@ public sealed class ScribeSeeder
                     return true;
                 }
 
-                return SidecarsNeedWork(looseOnly, looseHash, source);
+                return SidecarsNeedWork(looseOnly, looseHash, source, config.RelaxedReupProtection);
             }
 
             // CF-20: the media hash is computed ONCE per episode (caller) and only
@@ -1279,7 +1279,7 @@ public sealed class ScribeSeeder
             if (registry.ArePositionsTerminalFor(mediaHash, textStreams.Select(s => allSubs.FindIndex(x => x == s)), source))
             {
                 var looseHere = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
-                if (!SidecarsNeedWork(looseHere, mediaHash, source))
+                if (!SidecarsNeedWork(looseHere, mediaHash, source, config.RelaxedReupProtection))
                 {
                     return Nein("every position terminal for this source, no sidecar open", Path.GetFileName(mediaPath));
                 }
@@ -1337,7 +1337,8 @@ public sealed class ScribeSeeder
     private bool SidecarsNeedWork(
         List<(string Path, string langCode, bool HearingImpaired, bool Forced)> loose,
         string mediaHash,
-        Configuration.SubtitleProvider source)
+        Configuration.SubtitleProvider source,
+        bool relaxedReupProtection)
     {
         // QA-08 (finding 16.11.2026): the rule now stands ONCE in
         // <see cref="Pipeline.UploadPipeline.SidecarsNeedWorkFor"/> — the seeder queued items whose
@@ -1345,7 +1346,7 @@ public sealed class ScribeSeeder
         // looked at the embedded tracks (292 discards, 0 uploads in the 21:28 cycle). Two copies of the same
         // question would only have allowed the error again.
         return Pipeline.UploadPipeline.SidecarsNeedWorkFor(
-            loose, mediaHash, source, new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext));
+            loose, mediaHash, source, new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext), relaxedReupProtection);
     }
 
     private List<string> TargetLanguagesOf(Configuration.PluginConfiguration config)

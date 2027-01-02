@@ -79,7 +79,7 @@ console for the plugin's own databases. The switch is documented as LG-23.
 
 Under **Download → Quality gates**, `Replace embedded subtitles that fail the download gates` is on by default. It makes the plugin treat an embedded text track as absent when the same language, structure, minimum-cue and runtime checks that reject a fetched candidate also reject the embedded track (DL-26). PGS and VobSub tracks are not measurable text and are treated as open. The switch is independent of `Only missing languages`; even with `Only missing languages` off, the auto-sync still checks the embedded track before using it as a reference.
 
-Under **Upload → General**, `Relaxed reup protection` is on by default. When it is on, fitted subtitles (sidecar slots 01–49 or embedded/already-good tracks) from a known source may be uploaded to other sources; same-source reup and untouched originals (slots 51–99) stay blocked. When it is off, the old strict rule applies: a known origin blocks every target (TM-12).
+Under **Upload → General**, `Relaxed reup protection` is on by default. When it is on, fitted subtitles (sidecar slots 01–49 or embedded/already-good tracks) from a known source may be uploaded to other sources; same-source reup and untouched originals (slots 51–99) stay blocked. When it is off, the old strict rule applies: a known origin blocks every target (TM-12). The same question is asked once by `SidecarsNeedWorkFor` and used both by the seeder and by the pipeline head, so a sidecar that is open for a source in the queue is also open when the run reaches the file.
 
 The cards stand behind one tab per source, not stacked one below the other (CF-14). Each tab
 carries the source's short name as its label; the full name lives in the tooltip and the card head

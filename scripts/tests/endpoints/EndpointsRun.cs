@@ -3680,7 +3680,7 @@ internal static class Program
             && !seederSource.Contains("if (registry.IsSidecarUploadedTo(looseHash, sourceFile) || registry.SidecarRejectedReason(looseHash) != null)", StringComparison.Ordinal));
         Check("QA-08: the head only skips when no sidecar is open either",
             uploadSource.Contains("bool sidecarOpen = looseCandidates.Count > 0", StringComparison.Ordinal)
-            && uploadSource.Contains("&& SidecarsNeedWorkFor(looseCandidates, earlyHash, source, Registry)", StringComparison.Ordinal)
+            && uploadSource.Contains("&& SidecarsNeedWorkFor(looseCandidates, earlyHash, source, Registry, _config.RelaxedReupProtection)", StringComparison.Ordinal)
             && uploadSource.Contains("if (!sidecarOpen)", StringComparison.Ordinal)
             && uploadSource.Contains("loose sidecar(s) still need a source (QA-08)", StringComparison.Ordinal));
 
@@ -3917,14 +3917,14 @@ internal static class Program
                     // Negative control: without known origin the track is NOT terminal — the rule only applies there
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.Subdl)
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.TvSubtitles)
-                    // SR-45: the loose file now asks for EVERY track, not just the origin.
-                    && uploadSource.Contains("registry.HasFindTrace(looseHash)", StringComparison.Ordinal));
+                    // SR-45: the loose file asks for the origin; a find trace without origin is treated as unknown.
+                    && uploadSource.Contains("registry.GetOrigin(looseHash).Origin", StringComparison.Ordinal));
 
                 // The queue asks the same thing per source (TM-13 in seeder): an upload at the other
                 // source keeps the second one out of the queue any more.
                 Check("the queue no longer reads \"known\" source-blind (TM-13)",
-                    // SR-45: the loose file asks for each track — the source-blind question is no longer there.
-                    uploadSource.Contains("registry.HasFindTrace(looseHash)", StringComparison.Ordinal)
+                    // SR-45: the loose file asks for the origin — the source-blind question is no longer there.
+                    uploadSource.Contains("registry.GetOrigin(looseHash).Origin", StringComparison.Ordinal)
                     && !seederSource.Contains("if (registry.IsContentKnown(Registry.ContentHashRegistry.ComputeHash(content)))", StringComparison.Ordinal));
             }
         }
@@ -8875,12 +8875,14 @@ internal static class Program
         var quotaServiceSource=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
         var uploadTorSource=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
 // SR-45
-        Check("SR-45: the loose FileEntry asks for every trace, not only the provenance",
-            uploadTorSource.Contains("if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFindTrace(looseHash))", StringComparison.Ordinal),
-            "the gate still only checks the origin");
-        Check("SR-45: the old provenance-only query is gone",
-            !uploadTorSource.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal),
-            "the old query still stands in the code");
+        Check("SR-45: SidecarsNeedWorkFor carries the relaxed reup switch",
+            uploadTorSource.Contains("public static bool SidecarsNeedWorkFor(", StringComparison.Ordinal)
+            && uploadTorSource.Contains("bool relaxedReupProtection", StringComparison.Ordinal),
+            "the switch is not wired into the sidecar rule");
+        Check("SR-45: the sidecar rule now asks the origin, not a source-blind find trace",
+            uploadTorSource.Contains("registry.GetOrigin(looseHash).Origin", StringComparison.Ordinal)
+            && !uploadTorSource.Contains("registry.HasFindTrace(looseHash)", StringComparison.Ordinal),
+            "the gate still uses the source-blind find trace");
 // SR-45
         var findTrackSource=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check("SR-45: the find trace counts only fetched and rejected",

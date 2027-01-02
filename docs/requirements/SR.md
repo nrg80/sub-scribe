@@ -557,7 +557,9 @@ The run buttons Upload, Download and Stop sit side by side in one header above e
 
 A pack verdict hangs on the file signature of the season. An embedded track is never treated as a download for pack decisions. The pack carrying a language is refused only when no track of that language is usable. A loose file is no upload candidate once stock knows it as a find. A find line locks every source while an upload receipt locks only its own.
 
-**Why** — because packs and singles have different evidence; a download find should block uploads everywhere, but a successful upload to one source should still allow uploading to another.
+For loose sidecars the same provenance rule applies via `SidecarsNeedWorkFor`: with `Relaxed reup protection` off, a known origin blocks every target; with the switch on, a fitted sidecar from a known origin may be uploaded to other sources, while same-source reup stays blocked. Unknown provenance and a find trace without origin stay open for every source.
+
+**Why** — because packs and singles have different evidence; a download find should block uploads everywhere, but a successful upload to one source should still allow uploading to another. The sidecar check mirrors the embedded-track provenance rule so the seeder and the pipeline head make the same decision.
 
 |**Details** —
 - Pack verdict is stored with the season file signature.

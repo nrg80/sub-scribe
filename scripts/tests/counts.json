@@ -1333,7 +1333,7 @@
   },
   "ST-40_T": {
    "suite": "dupskip",
-   "checks": 11,
+   "checks": 21,
    "requirement": "ST-40"
   },
   "SR-12_T": {
@@ -3450,6 +3450,12 @@
    "checks": 1,
    "requirement": "SR-45",
    "title": "Pack und Sprache entscheiden, nicht eine Spur"
+  },
+  "SR-45_T5": {
+   "suite": "dupskip",
+   "checks": 10,
+   "requirement": "SR-45",
+   "title": "Sidecar-Herkunft entscheidet je Ziel nach dem Relaxed-Schalter"
   },
   "UP-49_T2": {
    "suite": "endpoints",

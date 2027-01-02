@@ -185,6 +185,83 @@ internal static class DupSkip
             && Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSlot(99)
             && !Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsOriginalSlot(1);
 
+        // ---- SR-45_T / TM-12: Sidecar provenance follows the same relaxed/strict rule as embedded tracks.
+        // A fitted sidecar (slot 01-49) from source A is open for source B when relaxed mode is on,
+        // locked for source A (same-source reup), and locked for every source when relaxed mode is off.
+        // Unknown provenance or a bare find trace without origin stays open everywhere.
+        string fittedText = "1\r\n00:00:40,000 --> 00:00:42,000\r\nFitted sidecar line.\r\n\r\n";
+        string fittedHash = ContentHashRegistry.ComputeHash(fittedText);
+        string fittedPath = Path.Combine(root, "Fitted.en.srt");
+        File.WriteAllText(fittedPath, fittedText);
+        var fittedLoose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
+        {
+            (fittedPath, "EN", false, false),
+        };
+        const string fittedMedia = "d22e1f9c8b3a4d51";
+        reg.EnsureFile(fittedMedia, "tt1234567", "/media/films/Fitted/Fitted.mkv");
+        reg.MarkDownloaded(fittedHash, fittedMedia, "EN", fileName: "Fitted.en.srt",
+            path: fittedPath, origin: "subdl", originId: "67890");
+
+        bool fittedRelaxedOpenForTvst = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.TvSubtitles, reg, relaxedReupProtection: true);
+        bool fittedRelaxedClosedForSubdl = !Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.Subdl, reg, relaxedReupProtection: true);
+        bool fittedStrictClosedForTvst = !Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.TvSubtitles, reg, relaxedReupProtection: false);
+        bool fittedStrictClosedForSubdl = !Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.Subdl, reg, relaxedReupProtection: false);
+
+        // Unknown provenance: open for both sources in both modes.
+        string unknownText = "1\r\n00:00:50,000 --> 00:00:52,000\r\nUnknown provenance line.\r\n\r\n";
+        string unknownPath = Path.Combine(root, "Unknown.en.srt");
+        File.WriteAllText(unknownPath, unknownText);
+        var unknownLoose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
+        {
+            (unknownPath, "EN", false, false),
+        };
+        const string unknownMedia = "e33f2a0d9c4b5e62";
+        reg.EnsureFile(unknownMedia, "tt1234567", "/media/films/Unknown/Unknown.mkv");
+        bool unknownOpenForSubdlRelaxed = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            unknownLoose, unknownMedia, SubtitleProvider.Subdl, reg, relaxedReupProtection: true);
+        bool unknownOpenForSubdlStrict = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            unknownLoose, unknownMedia, SubtitleProvider.Subdl, reg, relaxedReupProtection: false);
+
+        // Bare find trace without origin: open for the target (trace alone does not prove origin).
+        string traceText = "1\r\n00:01:00,000 --> 00:01:02,000\r\nFind trace line.\r\n\r\n";
+        string traceHash = ContentHashRegistry.ComputeHash(traceText);
+        string tracePath = Path.Combine(root, "Trace.en.srt");
+        File.WriteAllText(tracePath, traceText);
+        var traceLoose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
+        {
+            (tracePath, "EN", false, false),
+        };
+        const string traceMedia = "f44b3c1e0d5a6f73";
+        reg.EnsureFile(traceMedia, "tt1234567", "/media/films/Trace/Trace.mkv");
+        reg.MarkDownloaded(traceHash, traceMedia, "EN", fileName: "Trace.en.srt",
+            path: tracePath, origin: null, originId: null);
+        bool traceOpenForTvst = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            traceLoose, traceMedia, SubtitleProvider.TvSubtitles, reg, relaxedReupProtection: false)
+            && Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+                traceLoose, traceMedia, SubtitleProvider.TvSubtitles, reg, relaxedReupProtection: true);
+
+        // Already uploaded to this source: locked for this source, still open for the other in relaxed mode.
+        reg.MarkSidecar(fittedHash, fittedMedia, "EN", false, false, SubtitleStatus.Uploaded,
+            subdlUploadId: "up-1", subdlUploadedAt: DateTime.UtcNow);
+        bool fittedUploadedClosedForSubdl = !Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.Subdl, reg, relaxedReupProtection: true);
+        bool fittedUploadedStillOpenForTvst = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
+            fittedLoose, fittedMedia, SubtitleProvider.TvSubtitles, reg, relaxedReupProtection: true);
+
+        // Original slot 51-99 is never a candidate at all (FindLooseSrts filters it out).
+        string originalName = Path.Combine(root, "Original.en.51.srt");
+        File.WriteAllText(originalName, "1\r\n00:01:10,000 --> 00:01:12,000\r\nOriginal line.\r\n\r\n");
+        var originalLoose = new System.Collections.Generic.List<(string Path, string langCode, bool HearingImpaired, bool Forced)>
+        {
+            (originalName, "EN", false, false),
+        };
+        bool originalNotCandidate = !Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.FindLooseSrts(
+            Path.Combine(root, "Original.mkv")).Any(x => x.Path == originalName);
+
         int checks = 0;
         void Case(bool ok, string what)
         {
@@ -202,12 +279,22 @@ internal static class DupSkip
         Case(correctedLockedToo, "UP-19: the corrected 0x from the 5x is locked too");
         Case(uploadedNotLocked, "UP-19: control — self-uploaded remains free");
         Case(reservedByName, "UP-19: the 5x are excluded by name (51-99, not 1)");
+        Case(fittedRelaxedOpenForTvst, "SR-45/TM-12: relaxed mode opens a fitted sidecar from subdl for tvst");
+        Case(fittedRelaxedClosedForSubdl, "SR-45/TM-12: relaxed mode still blocks same-source sidecar reup to subdl");
+        Case(fittedStrictClosedForTvst, "SR-45/TM-12: strict mode blocks a fitted sidecar from subdl for tvst");
+        Case(fittedStrictClosedForSubdl, "SR-45/TM-12: strict mode blocks a fitted sidecar from subdl for subdl");
+        Case(unknownOpenForSubdlRelaxed, "SR-45/TM-12: unknown provenance is open in relaxed mode");
+        Case(unknownOpenForSubdlStrict, "SR-45/TM-12: unknown provenance is open in strict mode");
+        Case(traceOpenForTvst, "SR-45/TM-12: a find trace without origin stays open for every source");
+        Case(fittedUploadedClosedForSubdl, "SR-45/TM-12: sidecar already uploaded to subdl is closed for subdl");
+        Case(fittedUploadedStillOpenForTvst, "SR-45/TM-12: sidecar uploaded to subdl stays open for tvst in relaxed mode");
+        Case(originalNotCandidate, "SR-45/TM-12: original slot 51-99 is not an upload candidate");
 
         Console.WriteLine();
         Console.WriteLine("Case A (content up -> uploaded stays): " + (caseA ? "OK" : "ERROR"));
         Console.WriteLine("Case B (content not up -> rejected):  " + (caseB ? "OK" : "ERROR"));
         Console.WriteLine();
-        bool all = caseA && caseB && checks == 9;
+        bool all = caseA && caseB && checks == 19;
         Console.WriteLine(all
             ? ">>> OK: a duplicate-content skip does not delete any uploaded mark, but also does not invent one;"
               + " the no of a source closes the track of this source; no find goes back (ST-11, ST-40, UP-19)"

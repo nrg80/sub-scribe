@@ -1436,7 +1436,7 @@ public sealed class UploadPipeline : IPackFiller
                     var looseCandidatesEarly = FindLooseSrts(mediaPath);
                     sidecarOpenEarly = looseCandidatesEarly.Count > 0
                         && sources.Any(source => QueuedForSource(source)
-                            && SidecarsNeedWorkFor(looseCandidatesEarly, earlyHash, source, Registry));
+                            && SidecarsNeedWorkFor(looseCandidatesEarly, earlyHash, source, Registry, _config.RelaxedReupProtection));
                 }
 
                 if (!sidecarOpenEarly)
@@ -1519,7 +1519,7 @@ public sealed class UploadPipeline : IPackFiller
                 var looseCandidates = FindLooseSrts(mediaPath);
                 bool sidecarOpen = looseCandidates.Count > 0
                     && sources.Any(source => QueuedForSource(source)
-                        && SidecarsNeedWorkFor(looseCandidates, earlyHash, source, Registry));
+                        && SidecarsNeedWorkFor(looseCandidates, earlyHash, source, Registry, _config.RelaxedReupProtection));
 
                 if (!sidecarOpen)
                 {
@@ -3359,7 +3359,8 @@ public sealed class UploadPipeline : IPackFiller
         List<(string Path, string langCode, bool HearingImpaired, bool Forced)> loose,
         string? mediaHash,
         Configuration.SubtitleProvider source,
-        Registry.ContentHashRegistry registry)
+        Registry.ContentHashRegistry registry,
+        bool relaxedReupProtection = false)
     {
         if (loose == null || loose.Count == 0)
         {
@@ -3404,9 +3405,25 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-// SR-45
-            if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFindTrace(looseHash))
+            // SR-45 / TM-12: a sidecar is open for this source when its provenance is unknown,
+            // or when relaxed mode is on and it comes from a different source. A known origin
+            // blocks every source in strict mode; a find trace without origin is treated as
+            // unknown and therefore stays open.
+            string? looseOrigin = registry.GetOrigin(looseHash).Origin;
+            if (looseOrigin is null)
             {
+                // Unknown provenance — sidecar is open for every source.
+            }
+            else if (relaxedReupProtection)
+            {
+                if (string.Equals(looseOrigin, Api.Endpoints.Provenance.Name(source), StringComparison.OrdinalIgnoreCase))
+                {
+                    continue; // same-source reup is blocked even in relaxed mode
+                }
+            }
+            else
+            {
+                // Strict mode: known origin locks all sources.
                 continue;
             }
 
